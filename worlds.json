@@ -1,0 +1,13 @@
+{
+  "worlds": [
+    {
+      "id": "demo",
+      "name": "示例世界",
+      "creator": "jiaming",
+      "description": "一个用来演示大厅用法的迷你世界：点方块把它挖掉，感受一下“进入世界”的流程。以后你的游戏也这样上架。",
+      "url": "games/demo/index.html",
+      "cover": "grass",
+      "status": "open"
+    }
+  ]
+}
