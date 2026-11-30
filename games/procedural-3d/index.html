@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>轻量程序化 3D 世界 Demo</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,"Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#eef4f4}
+canvas{display:block;width:100%;height:100%}
+#panel{position:fixed;left:16px;top:16px;z-index:2;width:min(310px,calc(100vw - 32px));padding:14px;border:1px solid #ffffff20;border-radius:14px;background:#111c24df;backdrop-filter:blur(12px);box-shadow:0 10px 35px #0005}
+h1{font-size:15px;margin:0 0 5px}p{font-size:12px;color:#b6c6cc;line-height:1.5;margin:0 0 12px}
+.row{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
+button{border:1px solid #ffffff24;background:#253844;color:#f4fbff;padding:8px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+button:hover{background:#345366}button.primary{background:#167d73;border-color:#35b8a6}
+#stats{font-size:11px;color:#a9c0c8;margin-top:10px;line-height:1.6}
+#hint{position:fixed;right:16px;bottom:14px;padding:8px 11px;border-radius:9px;background:#101c24c9;color:#d2e0e4;font-size:11px}
+#toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:8px 12px;border-radius:9px;background:#173b39;color:#eafff8;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#movehelp{position:fixed;left:16px;bottom:14px;padding:8px 11px;border-radius:9px;background:#101c24c9;color:#d2e0e4;font-size:11px}
+#mobilepad{display:none;position:fixed;right:16px;bottom:55px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:5px;touch-action:none}
+#mobilepad button{padding:0;font-size:17px;background:#172b35cc;border-color:#ffffff35;touch-action:none}
+#mobilepad button[data-key="KeyW"]{grid-column:2;grid-row:1}
+#mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
+#mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
+#mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
+@media(max-width:700px){#mobilepad{display:grid}#movehelp{left:8px;bottom:8px;font-size:10px}}
+@media(max-width:600px){#panel{top:8px;left:8px;padding:11px;width:calc(100vw - 16px)}#hint{right:8px;bottom:8px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>轻量程序化 3D 世界</h1>
+  <p>场景由代码实时生成：没有外部模型、贴图或美术资源包。WASD 控制玩家，拖动旋转视角，滚轮缩放，点击物体选中。</p>
+  <div class="row">
+    <button class="primary" id="addTree">＋ 树木</button>
+    <button id="addRock">＋ 岩石</button>
+    <button id="addHouse">＋ 小屋</button>
+  </div>
+  <div class="row">
+    <button id="delete">删除选中</button>
+    <button id="randomize">重新生成世界</button>
+  </div>
+  <div id="stats">初始化中…</div>
+</div>
+<div id="hint">鼠标拖动：旋转　滚轮：缩放　点击：选择</div>
+<div id="movehelp">移动：WASD / 方向键　·　角色跟随镜头方向移动</div>
+<div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bc9d1);
+scene.fog = new THREE.Fog(0x9bc9d1, 24, 62);
+
+const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 150);
+let yaw = 0.72, pitch = 0.82, distance = 25;
+const target = new THREE.Vector3(0, 1.1, 0);
+function updateCamera(){
+  const cp = Math.cos(pitch);
+  camera.position.set(
+    target.x + distance * cp * Math.sin(yaw),
+    target.y + distance * Math.sin(pitch),
+    target.z + distance * cp * Math.cos(yaw)
+  );
+  camera.lookAt(target);
+}
+updateCamera();
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe4f6ff, 0x526044, 2.0));
+const sun = new THREE.DirectionalLight(0xffedca, 2.3);
+sun.position.set(-12, 22, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-24; sun.shadow.camera.right=24;
+sun.shadow.camera.top=24; sun.shadow.camera.bottom=-24;
+scene.add(sun);
+
+const mats = {
+  grass:new THREE.MeshStandardMaterial({color:0x739b62, roughness:1, flatShading:true}),
+  side:new THREE.MeshStandardMaterial({color:0x536e4c, roughness:1, flatShading:true}),
+  trunk:new THREE.MeshStandardMaterial({color:0x76513a, roughness:1, flatShading:true}),
+  leaf1:new THREE.MeshStandardMaterial({color:0x397b54, roughness:1, flatShading:true}),
+  leaf2:new THREE.MeshStandardMaterial({color:0x55975e, roughness:1, flatShading:true}),
+  rock:new THREE.MeshStandardMaterial({color:0x89969a, roughness:1, flatShading:true}),
+  roof:new THREE.MeshStandardMaterial({color:0xb96e4b, roughness:1, flatShading:true}),
+  wall:new THREE.MeshStandardMaterial({color:0xe1c99b, roughness:1, flatShading:true}),
+  path:new THREE.MeshStandardMaterial({color:0xc4ae83, roughness:1, flatShading:true})
+};
+
+const world = new THREE.Group(); scene.add(world);
+const baseWorld = new THREE.Group(); world.add(baseWorld);
+let baseBuilt = false;
+let nextWorldSeed = 1337;
+const pickables = [];
+let selected = null;
+let seed = 1337;
+function rand(){
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+function groundY(x,z){ return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9); }
+
+function makeIsland(){
+  const geo = new THREE.CylinderGeometry(13, 11.6, 1.5, 48, 5);
+  const p = geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), z=p.getZ(i);
+    const edge=Math.max(Math.abs(x),Math.abs(z))/13;
+    p.setY(i,p.getY(i)+(1-edge)*0.22*Math.sin(x*.6+z*.4));
+  }
+  geo.computeVertexNormals();
+  const island = new THREE.Mesh(geo,[mats.grass,mats.side,mats.side]);
+  island.position.y=-0.72; island.receiveShadow=true; baseWorld.add(island);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(12.95,48),mats.grass);
+  top.rotation.x=-Math.PI/2; top.position.y=0.045; top.receiveShadow=true; baseWorld.add(top);
+  // winding path from the near edge to the village
+  const points=[];
+  for(let i=0;i<=30;i++){
+    const t=i/30; points.push(new THREE.Vector3(-9+11*t,0.07,-7+5*t+Math.sin(t*Math.PI*2)*.7));
+  }
+  const curve=new THREE.CatmullRomCurve3(points);
+  const path=new THREE.Mesh(new THREE.TubeGeometry(curve,48,.36,6,false),mats.path);
+  path.position.y=.01; baseWorld.add(path);
+}
+
+function register(mesh, kind){
+  mesh.userData.kind=kind; mesh.userData.dynamic=true;
+  world.add(mesh); pickables.push(mesh); return mesh;
+}
+function makeTree(x,z,scale=1){
+  const group=new THREE.Group(); group.position.set(x,groundY(x,z),z); group.scale.setScalar(scale);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.25,6),mats.trunk);
+  trunk.position.y=.62; trunk.castShadow=true; group.add(trunk);
+  const crown1=new THREE.Mesh(new THREE.ConeGeometry(.82,1.55,7),mats.leaf1);
+  crown1.position.y=1.65; crown1.castShadow=true; group.add(crown1);
+  const crown2=new THREE.Mesh(new THREE.ConeGeometry(.58,1.25,7),mats.leaf2);
+  crown2.position.y=2.35; crown2.castShadow=true; group.add(crown2);
+  return register(group,'树木');
+}
+function makeRock(x,z,scale=1){
+  const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(.55,0),mats.rock);
+  mesh.position.set(x,groundY(x,z)+.25*scale,z); mesh.scale.set(scale*1.2,scale*.7,scale);
+  mesh.rotation.set(rand(),rand()*3,rand()*3); mesh.castShadow=true;
+  return register(mesh,'岩石');
+}
+function makeHouse(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.65,1.25,1.45),mats.wall);
+  body.position.y=.63; body.castShadow=true; body.receiveShadow=true; g.add(body);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.25,.9,4),mats.roof);
+  roof.position.y=1.65; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(.35,.72,.06),mats.trunk);
+  door.position.set(0,.36,.755); g.add(door);
+  return register(g,'小屋');
+}
+function clearDynamic(){
+  for(const o of [...pickables]){world.remove(o);disposeObject(o);}
+  pickables.length=0; selected=null;
+}
+function disposeObject(o){
+  o.traverse?.(n=>{if(n.geometry)n.geometry.dispose();});
+}
+function buildWorld(){
+  clearDynamic(); seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0;
+  if(!baseBuilt){ makeIsland(); baseBuilt=true; }
+  // A small village and a reusable procedural forest
+  makeHouse(-2.6,-1.3,1.15); makeHouse(0.1,-2.1,.9); makeHouse(2.7,-.6,.82);
+  for(let i=0;i<58;i++){
+    const a=rand()*Math.PI*2, r=4.5+rand()*7.2;
+    const x=Math.cos(a)*r, z=Math.sin(a)*r;
+    if(Math.abs(x)<4 && z>-4 && z<2) continue;
+    makeTree(x,z,.72+rand()*.55);
+  }
+  for(let i=0;i<24;i++){
+    const a=rand()*Math.PI*2, r=2.8+rand()*9;
+    makeRock(Math.cos(a)*r,Math.sin(a)*r,.45+rand()*.8);
+  }
+  updateStats(); toast('世界已重新生成');
+}
+function updateStats(){
+  document.querySelector('#stats').textContent=`场景物体：${pickables.length} 个　|　全部程序生成　|　外部模型：0`;
+}
+function toast(msg){
+  const el=document.querySelector('#toast'); el.textContent=msg; el.style.opacity=1;
+  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.opacity=0,1100);
+}
+function randomPosition(){
+  const a=rand()*Math.PI*2, r=2+rand()*8;
+  return [Math.cos(a)*r,Math.sin(a)*r];
+}
+function add(kind){
+  const [x,z]=randomPosition();
+  if(kind==='树木')makeTree(x,z,.85+rand()*.4);
+  if(kind==='岩石')makeRock(x,z,.6+rand()*.7);
+  if(kind==='小屋')makeHouse(x,z,.8+rand()*.35);
+  updateStats(); toast(`已添加${kind}`);
+}
+buildWorld();
+
+// Procedural low-poly player: no downloaded model or texture.
+const player = new THREE.Group();
+const playerVisual = new THREE.Group(); player.add(playerVisual); scene.add(player);
+const pm = {
+ body:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.85,flatShading:true}),
+ dark:new THREE.MeshStandardMaterial({color:0x263b4b,roughness:.9,flatShading:true}),
+ skin:new THREE.MeshStandardMaterial({color:0xe6b58b,roughness:.9,flatShading:true}),
+ trim:new THREE.MeshStandardMaterial({color:0xe7c66e,roughness:.8,flatShading:true})
+};
+const torso=new THREE.Mesh(new THREE.BoxGeometry(.58,.72,.34),pm.body); torso.position.y=1.02; torso.castShadow=true; playerVisual.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.235,8,6),pm.skin); head.position.y=1.58; head.scale.set(1,1.08,.95); head.castShadow=true; playerVisual.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.24,8,5,0,Math.PI*2,0,Math.PI*.55),pm.dark); hair.position.set(0,1.68,-.015); playerVisual.add(hair);
+const belt=new THREE.Mesh(new THREE.BoxGeometry(.6,.12,.36),pm.trim); belt.position.y=.69; playerVisual.add(belt);
+const armL=new THREE.Group(), armR=new THREE.Group(), legL=new THREE.Group(), legR=new THREE.Group();
+for(const [arm,x] of [[armL,-.39],[armR,.39]]){const m=new THREE.Mesh(new THREE.BoxGeometry(.18,.52,.2),pm.body);m.position.y=-.22;m.castShadow=true;arm.add(m);arm.position.set(x,1.28,0);playerVisual.add(arm);}
+for(const [leg,x] of [[legL,-.17],[legR,.17]]){const m=new THREE.Mesh(new THREE.BoxGeometry(.22,.55,.25),pm.dark);m.position.y=-.27;m.castShadow=true;leg.add(m);leg.position.set(x,.55,0);playerVisual.add(leg);}
+const nose=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,5),pm.trim);nose.rotation.x=Math.PI/2;nose.position.set(0,1.52,.235);playerVisual.add(nose);
+let playerX=0, playerZ=5.4, walkPhase=0;
+const keys=new Set();
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);});
+addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
+player.position.set(playerX,groundY(playerX,playerZ),playerZ);
+
+const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+let down=false, moved=false, lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  down=true;moved=false;lastX=e.clientX;lastY=e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!down)return;
+  const dx=e.clientX-lastX,dy=e.clientY-lastY;
+  if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
+  yaw-=dx*.006;pitch=Math.max(.12,Math.min(1.42,pitch+dy*.005));
+  lastX=e.clientX;lastY=e.clientY;updateCamera();
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+  down=false;
+  if(!moved){
+    pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+    raycaster.setFromCamera(pointer,camera);
+    const hits=raycaster.intersectObjects(pickables,true);
+    if(hits.length){
+      let o=hits[0].object;while(o.parent && !o.userData.dynamic)o=o.parent;
+      if(o.userData.dynamic){selected=o;toast(`选中：${o.userData.kind}`);}
+    } else selected=null;
+  }
+});
+renderer.domElement.addEventListener('wheel',e=>{
+  distance=Math.max(12,Math.min(42,distance+e.deltaY*.018));updateCamera();
+},{passive:true});
+
+document.querySelector('#addTree').onclick=()=>add('树木');
+document.querySelector('#addRock').onclick=()=>add('岩石');
+document.querySelector('#addHouse').onclick=()=>add('小屋');
+document.querySelector('#delete').onclick=()=>{
+  if(!selected){toast('请先点击选择一个物体');return;}
+  const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
+  world.remove(selected);disposeObject(selected);selected=null;updateStats();toast('已删除选中物体');
+};
+document.querySelector('#randomize').onclick=()=>buildWorld();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
+  const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
+  if(Math.abs(forward)+Math.abs(strafe)>0){
+    const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
+    const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
+    playerX+=dx*4.2*dt; playerZ+=dz*4.2*dt;
+    const radius=Math.hypot(playerX,playerZ); if(radius>11.35){playerX*=11.35/radius;playerZ*=11.35/radius;}
+    playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10;
+    const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
+    playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
+  }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
+  player.position.set(playerX,groundY(playerX,playerZ),playerZ);
+  target.lerp(new THREE.Vector3(playerX,groundY(playerX,playerZ)+1,playerZ),Math.min(1,dt*4.5)); updateCamera();
+  sun.position.x=-12+Math.sin(t*.12)*3; renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
