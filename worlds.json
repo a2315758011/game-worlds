@@ -8,6 +8,15 @@
       "url": "games/demo/index.html",
       "cover": "grass",
       "status": "open"
+    },
+    {
+      "id": "procedural-3d",
+      "name": "轻量程序化 3D 世界",
+      "creator": "jiaming",
+      "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
+      "url": "games/procedural-3d/index.html",
+      "cover": "forest",
+      "status": "open"
     }
   ]
 }
