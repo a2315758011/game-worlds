@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>示例世界 · 点点挖挖</title>
+<style>
+  body {
+    margin: 0; min-height: 100vh;
+    background: #87ceeb;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 { color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.4); margin: 24px 0 8px; font-size: 1.4rem; }
+  p.tip { color: #1f3d2b; background: rgba(255,255,255,.75); padding: 6px 16px; border-radius: 8px; font-size: .9rem; }
+  #mine { display: grid; grid-template-columns: repeat(8, 44px); gap: 4px; margin: 24px 0; }
+  .block {
+    width: 44px; height: 44px; border-radius: 4px; cursor: pointer;
+    border: 2px solid rgba(0,0,0,.25);
+    transition: transform .08s;
+  }
+  .block:active { transform: scale(.9); }
+  .grass  { background: #7cb342; }
+  .dirt   { background: #8d6e4c; }
+  .stone  { background: #9e9e9e; }
+  .gold   { background: #fbc02d; }
+  .diamond{ background: #4dd0e1; }
+  a.back { color: #1a5c8a; margin-bottom: 24px; }
+</style>
+</head>
+<body>
+<h1>⛏️ 示例世界：点点挖挖</h1>
+<p class="tip">点击方块把它挖掉，挖到底就赢了！</p>
+<div id="mine"></div>
+<a class="back" href="../../">← 返回大厅</a>
+<script>
+  const kinds = ["grass","grass","dirt","dirt","stone","stone","gold","diamond"];
+  const mine = document.getElementById("mine");
+  let left = 64;
+  for (let i = 0; i < 64; i++) {
+    const b = document.createElement("div");
+    b.className = "block " + kinds[Math.floor(Math.random() * kinds.length)];
+    b.onclick = () => {
+      if (b.style.visibility === "hidden") return;
+      b.style.visibility = "hidden";
+      if (--left === 0) {
+        document.querySelector(".tip").textContent = "🎉 挖穿啦！这个世界属于你了。";
+      }
+    };
+    mine.appendChild(b);
+  }
+</script>
+</body>
+</html>
