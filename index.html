@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游戏世界大厅 · Game Worlds</title>
+<style>
+  :root {
+    --bg: #1a1d24;
+    --panel: #232733;
+    --panel-light: #2c3140;
+    --accent: #4ade80;
+    --accent-dark: #22c55e;
+    --text: #e8eaf0;
+    --text-dim: #9aa1b2;
+    --border: #3a4152;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    background-image:
+      linear-gradient(rgba(26,29,36,.92), rgba(26,29,36,.97)),
+      repeating-conic-gradient(#20242e 0% 25%, #1d212a 0% 50%);
+    background-size: auto, 48px 48px;
+  }
+  header { text-align: center; padding: 56px 20px 32px; }
+  header h1 {
+    font-size: 2.2rem;
+    letter-spacing: .12em;
+    text-shadow: 3px 3px 0 rgba(0,0,0,.5);
+  }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--text-dim); margin-top: 12px; font-size: .95rem; }
+  main { max-width: 1080px; margin: 0 auto; padding: 0 20px 60px; }
+  .toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+  }
+  .toolbar h2 { font-size: 1.1rem; color: var(--text-dim); font-weight: normal; }
+  .toolbar h2 b { color: var(--text); }
+  #worldGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+  .world-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform .15s, border-color .15s;
+    display: flex; flex-direction: column;
+  }
+  .world-card:hover { transform: translateY(-4px); border-color: var(--accent); }
+  .world-cover {
+    height: 120px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3rem;
+    background: linear-gradient(135deg, var(--cover-a, #3b82f6), var(--cover-b, #8b5cf6));
+  }
+  .world-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .world-body h3 { font-size: 1.15rem; }
+  .world-creator { font-size: .82rem; color: var(--accent); }
+  .world-desc { font-size: .88rem; color: var(--text-dim); line-height: 1.6; flex: 1; }
+  .world-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .world-status { font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: var(--panel-light); color: var(--text-dim); }
+  .world-status.open { color: var(--accent); }
+  .enter-btn {
+    display: inline-block;
+    padding: 8px 20px;
+    background: var(--accent-dark);
+    color: #052e14;
+    font-weight: bold;
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: .9rem;
+    box-shadow: 0 3px 0 #166534;
+    transition: filter .15s;
+  }
+  .enter-btn:hover { filter: brightness(1.1); }
+  .empty-tip {
+    text-align: center; color: var(--text-dim); padding: 60px 0; grid-column: 1 / -1;
+  }
+  footer { text-align: center; color: var(--text-dim); font-size: .8rem; padding: 24px; border-top: 1px solid var(--border); }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>⛏️ 游戏世界<span>大厅</span></h1>
+  <p>选择一个世界，进入创作者的游戏 —— 就像进入我的世界的存档一样</p>
+</header>
+
+<main>
+  <div class="toolbar">
+    <h2>已开放的世界 <b id="worldCount">0</b> 个</h2>
+  </div>
+  <div id="worldGrid">
+    <div class="empty-tip">世界加载中……</div>
+  </div>
+</main>
+
+<footer>
+  想创建自己的世界？把游戏放进 <code>games/</code> 目录，再在 <code>worlds.json</code> 里登记一条即可上架 ·
+  <a href="https://github.com/a2315758011/game-worlds">仓库主页</a>
+</footer>
+
+<script>
+const COVERS = {
+  grass:   { icon: "🌍", a: "#3b82f6", b: "#22c55e" },
+  nether:  { icon: "🔥", a: "#ef4444", b: "#f97316" },
+  end:     { icon: "🌌", a: "#7c3aed", b: "#312e81" },
+  ocean:   { icon: "🌊", a: "#0ea5e9", b: "#2563eb" },
+  forest:  { icon: "🌲", a: "#16a34a", b: "#065f46" },
+  desert:  { icon: "🏜️", a: "#f59e0b", b: "#d97706" },
+  ice:     { icon: "❄️", a: "#67e8f9", b: "#0284c7" },
+  candy:   { icon: "🍭", a: "#f472b6", b: "#a78bfa" }
+};
+
+async function loadWorlds() {
+  const grid = document.getElementById("worldGrid");
+  try {
+    const res = await fetch("worlds.json", { cache: "no-store" });
+    const data = await res.json();
+    const worlds = data.worlds || [];
+    document.getElementById("worldCount").textContent = worlds.length;
+    if (!worlds.length) {
+      grid.innerHTML = '<div class="empty-tip">还没有人创建世界，第一个世界等你来造 🛠️</div>';
+      return;
+    }
+    grid.innerHTML = worlds.map(w => {
+      const c = COVERS[w.cover] || COVERS.grass;
+      const status = w.status === "open"
+        ? '<span class="world-status open">● 开放中</span>'
+        : '<span class="world-status">🚧 建造中</span>';
+      return `
+      <div class="world-card">
+        <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}">${c.icon}</div>
+        <div class="world-body">
+          <h3>${w.name}</h3>
+          <div class="world-creator">由 ${w.creator} 创造</div>
+          <div class="world-desc">${w.description}</div>
+          <div class="world-foot">
+            ${status}
+            <a class="enter-btn" href="${w.url}">进入世界 →</a>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+  } catch (e) {
+    grid.innerHTML = '<div class="empty-tip">世界列表加载失败，刷新试试</div>';
+  }
+}
+loadWorlds();
+</script>
+</body>
+</html>
