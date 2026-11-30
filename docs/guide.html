@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>创作者指南 · 美术资源怎么找</title>
+<style>
+  :root {
+    --bg: #1a1d24; --panel: #232733; --panel-light: #2c3140;
+    --accent: #4ade80; --text: #e8eaf0; --text-dim: #9aa1b2; --border: #3a4152;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.75; padding-bottom: 60px;
+  }
+  header { text-align: center; padding: 48px 20px 24px; }
+  header h1 { font-size: 1.8rem; letter-spacing: .08em; text-shadow: 3px 3px 0 rgba(0,0,0,.5); }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--text-dim); margin-top: 10px; font-size: .92rem; }
+  main { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+  section {
+    background: var(--panel); border: 2px solid var(--border); border-radius: 10px;
+    padding: 22px 24px; margin-bottom: 22px;
+  }
+  h2 { font-size: 1.2rem; color: var(--accent); margin-bottom: 14px; }
+  h3 { font-size: 1rem; margin: 16px 0 8px; }
+  p, li { font-size: .93rem; color: var(--text); }
+  ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  strong { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .88rem; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { background: var(--panel-light); color: var(--accent); }
+  td a, p a { color: #7dd3fc; word-break: break-all; }
+  code {
+    background: var(--panel-light); border-radius: 4px; padding: 2px 6px;
+    font-size: .85rem; color: #fbbf24;
+  }
+  pre {
+    background: #14161c; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; overflow-x: auto; margin: 12px 0;
+  }
+  pre code { background: none; padding: 0; color: #a5f3c8; }
+  .tip {
+    background: var(--panel-light); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 10px 14px; margin: 12px 0; font-size: .88rem; color: var(--text-dim);
+  }
+  .back { display: inline-block; margin-top: 8px; color: var(--accent); text-decoration: none; font-size: .9rem; }
+  .back:hover { text-decoration: underline; }
+  footer { text-align: center; color: var(--text-dim); font-size: .8rem; padding: 24px; border-top: 1px solid var(--border); margin-top: 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 创作者<span>指南</span></h1>
+  <p>美术资源怎么找、教程在哪学 —— 不预制资源包，靠代码生成 + AI 生成 + 免费素材库</p>
+</header>
+
+<main>
+  <section>
+    <h2>一、这个游戏是什么代码做的</h2>
+    <table>
+      <tr><th>组成</th><th>是什么</th><th>干什么用</th></tr>
+      <tr><td><strong>HTML</strong></td><td>网页文件</td><td>游戏的壳，一个 <code>.html</code> 文件就是一个完整游戏</td></tr>
+      <tr><td><strong>JavaScript</strong></td><td>网页编程语言</td><td>写游戏逻辑：移动、碰撞、点击、计分</td></tr>
+      <tr><td><strong>Three.js</strong></td><td>JavaScript 的 3D 库</td><td>在网页里画 3D 世界：地形、树木、角色、光影</td></tr>
+      <tr><td><strong>GLB / GLTF</strong></td><td>3D 模型文件格式</td><td>存放模型和动画，Three.js 直接加载</td></tr>
+    </table>
+    <p>关键认知：<strong>Three.js 本身就能"画"出美术资源</strong>。示例世界里的树、岩石、小屋、人物，没有一个是从外部导入的模型，全是代码用基础几何体（方块、球、圆锥）拼出来的，配上 <code>flatShading</code>（平面着色）就是低多边形卡通风。这条路零素材、零版权、文件极小，适合快速搭世界。</p>
+  </section>
+
+  <section>
+    <h2>二、美术资源去哪找</h2>
+
+    <h3>路线 A：免费素材库（拿来就用）</h3>
+    <table>
+      <tr><th>网站</th><th>特点</th><th>地址</th></tr>
+      <tr><td><strong>Kenney</strong></td><td>全部 CC0 协议，免费商用免署名，低多边形套系风格统一</td><td><a href="https://kenney.nl/assets">kenney.nl/assets</a></td></tr>
+      <tr><td><strong>Poly Pizza</strong></td><td>上千个免费低模，GLTF/FBX/OBJ 格式，可直接用于网页项目</td><td><a href="https://poly.pizza/explore">poly.pizza/explore</a></td></tr>
+      <tr><td><strong>Quaternius</strong></td><td>大量免费低模角色、树木、建筑</td><td><a href="https://quaternius.com">quaternius.com</a></td></tr>
+      <tr><td><strong>Sketchfab</strong></td><td>最大 3D 模型社区，勾选 Downloadable 筛免费可下载</td><td><a href="https://sketchfab.com/3d-models?features=downloadable">sketchfab.com</a></td></tr>
+      <tr><td><strong>itch.io</strong></td><td>独立游戏素材集散地，PS1 风、体素、手绘风都有</td><td><a href="https://itch.io/game-assets/free/3d">itch.io</a></td></tr>
+      <tr><td><strong>OpenGameArt</strong></td><td>老牌开源素材库，协议标注清楚</td><td><a href="https://opengameart.org">opengameart.org</a></td></tr>
+    </table>
+    <div class="tip">下载时认准 <strong>CC0</strong> 或 <strong>CC-BY</strong>（CC-BY 需要在游戏里署名作者）。GLB/GLTF 格式最省事，Three.js 原生支持。</div>
+
+    <h3>路线 B：AI 生成（不会建模也能做）</h3>
+    <table>
+      <tr><th>工具</th><th>能干什么</th><th>说明</th></tr>
+      <tr><td><strong>Tripo AI</strong></td><td>一张图或一句话生成 3D 模型</td><td>免费档每月 300 积分；支持自动减面，可导出 GLB；<a href="https://www.tripo3d.ai/zh/tutorials">官方中文教程</a></td></tr>
+      <tr><td><strong>Meshy</strong></td><td>文生 3D、图生 3D、AI 贴图</td><td>同类工具，免费额度可试水</td></tr>
+      <tr><td><strong>即梦 / 可灵</strong></td><td>文生图</td><td>生成贴图、封面图、概念图，也可喂给 Tripo 转 3D</td></tr>
+    </table>
+    <p><strong>AI 生成 3D 的典型流程</strong>：文生图画一张概念图（或直接找一张照片）→ 传给 Tripo 生成 3D 模型 → 导出 GLB → 放进游戏。注意两点：</p>
+    <ul>
+      <li>生成前选"游戏/Web"档位控制面数，面数太高的模型浏览器会卡；</li>
+      <li>免费档生成的模型通常<strong>不能商用</strong>，要商用看工具的付费政策。</li>
+    </ul>
+
+    <h3>路线 C：代码程序化生成（本仓库推荐）</h3>
+    <p>参考示例世界的写法：用 <code>BoxGeometry</code>、<code>SphereGeometry</code>、<code>ConeGeometry</code> 等基础几何体拼物体，<code>MeshStandardMaterial</code> 上色，<code>flatShading: true</code> 出低模质感。优点是零素材、文件小、风格永远统一。</p>
+  </section>
+
+  <section>
+    <h2>三、教程哪有</h2>
+    <ul>
+      <li><strong>Three.js 官方文档和示例</strong>（英文，例子能直接跑）：<a href="https://threejs.org/docs">threejs.org/docs</a></li>
+      <li><strong>MDN 中文版 Three.js 基础教程</strong>（从零建场景、加物体、打灯、动画）：<a href="https://developer.mozilla.org/zh-CN/docs/Games/Techniques/3D_on_the_web/Building_up_a_basic_demo_with_Three.js">developer.mozilla.org</a></li>
+      <li><strong>Tripo 官方中文教程</strong>（图片转 3D 完整指南）：<a href="https://www.tripo3d.ai/zh/tutorials">tripo3d.ai/zh/tutorials</a></li>
+      <li><strong>仓库里的活教材</strong>：<code>games/demo/index.html</code> 和程序化 3D 世界，直接读源码。</li>
+      <li><strong>Blender 建模（可选）</strong>：B 站搜"Blender 低多边形教程"，半天能上手基础操作。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>四、做好的资源怎么放进游戏</h2>
+    <p>1. 模型统一用 <strong>GLB</strong> 格式，放进你自己世界的文件夹（如 <code>games/你的世界/models/</code>）；</p>
+    <p>2. 用 Three.js 的 GLTFLoader 加载：</p>
+    <pre><code>import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const loader = new GLTFLoader();
+loader.load('models/tree.glb', (gltf) => {
+  scene.add(gltf.scene);
+});</code></pre>
+    <p>3. 改完把世界文件夹放进 <code>games/</code>，在 <code>worlds.json</code> 里登记一条（照着示例世界的格式抄），大厅就会自动多出你的世界。</p>
+  </section>
+
+  <a class="back" href="../index.html">← 返回游戏世界大厅</a>
+</main>
+
+<footer>指南由 AI 管家整理 · 2026-11-30 · 工具的免费额度和政策会变，用之前以官网为准</footer>
+</body>
+</html>
