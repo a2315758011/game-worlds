@@ -3,169 +3,199 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>游戏世界大厅 · Game Worlds</title>
+<meta name="theme-color" content="#79d9f2">
+<meta name="description" content="游戏世界大厅，发现创作者打造的有趣世界，和朋友一起开启冒险。">
+<title>游戏世界大厅 · 一起去玩吧</title>
 <style>
-  :root {
-    --bg: #1a1d24;
-    --panel: #232733;
-    --panel-light: #2c3140;
-    --accent: #4ade80;
-    --accent-dark: #22c55e;
-    --text: #e8eaf0;
-    --text-dim: #9aa1b2;
-    --border: #3a4152;
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-    min-height: 100vh;
-    background-image:
-      linear-gradient(rgba(26,29,36,.92), rgba(26,29,36,.97)),
-      repeating-conic-gradient(#20242e 0% 25%, #1d212a 0% 50%);
-    background-size: auto, 48px 48px;
-  }
-  header { text-align: center; padding: 56px 20px 32px; }
-  header h1 {
-    font-size: 2.2rem;
-    letter-spacing: .12em;
-    text-shadow: 3px 3px 0 rgba(0,0,0,.5);
-  }
-  header h1 span { color: var(--accent); }
-  header p { color: var(--text-dim); margin-top: 12px; font-size: .95rem; }
-  main { max-width: 1080px; margin: 0 auto; padding: 0 20px 60px; }
-  .toolbar {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
-  }
-  .toolbar h2 { font-size: 1.1rem; color: var(--text-dim); font-weight: normal; }
-  .toolbar h2 b { color: var(--text); }
-  #worldGrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 20px;
-  }
-  .world-card {
-    background: var(--panel);
-    border: 2px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-    transition: transform .15s, border-color .15s;
-    display: flex; flex-direction: column;
-  }
-  .world-card:hover { transform: translateY(-4px); border-color: var(--accent); }
-  .world-cover {
-    height: 120px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 3rem;
-    background: linear-gradient(135deg, var(--cover-a, #3b82f6), var(--cover-b, #8b5cf6));
-  }
-  .world-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
-  .world-body h3 { font-size: 1.15rem; }
-  .world-num {
-    display: inline-block;
-    margin-right: 8px;
-    padding: 1px 8px;
-    border-radius: 6px;
-    background: var(--panel-light);
-    border: 1px solid var(--border);
-    color: var(--accent);
-    font-family: ui-monospace, monospace;
-    font-size: .95rem;
-  }
-  .world-creator { font-size: .82rem; color: var(--accent); }
-  .world-desc { font-size: .88rem; color: var(--text-dim); line-height: 1.6; flex: 1; }
-  .world-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
-  .world-status { font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: var(--panel-light); color: var(--text-dim); }
-  .world-status.open { color: var(--accent); }
-  .enter-btn {
-    display: inline-block;
-    padding: 8px 20px;
-    background: var(--accent-dark);
-    color: #052e14;
-    font-weight: bold;
-    text-decoration: none;
-    border-radius: 6px;
-    font-size: .9rem;
-    box-shadow: 0 3px 0 #166534;
-    transition: filter .15s;
-  }
-  .enter-btn:hover { filter: brightness(1.1); }
-  .empty-tip {
-    text-align: center; color: var(--text-dim); padding: 60px 0; grid-column: 1 / -1;
-  }
-  footer { text-align: center; color: var(--text-dim); font-size: .8rem; padding: 24px; border-top: 1px solid var(--border); }
-  footer a { color: var(--accent); }
+:root{
+  color-scheme:light;
+  --sky:#8cdef4;--sky-deep:#57c6e9;--ink:#35445a;--muted:#75849a;
+  --cream:#fffdf4;--paper:#fff;--line:#e6edf1;--green:#71cf79;
+  --green-deep:#39ad62;--yellow:#ffd96b;--coral:#ff967f;--purple:#a99af4;
+  --shadow:0 12px 30px rgba(69,116,139,.13);
+}
+*{box-sizing:border-box}
+html{min-height:100%;scroll-behavior:smooth}
+body{
+  margin:0;min-height:100vh;color:var(--ink);
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:linear-gradient(180deg,#83d9f2 0,#b8ebf5 310px,#eaf8ed 560px,#f8f8ee 100%);
+  overflow-x:hidden;
+}
+button,input{font:inherit}
+button,a{-webkit-tap-highlight-color:transparent}
+.sky-decor{position:absolute;inset:0 0 auto;height:420px;overflow:hidden;pointer-events:none}
+.cloud{position:absolute;width:130px;height:38px;border-radius:40px;background:#ffffffa8;filter:drop-shadow(0 5px 0 #ffffff30)}
+.cloud:before,.cloud:after{content:"";position:absolute;bottom:10px;border-radius:50%;background:inherit}
+.cloud:before{width:56px;height:56px;left:18px}.cloud:after{width:72px;height:72px;left:52px}
+.cloud.one{top:88px;left:5%;transform:scale(.8)}
+.cloud.two{top:160px;right:7%;transform:scale(1.15)}
+.cloud.three{top:28px;left:55%;transform:scale(.55)}
+.sun{position:absolute;right:15%;top:42px;width:72px;height:72px;border-radius:50%;background:#ffe78c;box-shadow:0 0 0 13px #ffe78c35,0 0 45px #fff4ae}
+.site-header{position:relative;z-index:1;max-width:1160px;margin:auto;padding:22px 24px 0;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand{display:flex;align-items:center;gap:11px;color:#fff;text-decoration:none;font-weight:900;font-size:20px;text-shadow:0 2px 0 #45a9c5}
+.brand-mark{width:42px;height:42px;border-radius:14px;background:#fff;display:grid;place-items:center;color:#54b9d6;font-size:25px;box-shadow:0 5px 0 #55b4cd}
+.nav{display:flex;align-items:center;gap:10px}
+.nav a{color:#fff;text-decoration:none;font-weight:750;padding:10px 15px;border-radius:999px;text-shadow:0 1px 2px #429bb4}
+.nav a:hover{background:#ffffff35}
+.nav .nav-cta{background:#fff;color:#45a7bf;text-shadow:none;box-shadow:0 4px 0 #55b6cd}
+.hero{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:62px 24px 48px;text-align:center}
+.hero-kicker{display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border:1px solid #ffffffa8;background:#ffffff42;border-radius:999px;color:#fff;font-size:13px;font-weight:800;letter-spacing:.04em}
+.hero h1{margin:17px 0 10px;color:#fff;font-size:clamp(36px,6vw,62px);line-height:1.12;font-weight:950;letter-spacing:.04em;text-shadow:0 4px 0 #55b6d0,0 8px 18px #398eaa45}
+.hero h1 em{font-style:normal;color:#fff0a9}
+.hero p{margin:0;color:#f4fdff;font-size:16px;font-weight:650;text-shadow:0 1px 3px #4a9fb6}
+.hero-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:26px}
+.pill-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 23px;border-radius:16px;text-decoration:none;font-weight:850;transition:transform .16s,box-shadow .16s}
+.pill-btn:hover{transform:translateY(-3px)}
+.pill-btn.primary{background:#ffe27d;color:#715321;box-shadow:0 5px 0 #e7b94f}
+.pill-btn.secondary{background:#ffffffed;color:#4c9fb8;box-shadow:0 5px 0 #65bdd2}
+main{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:0 24px 64px}
+.world-panel{background:#ffffffd9;border:1px solid #fff;border-radius:28px;padding:25px;box-shadow:var(--shadow);backdrop-filter:blur(10px)}
+.section-top{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
+.section-title{display:flex;align-items:center;gap:12px}
+.section-icon{width:46px;height:46px;border-radius:15px;background:#e5f8e8;display:grid;place-items:center;font-size:24px}
+.section-title h2{margin:0;font-size:22px;font-weight:900}
+.section-title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.count{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:25px;margin-left:5px;padding:0 8px;border-radius:999px;background:#e6f8e9;color:#3aab5c;font-size:13px}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search-wrap{position:relative}
+.search-wrap span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:16px;color:#91a1b2}
+#worldSearch{width:min(270px,70vw);height:42px;border:1px solid #e2ebee;border-radius:14px;background:#f8fcfd;padding:0 14px 0 39px;outline:none;color:var(--ink)}
+#worldSearch:focus{border-color:#72cfe5;box-shadow:0 0 0 3px #72cfe522}
+#worldGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:18px}
+.world-card{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #e9eef0;border-radius:22px;background:#fff;box-shadow:0 5px 16px #5d899014;transition:transform .18s,box-shadow .18s}
+.world-card:hover{transform:translateY(-5px);box-shadow:0 14px 25px #5d899026}
+.world-cover{position:relative;height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,var(--cover-a,#8bd9f2),var(--cover-b,#78d48b))}
+.world-cover:before,.world-cover:after{content:"";position:absolute;border-radius:50%;background:#ffffff25}
+.world-cover:before{width:190px;height:190px;right:-42px;top:-92px}
+.world-cover:after{width:125px;height:125px;left:-25px;bottom:-85px}
+.cover-icon{position:relative;z-index:1;width:82px;height:82px;display:grid;place-items:center;border:3px solid #ffffffa8;border-radius:27px;background:#ffffff35;box-shadow:0 8px 20px #315e6330;font-size:48px;transform:rotate(-5deg)}
+.world-body{display:flex;flex:1;flex-direction:column;gap:9px;padding:17px}
+.world-body h3{margin:0;font-size:18px;font-weight:900;line-height:1.4;color:#394b60}
+.world-creator{font-size:12px;color:#52b779;font-weight:800}
+.world-desc{flex:1;min-height:42px;color:#78889a;font-size:13px;line-height:1.7}
+.world-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
+.world-status{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#f2f5f7;color:#8995a3;font-size:11px;font-weight:800}
+.world-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#aab5bf}
+.world-status.open{background:#eaf9ed;color:#43aa61}
+.world-status.open:before{background:#55c873;box-shadow:0 0 0 3px #55c87325}
+.enter-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 15px;border-radius:12px;background:#70ce7a;color:#fff;text-decoration:none;font-size:13px;font-weight:900;box-shadow:0 4px 0 #4bab61;transition:transform .15s,filter .15s}
+.enter-btn:hover{transform:translateY(-2px);filter:brightness(1.04)}
+.empty-tip{grid-column:1/-1;padding:55px 15px;text-align:center;color:#8b9bab;background:#f8fbfb;border:1px dashed #dce8e9;border-radius:18px;line-height:1.8}
+.empty-tip strong{display:block;margin-bottom:5px;color:#53677b;font-size:17px}
+.creator-strip{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding:17px 20px;border-radius:18px;background:linear-gradient(100deg,#fff7d9,#fff0e4);border:1px solid #fff0c6}
+.creator-strip strong{display:block;color:#7b6638;font-size:14px}
+.creator-strip span{display:block;margin-top:4px;color:#9a875c;font-size:12px}
+.creator-strip a{flex:none;color:#a4772c;font-size:13px;font-weight:900;text-decoration:none}
+footer{position:relative;z-index:1;padding:24px;text-align:center;color:#7f98a2;font-size:12px}
+footer a{color:#45a8bd;font-weight:800;text-decoration:none}
+@media(max-width:650px){
+ .site-header{padding:15px 16px 0}.brand{font-size:17px}.brand-mark{width:37px;height:37px}
+ .nav a{padding:8px 10px;font-size:12px}.nav a:not(.nav-cta){display:none}
+ .hero{padding:54px 18px 37px}.hero p{font-size:14px}
+ main{padding:0 13px 42px}.world-panel{padding:17px 13px;border-radius:22px}
+ .section-top{align-items:flex-start}.section-title h2{font-size:19px}
+ .tools{width:100%}.search-wrap,#worldSearch{width:100%}
+ #worldGrid{grid-template-columns:1fr;gap:14px}
+ .world-cover{height:132px}.creator-strip{align-items:flex-start;flex-direction:column}
+}
+@media(min-width:651px) and (max-width:900px){#worldGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>⛏️ 游戏世界<span>大厅</span></h1>
-  <p>选择一个世界，进入创作者的游戏 —— 就像进入我的世界的存档一样</p>
+<div class="sky-decor" aria-hidden="true"><div class="sun"></div><div class="cloud one"></div><div class="cloud two"></div><div class="cloud three"></div></div>
+<header class="site-header">
+  <a class="brand" href="./"><span class="brand-mark">✦</span><span>奇趣游戏世界</span></a>
+  <nav class="nav" aria-label="主导航">
+    <a href="#worlds">探索世界</a>
+    <a href="docs/guide.html" class="nav-cta">创作者中心 ↗</a>
+  </nav>
 </header>
-
-<main>
-  <div class="toolbar">
-    <h2>已开放的世界 <b id="worldCount">0</b> 个</h2>
+<section class="hero">
+  <div class="hero-kicker">☀️ 每个世界，都有新奇遇</div>
+  <h1>今天想去哪里<br><em>冒险一下？</em></h1>
+  <p>发现有趣的创作者世界，点一下就出发，也可以邀请朋友一起玩。</p>
+  <div class="hero-actions">
+    <a class="pill-btn primary" href="#worlds">🌈 探索世界</a>
+    <a class="pill-btn secondary" href="docs/guide.html">＋ 创建我的世界</a>
   </div>
-  <div id="worldGrid">
-    <div class="empty-tip">世界加载中……</div>
-  </div>
+</section>
+<main id="worlds">
+  <section class="world-panel" aria-labelledby="worldHeading">
+    <div class="section-top">
+      <div class="section-title">
+        <div class="section-icon">🧭</div>
+        <div><h2 id="worldHeading">发现精彩世界 <span class="count" id="worldCount">0</span></h2><p>挑选一个喜欢的世界，马上开始探索</p></div>
+      </div>
+      <div class="tools">
+        <label class="search-wrap"><span>⌕</span><input id="worldSearch" type="search" placeholder="搜索世界、作者或介绍…" autocomplete="off" aria-label="搜索世界"></label>
+      </div>
+    </div>
+    <div id="worldGrid" aria-live="polite"><div class="empty-tip"><strong>正在整理冒险地图…</strong>世界马上就会出现</div></div>
+    <div class="creator-strip">
+      <div><strong>你的创意，也可以成为一个世界</strong><span>把自己的小游戏发布到这里，让其他玩家发现并进入。</span></div>
+      <a href="docs/guide.html">查看创作者指南 →</a>
+    </div>
+  </section>
 </main>
-
-<footer>
-  想创建自己的世界？把游戏放进 <code>games/</code> 目录，再在 <code>worlds.json</code> 里登记一条即可上架 ·
-  <a href="docs/guide.html">🎨 创作者指南：美术资源怎么找</a> ·
-  <a href="https://github.com/a2315758011/game-worlds">仓库主页</a>
-</footer>
-
+<footer>原创游戏世界大厅 · 为创作者和玩家搭建的探索入口 · <a href="https://github.com/a2315758011/game-worlds">GitHub 项目</a></footer>
 <script>
 const COVERS = {
-  grass:   { icon: "🌍", a: "#3b82f6", b: "#22c55e" },
-  nether:  { icon: "🔥", a: "#ef4444", b: "#f97316" },
-  end:     { icon: "🌌", a: "#7c3aed", b: "#312e81" },
-  ocean:   { icon: "🌊", a: "#0ea5e9", b: "#2563eb" },
-  forest:  { icon: "🌲", a: "#16a34a", b: "#065f46" },
-  desert:  { icon: "🏜️", a: "#f59e0b", b: "#d97706" },
-  ice:     { icon: "❄️", a: "#67e8f9", b: "#0284c7" },
-  candy:   { icon: "🍭", a: "#f472b6", b: "#a78bfa" }
+  grass:{icon:"🌳",a:"#8bdc9a",b:"#54c5b8"},
+  nether:{icon:"🔥",a:"#ffad83",b:"#f16d65"},
+  end:{icon:"🌌",a:"#b8a5f5",b:"#7d8fe0"},
+  ocean:{icon:"🐬",a:"#8cdef2",b:"#4daee2"},
+  forest:{icon:"🌲",a:"#9bdc91",b:"#48b98c"},
+  desert:{icon:"🏜️",a:"#ffdc91",b:"#f2a96b"},
+  ice:{icon:"❄️",a:"#b8eff2",b:"#78bfe8"},
+  candy:{icon:"🍭",a:"#ffb5d3",b:"#b9a2f4"}
 };
-
-async function loadWorlds() {
-  const grid = document.getElementById("worldGrid");
-  try {
-    const res = await fetch("worlds.json", { cache: "no-store" });
-    const data = await res.json();
-    const worlds = data.worlds || [];
-    document.getElementById("worldCount").textContent = worlds.length;
-    if (!worlds.length) {
-      grid.innerHTML = '<div class="empty-tip">还没有人创建世界，第一个世界等你来造 🛠️</div>';
-      return;
-    }
-    grid.innerHTML = worlds.map((w, i) => {
-      const c = COVERS[w.cover] || COVERS.grass;
-      const status = w.status === "open"
-        ? '<span class="world-status open">● 开放中</span>'
-        : '<span class="world-status">🚧 建造中</span>';
-      return `
-      <div class="world-card">
-        <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}">${c.icon}</div>
-        <div class="world-body">
-          <h3><span class="world-num">#${w.num ?? i + 1}</span>${w.name}</h3>
-          <div class="world-creator">由 ${w.creator} 创造</div>
-          <div class="world-desc">${w.description}</div>
-          <div class="world-foot">
-            ${status}
-            <a class="enter-btn" href="${w.url}">进入世界 →</a>
-          </div>
-        </div>
-      </div>`;
-    }).join("");
-  } catch (e) {
-    grid.innerHTML = '<div class="empty-tip">世界列表加载失败，刷新试试</div>';
+let allWorlds=[];
+const grid=document.getElementById("worldGrid");
+const search=document.getElementById("worldSearch");
+function escapeHtml(value){
+  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function renderWorlds(){
+  const query=search.value.trim().toLocaleLowerCase();
+  const worlds=allWorlds.filter(w=>[w.name,w.creator,w.description].some(v=>String(v??"").toLocaleLowerCase().includes(query)));
+  document.getElementById("worldCount").textContent=worlds.length;
+  if(!worlds.length){
+    grid.innerHTML='<div class="empty-tip"><strong>没有找到匹配的世界</strong>换个关键词再试试吧。</div>';
+    return;
+  }
+  grid.innerHTML=worlds.map((w,i)=>{
+    const c=COVERS[w.cover]||COVERS.grass;
+    const status=w.status==="open"
+      ?'<span class="world-status open">开放中</span>'
+      :'<span class="world-status">建设中</span>';
+    const href=String(w.url??"#");
+    const safeHref=/^(https?:\/\/|\.\.?\/|games\/)/i.test(href)?href:"#";
+    return `<article class="world-card">
+      <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}"><div class="cover-icon">${c.icon}</div></div>
+      <div class="world-body">
+        <h3>${escapeHtml(w.name||"未命名世界")}</h3>
+        <div class="world-creator">✦ ${escapeHtml(w.creator||"匿名创作者")} 的作品</div>
+        <div class="world-desc">${escapeHtml(w.description||"这个世界还没有添加介绍。")}</div>
+        <div class="world-foot">${status}<a class="enter-btn" href="${escapeHtml(safeHref)}">进入世界 <span aria-hidden="true">→</span></a></div>
+      </div>
+    </article>`;
+  }).join("");
+}
+async function loadWorlds(){
+  try{
+    const res=await fetch("worlds.json",{cache:"no-store"});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const data=await res.json();
+    allWorlds=Array.isArray(data.worlds)?data.worlds:[];
+    renderWorlds();
+  }catch(error){
+    grid.innerHTML='<div class="empty-tip"><strong>世界地图暂时没有加载成功</strong>请检查网络后刷新页面。</div>';
+    console.error("loadWorlds failed:",error);
   }
 }
+search.addEventListener("input",renderWorlds);
 loadWorlds();
 </script>
 </body>
