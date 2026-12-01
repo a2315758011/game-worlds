@@ -44,8 +44,10 @@ button:hover{filter:brightness(1.03);transform:translateY(-1px)}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #d0e4dc}
 button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
 #stats{font-size:11px;color:#7b9290;margin-top:10px;line-height:1.7}
-@media(max-width:600px){#coinBar{left:8px;top:8px}#helpBtn{right:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
+@media(max-width:600px){#coinBar{left:8px;top:8px}#helpBtn{right:8px;top:8px}#fsBtn{right:104px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
 #helpBtn{position:fixed;right:16px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:17px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
+#fsBtn{position:fixed;right:112px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:19px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
+#fsBtn.on{background:#ffe184;color:#84652b;box-shadow:0 4px 0 #d5ad52}
 #helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
 #helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
@@ -55,7 +57,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
-@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{right:104px;top:8px}}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -84,6 +86,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
+<div id="fsBtn" title="全屏横屏">⛶</div>
 <div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮</div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="flash"></div>
@@ -310,6 +313,22 @@ buildWorld();
 
 const helpBox=document.getElementById('helpBox');
 document.getElementById('helpBtn').addEventListener('click',()=>helpBox.classList.toggle('open'));
+
+const fsBtn=document.getElementById('fsBtn');
+fsBtn.addEventListener('click',async()=>{
+  try{
+    if(!document.fullscreenElement){
+      await document.documentElement.requestFullscreen();
+      if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock('landscape').catch(()=>{});
+      fsBtn.classList.add('on'); fsBtn.textContent='✕';
+    }else{
+      if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock();
+      await document.exitFullscreen();
+      fsBtn.classList.remove('on'); fsBtn.textContent='⛶';
+    }
+  }catch(e){}
+});
+document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement){fsBtn.classList.remove('on');fsBtn.textContent='⛶';} });
 
 // ---------- 底部物品栏（迷你世界式） ----------
 const hotbarEl=document.getElementById('hotbar');
