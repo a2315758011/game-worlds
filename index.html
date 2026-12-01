@@ -63,6 +63,17 @@
   }
   .world-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
   .world-body h3 { font-size: 1.15rem; }
+  .world-num {
+    display: inline-block;
+    margin-right: 8px;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background: var(--panel-light);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: ui-monospace, monospace;
+    font-size: .95rem;
+  }
   .world-creator { font-size: .82rem; color: var(--accent); }
   .world-desc { font-size: .88rem; color: var(--text-dim); line-height: 1.6; flex: 1; }
   .world-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
@@ -132,7 +143,7 @@ async function loadWorlds() {
       grid.innerHTML = '<div class="empty-tip">还没有人创建世界，第一个世界等你来造 🛠️</div>';
       return;
     }
-    grid.innerHTML = worlds.map(w => {
+    grid.innerHTML = worlds.map((w, i) => {
       const c = COVERS[w.cover] || COVERS.grass;
       const status = w.status === "open"
         ? '<span class="world-status open">● 开放中</span>'
@@ -141,7 +152,7 @@ async function loadWorlds() {
       <div class="world-card">
         <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}">${c.icon}</div>
         <div class="world-body">
-          <h3>${w.name}</h3>
+          <h3><span class="world-num">#${w.num ?? i + 1}</span>${w.name}</h3>
           <div class="world-creator">由 ${w.creator} 创造</div>
           <div class="world-desc">${w.description}</div>
           <div class="world-foot">
