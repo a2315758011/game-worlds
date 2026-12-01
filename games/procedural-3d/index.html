@@ -14,17 +14,18 @@ h1{font-size:15px;margin:0 0 5px}p{font-size:12px;color:#b6c6cc;line-height:1.5;
 button{border:1px solid #ffffff24;background:#253844;color:#f4fbff;padding:8px 10px;border-radius:8px;font-size:12px;cursor:pointer}
 button:hover{background:#345366}button.primary{background:#167d73;border-color:#35b8a6}
 #stats{font-size:11px;color:#a9c0c8;margin-top:10px;line-height:1.6}
-#hint{position:fixed;right:16px;bottom:14px;padding:8px 11px;border-radius:9px;background:#101c24c9;color:#d2e0e4;font-size:11px}
+#helpBtn{position:fixed;right:16px;bottom:14px;z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff30;background:#101c24c9;color:#d2e0e4;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#helpBox{position:fixed;right:16px;bottom:56px;z-index:2;padding:10px 12px;border-radius:10px;background:#101c24e6;color:#d2e0e4;font-size:11px;line-height:1.9;display:none}
+#helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:8px 12px;border-radius:9px;background:#173b39;color:#eafff8;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
-#movehelp{position:fixed;left:16px;bottom:14px;padding:8px 11px;border-radius:9px;background:#101c24c9;color:#d2e0e4;font-size:11px}
 #mobilepad{display:none;position:fixed;right:16px;bottom:55px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:5px;touch-action:none}
 #mobilepad button{padding:0;font-size:17px;background:#172b35cc;border-color:#ffffff35;touch-action:none}
 #mobilepad button[data-key="KeyW"]{grid-column:2;grid-row:1}
 #mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
-@media(max-width:700px){#mobilepad{display:grid}#movehelp{left:8px;bottom:8px;font-size:10px}}
-@media(max-width:600px){#panel{top:8px;left:8px;padding:11px;width:calc(100vw - 16px)}#hint{right:8px;bottom:8px}}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;bottom:8px}}
+@media(max-width:600px){#panel{top:8px;left:8px;padding:11px;width:calc(100vw - 16px)}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
@@ -33,7 +34,6 @@ button:hover{background:#345366}button.primary{background:#167d73;border-color:#
 <body>
 <div id="panel">
   <h1>轻量程序化 3D 世界</h1>
-  <p>场景由代码实时生成：没有外部模型、贴图或美术资源包。WASD 控制玩家，拖动旋转视角，滚轮缩放，点击物体选中。</p>
   <div class="row">
     <button class="primary" id="addTree">＋ 树木</button>
     <button id="addRock">＋ 岩石</button>
@@ -45,8 +45,8 @@ button:hover{background:#345366}button.primary{background:#167d73;border-color:#
   </div>
   <div id="stats">初始化中…</div>
 </div>
-<div id="hint">鼠标拖动：旋转　滚轮：缩放　点击：选择</div>
-<div id="movehelp">移动：WASD / 方向键　·　角色跟随镜头方向移动</div>
+<div id="helpBtn">?</div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体</div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="toast"></div>
 <script type="module">
@@ -208,6 +208,9 @@ function add(kind){
   updateStats(); toast(`已添加${kind}`);
 }
 buildWorld();
+
+const helpBox=document.getElementById('helpBox');
+document.getElementById('helpBtn').addEventListener('click',()=>helpBox.classList.toggle('open'));
 
 // Procedural low-poly player: no downloaded model or texture.
 const player = new THREE.Group();
