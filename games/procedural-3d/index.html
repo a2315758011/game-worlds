@@ -43,10 +43,11 @@ button:hover{filter:brightness(1.03);transform:translateY(-1px)}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #d0e4dc}
 button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
 #stats{font-size:11px;color:#7b9290;margin-top:10px;line-height:1.7}
-@media(max-width:600px){#helpBtn{right:8px;top:8px}#fsBtn{right:54px;top:8px}#modeBtn{left:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
+@media(max-width:600px){#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
 #helpBtn{position:fixed;right:16px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:17px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
-#fsBtn{position:fixed;right:62px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:19px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
+#fsBtn{position:fixed;left:16px;top:64px;z-index:2;padding:8px 13px;border:2px solid #fff;border-radius:999px;background:#fffdf0;color:#67a8b6;font-size:12px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2;user-select:none;white-space:nowrap}
 #fsBtn.on{background:#ffe184;color:#84652b;box-shadow:0 4px 0 #d5ad52}
+body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100%);transform-origin:top left;overflow:hidden}
 #modeBtn{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#ffe184;color:#84652b;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #d5ad52;user-select:none}
 #modeBtn.create{background:#cfe6ff;color:#3d6a8a;box-shadow:0 4px 0 #7fa8c9}
 #helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
@@ -58,7 +59,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
-@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{right:54px;top:8px}#modeBtn{left:8px;top:8px}}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -86,9 +87,9 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="fsBtn" title="全屏横屏">⛶</div>
+<div id="fsBtn" title="横屏游玩">⛶ 横屏游玩</div>
 <div id="modeBtn" title="切换创造 / 游玩">🔨 创造</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>游玩模式：键盘 1–6 或右下按钮放技能<br>创造模式：点底部物品栏 → 点地面放置</div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>游玩模式：键盘 1–6 或右下按钮放技能<br>创造模式：点底部物品栏 → 点地面放置<br>「⛶ 横屏游玩」：一键切换横屏</div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
@@ -632,22 +633,45 @@ SKILLS.forEach(cfg=>{
 addEventListener('keydown',e=>{ const k=parseInt(e.key); if(k>=1&&k<=6&&!createMode){ ac(); playSkill(k-1); } });
 document.addEventListener('pointerdown',()=>ac(),{once:true});
 
-// ---------- 全屏横屏 ----------
+// ---------- 横屏游玩 ----------
 const fsBtn=document.getElementById('fsBtn');
+let fakeLs=false;
+function applyLandscapeSize(){
+  const w=fakeLs?innerHeight:innerWidth, h=fakeLs?innerWidth:innerHeight;
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setSize(w,h);
+}
+function setFsBtn(on,label){ fsBtn.classList.toggle('on',on); fsBtn.textContent=label; }
+function exitLs(){
+  fakeLs=false;
+  document.body.classList.remove('fake-ls');
+  document.body.style.width='';document.body.style.height='';
+  if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock();
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  setFsBtn(false,'⛶ 横屏游玩');
+  applyLandscapeSize();
+}
 fsBtn.addEventListener('click',async()=>{
+  if(fakeLs){ exitLs(); return; }
+  let native=false;
   try{
-    if(!document.fullscreenElement){
-      await document.documentElement.requestFullscreen();
-      if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock('landscape').catch(()=>{});
-      fsBtn.classList.add('on'); fsBtn.textContent='✕';
-    }else{
-      if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock();
-      await document.exitFullscreen();
-      fsBtn.classList.remove('on'); fsBtn.textContent='⛶';
-    }
+    if(!document.fullscreenElement&&document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    if(screen.orientation&&screen.orientation.lock){ await screen.orientation.lock('landscape'); native=true; }
   }catch(e){}
+  if(native||innerWidth>innerHeight){
+    setFsBtn(true,'✕'); toast('横屏游玩中');
+  }else{
+    // 设备不支持锁定横屏（如 iOS）：旋转画面模拟横屏，手机竖着拿即可
+    fakeLs=true;
+    document.body.classList.add('fake-ls');
+    document.body.style.width=innerHeight+'px';
+    document.body.style.height=innerWidth+'px';
+    setFsBtn(true,'📱 竖屏');
+    applyLandscapeSize();
+    toast('横屏模式开启：手机竖着拿即可');
+  }
 });
-document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement){fsBtn.classList.remove('on');fsBtn.textContent='⛶';} });
+document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&!fakeLs){ setFsBtn(false,'⛶ 横屏游玩'); applyLandscapeSize(); } });
 
 // ---------- 模式切换：游玩 / 创造 ----------
 let createMode=false;
@@ -676,21 +700,27 @@ player.position.set(playerX,groundY(playerX,playerZ),playerZ);
 
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 let down=false, moved=false, lastX=0,lastY=0;
+// 横屏模拟时把屏幕坐标换算回游戏坐标
+const lsPt=e=>fakeLs?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
 renderer.domElement.addEventListener('pointerdown',e=>{
-  down=true;moved=false;lastX=e.clientX;lastY=e.clientY;
+  const p=lsPt(e);
+  down=true;moved=false;lastX=p.x;lastY=p.y;
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove',e=>{
   if(!down)return;
-  const dx=e.clientX-lastX,dy=e.clientY-lastY;
+  const p=lsPt(e);
+  const dx=p.x-lastX,dy=p.y-lastY;
   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
   yaw-=dx*.006;pitch=Math.max(.12,Math.min(1.42,pitch+dy*.005));
-  lastX=e.clientX;lastY=e.clientY;updateCamera();
+  lastX=p.x;lastY=p.y;updateCamera();
 });
 renderer.domElement.addEventListener('pointerup',e=>{
   down=false;
   if(!moved){
-    pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+    const p=lsPt(e);
+    const w=fakeLs?innerHeight:innerWidth, h=fakeLs?innerWidth:innerHeight;
+    pointer.set((p.x/w)*2-1,-(p.y/h)*2+1);
     raycaster.setFromCamera(pointer,camera);
     if(placeKind){
       const gh=raycaster.intersectObjects(groundMeshes,true);
@@ -713,8 +743,9 @@ renderer.domElement.addEventListener('wheel',e=>{
 },{passive:true});
 
 addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
+  if(fakeLs&&innerWidth>innerHeight) exitLs();
+  if(fakeLs){ document.body.style.width=innerHeight+'px'; document.body.style.height=innerWidth+'px'; }
+  applyLandscapeSize();
 });
 const clock=new THREE.Clock();
 function animate(){
