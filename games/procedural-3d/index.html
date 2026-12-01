@@ -53,9 +53,13 @@ body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100
 #helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
 #helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
-#joy{display:none;position:fixed;left:24px;bottom:60px;width:124px;height:124px;border-radius:50%;border:2px solid #ffffffcc;background:#fffdf05c;backdrop-filter:blur(4px);touch-action:none;z-index:3;box-shadow:0 6px 14px #466b7330}
-#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:2px solid #fff;box-shadow:0 4px 0 #d69c70;pointer-events:none}
-@media(max-width:700px){#joy{display:block}#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}}
+#mobilepad{display:none;position:fixed;left:16px;bottom:55px;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:6px;touch-action:none}
+#mobilepad button{padding:0;font-size:18px;background:#fffdf0df;border:2px solid #fff;color:#65aab6;box-shadow:0 4px 0 #75b8c2;touch-action:none}
+#mobilepad button[data-key="KeyW"]{grid-column:2;grid-row:1}
+#mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
+#mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
+#mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -85,8 +89,8 @@ body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100
 <div id="helpBtn">?</div>
 <div id="fsBtn" title="横屏游玩">⛶ 横屏游玩</div>
 <div id="modeBtn" title="切换创造 / 游玩">🔨 创造</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键，手机用左下摇杆<br>游玩模式：键盘 1–6 或右下按钮放技能<br>创造模式：点底部物品栏 → 点地面放置<br>「⛶ 横屏游玩」：一键切换横屏</div>
-<div id="joy"><div id="joyKnob"></div></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>游玩模式：键盘 1–6 或右下按钮放技能<br>创造模式：点底部物品栏 → 点地面放置<br>「⛶ 横屏游玩」：一键切换横屏</div>
+<div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
 <script type="module">
@@ -97,7 +101,7 @@ scene.background = new THREE.Color(0x9bc9d1);
 scene.fog = new THREE.Fog(0x9bc9d1, 60, 180);
 
 const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 400);
-let yaw = 0.72, pitch = 0.82, distance = 34;
+let yaw = 0.72, pitch = 0.24, distance = 15;
 const target = new THREE.Vector3(0, 1.1, 0);
 function updateCamera(){
   const cp = Math.cos(pitch);
@@ -693,24 +697,7 @@ let playerX=0, playerZ=5.4, walkPhase=0;
 const keys=new Set();
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
-// ---------- 虚拟摇杆 ----------
-const joyEl=document.getElementById('joy'), joyKnob=document.getElementById('joyKnob');
-let joyId=null, joyX=0, joyY=0;
-const JOY_R=44;
-function joyUpdate(e){
-  const rect=joyEl.getBoundingClientRect();
-  const sx=e.clientX-(rect.left+rect.width/2), sy=e.clientY-(rect.top+rect.height/2);
-  // 横屏模拟时把屏幕方向换算回游戏方向
-  let dx=fakeLs?sy:sx, dy=fakeLs?-sx:sy;
-  const d=Math.hypot(dx,dy);
-  if(d>JOY_R){dx*=JOY_R/d;dy*=JOY_R/d;}
-  joyKnob.style.transform=`translate(${dx}px,${dy}px)`;
-  joyX=dx/JOY_R; joyY=dy/JOY_R;
-}
-function joyReset(){ joyId=null; joyX=0; joyY=0; joyKnob.style.transform='translate(0,0)'; }
-joyEl.addEventListener('pointerdown',e=>{ e.preventDefault(); joyId=e.pointerId; joyEl.setPointerCapture(joyId); joyUpdate(e); });
-joyEl.addEventListener('pointermove',e=>{ if(joyId===e.pointerId) joyUpdate(e); });
-['pointerup','pointercancel'].forEach(ev=>joyEl.addEventListener(ev,e=>{ if(joyId===e.pointerId) joyReset(); }));
+document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
 player.position.set(playerX,groundY(playerX,playerZ),playerZ);
 
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
@@ -754,7 +741,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   }
 });
 renderer.domElement.addEventListener('wheel',e=>{
-  distance=Math.max(12,Math.min(96,distance+e.deltaY*.018));updateCamera();
+  distance=Math.max(8,Math.min(96,distance+e.deltaY*.018));updateCamera();
 },{passive:true});
 
 addEventListener('resize',()=>{
@@ -766,16 +753,14 @@ const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
-  const kForward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
-  const kStrafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
-  const forward=kForward-joyY, strafe=kStrafe+joyX;
-  const moveMag=Math.min(1,Math.hypot(forward,strafe));
-  if(moveMag>0.01){
-    const len=Math.hypot(forward,strafe)||1, f=forward/len*moveMag, st=strafe/len*moveMag;
+  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
+  const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
+  if(Math.abs(forward)+Math.abs(strafe)>0){
+    const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
     const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
     playerX+=dx*4.2*dt; playerZ+=dz*4.2*dt;
     const radius=Math.hypot(playerX,playerZ); if(radius>ISLAND_R){playerX*=ISLAND_R/radius;playerZ*=ISLAND_R/radius;}
-    playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10*(.4+.6*moveMag);
+    playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10;
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
   }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
