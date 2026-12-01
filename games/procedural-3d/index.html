@@ -9,9 +9,6 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a}
 canvas{display:block;width:100%;height:100%}
 #chip{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0eF;color:#52718a;font-size:12px;font-weight:850;box-shadow:0 4px 0 #6eacb7;backdrop-filter:blur(8px)}
-#coinBar{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0ee;color:#8a6a1f;font-size:13px;font-weight:900;box-shadow:0 4px 0 #d5bd6e}
-#modeBtn{position:fixed;left:16px;top:56px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#ffe184;color:#84652b;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #d5ad52;user-select:none}
-#modeBtn.create{background:#cfe6ff;color:#3d6a8a;box-shadow:0 4px 0 #7fa8c9}
 #hotbar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;padding:7px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;backdrop-filter:blur(10px);box-shadow:0 6px 14px #466b7340}
 .slot{width:52px;height:52px;border-radius:12px;border:2px solid #e3ecdf;background:#f4faf0;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:24px;transition:transform .12s}
 .slot:hover{transform:translateY(-2px)}
@@ -46,10 +43,8 @@ button:hover{filter:brightness(1.03);transform:translateY(-1px)}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #d0e4dc}
 button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
 #stats{font-size:11px;color:#7b9290;margin-top:10px;line-height:1.7}
-@media(max-width:600px){#coinBar{left:8px;top:8px}#modeBtn{left:8px;top:52px}#helpBtn{right:8px;top:8px}#fsBtn{right:104px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
+@media(max-width:600px){#helpBtn{right:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
 #helpBtn{position:fixed;right:16px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:17px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
-#fsBtn{position:fixed;right:112px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:19px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
-#fsBtn.on{background:#ffe184;color:#84652b;box-shadow:0 4px 0 #d5ad52}
 #helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
 #helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
@@ -59,7 +54,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
-@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{right:104px;top:8px}}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -76,8 +71,6 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 </script>
 </head>
 <body>
-<div id="coinBar">💰 <span id="coinVal">0</span></div>
-<div id="modeBtn" title="切换创造 / 游玩">🔨 创造</div>
 <div id="hotbar"></div>
 <div id="bagBtn" title="背包 / 商店 / 皮肤">🎒</div>
 <div id="panel">
@@ -89,8 +82,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="fsBtn" title="全屏横屏">⛶</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>游玩模式：键盘 1–6 或右下按钮放技能<br>创造模式：点底部物品栏 → 点地面放置</div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮</div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
@@ -280,58 +272,36 @@ const ITEMS={
   flower:{name:'花',  icon:'🌸',price:5, make:(x,z)=>makeFlower(x,z,1)},
   lamp:  {name:'路灯',icon:'🏮',price:18,make:(x,z)=>makeLamp(x,z,1)},
 };
-const inv={tree:5,rock:5,house:2,torch:2,flower:5,lamp:0};
-let coins=60;
+const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity};
 let placeKind=null;
 const SKINS=[
-  {id:'blue', name:'苍羽·海蓝', price:0,  c:{a:0x2b4c8c,d:0x18294e,s:0xc23b4e,t:0x2b4c8c}},
-  {id:'red',  name:'赤焰·焚天', price:40, c:{a:0xa83232,d:0x5c1a1a,s:0xffd46e,t:0xa83232}},
-  {id:'green',name:'翠风·林语', price:40, c:{a:0x2f8f5b,d:0x175a38,s:0xe8f5a0,t:0x2f8f5b}},
-  {id:'night',name:'暗夜·幽萤', price:60, c:{a:0x5b3a8c,d:0x2e1a4e,s:0x9ee8ff,t:0x5b3a8c}},
-  {id:'gold', name:'鎏金·王者', price:100,c:{a:0xc9a227,d:0x8a6a1f,s:0xfff0a0,t:0xc9a227}},
+  {id:'blue', name:'苍羽·海蓝', c:{a:0x2b4c8c,d:0x18294e,s:0xc23b4e,t:0x2b4c8c}},
+  {id:'red',  name:'赤焰·焚天', c:{a:0xa83232,d:0x5c1a1a,s:0xffd46e,t:0xa83232}},
+  {id:'green',name:'翠风·林语', c:{a:0x2f8f5b,d:0x175a38,s:0xe8f5a0,t:0x2f8f5b}},
+  {id:'night',name:'暗夜·幽萤', c:{a:0x5b3a8c,d:0x2e1a4e,s:0x9ee8ff,t:0x5b3a8c}},
+  {id:'gold', name:'鎏金·王者', c:{a:0xc9a227,d:0x8a6a1f,s:0xfff0a0,t:0xc9a227}},
 ];
-const skinOwned={blue:true};
 let curSkin='blue';
-function updateCoin(){ document.querySelector('#coinVal').textContent=coins; }
 function applySkin(id){
   const sk=SKINS.find(s=>s.id===id);
   armor.color.setHex(sk.c.a); armorD.color.setHex(sk.c.d);
   torsoM.color.setHex(sk.c.t); scarfM.color.setHex(sk.c.s);
 }
 function placeAt(kind,x,z){
-  inv[kind]--; ITEMS[kind].make(x,z);
-  updateStats(); renderHotbar();
-  if(inv[kind]<=0){ placeKind=null; renderHotbar(); toast(ITEMS[kind].name+'用完了'); }
+  ITEMS[kind].make(x,z);
+  updateStats();
 }
 function sellSelected(){
   if(!selected){toast('请先点击选择一个物体');return;}
   const kind=selected.userData.kind;
-  const entry=Object.entries(ITEMS).find(([k,it])=>it.name===kind);
-  const back=entry?Math.round(entry[1].price*.6):2;
   const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
   world.remove(selected);disposeObject(selected);selected=null;
-  coins+=back;updateCoin();updateStats();toast(`已拆除${kind}，返还${back}金币`);
+  updateStats();toast(`已拆除${kind}`);
 }
 buildWorld();
 
 const helpBox=document.getElementById('helpBox');
 document.getElementById('helpBtn').addEventListener('click',()=>helpBox.classList.toggle('open'));
-
-const fsBtn=document.getElementById('fsBtn');
-fsBtn.addEventListener('click',async()=>{
-  try{
-    if(!document.fullscreenElement){
-      await document.documentElement.requestFullscreen();
-      if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock('landscape').catch(()=>{});
-      fsBtn.classList.add('on'); fsBtn.textContent='✕';
-    }else{
-      if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock();
-      await document.exitFullscreen();
-      fsBtn.classList.remove('on'); fsBtn.textContent='⛶';
-    }
-  }catch(e){}
-});
-document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement){fsBtn.classList.remove('on');fsBtn.textContent='⛶';} });
 
 // ---------- 底部物品栏（迷你世界式） ----------
 const hotbarEl=document.getElementById('hotbar');
@@ -339,11 +309,10 @@ function renderHotbar(){
   hotbarEl.innerHTML='';
   for(const k in ITEMS){
     const d=document.createElement('div');
-    d.className='slot'+(inv[k]<=0?' empty':'')+(placeKind===k?' sel':'');
-    d.innerHTML=`${ITEMS[k].icon}${inv[k]>0?`<span class="cnt">${inv[k]}</span>`:''}`;
+    d.className='slot'+(placeKind===k?' sel':'');
+    d.innerHTML=`${ITEMS[k].icon}<span class="cnt">∞</span>`;
     d.title=ITEMS[k].name;
     d.onclick=()=>{
-      if(inv[k]<=0){toast('背包里没有'+ITEMS[k].name+'了，去商店买');return;}
       placeKind=(placeKind===k?null:k);
       renderer.domElement.style.cursor=placeKind?'crosshair':'';
       renderHotbar();
@@ -361,51 +330,43 @@ function renderPanel(){
   panel.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   if(tab==='bag'){
     let h='<div class="grid">';
-    for(const k in ITEMS) h+=`<div class="item"><span class="ic">${ITEMS[k].icon}</span><div class="nm">${ITEMS[k].name}</div><div class="own">×${inv[k]}</div></div>`;
+    for(const k in ITEMS) h+=`<div class="item"><span class="ic">${ITEMS[k].icon}</span><div class="nm">${ITEMS[k].name}</div><div class="own">×∞</div></div>`;
     h+='</div><div class="panelFoot"><button id="sellBtn" class="primary">拆除选中</button><button id="rebuildBtn">重开世界</button></div>';
-    h+='<div class="panelTip">点底部物品栏选中物品，再点地面放置；拆除选中的物体返还60%金币。</div>';
+    h+='<div class="panelTip">创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。</div>';
     panelBody.innerHTML=h;
     panelBody.querySelector('#sellBtn').onclick=sellSelected;
     panelBody.querySelector('#rebuildBtn').onclick=()=>{buildWorld();toast('世界已重开');};
   }else if(tab==='shop'){
     let h='<div class="grid">';
     for(const k in ITEMS){const it=ITEMS[k];
-      h+=`<div class="item ${coins<it.price?'soldout':''}" data-buy="${k}"><span class="ic">${it.icon}</span><div class="nm">${it.name}</div><div class="pr">💰${it.price}</div><div class="own">×${inv[k]}</div></div>`;}
-    h+='</div><div class="panelTip">金币每8秒自动+5，拆除物体也返钱。买完在底部物品栏点选放置。</div>';
+      h+=`<div class="item" data-buy="${k}"><span class="ic">${it.icon}</span><div class="nm">${it.name}</div><div class="pr">无限</div><div class="own">×∞</div></div>`;}
+    h+='</div><div class="panelTip">创造模式：所有物品无限供应，点一下直接选中，去底部物品栏或点地面放置。</div>';
     panelBody.innerHTML=h;
     panelBody.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
-      const k=el.dataset.buy,it=ITEMS[k];
-      if(coins<it.price){toast('金币不够，稍等片刻');return;}
-      coins-=it.price;inv[k]++;updateCoin();renderHotbar();renderPanel();toast('已购入'+it.name);
+      const k=el.dataset.buy;
+      placeKind=k;
+      renderer.domElement.style.cursor='crosshair';
+      renderHotbar();
+      panel.classList.remove('open');
+      toast('点击地面放置'+ITEMS[k].name+'，再点一次取消');
     });
   }else{
     let h='';
     SKINS.forEach(s=>{
-      const owned=!!skinOwned[s.id];
       h+=`<div class="skinrow ${curSkin===s.id?'on':''}" data-skin="${s.id}">
         <div class="sw" style="background:#${s.c.a.toString(16).padStart(6,'0')}"></div>
-        <div class="info"><b>${s.name}</b><div>${owned?(curSkin===s.id?'使用中':'已拥有·点击穿上'):'售价 💰'+s.price}</div></div>
-        ${owned?'':`<button data-buyskin="${s.id}">购买</button>`}
+        <div class="info"><b>${s.name}</b><div>${curSkin===s.id?'使用中':'点击穿上'}</div></div>
       </div>`;});
     panelBody.innerHTML=h;
     panelBody.querySelectorAll('[data-skin]').forEach(el=>el.onclick=()=>{
       const id=el.dataset.skin,sk=SKINS.find(s=>s.id===id);
-      if(!skinOwned[id]){toast('先购买这款皮肤才能穿');return;}
       curSkin=id;applySkin(id);renderPanel();toast('已换上'+sk.name);
-    });
-    panelBody.querySelectorAll('[data-buyskin]').forEach(el=>el.onclick=e=>{
-      e.stopPropagation();
-      const id=el.dataset.buyskin,sk=SKINS.find(s=>s.id===id);
-      if(coins<sk.price){toast('金币不够，稍等片刻');return;}
-      coins-=sk.price;skinOwned[id]=true;curSkin=id;applySkin(id);updateCoin();renderPanel();toast('已换上'+sk.name);
     });
   }
 }
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
 document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
 addEventListener('pointerdown',e=>{ if(panel.classList.contains('open') && !panel.contains(e.target) && e.target.id!=='bagBtn') panel.classList.remove('open'); });
-setInterval(()=>{coins+=5;updateCoin();},8000);
-updateCoin();
 
 // 苍羽：程序化剑客人物（无外部模型）
 const player = new THREE.Group();
@@ -662,26 +623,8 @@ SKILLS.forEach(cfg=>{
   d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ac(); playSkill(cfg.i); });
   skillsEl.appendChild(d); btns[cfg.i]=d;
 });
-addEventListener('keydown',e=>{ const k=parseInt(e.key); if(k>=1&&k<=6&&!createMode){ ac(); playSkill(k-1); } });
+addEventListener('keydown',e=>{ const k=parseInt(e.key); if(k>=1&&k<=6){ ac(); playSkill(k-1); } });
 document.addEventListener('pointerdown',()=>ac(),{once:true});
-
-// ---------- 模式切换：游玩 / 创造 ----------
-let createMode=false;
-const modeBtn=document.getElementById('modeBtn');
-const bagBtnEl=document.getElementById('bagBtn');
-function applyMode(){
-  skillsEl.style.display=createMode?'none':'';
-  hotbarEl.style.display=createMode?'flex':'none';
-  bagBtnEl.style.display=createMode?'flex':'none';
-  modeBtn.classList.toggle('create',createMode);
-  modeBtn.textContent=createMode?'⚔ 游玩':'🔨 创造';
-  if(!createMode){
-    placeKind=null; renderer.domElement.style.cursor='';
-    panel.classList.remove('open'); renderHotbar();
-  }
-}
-modeBtn.addEventListener('click',e=>{ e.stopPropagation(); createMode=!createMode; applyMode(); toast(createMode?'创造模式：放置与建造':'游玩模式：战斗与技能'); });
-applyMode();
 
 let playerX=0, playerZ=5.4, walkPhase=0;
 const keys=new Set();
