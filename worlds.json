@@ -1,6 +1,7 @@
 {
   "worlds": [
     {
+      "num": 1,
       "id": "demo",
       "name": "示例世界",
       "creator": "jiaming",
@@ -10,6 +11,7 @@
       "status": "open"
     },
     {
+      "num": 2,
       "id": "procedural-3d",
       "name": "轻量程序化 3D 世界",
       "creator": "jiaming",
