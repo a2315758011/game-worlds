@@ -19,16 +19,6 @@
       "url": "games/procedural-3d/index.html",
       "cover": "forest",
       "status": "open"
-    },
-    {
-      "num": 3,
-      "id": "cangyu",
-      "name": "苍羽 · 六技演示",
-      "creator": "jiaming",
-      "description": "剑客苍羽带六个技能：普攻、剑刃风暴、疾影突、裂地斩、天雷灭世、战意，外加六款武器商城。摇杆移动、技能特效和声音全部代码生成。",
-      "url": "games/cangyu/index.html",
-      "cover": "ocean",
-      "status": "open"
     }
   ]
 }
