@@ -43,12 +43,10 @@ button:hover{filter:brightness(1.03);transform:translateY(-1px)}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #d0e4dc}
 button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
 #stats{font-size:11px;color:#7b9290;margin-top:10px;line-height:1.7}
-@media(max-width:600px){#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#camHBar{left:8px;top:104px}#modeBtn{left:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
+@media(max-width:600px){#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
 #helpBtn{position:fixed;right:16px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:17px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
 #fsBtn{position:fixed;left:16px;top:64px;z-index:2;padding:8px 13px;border:2px solid #fff;border-radius:999px;background:#fffdf0;color:#67a8b6;font-size:12px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2;user-select:none;white-space:nowrap}
 #fsBtn.on{background:#ffe184;color:#84652b;box-shadow:0 4px 0 #d5ad52}
-#camHBar{position:fixed;left:16px;top:112px;z-index:2;display:flex;align-items:center;gap:8px;padding:7px 12px;border:2px solid #fff;border-radius:999px;background:#fffdf0e8;color:#67a8b6;font-size:12px;font-weight:900;box-shadow:0 4px 0 #75b8c2;user-select:none;backdrop-filter:blur(8px)}
-#camHBar input{width:110px;accent-color:#79d887;cursor:pointer}
 body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100%);transform-origin:top left;overflow:hidden}
 #modeBtn{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#ffe184;color:#84652b;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #d5ad52;user-select:none}
 #modeBtn.create{background:#cfe6ff;color:#3d6a8a;box-shadow:0 4px 0 #7fa8c9}
@@ -61,7 +59,7 @@ body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100
 #mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
-@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#camHBar{left:8px;top:104px}#modeBtn{left:8px;top:8px}}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -90,7 +88,6 @@ body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100
 </div>
 <div id="helpBtn">?</div>
 <div id="fsBtn" title="横屏游玩">⛶ 横屏游玩</div>
-<div id="camHBar"><span>⛰ 高度</span><input id="camHeight" type="range" min="0" max="30" step="1" value="0"></div>
 <div id="modeBtn" title="切换创造 / 游玩">🔨 创造</div>
 <div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>游玩模式：键盘 1–6 或右下按钮放技能<br>创造模式：点底部物品栏 → 点地面放置<br>「⛶ 横屏游玩」：一键切换横屏</div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
@@ -106,12 +103,11 @@ scene.fog = new THREE.Fog(0x9bc9d1, 60, 180);
 const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 400);
 let yaw = 0.72, pitch = 0.82, distance = 34;
 const target = new THREE.Vector3(0, 1.1, 0);
-let camHeight = 0;
 function updateCamera(){
   const cp = Math.cos(pitch);
   camera.position.set(
     target.x + distance * cp * Math.sin(yaw),
-    target.y + distance * Math.sin(pitch) + camHeight,
+    target.y + distance * Math.sin(pitch),
     target.z + distance * cp * Math.cos(yaw)
   );
   camera.lookAt(target);
@@ -678,13 +674,6 @@ fsBtn.addEventListener('click',async()=>{
   }
 });
 document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&!fakeLs){ setFsBtn(false,'⛶ 横屏游玩'); applyLandscapeSize(); } });
-
-// ---------- 相机高度调节 ----------
-const camHeightInput=document.getElementById('camHeight');
-camHeightInput.addEventListener('input',()=>{
-  camHeight=parseFloat(camHeightInput.value)||0;
-  updateCamera();
-});
 
 // ---------- 模式切换：游玩 / 创造 ----------
 let createMode=false;
