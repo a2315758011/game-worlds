@@ -982,12 +982,14 @@ const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==nu
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let roomCfg=lsGet('gw3d_cfg',{superCode:null,adminCode:null,allowBuild:false});
 const isAdmin=()=>role==='super'||role==='admin';
-const buildAllowed=()=>isAdmin()||!!roomCfg.allowBuild;
+const buildAllowed=()=>!!roomCfg.creative;
 function pubCfg(){pub({t:'cfg',c:roomCfg});}
 function updatePermUI(){
   const rl=document.getElementById('roleLbl'); if(rl)rl.textContent=role==='super'?'超级管理':role==='admin'?'管理员':'普通玩家';
   const at=document.getElementById('admTools'); if(at)at.style.display=isAdmin()?'inline':'none';
-  const ab=document.getElementById('allowBtn'); if(ab)ab.textContent='允许建造:'+(roomCfg.allowBuild?'开':'关');
+  const cb=document.getElementById('allowBtn'); if(cb)cb.textContent='创造模式:'+(roomCfg.creative?'开':'关');
+  const hb=document.getElementById('hotbar'); if(hb)hb.style.display=roomCfg.creative?'flex':'none';
+  if(!roomCfg.creative&&placeKind){placeKind=null;renderer.domElement.style.cursor='';if(typeof renderHotbar==='function')renderHotbar();}
 }
 function clearPlaced(){
   placedObjs.forEach(o=>{const i=pickables.indexOf(o);if(i>=0)pickables.splice(i,1);world.remove(o);disposeObject(o);});
@@ -1030,9 +1032,9 @@ document.getElementById('resBtn').addEventListener('click',()=>{
   toast('已恢复备份');
 });
 document.getElementById('allowBtn').addEventListener('click',()=>{
-  if(!isAdmin()){toast('需要管理员权限');return;}
-  roomCfg.allowBuild=!roomCfg.allowBuild;lsSet('gw3d_cfg',roomCfg);updatePermUI();pubCfg();
-  toast(roomCfg.allowBuild?'已允许普通玩家建造':'已禁止普通玩家建造');
+  if(!isAdmin()){toast('只有管理员以上能开关创造模式');return;}
+  roomCfg.creative=!roomCfg.creative;lsSet('gw3d_cfg',roomCfg);updatePermUI();pubCfg();
+  toast(roomCfg.creative?'创造模式已开启，底部出现物品栏':'创造模式已关闭，物品栏收起');
 });
 document.getElementById('setAdmBtn').addEventListener('click',()=>{
   if(role!=='super'){toast('只有超级管理可以改管理码');return;}
