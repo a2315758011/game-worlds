@@ -1305,7 +1305,7 @@ function applyRoles(){
   else if(!mine&&role==='admin'){ role='player'; updatePermUI(); toast('管理员权限已被收回'); }
   remotes.forEach((g,pid)=>drawTag(g,g.userData.name,remoteRoles[pid]));
 }
-function netPlace(kind,x,z){
+function netPlace(kind,x,z,byId){
   const key=keyOf(kind,x,z);
   if(placedKeys.has(key))return;
   placedKeys.add(key);
@@ -1316,7 +1316,7 @@ function netPlace(kind,x,z){
     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
   }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(ITEMS[kind].make(x,z)); updateStats();
-  if(combat)combat.combatOnPlace(kind,x,z,d.id||null);
+  if(combat)combat.combatOnPlace(kind,x,z,byId||null);
 }
 
 // ---------- 房间权限与地图备份 ----------
@@ -1661,7 +1661,7 @@ async function handleNetMessage(d,fromPid){
       }
     }
   }
-  else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
+  else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z,d.id); }
   else if(d.t==='remove'){ removePlacedAt(d.kind,d.x,d.z); }
   else if(d.t==='cfg'){ if(d.p){ const ok=await verifyAuth(d,false); let c; try{c=JSON.parse(d.p).c}catch(e){return} if(!c)return;
     if(ok){ roomCfg=Object.assign({},roomCfg,c); lsSet('gw3d_cfg',roomCfg); updatePermUI();
@@ -1676,7 +1676,7 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
   else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); }
-  else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); if(combat)combat.combatScan(placedObjs,d.id); }
+  else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z,d.id); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); if(voiceApi)voiceApi.removePlayer(d.id); }
   else if(d.t==='vmute'){ if(voiceApi)voiceApi.onMuteMsg(d); }
