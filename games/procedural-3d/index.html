@@ -88,7 +88,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
@@ -314,6 +314,7 @@ const ITEMS={
 };
 const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity};
 let placeKind=null;
+const placedObjs=[];
 const SKINS=[
   {id:'blue', name:'苍羽·海蓝', c:{a:0x2b4c8c,d:0x18294e,s:0xc23b4e,t:0x2b4c8c}},
   {id:'red',  name:'赤焰·焚天', c:{a:0xa83232,d:0x5c1a1a,s:0xffd46e,t:0xa83232}},
@@ -328,12 +329,14 @@ function applySkin(id){
   torsoM.color.setHex(sk.c.t); scarfM.color.setHex(sk.c.s);
 }
 function placeAt(kind,x,z){
-  ITEMS[kind].make(x,z);
+  if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
+  placedObjs.push(ITEMS[kind].make(x,z));
   updateStats();
   placedKeys.add(keyOf(kind,x,z));
-  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2)});
+  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role});
 }
 function sellSelected(){
+  if(!isAdmin()){toast('需要管理员权限才能拆除');return;}
   if(!selected){toast('请先点击选择一个物体');return;}
   const kind=selected.userData.kind;
   const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
@@ -814,9 +817,9 @@ function animate(){
     act.t+=dt; const p=Math.min(act.t/act.dur,1);
     if(act.name==='attack'){
       const a0=act.a0||0;
-      if(p<.3){const q=ease(p/.3); armR.rotation.x=a0+(-.7-a0)*q;}
-      else if(p<.52){const q=(p-.3)/.22; armR.rotation.x=-.7-1.9*q*q;}
-      else{const q=ease((p-.52)/.48); armR.rotation.x=-2.6+2.6*q;}
+      if(p<.3){const q=ease(p/.3); armR.rotation.x=a0+(-2.4-a0)*q;}
+      else if(p<.52){const q=(p-.3)/.22; armR.rotation.x=-2.4+3*q*q;}
+      else{const q=ease((p-.52)/.48); armR.rotation.x=.6*(1-q);}
       armR.rotation.z=-.2;
       torso.rotation.y=-.25*Math.sin(p*Math.PI);
     }else if(act.name==='storm'){
@@ -928,8 +931,74 @@ function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
   if(placedKeys.has(key))return;
   placedKeys.add(key);
-  ITEMS[kind].make(x,z); updateStats();
+  placedObjs.push(ITEMS[kind].make(x,z)); updateStats();
 }
+
+// ---------- 房间权限与地图备份 ----------
+let role='player';
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let roomCfg=lsGet('gw3d_cfg',{superCode:null,adminCode:null,allowBuild:false});
+const isAdmin=()=>role==='super'||role==='admin';
+const buildAllowed=()=>isAdmin()||!!roomCfg.allowBuild;
+function pubCfg(){pub({t:'cfg',c:roomCfg});}
+function updatePermUI(){
+  const rl=document.getElementById('roleLbl'); if(rl)rl.textContent=role==='super'?'超级管理':role==='admin'?'管理员':'普通玩家';
+  const at=document.getElementById('admTools'); if(at)at.style.display=isAdmin()?'inline':'none';
+  const ab=document.getElementById('allowBtn'); if(ab)ab.textContent='允许建造:'+(roomCfg.allowBuild?'开':'关');
+}
+function clearPlaced(){
+  placedObjs.forEach(o=>{const i=pickables.indexOf(o);if(i>=0)pickables.splice(i,1);world.remove(o);disposeObject(o);});
+  placedObjs.length=0;placedKeys.clear();
+}
+function applyPlacements(list){(list||[]).forEach(k=>{const [kind,x,z]=k.split('|');netPlace(kind,+x,+z);});}
+const getBaks=()=>lsGet('gw3d_baks',[]);
+function doBackup(auto){
+  if(!isAdmin()){if(!auto)toast('需要管理员权限');return;}
+  const cur=JSON.stringify([...placedKeys]);
+  const baks=getBaks();
+  if(baks[0]&&baks[0].data===cur){if(!auto)toast('地图没变化，不用重复备份');return;}
+  baks.unshift({ts:Date.now(),data:cur});
+  while(baks.length>6)baks.pop();
+  lsSet('gw3d_baks',baks);
+  if(!auto)toast('已备份，最多保留6份');
+}
+setInterval(()=>{if(isAdmin())doBackup(true)},30*60*1000);
+const codeIn=document.getElementById('codeIn');
+document.getElementById('codeBtn').addEventListener('click',()=>{
+  const c=(codeIn.value||'').trim();
+  if(!/^\d{6}$/.test(c)){toast('请输入6位数字验证码');return;}
+  if(!roomCfg.superCode){
+    roomCfg.superCode=c;lsSet('gw3d_cfg',roomCfg);role='super';updatePermUI();pubCfg();
+    toast('你已成为超级管理，此码即超级管理码');return;
+  }
+  if(c===roomCfg.superCode){role='super';updatePermUI();toast('已验证：超级管理');}
+  else if(c===roomCfg.adminCode){role='admin';updatePermUI();toast('已验证：管理员');}
+  else toast('验证码不对');
+});
+document.getElementById('bakBtn').addEventListener('click',()=>doBackup(false));
+document.getElementById('resBtn').addEventListener('click',()=>{
+  const baks=getBaks();
+  if(!baks.length){toast('还没有备份');return;}
+  const list=baks.map((b,i)=>`${i+1}. ${new Date(b.ts).toLocaleString('zh-CN')}`).join('\n');
+  const idx=parseInt(prompt('恢复哪一份备份？\n'+list));
+  if(!(idx>=1&&idx<=baks.length))return;
+  clearPlaced();applyPlacements(JSON.parse(baks[idx-1].data));
+  pub({t:'restore',placements:[...placedKeys]});
+  toast('已恢复备份');
+});
+document.getElementById('allowBtn').addEventListener('click',()=>{
+  if(!isAdmin()){toast('需要管理员权限');return;}
+  roomCfg.allowBuild=!roomCfg.allowBuild;lsSet('gw3d_cfg',roomCfg);updatePermUI();pubCfg();
+  toast(roomCfg.allowBuild?'已允许普通玩家建造':'已禁止普通玩家建造');
+});
+document.getElementById('setAdmBtn').addEventListener('click',()=>{
+  if(role!=='super'){toast('只有超级管理可以改管理码');return;}
+  const c=prompt('输入新的6位管理码');
+  if(c&&/^\d{6}$/.test(c.trim())){roomCfg.adminCode=c.trim();lsSet('gw3d_cfg',roomCfg);pubCfg();toast('管理码已更新');}
+  else if(c)toast('需6位数字');
+});
+updatePermUI();
 let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt';
 function clearRemotes(){ remotes.forEach(g=>scene.remove(g)); remotes.clear(); lastSeen.clear(); }
 function handleNetMessage(d,fromPid){
@@ -949,9 +1018,11 @@ function handleNetMessage(d,fromPid){
       if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
     }
   }
-  else if(d.t==='place') netPlace(d.kind,d.x,d.z);
+  else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
+  else if(d.t==='cfg'){ if(d.c){roomCfg=d.c;lsSet('gw3d_cfg',roomCfg);updatePermUI();} }
+  else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
-  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); }
+  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
 }
@@ -976,6 +1047,7 @@ function netConnect(){
     client.subscribe(TOPIC,()=>{});
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0});
     pub({t:'sync',id:myId});
+    pubCfg();
     toast('中转线路已连接，朋友打开同一地址就能一起玩');
   });
   client.on('message',(t,p)=>{
