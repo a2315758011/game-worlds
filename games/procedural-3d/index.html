@@ -88,7 +88,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
@@ -191,18 +191,24 @@ function rand(){
 function groundY(x,z){ return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9); }
 
 function makeIsland(){
-  const geo = new THREE.CylinderGeometry(13, 11.6, 1.5, 48, 5);
+  const S=23.4, H=1.5;
+  const geo = new THREE.BoxGeometry(S, H, S);
   const p = geo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i), z=p.getZ(i);
-    const edge=Math.max(Math.abs(x),Math.abs(z))/13;
+    if(Math.abs(p.getY(i))<H/2) continue;
+    const edge=Math.max(Math.abs(x),Math.abs(z))/(S/2);
     p.setY(i,p.getY(i)+(1-edge)*0.22*Math.sin(x*.6+z*.4));
   }
   geo.computeVertexNormals();
-  const island = new THREE.Mesh(geo,[mats.grass,mats.side,mats.side]);
+  const island = new THREE.Mesh(geo,[mats.side,mats.side,mats.grass,mats.side,mats.side,mats.side]);
   island.position.y=-0.72; island.receiveShadow=true; baseWorld.add(island); groundMeshes.push(island);
-  const top = new THREE.Mesh(new THREE.CircleGeometry(12.95,48),mats.grass);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(S-0.1,S-0.1),mats.grass);
   top.rotation.x=-Math.PI/2; top.position.y=0.045; top.receiveShadow=true; baseWorld.add(top); groundMeshes.push(top);
+  // 塔防式格子线（每格2米）
+  const grid=new THREE.GridHelper(22,11,0x5f8455,0x7fa374);
+  grid.position.y=0.06; grid.material.transparent=true; grid.material.opacity=.5;
+  baseWorld.add(grid);
   // winding path from the near edge to the village
   const points=[];
   for(let i=0;i<=30;i++){
@@ -280,14 +286,12 @@ function buildWorld(){
   // A small village and a reusable procedural forest
   makeHouse(-2.6,-1.3,1.15); makeHouse(0.1,-2.1,.9); makeHouse(2.7,-.6,.82);
   for(let i=0;i<58;i++){
-    const a=rand()*Math.PI*2, r=4.5+rand()*7.2;
-    const x=Math.cos(a)*r, z=Math.sin(a)*r;
+    const x=(rand()*2-1)*10.2, z=(rand()*2-1)*10.2;
     if(Math.abs(x)<4 && z>-4 && z<2) continue;
     makeTree(x,z,.72+rand()*.55);
   }
   for(let i=0;i<24;i++){
-    const a=rand()*Math.PI*2, r=2.8+rand()*9;
-    makeRock(Math.cos(a)*r,Math.sin(a)*r,.45+rand()*.8);
+    makeRock((rand()*2-1)*10.2,(rand()*2-1)*10.2,.45+rand()*.8);
   }
   updateStats(); toast('世界已重新生成');
 }
@@ -315,6 +319,15 @@ const ITEMS={
 const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity};
 let placeKind=null;
 const placedObjs=[];
+// ---------- 格子建造（塔防式，默认开，问号面板可关） ----------
+const CELL=2;
+const lsGetEarly=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+let gridBuild=lsGetEarly('gw3d_grid',true);
+const snapV=v=>Math.round(v/CELL)*CELL;
+const cellKey=(x,z)=>'c|'+x+'|'+z;
+const cellUsed=new Set();
+const cellHi=new THREE.Mesh(new THREE.PlaneGeometry(CELL-.12,CELL-.12),new THREE.MeshBasicMaterial({color:0x79d887,transparent:true,opacity:.45,depthWrite:false}));
+cellHi.rotation.x=-Math.PI/2; cellHi.position.y=0.08; cellHi.visible=false; scene.add(cellHi);
 const SKINS=[
   {id:'blue', name:'苍羽·海蓝', c:{a:0x2b4c8c,d:0x18294e,s:0xc23b4e,t:0x2b4c8c}},
   {id:'red',  name:'赤焰·焚天', c:{a:0xa83232,d:0x5c1a1a,s:0xffd46e,t:0xa83232}},
@@ -330,6 +343,12 @@ function applySkin(id){
 }
 function placeAt(kind,x,z){
   if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
+  if(gridBuild){
+    x=snapV(x); z=snapV(z);
+    if(Math.abs(x)>10||Math.abs(z)>10){toast('放里面一点，太靠边了');return;}
+    if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
+    cellUsed.add(cellKey(x,z));
+  }else if(Math.abs(x)>11.4||Math.abs(z)>11.4){toast('放里面一点，太靠边了');return;}
   placedObjs.push(ITEMS[kind].make(x,z));
   updateStats();
   placedKeys.add(keyOf(kind,x,z));
@@ -339,6 +358,8 @@ function sellSelected(){
   if(!isAdmin()){toast('需要管理员权限才能拆除');return;}
   if(!selected){toast('请先点击选择一个物体');return;}
   const kind=selected.userData.kind;
+  const px=selected.position.x, pz=selected.position.z;
+  if(gridBuild&&snapV(px)===px&&snapV(pz)===pz)cellUsed.delete(cellKey(px,pz));
   const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
   world.remove(selected);disposeObject(selected);selected=null;
   updateStats();toast(`已拆除${kind}`);
@@ -360,6 +381,7 @@ function renderHotbar(){
     d.onclick=()=>{
       placeKind=(placeKind===k?null:k);
       renderer.domElement.style.cursor=placeKind?'crosshair':'';
+      if(!placeKind)cellHi.visible=false;
       renderHotbar();
       if(placeKind)toast('点击地面放置'+ITEMS[k].name+'，再点一次取消');
     };
@@ -774,10 +796,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
     if(placeKind){
       const gh=raycaster.intersectObjects(groundMeshes,true);
       if(gh.length){
-        const pt=gh[0].point;
-        if(Math.hypot(pt.x,pt.z)<=11){ placeAt(placeKind,pt.x,pt.z); }
-        else toast('放里面一点，太靠边了');
-      } else toast('要点在岛上才能放置');
+        placeAt(placeKind,gh[0].point.x,gh[0].point.z);
+      } else toast('要点在地图上才能放置');
+      cellHi.visible=false;
       return;
     }
     const hits=raycaster.intersectObjects(pickables,true);
@@ -790,6 +811,26 @@ renderer.domElement.addEventListener('pointerup',e=>{
 renderer.domElement.addEventListener('wheel',e=>{
   distance=Math.max(3.5,Math.min(42,distance+e.deltaY*.018));updateCamera();
 },{passive:true});
+// 建造预览：高亮当前格子
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!placeKind){if(cellHi.visible)cellHi.visible=false;return;}
+  if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+  else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+  raycaster.setFromCamera(pointer,camera);
+  const gh=raycaster.intersectObjects(groundMeshes,true);
+  if(!gh.length){cellHi.visible=false;return;}
+  const pt=gh[0].point;
+  if(gridBuild){
+    const sx=snapV(pt.x),sz=snapV(pt.z);
+    cellHi.position.set(sx,0.08,sz);
+    cellHi.visible=Math.abs(sx)<=10&&Math.abs(sz)<=10;
+    cellHi.material.color.setHex(cellUsed.has(cellKey(sx,sz))?0xe07a6a:0x79d887);
+  }else{
+    cellHi.position.set(pt.x,0.08,pt.z);
+    cellHi.visible=Math.abs(pt.x)<=11.4&&Math.abs(pt.z)<=11.4;
+    cellHi.material.color.setHex(0x79d887);
+  }
+});
 
 addEventListener('resize',()=>{
   if(fakeLS&&innerWidth>innerHeight){setFakeLS(false);}
@@ -808,7 +849,7 @@ function animate(){
     const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
     const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
     playerX+=dx*4.2*dt; playerZ+=dz*4.2*dt;
-    const radius=Math.hypot(playerX,playerZ); if(radius>11.35){playerX*=11.35/radius;playerZ*=11.35/radius;}
+    playerX=Math.max(-11.35,Math.min(11.35,playerX)); playerZ=Math.max(-11.35,Math.min(11.35,playerZ));
     playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10;
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
@@ -828,7 +869,7 @@ function animate(){
     }else if(act.name==='dash'){
       const fy=playerVisual.rotation.y, fx2=Math.sin(fy), fz2=Math.cos(fy);
       playerX+=fx2*13*dt; playerZ+=fz2*13*dt;
-      const dr=Math.hypot(playerX,playerZ); if(dr>11.35){playerX*=11.35/dr;playerZ*=11.35/dr;}
+      playerX=Math.max(-11.35,Math.min(11.35,playerX)); playerZ=Math.max(-11.35,Math.min(11.35,playerZ));
       if(t-act.f2>.05){ fxGhost(); act.f2=t; }
     }else if(act.name==='slam'){
       armR.rotation.x=.6-3.4*ease(Math.min(p*1.6,1));
@@ -931,6 +972,7 @@ function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
   if(placedKeys.has(key))return;
   placedKeys.add(key);
+  if(gridBuild)cellUsed.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(ITEMS[kind].make(x,z)); updateStats();
 }
 
@@ -949,7 +991,7 @@ function updatePermUI(){
 }
 function clearPlaced(){
   placedObjs.forEach(o=>{const i=pickables.indexOf(o);if(i>=0)pickables.splice(i,1);world.remove(o);disposeObject(o);});
-  placedObjs.length=0;placedKeys.clear();
+  placedObjs.length=0;placedKeys.clear();cellUsed.clear();
 }
 function applyPlacements(list){(list||[]).forEach(k=>{const [kind,x,z]=k.split('|');netPlace(kind,+x,+z);});}
 const getBaks=()=>lsGet('gw3d_baks',[]);
@@ -1086,6 +1128,16 @@ const netBtn=document.getElementById('netToggle');
 function updateNetBtn(){ netBtn.textContent = (netMode==='mqtt' ? '线路:中转' : '线路:P2P') + (netUp ? ' ✓' : ' …'); }
 window.__net={ get mode(){return netMode}, get up(){return netUp}, get peers(){ try{ return p2pRoom?Object.keys(p2pRoom.getPeers()):[] }catch(e){ return [] } }, get users(){ try{ return p2pRoom?Object.keys(p2pRoom.getUsers()):[] }catch(e){ return [] } } };
 netBtn.addEventListener('click',switchNet);
+// 网格建造开关（默认开，记住选择）
+const gridBtn=document.getElementById('gridToggle');
+const updGridBtn=()=>{ if(gridBtn) gridBtn.textContent='网格建造:'+(gridBuild?'开':'关'); };
+updGridBtn();
+if(gridBtn) gridBtn.addEventListener('click',()=>{
+  gridBuild=!gridBuild;
+  try{localStorage.setItem('gw3d_grid',JSON.stringify(gridBuild))}catch(e){}
+  updGridBtn(); cellHi.visible=false;
+  toast(gridBuild?'建造已开启网格吸附，一格放一样':'建造已关闭网格吸附，自由摆放');
+});
 document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
 updateNetBtn();
 if(netMode==='p2p') startP2P(); else netConnect();
