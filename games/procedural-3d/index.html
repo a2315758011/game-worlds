@@ -154,7 +154,7 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
@@ -171,10 +171,17 @@ function __bootDone(){
   <div id="acctLogged" style="display:none"><button id="acctOut" type="button">退出登录</button></div>
   <div style="font-size:10px;color:#8aa0ae;margin-top:8px">游客数据只存本机；注册后皮肤、角色等数据跟着账号走，换设备登录不丢，以后还会扩展更多成长数据。</div>
 </div>
+<div id="dataBox">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:#40536a">🗄 数据中心</b><button id="dataRefresh" type="button" style="font-size:11px">刷新</button><button id="dataExport" type="button" style="font-size:11px">导出存档</button><button id="dataClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div>
+  <div id="dataBody" style="margin-top:8px;font-size:12px;color:#40536a;max-height:52vh;overflow:auto"></div>
+  <div style="font-size:10px;color:#8aa0ae;margin-top:8px">数据实时来自中转站留存与本机存档；导出为 JSON 文件可留底，密码只存加密值不会导出明文。</div>
+</div>
 <style>
 #acctBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:300px;max-width:calc(100vw - 24px);display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
 #acctBox input{padding:7px 9px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px}
 #acctBox button{padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:12px}
+#dataBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:340px;max-width:calc(100vw - 24px);display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#dataBox button{padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:12px}
 </style>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
@@ -1698,6 +1705,39 @@ document.getElementById('acctReg').addEventListener('click',()=>acctRegister(acc
 document.getElementById('acctLogin').addEventListener('click',()=>acctLogin(acctName.value,acctPwd.value,false));
 document.getElementById('acctOut').addEventListener('click',acctLogout);
 acctUI();
+// ---------- 数据中心：超级管理员查看/导出留存数据 ----------
+const dataBox=document.getElementById('dataBox');
+function fmtT(ts){ try{ return new Date(ts).toLocaleString('zh-CN',{hour12:false}); }catch(e){ return String(ts||''); } }
+function dataRender(){
+  const el=document.getElementById('dataBody'); if(!el)return;
+  let h='<b>注册账号（'+acctRecords.size+'）</b><br>';
+  if(!acctRecords.size)h+='<div style="color:#8aa0ae;margin:4px 0">还没有收到账号留存数据，联机连上后几秒内会自动同步过来。</div>';
+  acctRecords.forEach((r,name)=>{
+    const p=r.profile||{};
+    h+='<div style="margin:4px 0;padding:6px 8px;background:#f4f7e8;border-radius:8px"><b>'+chatEsc(name)+'</b> <span style="color:#8aa0ae">'+fmtT(r.ts)+'注册</span><br>皮肤:'+(p.skin||'默认')+' · 角色:'+(p.ch||'默认')+' · 存档时间:'+(p.savedAt?fmtT(p.savedAt):'无')+'</div>';
+  });
+  h+='<div style="margin-top:8px"><b>本房间聊天存档（'+chatArch.length+'条，保留30天）</b></div>';
+  if(!chatArch.length)h+='<div style="color:#8aa0ae;margin:4px 0">本房间还没有聊天记录。</div>';
+  chatArch.slice(-30).reverse().forEach(m=>{ h+='<div style="margin:2px 0;color:#5a6b7a">'+fmtT(m.ts)+' '+chatEsc(m.name||'?')+'：'+chatEsc(m.txt||'')+(m.sug?' 💡':'')+'</div>'; });
+  if(chatArch.length>30)h+='<div style="color:#8aa0ae">…仅显示最近30条，导出可见全部</div>';
+  el.innerHTML=h;
+}
+function dataExport(){
+  const payload={exportedAt:new Date().toISOString(),room:ROOM,accounts:[],chat:chatArch};
+  acctRecords.forEach((r,name)=>payload.accounts.push({name,ts:r.ts,profile:r.profile}));
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='游戏数据存档_'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  toast('存档已导出，到下载目录查看');
+}
+document.getElementById('dataBtn').addEventListener('click',()=>{
+  if(!isAdmin()){toast('仅超级管理员可看');return;}
+  dataRender(); dataBox.style.display=dataBox.style.display==='flex'?'none':'flex';
+});
+document.getElementById('dataClose').addEventListener('click',()=>dataBox.style.display='none');
+document.getElementById('dataRefresh').addEventListener('click',dataRender);
+document.getElementById('dataExport').addEventListener('click',dataExport);
 window.__acct={register:acctRegister,login:acctLogin,logout:acctLogout,save:acctSave,setSkin:id=>{curSkin=id;applySkin(id);},setChar:id=>useChar(id),get state(){return acct},get records(){return acctRecords},get name(){return myName},get skin(){return curSkin},get char(){return selChar}};
 // 网格建造开关（默认开，记住选择）
 const gridBtn=document.getElementById('gridToggle');
