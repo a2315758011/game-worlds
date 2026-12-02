@@ -699,6 +699,10 @@ addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
 let joyVec={x:0,y:0}, joyId=null;
+// ---------- 通用横屏兜底：系统转屏不支持时，整体旋转画面 ----------
+let fakeLS=false;
+const sizeFakeLS=()=>{if(!fakeLS)return;const b=document.body,w=innerWidth,h=innerHeight;b.style.width=h+'px';b.style.height=w+'px';b.style.transformOrigin='left top';b.style.transform=`translateX(${w}px) rotate(90deg)`;};
+const setFakeLS=on=>{fakeLS=on;const b=document.body;if(on){sizeFakeLS();}else{b.style.width='';b.style.height='';b.style.transform='';b.style.transformOrigin='';}dispatchEvent(new Event('resize'));};
 if(isTouch){
   document.getElementById('mobilepad').style.display='none';
   const joy=document.getElementById('joy'), knob=document.getElementById('joyKnob');
@@ -707,6 +711,7 @@ if(isTouch){
   const moveJoy=e=>{
     const r=joy.getBoundingClientRect();
     let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    if(fakeLS){const t=dx;dx=dy;dy=-t;}
     const max=r.width/2-12, len=Math.hypot(dx,dy);
     if(len>max){dx*=max/len;dy*=max/len;}
     setKnob(dx,dy);
@@ -719,11 +724,18 @@ if(isTouch){
   const rotHint=document.getElementById('rotHint');
   const checkOrient=()=>{ rotHint.style.display=(isTouch&&innerHeight>innerWidth)?'block':'none'; };
   const goLandscape=async()=>{
+    if(fakeLS){ setFakeLS(false); rotGo.textContent='切横屏'; checkOrient(); return; }
+    let locked=false;
     try{
       if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      try{ await screen.orientation.lock('landscape'); }
-      catch(e){ toast('已进全屏，但自动转屏没成功，手动把手机转一下就行',3000); }
-    }catch(e){ toast('自动横屏没成功，手动把手机转一下就行',3000); }
+      try{ await screen.orientation.lock('landscape'); locked=true; }
+      catch(e){}
+    }catch(e){}
+    if(!locked){
+      setFakeLS(true);
+      rotGo.textContent='退出横屏';
+      toast('已切到横屏画面，把手机横过来拿就行',3000);
+    }
     checkOrient();
   };
   rotHint.addEventListener('click',goLandscape);
@@ -739,7 +751,8 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 });
 renderer.domElement.addEventListener('pointermove',e=>{
   if(!down)return;
-  const dx=e.clientX-lastX,dy=e.clientY-lastY;
+  let dx=e.clientX-lastX,dy=e.clientY-lastY;
+  if(fakeLS){const t=dx;dx=dy;dy=-t;}
   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
   yaw-=dx*.006;pitch=Math.max(.12,Math.min(1.42,pitch+dy*.005));
   lastX=e.clientX;lastY=e.clientY;updateCamera();
@@ -747,7 +760,8 @@ renderer.domElement.addEventListener('pointermove',e=>{
 renderer.domElement.addEventListener('pointerup',e=>{
   down=false;
   if(!moved){
-    pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
     raycaster.setFromCamera(pointer,camera);
     if(placeKind){
       const gh=raycaster.intersectObjects(groundMeshes,true);
@@ -770,8 +784,11 @@ renderer.domElement.addEventListener('wheel',e=>{
 },{passive:true});
 
 addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
+  if(fakeLS&&innerWidth>innerHeight){setFakeLS(false);}
+  const tw=fakeLS?innerHeight:innerWidth, th=fakeLS?innerWidth:innerHeight;
+  camera.aspect=tw/th;camera.updateProjectionMatrix();
+  renderer.setSize(tw,th);
+  sizeFakeLS();
 });
 const clock=new THREE.Clock();
 function animate(){
