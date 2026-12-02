@@ -49,6 +49,9 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
 #netToggle{position:fixed;top:10px;left:10px;z-index:40;padding:7px 12px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+#reloadBtn{position:fixed;top:10px;left:86px;z-index:40;padding:7px 12px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+#stuckBox{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:99;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:14px 18px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 8px 20px #466b7340;text-align:center;display:none}
+#stuckBox button{margin-top:10px;font-size:15px;font-weight:900;padding:8px 24px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
 #mobilepad{display:none;position:fixed;left:16px;bottom:55px;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:6px;touch-action:none}
 #mobilepad button{padding:0;font-size:18px;background:#fffdf0df;border:2px solid #fff;color:#65aab6;box-shadow:0 4px 0 #75b8c2;touch-action:none}
 #mobilepad button[data-key="KeyW"]{grid-column:2;grid-row:1}
@@ -88,9 +91,19 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 <div id="flash"></div>
 <div id="toast"></div>
 <button id="netToggle" type="button">线路:中转</button>
+<button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button>
+<div id="stuckBox">画面加载卡住了，点下面按钮重试<br><button id="stuckGo" type="button">🔄 重试进入</button></div>
 <script src="mqtt.min.js"></script>
+<script>
+setTimeout(function(){
+  if(window.__gw3d_ok) return;
+  document.getElementById('stuckBox').style.display='block';
+  document.getElementById('stuckGo').onclick=function(){ location.reload(); };
+},9000);
+</script>
 <script type="module">
 import * as THREE from 'three';
+window.__gw3d_ok = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
@@ -878,6 +891,7 @@ function switchNet(){
 const netBtn=document.getElementById('netToggle');
 function updateNetBtn(){ netBtn.textContent = netMode==='mqtt' ? '线路:中转' : '线路:P2P'; }
 netBtn.addEventListener('click',switchNet);
+document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
 netConnect();
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
