@@ -861,10 +861,12 @@ function pub(o){
   if(netMode==='mqtt'){ if(client&&netUp) client.publish(TOPIC,JSON.stringify(o)); }
   else{ const s=p2pSends[o.t]; if(s){ if(o.t==='state'&&o.to) s(o,{target:o.to}); else s(o); } }
 }
+const BROKERS=['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
+let brokerIdx=0;
 function netConnect(){
   if(typeof mqtt==='undefined'){ toast('联机组件未加载，单人模式'); return; }
   try{
-    client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{
+    client=mqtt.connect(BROKERS[brokerIdx],{
       clientId:'gw3d_'+myId+'_'+Date.now().toString(36),
       keepalive:30, reconnectPeriod:3000, connectTimeout:8000,
       will:{topic:TOPIC,payload:JSON.stringify({t:'leave',id:myId}),qos:0,retain:false}
@@ -872,6 +874,7 @@ function netConnect(){
   }catch(e){ return; }
   client.on('connect',()=>{
     netUp=true;
+    updateNetBtn();
     client.subscribe(TOPIC,()=>{});
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0});
     pub({t:'sync',id:myId});
@@ -881,7 +884,7 @@ function netConnect(){
     let d; try{d=JSON.parse(p.toString())}catch(e){return}
     handleNetMessage(d);
   });
-  client.on('close',()=>{ if(netUp&&netMode==='mqtt'){ netUp=false; toast('联机未连接，单人模式'); } });
+  client.on('close',()=>{ if(netUp&&netMode==='mqtt'){ netUp=false; toast('联机未连接，单人模式'); } updateNetBtn(); });
   client.on('error',()=>{});
 }
 function mqttDisconnect(){ try{ if(client) client.end(true); }catch(e){} client=null; netUp=false; }
@@ -910,12 +913,13 @@ function switchNet(){
   updateNetBtn();
 }
 const netBtn=document.getElementById('netToggle');
-function updateNetBtn(){ netBtn.textContent = netMode==='mqtt' ? '线路:中转' : '线路:P2P'; }
+function updateNetBtn(){ netBtn.textContent = (netMode==='mqtt' ? '线路:中转' : '线路:P2P') + (netUp ? ' ✓' : ' …'); }
 window.__net={ get mode(){return netMode}, get up(){return netUp}, get peers(){ try{ return p2pRoom?Object.keys(p2pRoom.getPeers()):[] }catch(e){ return [] } }, get users(){ try{ return p2pRoom?Object.keys(p2pRoom.getUsers()):[] }catch(e){ return [] } } };
 netBtn.addEventListener('click',switchNet);
 document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
 updateNetBtn();
 if(netMode==='p2p') startP2P(); else netConnect();
+setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
