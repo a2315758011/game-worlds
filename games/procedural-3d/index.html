@@ -48,8 +48,8 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
 #helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
-#netToggle{position:fixed;top:10px;left:10px;z-index:40;padding:7px 12px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
-#reloadBtn{position:fixed;top:10px;left:86px;z-index:40;padding:7px 12px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+#helpBox button{padding:5px 10px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle}
+#helpBox #netToggle{margin-right:6px}
 #stuckBox{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:99;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:14px 18px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 8px 20px #466b7340;text-align:center;display:none}
 #stuckBox button{margin-top:10px;font-size:15px;font-weight:900;padding:8px 24px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
 #mobilepad{display:none;position:fixed;left:16px;bottom:55px;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:6px;touch-action:none}
@@ -86,12 +86,10 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮</div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br><button id="netToggle" type="button">线路:中转</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
-<button id="netToggle" type="button">线路:中转</button>
-<button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button>
 <div id="stuckBox"><span id="stuckMsg">画面加载卡住了，点下面按钮重试</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
 <script>
 function showStuck(msg){
