@@ -1614,7 +1614,7 @@ document.getElementById('sugBtn').addEventListener('click',()=>{
 });
 // ---------- 聊天系统结束 ----------
 // ---------- 账号系统：注册/登录/云端存档 ----------
-const ACCT_BASE=TOPIC+'/acct/';
+const ACCT_BASE='qxgp/gw3d/acct/'; // 全网统一账号通道，跨房间可用
 const ACCT_KEY='gw3d_acct';
 let acct=null,acctCreds=null;
 try{ acctCreds=JSON.parse(localStorage.getItem(ACCT_KEY))||null; }catch(e){}
@@ -1698,7 +1698,7 @@ document.getElementById('acctReg').addEventListener('click',()=>acctRegister(acc
 document.getElementById('acctLogin').addEventListener('click',()=>acctLogin(acctName.value,acctPwd.value,false));
 document.getElementById('acctOut').addEventListener('click',acctLogout);
 acctUI();
-window.__acct={register:acctRegister,login:acctLogin,logout:acctLogout,save:acctSave,setSkin:id=>applySkin(id),setChar:id=>useChar(id),get state(){return acct},get records(){return acctRecords},get name(){return myName},get skin(){return curSkin},get char(){return selChar}};
+window.__acct={register:acctRegister,login:acctLogin,logout:acctLogout,save:acctSave,setSkin:id=>{curSkin=id;applySkin(id);},setChar:id=>useChar(id),get state(){return acct},get records(){return acctRecords},get name(){return myName},get skin(){return curSkin},get char(){return selChar}};
 // 网格建造开关（默认开，记住选择）
 const gridBtn=document.getElementById('gridToggle');
 const updGridBtn=()=>{ if(gridBtn) gridBtn.textContent='网格建造:'+(gridBuild?'开':'关'); };
