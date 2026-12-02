@@ -1220,7 +1220,7 @@ function animate(){
   if(CastleMod){
     const cr=CastleMod.playerHeight(myCF,playerX,playerZ);
     py=cr.y==null?groundY(playerX,playerZ):cr.y;
-    if(cr.cf!==myCF){ myCF=cr.cf; if(netUp)pub(posMsg()); }
+    if(cr.cf!==myCF){ myCF=cr.cf; if(ambienceApi)ambienceApi.setDance(myCF===2); if(netUp)pub(posMsg()); }
     CastleMod.tick(dt,t);
   }else py=groundY(playerX,playerZ);
   player.position.set(playerX,py,playerZ);
@@ -1277,6 +1277,9 @@ const remoteRoles={};
 // 动作轮盘（UGC 动作系统）：加载失败不阻塞游戏
 let emotesApi=null;
 import('./ugc/emotes.js').then(m=>{ emotesApi=m.initEmotes({THREE,scene,playerVisual,remotes,pub,myId}); }).catch(e=>console.warn('emotes module load failed',e));
+// 环境氛围特效（萤火虫/舞池彩屑）：加载失败不阻塞游戏
+let ambienceApi=null;
+import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); }).catch(e=>console.warn('ambience module load failed',e));
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
 function drawTag(g,nm,rid){
   const cv=g.userData.tagCanvas||document.createElement('canvas');
