@@ -92,8 +92,22 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 <div id="toast"></div>
 <button id="netToggle" type="button">线路:中转</button>
 <button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button>
-<div id="stuckBox">画面加载卡住了，点下面按钮重试<br><button id="stuckGo" type="button">🔄 重试进入</button></div>
-<script src="mqtt.min.js"></script>
+<div id="stuckBox"><span id="stuckMsg">画面加载卡住了，点下面按钮重试</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
+<script>
+function showStuck(msg){
+  var b=document.getElementById('stuckBox');
+  if(b.style.display==='block') return;
+  if(msg) document.getElementById('stuckMsg').textContent='加载出错: '+String(msg).slice(0,120);
+  b.style.display='block';
+  document.getElementById('stuckGo').onclick=function(){ location.reload(); };
+}
+window.addEventListener('error',function(e){ showStuck(e && e.message ? e.message : 'script error'); },true);
+window.addEventListener('unhandledrejection',function(e){ showStuck(e && e.reason ? (e.reason.message||e.reason) : 'promise error'); });
+setTimeout(function(){
+  if(window.__gw3d_ok) return;
+  showStuck('');
+},9000);
+</script>
 <script>
 setTimeout(function(){
   if(window.__gw3d_ok) return;
