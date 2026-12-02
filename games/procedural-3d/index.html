@@ -149,6 +149,7 @@ function __bootDone(){
     <button data-tab="skin">皮肤</button>
     <button data-tab="char">衣橱</button>
     <button data-tab="td">图鉴</button>
+    <button data-tab="ugc">UGC</button>
     <button data-tab="tdadmin" id="tdAdminBtn" style="display:none">管理</button>
   </div>
   <div id="panelBody"></div>
@@ -583,6 +584,9 @@ function renderPanel(){
     if(tab==='tdadmin'&&!isAdmin()){ panelBody.innerHTML='<div class="panelTip">管理功能仅限管理员。</div>'; return; }
     panelBody.innerHTML='<div class="panelTip">加载中…</div>';
     ensureTD().then(m=>m.renderTDPanel(panelBody,role)).catch(()=>{ panelBody.innerHTML='<div class="panelTip">塔防管理模块加载失败</div>'; });
+  }else if(tab==='ugc'){
+    panelBody.innerHTML='<div class="panelTip">加载中…</div>';
+    ensureUGC().then(m=>m.renderUgcPanel(panelBody,role)).catch(()=>{ panelBody.innerHTML='<div class="panelTip">UGC 模块加载失败</div>'; });
   }
 }
 let TDMod=null;
@@ -593,6 +597,15 @@ function ensureTD(){
     m.initTD({scene,camera,pub,isAdmin,toast,lsGet,lsSet});
     return m;
   }).catch(e=>{ TDMod=null; throw e; });
+}
+let UGCMod=null;
+function ensureUGC(){
+  if(UGCMod)return Promise.resolve(UGCMod);
+  return import('./ugc/ugc-admin.js').then(m=>{
+    UGCMod=m;
+    m.initUgcAdmin({pub,isAdmin,toast,lsGet,lsSet,myName});
+    return m;
+  }).catch(e=>{ UGCMod=null; throw e; });
 }
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
 document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
@@ -1131,6 +1144,9 @@ let client=null, netUp=false;
 const remotes=new Map();
 const lastSeen=new Map();
 const remoteRoles={};
+// 动作轮盘（UGC 动作系统）：加载失败不阻塞游戏
+let emotesApi=null;
+import('./ugc/emotes.js').then(m=>{ emotesApi=m.initEmotes({THREE,scene,playerVisual,remotes,pub,myId}); }).catch(e=>console.warn('emotes module load failed',e));
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
 function drawTag(g,nm,rid){
   const cv=g.userData.tagCanvas||document.createElement('canvas');
@@ -1392,6 +1408,8 @@ function handleNetMessage(d,fromPid){
   else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
   else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
+  else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
+  else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pub({t:'tdcfg',c:window.__tdPub}); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
@@ -1445,7 +1463,7 @@ async function startP2P(){
   try{
     const {joinRoom}=await import('./trystero.mjs');
     p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
-    for(const n of ['join','pos','place','sync','state','leave','chat','roles']){
+    for(const n of ['join','pos','place','sync','state','leave','chat','roles','emote','ugc']){
       const h=p2pRoom.makeAction(n);
       p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }

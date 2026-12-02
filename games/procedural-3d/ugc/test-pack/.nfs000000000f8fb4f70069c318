@@ -1,0 +1,19 @@
+{
+  "spec": "gw-ugc",
+  "specVersion": 1,
+  "type": "character-pack",
+  "id": "test-slime-hero",
+  "name": "测试史莱姆勇者",
+  "version": "1.0.0",
+  "author": "GW-UGC 测试",
+  "license": "CC0",
+  "description": "端到端验收测试包：史莱姆模型 + 待机动画映射 + 预览图",
+  "deps": [],
+  "preview": "preview/thumbnail.png",
+  "models": [
+    { "file": "models/slime.glb", "role": "body" }
+  ],
+  "animations": [
+    { "file": "models/slime.glb", "action": "idle", "loop": true }
+  ]
+}
