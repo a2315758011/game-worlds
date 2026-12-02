@@ -2,6 +2,7 @@
 // 数据分层：draft(草稿，管理员编辑) / published(已发布，全房间生效) / versions(发布历史)
 import * as THREE from '../../three.module.min.js';
 import { GLTFLoader } from './GLTFLoader.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
 
 const LS_DRAFT='gw3d_td_draft', LS_PUB='gw3d_td_pub';
 const CACHE_NAME='gw3d-td-v1';
@@ -75,7 +76,7 @@ async function loadGLB(item){
   const hit=await getCached(item);
   if(hit)buf=await hit.arrayBuffer();
   else{ const res=await fetch('./'+item.file.replace(/^\.\//,'')); if(!res.ok)throw new Error('HTTP '+res.status); buf=await res.arrayBuffer(); }
-  return await new Promise((ok,err)=>{ try{ new GLTFLoader().parse(buf,'',g=>ok(g),err); }catch(e){ err(e); } });
+  return await new Promise((ok,err)=>{ try{ const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); loader.parse(buf,'',g=>ok(g),err); }catch(e){ err(e); } });
 }
 
 // ---------- 缩略图：预览时自动截图存档，列表直接显示真实外观 ----------

@@ -594,7 +594,7 @@ function ensureTD(){
   if(TDMod)return Promise.resolve(TDMod);
   return import('./dlc/tower-defense/admin.js').then(m=>{
     TDMod=m;
-    m.initTD({scene,camera,pub,isAdmin,toast,lsGet,lsSet});
+    m.initTD({scene,camera,pub:(m)=>{ if(m&&m.t==='tdcfg'){ pubTD(m.c); } else { pub(m); } },isAdmin,toast,lsGet,lsSet});
     return m;
   }).catch(e=>{ TDMod=null; throw e; });
 }
@@ -1174,7 +1174,6 @@ function makeAvatar(p){
   if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
   return g;
 }
-function pubRoles(){ pub({t:'roles',id:myId,fromRole:role,roles:Object.assign({},remoteRoles,role==='super'?{[myId]:'super'}:{})}); }
 function applyRoles(){
   const mine=remoteRoles[myId];
   if(mine==='admin'&&role==='player'){ role='admin'; updatePermUI(); toast('超级管理任命你为管理员'); }
@@ -1201,7 +1200,117 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let roomCfg=lsGet('gw3d_cfg',{superCode:null,adminCode:null,allowBuild:false});
 const isAdmin=()=>role==='super'||role==='admin';
 const buildAllowed=()=>!!roomCfg.creative;
-function pubCfg(){pub({t:'cfg',c:roomCfg});}
+// ---- 管理员身份安全：管理码不明文上网，配置消息带签名防伪造 ----
+const ENC=new TextEncoder();
+const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rndHex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const KDF_ITERS=20000;
+async function kdfBits(code,salt){
+  const km=await crypto.subtle.importKey('raw',ENC.encode(code),'PBKDF2',false,['deriveBits']);
+  return crypto.subtle.deriveBits({name:'PBKDF2',salt:ENC.encode(salt),iterations:KDF_ITERS,hash:'SHA-256'},km,256);
+}
+const codeHashOf=async(code,salt)=>b64e(await kdfBits(code,salt));
+let admKeys=null;
+async function ensureKeys(){
+  if(admKeys)return admKeys;
+  let kp=null;
+  try{
+    const j=JSON.parse(localStorage.getItem('gw3d_admkey')||'null');
+    if(j&&j.priv&&j.pub){
+      kp={privateKey:await crypto.subtle.importKey('jwk',j.priv,{name:'ECDSA',namedCurve:'P-256'},true,['sign']),
+          publicKey:await crypto.subtle.importKey('jwk',j.pub,{name:'ECDSA',namedCurve:'P-256'},true,['verify'])};
+    }
+  }catch(e){}
+  if(!kp){
+    kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+    try{localStorage.setItem('gw3d_admkey',JSON.stringify({priv:await crypto.subtle.exportKey('jwk',kp.privateKey),pub:await crypto.subtle.exportKey('jwk',kp.publicKey)}))}catch(e){}
+  }
+  admKeys=kp;return admKeys;
+}
+async function signPayload(payloadStr){
+  const kp=await ensureKeys();
+  const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},kp.privateKey,ENC.encode(payloadStr));
+  return {sig:b64e(sig),pub:await crypto.subtle.exportKey('jwk',kp.publicKey)};
+}
+let roomPubKey=lsGet('gw3d_roompub',null);
+async function verifyAuth(d,needKnownKey){
+  try{
+    if(!d||!d.auth||!d.auth.sig||!d.auth.pub||!d.p)return false;
+    const pj=JSON.stringify(d.auth.pub);
+    const known=roomCfg.superPub?JSON.stringify(roomCfg.superPub):roomPubKey;
+    if(known){ if(known!==pj)return false; }
+    else if(needKnownKey){ return false; }
+    else { roomPubKey=pj; lsSet('gw3d_roompub',pj); }
+    const key=await crypto.subtle.importKey('jwk',d.auth.pub,{name:'ECDSA',namedCurve:'P-256'},true,['verify']);
+    return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64d(d.auth.sig),ENC.encode(d.p));
+  }catch(e){return false;}
+}
+function publicCfg(){
+  const c={allowBuild:!!roomCfg.allowBuild,creative:!!roomCfg.creative};
+  if(roomCfg.superHash){c.superHash=roomCfg.superHash;c.superSalt=roomCfg.superSalt;c.superEnc=roomCfg.superEnc||null;c.superPub=roomCfg.superPub||null;}
+  if(roomCfg.adminHash){c.adminHash=roomCfg.adminHash;c.adminSalt=roomCfg.adminSalt;}
+  return c;
+}
+async function pubCfg(){
+  const p=JSON.stringify({c:publicCfg()});
+  const msg={t:'cfg',p};
+  if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
+  pub(msg);
+}
+async function pubRoles(){
+  const p=JSON.stringify({roles:Object.assign({},remoteRoles,role==='super'?{[myId]:'super'}:{})});
+  const msg={t:'roles',id:myId,p};
+  if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
+  pub(msg);
+}
+async function pubTD(c){
+  const p=JSON.stringify({c});
+  const msg={t:'tdcfg',p};
+  if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
+  pub(msg);
+}
+async function setupSuper(code){
+  const salt=rndHex(8);
+  roomCfg.superHash=await codeHashOf(code,salt);
+  roomCfg.superSalt=salt;
+  const kp=await ensureKeys();
+  const bits=await kdfBits(code,salt);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const aes=await crypto.subtle.importKey('raw',bits,'AES-GCM',false,['encrypt','decrypt']);
+  const privJ=JSON.stringify(await crypto.subtle.exportKey('jwk',kp.privateKey));
+  roomCfg.superEnc=b64e(iv)+'.'+b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,ENC.encode(privJ)));
+  roomCfg.superPub=await crypto.subtle.exportKey('jwk',kp.publicKey);
+  delete roomCfg.superCode;
+  lsSet('gw3d_cfg',roomCfg);
+}
+async function adoptSuperKey(code){
+  try{
+    if(!roomCfg.superEnc)return false;
+    const bits=await kdfBits(code,roomCfg.superSalt||'');
+    const parts=roomCfg.superEnc.split('.');
+    const aes=await crypto.subtle.importKey('raw',bits,'AES-GCM',false,['encrypt','decrypt']);
+    const privJ=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(parts[0])},aes,b64d(parts[1]))));
+    localStorage.setItem('gw3d_admkey',JSON.stringify({priv:privJ,pub:roomCfg.superPub}));
+    admKeys=null;await ensureKeys();
+    return true;
+  }catch(e){return false;}
+}
+let myCode=null;
+(async function migrateCodes(){
+  try{
+    if(roomCfg.superCode&&!roomCfg.superHash&&role==='super'){
+      await setupSuper(roomCfg.superCode);pubCfg();
+    }
+    if(roomCfg.adminCode&&!roomCfg.adminHash){
+      const salt=rndHex(8);
+      roomCfg.adminHash=await codeHashOf(roomCfg.adminCode,salt);
+      roomCfg.adminSalt=salt;
+      delete roomCfg.adminCode;
+      lsSet('gw3d_cfg',roomCfg);
+    }
+  }catch(e){}
+})();
 function updatePermUI(){
   const rl=document.getElementById('roleLbl'); if(rl)rl.textContent=role==='super'?'超级管理':role==='admin'?'管理员':'普通玩家';
   const at=document.getElementById('admTools'); if(at)at.style.display=isAdmin()?'inline':'none';
@@ -1228,16 +1337,34 @@ function doBackup(auto){
 }
 setInterval(()=>{if(isAdmin())doBackup(true)},30*60*1000);
 const codeIn=document.getElementById('codeIn');
-document.getElementById('codeBtn').addEventListener('click',()=>{
+document.getElementById('codeBtn').addEventListener('click',async()=>{
   const c=(codeIn.value||'').trim();
   if(!/^\d{6}$/.test(c)){toast('请输入6位数字验证码');return;}
-  if(!roomCfg.superCode){
-    roomCfg.superCode=c;lsSet('gw3d_cfg',roomCfg);role='super';updatePermUI();pubCfg();pubRoles();
+  if(!roomCfg.superHash&&!roomCfg.superCode){
+    const c2=prompt('首次设置超级管理码：请再输入一遍确认');
+    if(c2===null){return;}
+    if(c2.trim()!==c){toast('两次输入不一致，未设置');return;}
+    await setupSuper(c);
+    myCode=c;role='super';updatePermUI();pubCfg();pubRoles();
     toast('你已成为超级管理，此码即超级管理码');return;
   }
-  if(c===roomCfg.superCode){role='super';updatePermUI();pubRoles();toast('已验证：超级管理');}
-  else if(c===roomCfg.adminCode){role='admin';updatePermUI();toast('已验证：管理员');}
-  else toast('验证码不对');
+  if(roomCfg.superHash){
+    if(await codeHashOf(c,roomCfg.superSalt||'')===roomCfg.superHash){
+      myCode=c;role='super';updatePermUI();pubRoles();
+      const adopted=await adoptSuperKey(c);
+      toast(adopted?'已验证：超级管理':'已验证：超级管理（密钥同步中）');
+      if(adopted)pubCfg();
+      return;
+    }
+  }else if(c===roomCfg.superCode){
+    myCode=c;role='super';updatePermUI();pubRoles();
+    await setupSuper(c);pubCfg();
+    toast('已验证：超级管理');return;
+  }
+  if(roomCfg.adminHash){
+    if(await codeHashOf(c,roomCfg.adminSalt||'')===roomCfg.adminHash){role='admin';updatePermUI();toast('已验证：管理员');return;}
+  }else if(roomCfg.adminCode&&c===roomCfg.adminCode){role='admin';updatePermUI();toast('已验证：管理员');return;}
+  toast('验证码不对');
 });
 document.getElementById('bakBtn').addEventListener('click',()=>doBackup(false));
 document.getElementById('resBtn').addEventListener('click',()=>{
@@ -1256,10 +1383,16 @@ document.getElementById('allowBtn').addEventListener('click',()=>{
   roomCfg.creative=!roomCfg.creative;lsSet('gw3d_cfg',roomCfg);updatePermUI();pubCfg();
   toast(roomCfg.creative?'创造模式已开启，底部出现物品栏':'创造模式已关闭，物品栏收起');
 });
-document.getElementById('setAdmBtn').addEventListener('click',()=>{
+document.getElementById('setAdmBtn').addEventListener('click',async()=>{
   if(role!=='super'){toast('只有超级管理可以改管理码');return;}
   const c=prompt('输入新的6位管理码');
-  if(c&&/^\d{6}$/.test(c.trim())){roomCfg.adminCode=c.trim();lsSet('gw3d_cfg',roomCfg);pubCfg();toast('管理码已更新');}
+  if(c&&/^\d{6}$/.test(c.trim())){
+    const salt=rndHex(8);
+    roomCfg.adminHash=await codeHashOf(c.trim(),salt);
+    roomCfg.adminSalt=salt;
+    delete roomCfg.adminCode;
+    lsSet('gw3d_cfg',roomCfg);pubCfg();toast('管理码已更新');
+  }
   else if(c)toast('需6位数字');
 });
 document.getElementById('grantBtn').addEventListener('click',()=>{
@@ -1379,7 +1512,7 @@ if(selChar&&charOwned[selChar]!=null){
 }
 let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt';
 function clearRemotes(){ remotes.forEach(g=>scene.remove(g)); remotes.clear(); lastSeen.clear(); }
-function handleNetMessage(d,fromPid){
+async function handleNetMessage(d,fromPid){
   if(!d||typeof d!=='object'||d.id===myId)return;
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
@@ -1402,15 +1535,19 @@ function handleNetMessage(d,fromPid){
     }
   }
   else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
-  else if(d.t==='cfg'){ if(d.c){roomCfg=d.c;lsSet('gw3d_cfg',roomCfg);updatePermUI();} }
-  else if(d.t==='roles'){ if(d.fromRole==='super'&&d.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,d.roles); applyRoles(); } }
-  else if(d.t==='tdcfg'){ window.__tdPub=d.c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(d.c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(d.c); if(combat)combat.combatCfg(d.c); }
+  else if(d.t==='cfg'){ if(d.p){ const ok=await verifyAuth(d,false); let c; try{c=JSON.parse(d.p).c}catch(e){return} if(!c)return;
+    if(ok){ roomCfg=Object.assign({},roomCfg,c); lsSet('gw3d_cfg',roomCfg); updatePermUI();
+      if(role==='super'&&myCode&&roomCfg.superEnc&&!admKeys)adoptSuperKey(myCode); }
+    else if(!d.auth){ roomCfg.allowBuild=!!c.allowBuild; roomCfg.creative=!!c.creative; lsSet('gw3d_cfg',roomCfg); updatePermUI(); }
+  } }
+  else if(d.t==='roles'){ if(d.p&&await verifyAuth(d,true)){ let r; try{r=JSON.parse(d.p).roles}catch(e){return} if(r){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,r); applyRoles(); } } }
+  else if(d.t==='tdcfg'){ if(d.p&&await verifyAuth(d,true)){ let c; try{c=JSON.parse(d.p).c}catch(e){return} window.__tdPub=c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(c); if(combat)combat.combatCfg(c); } }
   else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
   else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
   else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
   else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
-  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pub({t:'tdcfg',c:window.__tdPub}); }
+  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
