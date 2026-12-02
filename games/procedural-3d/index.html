@@ -316,10 +316,10 @@ const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatSha
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
-  const body=new THREE.Mesh(new THREE.BoxGeometry(CELL-.15,1.1,CELL-.15),dirtMat);
-  body.position.y=.32; body.castShadow=true; body.receiveShadow=true; g.add(body);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(CELL-.15,1.5,CELL-.15),dirtMat);
+  body.position.y=-.7; body.castShadow=true; body.receiveShadow=true; g.add(body);
   const top=new THREE.Mesh(new THREE.BoxGeometry(CELL-.1,.14,CELL-.1),dirtTopMat);
-  top.position.y=.93; top.receiveShadow=true; g.add(top);
+  top.position.y=-.02; top.receiveShadow=true; g.add(top);
   return register(g,'土地方块');
 }
 function makeSpawnBlock(x,z,scale=1){
