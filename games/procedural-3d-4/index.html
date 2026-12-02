@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>球球塔防</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b1020; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; touch-action:none; }
+  #c { position:fixed; inset:0; display:block; }
+  .hud { position:fixed; z-index:10; color:#fff; user-select:none; }
+  #topbar { top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:linear-gradient(rgba(6,10,26,.85),rgba(6,10,26,0)); font-size:15px; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.7); }
+  #topbar .grp { display:flex; gap:12px; align-items:center; }
+  #waveLabel { color:#ffd76a; }
+  #speedBtn, .btn { cursor:pointer; }
+  #speedBtn { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); border-radius:14px; padding:3px 12px; font-size:13px; }
+  #bottombar { bottom:0; left:0; right:0; display:flex; flex-direction:column; gap:6px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(rgba(6,10,26,0),rgba(6,10,26,.88)); }
+  #waveInfo { text-align:center; font-size:13px; color:#cfe3ff; text-shadow:0 1px 3px rgba(0,0,0,.8); min-height:18px; }
+  #waveInfo b { color:#ffd76a; }
+  #actions { display:flex; gap:10px; justify-content:center; }
+  .btn { border:none; border-radius:16px; padding:12px 22px; font-size:16px; font-weight:700; color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  .btn:disabled { opacity:.4; }
+  #drawBtn { background:linear-gradient(135deg,#f7b733,#e8590c); }
+  #waveBtn { background:linear-gradient(135deg,#2e8b57,#1a6e3c); }
+  #waveBtn.counting { background:linear-gradient(135deg,#d69e2e,#9c6b0b); }
+  #ballPanel { position:fixed; z-index:11; left:50%; bottom:96px; transform:translateX(-50%); background:rgba(10,16,36,.92); border:1px solid rgba(255,255,255,.18); border-radius:14px; padding:10px 14px; color:#fff; font-size:13px; display:none; min-width:220px; }
+  #ballPanel h4 { font-size:15px; margin-bottom:2px; }
+  #ballPanel .lv { color:#ffd76a; font-weight:700; }
+  #ballPanel .desc { color:#b9c7e6; margin:4px 0 8px; }
+  #ballPanel .row { display:flex; gap:8px; }
+  #ballPanel button { flex:1; border:none; border-radius:10px; padding:8px 0; font-size:13px; font-weight:700; color:#fff; cursor:pointer; }
+  #sellBtn { background:#c92a2a; }
+  #closePanel { background:rgba(255,255,255,.18); }
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:rgba(5,8,20,.82); color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:34px; letter-spacing:2px; }
+  .overlay p { font-size:14px; color:#c9d6f2; line-height:1.7; max-width:340px; }
+  .overlay .btn { font-size:18px; padding:14px 44px; }
+  #startOverlay h1 { background:linear-gradient(135deg,#ffd76a,#ff8c1a); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #resultOverlay { display:none; }
+  #resultOverlay h1 { font-size:30px; }
+  #resultStats { font-size:15px; color:#e8eefc; line-height:1.9; }
+  #hint { position:fixed; z-index:9; top:52px; left:50%; transform:translateX(-50%); background:rgba(10,16,36,.85); color:#ffe9a8; font-size:13px; padding:6px 14px; border-radius:12px; display:none; text-shadow:none; white-space:nowrap; }
+  #flash { position:fixed; inset:0; z-index:8; pointer-events:none; background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,40,.55)); opacity:0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud" id="topbar">
+  <div class="grp"><span>❤️ <span id="lives">10</span></span><span>💰 <span id="gold">0</span></span></div>
+  <div class="grp"><span id="waveLabel">第 1 波</span><span id="speedBtn">1x</span></div>
+</div>
+<div class="hud" id="hint"></div>
+
+<div class="hud" id="bottombar">
+  <div id="waveInfo"></div>
+  <div id="actions">
+    <button class="btn" id="drawBtn">抽球 30💰</button>
+    <button class="btn" id="waveBtn">开波 +5💰</button>
+  </div>
+</div>
+
+<div id="ballPanel">
+  <h4><span id="bpName">球</span> <span class="lv" id="bpLv"></span></h4>
+  <div class="desc" id="bpDesc"></div>
+  <div class="row"><button id="sellBtn">卖出</button><button id="closePanel">收起</button></div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <h1>球球塔防</h1>
+  <p>金币抽球，两个一样的球点一起合成升级。<br>6 种球各有神通，搭配是关键。<br>守住 10 波，别让怪摸到水晶！</p>
+  <button class="btn" id="startBtn">开始游戏</button>
+  <p style="font-size:12px;opacity:.6" id="bestLabel"></p>
+</div>
+
+<div class="overlay" id="resultOverlay">
+  <h1 id="resultTitle"></h1>
+  <div id="resultStats"></div>
+  <button class="btn" id="retryBtn">再来一局</button>
+</div>
+
+<div id="flash"></div>
+
+<script type="importmap">
+{ "imports": { "three": "./three.module.min.js" } }
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
