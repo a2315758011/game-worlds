@@ -787,7 +787,7 @@ function makeAvatar(p){
   cx.strokeText(nm,128,42);cx.fillText(nm,128,42);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
   tag.scale.set(2.2,.55,1);tag.position.y=2.35;g.add(tag);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin;
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0;
   g.position.set(p.x,groundY(p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g); return g;
 }
@@ -826,7 +826,9 @@ function netConnect(){
       let g=remotes.get(d.id);
       if(!g) g=makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0});
       else{
-        g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry;
+        const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
+        if(dt>0.02&&dt<2){ g.userData.vx=(d.x-g.userData.tx)/dt; g.userData.vz=(d.z-g.userData.tz)/dt; }
+        g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry;
         if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
       }
     }
@@ -842,7 +844,7 @@ netConnect();
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
-setInterval(()=>{ remotes.forEach(g=>{ g.position.x+=(g.userData.tx-g.position.x)*.25; g.position.z+=(g.userData.tz-g.position.z)*.25; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
+setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 animate();
 </script>
 </body>
