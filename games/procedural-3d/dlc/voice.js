@@ -19,13 +19,16 @@ export function initVoice(ctx){
   function amMuted(){ return mutedSet.has(myId); }
   function shouldSend(){
     if(mode===0||amMuted())return false;
-    if(mode===1)return true;
-    return pttDown;
+    if(mode===1)return !!getP2P(); // 自动开麦只在 P2P 线路
+    return pttDown;                // 按住说话：P2P 或中转都行
   }
   function syncSend(){
-    const t=track(); if(!t)return;
+    const t=track();
     const want=shouldSend();
-    if(t.enabled!==want)t.enabled=want;
+    if(t&&getP2P()){ if(t.enabled!==want)t.enabled=want; }
+    const wantMqtt=want&&!getP2P();
+    if(wantMqtt&&!mqttTalk)startMqttTalk();
+    if(!wantMqtt&&mqttTalk)stopMqttTalk();
   }
   function ensureMic(){
     if(micOn)return Promise.resolve(true);
@@ -50,6 +53,78 @@ export function initVoice(ctx){
     const p=getP2P();
     if(p&&micOn&&mode>0){ try{ p.addStream(localStream); }catch(e){} }
     if(!p){ peers.forEach(e=>{ try{e.audioEl.pause();}catch(x){} }); }
+    syncSend();
+  }
+
+  // ---------- 中转语音（按住说话，对讲机音质，任何能联机的网络都可用） ----------
+  let mqttTalk=false, capCtx=null, capSrc=null, capProc=null, capBuf=[], seq=0;
+  function startMqttTalk(){
+    if(mqttTalk)return; mqttTalk=true;
+    ensureMic().then(ok=>{
+      if(!ok||!mqttTalk)return;
+      try{
+        capCtx=new (window.AudioContext||window.webkitAudioContext)();
+        capSrc=capCtx.createMediaStreamSource(localStream);
+        capProc=capCtx.createScriptProcessor(4096,1,1);
+        const ratio=Math.max(1,Math.round(capCtx.sampleRate/8000));
+        const sendRate=Math.round(capCtx.sampleRate/ratio);
+        capProc.onaudioprocess=ev=>{
+          if(!mqttTalk)return;
+          const inp=ev.inputBuffer.getChannelData(0);
+          for(let i=0;i<inp.length;i+=ratio){
+            let s=0,c=0;
+            for(let j=0;j<ratio&&i+j<inp.length;j++){ s+=inp[i+j]; c++; }
+            capBuf.push(s/c);
+          }
+          while(capBuf.length>=1600){
+            const chunk=capBuf.splice(0,1600);
+            const i16=new Int16Array(1600);
+            for(let i=0;i<1600;i++){ const v=Math.max(-1,Math.min(1,chunk[i])); i16[i]=v<0?v*32768:v*32767; }
+            const bytes=new Uint8Array(i16.buffer);
+            let bin='';
+            for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+            pub({t:'vau',id:myId,s:seq++,d:btoa(bin),r:sendRate});
+          }
+        };
+        capSrc.connect(capProc); capProc.connect(capCtx.destination);
+      }catch(e){ mqttTalk=false; toast('中转语音启动失败'); }
+    });
+  }
+  function stopMqttTalk(){
+    if(!mqttTalk)return; mqttTalk=false; capBuf.length=0;
+    try{ if(capProc)capProc.disconnect(); }catch(e){}
+    try{ if(capSrc)capSrc.disconnect(); }catch(e){}
+    try{ if(capCtx)capCtx.close(); }catch(e){}
+    capProc=capSrc=capCtx=null;
+  }
+  // 播放收到的中转语音
+  let pbActx=null;
+  const mqttPeers=new Map(); // 玩家id -> {gain, playHead}
+  function pbCtx(){
+    if(!pbActx)pbActx=new (window.AudioContext||window.webkitAudioContext)();
+    if(pbActx.state==='suspended')pbActx.resume().catch(()=>{});
+    return pbActx;
+  }
+  function onMqttAudio(d){
+    if(!d||d.id===myId||!d.d)return;
+    let e=mqttPeers.get(d.id);
+    if(!e){
+      const c=pbCtx();
+      const g=c.createGain(); g.gain.value=0; g.connect(c.destination);
+      e={gain:g,playHead:0}; mqttPeers.set(d.id,e);
+    }
+    try{
+      const c=pbCtx();
+      const bin=atob(d.d), n=bin.length>>1, rate=d.r||8000;
+      const buf=c.createBuffer(1,n,rate);
+      const ch=buf.getChannelData(0);
+      for(let i=0;i<n;i++)ch[i]=((bin.charCodeAt(2*i)&0xff)|((bin.charCodeAt(2*i+1)&0xff)<<8))/32768;
+      const src=c.createBufferSource(); src.buffer=buf; src.connect(e.gain);
+      const now=c.currentTime;
+      if(e.playHead<now)e.playHead=now;
+      const at=Math.max(now+.06,e.playHead);
+      src.start(at); e.playHead=at+n/rate;
+    }catch(err){}
   }
 
   // ---------- 接收远端声音 ----------
@@ -68,12 +143,14 @@ export function initVoice(ctx){
     const e=peers.get(pid);
     if(e){ try{e.audioEl.pause();e.audioEl.srcObject=null;}catch(x){} e.audioEl.remove(); peers.delete(pid); }
     const pl=pidMap.get(pid);
+    if(pl&&mqttPeers.has(pl)){ try{mqttPeers.get(pl).gain.disconnect();}catch(x){} mqttPeers.delete(pl); }
     if(pl)playerPids.delete(pl);
     pidMap.delete(pid);
   }
   function removePlayer(pl){
     const pid=playerPids.get(pl);
     if(pid)peerLeft(pid);
+    if(mqttPeers.has(pl)){ try{mqttPeers.get(pl).gain.disconnect();}catch(x){} mqttPeers.delete(pl); }
   }
   function mapPeer(pid,playerId){
     if(!pid||!playerId)return;
@@ -86,20 +163,23 @@ export function initVoice(ctx){
   }
 
   // ---------- 就近音量 ----------
+  function proxVol(playerId,mon,mx,mz){
+    if(mon)return 1;
+    const pos=playerId&&getRemotePos(playerId);
+    if(!pos)return 0;
+    const d=Math.hypot(pos[0]-mx,pos[1]-mz);
+    return d<HEAR_DIST?Math.pow(1-d/HEAR_DIST,1.4):0;
+  }
   function tick(){
     const [mx,mz]=getPlayerPos();
     const mon=monitor&&isAdmin();
     peers.forEach(e=>{
-      let v=0;
-      if(mon)v=1;
-      else{
-        const pos=e.playerId&&getRemotePos(e.playerId);
-        if(pos){
-          const d=Math.hypot(pos[0]-mx,pos[1]-mz);
-          v=d<HEAR_DIST?Math.pow(1-d/HEAR_DIST,1.4):0;
-        }
-      }
+      const v=proxVol(e.playerId,mon,mx,mz);
       if(e.audioEl.volume!==v)e.audioEl.volume=v;
+    });
+    if(pbActx)mqttPeers.forEach((e,pid)=>{
+      const v=proxVol(pid,mon,mx,mz);
+      e.gain.gain.setTargetAtTime(v,pbActx.currentTime,.08);
     });
   }
 
@@ -131,13 +211,14 @@ export function initVoice(ctx){
   // ---------- 开关 ----------
   function cycleMode(){
     if(mode===0){
-      if(!getP2P()){ toast('语音要走 P2P 线路，先点「线路」切过去'); return mode; }
       mode=1;
-      ensureMic().then(ok=>{ if(ok)toast('语音已开：自动开麦，走近的人能听到'); });
+      ensureMic().then(ok=>{
+        if(ok)toast(getP2P()?'语音已开：自动开麦，走近的人能听到':'自动开麦要走P2P线路；当前线路用按住说话就行');
+      });
     }else if(mode===1){
-      mode=2; toast('语音已切到按住说话');
+      mode=2; toast('语音已切到按住说话（中转线路也能用）');
     }else{
-      mode=0; stopMic(); toast('语音已关');
+      mode=0; stopMic(); stopMqttTalk(); toast('语音已关');
     }
     syncSend();
     return mode;
@@ -149,7 +230,7 @@ export function initVoice(ctx){
   function selfMuted(){ return amMuted(); }
 
   return {cycleMode,setPtt,tick,onPeerStream,peerLeft,removePlayer,mapPeer,
-          onMuteMsg,muteToggle,setMonitor,netChanged,selfMuted,
+          onMuteMsg,muteToggle,setMonitor,netChanged,selfMuted,onMqttAudio,
           get mode(){return mode;},get modeTxt(){return MODE_TXT[mode];},
           get monitor(){return monitor;},get mutedSet(){return mutedSet;},
           get talking(){return shouldSend();}};
