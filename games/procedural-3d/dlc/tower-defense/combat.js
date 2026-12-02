@@ -251,11 +251,11 @@ export function combatTick(dt,t){
   }
   for(const m of myMonsters.values()){
     // 目标：最近的玩家（自己+远程）
-    let tx=null,tz=null,best=1e9;
+    let tx=null,tz=null,best=1e9,tgt=null;
     { const dx=C.playerPos().x-m.root.position.x, dz=C.playerPos().z-m.root.position.z, d2=dx*dx+dz*dz;
-      if(d2<best){best=d2;tx=C.playerPos().x;tz=C.playerPos().z;var tgt='me';} }
+      if(d2<best){best=d2;tx=C.playerPos().x;tz=C.playerPos().z;tgt='me';} }
     C.remotes.forEach((g,pid)=>{ const dx=g.position.x-m.root.position.x, dz=g.position.z-m.root.position.z, d2=dx*dx+dz*dz;
-      if(d2<best){best=d2;tx=g.position.x;tz=g.position.z;var tgt=pid;} });
+      if(d2<best){best=d2;tx=g.position.x;tz=g.position.z;tgt=pid;} });
     const dist=Math.sqrt(best);
     m.atkCd-=dt;
     if(dist>1.4&&tx!=null){

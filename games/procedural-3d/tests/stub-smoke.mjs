@@ -111,5 +111,27 @@ console.log('套件3：整页语法');
   ok(m[0].length>50000&&m[0].split('{').length===m[0].split('}').length,'脚本规模正常且大括号配平（辅助校验）');
 }
 
+// ---------- 套件4：战斗索敌目标选择（combat.js） ----------
+console.log('套件4：战斗索敌目标选择');
+{
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  ok(!/var tgt=/.test(src),'索敌无 var tgt 遮蔽回归（远程玩家可被正确选为目标）');
+  const s=src.indexOf('let tx=null,tz=null,best=1e9,tgt=null;'),e=src.indexOf('const dist=',s);
+  ok(s>=0&&e>s,'索敌代码块可提取');
+  const code=src.slice(s,e);
+  const run=(mx,mz,remotes,px,pz)=>new Function('C','m',`${code}
+    return {tgt,best,tx,tz};`)(
+      {playerPos:()=>({x:px,z:pz}),remotes:new Map(remotes)},
+      {root:{position:{x:mx,z:mz}}});
+  let r=run(5,5,[['pB',{position:{x:4,z:5}}]],7,5);
+  ok(r.tgt==='pB','更近的远程玩家被选为攻击目标（修复前恒为 me）');
+  r=run(5,5,[['pB',{position:{x:4,z:5}}]],4.5,5);
+  ok(r.tgt==='me','更近的本地玩家优先');
+  r=run(5,5,[],7,5);
+  ok(r.tgt==='me','无远程玩家时目标为本地');
+  r=run(5,5,[['pA',{position:{x:9,z:5}}],['pB',{position:{x:4,z:5}}]],7,5);
+  ok(r.tgt==='pB'&&r.tx===4,'多远程玩家取最近者');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
