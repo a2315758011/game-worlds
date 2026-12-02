@@ -1169,6 +1169,7 @@ function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
   if(placedKeys.has(key))return;
   placedKeys.add(key);
+  scheduleMapPublish();
   if(gridBuild){
     cellUsed.add(cellKey(snapV(x),snapV(z)));
     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
@@ -1230,6 +1231,7 @@ document.getElementById('resBtn').addEventListener('click',()=>{
   const idx=parseInt(prompt('恢复哪一份备份？\n'+list));
   if(!(idx>=1&&idx<=baks.length))return;
   clearPlaced();applyPlacements(JSON.parse(baks[idx-1].data));
+  scheduleMapPublish();
   pub({t:'restore',placements:[...placedKeys]});
   toast('已恢复备份');
 });
@@ -1419,6 +1421,7 @@ function netConnect(){
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
     pub({t:'sync',id:myId});
     pubCfg();
+    publishMapSnapshot();
     if(acctCreds&&!acct)acctLogin(acctCreds.name,acctCreds.pwd,true);
     toast('中转线路已连接，朋友打开同一地址就能一起玩');
   });
@@ -1495,6 +1498,17 @@ try{
 chatPurge();
 // 聊天全量存档：所有世界频道消息经中转线路留存，仅超级管理可查看，保留最近30天
 const LOG_BASE=TOPIC+'/log/';
+// 地图快照留存：建造变化后延迟上报一份留存消息，供自动备份抓取
+const MAP_TOPIC=TOPIC+'/map/snapshot';
+let mapPubTimer=null;
+function scheduleMapPublish(){
+  if(mapPubTimer)clearTimeout(mapPubTimer);
+  mapPubTimer=setTimeout(publishMapSnapshot,10000);
+}
+function publishMapSnapshot(){
+  mapPubTimer=null;
+  if(client&&netUp){ try{ client.publish(MAP_TOPIC,JSON.stringify({ts:Date.now(),id:myId,placements:[...placedKeys]}),{qos:0,retain:true}); }catch(e){} }
+}
 let chatArch=[];
 try{ chatArch=JSON.parse(localStorage.getItem('gw3d_chatarch'))||[]; }catch(e){ chatArch=[]; }
 function archPurge(){ const cut=Date.now()-CHAT_MAX_AGE; chatArch=chatArch.filter(m=>m.ts>=cut).slice(-500); }

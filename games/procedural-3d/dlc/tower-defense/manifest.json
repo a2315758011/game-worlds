@@ -477,7 +477,7 @@
    "license": "CC0",
    "format": "glb",
    "file": "dlc/tower-defense/assets/enemies/vampire-bat.glb",
-   "size": 3661832,
+   "size": 934504,
    "animations": [],
    "deps": [],
    "version": 1
@@ -529,7 +529,7 @@
    "license": "CC0",
    "format": "glb",
    "file": "dlc/tower-defense/assets/enemies/stone-golem.glb",
-   "size": 14705580,
+   "size": 3631516,
    "animations": [],
    "deps": [],
    "version": 1
@@ -542,7 +542,7 @@
    "license": "CC0",
    "format": "glb",
    "file": "dlc/tower-defense/assets/enemies/werewolf.glb",
-   "size": 14284052,
+   "size": 3273340,
    "animations": [],
    "deps": [],
    "version": 1
