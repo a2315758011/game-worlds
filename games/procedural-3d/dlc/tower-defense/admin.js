@@ -78,6 +78,23 @@ async function loadGLB(item){
   return await new Promise((ok,err)=>{ try{ new GLTFLoader().parse(buf,'',g=>ok(g),err); }catch(e){ err(e); } });
 }
 
+// ---------- 缩略图：预览时自动截图存档，列表直接显示真实外观 ----------
+const LS_THUMBS='gw3d_td_thumbs';
+let thumbs={};
+try{ thumbs=JSON.parse(localStorage.getItem(LS_THUMBS))||{}; }catch(e){ thumbs={}; }
+function saveThumb(id,dataURL){
+  if(!id||!dataURL)return;
+  thumbs[id]=dataURL;
+  const ks=Object.keys(thumbs);
+  if(ks.length>60) ks.slice(0,ks.length-60).forEach(k=>delete thumbs[k]);
+  try{ localStorage.setItem(LS_THUMBS,JSON.stringify(thumbs)); }catch(e){}
+}
+function swatchHtml(id){
+  const th=thumbs[id];
+  return th?`<div class="sw" style="background:#dde9f2;background-image:url(${th});background-size:cover;background-position:center"></div>`
+           :'<div class="sw" style="background:#5b7fa6"></div>';
+}
+
 // ---------- 3D 预览器（独立小渲染器，关闭即释放） ----------
 let pv=null; // {renderer,scene,cam,mixers:[],roots:[],raf,drag}
 function closePreview(){
@@ -100,7 +117,7 @@ function openPreview(items,onClose){ // items: [{item,glb}] 1~3个
   document.body.appendChild(el);
   el.querySelector('#pvClose').onclick=()=>{ closePreview(); onClose&&onClose(); };
   const holder=el.querySelector('#pvCanvas');
-  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(holder.clientWidth,holder.clientHeight);
   holder.appendChild(renderer.domElement);
@@ -157,6 +174,19 @@ function openPreview(items,onClose){ // items: [{item,glb}] 1~3个
   const loop=()=>{ pv&&(pv.raf=requestAnimationFrame(loop)); const dt=clock.getDelta(); mixers.forEach(m=>m.mx.update(dt)); renderer.render(scene,cam); };
   pv={el,renderer,scene,cam,mixers,roots,raf:0};
   loop();
+  // 预览打开约1秒后截图，作为商城列表缩略图（真实外观，替代纯色块）
+  setTimeout(()=>{
+    if(!pv||pv.renderer!==renderer)return;
+    try{
+      renderer.render(scene,cam);
+      const src=renderer.domElement;
+      const c=document.createElement('canvas'); c.width=c.height=112;
+      const g=c.getContext('2d');
+      const s=Math.min(src.width,src.height);
+      g.drawImage(src,(src.width-s)/2,(src.height-s)/2,s,s,0,0,112,112);
+      items.forEach(it=>{ if(it&&it.item&&it.item.id) saveThumb(it.item.id,c.toDataURL('image/jpeg',.72)); });
+    }catch(e){}
+  },1000);
 }
 function makeTag(text){
   const cv=document.createElement('canvas'); cv.width=256; cv.height=64;
@@ -180,6 +210,10 @@ function tick(dt){
 function testMonster(mon){
   const item=manifest&&manifest.items.find(i=>i.id===mon.cur);
   if(!item){ ctx.toast('该怪物还没设置当前模型'); return; }
+  // 优先走真实战斗流程：会追击玩家、能被技能打、有血条
+  let ok=false;
+  try{ ok=!!(window.__tdSpawnOne&&window.__tdSpawnOne(mon)); }catch(e){ ok=false; }
+  if(ok){ ctx.toast('测试怪已按实战流程放入：它会追人，用技能打它试试'); return; }
   spawnMonster(mon,item,playerSpawnSpot());
 }
 function playerSpawnSpot(){ // 玩家旁边开走
@@ -264,7 +298,7 @@ function renderShop(el){
     if(!list.length)h+='<div class="panelTip">暂无符合条件的资源（等待资源收录）</div>';
     list.forEach(it=>{
       const st=itemState(it);
-      h+=`<div class="skinrow"><div class="sw" style="background:#5b7fa6"></div>
+      h+=`<div class="skinrow">${swatchHtml(it.id)}
         <div class="info"><b>${esc(it.name)}</b><div>${esc(it.category)} · ${esc(it.license||'?')} · ${it.size?(it.size/1024).toFixed(0)+'KB':'大小未知'} · ${st}</div>
         ${it.animations&&it.animations.length?`<div style="font-size:11px;color:#789">动画: ${esc(it.animations.join('/'))}</div>`:''}</div>
         <div><button data-pv="${it.id}">预览</button>${st==='已下载'?'<button data-del2="'+it.id+'">删除</button>':`<button data-dl2="${it.id}">下载</button>`}</div></div>`;
@@ -358,7 +392,7 @@ function renderMonsters(el){
   if(!dl.length)s+='<div class="panelTip">还没有已下载的模型资源，先去资源商城下载。</div>';
   mon.models.forEach(mid=>{
     const it=manifest&&manifest.items.find(i=>i.id===mid);
-    s+=`<div class="skinrow ${mon.cur===mid?'on':''}"><div class="sw" style="background:#5b7fa6"></div>
+    s+=`<div class="skinrow ${mon.cur===mid?'on':''}">${swatchHtml(mid)}
       <div class="info"><b>${esc(it?it.name:mid)}</b><div>${mon.cur===mid?'当前使用':'候选'}</div></div>
       <div><button data-pvm="${mid}">预览</button>${mon.cur===mid?'':`<button data-setm="${mid}">设为当前</button>`}<button data-rmm="${mid}">移除</button></div></div>`;
   });

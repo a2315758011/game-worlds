@@ -24,6 +24,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 export function initCombat(ctx){
   C=ctx;
   buildHud();
+  try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
   fetch(MANIFEST_URL).then(r=>r.json()).then(m=>{ manifest=m; }).catch(()=>{});
   // 世界里已有的出生点方块（刷新/重进后恢复）
@@ -107,8 +108,8 @@ function pickMonster(){
   if(!withModel.length)return null;
   return withModel[Math.floor(Math.random()*withModel.length)];
 }
-function spawnFromBlock(b){
-  const mon=pickMonster();
+function spawnFromBlock(b,forceMon){
+  const mon=forceMon||pickMonster();
   if(!mon){ if(!b.hinted){ C.toast('还没有已发布的怪物配置，先在管理后台发布'); b.hinted=true; } return; }
   const item=manifest&&manifest.items.find(i=>i.id===mon.cur);
   if(!item)return;
@@ -307,4 +308,15 @@ export function combatTestSpawn(x,z){ // 测试钩子：直接注册一个出生
   registerBlock(x,z,C.myId);
   const b=spawnBlocks.get('s'+x.toFixed(1)+','+z.toFixed(1));
   if(b){b.timer=0;b.hinted=true;}
+}
+export function combatSpawnOne(mon){ // 管理测试：按实战流程刷一只指定怪物（追人、可打、有血条）
+  if(!C||!mon||!mon.cur)return false;
+  const p=C.playerPos();
+  const bx=p.x+2.5, bz=p.z;
+  const key='s'+bx.toFixed(1)+','+bz.toFixed(1);
+  const b={x:bx,z:bz,owner:C.myId,timer:0,hinted:true};
+  spawnBlocks.set(key,b);
+  spawnFromBlock(b,mon);
+  setTimeout(()=>{ if(spawnBlocks.get(key)===b) spawnBlocks.delete(key); },200);
+  return true;
 }
