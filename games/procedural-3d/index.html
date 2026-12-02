@@ -61,8 +61,8 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 @media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
 #joy{display:none;position:fixed;left:22px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none;z-index:30}
 #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fffdf0e6;border:2px solid #fff;box-shadow:0 3px 0 #75b8c2;pointer-events:none}
-#rotHint{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;background:#fffdf0;border:2px solid #fff;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:800;color:#40536a;box-shadow:0 6px 16px #466b7340;white-space:nowrap}
-#rotHint button{margin-left:8px;font-size:13px;font-weight:900;padding:5px 14px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
+#rotHint{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 6px 16px #466b7340;white-space:nowrap;cursor:pointer}
+#rotHint button{margin-left:10px;font-size:15px;font-weight:900;padding:10px 22px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer;box-shadow:0 3px 0 #4da55c}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -298,9 +298,9 @@ function updateStats(){
   const chip=document.querySelector('#chip');
   if(chip) chip.textContent=`物体 ${pickables.length}`;
 }
-function toast(msg){
+function toast(msg,ms){
   const el=document.querySelector('#toast'); el.textContent=msg; el.style.opacity=1;
-  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.opacity=0,1100);
+  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.opacity=0,ms||1100);
 }
 function randomPosition(){
   const a=rand()*Math.PI*2, r=2+rand()*8;
@@ -718,11 +718,15 @@ if(isTouch){
   joy.addEventListener('pointerup',joyEnd); joy.addEventListener('pointercancel',joyEnd);
   const rotHint=document.getElementById('rotHint');
   const checkOrient=()=>{ rotHint.style.display=(isTouch&&innerHeight>innerWidth)?'block':'none'; };
-  document.getElementById('rotGo').addEventListener('click',async()=>{
-    try{ await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); }
-    catch(e){ toast('这个浏览器不支持自动横屏，手动转一下手机就行'); }
+  const goLandscape=async()=>{
+    try{
+      if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      try{ await screen.orientation.lock('landscape'); }
+      catch(e){ toast('已进全屏，但自动转屏没成功，手动把手机转一下就行',3000); }
+    }catch(e){ toast('自动横屏没成功，手动把手机转一下就行',3000); }
     checkOrient();
-  });
+  };
+  rotHint.addEventListener('click',goLandscape);
   addEventListener('resize',checkOrient); checkOrient();
 }
 player.position.set(playerX,groundY(playerX,playerZ),playerZ);
