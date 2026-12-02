@@ -47,6 +47,11 @@
   .metaRow { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; }
   .metaRow .dust { font-size:14px; color:#ffe9a8; font-weight:700; }
   .metaRow .btn { font-size:13px; padding:8px 16px; }
+  .netRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  .netRow input { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.3); border-radius:10px; padding:8px 12px; font-size:14px; color:#fff; width:96px; text-align:center; }
+  .netRow input::placeholder { color:rgba(255,255,255,.45); }
+  .netRow .btn { font-size:13px; padding:8px 16px; }
+  #roomTag { color:#8ef0a8; font-size:13px; font-weight:700; }
   .panel { position:fixed; inset:0; z-index:30; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:rgba(5,8,20,.9); color:#fff; padding:20px; }
   .panel h2 { font-size:22px; letter-spacing:1px; }
   .panel .list { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow-y:auto; min-width:260px; max-width:340px; }
@@ -65,7 +70,7 @@
 <canvas id="c"></canvas>
 
 <div class="hud" id="topbar">
-  <div class="grp"><span>❤️ <span id="lives">10</span></span><span>💰 <span id="gold">0</span></span></div>
+  <div class="grp"><span>❤️ <span id="lives">10</span></span><span>💰 <span id="gold">0</span></span><span id="roomTag"></span></div>
   <div class="grp"><span id="waveLabel">第 1 波</span><span id="speedBtn">1x</span></div>
 </div>
 <div class="hud" id="hint"></div>
@@ -88,13 +93,19 @@
   <h1>球球塔防</h1>
   <p>金币抽球，两个一样的球点一起合成升级。<br>9 种球各有神通，搭配是关键。<br>守住 10 波，别让怪摸到水晶！</p>
   <div id="mapBtns"></div>
+  <div class="netRow">
+    <input id="nameInput" placeholder="你的名字" maxlength="6">
+    <input id="roomInput" placeholder="房间号" maxlength="4">
+    <button class="btn" id="hostBtn">创建房间</button>
+    <button class="btn" id="joinBtn">加入房间</button>
+  </div>
   <div class="metaRow">
     <span class="dust" id="dustTop">✨ 0</span>
     <button class="btn" id="pediaBtn">📖 图鉴</button>
     <button class="btn" id="growBtn">🌟 养成</button>
     <button class="btn" id="skinBtn">🎨 皮肤</button>
   </div>
-  <button class="btn" id="startBtn">开始游戏</button>
+  <button class="btn" id="startBtn">单人开始</button>
   <p style="font-size:12px;opacity:.6" id="bestLabel"></p>
 </div>
 
@@ -125,6 +136,7 @@
 
 <div id="flash"></div>
 
+<script src="./mqtt.min.js"></script>
 <script type="importmap">
 { "imports": { "three": "./three.module.min.js" } }
 </script>

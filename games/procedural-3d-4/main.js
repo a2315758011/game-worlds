@@ -180,6 +180,23 @@ const state = {
   mapId:'s', pathCursor:0, pathLen:0,
 };
 
+/* ---- 联机基础（房间合作：房主权威模拟） ---- */
+const ENEMY_KEYS = Object.keys(ENEMY_TYPES);
+const net = {
+  room:null, isHost:false, up:false, client:null, hostId:null, syncGot:false,
+  id: Math.random().toString(36).slice(2,8),
+  name: localStorage.getItem('td4_name') || ('玩家'+Math.floor(Math.random()*90+10)),
+  peers:{}, golds:{}, draws:{}, hudDirty:false,
+};
+const isAuthority = () => !net.room || net.isHost;
+function peerName(pid){ return pid===net.id ? '你' : (net.peers[pid] || '队友'); }
+function ballOwnerName(b){ return b.owner===net.id ? '你' : (net.peers[b.owner] || '队友'); }
+function addGold(pid, n){
+  net.golds[pid] = Math.max(0, (net.golds[pid]||0) + n);
+  if (pid === net.id) state.gold = net.golds[pid];
+  net.hudDirty = true;
+}
+
 /* ---- 工具 ---- */
 function levelSprite(){
   const cv = document.createElement('canvas'); cv.width=128; cv.height=64;
@@ -257,7 +274,7 @@ function updateBallLabel(ball){
   ball.mesh.material.emissiveIntensity = 0.45 + ball.level*0.07;
   if (state.selected === ball) showBallPanel(ball);
 }
-function placeBall(cell, type, level=1){
+function placeBall(cell, type, level=1, owner=null){
   const t = BALL_TYPES[type];
   const col = skinColor(t.color);
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 16),
@@ -273,7 +290,7 @@ function placeBall(cell, type, level=1){
   ring2.rotation.x = -Math.PI/2; ring2.position.set(cell.x, 0.55, cell.z); ring2.visible = false;
   scene.add(ring2);
   const label = levelSprite(); scene.add(label.sprite);
-  const ball = { type, level, cell, mesh, label, ring1, ring2, cd:0, aura:0, phantomCd:0, disabledUntil:0 };
+  const ball = { type, level, cell, mesh, label, ring1, ring2, cd:0, aura:0, phantomCd:0, disabledUntil:0, owner: owner!==null ? owner : net.id };
   cell.ball = ball; state.balls.push(ball);
   updateBallLabel(ball); refreshAuras();
   return ball;
@@ -288,6 +305,7 @@ function removeBall(ball){
   refreshAuras();
 }
 // 影分身：临时球，无格子，跟随本体附近作战
+let phSeq = 1;
 function spawnPhantom(parent){
   const t = BALL_TYPES[parent.type];
   const col = skinColor(t.color).offsetHSL(0,0,0.12);
@@ -296,7 +314,11 @@ function spawnPhantom(parent){
   mesh.position.copy(parent.mesh.position).add(new THREE.Vector3(0.9, 0, 0.9));
   scene.add(mesh);
   const ph = { type:parent.type, level:parent.level, cell:null, mesh, label:null, ring1:null, ring2:null,
-               cd:0, aura:parent.aura, isPhantom:true, expireAt: elapsed + 5, disabledUntil:0 };
+               cd:0, aura:parent.aura, isPhantom:true, expireAt: elapsed + 5, disabledUntil:0, owner:parent.owner };
+  if (net.room){
+    ph.phKey = 'p'+(phSeq++);
+    netEv({ k:'ph', key:ph.phKey, on:1, x:ph.mesh.position.x, z:ph.mesh.position.z, type:ph.type, lv:ph.level });
+  }
   state.balls.push(ph);
   return ph;
 }
@@ -310,9 +332,8 @@ function mergeBalls(a, b){
 }
 
 /* ---- 敌人 ---- */
-function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
+function buildEnemyMesh(type){
   const t = ENEMY_TYPES[type];
-  hp *= MAPS[state.mapId].hpMul || 1;
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(t.r, 16, 12), new THREE.MeshLambertMaterial({ color:t.color }));
   // 眼睛
   const eyeG = new THREE.SphereGeometry(t.r*0.16, 8, 8);
@@ -331,13 +352,20 @@ function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
       new THREE.MeshStandardMaterial({ color:0xffd700, emissive:0xffd700, emissiveIntensity:0.5 }));
     crown.position.y = t.r*1.35; mesh.add(crown);
   }
+  return mesh;
+}
+let eidSeq = 1;
+function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
+  const t = ENEMY_TYPES[type];
+  hp *= MAPS[state.mapId].hpMul || 1;
+  const mesh = buildEnemyMesh(type);
   const bar = hpBarSprite(); scene.add(bar.bg, bar.fg);
   scene.add(mesh);
   const paths = MAPS[state.mapId].paths;
-  const e = { type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, dist:0, progress:0,
+  const e = { eid: eidSeq++, type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, dist:0, progress:0,
               path: paths[state.pathCursor++ % paths.length],
               mesh, bar, slowUntil:0, slowF:1, dead:false, summonCd:6, disruptCd:5, enraged:false, baseColor:t.color,
-              poisonUntil:0, poisonDps:0 };
+              poisonUntil:0, poisonDps:0, poisonOwner:null };
   positionOnPath(e, 0);
   state.enemies.push(e);
   return e;
@@ -366,24 +394,28 @@ function leak(e){
   e.dead = true;
   scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
   state.enemies = state.enemies.filter(x=>x!==e);
+  if (!isAuthority()) return;
   state.lives -= ENEMY_TYPES[e.type].leak;
   flashDamage();
   updateHUD();
   if (state.lives <= 0) gameOver();
 }
-function killEnemy(e){
+function killEnemy(e, owner){
   if (e.dead) return;
   e.dead = true;
-  state.gold += e.bounty; state.goldEarned += e.bounty; state.kills++;
   deathFx(e.mesh.position, ENEMY_TYPES[e.type].color);
   scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
   state.enemies = state.enemies.filter(x=>x!==e);
+  if (!isAuthority()) return;
+  state.kills++;
+  if (net.room) addGold(owner || net.id, e.bounty);
+  else { state.gold += e.bounty; state.goldEarned += e.bounty; }
   updateHUD();
 }
 function damageEnemy(e, dmg, srcBall){
-  if (e.dead) return;
+  if (e.dead || !isAuthority()) return;
   e.hp -= dmg * (1 - e.armor);
-  if (e.hp <= 0){ killEnemy(e); return; }
+  if (e.hp <= 0){ killEnemy(e, srcBall ? srcBall.owner : null); return; }
   if (e.type==='boss' && !e.enraged && e.hp < e.maxHp*0.3){
     e.enraged = true; e.speed *= 1.6;
     e.mesh.material.color.set(0xff2b2b);
@@ -423,7 +455,7 @@ function fire(ball, target){
     new THREE.MeshBasicMaterial({ color:t.color }));
   p.position.set(ball.mesh.position.x, 0.9, ball.mesh.position.z);
   scene.add(p);
-  state.projectiles.push({ mesh:p, target, dmg:ballDmg(ball), type:ball.type, t, speed:18 });
+  state.projectiles.push({ mesh:p, target, dmg:ballDmg(ball), type:ball.type, t, speed:18, owner:ball.owner });
 }
 function updateProjectiles(dt){
   for (const pr of [...state.projectiles]){
@@ -451,6 +483,7 @@ function hit(pr){
   if (t.poison && !pr.target.dead){
     pr.target.poisonUntil = elapsed + 3;
     pr.target.poisonDps = Math.max(pr.target.poisonDps, pr.dmg * 0.45);
+    pr.target.poisonOwner = pr.owner;
   }
   if (t.chain && !pr.target.dead){
     let hits = 0;
@@ -464,7 +497,11 @@ function hit(pr){
       }
     }
   }
-  if (t.income){ const g = t.income * 1; state.gold += g; state.goldEarned += g; }
+  if (t.income && isAuthority()){
+    const g = t.income * 1;
+    if (net.room) addGold(pr.owner || net.id, g);
+    else { state.gold += g; state.goldEarned += g; }
+  }
 }
 function chainFx(pos, color){
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4,0.06,8,20),
@@ -490,10 +527,11 @@ function startWave(){
   }
   state.spawnTimer = 0; state.spawned = 0;
   state.phase = 'wave';
+  if (net.room) netEv({ k:'phase', wave:state.wave, phase:'wave' });
   updateHUD(); updateWaveInfo('');
 }
 function updateSpawns(dt){
-  if (state.phase!=='wave') return;
+  if (state.phase!=='wave' || !isAuthority()) return;
   state.spawnTimer += dt;
   while (state.spawned < state.spawnQueue.length && state.spawnQueue[state.spawned].delay <= state.spawnTimer){
     const s = state.spawnQueue[state.spawned++];
@@ -502,9 +540,11 @@ function updateSpawns(dt){
   if (state.spawned >= state.spawnQueue.length && state.enemies.length===0){
     // 波次结束
     const w = WAVES[state.wave-1];
-    state.gold += w.cb; state.goldEarned += w.cb;
+    if (net.room){ for (const pid of Object.keys(net.golds)) addGold(pid, w.cb); }
+    else { state.gold += w.cb; state.goldEarned += w.cb; }
     if (state.wave >= WAVES.length){ victory(); return; }
     state.phase = 'build'; state.buildLeft = BUILD_TIME;
+    if (net.room) netEv({ k:'phase', wave:state.wave, phase:'build', buildLeft:BUILD_TIME });
     updateHUD();
   }
 }
@@ -513,6 +553,56 @@ function updateSpawns(dt){
 
 let elapsed = 0;
 const clock = new THREE.Clock();
+let snapTimer = 0, hudTimer = 0;
+
+// 球攻击循环：房主真实结算，客户端纯画面
+function ballLoop(dt){
+  for (const ball of [...state.balls]){
+    // 影分身到期回收
+    if (ball.isPhantom){
+      if (elapsed >= ball.expireAt){
+        if (ball.phKey) netEv({ k:'ph', key:ball.phKey, on:0 });
+        scene.remove(ball.mesh);
+        state.balls = state.balls.filter(b=>b!==ball);
+      }
+      continue;
+    }
+    // 禁锢恢复
+    if (ball.disabledUntil && elapsed >= ball.disabledUntil){
+      ball.disabledUntil = 0;
+      ball.mesh.material.opacity = 1;
+      ball.mesh.material.transparent = false;
+    }
+    const t = BALL_TYPES[ball.type];
+    if (ball.disabledUntil) continue;
+    // 影分身球：定期召唤分身（仅房主模拟，画面走事件）
+    if (isAuthority() && t.phantom){
+      ball.phantomCd -= dt;
+      if (ball.phantomCd <= 0){ ball.phantomCd = t.phantom; spawnPhantom(ball); }
+    }
+    if (!t.dmg) continue;
+    ball.cd -= dt;
+    if (ball.cd > 0) continue;
+    const range = t.range;
+    let best = null;
+    for (const e of state.enemies){
+      if (e.mesh.position.distanceTo(ball.mesh.position) <= range){
+        if (!best || e.progress > best.progress) best = e;
+      }
+    }
+    if (best){ fire(ball, best); ball.cd = 1/t.rate; }
+  }
+}
+
+function updateEnemyBar(e){
+  const ratio = Math.max(e.hp/e.maxHp, 0);
+  e.bar.bg.position.copy(e.mesh.position).add(new THREE.Vector3(0, ENEMY_TYPES[e.type].r+0.55, 0));
+  e.bar.fg.position.copy(e.bar.bg.position);
+  e.bar.fg.scale.x = 1.0*ratio;
+  e.bar.fg.position.x -= (1-ratio)*0.5;
+  e.bar.fg.material.color.setHSL(0.33*ratio, 0.8, 0.5);
+}
+
 function tick(){
   requestAnimationFrame(tick);
   let dt = Math.min(clock.getDelta(), 0.1) * state.speed;
@@ -525,82 +615,70 @@ function tick(){
     window.__crystal.position.y = 1.4 + Math.sin(elapsed*2)*0.12;
   }
 
-  if (state.phase==='build'){
-    state.buildLeft -= dt;
-    updateWaveInfo(`第 ${state.wave+1} 波准备中… <b>${Math.ceil(Math.max(state.buildLeft,0))}s</b>　下一波：${nextWaveText()}`);
-    if (state.buildLeft <= 0) startWave();
-  }
-  updateSpawns(dt);
+  if (isAuthority()){
+    if (state.phase==='build'){
+      state.buildLeft -= dt;
+      updateWaveInfo(`第 ${state.wave+1} 波准备中… <b>${Math.ceil(Math.max(state.buildLeft,0))}s</b>　下一波：${nextWaveText()}`);
+      if (state.buildLeft <= 0) startWave();
+    }
+    updateSpawns(dt);
 
-  // 敌人移动
-  for (const e of [...state.enemies]){
-    const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1);
-    positionOnPath(e, e.dist + sp*dt);
-    if (e.dead) continue;
-    // 毒素结算
-    if (elapsed < e.poisonUntil && e.poisonDps > 0){
-      damageEnemy(e, e.poisonDps*dt);
+    // 敌人移动
+    for (const e of [...state.enemies]){
+      const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1);
+      positionOnPath(e, e.dist + sp*dt);
       if (e.dead) continue;
-    }
-    // 血条
-    const ratio = Math.max(e.hp/e.maxHp, 0);
-    e.bar.bg.position.copy(e.mesh.position).add(new THREE.Vector3(0, ENEMY_TYPES[e.type].r+0.55, 0));
-    e.bar.fg.position.copy(e.bar.bg.position);
-    e.bar.fg.scale.x = 1.0*ratio;
-    e.bar.fg.position.x -= (1-ratio)*0.5;
-    e.bar.fg.material.color.setHSL(0.33*ratio, 0.8, 0.5);
-    // Boss：召唤 + 干扰（禁锢/降星/转换）
-    if (e.type==='boss'){
-      e.summonCd -= dt;
-      if (e.summonCd <= 0){
-        e.summonCd = 6;
-        for (let i=0;i<2;i++) makeEnemy('grunt', 60, 2.0, 5, 0);
+      // 毒素结算
+      if (elapsed < e.poisonUntil && e.poisonDps > 0){
+        damageEnemy(e, e.poisonDps*dt, { owner: e.poisonOwner });
+        if (e.dead) continue;
       }
-      e.disruptCd -= dt;
-      if (e.disruptCd <= 0){
-        e.disruptCd = 7;
-        bossDisrupt(e);
+      updateEnemyBar(e);
+      // Boss：召唤 + 干扰（禁锢/降星/转换）
+      if (e.type==='boss'){
+        e.summonCd -= dt;
+        if (e.summonCd <= 0){
+          e.summonCd = 6;
+          for (let i=0;i<2;i++) makeEnemy('grunt', 60, 2.0, 5, 0);
+        }
+        e.disruptCd -= dt;
+        if (e.disruptCd <= 0){
+          e.disruptCd = 7;
+          bossDisrupt(e);
+        }
       }
     }
-  }
 
-  // 球攻击
-  if (state.phase==='wave'){
-    for (const ball of [...state.balls]){
-      // 影分身到期回收
-      if (ball.isPhantom){
-        if (elapsed >= ball.expireAt){
-          scene.remove(ball.mesh);
-          state.balls = state.balls.filter(b=>b!==ball);
-        }
-        continue;
-      }
-      // 禁锢恢复
-      if (ball.disabledUntil && elapsed >= ball.disabledUntil){
-        ball.disabledUntil = 0;
-        ball.mesh.material.opacity = 1;
-        ball.mesh.material.transparent = false;
-      }
-      const t = BALL_TYPES[ball.type];
-      if (ball.disabledUntil) continue;
-      // 影分身球：定期召唤分身
-      if (t.phantom){
-        ball.phantomCd -= dt;
-        if (ball.phantomCd <= 0){ ball.phantomCd = t.phantom; spawnPhantom(ball); }
-      }
-      if (!t.dmg) continue;
-      ball.cd -= dt;
-      if (ball.cd > 0) continue;
-      const range = t.range;
-      let best = null;
-      for (const e of state.enemies){
-        if (e.mesh.position.distanceTo(ball.mesh.position) <= range){
-          if (!best || e.progress > best.progress) best = e;
-        }
-      }
-      if (best){ fire(ball, best); ball.cd = 1/t.rate; }
+    // 球攻击
+    if (state.phase==='wave'){
+      ballLoop(dt);
+      updateProjectiles(dt);
     }
-    updateProjectiles(dt);
+
+    // 联机广播：敌人快照 10Hz，面板状态按需
+    if (net.room){
+      snapTimer += dt; hudTimer += dt;
+      if (snapTimer >= 0.1){ snapTimer = 0; netSendSnap(false); }
+      if (hudTimer >= 0.5 || net.hudDirty){ hudTimer = 0; net.hudDirty = false; netSendSnap(true); }
+    }
+  } else {
+    // 客户端：画面跟随 + 本地倒计时 + 装饰性弹道
+    if (state.phase==='build'){
+      state.buildLeft -= dt;
+      updateWaveInfo(`第 ${state.wave+1} 波准备中… <b>${Math.ceil(Math.max(state.buildLeft,0))}s</b>　下一波：${nextWaveText()}`);
+    }
+    for (const e of state.enemies){
+      if (e.eid==null) continue;
+      const k = Math.min(1, dt*10);
+      e.mesh.position.x += (e.tx - e.mesh.position.x)*k;
+      e.mesh.position.z += (e.tz - e.mesh.position.z)*k;
+      e.mesh.position.y = ENEMY_TYPES[e.type].r + 0.15;
+      updateEnemyBar(e);
+    }
+    if (state.phase==='wave'){
+      ballLoop(dt);
+      updateProjectiles(dt);
+    }
   }
 
   updateFx(dt);
@@ -608,39 +686,30 @@ function tick(){
 }
 tick();
 
-// Boss 干扰技能：禁锢 / 降星 / 转换
+// Boss 干扰技能：禁锢 / 降星 / 转换（房主计算，事件同步画面）
 function bossDisrupt(boss){
   const real = state.balls.filter(b=>!b.isPhantom);
   if (!real.length) return;
   const victim = real[Math.floor(Math.random()*real.length)];
+  const ci = cells.indexOf(victim.cell);
+  if (ci < 0) return;
   const name = BALL_TYPES[victim.type].name;
   const roll = Math.random();
+  let m;
   if (roll < 0.34){
-    victim.disabledUntil = elapsed + 4;
-    victim.mesh.material.transparent = true;
-    victim.mesh.material.opacity = 0.3;
-    showHint(`Boss 禁锢了你的${name}！`);
+    m = { k:'disrupt', ci, dis:1, text:`Boss 禁锢了${ballOwnerName(victim)}的${name}！` };
   } else if (roll < 0.67){
     if (victim.level > 1){
-      victim.level--;
-      updateBallLabel(victim); refreshAuras();
-      showHint(`Boss 把${name}降到了 Lv.${victim.level}！`);
+      m = { k:'disrupt', ci, lv:victim.level-1, text:`Boss 把${ballOwnerName(victim)}的${name}降到了 Lv.${victim.level-1}！` };
     } else {
-      victim.disabledUntil = elapsed + 3;
-      victim.mesh.material.transparent = true;
-      victim.mesh.material.opacity = 0.3;
-      showHint(`Boss 禁锢了你的${name}！`);
+      m = { k:'disrupt', ci, dis:1, text:`Boss 禁锢了${ballOwnerName(victim)}的${name}！` };
     }
   } else {
     const others = BALL_KEYS.filter(k=>k!==victim.type);
     const nt = others[Math.floor(Math.random()*others.length)];
-    victim.type = nt;
-    const col = skinColor(BALL_TYPES[nt].color);
-    victim.mesh.material.color = col;
-    victim.mesh.material.emissive = col;
-    updateBallLabel(victim); refreshAuras();
-    showHint(`Boss 把${name}变成了${BALL_TYPES[nt].name}！`);
+    m = { k:'disrupt', ci, type:nt, text:`Boss 把${ballOwnerName(victim)}的${name}变成了${BALL_TYPES[nt].name}！` };
   }
+  netEv(m);
 }
 
 function nextWaveText(){
@@ -675,7 +744,7 @@ function flashDamage(){
   requestAnimationFrame(()=>{ f.style.transition='opacity .6s'; f.style.opacity=0; });
 }
 
-function showBallPanel(ball){
+function showBallPanel(ball, readonly){
   const t = BALL_TYPES[ball.type];
   state.selected = ball;
   $('bpName').textContent = t.name;
@@ -685,6 +754,7 @@ function showBallPanel(ball){
   if (ball.type==='holy') extra = `　当前加成：+${Math.round(ball.level*t.aura*100)}%`;
   if (ball.aura && ball.type!=='holy') extra = `　圣光加成：+${Math.round(ball.aura*100)}%`;
   $('bpDesc').textContent = `${t.desc}　伤害 ${Math.round(ballDmg(ball))}${extra}`;
+  $('sellBtn').style.display = (readonly || (net.room && ball.owner!==net.id)) ? 'none' : '';
   $('ballPanel').style.display = 'block';
   // 选中高亮
   for (const c of cells){
@@ -714,10 +784,15 @@ addEventListener('pointerdown', ev => {
   if (!cell.ball){ hideBallPanel(); return; }
   const ball = cell.ball;
   if (state.selected && state.selected!==ball){
+    if (net.room){
+      if (state.selected.owner!==net.id || ball.owner!==net.id){ showHint('只能合成自己的球哦'); return; }
+      netSend({ k:'merge', a:cells.indexOf(state.selected.cell), b:cells.indexOf(ball) });
+      hideBallPanel(); return;
+    }
     const ok = mergeBalls(state.selected, ball);
     if (ok){ hideBallPanel(); showHint('合成！升到 Lv.'+ (ball.level) +' 💥'); updateHUD(); return; }
   }
-  showBallPanel(ball);
+  showBallPanel(ball, net.room && ball.owner!==net.id);
 });
 
 /* ---- 按钮 ---- */
@@ -741,19 +816,28 @@ $('drawBtn').addEventListener('click', () => {
   const cost = drawCost();
   if (state.gold < cost){ showHint('金币不够啦'); return; }
   if (!cells.some(c=>!c.ball)){ showHint('格子满了，先合成腾位置'); return; }
+  if (net.room){ netSend({ k:'draw' }); return; }
   drawBall();
 });
 $('waveBtn').addEventListener('click', () => {
   if (state.phase!=='build') return;
+  if (net.room){ netSend({ k:'wave' }); return; }
   state.gold += 5; state.goldEarned += 5;
   startWave();
 });
 $('speedBtn').addEventListener('click', () => {
+  if (net.room){ netSend({ k:'speed' }); return; }
   state.speed = state.speed===1 ? 2 : 1;
   $('speedBtn').textContent = state.speed + 'x';
 });
 $('sellBtn').addEventListener('click', () => {
   const b = state.selected; if (!b) return;
+  if (net.room){
+    if (b.owner!==net.id){ showHint('只能卖自己的球'); return; }
+    netSend({ k:'sell', ci:cells.indexOf(b.cell) });
+    hideBallPanel();
+    return;
+  }
   const refund = 15 * Math.pow(2, b.level-1);
   state.gold += refund;
   removeBall(b);
@@ -769,19 +853,26 @@ function awardDust(){
 }
 function gameOver(){
   state.phase = 'over';
-  const dust = awardDust();
-  $('resultTitle').textContent = '基地失守…';
-  $('resultStats').innerHTML = `坚持到了第 ${state.wave} 波　击杀 ${state.kills} 只<br>累计赚了 ${state.goldEarned} 金币<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`;
-  saveBest(state.wave);
-  $('resultOverlay').style.display = 'flex';
-  hideBallPanel();
+  if (net.room && net.isHost) netPub({ t:'ev', id:net.id, k:'over', wave:state.wave, kills:state.kills, lives:Math.max(state.lives,0) });
+  showResult(false);
 }
 function victory(){
   state.phase = 'win';
+  if (net.room && net.isHost) netPub({ t:'ev', id:net.id, k:'win', wave:state.wave, kills:state.kills, lives:state.lives });
+  showResult(true);
+}
+function showResult(win){
   const dust = awardDust();
-  $('resultTitle').textContent = '🏆 守住了！';
-  $('resultStats').innerHTML = `10 波全部守住！击杀 ${state.kills} 只<br>剩余生命 ${state.lives}　累计赚了 ${state.goldEarned} 金币<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`;
-  saveBest(WAVES.length);
+  $('resultTitle').textContent = win ? '🏆 守住了！' : '基地失守…';
+  const killLine = net.room ? `团队击杀 ${state.kills} 只` : `击杀 ${state.kills} 只`;
+  const goldLine = net.room ? '' : `<br>累计赚了 ${state.goldEarned} 金币`;
+  $('resultStats').innerHTML = win
+    ? `10 波全部守住！${killLine}${goldLine}<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`
+    : `坚持到了第 ${state.wave} 波　${killLine}${goldLine}<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`;
+  const rb = $('retryBtn');
+  if (net.room && !net.isHost){ rb.textContent = '等房主开新一局'; rb.disabled = true; }
+  else { rb.textContent = '再来一局'; rb.disabled = false; }
+  saveBest(win ? WAVES.length : state.wave);
   $('resultOverlay').style.display = 'flex';
   hideBallPanel();
 }
@@ -802,7 +893,13 @@ function resetGame(){
   state.wave = 0;
   state.kills = 0; state.goldEarned = 0; state.speed = 1; state.totalDraws = 0;
   $('speedBtn').textContent = '1x';
+  $('retryBtn').disabled = false; $('retryBtn').textContent = '再来一局';
   state.phase = 'build'; state.buildLeft = FIRST_BUILD_TIME;
+  if (net.room){
+    state.buildLeft = 45;   // 等朋友进房
+    net.golds = { [net.id]: state.gold };
+    net.draws = { [net.id]: 0 };
+  }
   $('resultOverlay').style.display = 'none';
   updateHUD();
 }
@@ -810,11 +907,21 @@ $('startBtn').addEventListener('click', () => {
   $('startOverlay').style.display = 'none';
   resetGame();
 });
-$('retryBtn').addEventListener('click', () => { resetGame(); });
+$('retryBtn').addEventListener('click', () => {
+  if (net.room){
+    if (!net.isHost){ showHint('等房主开新一局'); return; }
+    resetGame();
+    netEv({ k:'reset' });
+    netEv({ k:'phase', wave:0, phase:'build', buildLeft:state.buildLeft });
+    return;
+  }
+  resetGame();
+});
 
 /* ---- 地图选择 ---- */
 function renderMapBtns(){
   const box = $('mapBtns'); box.innerHTML = '';
+  if (net.room) return;   // 房间模式地图跟房主走
   for (const [id, m] of Object.entries(MAPS)){
     const b = document.createElement('button');
     b.className = 'mapBtn' + (state.mapId===id ? ' on' : '');
@@ -897,5 +1004,316 @@ saveBest(0);
 updateHUD();
 updateWaveInfo('');
 
+/* ================= 联机层（房间合作） ================= */
+
+const BROKERS = ['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
+let brokerIdx = 0;
+
+function netTopic(){ return 'td4r/' + net.room; }
+function netPub(o){ try{ if (net.client && net.up) net.client.publish(netTopic(), JSON.stringify(o)); }catch(e){} }
+// 房主：本地生效 + 广播给所有人
+function netEv(m){
+  applyEv(m);
+  if (net.room && net.isHost) netPub(Object.assign({ t:'ev', id:net.id }, m));
+}
+// 玩家操作：房主本地执行，客户端发给房主
+function netSend(m){
+  if (!net.room) return;
+  if (net.isHost) hostAct(net.id, m);
+  else netPub(Object.assign({ t:'act', id:net.id }, m));
+}
+
+function netConnect(room, asHost){
+  if (typeof mqtt === 'undefined'){ showHint('联机组件没加载出来，刷新页面再试'); return false; }
+  net.room = room; net.isHost = asHost; net.syncGot = false;
+  try{
+    net.client = mqtt.connect(BROKERS[brokerIdx], {
+      clientId:'td4_'+net.id+'_'+Date.now().toString(36),
+      keepalive:30, reconnectPeriod:3000, connectTimeout:8000,
+      will:{ topic:netTopic(), payload:JSON.stringify({ t:'leave', id:net.id }), qos:0, retain:false },
+    });
+  }catch(e){ return false; }
+  net.client.on('connect', ()=>{
+    net.up = true;
+    net.client.subscribe(netTopic(), ()=>{});
+    if (net.isHost){
+      net.hostId = net.id;
+      $('startOverlay').style.display = 'none';
+      $('roomTag').textContent = '房间 ' + room;
+      resetGame();
+      showHint('房间开好了！把房间号 '+room+' 告诉朋友');
+    } else {
+      netPub({ t:'join', id:net.id, name:net.name });
+      netPub({ t:'sync', id:net.id });
+      setTimeout(()=>{ if (!net.syncGot && net.room && !net.isHost) netEnd('没找到房间，检查房间号再试'); }, 5000);
+    }
+  });
+  net.client.on('message', (t, p)=>{ let m; try{ m = JSON.parse(p.toString()); }catch(e){ return; } netReceive(m); });
+  net.client.on('close', ()=>{ net.up = false; });
+  return true;
+}
+
+function netEnd(msg){
+  if (net.room) netPub({ t:'leave', id:net.id });
+  try{ if (net.client) net.client.end(true); }catch(e){}
+  net.client = null; net.up = false; net.room = null; net.isHost = false; net.hostId = null;
+  net.peers = {}; net.golds = {}; net.draws = {};
+  $('roomTag').textContent = '';
+  $('startOverlay').style.display = 'flex';
+  $('resultOverlay').style.display = 'none';
+  for (const b of [...state.balls]) removeBall(b);
+  for (const e of [...state.enemies]) if (e.eid != null) removeEnemyVisual(e);
+  state.phase = 'menu';
+  renderMapBtns();
+  if (msg) showHint(msg);
+}
+
+function netSendSnap(){
+  if (!net.room || !net.isHost) return;
+  const e = state.enemies.map(en=>[en.eid, ENEMY_KEYS.indexOf(en.type),
+    +en.mesh.position.x.toFixed(2), +en.mesh.position.z.toFixed(2),
+    Math.round(en.hp), Math.round(en.maxHp), +en.progress.toFixed(2)]);
+  const hud = { lives:state.lives, wave:state.wave, phase:state.phase, buildLeft:Math.max(state.buildLeft,0),
+    speed:state.speed, golds:net.golds, draws:net.draws, kills:state.kills };
+  netPub({ t:'snap', id:net.id, e, hud });
+}
+
+function netSendFull(to){
+  netPub({ t:'full', id:net.id, to,
+    mapId:state.mapId, wave:state.wave, phase:state.phase, buildLeft:Math.max(state.buildLeft,0),
+    lives:state.lives, golds:net.golds, draws:net.draws, kills:state.kills,
+    balls: state.balls.filter(b=>!b.isPhantom && b.cell).map(b=>({ ci:cells.indexOf(b.cell), pid:b.owner, type:b.type, lv:b.level })),
+    enemies: state.enemies.map(en=>[en.eid, ENEMY_KEYS.indexOf(en.type),
+      +en.mesh.position.x.toFixed(2), +en.mesh.position.z.toFixed(2),
+      Math.round(en.hp), Math.round(en.maxHp), +en.progress.toFixed(2)]),
+  });
+}
+
+// 客户端敌人画面
+function makeEnemyVisual(eid, type, x, z, hp, mhp, progress){
+  const t = ENEMY_TYPES[type];
+  const mesh = buildEnemyMesh(type);
+  const bar = hpBarSprite(); scene.add(bar.bg, bar.fg);
+  scene.add(mesh);
+  mesh.position.set(x, t.r+0.15, z);
+  const e = { eid, type, mesh, bar, hp, maxHp:mhp, dead:false, tx:x, tz:z, progress:progress||0,
+    dist:0, seg:0, path:null, speed:0, bounty:0, armor:0, slowUntil:0, slowF:1,
+    poisonUntil:0, poisonDps:0, poisonOwner:null, enraged:false, baseColor:t.color, summonCd:0, disruptCd:0 };
+  state.enemies.push(e);
+  return e;
+}
+function removeEnemyVisual(e){
+  scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
+  state.enemies = state.enemies.filter(x=>x!==e);
+}
+
+// 事件生效：所有人在此统一改动棋盘/阶段（房主广播，客户端应用）
+function applyEv(m){
+  const k = m.k;
+  if (k==='place'){
+    const cell = cells[m.ci];
+    if (cell && !cell.ball) placeBall(cell, m.type, m.lv||1, m.pid);
+  }
+  else if (k==='merge'){
+    const a = cells[m.a] && cells[m.a].ball, b = cells[m.b] && cells[m.b].ball;
+    if (a && b) mergeBalls(a, b);
+  }
+  else if (k==='sell'){
+    const b = cells[m.ci] && cells[m.ci].ball;
+    if (b) removeBall(b);
+  }
+  else if (k==='disrupt'){
+    const b = cells[m.ci] && cells[m.ci].ball;
+    if (b){
+      if (m.type && m.type!==b.type){
+        b.type = m.type;
+        const col = skinColor(BALL_TYPES[m.type].color);
+        b.mesh.material.color = col; b.mesh.material.emissive = col;
+      }
+      if (m.lv) b.level = m.lv;
+      if (m.dis){ b.disabledUntil = elapsed + 4; b.mesh.material.transparent = true; b.mesh.material.opacity = 0.3; }
+      updateBallLabel(b); refreshAuras();
+    }
+    showHint(m.text||'');
+  }
+  else if (k==='phase'){
+    state.wave = m.wave; state.phase = m.phase;
+    if (m.buildLeft != null) state.buildLeft = m.buildLeft;
+    if (m.phase==='wave') updateWaveInfo('');
+    updateHUD();
+  }
+  else if (k==='ph'){
+    if (isAuthority()) return;   // 房主本地已生成
+    if (m.on){
+      const t = BALL_TYPES[m.type];
+      const col = skinColor(t.color).offsetHSL(0,0,0.12);
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12),
+        new THREE.MeshStandardMaterial({ color:col, emissive:col, emissiveIntensity:0.7, transparent:true, opacity:0.75 }));
+      mesh.position.set(m.x, 0.75, m.z);
+      scene.add(mesh);
+      state.balls.push({ type:m.type, level:m.lv, cell:null, mesh, label:null, ring1:null, ring2:null,
+        cd:0, aura:0, isPhantom:true, phKey:m.key, expireAt: elapsed + 6, disabledUntil:0, owner:'remote' });
+    } else {
+      const ph = state.balls.find(b=>b.phKey===m.key);
+      if (ph){ scene.remove(ph.mesh); state.balls = state.balls.filter(b=>b!==ph); }
+    }
+  }
+  else if (k==='hint'){ showHint(m.text); }
+  else if (k==='over' || k==='win'){
+    state.phase = (k==='win') ? 'win' : 'over';
+    state.wave = m.wave; state.kills = m.kills;
+    if (m.lives != null) state.lives = m.lives;
+    showResult(m.k==='win');
+  }
+  else if (k==='reset'){ resetGame(); }
+  else if (k==='join'){ net.peers[m.id] = m.name; if (m.id!==net.id) showHint((m.name||'队友')+' 加入了房间'); }
+  else if (k==='leave'){ delete net.peers[m.id]; }
+}
+
+// 房主裁判：验证并执行玩家操作
+function hostAct(pid, m){
+  if (!net.isHost) return;
+  if (m.k==='draw'){
+    const cost = Math.min(DRAW_COST_BASE + 5*Math.floor((net.draws[pid]||0)/6), 60);
+    if ((net.golds[pid]||0) < cost) return;
+    const empty = cells.map((c,i)=>({c,i})).filter(o=>!o.c.ball);
+    if (!empty.length) return;
+    net.draws[pid] = (net.draws[pid]||0) + 1;
+    if (pid===net.id) state.totalDraws = net.draws[pid];
+    let type = BALL_KEYS[Math.floor(Math.random()*BALL_KEYS.length)];
+    if (net.draws[pid]===1) type = 'spark';
+    if (!meta.seen[type]){ meta.seen[type] = true; saveMeta(); }
+    addGold(pid, -cost);
+    const pick = empty[Math.floor(Math.random()*empty.length)];
+    netEv({ k:'place', ci:pick.i, type, lv:1, pid });
+    netEv({ k:'hint', text:`${peerName(pid)}抽到 ${BALL_TYPES[type].name}！` });
+  }
+  else if (m.k==='merge'){
+    const a = cells[m.a] && cells[m.a].ball, b = cells[m.b] && cells[m.b].ball;
+    if (!a || !b || a===b || a.owner!==pid || b.owner!==pid) return;
+    if (a.isPhantom || b.isPhantom || a.type!==b.type || a.level!==b.level || a.level>=MAX_LEVEL) return;
+    netEv({ k:'merge', a:m.a, b:m.b });
+    netEv({ k:'hint', text:`${peerName(pid)}合成！升到 Lv.${b.level+1} 💥` });
+  }
+  else if (m.k==='sell'){
+    const b = cells[m.ci] && cells[m.ci].ball;
+    if (!b || b.owner!==pid) return;
+    const refund = 15 * Math.pow(2, b.level-1);
+    addGold(pid, refund);
+    netEv({ k:'sell', ci:m.ci });
+    netEv({ k:'hint', text:`${peerName(pid)}卖出球 +${refund}💰` });
+  }
+  else if (m.k==='wave'){
+    if (state.phase!=='build') return;
+    addGold(pid, 5);
+    startWave();
+  }
+  else if (m.k==='speed'){
+    state.speed = state.speed===1 ? 2 : 1;
+    $('speedBtn').textContent = state.speed + 'x';
+    net.hudDirty = true;
+  }
+}
+
+function netReceive(m){
+  if (!m || typeof m!=='object') return;
+  if (m.t==='leave'){
+    if (m.id===net.id) return;
+    if (m.id===net.hostId && !net.isHost){ netEnd('房主离开了，本局结束'); return; }
+    applyEv({ k:'leave', id:m.id });
+    return;
+  }
+  if (net.isHost){
+    if (m.t==='join'){
+      net.peers[m.id] = m.name||'玩家';
+      if (net.golds[m.id]==null){
+        net.golds[m.id] = START_GOLD + 15*(meta.up.gold||0);
+        net.draws[m.id] = 0;
+      }
+      netEv({ k:'join', id:m.id, name:m.name });
+      netSendFull(m.id);
+      return;
+    }
+    if (m.t==='sync'){ netSendFull(m.id); return; }
+    if (m.t==='act'){ if (m.id && m.id!==net.id) hostAct(m.id, m); return; }
+    return;
+  }
+  if (m.id===net.id) return;
+  if (m.t==='ev'){ applyEv(m); return; }
+  if (m.t==='snap'){ netApplySnap(m); return; }
+  if (m.t==='full'){ if (m.to===net.id) netApplyFull(m); return; }
+}
+
+function netApplySnap(m){
+  if (isAuthority()) return;
+  const seen = new Set();
+  for (const row of m.e){
+    const [eid, ti, x, z, hp, mhp, prog] = row;
+    seen.add(eid);
+    const type = ENEMY_KEYS[ti] || 'grunt';
+    let e = state.enemies.find(v=>v.eid===eid);
+    if (!e) e = makeEnemyVisual(eid, type, x, z, hp, mhp, prog);
+    else { e.tx = x; e.tz = z; e.hp = hp; e.maxHp = mhp; e.progress = prog; e.type = type; }
+  }
+  for (const e of [...state.enemies]) if (e.eid!=null && !seen.has(e.eid)) removeEnemyVisual(e);
+  const hud = m.hud;
+  state.lives = hud.lives; state.wave = hud.wave; state.speed = hud.speed;
+  if (hud.kills != null) state.kills = hud.kills;
+  if (hud.phase && hud.phase!==state.phase) state.phase = hud.phase;
+  state.buildLeft = hud.buildLeft;
+  if (hud.golds && hud.golds[net.id]!=null) state.gold = hud.golds[net.id];
+  if (hud.draws && hud.draws[net.id]!=null) state.totalDraws = hud.draws[net.id];
+  updateHUD();
+}
+
+function netApplyFull(m){
+  net.syncGot = true;
+  net.hostId = m.id;
+  state.mapId = m.mapId;
+  buildMap(m.mapId);
+  for (const b of [...state.balls]) removeBall(b);
+  for (const e of [...state.enemies]) if (e.eid!=null) removeEnemyVisual(e);
+  for (const b of m.balls){ const cell = cells[b.ci]; if (cell && !cell.ball) placeBall(cell, b.type, b.lv, b.pid); }
+  for (const row of m.enemies) makeEnemyVisual(...row);
+  state.wave = m.wave; state.phase = m.phase; state.buildLeft = m.buildLeft;
+  state.lives = m.lives; state.kills = m.kills;
+  state.gold = m.golds[net.id]||0; state.totalDraws = m.draws[net.id]||0;
+  $('startOverlay').style.display = 'none';
+  $('roomTag').textContent = '房间 ' + net.room;
+  renderMapBtns();
+  updateHUD();
+  showHint('已进入房间，和房主一起守！');
+}
+
+// 开房 / 进房按钮
+function readName(){
+  const v = ($('nameInput').value||'').trim().slice(0,6);
+  if (v){ net.name = v; try{ localStorage.setItem('td4_name', v); }catch(e){} }
+  return net.name;
+}
+$('hostBtn').addEventListener('click', () => {
+  readName();
+  let room = Math.random().toString(36).slice(2,6).toUpperCase().replace(/[^A-Z0-9]/g,'A');
+  netConnect(room, true);
+});
+$('joinBtn').addEventListener('click', () => {
+  readName();
+  const code = ($('roomInput').value||'').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)){ showHint('房间号是 4 位字母数字'); return; }
+  netConnect(code, false);
+  showHint('连接中…');
+});
+
+// 中转断了自动换线重连
+setInterval(()=>{
+  if (net.room && !net.up){
+    brokerIdx = (brokerIdx+1) % BROKERS.length;
+    const room = net.room, asHost = net.isHost;
+    try{ if (net.client) net.client.end(true); }catch(e){}
+    net.client = null;
+    netConnect(room, asHost);
+  }
+}, 20000);
+
 /* 调试出口（自动化测试用） */
-window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, pathLen:()=>state.pathLen, resetGame, updateHUD };
+window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive };
