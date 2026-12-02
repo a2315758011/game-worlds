@@ -644,8 +644,10 @@ function playSkill(i){
 }
 
 // 远程玩家技能特效：按消息里的技能编号在对方小人位置复现
+const RACTS={0:['attack',.32],1:['storm',2.2],2:['dash',.3],3:['slam',.5],4:['ult',1.2],5:['buff',.8]};
 function remoteFx(k,g){
   g.userData.bump=1;
+  const ra=RACTS[k]; if(ra) g.userData.act={name:ra[0],t:0,dur:ra[1]};
   const P=g.position, R=g.rotation.y;
   if(k===0) fxSlash(1,g);
   else if(k===1) fxStorm(g);
@@ -943,7 +945,17 @@ addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
 setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25;
-    if(g.userData.bump>0){ g.userData.bump=Math.max(0,g.userData.bump-.08); g.scale.setScalar(1+.25*Math.sin(g.userData.bump*Math.PI)); } else g.scale.setScalar(1); }); },50);
+    const a=g.userData.act;
+    if(a){ a.t+=.05; const p=Math.min(a.t/a.dur,1);
+      if(a.name==='attack') g.rotation.x=-.7*Math.sin(p*Math.PI);
+      else if(a.name==='storm') g.rotation.y+=.45;
+      else if(a.name==='dash') g.rotation.x=-.35*(1-p);
+      else if(a.name==='slam') g.scale.y=1-.35*Math.sin(p*Math.PI);
+      else if(a.name==='ult') g.scale.setScalar(1+.12*Math.sin(p*Math.PI));
+      else if(a.name==='buff') g.scale.setScalar(1+.1*Math.sin(p*Math.PI));
+      if(p>=1){ g.userData.act=null; g.rotation.x=0; g.scale.set(1,1,1); }
+    }
+    else if(g.userData.bump>0){ g.userData.bump=Math.max(0,g.userData.bump-.08); g.scale.setScalar(1+.25*Math.sin(g.userData.bump*Math.PI)); } else g.scale.setScalar(1); }); },50);
 animate();
 </script>
 </body>
