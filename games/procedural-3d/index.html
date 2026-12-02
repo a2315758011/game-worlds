@@ -110,14 +110,13 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
   <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatSend" type="button">发送</button></div>
-</div>
-<div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+</div><div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
@@ -982,7 +981,20 @@ const myName=new URLSearchParams(location.search).get('name')||('玩家'+myId.sl
 let client=null, netUp=false;
 const remotes=new Map();
 const lastSeen=new Map();
+const remoteRoles={};
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
+function drawTag(g,nm,rid){
+  const cv=g.userData.tagCanvas||document.createElement('canvas');
+  cv.width=256;cv.height=64;g.userData.tagCanvas=cv;
+  const cx=cv.getContext('2d');
+  cx.clearRect(0,0,256,64);
+  cx.font='bold 34px sans-serif';cx.textAlign='center';cx.lineWidth=6;cx.strokeStyle='rgba(0,0,0,.5)';cx.fillStyle='#fff';
+  const txt=(rid==='admin'?'🛡':'')+(rid==='super'?'👑':'')+(nm||'');
+  cx.strokeText(txt,128,42);cx.fillText(txt,128,42);
+  let tag=g.userData.tagSprite;
+  if(!tag){ tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false})); tag.scale.set(2.2,.55,1); tag.position.y=2.35; g.add(tag); g.userData.tagSprite=tag; }
+  else{ tag.material.map.needsUpdate=true; }
+}
 function makeAvatar(p){
   const sk=SKINS.find(s=>s.id===p.skin)||SKINS[0];
   const g=new THREE.Group();
@@ -990,16 +1002,19 @@ function makeAvatar(p){
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(.26,.6,4,10),mat(sk.c.a)); body.position.y=1.2; body.castShadow=true; g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(0xe6c19a)); head.position.y=1.82; g.add(head);
   const nm=p.name||('玩家'+p.id);
-  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const cx=cv.getContext('2d');
-  cx.font='bold 34px sans-serif';cx.textAlign='center';cx.lineWidth=6;cx.strokeStyle='rgba(0,0,0,.5)';cx.fillStyle='#fff';
-  cx.strokeText(nm,128,42);cx.fillText(nm,128,42);
-  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
-  tag.scale.set(2.2,.55,1);tag.position.y=2.35;g.add(tag);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.name=nm;
-  g.position.set(p.x,groundY(p.x,p.z),p.z);
+  g.userData.pid=p.id; g.userData.name=nm;
+  drawTag(g,nm,remoteRoles[p.id]);
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null;  g.position.set(p.x,groundY(p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g);
   if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
   return g;
+}
+function pubRoles(){ pub({t:'roles',id:myId,fromRole:role,roles:Object.assign({},remoteRoles,role==='super'?{[myId]:'super'}:{})}); }
+function applyRoles(){
+  const mine=remoteRoles[myId];
+  if(mine==='admin'&&role==='player'){ role='admin'; updatePermUI(); toast('超级管理任命你为管理员'); }
+  else if(!mine&&role==='admin'){ role='player'; updatePermUI(); toast('管理员权限已被收回'); }
+  remotes.forEach((g,pid)=>drawTag(g,g.userData.name,remoteRoles[pid]));
 }
 function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
@@ -1046,10 +1061,10 @@ document.getElementById('codeBtn').addEventListener('click',()=>{
   const c=(codeIn.value||'').trim();
   if(!/^\d{6}$/.test(c)){toast('请输入6位数字验证码');return;}
   if(!roomCfg.superCode){
-    roomCfg.superCode=c;lsSet('gw3d_cfg',roomCfg);role='super';updatePermUI();pubCfg();
+    roomCfg.superCode=c;lsSet('gw3d_cfg',roomCfg);role='super';updatePermUI();pubCfg();pubRoles();
     toast('你已成为超级管理，此码即超级管理码');return;
   }
-  if(c===roomCfg.superCode){role='super';updatePermUI();toast('已验证：超级管理');}
+  if(c===roomCfg.superCode){role='super';updatePermUI();pubRoles();toast('已验证：超级管理');}
   else if(c===roomCfg.adminCode){role='admin';updatePermUI();toast('已验证：管理员');}
   else toast('验证码不对');
 });
@@ -1074,6 +1089,19 @@ document.getElementById('setAdmBtn').addEventListener('click',()=>{
   const c=prompt('输入新的6位管理码');
   if(c&&/^\d{6}$/.test(c.trim())){roomCfg.adminCode=c.trim();lsSet('gw3d_cfg',roomCfg);pubCfg();toast('管理码已更新');}
   else if(c)toast('需6位数字');
+});
+document.getElementById('grantBtn').addEventListener('click',()=>{
+  if(role!=='super'){toast('只有超级管理可以任命管理员');return;}
+  const entries=[...remotes.entries()];
+  if(!entries.length){toast('房间里暂时没有其他玩家');return;}
+  const list=entries.map(([id,g],i)=>`${i+1}. ${g.userData.name||id}${remoteRoles[id]==='admin'?'（管理员）':''}`).join('\n');
+  const idx=parseInt(prompt('选择玩家（输入序号，可任命/收回管理员）：\n'+list));
+  if(!(idx>=1&&idx<=entries.length))return;
+  const [tid,g]=entries[idx-1];
+  if(remoteRoles[tid]==='admin') delete remoteRoles[tid];
+  else remoteRoles[tid]='admin';
+  pubRoles(); applyRoles();
+  toast((remoteRoles[tid]==='admin'?'已任命 ':'已收回 ')+(g.userData.name||tid)+' 的管理员权限');
 });
 updatePermUI();
 
@@ -1184,6 +1212,7 @@ function handleNetMessage(d,fromPid){
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
     if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch});
+    if(role==='super') pubRoles();
   }
   else if(d.t==='pos'){
     lastSeen.set(d.id,Date.now());
@@ -1202,9 +1231,10 @@ function handleNetMessage(d,fromPid){
   }
   else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
   else if(d.t==='cfg'){ if(d.c){roomCfg=d.c;lsSet('gw3d_cfg',roomCfg);updatePermUI();} }
+  else if(d.t==='roles'){ if(d.fromRole==='super'&&d.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,d.roles); applyRoles(); } }
   else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
-  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); }
+  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
@@ -1246,7 +1276,7 @@ async function startP2P(){
   try{
     const {joinRoom}=await import('./trystero.mjs');
     p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
-    for(const n of ['join','pos','place','sync','state','leave','chat']){
+    for(const n of ['join','pos','place','sync','state','leave','chat','roles']){
       const h=p2pRoom.makeAction(n);
       p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }
