@@ -155,7 +155,7 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
@@ -408,6 +408,7 @@ function clearDynamic(){
 function disposeObject(o){
   o.traverse?.(n=>{if(n.geometry)n.geometry.dispose();});
 }
+let CastleMod=null,myCF=0; // 浮空城堡模块与我的楼层（0=地面）
 function buildWorld(){
   clearDynamic(); clearPlaced(); seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0;
   if(!baseBuilt){ makeIsland(); baseBuilt=true; }
@@ -416,12 +417,16 @@ function buildWorld(){
   for(let i=0;i<58;i++){
     const x=(rand()*2-1)*10.2, z=(rand()*2-1)*10.2;
     if(Math.abs(x)<4 && z>-4 && z<2) continue;
+    if(Math.hypot(x,z-4)<2.8) continue; // 地面传送阵周围留空
     makeTree(x,z,.72+rand()*.55);
   }
   for(let i=0;i<24;i++){
-    makeRock((rand()*2-1)*10.2,(rand()*2-1)*10.2,.45+rand()*.8);
+    const rx=(rand()*2-1)*10.2, rz=(rand()*2-1)*10.2;
+    if(Math.hypot(rx,rz-4)<2.2) continue;
+    makeRock(rx,rz,.45+rand()*.8);
   }
   updateStats(); toast('世界已重新生成');
+  try{ ensureCastle(); }catch(e){}
 }
 function updateStats(){
   const chip=document.querySelector('#chip');
@@ -636,6 +641,15 @@ function ensureUGC(){
     m.initUgcAdmin({pub,isAdmin,toast,lsGet,lsSet,myName});
     return m;
   }).catch(e=>{ UGCMod=null; throw e; });
+}
+function ensureCastle(){
+  if(CastleMod)return Promise.resolve(CastleMod);
+  return import('./dlc/castle.js').then(m=>{
+    CastleMod=m.initCastle({THREE,scene,toast,flash:flashEl,getEmotes:()=>emotesApi,
+      getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;},
+      getCF:()=>myCF,setCF:v=>{myCF=v;}});
+    return CastleMod;
+  }).catch(e=>{ CastleMod=null; console.warn('castle module load failed',e); });
 }
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
 document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
@@ -1123,8 +1137,15 @@ function animate(){
   }
   updateRemoteActs(dt);
   if(combat)combat.combatTick(dt,t);
-  player.position.set(playerX,groundY(playerX,playerZ),playerZ);
-  target.lerp(new THREE.Vector3(playerX,groundY(playerX,playerZ)+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
+  let py;
+  if(CastleMod){
+    const cr=CastleMod.playerHeight(myCF,playerX,playerZ);
+    py=cr.y==null?groundY(playerX,playerZ):cr.y;
+    if(cr.cf!==myCF){ myCF=cr.cf; if(netUp)pub(posMsg()); }
+    CastleMod.tick(dt,t);
+  }else py=groundY(playerX,playerZ);
+  player.position.set(playerX,py,playerZ);
+  target.lerp(new THREE.Vector3(playerX,py+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
   if(shakeT>0){
     shakeT-=dt;
     camera.position.x+=(Math.random()-.5)*shakeT*.8;
@@ -1190,6 +1211,7 @@ function drawTag(g,nm,rid){
   if(!tag){ tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false})); tag.scale.set(2.2,.55,1); tag.position.y=2.35; g.add(tag); g.userData.tagSprite=tag; }
   else{ tag.material.map.needsUpdate=true; }
 }
+function remoteY(cf,x,z){ if(cf>0&&CastleMod){ const y=CastleMod.floorYStatic(cf,x,z); if(y!=null)return y; } return groundY(x,z); }
 function makeAvatar(p){
   const sk=SKINS.find(s=>s.id===p.skin)||SKINS[0];
   const g=new THREE.Group();
@@ -1199,7 +1221,7 @@ function makeAvatar(p){
   const nm=p.name||('玩家'+p.id);
   g.userData.pid=p.id; g.userData.name=nm;
   drawTag(g,nm,remoteRoles[p.id]);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null;  g.position.set(p.x,groundY(p.x,p.z),p.z);
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.cf=p.cf||0;  g.position.set(p.x,remoteY(p.cf||0,p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g);
   if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
   return g;
@@ -1447,7 +1469,7 @@ let charManifest=null;
 const charMem={};
 const charOwned=lsGet('gw3d_chars',{});
 let selChar=lsGet('gw3d_char',null);
-function posMsg(){return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined};}
+function posMsg(){return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined};}
 function charState(id,v){
   if(selChar===id)return '使用中';
   const o=charOwned[id];
@@ -1547,7 +1569,7 @@ async function handleNetMessage(d,fromPid){
   if(!d||typeof d!=='object'||d.id===myId)return;
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
-    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch});
+    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0});
     if(role==='super') pubRoles();
   }
   else if(d.t==='pos'){
@@ -1557,7 +1579,7 @@ async function handleNetMessage(d,fromPid){
     else{
       const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
       if(dt>0.02&&dt<2){ g.userData.vx=(d.x-g.userData.tx)/dt; g.userData.vz=(d.z-g.userData.tz)/dt; }
-      g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry;
+      g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry; g.userData.cf=d.cf||0;
       if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
       if(d.ch!==undefined&&g.userData.ch!==(d.ch||null)){
         g.userData.ch=d.ch||null; restoreBaseLook(g);
@@ -1976,7 +1998,7 @@ setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub(posMsg()); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
-setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
+setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=remoteY(g.userData.cf||0,g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 // 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
 function updateRemoteActs(dt){
   remotes.forEach(g=>{
