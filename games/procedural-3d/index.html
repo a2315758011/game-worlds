@@ -1150,9 +1150,23 @@ addEventListener('resize',()=>{
   sizeFakeLS();
 });
 const clock=new THREE.Clock();
+// 阴影距离剔除：距玩家38格外（雾内远区）的静态物件退出阴影投射，省阴影通道绘制调用；走近自动恢复原状
+let shadowCullT=0;
+function updateShadowCull(dt){
+  shadowCullT+=dt; if(shadowCullT<.5)return; shadowCullT=0;
+  for(const o of pickables){
+    const far=Math.abs(o.position.x-playerX)>38||Math.abs(o.position.z-playerZ)>38;
+    o.traverse(n=>{
+      if(!n.isMesh)return;
+      if(n.userData.cs0===undefined)n.userData.cs0=n.castShadow;
+      n.castShadow=!far&&n.userData.cs0;
+    });
+  }
+}
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+  updateShadowCull(dt);
   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
   const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyVec.x;
   if(Math.abs(forward)+Math.abs(strafe)>0){
