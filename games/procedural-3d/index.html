@@ -70,6 +70,14 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #chatInputRow{display:flex;gap:6px;margin-top:8px}
 #chatInputRow input{flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;background:#fff;outline:none}
 #chatInputRow button{padding:8px 14px}
+#chatSug{flex:0 0 40px}
+#chatSug.on{background:#ffe9a8;border-color:#e8c25a;box-shadow:0 3px 0 #cfa53f}
+#sugBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:320px;max-width:calc(100vw - 24px);max-height:70vh;display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#sugBox.open{display:flex}
+#sugList{flex:1;overflow:auto;min-height:100px;max-height:48vh;display:flex;flex-direction:column;gap:6px;padding:4px 2px;margin:8px 0}
+#sugList .sugitem{background:#fff;border:1.5px solid #e3ecdf;border-radius:10px;padding:7px 9px;font-size:12px;color:#40536a}
+#sugList .sugitem .sn{font-weight:800;color:#7a5b16;font-size:11px}
+#sugList .sugitem .st{color:#8aa0ae;font-size:10px;margin-left:6px}
 @media(max-width:600px){#chatBtn{right:104px;top:8px}#chatBox{right:8px;width:calc(100vw - 16px)}}
 #stuckBox{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:99;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:14px 18px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 8px 20px #466b7340;text-align:center;display:none}
 #stuckBox button{margin-top:10px;font-size:15px;font-weight:900;padding:8px 24px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
@@ -112,13 +120,13 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">玩家建议</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
-  <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatSend" type="button">发送</button></div>
-</div><div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+  <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatSug" type="button" title="标记为建议">💡</button><button id="chatSend" type="button">发送</button></div>
+</div><div id="sugBox"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px;color:#40536a">💡 玩家建议</b><span style="font-size:10px;color:#8aa0ae">保留最近30天</span><button id="sugClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="sugList"></div><button id="sugClear" type="button" style="font-size:12px">清空全部建议</button></div><div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
@@ -1338,12 +1346,19 @@ function netConnect(){
     netUp=true;
     updateNetBtn();
     client.subscribe(TOPIC,()=>{});
+    client.subscribe(SUG_BASE+'#',()=>{});
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
     pub({t:'sync',id:myId});
     pubCfg();
     toast('中转线路已连接，朋友打开同一地址就能一起玩');
   });
   client.on('message',(t,p)=>{
+    if(t&&t.startsWith(SUG_BASE)){
+      const raw=p.toString();
+      if(!raw){ const sid=t.slice(SUG_BASE.length); sugs=sugs.filter(s=>s.sid!==sid); sugPersist(); return; }
+      let s; try{ s=JSON.parse(raw); }catch(e){ return; }
+      sugStore(s,t); return;
+    }
     let d; try{d=JSON.parse(p.toString())}catch(e){return}
     handleNetMessage(d);
   });
@@ -1388,9 +1403,42 @@ const dmUnread={};
 const chatLog={world:[],dm:{}};
 const chatEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const chatTime=ts=>{const d=new Date(ts);return (d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes();};
+const CHAT_MAX_AGE=30*24*3600*1000;
+function chatPurge(){
+  const cut=Date.now()-CHAT_MAX_AGE;
+  chatLog.world=chatLog.world.filter(m=>m.ts>=cut).slice(-300);
+  for(const k in chatLog.dm) chatLog.dm[k]=(chatLog.dm[k]||[]).filter(m=>m.ts>=cut).slice(-120);
+}
+function chatPersist(){
+  try{localStorage.setItem('gw3d_chatlog',JSON.stringify({world:chatLog.world,dm:chatLog.dm}))}catch(e){}
+}
 function chatStore(key,msg){
   const arr=key==='world'?chatLog.world:(chatLog.dm[key]=chatLog.dm[key]||[]);
   arr.push(msg); if(arr.length>120)arr.splice(0,arr.length-120);
+  chatPurge(); chatPersist();
+}
+try{
+  const _cl=JSON.parse(localStorage.getItem('gw3d_chatlog'));
+  if(_cl&&_cl.world){chatLog.world=_cl.world;chatLog.dm=_cl.dm||{};}
+}catch(e){}
+chatPurge();
+// 玩家建议收集：管理员设备保存最近30天，经中转线路留存
+const SUG_BASE=TOPIC+'/sug/';
+let sugs=[];
+try{ sugs=JSON.parse(localStorage.getItem('gw3d_sugs'))||[]; }catch(e){ sugs=[]; }
+function sugPurge(){ const cut=Date.now()-CHAT_MAX_AGE; sugs=sugs.filter(s=>s.ts>=cut).slice(-200); }
+function sugPersist(){ try{localStorage.setItem('gw3d_sugs',JSON.stringify(sugs))}catch(e){} }
+function sugStore(s,topic){
+  if(!s||!s.sid)return;
+  if(sugs.some(x=>x.sid===s.sid))return;
+  sugs.push({sid:s.sid,id:s.id,name:s.name||'玩家',txt:String(s.txt).slice(0,200),ts:s.ts||Date.now(),topic:topic||s.topic||''});
+  sugPurge(); sugPersist();
+}
+function sugPublish(txt){
+  const sid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const payload=JSON.stringify({sid,id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
+  if(netMode==='mqtt'&&client&&netUp){ try{ client.publish(SUG_BASE+sid,payload,{qos:0,retain:true}); }catch(e){} }
+  return sid;
 }
 function chatUnreadTotal(){ let n=worldUnread; for(const k in dmUnread)n+=dmUnread[k]; return n; }
 function updChatDot(){ chatDot.style.display=chatUnreadTotal()>0?'block':'none'; }
@@ -1398,6 +1446,7 @@ function remoteName(id){ const g=remotes.get(id); return (g&&g.userData.name)?g.
 function chatReceive(d){
   if(!d||!d.txt)return;
   const msg={id:d.id,name:d.name||'玩家',txt:String(d.txt).slice(0,200),ts:Date.now()};
+  if(d.sug&&d.sid){ msg.sug=1; msg.sid=d.sid; if(isAdmin())sugStore({sid:d.sid,id:d.id,name:msg.name,txt:msg.txt,ts:msg.ts}); }
   const open=chatBox.classList.contains('open');
   if(d.ch==='world'){
     chatStore('world',msg);
@@ -1416,7 +1465,7 @@ function renderChat(){
   let h='';
   if(chatTab==='world'){
     worldUnread=0; updChatDot();
-    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
+    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
   }else if(!chatPeer){
     const ps=[...remotes.keys()];
     h=ps.length?ps.map(id=>`<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}</div>`).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
@@ -1435,10 +1484,13 @@ function renderChat(){
 function sendChat(){
   const txt=chatIn.value.trim(); if(!txt)return;
   chatIn.value='';
+  const sugOn=chatSugBtn.classList.contains('on');
   if(chatTab==='world'){
-    chatStore('world',{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
+    const sid=sugOn?sugPublish(txt):null;
+    chatStore('world',{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now(),sug:sugOn?1:undefined,sid:sid||undefined});
+    if(sugOn&&isAdmin())sugStore({sid,id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
     if(!netUp)toast('未联机，消息仅自己可见');
-    pub({t:'chat',id:myId,name:myName,ch:'world',txt:txt.slice(0,200)});
+    pub({t:'chat',id:myId,name:myName,ch:'world',txt:txt.slice(0,200),sug:sugOn?1:undefined,sid:sid||undefined});
   }else if(chatPeer){
     chatStore(chatPeer,{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
     if(!netUp)toast('未联机，消息仅自己可见');
@@ -1465,6 +1517,31 @@ document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(b=>b.oncli
 document.getElementById('chatSend').addEventListener('click',sendChat);
 chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.stopPropagation(); sendChat(); } });
 window.__gw3d_chat={ receive:chatReceive, get log(){return chatLog;} };
+// 建议按钮与建议面板
+const chatSugBtn=document.getElementById('chatSug');
+chatSugBtn.addEventListener('click',()=>{
+  const on=chatSugBtn.classList.toggle('on');
+  chatIn.placeholder=on?'写下你的建议…':'输入消息…';
+  if(on)chatIn.focus();
+  toast(on?'这条消息会作为建议发给管理员':'已取消建议标记');
+});
+const sugBox=document.getElementById('sugBox'),sugList=document.getElementById('sugList');
+const sugDay=ts=>{const d=new Date(ts);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+chatTime(ts);};
+function renderSugs(){
+  const arr=[...sugs].sort((a,b)=>b.ts-a.ts);
+  sugList.innerHTML=arr.length?arr.map(s=>`<div class="sugitem"><span class="sn">${chatEsc(s.name)}</span><span class="st">${sugDay(s.ts)}</span><br>${chatEsc(s.txt)}</div>`).join(''):'<div class="cmsg sys">还没有收到玩家建议<br>玩家在聊天里点亮💡发送的消息会收集到这里</div>';
+}
+document.getElementById('sugClose').addEventListener('click',()=>sugBox.classList.remove('open'));
+document.getElementById('sugClear').addEventListener('click',()=>{
+  if(!sugs.length){toast('没有可清空的建议');return;}
+  if(!confirm('清空全部建议？中转线路上的留存也会删除'))return;
+  sugs.forEach(s=>{ if(s.topic&&client&&netUp){ try{ client.publish(s.topic,'',{qos:0,retain:true}); }catch(e){} } });
+  sugs=[]; sugPersist(); renderSugs(); toast('已清空');
+});
+document.getElementById('sugBtn').addEventListener('click',()=>{
+  if(!isAdmin()){toast('需要管理员权限');return;}
+  sugPurge(); renderSugs(); sugBox.classList.add('open');
+});
 // ---------- 聊天系统结束 ----------
 // 网格建造开关（默认开，记住选择）
 const gridBtn=document.getElementById('gridToggle');
