@@ -320,6 +320,7 @@ const ITEMS={
 const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity};
 let placeKind=null;
 const placedObjs=[];
+const placedKeys=new Set();
 // ---------- 格子建造（塔防式，默认开，问号面板可关） ----------
 const CELL=2;
 const lsGetEarly=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
@@ -953,7 +954,6 @@ const myId=Math.random().toString(36).slice(2,8);
 const myName=new URLSearchParams(location.search).get('name')||('玩家'+myId.slice(0,2).toUpperCase());
 let client=null, netUp=false;
 const remotes=new Map();
-const placedKeys=new Set();
 const lastSeen=new Map();
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
 function makeAvatar(p){
