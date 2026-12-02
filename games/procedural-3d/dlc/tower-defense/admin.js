@@ -430,7 +430,7 @@ function renderSize(el){
   s+='<div style="display:flex;gap:6px;flex-wrap:wrap">'+inp('ox','中心X偏移',c.ox,'c')+inp('oy','中心Y偏移',c.oy,'c')+inp('oz','中心Z偏移',c.oz,'c')+inp('barY','血条高度',c.barY,'c')+'</div>';
   s+='<div style="margin:8px 0"><button id="szTest" class="primary">▶ 测试（含碰撞框）</button></div>';
   ed.innerHTML=s;
-  ed.querySelector('#szSel').value=curMon;
+  el.querySelector('#szSel').value=curMon;
   ed.querySelectorAll('[data-z]').forEach(inp=>inp.onchange=()=>{ z[inp.dataset.z]=+inp.value||0; saveDraft(); renderSize(el); });
   ed.querySelectorAll('[data-c]').forEach(inp=>inp.onchange=()=>{ c[inp.dataset.c]=+inp.value||0; saveDraft(); });
   ed.querySelector('[data-col="auto"]').onchange=e=>{ c.auto=e.target.checked; saveDraft(); };
