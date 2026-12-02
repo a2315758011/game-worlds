@@ -51,6 +51,12 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #helpBox button{padding:5px 10px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle}
 #helpBox #netToggle{margin-right:6px}
 #chatBtn{position:fixed;right:112px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#cfe8ff;color:#4a7fa5;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #7fb3d5}
+#voiceBtn{position:fixed;right:156px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#e6e0f5;color:#7a6ba5;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #b3a5d5}
+#voiceBtn.on{background:#d8f3e4;color:#3a8a5e;box-shadow:0 4px 0 #6fbf95}
+#pttBtn{position:fixed;right:16px;bottom:190px;z-index:3;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:#ffd9a0;color:#8a5a1a;font-size:11px;font-weight:800;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:0 4px 0 #d5a05f;user-select:none;-webkit-user-select:none;touch-action:none}
+#voiceAdminBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#fff;border-radius:14px;padding:14px;min-width:240px;max-width:88vw;box-shadow:0 10px 30px #0003;display:none}
+#voiceAdminBox .vrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;color:#40536a;border-bottom:1px solid #f0f0f0}
+#voiceAdminBox .vrow:last-child{border-bottom:none}
 #chatDot{position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff5252;border:2px solid #fff;display:none}
 #chatBox{position:fixed;right:16px;top:64px;z-index:5;width:300px;max-height:62vh;display:none;flex-direction:column;padding:12px;border:2px solid #fff;border-radius:18px;background:#fffdf0f2;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
 #chatBox.open{display:flex}
@@ -155,8 +161,11 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；语音走 P2P 线路，走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和开监听<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
+<div id="voiceBtn" title="语音：关/自动/按住">🎤</div>
+<div id="pttBtn">🗣<br>按住说话</div>
+<div id="voiceAdminBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px;color:#40536a">🎙 语音管理</b><button id="monBtn" type="button" style="margin-left:auto">监听:关</button><button id="voiceAdminClose" type="button" style="flex:0 0 30px" title="关闭">×</button></div><div id="voiceAdminList"></div></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
@@ -651,6 +660,64 @@ function ensureCastle(){
     return CastleMod;
   }).catch(e=>{ CastleMod=null; console.warn('castle module load failed',e); });
 }
+// ---------- 就近语音（P2P 实时音频） ----------
+let voiceApi=null;
+function ensureVoice(){
+  if(voiceApi)return Promise.resolve(voiceApi);
+  return import('./dlc/voice.js').then(m=>{
+    voiceApi=m.initVoice({
+      getP2P:()=>(netMode==='p2p'?p2pRoom:null),
+      remotes,myId,isAdmin,toast,remoteRoles,pub,
+      getPlayerPos:()=>[playerX,playerZ],
+      getRemotePos:id=>{const g=remotes.get(id);return g?[g.position.x,g.position.z]:null;},
+      onModeChange:updateVoiceUI,
+      onMuteListChange:renderVoiceAdmin
+    });
+    setInterval(()=>{ if(voiceApi)voiceApi.tick(); },250);
+    return voiceApi;
+  }).catch(e=>{ voiceApi=null; console.warn('voice module load failed',e); });
+}
+const voiceBtn=document.getElementById('voiceBtn');
+const pttBtn=document.getElementById('pttBtn');
+function updateVoiceUI(){
+  if(!voiceApi)return;
+  const on=voiceApi.mode>0;
+  voiceBtn.classList.toggle('on',on);
+  voiceBtn.title='语音：'+voiceApi.modeTxt;
+  pttBtn.style.display=voiceApi.mode===2?'flex':'none';
+}
+voiceBtn.addEventListener('click',()=>{ ensureVoice().then(()=>{ if(voiceApi){ voiceApi.cycleMode(); updateVoiceUI(); } }); });
+pttBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); if(voiceApi)voiceApi.setPtt(true); });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>pttBtn.addEventListener(ev,()=>{ if(voiceApi)voiceApi.setPtt(false); }));
+const voiceAdminBox=document.getElementById('voiceAdminBox');
+const voiceAdminList=document.getElementById('voiceAdminList');
+const monBtn=document.getElementById('monBtn');
+function renderVoiceAdmin(){
+  if(voiceAdminBox.style.display!=='block')return;
+  let h='';
+  remotes.forEach((g,pid)=>{
+    const nm=g.userData.name||('玩家'+pid);
+    const muted=voiceApi&&voiceApi.mutedSet.has(pid);
+    h+=`<div class="vrow"><span style="flex:1">${chatEsc(nm)}</span><button type="button" data-vmute="${pid}">${muted?'解除禁言':'禁言'}</button></div>`;
+  });
+  if(!h)h='<div class="vrow">现在没有其他玩家在线</div>';
+  voiceAdminList.innerHTML=h;
+  voiceAdminList.querySelectorAll('[data-vmute]').forEach(b=>b.onclick=()=>{ if(voiceApi){ voiceApi.muteToggle(b.dataset.vmute); renderVoiceAdmin(); } });
+}
+document.getElementById('voiceAdminBtn').addEventListener('click',()=>{
+  if(!isAdmin())return;
+  ensureVoice();
+  voiceAdminBox.style.display='block';
+  renderVoiceAdmin();
+});
+document.getElementById('voiceAdminClose').addEventListener('click',()=>{ voiceAdminBox.style.display='none'; });
+monBtn.addEventListener('click',()=>{
+  ensureVoice().then(()=>{ if(!voiceApi)return;
+    const v=voiceApi.setMonitor(!voiceApi.monitor);
+    monBtn.textContent='监听:'+(v?'开':'关');
+    if(v)toast('监听已开：全房间说话都能听到');
+  });
+});
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
 document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
 addEventListener('pointerdown',e=>{ if(panel.classList.contains('open') && !panel.contains(e.target) && e.target.id!=='bagBtn') panel.classList.remove('open'); });
@@ -1567,6 +1634,7 @@ let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt'
 function clearRemotes(){ remotes.forEach(g=>scene.remove(g)); remotes.clear(); lastSeen.clear(); }
 async function handleNetMessage(d,fromPid){
   if(!d||typeof d!=='object'||d.id===myId)return;
+  if(voiceApi)voiceApi.mapPeer(fromPid,d.id);
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
     if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0});
@@ -1604,7 +1672,8 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
-  else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
+  else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); if(voiceApi)voiceApi.removePlayer(d.id); }
+  else if(d.t==='vmute'){ if(voiceApi)voiceApi.onMuteMsg(d); }
 }
 function pub(o){
   if(netMode==='mqtt'){ if(client&&netUp) client.publish(TOPIC,JSON.stringify(o)); }
@@ -1664,7 +1733,7 @@ async function startP2P(){
   try{
     const {joinRoom}=await import('./trystero.mjs');
     p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
-    for(const n of ['join','pos','place','remove','sync','state','leave','chat','roles','emote','ugc']){
+    for(const n of ['join','pos','place','remove','sync','state','leave','chat','roles','emote','ugc','vmute']){
       const h=p2pRoom.makeAction(n);
       p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }
@@ -1673,7 +1742,9 @@ async function startP2P(){
       pub({t:'sync',id:myId});
       toast('P2P 直连已接通，延迟更低');
     });
-    p2pRoom.onPeerLeave(()=>{});
+    p2pRoom.onPeerStream((s,pid)=>{ if(voiceApi)voiceApi.onPeerStream(s,pid); });
+    p2pRoom.onPeerLeave(pid=>{ if(voiceApi)voiceApi.peerLeft(pid); });
+    ensureVoice();
     netUp=true;
   }catch(e){ toast('P2P失败:'+(e&&e.message?e.message.slice(0,50):String(e).slice(0,50))); netMode='mqtt'; netConnect(); updateNetBtn(); }
 }
@@ -1681,6 +1752,7 @@ function switchNet(){
   clearRemotes();
   if(netMode==='mqtt'){ mqttDisconnect(); netMode='p2p'; startP2P(); }
   else{ try{ if(p2pRoom) p2pRoom.leave(); }catch(e){} p2pRoom=null; p2pSends={}; netUp=false; netMode='mqtt'; netConnect(); }
+  if(voiceApi)voiceApi.netChanged();
   updateNetBtn();
 }
 const netBtn=document.getElementById('netToggle');
