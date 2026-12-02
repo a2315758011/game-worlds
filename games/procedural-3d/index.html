@@ -454,6 +454,18 @@ const placedKeys=new Set();
 const CELL=2;
 const lsGetEarly=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 let gridBuild=lsGetEarly('gw3d_grid',true);
+// ---------- 地图跨设备同步：本地存档 + 版本号合并 ----------
+let mapRev=lsGetEarly('gw3d_maprev',0);
+let mapSaveTimer=null, adopting=false;
+function persistMapNow(){ try{localStorage.setItem('gw3d_map',JSON.stringify([...placedKeys]))}catch(e){} }
+function touchMap(){ mapRev=Date.now(); try{localStorage.setItem('gw3d_maprev',String(mapRev))}catch(e){} if(mapSaveTimer)clearTimeout(mapSaveTimer); mapSaveTimer=setTimeout(persistMapNow,2000); }
+function adoptMap(list,ts){
+  clearPlaced(); adopting=true;
+  try{ (list||[]).forEach(k=>{ const [kind,x,z]=String(k).split('|'); netPlace(kind,+x,+z); }); }
+  finally{ adopting=false; }
+  if(ts)mapRev=ts;
+  persistMapNow();
+}
 const snapV=v=>Math.round(v/CELL)*CELL;
 const cellKey=(x,z)=>'c|'+x+'|'+z;
 const cellUsed=new Set();
@@ -492,22 +504,40 @@ function placeAt(kind,x,z){
   placedObjs.push(ITEMS[kind].make(x,z));
   updateStats();
   placedKeys.add(keyOf(kind,x,z));
+  touchMap();
   if(combat)combat.combatOnPlace(kind,x,z,myId);
   pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role,id:myId});
+}
+function removePlacedAt(kind,px,pz){
+  const key=keyOf(kind,px,pz);
+  if(!placedKeys.has(key))return false;
+  placedKeys.delete(key); touchMap();
+  if(gridBuild&&snapV(px)===px&&snapV(pz)===pz){cellUsed.delete(cellKey(px,pz)); if(kind==='dirt')dirtCells.delete(cellKey(px,pz));}
+  const obj=placedObjs.find(o=>o.userData.kind===kind&&Math.abs(o.position.x-px)<0.05&&Math.abs(o.position.z-pz)<0.05);
+  if(obj){
+    const i=pickables.indexOf(obj);if(i>=0)pickables.splice(i,1);
+    world.remove(obj);disposeObject(obj);
+    if(selected===obj)selected=null;
+  }
+  if(combat)combat.combatOnRemove(kind,px,pz);
+  updateStats();
+  return true;
 }
 function sellSelected(){
   if(!isAdmin()){toast('需要管理员权限才能拆除');return;}
   if(!selected){toast('请先点击选择一个物体');return;}
   const kind=selected.userData.kind;
   const px=selected.position.x, pz=selected.position.z;
-  if(gridBuild&&snapV(px)===px&&snapV(pz)===pz){cellUsed.delete(cellKey(px,pz)); if(kind==='土地方块')dirtCells.delete(cellKey(px,pz));}
-  const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
-  world.remove(selected);disposeObject(selected);selected=null;
-  if(combat)combat.combatOnRemove(kind,px,pz);
-  updateStats();toast(`已拆除${kind}`);
+  if(removePlacedAt(kind,px,pz)){
+    selected=null;
+    pub({t:'remove',kind,x:+px.toFixed(2),z:+pz.toFixed(2),id:myId});
+    toast(`已拆除${kind}`);
+  }
 }
 __bootStage('场景生成中…',72);
 buildWorld();
+// 恢复本机地图存档（不更新版本号，以便与线上快照按时间合并）
+try{ const savedMap=lsGetEarly('gw3d_map',null); if(Array.isArray(savedMap)&&savedMap.length){ adopting=true; try{ applyPlacements(savedMap); }finally{ adopting=false; } } }catch(e){}
 __bootStage('准备界面…',82);
 
 const helpBox=document.getElementById('helpBox');
@@ -1184,6 +1214,7 @@ function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
   if(placedKeys.has(key))return;
   placedKeys.add(key);
+  if(!adopting)touchMap();
   scheduleMapPublish();
   if(gridBuild){
     cellUsed.add(cellKey(snapV(x),snapV(z)));
@@ -1375,7 +1406,7 @@ document.getElementById('resBtn').addEventListener('click',()=>{
   if(!(idx>=1&&idx<=baks.length))return;
   clearPlaced();applyPlacements(JSON.parse(baks[idx-1].data));
   scheduleMapPublish();
-  pub({t:'restore',placements:[...placedKeys]});
+  pub({t:'restore',placements:[...placedKeys],ts:mapRev});
   toast('已恢复备份');
 });
 document.getElementById('allowBtn').addEventListener('click',()=>{
@@ -1535,6 +1566,7 @@ async function handleNetMessage(d,fromPid){
     }
   }
   else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
+  else if(d.t==='remove'){ removePlacedAt(d.kind,d.x,d.z); }
   else if(d.t==='cfg'){ if(d.p){ const ok=await verifyAuth(d,false); let c; try{c=JSON.parse(d.p).c}catch(e){return} if(!c)return;
     if(ok){ roomCfg=Object.assign({},roomCfg,c); lsSet('gw3d_cfg',roomCfg); updatePermUI();
       if(role==='super'&&myCode&&roomCfg.superEnc&&!admKeys)adoptSuperKey(myCode); }
@@ -1543,7 +1575,7 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='roles'){ if(d.p&&await verifyAuth(d,true)){ let r; try{r=JSON.parse(d.p).roles}catch(e){return} if(r){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,r); applyRoles(); } } }
   else if(d.t==='tdcfg'){ if(d.p&&await verifyAuth(d,true)){ let c; try{c=JSON.parse(d.p).c}catch(e){return} window.__tdPub=c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(c); if(combat)combat.combatCfg(c); } }
   else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
-  else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
+  else if(d.t==='restore'){ adoptMap(d.placements,d.ts); scheduleMapPublish(); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
   else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
   else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
@@ -1576,12 +1608,22 @@ function netConnect(){
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
     pub({t:'sync',id:myId});
     pubCfg();
-    publishMapSnapshot();
+    mapSnapGot=false;
+    setTimeout(()=>{ if(!mapSnapGot&&mapRev>0)publishMapSnapshot(); },3000);
     if(acctCreds&&!acct)acctLogin(acctCreds.name,acctCreds.pwd,true);
     toast('中转线路已连接，朋友打开同一地址就能一起玩');
   });
   client.on('message',(t,p)=>{
     if(t&&t.startsWith(ACCT_BASE)){ acctReceive(t,p.toString()); return; }
+    if(t===MAP_TOPIC){
+      let s; try{s=JSON.parse(p.toString())}catch(e){ return; }
+      mapSnapGot=true;
+      if(s&&Array.isArray(s.placements)){
+        const newer=!s.ts||s.ts>(mapRev||0);
+        if(newer||(!placedKeys.size&&s.placements.length))adoptMap(s.placements,s.ts||Date.now());
+      }
+      return;
+    }
     if(t&&t.startsWith(LOG_BASE)){
       const raw=p.toString();
       if(!raw){ const mid=t.slice(LOG_BASE.length); chatArch=chatArch.filter(m=>m.mid!==mid); archPersist(); return; }
@@ -1600,7 +1642,7 @@ async function startP2P(){
   try{
     const {joinRoom}=await import('./trystero.mjs');
     p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
-    for(const n of ['join','pos','place','sync','state','leave','chat','roles','emote','ugc']){
+    for(const n of ['join','pos','place','remove','sync','state','leave','chat','roles','emote','ugc']){
       const h=p2pRoom.makeAction(n);
       p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }
@@ -1655,7 +1697,8 @@ chatPurge();
 const LOG_BASE=TOPIC+'/log/';
 // 地图快照留存：建造变化后延迟上报一份留存消息，供自动备份抓取
 const MAP_TOPIC=TOPIC+'/map/snapshot';
-let mapPubTimer=null;
+let mapSnapGot=false;
+var mapPubTimer=null;
 function scheduleMapPublish(){
   if(mapPubTimer)clearTimeout(mapPubTimer);
   mapPubTimer=setTimeout(publishMapSnapshot,10000);
