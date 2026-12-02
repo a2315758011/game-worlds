@@ -61,8 +61,6 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 @media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
 #joy{display:none;position:fixed;left:22px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none;z-index:30}
 #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fffdf0e6;border:2px solid #fff;box-shadow:0 3px 0 #75b8c2;pointer-events:none}
-#rotHint{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 6px 16px #466b7340;white-space:nowrap;cursor:pointer}
-#rotHint button{margin-left:10px;font-size:15px;font-weight:900;padding:10px 22px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer;box-shadow:0 3px 0 #4da55c}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -90,10 +88,9 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br><button id="netToggle" type="button">线路:中转</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
-<div id="rotHint">📱 横屏玩视野更好<button id="rotGo" type="button">切横屏</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
 <div id="stuckBox"><span id="stuckMsg">画面加载卡住了，点下面按钮重试</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
@@ -702,7 +699,7 @@ let joyVec={x:0,y:0}, joyId=null;
 // ---------- 通用横屏兜底：系统转屏不支持时，整体旋转画面 ----------
 let fakeLS=false;
 const sizeFakeLS=()=>{if(!fakeLS)return;const b=document.body,w=innerWidth,h=innerHeight;b.style.width=h+'px';b.style.height=w+'px';b.style.transformOrigin='left top';b.style.transform=`translateX(${w}px) rotate(90deg)`;};
-const setFakeLS=on=>{fakeLS=on;const b=document.body;if(on){sizeFakeLS();}else{b.style.width='';b.style.height='';b.style.transform='';b.style.transformOrigin='';}dispatchEvent(new Event('resize'));};
+const setFakeLS=on=>{fakeLS=on;const b=document.body;if(on){sizeFakeLS();}else{b.style.width='';b.style.height='';b.style.transform='';b.style.transformOrigin='';}const lb=document.getElementById('lsToggle');if(lb)lb.textContent=on?'横屏:开':'横屏:关';dispatchEvent(new Event('resize'));};
 if(isTouch){
   document.getElementById('mobilepad').style.display='none';
   const joy=document.getElementById('joy'), knob=document.getElementById('joyKnob');
@@ -721,10 +718,9 @@ if(isTouch){
   joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(err){}moveJoy(e);});
   joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
   joy.addEventListener('pointerup',joyEnd); joy.addEventListener('pointercancel',joyEnd);
-  const rotHint=document.getElementById('rotHint');
-  const checkOrient=()=>{ rotHint.style.display=(isTouch&&innerHeight>innerWidth)?'block':'none'; };
+  const lsBtn=document.getElementById('lsToggle');
   const goLandscape=async()=>{
-    if(fakeLS){ setFakeLS(false); rotGo.textContent='切横屏'; checkOrient(); return; }
+    if(fakeLS){ setFakeLS(false); return; }
     let locked=false;
     try{
       if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -733,13 +729,22 @@ if(isTouch){
     }catch(e){}
     if(!locked){
       setFakeLS(true);
-      rotGo.textContent='退出横屏';
       toast('已切到横屏画面，把手机横过来拿就行',3000);
     }
-    checkOrient();
   };
-  rotHint.addEventListener('click',goLandscape);
-  addEventListener('resize',checkOrient); checkOrient();
+  lsBtn.addEventListener('click',goLandscape);
+  // 手机默认进横屏画面；首次点屏幕时尝试系统级真转屏
+  if(innerHeight>innerWidth){ setFakeLS(true); }
+  document.addEventListener('pointerdown',()=>{
+    if(fakeLS&&innerHeight>innerWidth){
+      (async()=>{
+        try{
+          if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          try{ await screen.orientation.lock('landscape'); }catch(e){}
+        }catch(e){}
+      })();
+    }
+  },{once:true});
 }
 player.position.set(playerX,groundY(playerX,playerZ),playerZ);
 
