@@ -59,6 +59,10 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
 @media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
+#joy{display:none;position:fixed;left:22px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none;z-index:30}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fffdf0e6;border:2px solid #fff;box-shadow:0 3px 0 #75b8c2;pointer-events:none}
+#rotHint{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;background:#fffdf0;border:2px solid #fff;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:800;color:#40536a;box-shadow:0 6px 16px #466b7340;white-space:nowrap}
+#rotHint button{margin-left:8px;font-size:13px;font-weight:900;padding:5px 14px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -86,8 +90,10 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br><button id="netToggle" type="button">线路:中转</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面<br>技能：键盘 1–6 或右下按钮<br><button id="netToggle" type="button">线路:中转</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="rotHint">📱 横屏玩视野更好<button id="rotGo" type="button">切横屏</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
 <div id="stuckBox"><span id="stuckMsg">画面加载卡住了，点下面按钮重试</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
@@ -128,8 +134,10 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
 scene.fog = new THREE.Fog(0x9bc9d1, 24, 62);
 
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 150);
 let yaw = 0.72, pitch = 0.82, distance = 25;
+if(isTouch){ pitch = 0.30; distance = 5.5; }
 const target = new THREE.Vector3(0, 1.1, 0);
 function updateCamera(){
   const cp = Math.cos(pitch);
@@ -690,6 +698,33 @@ const keys=new Set();
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
+let joyVec={x:0,y:0}, joyId=null;
+if(isTouch){
+  document.getElementById('mobilepad').style.display='none';
+  const joy=document.getElementById('joy'), knob=document.getElementById('joyKnob');
+  joy.style.display='block';
+  const setKnob=(dx,dy)=>{knob.style.transform=`translate(${dx}px,${dy}px)`;};
+  const moveJoy=e=>{
+    const r=joy.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    const max=r.width/2-12, len=Math.hypot(dx,dy);
+    if(len>max){dx*=max/len;dy*=max/len;}
+    setKnob(dx,dy);
+    joyVec={x:dx/max,y:dy/max};
+  };
+  const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;joyVec={x:0,y:0};setKnob(0,0);}};
+  joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoy(e);});
+  joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
+  joy.addEventListener('pointerup',joyEnd); joy.addEventListener('pointercancel',joyEnd);
+  const rotHint=document.getElementById('rotHint');
+  const checkOrient=()=>{ rotHint.style.display=(isTouch&&innerHeight>innerWidth)?'block':'none'; };
+  document.getElementById('rotGo').addEventListener('click',async()=>{
+    try{ await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); }
+    catch(e){ toast('这个浏览器不支持自动横屏，手动转一下手机就行'); }
+    checkOrient();
+  });
+  addEventListener('resize',checkOrient); checkOrient();
+}
 player.position.set(playerX,groundY(playerX,playerZ),playerZ);
 
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
@@ -727,7 +762,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   }
 });
 renderer.domElement.addEventListener('wheel',e=>{
-  distance=Math.max(12,Math.min(42,distance+e.deltaY*.018));updateCamera();
+  distance=Math.max(3.5,Math.min(42,distance+e.deltaY*.018));updateCamera();
 },{passive:true});
 
 addEventListener('resize',()=>{
@@ -738,8 +773,8 @@ const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
-  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
-  const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
+  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
+  const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyVec.x;
   if(Math.abs(forward)+Math.abs(strafe)>0){
     const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
     const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
@@ -781,7 +816,7 @@ function animate(){
     if(p>=1){ act=null; armL.rotation.set(0,0,.08); armR.rotation.set(0,0,-.08); torso.rotation.y=0; }
   }
   player.position.set(playerX,groundY(playerX,playerZ),playerZ);
-  target.lerp(new THREE.Vector3(playerX,groundY(playerX,playerZ)+1,playerZ),Math.min(1,dt*4.5)); updateCamera();
+  target.lerp(new THREE.Vector3(playerX,groundY(playerX,playerZ)+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
   if(shakeT>0){
     shakeT-=dt;
     camera.position.x+=(Math.random()-.5)*shakeT*.8;
