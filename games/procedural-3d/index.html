@@ -112,7 +112,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
@@ -302,6 +302,16 @@ function makeLamp(x,z,scale=1){
   const cap=new THREE.Mesh(new THREE.ConeGeometry(.26,.18,6),mats.roof); cap.position.y=1.92; g.add(cap);
   return register(g,'路灯');
 }
+const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatShading:true});
+const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
+function makeDirt(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(CELL-.15,1.1,CELL-.15),dirtMat);
+  body.position.y=.32; body.castShadow=true; body.receiveShadow=true; g.add(body);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(CELL-.1,.14,CELL-.1),dirtTopMat);
+  top.position.y=.93; top.receiveShadow=true; g.add(top);
+  return register(g,'土地方块');
+}
 function clearDynamic(){
   for(const o of [...pickables]){world.remove(o);disposeObject(o);}
   pickables.length=0; selected=null;
@@ -344,8 +354,9 @@ const ITEMS={
   torch: {name:'火把',icon:'🔥',price:12,make:(x,z)=>makeTorch(x,z,1)},
   flower:{name:'花',  icon:'🌸',price:5, make:(x,z)=>makeFlower(x,z,1)},
   lamp:  {name:'路灯',icon:'🏮',price:18,make:(x,z)=>makeLamp(x,z,1)},
+  dirt:  {name:'土地方块',icon:'🟫',price:2, make:(x,z)=>makeDirt(x,z,1)},
 };
-const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity};
+const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity,dirt:Infinity};
 let placeKind=null;
 const placedObjs=[];
 const placedKeys=new Set();
@@ -356,6 +367,8 @@ let gridBuild=lsGetEarly('gw3d_grid',true);
 const snapV=v=>Math.round(v/CELL)*CELL;
 const cellKey=(x,z)=>'c|'+x+'|'+z;
 const cellUsed=new Set();
+const dirtCells=new Set();
+const isWalkable=(x,z)=>{ if(Math.abs(x)<=11.35&&Math.abs(z)<=11.35)return true; return dirtCells.has(cellKey(snapV(x),snapV(z))); };
 const cellHi=new THREE.Mesh(new THREE.PlaneGeometry(CELL-.12,CELL-.12),new THREE.MeshBasicMaterial({color:0x79d887,transparent:true,opacity:.45,depthWrite:false}));
 cellHi.rotation.x=-Math.PI/2; cellHi.position.y=0.08; cellHi.visible=false; scene.add(cellHi);
 const SKINS=[
@@ -375,10 +388,15 @@ function placeAt(kind,x,z){
   if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
   if(gridBuild){
     x=snapV(x); z=snapV(z);
-    if(Math.abs(x)>10||Math.abs(z)>10){toast('放里面一点，太靠边了');return;}
+    if(Math.abs(x)>30||Math.abs(z)>30){toast('太远了，先从边上扩');return;}
+    if(Math.abs(x)>10||Math.abs(z)>10){
+      if(kind!=='dirt'){toast('岛外只能放土地方块');return;}
+      dirtCells.add(cellKey(x,z));
+    }
     if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
     cellUsed.add(cellKey(x,z));
-  }else if(Math.abs(x)>11.4||Math.abs(z)>11.4){toast('放里面一点，太靠边了');return;}
+  }else if(Math.abs(x)>(kind==='dirt'?30:11.4)){toast('放里面一点，太靠边了');return;}
+  else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(ITEMS[kind].make(x,z));
   updateStats();
   placedKeys.add(keyOf(kind,x,z));
@@ -389,7 +407,7 @@ function sellSelected(){
   if(!selected){toast('请先点击选择一个物体');return;}
   const kind=selected.userData.kind;
   const px=selected.position.x, pz=selected.position.z;
-  if(gridBuild&&snapV(px)===px&&snapV(pz)===pz)cellUsed.delete(cellKey(px,pz));
+  if(gridBuild&&snapV(px)===px&&snapV(pz)===pz){cellUsed.delete(cellKey(px,pz)); if(kind==='土地方块')dirtCells.delete(cellKey(px,pz));}
   const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
   world.remove(selected);disposeObject(selected);selected=null;
   updateStats();toast(`已拆除${kind}`);
@@ -417,6 +435,10 @@ function renderHotbar(){
     };
     hotbarEl.appendChild(d);
   }
+  const b=document.createElement('div');
+  b.className='slot'; b.innerHTML='🎒'; b.title='背包 / 商店 / 皮肤';
+  b.onclick=(e)=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();};
+  hotbarEl.appendChild(b);
 }
 renderHotbar();
 // ---------- 背包面板：背包 / 商店 / 皮肤 ----------
@@ -429,7 +451,7 @@ function renderPanel(){
     let h='<div class="grid">';
     for(const k in ITEMS) h+=`<div class="item"><span class="ic">${ITEMS[k].icon}</span><div class="nm">${ITEMS[k].name}</div><div class="own">×∞</div></div>`;
     h+='</div><div class="panelFoot"><button id="sellBtn" class="primary">拆除选中</button><button id="rebuildBtn">重开世界</button></div>';
-    h+='<div class="panelTip">创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。</div>';
+    h+='<div class="panelTip">创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。土地方块🟫可以铺到岛外，铺到哪就能走到哪。</div>';
     panelBody.innerHTML=h;
     panelBody.querySelector('#sellBtn').onclick=sellSelected;
     panelBody.querySelector('#rebuildBtn').onclick=()=>{buildWorld();toast('世界已重开');};
@@ -840,7 +862,11 @@ renderer.domElement.addEventListener('pointerup',e=>{
     else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
     raycaster.setFromCamera(pointer,camera);
     if(placeKind){
-      const gh=raycaster.intersectObjects(groundMeshes,true);
+      let gh=raycaster.intersectObjects(groundMeshes,true);
+      if(!gh.length&&placeKind==='dirt'){
+        const hp=new THREE.Vector3();
+        if(raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hp))gh=[{point:hp}];
+      }
       if(gh.length){
         placeAt(placeKind,gh[0].point.x,gh[0].point.z);
       } else toast('要点在地图上才能放置');
@@ -863,17 +889,23 @@ renderer.domElement.addEventListener('pointermove',e=>{
   if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
   else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
   raycaster.setFromCamera(pointer,camera);
-  const gh=raycaster.intersectObjects(groundMeshes,true);
+  let gh=raycaster.intersectObjects(groundMeshes,true);
+  if(!gh.length&&placeKind==='dirt'){
+    const hp=new THREE.Vector3();
+    if(raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hp))gh=[{point:hp}];
+  }
   if(!gh.length){cellHi.visible=false;return;}
   const pt=gh[0].point;
   if(gridBuild){
     const sx=snapV(pt.x),sz=snapV(pt.z);
+    const lim=placeKind==='dirt'?30:10;
     cellHi.position.set(sx,0.08,sz);
-    cellHi.visible=Math.abs(sx)<=10&&Math.abs(sz)<=10;
+    cellHi.visible=Math.abs(sx)<=lim&&Math.abs(sz)<=lim;
     cellHi.material.color.setHex(cellUsed.has(cellKey(sx,sz))?0xe07a6a:0x79d887);
   }else{
+    const lim=placeKind==='dirt'?30:11.4;
     cellHi.position.set(pt.x,0.08,pt.z);
-    cellHi.visible=Math.abs(pt.x)<=11.4&&Math.abs(pt.z)<=11.4;
+    cellHi.visible=Math.abs(pt.x)<=lim&&Math.abs(pt.z)<=lim;
     cellHi.material.color.setHex(0x79d887);
   }
 });
@@ -895,7 +927,9 @@ function animate(){
     const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
     const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
     playerX+=dx*4.2*dt; playerZ+=dz*4.2*dt;
-    playerX=Math.max(-11.35,Math.min(11.35,playerX)); playerZ=Math.max(-11.35,Math.min(11.35,playerZ));
+    {const nx=playerX,nz=playerZ;
+     if(!isWalkable(nx,playerZ))playerX-=dx*4.2*dt;
+     if(!isWalkable(playerX,nz))playerZ-=dz*4.2*dt;}
     playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10;
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
@@ -915,7 +949,9 @@ function animate(){
     }else if(act.name==='dash'){
       const fy=playerVisual.rotation.y, fx2=Math.sin(fy), fz2=Math.cos(fy);
       playerX+=fx2*13*dt; playerZ+=fz2*13*dt;
-      playerX=Math.max(-11.35,Math.min(11.35,playerX)); playerZ=Math.max(-11.35,Math.min(11.35,playerZ));
+      {const nx=playerX,nz=playerZ;
+       if(!isWalkable(nx,playerZ))playerX-=fx2*13*dt;
+       if(!isWalkable(playerX,nz))playerZ-=fz2*13*dt;}
       if(t-act.f2>.05){ fxGhost(); act.f2=t; }
     }else if(act.name==='slam'){
       armR.rotation.x=.6-3.4*ease(Math.min(p*1.6,1));
@@ -1035,7 +1071,10 @@ function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
   if(placedKeys.has(key))return;
   placedKeys.add(key);
-  if(gridBuild)cellUsed.add(cellKey(snapV(x),snapV(z)));
+  if(gridBuild){
+    cellUsed.add(cellKey(snapV(x),snapV(z)));
+    if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
+  }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(ITEMS[kind].make(x,z)); updateStats();
 }
 
@@ -1057,7 +1096,7 @@ function updatePermUI(){
 }
 function clearPlaced(){
   placedObjs.forEach(o=>{const i=pickables.indexOf(o);if(i>=0)pickables.splice(i,1);world.remove(o);disposeObject(o);});
-  placedObjs.length=0;placedKeys.clear();cellUsed.clear();
+  placedObjs.length=0;placedKeys.clear();cellUsed.clear();dirtCells.clear();
 }
 function applyPlacements(list){(list||[]).forEach(k=>{const [kind,x,z]=k.split('|');netPlace(kind,+x,+z);});}
 const getBaks=()=>lsGet('gw3d_baks',[]);
