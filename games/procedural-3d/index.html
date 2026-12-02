@@ -825,7 +825,7 @@ function handleNetMessage(d,fromPid){
 }
 function pub(o){
   if(netMode==='mqtt'){ if(client&&netUp) client.publish(TOPIC,JSON.stringify(o)); }
-  else{ const s=p2pSends[o.t]; if(s){ if(o.t==='state'&&o.to) s(o,o.to); else s(o); } }
+  else{ const s=p2pSends[o.t]; if(s){ if(o.t==='state'&&o.to) s(o,{target:o.to}); else s(o); } }
 }
 function netConnect(){
   if(typeof mqtt==='undefined'){ toast('联机组件未加载，单人模式'); return; }
@@ -857,8 +857,8 @@ async function startP2P(){
     const {joinRoom}=await import('./trystero.mjs');
     p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
     for(const n of ['join','pos','place','sync','state','leave']){
-      const [send,recv]=p2pRoom.makeAction(n);
-      p2pSends[n]=send; recv((d,pid)=>handleNetMessage(d,pid));
+      const h=p2pRoom.makeAction(n);
+      p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }
     p2pRoom.onPeerJoin(()=>{
       pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0});
