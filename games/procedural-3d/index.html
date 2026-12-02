@@ -332,80 +332,85 @@ function makeIsland(){
   path.position.y=.01; baseWorld.add(path);
 }
 
+// 静态装饰共享缓存：同参数几何体/材质全服复用同一份 GPU 缓冲，省内存与上传开销
+const sharedGeoCache=new Map(), sharedMatCache=new Map();
+function sharedGeo(key,make){let g=sharedGeoCache.get(key);if(!g){g=make();g.userData.shared=true;sharedGeoCache.set(key,g);}return g;}
+function sharedMat(key,make){let m=sharedMatCache.get(key);if(!m){m=make();m.userData.shared=true;sharedMatCache.set(key,m);}return m;}
 function register(mesh, kind){
   mesh.userData.kind=kind; mesh.userData.dynamic=true;
+  mesh.updateMatrix(); mesh.matrixAutoUpdate=false; // 静态物件世界矩阵只算一次
   world.add(mesh); pickables.push(mesh); return mesh;
 }
 function makeTree(x,z,scale=1){
   const group=new THREE.Group(); group.position.set(x,groundY(x,z),z); group.scale.setScalar(scale);
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.25,6),mats.trunk);
+  const trunk=new THREE.Mesh(sharedGeo('tree.trunk',()=>new THREE.CylinderGeometry(.13,.2,1.25,6)),mats.trunk);
   trunk.position.y=.62; trunk.castShadow=true; group.add(trunk);
-  const crown1=new THREE.Mesh(new THREE.ConeGeometry(.82,1.55,7),mats.leaf1);
+  const crown1=new THREE.Mesh(sharedGeo('tree.crown1',()=>new THREE.ConeGeometry(.82,1.55,7)),mats.leaf1);
   crown1.position.y=1.65; crown1.castShadow=true; group.add(crown1);
-  const crown2=new THREE.Mesh(new THREE.ConeGeometry(.58,1.25,7),mats.leaf2);
+  const crown2=new THREE.Mesh(sharedGeo('tree.crown2',()=>new THREE.ConeGeometry(.58,1.25,7)),mats.leaf2);
   crown2.position.y=2.35; crown2.castShadow=true; group.add(crown2);
   return register(group,'树木');
 }
 function makeRock(x,z,scale=1){
-  const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(.55,0),mats.rock);
+  const mesh=new THREE.Mesh(sharedGeo('rock',()=>new THREE.DodecahedronGeometry(.55,0)),mats.rock);
   mesh.position.set(x,groundY(x,z)+.25*scale,z); mesh.scale.set(scale*1.2,scale*.7,scale);
   mesh.rotation.set(rand(),rand()*3,rand()*3); mesh.castShadow=true;
   return register(mesh,'岩石');
 }
 function makeHouse(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
-  const body=new THREE.Mesh(new THREE.BoxGeometry(1.65,1.25,1.45),mats.wall);
+  const body=new THREE.Mesh(sharedGeo('house.body',()=>new THREE.BoxGeometry(1.65,1.25,1.45)),mats.wall);
   body.position.y=.63; body.castShadow=true; body.receiveShadow=true; g.add(body);
-  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.25,.9,4),mats.roof);
+  const roof=new THREE.Mesh(sharedGeo('house.roof',()=>new THREE.ConeGeometry(1.25,.9,4)),mats.roof);
   roof.position.y=1.65; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
-  const door=new THREE.Mesh(new THREE.BoxGeometry(.35,.72,.06),mats.trunk);
+  const door=new THREE.Mesh(sharedGeo('house.door',()=>new THREE.BoxGeometry(.35,.72,.06)),mats.trunk);
   door.position.set(0,.36,.755); g.add(door);
   return register(g,'小屋');
 }
 function makeTorch(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,1.1,6),mats.trunk); pole.position.y=.55; pole.castShadow=true; g.add(pole);
-  const flame=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,6),new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8c1a,emissiveIntensity:1.4,roughness:.4}));
+  const pole=new THREE.Mesh(sharedGeo('torch.pole',()=>new THREE.CylinderGeometry(.05,.07,1.1,6)),mats.trunk); pole.position.y=.55; pole.castShadow=true; g.add(pole);
+  const flame=new THREE.Mesh(sharedGeo('torch.flame',()=>new THREE.ConeGeometry(.12,.3,6)),sharedMat('torch.flame',()=>new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8c1a,emissiveIntensity:1.4,roughness:.4})));
   flame.position.y=1.22; g.add(flame);
   return register(g,'火把');
 }
 function makeFlower(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,.4,5),mats.leaf1); stem.position.y=.2; g.add(stem);
-  const petal=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshStandardMaterial({color:0xffc2d9,roughness:.6}));
+  const stem=new THREE.Mesh(sharedGeo('flower.stem',()=>new THREE.CylinderGeometry(.03,.04,.4,5)),mats.leaf1); stem.position.y=.2; g.add(stem);
+  const petal=new THREE.Mesh(sharedGeo('flower.petal',()=>new THREE.SphereGeometry(.16,8,6)),sharedMat('flower.petal',()=>new THREE.MeshStandardMaterial({color:0xffc2d9,roughness:.6})));
   petal.position.y=.46; petal.scale.set(1,.5,1); petal.castShadow=true; g.add(petal);
-  const core=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshStandardMaterial({color:0xffe08a,roughness:.6}));
+  const core=new THREE.Mesh(sharedGeo('flower.core',()=>new THREE.SphereGeometry(.09,8,6)),sharedMat('flower.core',()=>new THREE.MeshStandardMaterial({color:0xffe08a,roughness:.6})));
   core.position.y=.5; g.add(core);
   return register(g,'花');
 }
 function makeLamp(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,1.6,6),mats.rock); pole.position.y=.8; pole.castShadow=true; g.add(pole);
-  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),new THREE.MeshStandardMaterial({color:0xfff3c4,emissive:0xffd76e,emissiveIntensity:1.2,roughness:.4}));
+  const pole=new THREE.Mesh(sharedGeo('lamp.pole',()=>new THREE.CylinderGeometry(.06,.08,1.6,6)),mats.rock); pole.position.y=.8; pole.castShadow=true; g.add(pole);
+  const lamp=new THREE.Mesh(sharedGeo('lamp.bulb',()=>new THREE.SphereGeometry(.2,10,8)),sharedMat('lamp.bulb',()=>new THREE.MeshStandardMaterial({color:0xfff3c4,emissive:0xffd76e,emissiveIntensity:1.2,roughness:.4})));
   lamp.position.y=1.7; g.add(lamp);
-  const cap=new THREE.Mesh(new THREE.ConeGeometry(.26,.18,6),mats.roof); cap.position.y=1.92; g.add(cap);
+  const cap=new THREE.Mesh(sharedGeo('lamp.cap',()=>new THREE.ConeGeometry(.26,.18,6)),mats.roof); cap.position.y=1.92; g.add(cap);
   return register(g,'路灯');
 }
 const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatShading:true});
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,DIRT_TOP-0.05,z);
-  const body=new THREE.Mesh(new THREE.BoxGeometry(CELL,1.4,CELL),dirtMat);
+  const body=new THREE.Mesh(sharedGeo('dirt.body',()=>new THREE.BoxGeometry(CELL,1.4,CELL)),dirtMat);
   body.position.y=-.72; body.castShadow=true; body.receiveShadow=true; g.add(body);
-  const top=new THREE.Mesh(new THREE.BoxGeometry(CELL,.14,CELL),dirtTopMat);
+  const top=new THREE.Mesh(sharedGeo('dirt.top',()=>new THREE.BoxGeometry(CELL,.14,CELL)),dirtTopMat);
   top.position.y=-.02; top.receiveShadow=true; g.add(top);
   return register(g,'土地方块');
 }
 function makeSpawnBlock(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
-  const body=new THREE.Mesh(new THREE.BoxGeometry(CELL-.15,1.1,CELL-.15),
-    new THREE.MeshStandardMaterial({color:0x3d2b52,roughness:.6,metalness:.1}));
+  const body=new THREE.Mesh(sharedGeo('spawn.body',()=>new THREE.BoxGeometry(CELL-.15,1.1,CELL-.15)),
+    sharedMat('spawn.body',()=>new THREE.MeshStandardMaterial({color:0x3d2b52,roughness:.6,metalness:.1})));
   body.position.y=.32; body.castShadow=true; g.add(body);
-  const rune=new THREE.Mesh(new THREE.BoxGeometry(CELL-.35,.1,CELL-.35),
-    new THREE.MeshStandardMaterial({color:0x8a4fd0,emissive:0xa44fe0,emissiveIntensity:1.2,roughness:.4}));
+  const rune=new THREE.Mesh(sharedGeo('spawn.rune',()=>new THREE.BoxGeometry(CELL-.35,.1,CELL-.35)),
+    sharedMat('spawn.rune',()=>new THREE.MeshStandardMaterial({color:0x8a4fd0,emissive:0xa44fe0,emissiveIntensity:1.2,roughness:.4})));
   rune.position.y=.92; g.add(rune);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.85,.05,8,32),
-    new THREE.MeshBasicMaterial({color:0xc08aff,transparent:true,opacity:.85}));
+  const ring=new THREE.Mesh(sharedGeo('spawn.ring',()=>new THREE.TorusGeometry(.85,.05,8,32)),
+    sharedMat('spawn.ring',()=>new THREE.MeshBasicMaterial({color:0xc08aff,transparent:true,opacity:.85})));
   ring.rotation.x=-Math.PI/2; ring.position.y=1.05; g.add(ring);
   g.userData.spin=ring;
   return register(g,'怪物出生点');
@@ -415,7 +420,7 @@ function clearDynamic(){
   pickables.length=0; selected=null;
 }
 function disposeObject(o){
-  o.traverse?.(n=>{if(n.geometry)n.geometry.dispose();});
+  o.traverse?.(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();});
 }
 let CastleMod=null,myCF=0; // 浮空城堡模块与我的楼层（0=地面）
 function buildWorld(){
