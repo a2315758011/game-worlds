@@ -478,6 +478,7 @@ function adoptMap(list,ts){
   try{ (list||[]).forEach(k=>{ const [kind,x,z]=String(k).split('|'); netPlace(kind,+x,+z); }); }
   finally{ adopting=false; }
   if(ts)mapRev=ts;
+  try{localStorage.setItem('gw3d_maprev',String(mapRev))}catch(e){}
   persistMapNow();
 }
 function adoptMapRemote(s){
