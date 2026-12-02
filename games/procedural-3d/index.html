@@ -238,10 +238,10 @@ try{ var __sb=document.getElementById('stuckBox'); if(__sb && document.getElemen
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
-scene.fog = new THREE.Fog(0x9bc9d1, 24, 62);
+scene.fog = new THREE.Fog(0x9bc9d1, 40, 140);
 
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 150);
+const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 400);
 let yaw = 0.72, pitch = 0.82, distance = 25;
 if(isTouch){ pitch = 0.30; distance = 5.5; }
 const target = new THREE.Vector3(0, 1.1, 0);
@@ -269,8 +269,8 @@ document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe4f6ff, 0x526044, 2.0));
 const sun = new THREE.DirectionalLight(0xffedca, 2.3);
 sun.position.set(-12, 22, 10); sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-24; sun.shadow.camera.right=24;
-sun.shadow.camera.top=24; sun.shadow.camera.bottom=-24;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-52; sun.shadow.camera.right=52;
+sun.shadow.camera.top=52; sun.shadow.camera.bottom=-52;
 scene.add(sun);
 
 const mats = {
@@ -299,12 +299,12 @@ function rand(){
 }
 const DIRT_TOP=0.055; // 土块顶面统一高度（略高于岛面草皮0.045，避免共面闪烁）
 function groundY(x,z){
-  if(dirtCells.size&&(Math.abs(x)>11.7||Math.abs(z)>11.7)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
+  if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
   return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9);
 }
 
 function makeIsland(){
-  const S=23.4, H=1.5;
+  const S=90, H=1.5;
   const geo = new THREE.BoxGeometry(S, H, S);
   const p = geo.attributes.position;
   for(let i=0;i<p.count;i++){
@@ -319,7 +319,7 @@ function makeIsland(){
   const top = new THREE.Mesh(new THREE.PlaneGeometry(S-0.1,S-0.1),mats.grass);
   top.rotation.x=-Math.PI/2; top.position.y=0.045; top.receiveShadow=true; baseWorld.add(top); groundMeshes.push(top);
   // 塔防式格子线（每格2米）
-  const grid=new THREE.GridHelper(22,11,0x5f8455,0x7fa374);
+  const grid=new THREE.GridHelper(90,45,0x5f8455,0x7fa374);
   grid.position.y=0.06; grid.material.transparent=true; grid.material.opacity=.5;
   baseWorld.add(grid);
   // winding path from the near edge to the village
@@ -423,14 +423,14 @@ function buildWorld(){
   if(!baseBuilt){ makeIsland(); baseBuilt=true; }
   // A small village and a reusable procedural forest
   makeHouse(-2.6,-1.3,1.15); makeHouse(0.1,-2.1,.9); makeHouse(2.7,-.6,.82);
-  for(let i=0;i<58;i++){
-    const x=(rand()*2-1)*10.2, z=(rand()*2-1)*10.2;
+  for(let i=0;i<120;i++){
+    const x=(rand()*2-1)*38, z=(rand()*2-1)*38;
     if(Math.abs(x)<4 && z>-4 && z<2) continue;
     if(Math.hypot(x,z-4)<2.8) continue; // 地面传送阵周围留空
     makeTree(x,z,.72+rand()*.55);
   }
-  for(let i=0;i<24;i++){
-    const rx=(rand()*2-1)*10.2, rz=(rand()*2-1)*10.2;
+  for(let i=0;i<50;i++){
+    const rx=(rand()*2-1)*38, rz=(rand()*2-1)*38;
     if(Math.hypot(rx,rz-4)<2.2) continue;
     makeRock(rx,rz,.45+rand()*.8);
   }
@@ -490,7 +490,7 @@ const snapV=v=>Math.round(v/CELL)*CELL;
 const cellKey=(x,z)=>'c|'+x+'|'+z;
 const cellUsed=new Set();
 const dirtCells=new Set();
-const isWalkable=(x,z)=>{ if(Math.abs(x)<=11.35&&Math.abs(z)<=11.35)return true; return dirtCells.has(cellKey(snapV(x),snapV(z))); };
+const isWalkable=(x,z)=>{ if(Math.abs(x)<=44.65&&Math.abs(z)<=44.65)return true; return dirtCells.has(cellKey(snapV(x),snapV(z))); };
 const cellHi=new THREE.Mesh(new THREE.PlaneGeometry(CELL-.12,CELL-.12),new THREE.MeshBasicMaterial({color:0x79d887,transparent:true,opacity:.45,depthWrite:false}));
 cellHi.rotation.x=-Math.PI/2; cellHi.position.y=0.08; cellHi.visible=false; scene.add(cellHi);
 const SKINS=[
@@ -512,14 +512,14 @@ function placeAt(kind,x,z){
   if(kind==='spawn'&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
   if(gridBuild){
     x=snapV(x); z=snapV(z);
-    if(Math.abs(x)>30||Math.abs(z)>30){toast('太远了，先从边上扩');return;}
-    if(Math.abs(x)>10||Math.abs(z)>10){
+    if(Math.abs(x)>63||Math.abs(z)>63){toast('太远了，先从边上扩');return;}
+    if(Math.abs(x)>44||Math.abs(z)>44){
       if(kind!=='dirt'){toast('岛外只能放土地方块');return;}
       dirtCells.add(cellKey(x,z));
     }
     if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
     cellUsed.add(cellKey(x,z));
-  }else if(Math.abs(x)>(kind==='dirt'?30:11.4)){toast('放里面一点，太靠边了');return;}
+  }else if(Math.abs(x)>(kind==='dirt'?63:44.6)){toast('放里面一点，太靠边了');return;}
   else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(ITEMS[kind].make(x,z));
   updateStats();
@@ -1124,12 +1124,12 @@ renderer.domElement.addEventListener('pointermove',e=>{
   const pt=gh[0].point;
   if(gridBuild){
     const sx=snapV(pt.x),sz=snapV(pt.z);
-    const lim=placeKind==='dirt'?30:10;
+    const lim=placeKind==='dirt'?63:44;
     cellHi.position.set(sx,0.08,sz);
     cellHi.visible=Math.abs(sx)<=lim&&Math.abs(sz)<=lim;
     cellHi.material.color.setHex(cellUsed.has(cellKey(sx,sz))?0xe07a6a:0x79d887);
   }else{
-    const lim=placeKind==='dirt'?30:11.4;
+    const lim=placeKind==='dirt'?63:44.6;
     cellHi.position.set(pt.x,0.08,pt.z);
     cellHi.visible=Math.abs(pt.x)<=lim&&Math.abs(pt.z)<=lim;
     cellHi.material.color.setHex(0x79d887);
