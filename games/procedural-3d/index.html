@@ -1700,6 +1700,7 @@ function netConnect(){
     netUp=true;
     updateNetBtn();
     client.subscribe(TOPIC,()=>{});
+    client.subscribe(MAP_TOPIC,()=>{});
     client.subscribe(LOG_BASE+'#',()=>{});
     client.subscribe(ACCT_BASE+'#',()=>{});
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
