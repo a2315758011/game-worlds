@@ -880,7 +880,7 @@ async function startP2P(){
     });
     p2pRoom.onPeerLeave(()=>{});
     netUp=true;
-  }catch(e){ toast('P2P 启动失败，已回退中转'); netMode='mqtt'; netConnect(); updateNetBtn(); }
+  }catch(e){ toast('P2P失败:'+(e&&e.message?e.message.slice(0,50):String(e).slice(0,50))); netMode='mqtt'; netConnect(); updateNetBtn(); }
 }
 function switchNet(){
   clearRemotes();
