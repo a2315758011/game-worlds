@@ -156,8 +156,8 @@ export function initEmotes(ctx){
     panel.style.display = panel.style.display === 'none' ? 'grid' : 'none';
   });
   // 点游戏画面收起轮盘
-  renderer.domElement = ctx.rendererDomElement || document.querySelector('canvas');
-  if(renderer.domElement) renderer.domElement.addEventListener('pointerdown', () => { panel.style.display = 'none'; });
+  const domEl = ctx.rendererDomElement || document.querySelector('canvas');
+  if(domEl) domEl.addEventListener('pointerdown', () => { panel.style.display = 'none'; });
 
   return { playEmote, onRemoteEmote, registerUgcAnimation, playUgcAnimation, EMOTES };
 }
