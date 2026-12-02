@@ -812,7 +812,7 @@ function netPlace(kind,x,z){
   placedKeys.add(key);
   ITEMS[kind].make(x,z); updateStats();
 }
-let netMode='mqtt';
+let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt';
 function clearRemotes(){ remotes.forEach(g=>scene.remove(g)); remotes.clear(); lastSeen.clear(); }
 function handleNetMessage(d,fromPid){
   if(!d||typeof d!=='object'||d.id===myId)return;
@@ -892,7 +892,8 @@ const netBtn=document.getElementById('netToggle');
 function updateNetBtn(){ netBtn.textContent = netMode==='mqtt' ? '线路:中转' : '线路:P2P'; }
 netBtn.addEventListener('click',switchNet);
 document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
-netConnect();
+updateNetBtn();
+if(netMode==='p2p') startP2P(); else netConnect();
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
