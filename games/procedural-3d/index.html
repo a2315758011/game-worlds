@@ -123,6 +123,7 @@ try{
   THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js');
 }
 window.__gw3d_ok = true;
+try{ var __sb=document.getElementById('stuckBox'); if(__sb && document.getElementById('stuckMsg').textContent.indexOf('加载出错')===-1) __sb.style.display='none'; }catch(e){}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
