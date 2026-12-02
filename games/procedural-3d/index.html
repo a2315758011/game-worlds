@@ -480,6 +480,12 @@ function adoptMap(list,ts){
   if(ts)mapRev=ts;
   persistMapNow();
 }
+function adoptMapRemote(s){
+  if(!s||!Array.isArray(s.placements))return;
+  if(s.id===myId)return;
+  const newer=!s.ts||s.ts>(mapRev||0);
+  if(newer||(!placedKeys.size&&s.placements.length))adoptMap(s.placements,s.ts||Date.now());
+}
 const snapV=v=>Math.round(v/CELL)*CELL;
 const cellKey=(x,z)=>'c|'+x+'|'+z;
 const cellUsed=new Set();
@@ -1304,7 +1310,7 @@ function netPlace(kind,x,z){
   if(placedKeys.has(key))return;
   placedKeys.add(key);
   if(!adopting)touchMap();
-  scheduleMapPublish();
+  if(!adopting)scheduleMapPublish();
   if(gridBuild){
     cellUsed.add(cellKey(snapV(x),snapV(z)));
     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
@@ -1709,10 +1715,7 @@ function netConnect(){
     if(t===MAP_TOPIC){
       let s; try{s=JSON.parse(p.toString())}catch(e){ return; }
       mapSnapGot=true;
-      if(s&&Array.isArray(s.placements)){
-        const newer=!s.ts||s.ts>(mapRev||0);
-        if(newer||(!placedKeys.size&&s.placements.length))adoptMap(s.placements,s.ts||Date.now());
-      }
+      adoptMapRemote(s);
       return;
     }
     if(t&&t.startsWith(LOG_BASE)){
