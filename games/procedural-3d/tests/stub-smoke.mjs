@@ -185,5 +185,51 @@ console.log('套件5：就近语音映射与音量');
   ok(v3.mode===0&&toasts.some(t=>t.includes('拿不到麦克风')),'麦克风授权失败自动回关并提示');
 }
 
+// ---------- 套件6：管理后台状态防御与分类同步（admin.js） ----------
+console.log('套件6：管理后台状态防御与分类同步');
+{
+  const src=readFileSync(join(root,'dlc/tower-defense/admin.js'),'utf-8');
+  const DEFAULT_LEVELS=()=>[{id:'l1',name:'普通小怪',color:'#8bc34a',icon:'🐛',order:1}];
+  const s1=src.indexOf('function loadState(){'),e1=src.indexOf('function savePub()');
+  ok(s1>=0&&e1>s1,'loadState 代码块可提取');
+  const seg1=src.slice(s1,e1);
+  const s2=src.indexOf('function addCat('),e2=src.indexOf('// ---------- UI 渲染');
+  ok(s2>=0&&e2>s2,'分类增删函数可提取');
+  const seg2=src.slice(s2,e2);
+
+  // loadState：坏数据补全而非崩溃
+  const mkStore=draftVal=>{ const store={draft:draftVal,pub:null}; return {
+    lsGet:k=>k==='gw3d_td_draft'?store.draft:store.pub,
+    lsSet:(k,v)=>{ if(k==='gw3d_td_draft')store.draft=v; else store.pub=v; },
+    store};};
+  const runLoad=(draftVal,pubVal,tdPub)=>{
+    const st=mkStore(draftVal);
+    let saved=null;
+    const fn=new Function('ctx','window','DEFAULT_LEVELS','LS_DRAFT','LS_PUB','DEFAULT_CATS',`${seg1}\nloadState();\nreturn {get draft(){return draft;},get published(){return published;}};`);
+    const r=fn({lsGet:st.lsGet,lsSet:(k,v)=>{saved=v;st.lsSet(k,v);}},tdPub?{__tdPub:tdPub}:{},DEFAULT_LEVELS,'gw3d_td_draft','gw3d_td_pub',['地面','飞行','近战','远程','机械','亡灵']);
+    return r;
+  };
+  let r=runLoad(null,null);
+  ok(Array.isArray(r.draft.levels)&&Array.isArray(r.draft.cats)&&Array.isArray(r.draft.monsters)&&Array.isArray(r.draft.versions)&&r.draft.levels.length===1,'空存储初始化默认结构');
+  r=runLoad({levels:'bad',monsters:7},null);
+  ok(Array.isArray(r.draft.levels)&&r.draft.levels.length===1&&Array.isArray(r.draft.monsters)&&r.draft.monsters.length===0,'损坏草稿字段被补全不崩溃');
+  r=runLoad({levels:[],cats:[],monsters:[],versions:[]},{at:1});
+  ok(r.published===null,'缺 monsters 的已发布数据被拒用');
+  r=runLoad(null,{at:2,monsters:[],levels:[]},{at:3,monsters:[{id:'x'}],levels:[]});
+  ok(r.published&&r.published.at===3,'__tdPub 覆盖通道仍生效');
+
+  // addCat/removeCat：查重与悬空引用清理
+  const draft={cats:['地面','飞行'],monsters:[
+    {id:'a',cats:['地面','机械']},{id:'b',cats:['飞行']},{id:'c',cats:null}]};
+  const fn2=new Function('draft','saveDraft',`${seg2}\nreturn {addCat,removeCat};`)(draft,()=>{});
+  ok(fn2.addCat('  机械 ')===true&&draft.cats.includes('机械'),'新增分类去空白后入库');
+  ok(fn2.addCat('机械')===false&&draft.cats.filter(c=>c==='机械').length===1,'重复分类被拒');
+  ok(fn2.addCat('   ')===false,'空白输入被拒');
+  ok(fn2.removeCat(0)===true&&!draft.cats.includes('地面'),'删除分类生效');
+  ok(!draft.monsters[0].cats.includes('地面')&&draft.monsters[0].cats.includes('机械')&&draft.monsters[1].cats.includes('飞行'),'怪物身上的已删分类引用被同步清理');
+  ok(draft.monsters[2].cats===null,'cats 非数组的怪物不被误改');
+  ok(fn2.removeCat(9)===false,'越界删除安全返回');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

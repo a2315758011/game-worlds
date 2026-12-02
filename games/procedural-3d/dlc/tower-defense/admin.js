@@ -35,11 +35,14 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 
 function loadState(){
   draft=ctx.lsGet(LS_DRAFT,null);
-  if(!draft){
-    draft={levels:DEFAULT_LEVELS(),cats:[...DEFAULT_CATS],monsters:[],versions:[]};
-    saveDraft();
-  }
+  if(!draft||typeof draft!=='object')draft={};
+  if(!Array.isArray(draft.levels))draft.levels=DEFAULT_LEVELS();
+  if(!Array.isArray(draft.cats))draft.cats=[...DEFAULT_CATS];
+  if(!Array.isArray(draft.monsters))draft.monsters=[];
+  if(!Array.isArray(draft.versions))draft.versions=[];
+  saveDraft();
   published=ctx.lsGet(LS_PUB,null);
+  if(published&&(!Array.isArray(published.monsters)||!Array.isArray(published.levels)))published=null;
   if(window.__tdPub){ published=window.__tdPub; ctx.lsSet(LS_PUB,published); }
 }
 function saveDraft(){ ctx.lsSet(LS_DRAFT,draft); }
@@ -267,6 +270,18 @@ function rollback(idx){
   saveDraft(); ctx.toast('已回滚到 '+new Date(v.ts).toLocaleString('zh-CN')+'（需重新发布才生效）');
 }
 function onNet(c){ if(c&&c.monsters){ published=c; savePub(); } }
+function addCat(name){ // 新增分类：去空白、查重
+  const c=String(name==null?'':name).trim();
+  if(!c||draft.cats.includes(c))return false;
+  draft.cats.push(c); saveDraft(); return true;
+}
+function removeCat(i){ // 删除分类：同步清理所有怪物身上的悬空引用
+  const c=draft.cats[i];
+  if(c==null)return false;
+  draft.cats.splice(i,1);
+  draft.monsters.forEach(m=>{ if(Array.isArray(m.cats))m.cats=m.cats.filter(x=>x!==c); });
+  saveDraft(); return true;
+}
 
 // ---------- UI 渲染 ----------
 function levelOf(id){ return draft.levels.find(l=>l.id===id); }
@@ -345,7 +360,7 @@ function renderLevels(el){
   el.innerHTML=h;
   const upd=()=>{ saveDraft(); renderLevels(el); };
   el.querySelector('#lvAdd').onclick=()=>{ const id=uid(); draft.levels.push({id,name:'新等级',color:'#888888',icon:'❓',order:draft.levels.length+1}); upd(); };
-  el.querySelector('#catAdd').onclick=()=>{ const c=prompt('新分类名称'); if(c&&c.trim()){ draft.cats.push(c.trim()); upd(); } };
+  el.querySelector('#catAdd').onclick=()=>{ const c=prompt('新分类名称'); if(!c||!c.trim())return; if(addCat(c))upd(); else ctx.toast('分类已存在'); };
   el.querySelectorAll('[data-lvn]').forEach(inp=>inp.onchange=()=>{ levelOf(inp.dataset.lvn).name=inp.value; saveDraft(); });
   el.querySelectorAll('[data-lvc]').forEach(inp=>inp.oninput=()=>{ levelOf(inp.dataset.lvc).color=inp.value; saveDraft(); });
   el.querySelectorAll('[data-lvi]').forEach(inp=>inp.onchange=()=>{ levelOf(inp.dataset.lvi).icon=inp.value; saveDraft(); });
@@ -355,7 +370,7 @@ function renderLevels(el){
   el.querySelectorAll('[data-lvx]').forEach(b=>b.onclick=()=>{ if(draft.monsters.some(m=>m.levelId===b.dataset.lvx)){ ctx.toast('有怪物正在使用该等级，先改掉再删'); return; } draft.levels=draft.levels.filter(l=>l.id!==b.dataset.lvx); upd(); });
   el.querySelectorAll('[data-catu]').forEach(b=>b.onclick=()=>move(draft.cats,+b.dataset.catu,-1));
   el.querySelectorAll('[data-catd]').forEach(b=>b.onclick=()=>move(draft.cats,+b.dataset.catd,1));
-  el.querySelectorAll('[data-catx]').forEach(b=>b.onclick=()=>{ draft.cats.splice(+b.dataset.catx,1); upd(); });
+  el.querySelectorAll('[data-catx]').forEach(b=>b.onclick=()=>{ removeCat(+b.dataset.catx); upd(); });
 }
 function renderMonsters(el){
   let h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">';
