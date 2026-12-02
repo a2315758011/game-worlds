@@ -86,6 +86,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="flash"></div>
 <div id="toast"></div>
+<script src="mqtt.min.js"></script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -290,7 +291,8 @@ function applySkin(id){
 function placeAt(kind,x,z){
   ITEMS[kind].make(x,z);
   updateStats();
-  if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2)}));
+  placedKeys.add(keyOf(kind,x,z));
+  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2)});
 }
 function sellSelected(){
   if(!selected){toast('请先点击选择一个物体');return;}
@@ -763,9 +765,16 @@ function animate(){
   });
   renderer.render(scene,camera);
 }
-// ---------- 联机：连不上服务器就自动单人模式 ----------
-let ws=null;
+// ---------- 联机：公共 MQTT 通道，无需自建服务器，连不上就单人模式 ----------
+const ROOM=new URLSearchParams(location.search).get('room')||'main';
+const TOPIC='qxgp/gw3d/v1/'+ROOM;
+const myId=Math.random().toString(36).slice(2,8);
+const myName=new URLSearchParams(location.search).get('name')||('玩家'+myId.slice(0,2).toUpperCase());
+let client=null, netUp=false;
 const remotes=new Map();
+const placedKeys=new Set();
+const lastSeen=new Map();
+const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
 function makeAvatar(p){
   const sk=SKINS.find(s=>s.id===p.skin)||SKINS[0];
   const g=new THREE.Group();
@@ -778,33 +787,61 @@ function makeAvatar(p){
   cx.strokeText(nm,128,42);cx.fillText(nm,128,42);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
   tag.scale.set(2.2,.55,1);tag.position.y=2.35;g.add(tag);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0;
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin;
   g.position.set(p.x,groundY(p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g); return g;
 }
-function netPlace(kind,x,z){ ITEMS[kind].make(x,z); updateStats(); }
+function netPlace(kind,x,z){
+  const key=keyOf(kind,x,z);
+  if(placedKeys.has(key))return;
+  placedKeys.add(key);
+  ITEMS[kind].make(x,z); updateStats();
+}
+function pub(o){ if(client&&netUp) client.publish(TOPIC,JSON.stringify(o)); }
 function netConnect(){
-  try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'); }catch(e){ return; }
-  ws.onopen=()=>toast('联机已连接，朋友进同一地址就能一起玩');
-  ws.onmessage=ev=>{
-    let d; try{d=JSON.parse(ev.data)}catch(e){return}
-    if(d.t==='welcome'){
-      d.placements.forEach(p=>netPlace(p.kind,p.x,p.z));
-      d.players.forEach(p=>{ if(p.id!==d.id) makeAvatar(p); });
+  if(typeof mqtt==='undefined'){ toast('联机组件未加载，单人模式'); return; }
+  try{
+    client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{
+      clientId:'gw3d_'+myId+'_'+Date.now().toString(36),
+      keepalive:30, reconnectPeriod:3000, connectTimeout:8000,
+      will:{topic:TOPIC,payload:JSON.stringify({t:'leave',id:myId}),qos:0,retain:false}
+    });
+  }catch(e){ return; }
+  client.on('connect',()=>{
+    netUp=true;
+    client.subscribe(TOPIC,()=>{});
+    pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0});
+    pub({t:'sync',id:myId});
+    toast('联机已连接，朋友打开同一地址就能一起玩');
+  });
+  client.on('message',(t,p)=>{
+    let d; try{d=JSON.parse(p.toString())}catch(e){return}
+    if(d.id===myId)return;
+    if(d.t==='join'){
+      lastSeen.set(d.id,Date.now());
+      if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0});
     }
-    else if(d.t==='join') makeAvatar(d.p);
     else if(d.t==='pos'){
-      const g=remotes.get(d.id);
-      if(g){ g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry;
-        if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); } }
+      lastSeen.set(d.id,Date.now());
+      let g=remotes.get(d.id);
+      if(!g) g=makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0});
+      else{
+        g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry;
+        if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
+      }
     }
     else if(d.t==='place') netPlace(d.kind,d.x,d.z);
-    else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } }
-  };
-  ws.onclose=()=>{ if(ws){ws=null; toast('联机未连接，单人模式');} };
+    else if(d.t==='sync'&&d.id){ pub({t:'state',to:d.id,placements:[...placedKeys]}); }
+    else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); }
+    else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
+  });
+  client.on('close',()=>{ if(netUp){ netUp=false; toast('联机未连接，单人模式'); } });
+  client.on('error',()=>{});
 }
 netConnect();
-setInterval(()=>{ if(ws&&ws.readyState===1) ws.send(JSON.stringify({t:'pos',x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin})); },100);
+addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
+setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
+setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
 setInterval(()=>{ remotes.forEach(g=>{ g.position.x+=(g.userData.tx-g.position.x)*.25; g.position.z+=(g.userData.tz-g.position.z)*.25; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 animate();
 </script>
