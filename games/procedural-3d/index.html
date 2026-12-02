@@ -154,13 +154,29 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
   <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatSug" type="button" title="标记为建议">💡</button><button id="chatSend" type="button">发送</button></div>
-</div><div id="sugBox"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:#40536a">💬 聊天档案</b><span style="font-size:10px;color:#8aa0ae">保留最近30天</span><button id="sugFilter" type="button" style="font-size:11px">只看建议</button><button id="sugClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="sugList"></div><button id="sugClear" type="button" style="font-size:12px">清空全部存档</button></div><div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+</div><div id="sugBox"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:#40536a">💬 聊天档案</b><span style="font-size:10px;color:#8aa0ae">保留最近30天</span><button id="sugFilter" type="button" style="font-size:11px">只看建议</button><button id="sugClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="sugList"></div><button id="sugClear" type="button" style="font-size:12px">清空全部存档</button></div><div id="acctBox">
+  <div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px;color:#40536a">👤 账号</b><button id="acctClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div>
+  <div id="acctStatus" style="font-size:12px;color:#5a6b7a;margin:8px 0"></div>
+  <div id="acctForms" style="display:flex;flex-direction:column;gap:6px">
+    <input id="acctName" type="text" maxlength="12" placeholder="名字（2-12位，注册后全网唯一）" autocomplete="off">
+    <input id="acctPwd" type="password" placeholder="密码（至少4位）">
+    <div style="display:flex;gap:6px"><button id="acctReg" type="button" style="flex:1">注册</button><button id="acctLogin" type="button" style="flex:1">登录</button></div>
+  </div>
+  <div id="acctLogged" style="display:none"><button id="acctOut" type="button">退出登录</button></div>
+  <div style="font-size:10px;color:#8aa0ae;margin-top:8px">游客数据只存本机；注册后皮肤、角色等数据跟着账号走，换设备登录不丢，以后还会扩展更多成长数据。</div>
+</div>
+<style>
+#acctBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:300px;max-width:calc(100vw - 24px);display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#acctBox input{padding:7px 9px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px}
+#acctBox button{padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:12px}
+</style>
+<div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
@@ -449,6 +465,7 @@ function applySkin(id){
   const sk=SKINS.find(s=>s.id===id);
   armor.color.setHex(sk.c.a); armorD.color.setHex(sk.c.d);
   torsoM.color.setHex(sk.c.t); scarfM.color.setHex(sk.c.s);
+  acctSave();
 }
 function placeAt(kind,x,z){
   if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
@@ -1101,7 +1118,8 @@ function animate(){
 const ROOM=new URLSearchParams(location.search).get('room')||'main';
 const TOPIC='qxgp/gw3d/v1/'+ROOM;
 const myId=Math.random().toString(36).slice(2,8);
-const myName=new URLSearchParams(location.search).get('name')||('玩家'+myId.slice(0,2).toUpperCase());
+const guestName=new URLSearchParams(location.search).get('name')||('玩家'+myId.slice(0,2).toUpperCase());
+let myName=guestName;
 let client=null, netUp=false;
 const remotes=new Map();
 const lastSeen=new Map();
@@ -1280,12 +1298,12 @@ function restoreBaseLook(pv){
   else{ const sk=SKINS.find(s=>s.id===pv.userData.skin)||SKINS[0]; const b=pv.children[0]; if(b&&b.material)b.material.color.setHex(sk.c.a); }
 }
 function useChar(id){
-  if(!id){ if(selChar&&charMem[selChar])restoreBaseLook(playerVisual); selChar=null;lsSet('gw3d_char',null);renderPanel();if(netUp)pub(posMsg());toast('已换回默认剑客');return; }
+  if(!id){ if(selChar&&charMem[selChar])restoreBaseLook(playerVisual); selChar=null;lsSet('gw3d_char',null);acctSave();renderPanel();if(netUp)pub(posMsg());toast('已换回默认剑客');return; }
   const mod=charMem[id]; if(!mod)return;
   if(selChar&&charMem[selChar])restoreBaseLook(playerVisual);
   applyCharTo(playerVisual,mod);
   selChar=id;charOwned[id]=mod.ver||1;lsSet('gw3d_chars',charOwned);lsSet('gw3d_char',id);
-  renderPanel();if(netUp)pub(posMsg());toast('已换上「'+mod.name+'」');
+  acctSave();renderPanel();if(netUp)pub(posMsg());toast('已换上「'+mod.name+'」');
 }
 function renderCharTab(){
   let h='<div class="panelTip">角色资源包按需下载，不占游戏首次加载；缓存在本机，可随时删除。</div>';
@@ -1390,12 +1408,15 @@ function netConnect(){
     updateNetBtn();
     client.subscribe(TOPIC,()=>{});
     client.subscribe(LOG_BASE+'#',()=>{});
+    client.subscribe(ACCT_BASE+'#',()=>{});
     pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
     pub({t:'sync',id:myId});
     pubCfg();
+    if(acctCreds&&!acct)acctLogin(acctCreds.name,acctCreds.pwd,true);
     toast('中转线路已连接，朋友打开同一地址就能一起玩');
   });
   client.on('message',(t,p)=>{
+    if(t&&t.startsWith(ACCT_BASE)){ acctReceive(t,p.toString()); return; }
     if(t&&t.startsWith(LOG_BASE)){
       const raw=p.toString();
       if(!raw){ const mid=t.slice(LOG_BASE.length); chatArch=chatArch.filter(m=>m.mid!==mid); archPersist(); return; }
@@ -1592,6 +1613,92 @@ document.getElementById('sugBtn').addEventListener('click',()=>{
   archPurge(); renderSugs(); sugBox.classList.add('open');
 });
 // ---------- 聊天系统结束 ----------
+// ---------- 账号系统：注册/登录/云端存档 ----------
+const ACCT_BASE=TOPIC+'/acct/';
+const ACCT_KEY='gw3d_acct';
+let acct=null,acctCreds=null;
+try{ acctCreds=JSON.parse(localStorage.getItem(ACCT_KEY))||null; }catch(e){}
+const acctRecords=new Map(),acctWaiters={};
+const acctHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function acctHash(salt,pwd){ return acctHex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+'|'+pwd))); }
+function acctPublish(name,rec){ try{ if(client&&netUp)client.publish(ACCT_BASE+'u/'+encodeURIComponent(name),JSON.stringify(rec),{qos:0,retain:true}); }catch(e){} }
+function acctReceive(topic,raw){
+  const name=decodeURIComponent(topic.slice((ACCT_BASE+'u/').length));
+  if(!raw){ acctRecords.delete(name); return; }
+  let m; try{ m=JSON.parse(raw); }catch(e){ return; }
+  acctRecords.set(name,m);
+  (acctWaiters[name]||[]).forEach(f=>f(m));
+  acctWaiters[name]=[];
+}
+function acctRequest(name,timeout=4000){
+  return new Promise(res=>{
+    const hit=acctRecords.get(name); if(hit)return res(hit);
+    (acctWaiters[name]=acctWaiters[name]||[]).push(res);
+    setTimeout(()=>{ const ws=acctWaiters[name]||[],i=ws.indexOf(res); if(i>=0)ws.splice(i,1); res(null); },timeout);
+  });
+}
+function acctSave(){
+  if(!acct)return;
+  setTimeout(()=>{
+    const rec=acctRecords.get(acct.name); if(!rec)return;
+    rec.profile=Object.assign({},rec.profile,{skin:curSkin,ch:selChar||undefined,savedAt:Date.now()});
+    acct.profile=rec.profile; acctPublish(acct.name,rec);
+  },600);
+}
+function acctApplyProfile(){
+  const p=(acct&&acct.profile)||{};
+  if(p.skin&&SKINS.some(s=>s.id===p.skin)){ curSkin=p.skin; applySkin(p.skin); }
+  if(p.ch){ (async()=>{ try{ await importChar(p.ch); useChar(p.ch); }catch(e){} })(); }
+  myName=acct?acct.name:guestName;
+  if(netUp)pub(posMsg());
+}
+async function acctRegister(name,pwd){
+  name=(name||'').trim();
+  if(!/^\S{2,12}$/.test(name)){ toast('名字要2-12位，中间不能有空格'); return; }
+  if((pwd||'').length<4){ toast('密码至少4位'); return; }
+  if(!netUp||netMode!=='mqtt'){ toast('联机还没连上，稍等一下再试'); return; }
+  if(await acctRequest(name)){ toast('这个名字已被注册，换一个或直接登录'); return; }
+  const salt=Math.random().toString(36).slice(2,10), hash=await acctHash(salt,pwd);
+  acctPublish(name,{v:1,name,salt,hash,profile:{skin:curSkin,ch:selChar||undefined},ts:Date.now()});
+  acct={name,profile:{}};
+  acctCreds={name,pwd};
+  try{ localStorage.setItem(ACCT_KEY,JSON.stringify(acctCreds)); }catch(e){}
+  myName=name; acctUI(); if(netUp)pub(posMsg());
+  toast('注册成功，数据已开始跟着账号保存');
+}
+async function acctLogin(name,pwd,silent){
+  name=(name||'').trim();
+  if(!netUp||netMode!=='mqtt'){ if(!silent)toast('联机还没连上，稍等一下再试'); return; }
+  const rec=await acctRequest(name);
+  if(!rec){ if(!silent)toast('没有这个账号，检查名字或先注册'); return; }
+  const hash=await acctHash(rec.salt,pwd||'');
+  if(hash!==rec.hash){ if(!silent)toast('密码不对'); return; }
+  acct={name:rec.name,profile:rec.profile||{}};
+  acctCreds={name,pwd};
+  try{ localStorage.setItem(ACCT_KEY,JSON.stringify(acctCreds)); }catch(e){}
+  acctApplyProfile(); acctUI();
+  if(!silent)toast('登录成功，欢迎回来 '+name);
+}
+function acctLogout(){
+  acct=null; acctCreds=null;
+  try{ localStorage.removeItem(ACCT_KEY); }catch(e){}
+  myName=guestName; acctUI(); if(netUp)pub(posMsg());
+  toast('已退出，回到游客模式（数据只存本机）');
+}
+const acctBox=document.getElementById('acctBox');
+const acctName=document.getElementById('acctName'),acctPwd=document.getElementById('acctPwd');
+function acctUI(){
+  const st=document.getElementById('acctStatus'),fs=document.getElementById('acctForms'),lg=document.getElementById('acctLogged');
+  if(acct){ st.innerHTML='当前：<b>'+chatEsc(acct.name)+'</b>（云端存档已开启）'; fs.style.display='none'; lg.style.display='block'; }
+  else{ st.innerHTML='当前：<b>游客</b>（数据只存在本机，换设备会丢）'; fs.style.display='block'; lg.style.display='none'; }
+}
+document.getElementById('acctBtn').addEventListener('click',()=>{ acctUI(); acctBox.style.display=acctBox.style.display==='flex'?'none':'flex'; });
+document.getElementById('acctClose').addEventListener('click',()=>acctBox.style.display='none');
+document.getElementById('acctReg').addEventListener('click',()=>acctRegister(acctName.value,acctPwd.value));
+document.getElementById('acctLogin').addEventListener('click',()=>acctLogin(acctName.value,acctPwd.value,false));
+document.getElementById('acctOut').addEventListener('click',acctLogout);
+acctUI();
+window.__acct={register:acctRegister,login:acctLogin,logout:acctLogout,save:acctSave,get state(){return acct},get records(){return acctRecords},get name(){return myName}};
 // 网格建造开关（默认开，记住选择）
 const gridBtn=document.getElementById('gridToggle');
 const updGridBtn=()=>{ if(gridBtn) gridBtn.textContent='网格建造:'+(gridBuild?'开':'关'); };
