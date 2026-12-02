@@ -713,7 +713,7 @@ if(isTouch){
     joyVec={x:dx/max,y:dy/max};
   };
   const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;joyVec={x:0,y:0};setKnob(0,0);}};
-  joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoy(e);});
+  joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(err){}moveJoy(e);});
   joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
   joy.addEventListener('pointerup',joyEnd); joy.addEventListener('pointercancel',joyEnd);
   const rotHint=document.getElementById('rotHint');
