@@ -52,7 +52,7 @@ async function downloadItem(item,onPct){
   const url='./'+item.file.replace(/^\.\//,'');
   const res=await fetch(url);
   if(!res.ok)throw new Error('HTTP '+res.status);
-  const total=+(res.headers.get('content-length')||item.size||0);
+  const total=item.size||+(res.headers.get('content-length')||0);
   let blob;
   if(res.body&&res.body.getReader){
     const reader=res.body.getReader(); const chunks=[]; let got=0;
