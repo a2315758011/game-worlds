@@ -154,6 +154,8 @@ try{
   THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js');
 }
 window.__gw3d_ok = true;
+let combat=null;
+try{ combat = await import('./dlc/tower-defense/combat.js'); }catch(e){ console.warn('combat module load failed',e); }
 try{ var __sb=document.getElementById('stuckBox'); if(__sb && document.getElementById('stuckMsg').textContent.indexOf('加载出错')===-1) __sb.style.display='none'; }catch(e){}
 
 const scene = new THREE.Scene();
@@ -312,6 +314,20 @@ function makeDirt(x,z,scale=1){
   top.position.y=.93; top.receiveShadow=true; g.add(top);
   return register(g,'土地方块');
 }
+function makeSpawnBlock(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(CELL-.15,1.1,CELL-.15),
+    new THREE.MeshStandardMaterial({color:0x3d2b52,roughness:.6,metalness:.1}));
+  body.position.y=.32; body.castShadow=true; g.add(body);
+  const rune=new THREE.Mesh(new THREE.BoxGeometry(CELL-.35,.1,CELL-.35),
+    new THREE.MeshStandardMaterial({color:0x8a4fd0,emissive:0xa44fe0,emissiveIntensity:1.2,roughness:.4}));
+  rune.position.y=.92; g.add(rune);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.85,.05,8,32),
+    new THREE.MeshBasicMaterial({color:0xc08aff,transparent:true,opacity:.85}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=1.05; g.add(ring);
+  g.userData.spin=ring;
+  return register(g,'怪物出生点');
+}
 function clearDynamic(){
   for(const o of [...pickables]){world.remove(o);disposeObject(o);}
   pickables.length=0; selected=null;
@@ -355,6 +371,7 @@ const ITEMS={
   flower:{name:'花',  icon:'🌸',price:5, make:(x,z)=>makeFlower(x,z,1)},
   lamp:  {name:'路灯',icon:'🏮',price:18,make:(x,z)=>makeLamp(x,z,1)},
   dirt:  {name:'土地方块',icon:'🟫',price:2, make:(x,z)=>makeDirt(x,z,1)},
+  spawn: {name:'怪物出生点',icon:'👾',price:20,make:(x,z)=>makeSpawnBlock(x,z,1)},
 };
 const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity,dirt:Infinity};
 let placeKind=null;
@@ -386,6 +403,7 @@ function applySkin(id){
 }
 function placeAt(kind,x,z){
   if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
+  if(kind==='spawn'&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
   if(gridBuild){
     x=snapV(x); z=snapV(z);
     if(Math.abs(x)>30||Math.abs(z)>30){toast('太远了，先从边上扩');return;}
@@ -400,7 +418,8 @@ function placeAt(kind,x,z){
   placedObjs.push(ITEMS[kind].make(x,z));
   updateStats();
   placedKeys.add(keyOf(kind,x,z));
-  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role});
+  if(combat)combat.combatOnPlace(kind,x,z,myId);
+  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role,id:myId});
 }
 function sellSelected(){
   if(!isAdmin()){toast('需要管理员权限才能拆除');return;}
@@ -410,6 +429,7 @@ function sellSelected(){
   if(gridBuild&&snapV(px)===px&&snapV(pz)===pz){cellUsed.delete(cellKey(px,pz)); if(kind==='土地方块')dirtCells.delete(cellKey(px,pz));}
   const i=pickables.indexOf(selected);if(i>=0)pickables.splice(i,1);
   world.remove(selected);disposeObject(selected);selected=null;
+  if(combat)combat.combatOnRemove(kind,px,pz);
   updateStats();toast(`已拆除${kind}`);
 }
 buildWorld();
@@ -739,6 +759,7 @@ function playSkill(i){
   if(i===4){ setAct('ult',1.2); sfx.thunder(); }
   if(i===5){ buffT=6; setAct('buff',.8); sfx.buff(); }
   pub({t:'fx',id:myId,k:i});
+  if(combat)combat.combatSkill(i,playerX,playerZ,playerVisual.rotation.y,buffT>0);
 }
 
 // 远程玩家技能特效：按消息里的技能编号在对方小人位置复现
@@ -983,6 +1004,7 @@ function animate(){
     }
   }
   updateRemoteActs(dt);
+  if(combat)combat.combatTick(dt,t);
   player.position.set(playerX,groundY(playerX,playerZ),playerZ);
   target.lerp(new THREE.Vector3(playerX,groundY(playerX,playerZ)+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
   if(shakeT>0){
@@ -1076,6 +1098,7 @@ function netPlace(kind,x,z){
     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
   }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(ITEMS[kind].make(x,z)); updateStats();
+  if(combat)combat.combatOnPlace(kind,x,z,d.id||null);
 }
 
 // ---------- 房间权限与地图备份 ----------
@@ -1287,11 +1310,12 @@ function handleNetMessage(d,fromPid){
   else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
   else if(d.t==='cfg'){ if(d.c){roomCfg=d.c;lsSet('gw3d_cfg',roomCfg);updatePermUI();} }
   else if(d.t==='roles'){ if(d.fromRole==='super'&&d.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,d.roles); applyRoles(); } }
-  else if(d.t==='tdcfg'){ window.__tdPub=d.c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(d.c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(d.c); }
+  else if(d.t==='tdcfg'){ window.__tdPub=d.c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(d.c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(d.c); if(combat)combat.combatCfg(d.c); }
+  else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
   else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pub({t:'tdcfg',c:window.__tdPub}); }
-  else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); }
+  else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
 }
@@ -1454,6 +1478,13 @@ if(gridBtn) gridBtn.addEventListener('click',()=>{
 });
 document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
 updateNetBtn();
+if(combat){
+  combat.initCombat({
+    scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
+    placedObjs,playerPos:()=>({x:playerX,z:playerZ}),
+    respawn:()=>{ playerX=0; playerZ=5.4; }
+  });
+}
 if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });

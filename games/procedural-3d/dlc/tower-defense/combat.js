@@ -1,0 +1,310 @@
+// 怪物战斗系统（迷你世界式）：管理员放置「怪物出生点」方块，怪物持续刷出，
+// 追击最近的玩家并攻击；玩家技能造成伤害，击杀计分。怪物由放置者的客户端模拟，
+// 其他人通过网络消息看到怪物（与远程玩家同一套思路）。
+import * as THREE from '../../three.module.min.js';
+import { GLTFLoader } from './GLTFLoader.js';
+
+const LS_PUB='gw3d_td_pub';
+const MANIFEST_URL='./dlc/tower-defense/manifest.json';
+const CACHE_NAME='gw3d-td-v1';
+const SPAWN_INTERVAL=6, ALIVE_CAP=6, MONSTER_HIT_CD=1.5, PLAYER_MAXHP=100;
+
+let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
+let manifest=null, published=null;
+const spawnBlocks=new Map();   // key -> {x,z,owner,timer,hinted}
+const myMonsters=new Map();    // id -> monster（我模拟的）
+const remoteMonsters=new Map();// id -> {root,mixer,actions,hp,maxhp,tx,tz,ry,atkT}
+let projectiles=[];
+let playerHp=PLAYER_MAXHP, playerHurtT=0, kills=0;
+let hud=null, hpFill=null, killLbl=null;
+let lastPub=0;
+
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+export function initCombat(ctx){
+  C=ctx;
+  buildHud();
+  try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
+  fetch(MANIFEST_URL).then(r=>r.json()).then(m=>{ manifest=m; }).catch(()=>{});
+  // 世界里已有的出生点方块（刷新/重进后恢复）
+  setTimeout(()=>{ for(const o of (C.placedObjs||[])) if(o.userData&&o.userData.kind==='怪物出生点') registerBlock(o.position.x,o.position.z,C.myId); },800);
+}
+function onCfg(c){ if(c&&c.monsters) published=c; }
+export function combatCfg(c){ onCfg(c); }
+
+function buildHud(){
+  hud=document.createElement('div');
+  hud.style.cssText='position:fixed;left:12px;top:64px;z-index:30;background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;min-width:150px';
+  hud.innerHTML='<div style="display:flex;align-items:center;gap:6px"><span>❤️</span><div style="flex:1;height:10px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div id="cbHp" style="height:100%;width:100%;background:linear-gradient(90deg,#7ab648,#a4d06a);border-radius:6px"></div></div></div><div id="cbKill" style="margin-top:3px;color:#5b7fa6">击杀 0</div>';
+  document.body.appendChild(hud);
+  hpFill=hud.querySelector('#cbHp'); killLbl=hud.querySelector('#cbKill');
+}
+
+// ---------- 出生点方块 ----------
+function registerBlock(x,z,owner){
+  const key='s'+x.toFixed(1)+','+z.toFixed(1);
+  if(!spawnBlocks.has(key)) spawnBlocks.set(key,{x,z,owner,timer:1.5,hinted:false});
+  else spawnBlocks.get(key).owner=owner;
+}
+function unregisterBlock(x,z){
+  const key='s'+x.toFixed(1)+','+z.toFixed(1);
+  spawnBlocks.delete(key);
+}
+export function combatOnPlace(kind,x,z,owner){
+  if(kind!=='spawn'&&kind!=='怪物出生点')return;
+  registerBlock(x,z,owner||C.myId);
+}
+export function combatOnRemove(kind,x,z){
+  if(kind!=='spawn'&&kind!=='怪物出生点')return;
+  unregisterBlock(x,z);
+}
+export function combatScan(objs,owner){
+  for(const o of objs) if(o.userData&&o.userData.kind==='怪物出生点') registerBlock(o.position.x,o.position.z,owner||C.myId);
+}
+
+// ---------- 模型加载（与资源库同一份缓存） ----------
+async function loadModel(item){
+  const url='./'+String(item.file||'').replace(/^\.\//,'');
+  let buf=null;
+  try{ const c=await caches.open(CACHE_NAME); const r=await c.match(url); if(r)buf=await r.arrayBuffer(); }catch(e){}
+  if(!buf){ const r2=await fetch(url); if(!r2.ok)throw new Error('fetch '+r2.status); buf=await r2.arrayBuffer(); }
+  const gltf=await new GLTFLoader().parseAsync(buf,'');
+  return gltf;
+}
+function applySize(root,size){
+  if(!size)return;
+  root.scale.set(size.bw*size.s*size.mx,size.bh*size.s*size.my,size.bd*size.s*size.mz);
+  root.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(root);
+  root.position.y-=box.min.y;
+}
+function makeBar(maxhp){
+  const cv=document.createElement('canvas'); cv.width=128; cv.height=16;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
+  sp.scale.set(1.3,.16,1);
+  const draw=h=>{ const g=cv.getContext('2d'); g.clearRect(0,0,128,16);
+    g.fillStyle='rgba(0,0,0,.5)'; g.beginPath(); g.roundRect(0,0,128,16,8); g.fill();
+    g.fillStyle=h>.5?'#7ab648':h>.25?'#e8a13c':'#d9534f'; g.beginPath(); g.roundRect(2,2,124*Math.max(0,h),12,6); g.fill();
+    sp.material.map.needsUpdate=true; };
+  draw(1); sp.userData.draw=draw; return sp;
+}
+function dmgText(x,z,text,color){
+  const cv=document.createElement('canvas'); cv.width=256; cv.height=96;
+  const g=cv.getContext('2d'); g.font='bold 56px sans-serif'; g.textAlign='center';
+  g.strokeStyle='rgba(0,0,0,.7)'; g.lineWidth=8; g.strokeText(text,128,60);
+  g.fillStyle=color||'#ffd83d'; g.fillText(text,128,60);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
+  sp.scale.set(1.6,.6,1); sp.position.set(x+(Math.random()-.5)*.6,1.6,z+(Math.random()-.5)*.6);
+  C.scene.add(sp);
+  let t=0; projectiles.push({tick(dt){ t+=dt; sp.position.y=1.6+t*1.6; sp.material.opacity=1-t/.9;
+    if(t>.9){ C.scene.remove(sp); sp.material.map.dispose(); return false; } return true; }});
+}
+
+// ---------- 刷怪 ----------
+function pickMonster(){
+  if(!published||!published.monsters||!published.monsters.length)return null;
+  const withModel=published.monsters.filter(m=>m.cur);
+  if(!withModel.length)return null;
+  return withModel[Math.floor(Math.random()*withModel.length)];
+}
+function spawnFromBlock(b){
+  const mon=pickMonster();
+  if(!mon){ if(!b.hinted){ C.toast('还没有已发布的怪物配置，先在管理后台发布'); b.hinted=true; } return; }
+  const item=manifest&&manifest.items.find(i=>i.id===mon.cur);
+  if(!item)return;
+  loadModel(item).then(gltf=>{
+    const id='m'+C.myId+Math.random().toString(36).slice(2,6);
+    const root=gltf.scene;
+    applySize(root,mon.size);
+    const sx=b.x+(Math.random()-.5)*1.6, sz=b.z+(Math.random()-.5)*1.6;
+    root.position.set(sx,C.groundY(sx,sz),sz);
+    C.scene.add(root);
+    let mixer=null, actions={};
+    if(gltf.animations.length){
+      mixer=new THREE.AnimationMixer(root);
+      const find=n=>gltf.animations.find(a=>a.name===n)||gltf.animations.find(a=>a.name&&a.name.toLowerCase().includes(n.toLowerCase()));
+      const idle=find(mon.anim&&mon.anim.map.Idle)||gltf.animations[0];
+      const walk=find(mon.anim&&mon.anim.map.Walk);
+      const atk=find(mon.anim&&mon.anim.map.Attack);
+      if(idle){const a=mixer.clipAction(idle);a.play();actions.idle=a;}
+      if(walk)actions.walk=mixer.clipAction(walk);
+      if(atk)actions.atk=mixer.clipAction(atk);
+    }
+    const maxhp=(mon.attrs&&mon.attrs.hp)||100;
+    const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
+    const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
+      atk:(mon.attrs&&mon.attrs.atk)||10, spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
+      atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0};
+    myMonsters.set(id,myMon);
+  }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
+}
+
+// ---------- 玩家受伤 ----------
+function damagePlayer(dmg,fromName){
+  if(playerHp<=0)return;
+  playerHp=Math.max(0,playerHp-dmg); playerHurtT=0;
+  if(C.flash){ C.flash.style.background='#e04b3c'; C.flash.style.opacity=.35;
+    setTimeout(()=>{C.flash.style.opacity=0;},120); }
+  if(playerHp<=0){
+    playerHp=-1;
+    C.toast('你被'+(fromName||'怪物')+'击倒了，3 秒后复活');
+    setTimeout(()=>{ playerHp=PLAYER_MAXHP; C.respawn(); C.toast('已复活，回出生点啦'); },3000);
+  }
+}
+
+// ---------- 技能伤害（玩家放技能时调用） ----------
+const SKILL_DMG=[{d:30,r:2.6,f:1.2},{d:18,r:3.4,f:0},{d:25,r:2.4,f:1.0},{d:45,r:3.8,f:.8},{d:60,r:4.4,f:1.5},{d:0,r:0,f:0}];
+export function combatSkill(i,px,pz,ry,buffed){
+  const s=SKILL_DMG[i]; if(!s||!s.d)return;
+  const dmg=Math.round(s.d*(buffed?1.5:1));
+  const x=px+Math.sin(ry)*s.f, z=pz+Math.cos(ry)*s.f;
+  C.pub({t:'tdmg',x:+x.toFixed(1),z:+z.toFixed(1),r:s.r,dmg,from:C.myId});
+  applyAreaDamage(x,z,s.r,dmg,true);
+}
+function applyAreaDamage(x,z,r,dmg,local){
+  let hit=0;
+  for(const m of myMonsters.values()){
+    const dx=m.root.position.x-x, dz=m.root.position.z-z;
+    if(dx*dx+dz*dz<=r*r){
+      m.hp-=dmg; hit++;
+      m.bar.userData.draw(m.hp/m.maxhp);
+      dmgText(m.root.position.x,m.root.position.z,'-'+dmg);
+      if(m.hp<=0) killMonster(m,local);
+    }
+  }
+  return hit;
+}
+function killMonster(m,byLocal){
+  myMonsters.delete(m.id);
+  C.scene.remove(m.root);
+  C.pub({t:'tkill',id:m.id});
+  if(byLocal){ kills++; killLbl.textContent='击杀 '+kills; dmgText(m.root.position.x,m.root.position.z,'击杀!','#7ab648'); }
+}
+
+// ---------- 网络消息 ----------
+export function combatNet(d){
+  if(d.t==='tmon'&&d.id!==C.myId){
+    for(const s of d.list||[]) updateRemoteMonster(s);
+  }else if(d.t==='tdmg'&&d.from!==C.myId){
+    applyAreaDamage(d.x,d.z,d.r,d.dmg,false);
+  }else if(d.t==='tkill'){
+    const r=remoteMonsters.get(d.id);
+    if(r){ C.scene.remove(r.root); remoteMonsters.delete(d.id); }
+  }else if(d.t==='thit'&&d.to===C.myId){
+    damagePlayer(d.dmg,d.fromName);
+  }else if(d.t==='tdleave'&&d.pid){
+    for(const [id,m] of remoteMonsters) if(m.owner===d.pid){ C.scene.remove(m.root); remoteMonsters.delete(id); }
+  }
+}
+function updateRemoteMonster(s){
+  let r=remoteMonsters.get(s.id);
+  if(!r){
+    if(!s.mid)return;
+    const mon=(published&&published.monsters||[]).find(m=>m.id===s.mid);
+    const item=manifest&&manifest.items.find(i=>i.id===(mon&&mon.cur));
+    if(!item)return;
+    loadModel(item).then(gltf=>{
+      const root=gltf.scene; applySize(root,mon.size);
+      root.position.set(s.x,C.groundY(s.x,s.z),s.z);
+      C.scene.add(root);
+      let mixer=null,actions={};
+      if(gltf.animations.length){ mixer=new THREE.AnimationMixer(root);
+        const find=n=>gltf.animations.find(a=>a.name===n)||gltf.animations.find(a=>a.name&&a.name.toLowerCase().includes(n.toLowerCase()));
+        const idle=find(mon.anim&&mon.anim.map.Idle)||gltf.animations[0];
+        if(idle){const a=mixer.clipAction(idle);a.play();actions.idle=a;}
+        if(find(mon.anim&&mon.anim.map.Walk))actions.walk=mixer.clipAction(find(mon.anim&&mon.anim.map.Walk));
+        if(find(mon.anim&&mon.anim.map.Attack))actions.atk=mixer.clipAction(find(mon.anim&&mon.anim.map.Attack));
+      }
+      const maxhp=s.hp||100;
+      const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
+      remoteMonsters.set(s.id,{root,mixer,actions,bar,hp:s.hp,maxhp,tx:s.x,tz:s.z,ry:s.ry||0,owner:s.o,mid:s.mid});
+    }).catch(()=>{});
+    return;
+  }
+  r.tx=s.x; r.tz=s.z; r.ry=s.ry||0;
+  if(s.hp!=null&&s.hp!==r.hp){ r.hp=s.hp; r.bar.userData.draw(Math.max(0,r.hp)/r.maxhp); }
+}
+
+// ---------- 主循环 ----------
+export function combatTick(dt,t){
+  if(!C)return;
+  // 刷怪
+  for(const b of spawnBlocks.values()){
+    if(b.owner!==C.myId)continue;
+    b.timer-=dt;
+    if(b.timer<=0){
+      b.timer=SPAWN_INTERVAL;
+      let n=0; for(const m of myMonsters.values()) if(m.blockKey==='s'+b.x.toFixed(1)+','+b.z.toFixed(1))n++;
+      if(n<ALIVE_CAP) spawnFromBlock(b);
+    }
+  }
+  // 我的怪物：追击+攻击+广播
+  const now=performance.now();
+  if(now-lastPub>200){
+    lastPub=now;
+    if(myMonsters.size){
+      const list=[];
+      for(const m of myMonsters.values()) list.push({id:m.id,mid:m.cfg.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),ry:+m.ry.toFixed(2),hp:Math.round(m.hp),o:C.myId});
+      C.pub({t:'tmon',id:C.myId,list});
+    }
+  }
+  for(const m of myMonsters.values()){
+    // 目标：最近的玩家（自己+远程）
+    let tx=null,tz=null,best=1e9;
+    { const dx=C.playerPos().x-m.root.position.x, dz=C.playerPos().z-m.root.position.z, d2=dx*dx+dz*dz;
+      if(d2<best){best=d2;tx=C.playerPos().x;tz=C.playerPos().z;var tgt='me';} }
+    C.remotes.forEach((g,pid)=>{ const dx=g.position.x-m.root.position.x, dz=g.position.z-m.root.position.z, d2=dx*dx+dz*dz;
+      if(d2<best){best=d2;tx=g.position.x;tz=g.position.z;var tgt=pid;} });
+    const dist=Math.sqrt(best);
+    m.atkCd-=dt;
+    if(dist>1.4&&tx!=null){
+      const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
+      const step=Math.min(m.spd*dt,l);
+      let nx=m.root.position.x+dx/l*step, nz=m.root.position.z+dz/l*step;
+      if(!C.isWalkable(nx,nz)){ if(C.isWalkable(nx,m.root.position.z))nz=m.root.position.z;
+        else if(C.isWalkable(m.root.position.x,nz))nx=m.root.position.x;
+        else{nx=m.root.position.x;nz=m.root.position.z;} }
+      m.ry=Math.atan2(dx,dz);
+      m.root.position.set(nx,C.groundY(nx,nz),nz);
+      m.root.rotation.y=m.ry;
+      if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
+      if(m.actions.atk&&m.actions.atk.isRunning())m.actions.atk.stop();
+    }else if(tx!=null){
+      m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
+      m.root.rotation.y=m.ry;
+      if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
+      if(m.atkCd<=0){
+        m.atkCd=MONSTER_HIT_CD;
+        if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
+        if(tgt==='me')damagePlayer(m.atk,m.cfg.name);
+        else C.pub({t:'thit',to:tgt,dmg:m.atk,fromName:m.cfg.name});
+      }
+    }
+    if(m.mixer)m.mixer.update(dt);
+  }
+  // 远程怪物：插值
+  for(const r of remoteMonsters.values()){
+    const dx=r.tx-r.root.position.x, dz=r.tz-r.root.position.z, l=Math.hypot(dx,dz);
+    if(l>.02){ const step=Math.min(l,dt*4);
+      r.root.position.x+=dx/l*step; r.root.position.z+=dz/l*step;
+      r.root.rotation.y=r.ry;
+      if(r.actions.walk&&!r.actions.walk.isRunning()){r.actions.idle&&r.actions.idle.stop();r.actions.walk.play();}
+    }else if(r.actions.walk&&r.actions.walk.isRunning()){r.actions.walk.stop();r.actions.idle&&r.actions.idle.play();}
+    if(r.mixer)r.mixer.update(dt);
+  }
+  // 飘字/投射物
+  projectiles=projectiles.filter(p=>p.tick(dt));
+  // 玩家回血与血条
+  if(playerHp>0&&playerHp<PLAYER_MAXHP){ playerHurtT+=dt; if(playerHurtT>4)playerHp=Math.min(PLAYER_MAXHP,playerHp+3*dt); }
+  hpFill.style.width=(Math.max(0,playerHp)/PLAYER_MAXHP*100)+'%';
+}
+// 供测试与调试
+export function combatDebug(){
+  return {spawnBlocks:[...spawnBlocks.values()],myMonsters:myMonsters.size,remoteMonsters:remoteMonsters.size,
+    published:!!published,manifest:!!manifest,playerHp};
+}
+export function combatTestSpawn(x,z){ // 测试钩子：直接注册一个出生点并立即刷一只
+  registerBlock(x,z,C.myId);
+  const b=spawnBlocks.get('s'+x.toFixed(1)+','+z.toFixed(1));
+  if(b){b.timer=0;b.hinted=true;}
+}
