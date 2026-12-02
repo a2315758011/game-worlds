@@ -418,7 +418,7 @@ function renderPanel(){
       panel.classList.remove('open');
       toast('点击地面放置'+ITEMS[k].name+'，再点一次取消');
     });
-  }else{
+  }else if(tab==='skin'){
     let h='';
     SKINS.forEach(s=>{
       h+=`<div class="skinrow ${curSkin===s.id?'on':''}" data-skin="${s.id}">
