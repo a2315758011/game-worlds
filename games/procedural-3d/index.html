@@ -50,6 +50,27 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
 #helpBox button{padding:5px 10px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle}
 #helpBox #netToggle{margin-right:6px}
+#chatBtn{position:fixed;right:112px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#cfe8ff;color:#4a7fa5;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #7fb3d5}
+#chatDot{position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff5252;border:2px solid #fff;display:none}
+#chatBox{position:fixed;right:16px;top:64px;z-index:5;width:300px;max-height:62vh;display:none;flex-direction:column;padding:12px;border:2px solid #fff;border-radius:18px;background:#fffdf0f2;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#chatBox.open{display:flex}
+#chatBox .tabs{display:flex;gap:6px;margin-bottom:8px}
+#chatBox .tabs button{flex:1;padding:8px 0}
+#chatBox .tabs button.on{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
+#chatBody{flex:1;overflow:auto;min-height:120px;max-height:38vh;display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.cmsg{max-width:85%;padding:7px 10px;border-radius:14px;border:2px solid #fff;background:#f4faf0;font-size:12px;font-weight:700;color:#40536a;box-shadow:0 2px 0 #00000012;word-break:break-word;line-height:1.5}
+.cmsg .cn{font-size:10px;color:#7b9290;display:block;margin-bottom:2px}
+.cmsg.me{align-self:flex-end;background:#e9fbdf}
+.cmsg.dm{background:#fff2b8}
+.cmsg.sys{align-self:center;background:#eef3f6;color:#7b9290;font-size:11px}
+.cpeer{display:flex;align-items:center;gap:10px;padding:9px;border:2px solid #e3ecdf;border-radius:14px;margin-bottom:8px;cursor:pointer;background:#f4faf0;font-size:12px;font-weight:800;color:#40536a}
+.cpeer .dot{width:10px;height:10px;border-radius:50%;background:#79d887;flex:none}
+.cpeer .cnt{margin-left:auto;font-size:10px;background:#ff5252;color:#fff;border-radius:999px;padding:2px 7px}
+.cback{margin-bottom:8px;font-size:11px;padding:6px 10px}
+#chatInputRow{display:flex;gap:6px;margin-top:8px}
+#chatInputRow input{flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;background:#fff;outline:none}
+#chatInputRow button{padding:8px 14px}
+@media(max-width:600px){#chatBtn{right:104px;top:8px}#chatBox{right:8px;width:calc(100vw - 16px)}}
 #stuckBox{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:99;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:14px 18px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 8px 20px #466b7340;text-align:center;display:none}
 #stuckBox button{margin-top:10px;font-size:15px;font-weight:900;padding:8px 24px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
 #mobilepad{display:none;position:fixed;left:16px;bottom:55px;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:6px;touch-action:none}
@@ -90,6 +111,12 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 </div>
 <div id="helpBtn">?</div>
 <div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>技能：键盘 1–6 或右下按钮<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button></span><br><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="chatBtn">💬<span id="chatDot"></span></div>
+<div id="chatBox">
+  <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
+  <div id="chatBody"></div>
+  <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatSend" type="button">发送</button></div>
+</div>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
@@ -717,12 +744,12 @@ SKILLS.forEach(cfg=>{
   d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ac(); playSkill(cfg.i); });
   skillsEl.appendChild(d); btns[cfg.i]=d;
 });
-addEventListener('keydown',e=>{ const k=parseInt(e.key); if(k>=1&&k<=6){ ac(); playSkill(k-1); } });
+addEventListener('keydown',e=>{ if(e.target&&e.target.tagName==='INPUT')return; const k=parseInt(e.key); if(k>=1&&k<=6){ ac(); playSkill(k-1); } });
 document.addEventListener('pointerdown',()=>ac(),{once:true});
 
 let playerX=0, playerZ=5.4, walkPhase=0;
 const keys=new Set();
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
 let joyVec={x:0,y:0}, joyId=null;
@@ -968,7 +995,7 @@ function makeAvatar(p){
   cx.strokeText(nm,128,42);cx.fillText(nm,128,42);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
   tag.scale.set(2.2,.55,1);tag.position.y=2.35;g.add(tag);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null;
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.name=nm;
   g.position.set(p.x,groundY(p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g);
   if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
@@ -1179,11 +1206,12 @@ function handleNetMessage(d,fromPid){
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); }
+  else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
 }
 function pub(o){
   if(netMode==='mqtt'){ if(client&&netUp) client.publish(TOPIC,JSON.stringify(o)); }
-  else{ const s=p2pSends[o.t]; if(s){ if(o.t==='state'&&o.to) s(o,{target:o.to}); else s(o); } }
+  else{ const s=p2pSends[o.t]; if(s){ if((o.t==='state'||o.t==='chat')&&o.to) s(o,{target:o.to}); else s(o); } }
 }
 const BROKERS=['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
 let brokerIdx=0;
@@ -1218,7 +1246,7 @@ async function startP2P(){
   try{
     const {joinRoom}=await import('./trystero.mjs');
     p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
-    for(const n of ['join','pos','place','sync','state','leave']){
+    for(const n of ['join','pos','place','sync','state','leave','chat']){
       const h=p2pRoom.makeAction(n);
       p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }
@@ -1241,6 +1269,92 @@ const netBtn=document.getElementById('netToggle');
 function updateNetBtn(){ netBtn.textContent = (netMode==='mqtt' ? '线路:中转' : '线路:P2P') + (netUp ? ' ✓' : ' …'); }
 window.__net={ get mode(){return netMode}, get up(){return netUp}, get peers(){ try{ return p2pRoom?Object.keys(p2pRoom.getPeers()):[] }catch(e){ return [] } }, get users(){ try{ return p2pRoom?Object.keys(p2pRoom.getUsers()):[] }catch(e){ return [] } } };
 netBtn.addEventListener('click',switchNet);
+// ---------- 聊天系统：世界频道 + 私聊 ----------
+const chatBtn=document.getElementById('chatBtn'),chatBox=document.getElementById('chatBox'),
+      chatBody=document.getElementById('chatBody'),chatIn=document.getElementById('chatIn'),
+      chatDot=document.getElementById('chatDot');
+let chatTab='world',chatPeer=null,worldUnread=0;
+const dmUnread={};
+const chatLog={world:[],dm:{}};
+const chatEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chatTime=ts=>{const d=new Date(ts);return (d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes();};
+function chatStore(key,msg){
+  const arr=key==='world'?chatLog.world:(chatLog.dm[key]=chatLog.dm[key]||[]);
+  arr.push(msg); if(arr.length>120)arr.splice(0,arr.length-120);
+}
+function chatUnreadTotal(){ let n=worldUnread; for(const k in dmUnread)n+=dmUnread[k]; return n; }
+function updChatDot(){ chatDot.style.display=chatUnreadTotal()>0?'block':'none'; }
+function remoteName(id){ const g=remotes.get(id); return (g&&g.userData.name)?g.userData.name:('玩家'+String(id).slice(0,2).toUpperCase()); }
+function chatReceive(d){
+  if(!d||!d.txt)return;
+  const msg={id:d.id,name:d.name||'玩家',txt:String(d.txt).slice(0,200),ts:Date.now()};
+  const open=chatBox.classList.contains('open');
+  if(d.ch==='world'){
+    chatStore('world',msg);
+    if(!(open&&chatTab==='world'))worldUnread++;
+  }else if(d.ch==='p2p'&&d.to===myId){
+    chatStore(d.id,msg);
+    if(!(open&&chatTab==='p2p'&&chatPeer===d.id)){
+      dmUnread[d.id]=(dmUnread[d.id]||0)+1;
+      if(!open)toast('[私聊] '+msg.name+'：'+msg.txt,2600);
+    }
+  }else return;
+  updChatDot();
+  if(open)renderChat();
+}
+function renderChat(){
+  let h='';
+  if(chatTab==='world'){
+    worldUnread=0; updChatDot();
+    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
+  }else if(!chatPeer){
+    const ps=[...remotes.keys()];
+    h=ps.length?ps.map(id=>`<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}</div>`).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
+  }else{
+    dmUnread[chatPeer]=0; updChatDot();
+    const arr=chatLog.dm[chatPeer]||[];
+    h='<button class="cback" id="chatBack" type="button">← 返回玩家列表</button>'+
+      ((arr.map(m=>`<div class="cmsg dm${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">和 '+chatEsc(remoteName(chatPeer))+' 的悄悄话，只有你们俩能看到</div>');
+  }
+  chatBody.innerHTML=h;
+  chatBody.scrollTop=chatBody.scrollHeight;
+  const back=document.getElementById('chatBack');
+  if(back)back.onclick=()=>{chatPeer=null;renderChat();};
+  chatBody.querySelectorAll('.cpeer').forEach(el=>el.onclick=()=>{chatPeer=el.dataset.pid;renderChat();});
+}
+function sendChat(){
+  const txt=chatIn.value.trim(); if(!txt)return;
+  chatIn.value='';
+  if(chatTab==='world'){
+    chatStore('world',{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
+    if(!netUp)toast('未联机，消息仅自己可见');
+    pub({t:'chat',id:myId,name:myName,ch:'world',txt:txt.slice(0,200)});
+  }else if(chatPeer){
+    chatStore(chatPeer,{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
+    if(!netUp)toast('未联机，消息仅自己可见');
+    else if(netMode==='p2p'&&!remotes.has(chatPeer))toast('对方好像不在线，消息可能没送到');
+    pub({t:'chat',id:myId,name:myName,ch:'p2p',to:chatPeer,txt:txt.slice(0,200)});
+  }else{ toast('先在私聊列表里选一个玩家'); return; }
+  renderChat();
+}
+chatBtn.addEventListener('click',()=>{
+  const opening=!chatBox.classList.contains('open');
+  chatBox.classList.toggle('open');
+  if(opening){
+    document.getElementById('panel').classList.remove('open');
+    renderChat();
+    setTimeout(()=>chatIn.focus(),50);
+  }
+});
+document.getElementById('chatClose').addEventListener('click',()=>chatBox.classList.remove('open'));
+document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(b=>b.onclick=()=>{
+  chatTab=b.dataset.ctab; chatPeer=null;
+  document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(x=>x.classList.toggle('on',x===b));
+  renderChat();
+});
+document.getElementById('chatSend').addEventListener('click',sendChat);
+chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.stopPropagation(); sendChat(); } });
+// ---------- 聊天系统结束 ----------
 // 网格建造开关（默认开，记住选择）
 const gridBtn=document.getElementById('gridToggle');
 const updGridBtn=()=>{ if(gridBtn) gridBtn.textContent='网格建造:'+(gridBuild?'开':'关'); };
