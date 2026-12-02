@@ -910,6 +910,7 @@ function switchNet(){
 }
 const netBtn=document.getElementById('netToggle');
 function updateNetBtn(){ netBtn.textContent = netMode==='mqtt' ? '线路:中转' : '线路:P2P'; }
+window.__net={ get mode(){return netMode}, get up(){return netUp}, get peers(){ try{ return p2pRoom?Object.keys(p2pRoom.getPeers()):[] }catch(e){ return [] } }, get users(){ try{ return p2pRoom?Object.keys(p2pRoom.getUsers()):[] }catch(e){ return [] } } };
 netBtn.addEventListener('click',switchNet);
 document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
 updateNetBtn();
