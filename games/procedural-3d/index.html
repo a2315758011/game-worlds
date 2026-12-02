@@ -106,6 +106,8 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
     <button data-tab="shop">商店</button>
     <button data-tab="skin">皮肤</button>
     <button data-tab="char">衣橱</button>
+    <button data-tab="td">图鉴</button>
+    <button data-tab="tdadmin" id="tdAdminBtn" style="display:none">管理</button>
   </div>
   <div id="panelBody"></div>
 </div>
@@ -460,7 +462,20 @@ function renderPanel(){
   }else if(tab==='char'){
     if(!charManifest){ panelBody.innerHTML='<div class="panelTip">衣橱清单加载中…</div>'; loadCharManifest().then(()=>{if(tab==='char')renderPanel();}); }
     else renderCharTab();
+  }else if(tab==='td'||tab==='tdadmin'){
+    if(tab==='tdadmin'&&!isAdmin()){ panelBody.innerHTML='<div class="panelTip">管理功能仅限管理员。</div>'; return; }
+    panelBody.innerHTML='<div class="panelTip">加载中…</div>';
+    ensureTD().then(m=>m.renderTDPanel(panelBody,role)).catch(()=>{ panelBody.innerHTML='<div class="panelTip">塔防管理模块加载失败</div>'; });
   }
+}
+let TDMod=null;
+function ensureTD(){
+  if(TDMod)return Promise.resolve(TDMod);
+  return import('./dlc/tower-defense/admin.js').then(m=>{
+    TDMod=m;
+    m.initTD({scene,camera,pub,isAdmin,toast,lsGet,lsSet});
+    return m;
+  }).catch(e=>{ TDMod=null; throw e; });
 }
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
 document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
@@ -1035,6 +1050,7 @@ function pubCfg(){pub({t:'cfg',c:roomCfg});}
 function updatePermUI(){
   const rl=document.getElementById('roleLbl'); if(rl)rl.textContent=role==='super'?'超级管理':role==='admin'?'管理员':'普通玩家';
   const at=document.getElementById('admTools'); if(at)at.style.display=isAdmin()?'inline':'none';
+  const tb=document.getElementById('tdAdminBtn'); if(tb)tb.style.display=isAdmin()?'inline':'none';
   const cb=document.getElementById('allowBtn'); if(cb)cb.textContent='创造模式:'+(roomCfg.creative?'开':'关');
   const hb=document.getElementById('hotbar'); if(hb)hb.style.display=roomCfg.creative?'flex':'none';
   if(!roomCfg.creative&&placeKind){placeKind=null;renderer.domElement.style.cursor='';if(typeof renderHotbar==='function')renderHotbar();}
@@ -1232,9 +1248,10 @@ function handleNetMessage(d,fromPid){
   else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
   else if(d.t==='cfg'){ if(d.c){roomCfg=d.c;lsSet('gw3d_cfg',roomCfg);updatePermUI();} }
   else if(d.t==='roles'){ if(d.fromRole==='super'&&d.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,d.roles); applyRoles(); } }
+  else if(d.t==='tdcfg'){ window.__tdPub=d.c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(d.c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(d.c); }
   else if(d.t==='restore'){ clearPlaced(); applyPlacements(d.placements); }
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
-  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); }
+  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pub({t:'tdcfg',c:window.__tdPub}); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z); }); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); }
@@ -1420,6 +1437,7 @@ function updateRemoteActs(dt){
     else if(g.userData.bump>0){ g.userData.bump=Math.max(0,g.userData.bump-dt*1.6); g.scale.setScalar(1+.25*Math.sin(g.userData.bump*Math.PI)); }
     else g.scale.setScalar(1);
   });
+  if(window.__tdTick)try{window.__tdTick(dt)}catch(e){}
 }
 animate();
 </script>
