@@ -264,7 +264,11 @@ function rand(){
   seed = (seed * 1664525 + 1013904223) >>> 0;
   return seed / 4294967296;
 }
-function groundY(x,z){ return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9); }
+const DIRT_TOP=0.055; // 土块顶面统一高度（略高于岛面草皮0.045，避免共面闪烁）
+function groundY(x,z){
+  if(dirtCells.size&&(Math.abs(x)>11.7||Math.abs(z)>11.7)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
+  return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9);
+}
 
 function makeIsland(){
   const S=23.4, H=1.5;
@@ -352,7 +356,7 @@ function makeLamp(x,z,scale=1){
 const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatShading:true});
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
-  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
+  const g=new THREE.Group(); g.position.set(x,DIRT_TOP-0.05,z);
   const body=new THREE.Mesh(new THREE.BoxGeometry(CELL,1.4,CELL),dirtMat);
   body.position.y=-.72; body.castShadow=true; body.receiveShadow=true; g.add(body);
   const top=new THREE.Mesh(new THREE.BoxGeometry(CELL,.14,CELL),dirtTopMat);
