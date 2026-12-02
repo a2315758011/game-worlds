@@ -133,5 +133,57 @@ console.log('套件4：战斗索敌目标选择');
   ok(r.tgt==='pB'&&r.tx===4,'多远程玩家取最近者');
 }
 
+// ---------- 套件5：就近语音映射与音量（voice.js） ----------
+console.log('套件5：就近语音映射与音量');
+{
+  const src=readFileSync(join(root,'dlc/voice.js'),'utf-8');
+  const code=src.replace(/export\s+function\s+initVoice/,'function initVoice');
+  const made=[];
+  const docStub={createElement:()=>{const calls=[];const el={autoplay:false,volume:0,srcObject:null,style:{},
+    play(){calls.push('play');return{catch(){}};},pause(){calls.push('pause');},remove(){calls.push('remove');},_calls:calls};made.push(el);return el;},
+    body:{appendChild(){}}};
+  const posMap=new Map();
+  let px=0,pz=0,admin=false;
+  const mkCtx=()=>({getP2P:()=>null,remotes:new Map(),myId:'me',isAdmin:()=>admin,
+    toast(){},getPlayerPos:()=>[px,pz],getRemotePos:id=>posMap.get(id)||null,pub(){},remoteRoles:{}});
+  const init=new Function('document','navigator','window',code+';return initVoice;')(docStub,{mediaDevices:{getUserMedia:()=>Promise.reject(new Error('no mic'))}},{});
+  ok(typeof init==='function','voice.js 可整体加载（无模块依赖）');
+
+  // 映射：音频流先到（占位名），名字映射迟到
+  const v=init(mkCtx());
+  v.onPeerStream({getAudioTracks:()=>[{enabled:true}]},'p1');
+  v.mapPeer('p1','alice');
+  v.removePlayer('pid:p1');
+  ok(made[0]._calls.indexOf('pause')<0,'占位名映射已清理，不误杀真实连接');
+  v.removePlayer('alice');
+  ok(made[0]._calls.indexOf('pause')>=0&&made[0]._calls.indexOf('remove')>=0,'真实玩家移除会关停并清理音频');
+
+  // 就近音量曲线
+  const v2=init(mkCtx());
+  v2.onPeerStream({getAudioTracks:()=>[{enabled:true}]},'p2');
+  v2.mapPeer('p2','bob');
+  posMap.set('bob',[3,0]); px=0; pz=0;
+  v2.tick();
+  ok(Math.abs(made[1].volume-Math.pow(1-3/11,1.4))<1e-9,'3格距离音量按曲线衰减');
+  posMap.set('bob',[20,0]); v2.tick();
+  ok(made[1].volume===0,'超出11格完全静音');
+  admin=true; v2.setMonitor(true); v2.tick();
+  ok(made[1].volume===1,'管理员监听全音量');
+  v2.setMonitor(false); v2.tick();
+  ok(made[1].volume===0,'监听关闭后恢复就近音量');
+  admin=false;
+  ok(v2.setMonitor(true)===false,'非管理员无法开启监听');
+
+  // 禁言权限与麦克风失败回退
+  const toasts=[];
+  const v3=init({getP2P:()=>null,remotes:new Map(),myId:'me',isAdmin:()=>false,
+    toast:m=>toasts.push(m),getPlayerPos:()=>[0,0],getRemotePos:()=>null,pub(){},remoteRoles:{}});
+  v3.muteToggle('bob');
+  ok(toasts.some(t=>t.includes('只有管理员能禁言'))&&v3.mutedSet.size===0,'非管理员禁言被拒');
+  v3.cycleMode();
+  await new Promise(r=>setTimeout(r,30));
+  ok(v3.mode===0&&toasts.some(t=>t.includes('拿不到麦克风')),'麦克风授权失败自动回关并提示');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

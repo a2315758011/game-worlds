@@ -156,6 +156,7 @@ export function initVoice(ctx){
     if(!pid||!playerId)return;
     const old=pidMap.get(pid);
     if(old&&old!==playerId)playerPids.delete(old);
+    for(const [k,v] of playerPids) if(v===pid&&k!==playerId)playerPids.delete(k);
     pidMap.set(pid,playerId);
     const e=peers.get(pid);
     if(e)e.playerId=playerId;
