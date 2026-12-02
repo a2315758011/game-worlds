@@ -41,6 +41,24 @@
   #resultStats { font-size:15px; color:#e8eefc; line-height:1.9; }
   #hint { position:fixed; z-index:9; top:52px; left:50%; transform:translateX(-50%); background:rgba(10,16,36,.85); color:#ffe9a8; font-size:13px; padding:6px 14px; border-radius:12px; display:none; text-shadow:none; white-space:nowrap; }
   #flash { position:fixed; inset:0; z-index:8; pointer-events:none; background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,40,.55)); opacity:0; }
+  #mapBtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .mapBtn { border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.1); color:#fff; border-radius:12px; padding:8px 16px; font-size:14px; font-weight:600; cursor:pointer; }
+  .mapBtn.on { background:linear-gradient(135deg,#ffd76a,#ff8c1a); border-color:transparent; color:#1a1206; }
+  .metaRow { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  .metaRow .dust { font-size:14px; color:#ffe9a8; font-weight:700; }
+  .metaRow .btn { font-size:13px; padding:8px 16px; }
+  .panel { position:fixed; inset:0; z-index:30; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:rgba(5,8,20,.9); color:#fff; padding:20px; }
+  .panel h2 { font-size:22px; letter-spacing:1px; }
+  .panel .list { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow-y:auto; min-width:260px; max-width:340px; }
+  .pediaItem { display:flex; flex-direction:column; gap:2px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); border-radius:12px; padding:10px 14px; font-size:13px; text-align:left; }
+  .pediaItem span { color:#b9c7e6; }
+  .pediaItem.locked { opacity:.55; }
+  .pediaItem.locked span { color:#7a86a8; }
+  .growItem { display:flex; justify-content:space-between; align-items:center; gap:12px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); border-radius:12px; padding:10px 14px; font-size:13px; text-align:left; }
+  .growItem span { color:#b9c7e6; }
+  .growItem button { border:none; border-radius:10px; padding:8px 14px; font-size:13px; font-weight:700; color:#fff; background:linear-gradient(135deg,#5f7cff,#3b4fd8); cursor:pointer; white-space:nowrap; }
+  .growItem button:disabled { opacity:.4; }
+  .panel .closeBtn { background:rgba(255,255,255,.18); border:none; border-radius:12px; padding:8px 26px; font-size:14px; color:#fff; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -55,7 +73,7 @@
 <div class="hud" id="bottombar">
   <div id="waveInfo"></div>
   <div id="actions">
-    <button class="btn" id="drawBtn">抽球 30💰</button>
+    <button class="btn" id="drawBtn">抽球 25💰</button>
     <button class="btn" id="waveBtn">开波 +5💰</button>
   </div>
 </div>
@@ -68,9 +86,35 @@
 
 <div class="overlay" id="startOverlay">
   <h1>球球塔防</h1>
-  <p>金币抽球，两个一样的球点一起合成升级。<br>6 种球各有神通，搭配是关键。<br>守住 10 波，别让怪摸到水晶！</p>
+  <p>金币抽球，两个一样的球点一起合成升级。<br>9 种球各有神通，搭配是关键。<br>守住 10 波，别让怪摸到水晶！</p>
+  <div id="mapBtns"></div>
+  <div class="metaRow">
+    <span class="dust" id="dustTop">✨ 0</span>
+    <button class="btn" id="pediaBtn">📖 图鉴</button>
+    <button class="btn" id="growBtn">🌟 养成</button>
+    <button class="btn" id="skinBtn">🎨 皮肤</button>
+  </div>
   <button class="btn" id="startBtn">开始游戏</button>
   <p style="font-size:12px;opacity:.6" id="bestLabel"></p>
+</div>
+
+<div class="panel" id="pediaPanel">
+  <h2>📖 球球图鉴</h2>
+  <div class="list" id="pediaList"></div>
+  <button class="closeBtn" id="pediaClose">关闭</button>
+</div>
+
+<div class="panel" id="growPanel">
+  <h2>🌟 星尘养成</h2>
+  <div id="dustLabel" style="font-size:14px;color:#ffe9a8;font-weight:700">✨ 星尘：0</div>
+  <div class="list" id="growList"></div>
+  <button class="closeBtn" id="growClose">关闭</button>
+</div>
+
+<div class="panel" id="skinPanel">
+  <h2>🎨 皮肤</h2>
+  <div class="list" id="skinList"></div>
+  <button class="closeBtn" id="skinClose">关闭</button>
 </div>
 
 <div class="overlay" id="resultOverlay">

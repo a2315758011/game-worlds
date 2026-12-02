@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /* ================= 数据配置 ================= */
 
-const DRAW_COST = 25;
+const DRAW_COST_BASE = 25;
 const START_GOLD = 130;
 const START_LIVES = 15;
 const BUILD_TIME = 8;          // 波间准备秒数
@@ -15,9 +15,40 @@ const BALL_TYPES = {
   frost:  { name:'冰霜球', color:0x4cc9f0, dmg:7,  rate:0.9,  range:6.5, slow:0.45, slowDur:1.6, desc:'命中减速，把怪拖在路上' },
   gold:   { name:'财神球', color:0xffc300, dmg:3,  rate:1.2,  range:6.0, income:1, desc:'每次攻击额外赚金币' },
   holy:   { name:'圣光球', color:0xf8f9fa, dmg:0,  rate:0,    range:0,   aura:0.25, desc:'提升周围 8 格球的伤害' },
+  vine:   { name:'毒藤球', color:0x51cf66, dmg:5,  rate:0.8,  range:6.5, poison:1, desc:'命中附加毒素，持续掉血' },
+  chain:  { name:'连锁球', color:0x9775fa, dmg:10, rate:0.7,  range:7.0, chain:2, desc:'闪电连锁，跳到附近最多 2 个怪' },
+  shade:  { name:'影分身球', color:0x868e96, dmg:8, rate:0.8, range:6.5, phantom:6, desc:'定期召唤影分身协同作战' },
 };
 const BALL_KEYS = Object.keys(BALL_TYPES);
 const MAX_LEVEL = 6;
+
+// 地图：paths 为若干条完整路径（最后一点是水晶），分叉图每波怪轮流走不同岔路
+const MAPS = {
+  s:    { name:'小岛S路', paths: [[[-15.5,4],[-11,4],[-11,-4],[-3,-4],[-3,4],[3,4],[3,-4],[3,-8.5]]] },
+  fork: { name:'双岔河口', hpMul:0.6, paths: [
+    [[-15.5,4],[-11,4],[-11,-4],[-6,-4],[-6,6.5],[0,6.5],[0,-2],[3,-2],[3,-8.5]],
+    [[-15.5,4],[-11,4],[-11,-4],[-6,-4],[-1,-4],[-1,-7],[3,-7],[3,-8.5]],
+  ] },
+  ring: { name:'环形跑道', hpMul:1.3, paths: [[[-15.5,4],[-15,9],[-2,10.5],[12,10],[17,2],[17,-5],[10,-10.5],[-3,-10.5],[-13,-9],[-16,-3],[-12,-1],[-6,-1.5],[0,-2.5],[2,-6],[3,-8.5]]] },
+};
+
+// 皮肤：色相偏移
+const SKINS = {
+  classic: { name:'经典', shift:0,   cost:0  },
+  aurora:  { name:'极光', shift:0.52, cost:30 },
+  lava:    { name:'熔岩', shift:0.93, cost:30 },
+};
+
+// 局外养成：星尘兑换，每级花费递增
+const UPGRADES = {
+  gold: { name:'开局资金', desc:'每级开局 +15 金', max:5, cost:lv=>12*(lv+1) },
+  life: { name:'基地加固', desc:'每级生命 +2',    max:5, cost:lv=>12*(lv+1) },
+  dmg:  { name:'火力强化', desc:'每级全体伤害 +6%', max:5, cost:lv=>15*(lv+1) },
+};
+
+// 棋盘 3 行 × 5 列 = 15 格
+const GRID_X = [4.5, 6.8, 9.1, 11.4, 13.7];
+const GRID_Z = [-4.5, -0.5, 3.5];
 
 // 波次表：血量曲线 1.22x/波，经济同步（已用曲线检查脚本验证，压力 0.63→0.95）
 const ENEMY_TYPES = {
@@ -30,11 +61,6 @@ const ENEMY_TYPES = {
 };
 
 const WAVES = [{"groups": [{type: "grunt", count: 5, hp: 30, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 6, hp: 35, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 9, hp: 42, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "armored", count: 8, hp: 44, speed: 1.6, gap: 0.9, bounty: 6, armor: 0.3}], cb: 25}, {"groups": [{type: "elite", count: 1, hp: 420, speed: 1.1, gap: 1, bounty: 35, armor: 0.2}], cb: 25, preview: "精英来袭！"}, {"groups": [{type: "grunt", count: 12, hp: 66, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 13, hp: 78, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "armored", count: 8, hp: 82, speed: 2.0, gap: 0.7, bounty: 6, armor: 0.3}, {type: "swarm", count: 7, hp: 42, speed: 3.0, gap: 0.35, bounty: 4}], cb: 25, preview: "护甲怪 ×8 + 蜂群 ×7"}, {"groups": [{type: "grunt", count: 15, hp: 105, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "boss", count: 1, hp: 1300, speed: 1.0, gap: 1, bounty: 100}, {type: "grunt", count: 5, hp: 105, speed: 2.4, gap: 0.8, bounty: 5}], cb: 100, preview: "BOSS 来了！"}];
-
-// 路径（x,z），最后一点是水晶
-const PATH = [[-15.5,4],[-11,4],[-11,-4],[-3,-4],[-3,4],[3,4],[3,-4],[3,-8.5]];
-const GRID_X = [6.5, 9, 11.5, 14];
-const GRID_Z = [-4.5, -0.5, 3.5];
 
 /* ================= 三维场景 ================= */
 
@@ -73,26 +99,64 @@ addEventListener('resize', onResize); onResize();
     new THREE.MeshLambertMaterial({ color:0x5aa84f }));
   grass.position.y = 0.02; scene.add(grass);
 }
-// 路
-{
-  const mat = new THREE.MeshLambertMaterial({ color:0xb98a5a });
-  for (let i=0;i<PATH.length-1;i++){
-    const [x1,z1]=PATH[i], [x2,z2]=PATH[i+1];
-    const len = Math.hypot(x2-x1, z2-z1);
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, len), mat);
-    seg.position.set((x1+x2)/2, 0.09, (z1+z2)/2);
-    if (Math.abs(x2-x1) > Math.abs(z2-z1)) seg.rotation.y = Math.PI/2;
-    scene.add(seg);
-  }
-}
-// 传送门与水晶
-const portal = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 12, 30),
-  new THREE.MeshStandardMaterial({ color:0x7b2cbf, emissive:0x7b2cbf, emissiveIntensity:0.9 }));
-portal.position.set(PATH[0][0], 1.3, PATH[0][1]); scene.add(portal);
+// 路、传送门、水晶、球位格 —— 按地图动态搭建
+let mapGroup = null;      // 当前地图的场景物件
+let curMapId = null;
+const cells = [];
 
-const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.0),
-  new THREE.MeshStandardMaterial({ color:0x48cae4, emissive:0x48cae4, emissiveIntensity:0.8 }));
-crystal.position.set(PATH[PATH.length-1][0], 1.4, PATH[PATH.length-1][1]); scene.add(crystal);
+function buildMap(id){
+  if (id === curMapId) return;
+  // 清理旧地图物件
+  if (mapGroup){
+    for (const m of [...mapGroup.children]) mapGroup.remove(m);
+    scene.remove(mapGroup);
+    for (const c of cells){ if (c.ball) removeBall(c.ball); }
+    cells.length = 0;
+  }
+  curMapId = id;
+  const map = MAPS[id];
+  mapGroup = new THREE.Group(); scene.add(mapGroup);
+
+  const mat = new THREE.MeshLambertMaterial({ color:0xb98a5a });
+  for (const path of map.paths){
+    for (let i=0;i<path.length-1;i++){
+      const [x1,z1]=path[i], [x2,z2]=path[i+1];
+      const len = Math.hypot(x2-x1, z2-z1);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, len), mat);
+      seg.position.set((x1+x2)/2, 0.09, (z1+z2)/2);
+      if (Math.abs(x2-x1) > Math.abs(z2-z1)) seg.rotation.y = Math.PI/2;
+      mapGroup.add(seg);
+    }
+  }
+
+  const start = map.paths[0][0], end = map.paths[0][map.paths[0].length-1];
+  const portal = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 12, 30),
+    new THREE.MeshStandardMaterial({ color:0x7b2cbf, emissive:0x7b2cbf, emissiveIntensity:0.9 }));
+  portal.position.set(start[0], 1.3, start[1]); mapGroup.add(portal);
+  window.__portal = portal;
+
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.0),
+    new THREE.MeshStandardMaterial({ color:0x48cae4, emissive:0x48cae4, emissiveIntensity:0.8 }));
+  crystal.position.set(end[0], 1.4, end[1]); mapGroup.add(crystal);
+  window.__crystal = crystal;
+
+  const geo = new THREE.BoxGeometry(1.7, 0.12, 1.7);
+  for (const gx of GRID_X) for (const gz of GRID_Z){
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color:0x79c96b }));
+    m.position.set(gx, 0.1, gz);
+    m.userData.cell = { x:gx, z:gz, ball:null, mesh:m, baseColor:0x79c96b };
+    mapGroup.add(m); cells.push(m.userData.cell);
+  }
+  // 路径长度（取最长一条）
+  let L = 0;
+  for (const path of map.paths){
+    let l = 0;
+    for (let i=0;i<path.length-1;i++){ const [x1,z1]=path[i],[x2,z2]=path[i+1]; l+=Math.hypot(x2-x1,z2-z1); }
+    L = Math.max(L, l);
+  }
+  state.pathLen = L;
+  state.pathCursor = 0;
+}
 
 // 装饰树
 function tree(x,z,s=1){
@@ -105,18 +169,6 @@ function tree(x,z,s=1){
 }
 [[-13,7.5],[7.5,7.8],[12.5,7],[-14,-7.5],[-6.5,7.5],[0.5,7.8]].forEach(p=>tree(p[0],p[1],0.9+Math.random()*0.5));
 
-/* ---- 球位格 ---- */
-const cells = [];
-{
-  const geo = new THREE.BoxGeometry(1.7, 0.12, 1.7);
-  for (const gx of GRID_X) for (const gz of GRID_Z){
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color:0x79c96b }));
-    m.position.set(gx, 0.1, gz);
-    m.userData.cell = { x:gx, z:gz, ball:null, mesh:m, baseColor:0x79c96b };
-    scene.add(m); cells.push(m.userData.cell);
-  }
-}
-
 /* ================= 游戏状态 ================= */
 
 const state = {
@@ -125,6 +177,7 @@ const state = {
   balls:[], enemies:[], projectiles:[], fx:[],
   buildLeft:0, spawnQueue:[], spawnTimer:0,
   speed:1, selected:null, kills:0, goldEarned:0,
+  mapId:'s', pathCursor:0, pathLen:0,
 };
 
 /* ---- 工具 ---- */
@@ -151,11 +204,27 @@ function hpBarSprite(){
   return { bg, fg };
 }
 
+/* ---- 局外存档（星尘/图鉴/养成/皮肤） ---- */
+const META_KEY = 'td4_meta_v1';
+let meta = { dust:0, up:{gold:0,life:0,dmg:0}, seen:{}, skins:{classic:true}, skin:'classic', mapId:'s' };
+try { const raw = localStorage.getItem(META_KEY); if (raw) meta = Object.assign(meta, JSON.parse(raw)); } catch(e){}
+if (MAPS[meta.mapId]) state.mapId = meta.mapId;
+buildMap(state.mapId);
+function saveMeta(){ try{ localStorage.setItem(META_KEY, JSON.stringify(meta)); }catch(e){} }
+function skinColor(hex){
+  const c = new THREE.Color(hex);
+  const shift = SKINS[meta.skin]?.shift || 0;
+  if (shift) c.offsetHSL(shift, 0, 0);
+  return c;
+}
+
 /* ---- 球 ---- */
 function ballDmg(ball){
   const t = BALL_TYPES[ball.type];
   let dmg = t.dmg * Math.pow(2, ball.level-1);
   if (ball.aura) dmg *= (1 + ball.aura);
+  dmg *= (1 + 0.06 * (meta.up.dmg||0));
+  if (ball.isPhantom) dmg *= 0.5;
   return dmg;
 }
 function refreshAuras(){
@@ -176,30 +245,63 @@ function refreshAuras(){
 function updateBallLabel(ball){
   drawLevel(ball.label, ball.level);
   const t = BALL_TYPES[ball.type];
-  ball.label.sprite.position.set(ball.cell.x, 1.55, ball.cell.z);
+  if (ball.cell) ball.label.sprite.position.set(ball.cell.x, 1.55, ball.cell.z);
   ball.mesh.scale.setScalar(0.62 + ball.level*0.09);
+  // 星级外观进化：Lv3 光环、Lv5 双环
+  if (ball.ring1){
+    ball.ring1.visible = ball.level >= 3;
+    ball.ring1.rotation.z = elapsed*1.2;
+    ball.ring2.visible = ball.level >= 5;
+    ball.ring2.rotation.z = -elapsed*1.6;
+  }
+  ball.mesh.material.emissiveIntensity = 0.45 + ball.level*0.07;
   if (state.selected === ball) showBallPanel(ball);
 }
 function placeBall(cell, type, level=1){
   const t = BALL_TYPES[type];
+  const col = skinColor(t.color);
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 16),
-    new THREE.MeshStandardMaterial({ color:t.color, emissive:t.color, emissiveIntensity:0.45, roughness:0.35 }));
+    new THREE.MeshStandardMaterial({ color:col, emissive:col, emissiveIntensity:0.45, roughness:0.35 }));
   mesh.position.set(cell.x, 0.75, cell.z);
   scene.add(mesh);
+  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.05, 8, 26),
+    new THREE.MeshBasicMaterial({ color:0xffd76a, transparent:true, opacity:0.9 }));
+  ring1.rotation.x = -Math.PI/2; ring1.position.set(cell.x, 0.35, cell.z); ring1.visible = false;
+  scene.add(ring1);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.04, 8, 26),
+    new THREE.MeshBasicMaterial({ color:0xfff3bf, transparent:true, opacity:0.8 }));
+  ring2.rotation.x = -Math.PI/2; ring2.position.set(cell.x, 0.55, cell.z); ring2.visible = false;
+  scene.add(ring2);
   const label = levelSprite(); scene.add(label.sprite);
-  const ball = { type, level, cell, mesh, label, cd:0, aura:0 };
+  const ball = { type, level, cell, mesh, label, ring1, ring2, cd:0, aura:0, phantomCd:0, disabledUntil:0 };
   cell.ball = ball; state.balls.push(ball);
   updateBallLabel(ball); refreshAuras();
   return ball;
 }
 function removeBall(ball){
-  scene.remove(ball.mesh); scene.remove(ball.label.sprite);
-  ball.cell.ball = null;
+  scene.remove(ball.mesh); if (ball.label) scene.remove(ball.label.sprite);
+  if (ball.ring1) scene.remove(ball.ring1);
+  if (ball.ring2) scene.remove(ball.ring2);
+  if (ball.cell) ball.cell.ball = null;
   state.balls = state.balls.filter(b=>b!==ball);
   if (state.selected === ball){ state.selected = null; hideBallPanel(); }
   refreshAuras();
 }
+// 影分身：临时球，无格子，跟随本体附近作战
+function spawnPhantom(parent){
+  const t = BALL_TYPES[parent.type];
+  const col = skinColor(t.color).offsetHSL(0,0,0.12);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12),
+    new THREE.MeshStandardMaterial({ color:col, emissive:col, emissiveIntensity:0.7, transparent:true, opacity:0.75 }));
+  mesh.position.copy(parent.mesh.position).add(new THREE.Vector3(0.9, 0, 0.9));
+  scene.add(mesh);
+  const ph = { type:parent.type, level:parent.level, cell:null, mesh, label:null, ring1:null, ring2:null,
+               cd:0, aura:parent.aura, isPhantom:true, expireAt: elapsed + 5, disabledUntil:0 };
+  state.balls.push(ph);
+  return ph;
+}
 function mergeBalls(a, b){
+  if (a.isPhantom || b.isPhantom) return false;
   if (a.type!==b.type || a.level!==b.level || a.level>=MAX_LEVEL) return false;
   removeBall(a);
   b.level++; updateBallLabel(b);
@@ -210,6 +312,7 @@ function mergeBalls(a, b){
 /* ---- 敌人 ---- */
 function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
   const t = ENEMY_TYPES[type];
+  hp *= MAPS[state.mapId].hpMul || 1;
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(t.r, 16, 12), new THREE.MeshLambertMaterial({ color:t.color }));
   // 眼睛
   const eyeG = new THREE.SphereGeometry(t.r*0.16, 8, 8);
@@ -230,8 +333,11 @@ function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
   }
   const bar = hpBarSprite(); scene.add(bar.bg, bar.fg);
   scene.add(mesh);
-  const e = { type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, segD:startProgress?0:0, dist:0, progress:0,
-              mesh, bar, slowUntil:0, slowF:1, dead:false, summonCd:6, enraged:false, baseColor:t.color };
+  const paths = MAPS[state.mapId].paths;
+  const e = { type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, dist:0, progress:0,
+              path: paths[state.pathCursor++ % paths.length],
+              mesh, bar, slowUntil:0, slowF:1, dead:false, summonCd:6, disruptCd:5, enraged:false, baseColor:t.color,
+              poisonUntil:0, poisonDps:0 };
   positionOnPath(e, 0);
   state.enemies.push(e);
   return e;
@@ -239,8 +345,9 @@ function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
 function positionOnPath(e, dist){
   // 沿路径推进，带余量进位
   let d = dist;
-  while (e.seg < PATH.length-1){
-    const [x1,z1]=PATH[e.seg], [x2,z2]=PATH[e.seg+1];
+  const path = e.path;
+  while (e.seg < path.length-1){
+    const [x1,z1]=path[e.seg], [x2,z2]=path[e.seg+1];
     const len = Math.hypot(x2-x1, z2-z1);
     if (d <= len){
       const r = d/len;
@@ -253,8 +360,6 @@ function positionOnPath(e, dist){
   // 走到头 = 漏怪
   leak(e);
 }
-function totalPathLen(){ let L=0; for(let i=0;i<PATH.length-1;i++){ const [x1,z1]=PATH[i],[x2,z2]=PATH[i+1]; L+=Math.hypot(x2-x1,z2-z1);} return L; }
-const PATH_LEN = totalPathLen();
 
 function leak(e){
   if (e.dead) return;
@@ -316,7 +421,7 @@ function fire(ball, target){
   const t = BALL_TYPES[ball.type];
   const p = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8),
     new THREE.MeshBasicMaterial({ color:t.color }));
-  p.position.set(ball.cell.x, 0.9, ball.cell.z);
+  p.position.set(ball.mesh.position.x, 0.9, ball.mesh.position.z);
   scene.add(p);
   state.projectiles.push({ mesh:p, target, dmg:ballDmg(ball), type:ball.type, t, speed:18 });
 }
@@ -343,7 +448,30 @@ function hit(pr){
     damageEnemy(pr.target, pr.dmg);
     if (t.slow){ pr.target.slowUntil = elapsed + t.slowDur; pr.target.slowF = 1 - t.slow; }
   }
+  if (t.poison && !pr.target.dead){
+    pr.target.poisonUntil = elapsed + 3;
+    pr.target.poisonDps = Math.max(pr.target.poisonDps, pr.dmg * 0.45);
+  }
+  if (t.chain && !pr.target.dead){
+    let hits = 0;
+    for (const e of [...state.enemies]){
+      if (hits >= t.chain) break;
+      if (e === pr.target || e.dead) continue;
+      if (e.mesh.position.distanceTo(pr.target.mesh.position) <= 3.5){
+        damageEnemy(e, pr.dmg * 0.6);
+        chainFx(e.mesh.position, t.color);
+        hits++;
+      }
+    }
+  }
   if (t.income){ const g = t.income * 1; state.gold += g; state.goldEarned += g; }
+}
+function chainFx(pos, color){
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4,0.06,8,20),
+    new THREE.MeshBasicMaterial({ color, transparent:true }));
+  ring.rotation.x = -Math.PI/2; ring.position.copy(pos); ring.position.y = 0.4;
+  scene.add(ring);
+  state.fx.push({ mesh:ring, life:0.35, t:0, kind:'ring' });
 }
 
 /* ================= 波次 ================= */
@@ -391,9 +519,11 @@ function tick(){
   if (state.phase==='menu' || state.phase==='over' || state.phase==='win') dt = 0;
   elapsed += dt;
 
-  portal.rotation.z += dt*1.5;
-  crystal.rotation.y += dt*1.2;
-  crystal.position.y = 1.4 + Math.sin(elapsed*2)*0.12;
+  if (window.__portal){
+    window.__portal.rotation.z += dt*1.5;
+    window.__crystal.rotation.y += dt*1.2;
+    window.__crystal.position.y = 1.4 + Math.sin(elapsed*2)*0.12;
+  }
 
   if (state.phase==='build'){
     state.buildLeft -= dt;
@@ -407,6 +537,11 @@ function tick(){
     const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1);
     positionOnPath(e, e.dist + sp*dt);
     if (e.dead) continue;
+    // 毒素结算
+    if (elapsed < e.poisonUntil && e.poisonDps > 0){
+      damageEnemy(e, e.poisonDps*dt);
+      if (e.dead) continue;
+    }
     // 血条
     const ratio = Math.max(e.hp/e.maxHp, 0);
     e.bar.bg.position.copy(e.mesh.position).add(new THREE.Vector3(0, ENEMY_TYPES[e.type].r+0.55, 0));
@@ -414,20 +549,45 @@ function tick(){
     e.bar.fg.scale.x = 1.0*ratio;
     e.bar.fg.position.x -= (1-ratio)*0.5;
     e.bar.fg.material.color.setHSL(0.33*ratio, 0.8, 0.5);
-    // Boss 召唤
+    // Boss：召唤 + 干扰（禁锢/降星/转换）
     if (e.type==='boss'){
       e.summonCd -= dt;
       if (e.summonCd <= 0){
         e.summonCd = 6;
         for (let i=0;i<2;i++) makeEnemy('grunt', 60, 2.0, 5, 0);
       }
+      e.disruptCd -= dt;
+      if (e.disruptCd <= 0){
+        e.disruptCd = 7;
+        bossDisrupt(e);
+      }
     }
   }
 
   // 球攻击
   if (state.phase==='wave'){
-    for (const ball of state.balls){
+    for (const ball of [...state.balls]){
+      // 影分身到期回收
+      if (ball.isPhantom){
+        if (elapsed >= ball.expireAt){
+          scene.remove(ball.mesh);
+          state.balls = state.balls.filter(b=>b!==ball);
+        }
+        continue;
+      }
+      // 禁锢恢复
+      if (ball.disabledUntil && elapsed >= ball.disabledUntil){
+        ball.disabledUntil = 0;
+        ball.mesh.material.opacity = 1;
+        ball.mesh.material.transparent = false;
+      }
       const t = BALL_TYPES[ball.type];
+      if (ball.disabledUntil) continue;
+      // 影分身球：定期召唤分身
+      if (t.phantom){
+        ball.phantomCd -= dt;
+        if (ball.phantomCd <= 0){ ball.phantomCd = t.phantom; spawnPhantom(ball); }
+      }
       if (!t.dmg) continue;
       ball.cd -= dt;
       if (ball.cd > 0) continue;
@@ -448,6 +608,41 @@ function tick(){
 }
 tick();
 
+// Boss 干扰技能：禁锢 / 降星 / 转换
+function bossDisrupt(boss){
+  const real = state.balls.filter(b=>!b.isPhantom);
+  if (!real.length) return;
+  const victim = real[Math.floor(Math.random()*real.length)];
+  const name = BALL_TYPES[victim.type].name;
+  const roll = Math.random();
+  if (roll < 0.34){
+    victim.disabledUntil = elapsed + 4;
+    victim.mesh.material.transparent = true;
+    victim.mesh.material.opacity = 0.3;
+    showHint(`Boss 禁锢了你的${name}！`);
+  } else if (roll < 0.67){
+    if (victim.level > 1){
+      victim.level--;
+      updateBallLabel(victim); refreshAuras();
+      showHint(`Boss 把${name}降到了 Lv.${victim.level}！`);
+    } else {
+      victim.disabledUntil = elapsed + 3;
+      victim.mesh.material.transparent = true;
+      victim.mesh.material.opacity = 0.3;
+      showHint(`Boss 禁锢了你的${name}！`);
+    }
+  } else {
+    const others = BALL_KEYS.filter(k=>k!==victim.type);
+    const nt = others[Math.floor(Math.random()*others.length)];
+    victim.type = nt;
+    const col = skinColor(BALL_TYPES[nt].color);
+    victim.mesh.material.color = col;
+    victim.mesh.material.emissive = col;
+    updateBallLabel(victim); refreshAuras();
+    showHint(`Boss 把${name}变成了${BALL_TYPES[nt].name}！`);
+  }
+}
+
 function nextWaveText(){
   if (state.wave >= WAVES.length) return '';
   const w = WAVES[state.wave];
@@ -457,12 +652,15 @@ function nextWaveText(){
 /* ================= UI ================= */
 
 const $ = id => document.getElementById(id);
+function drawCost(){ return Math.min(DRAW_COST_BASE + 5*Math.floor((state.totalDraws||0)/6), 60); }
 function updateHUD(){
+  const cost = drawCost();
   $('gold').textContent = state.gold;
   $('lives').textContent = state.lives;
+  const dt = $('dustTop'); if (dt) dt.textContent = '✨ ' + meta.dust;
   $('waveLabel').textContent = state.phase==='win'||state.phase==='over' ? `第 ${state.wave} 波` : `第 ${Math.min(state.wave+ (state.phase==='build'?1:0), WAVES.length)} 波`;
-  $('drawBtn').textContent = `抽球 ${DRAW_COST}💰`;
-  $('drawBtn').disabled = state.phase!=='build' && state.phase!=='wave' ? true : (state.gold < DRAW_COST || !cells.some(c=>!c.ball));
+  $('drawBtn').textContent = `抽球 ${cost}💰`;
+  $('drawBtn').disabled = state.phase!=='build' && state.phase!=='wave' ? true : (state.gold < cost || !cells.some(c=>!c.ball));
   const wb = $('waveBtn');
   if (state.phase==='build'){ wb.style.display=''; wb.textContent = `开波 +5💰 (${Math.ceil(Math.max(state.buildLeft,0))}s)`; wb.disabled = false; wb.classList.add('counting'); }
   else { wb.style.display=''; wb.disabled = state.phase!=='build'; if (state.phase!=='build') wb.style.display='none'; }
@@ -524,13 +722,15 @@ addEventListener('pointerdown', ev => {
 
 /* ---- 按钮 ---- */
 function drawBall(cellArg){
+  const cost = drawCost();
   const empty = cells.filter(c=>!c.ball);
-  if (state.gold < DRAW_COST) return null;
+  if (state.gold < cost) return null;
   if (!empty.length) return null;
-  state.gold -= DRAW_COST;
+  state.gold -= cost;
   let type = BALL_KEYS[Math.floor(Math.random()*BALL_KEYS.length)];
   if (!state.totalDraws) type = 'spark';   // 首抽保底输出
   state.totalDraws = (state.totalDraws||0) + 1;
+  if (!meta.seen[type]){ meta.seen[type] = true; saveMeta(); }
   const cell = (cellArg && !cellArg.ball) ? cellArg : empty[Math.floor(Math.random()*empty.length)];
   placeBall(cell, type);
   showHint(`抽到 ${BALL_TYPES[type].name}！`);
@@ -538,7 +738,8 @@ function drawBall(cellArg){
   return type;
 }
 $('drawBtn').addEventListener('click', () => {
-  if (state.gold < DRAW_COST){ showHint('金币不够啦'); return; }
+  const cost = drawCost();
+  if (state.gold < cost){ showHint('金币不够啦'); return; }
   if (!cells.some(c=>!c.ball)){ showHint('格子满了，先合成腾位置'); return; }
   drawBall();
 });
@@ -561,18 +762,25 @@ $('sellBtn').addEventListener('click', () => {
 });
 $('closePanel').addEventListener('click', hideBallPanel);
 
+function awardDust(){
+  const earned = state.wave + (state.phase==='win' ? 15 : 0);
+  meta.dust += earned; saveMeta();
+  return earned;
+}
 function gameOver(){
   state.phase = 'over';
+  const dust = awardDust();
   $('resultTitle').textContent = '基地失守…';
-  $('resultStats').innerHTML = `坚持到了第 ${state.wave} 波　击杀 ${state.kills} 只<br>累计赚了 ${state.goldEarned} 金币`;
+  $('resultStats').innerHTML = `坚持到了第 ${state.wave} 波　击杀 ${state.kills} 只<br>累计赚了 ${state.goldEarned} 金币<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`;
   saveBest(state.wave);
   $('resultOverlay').style.display = 'flex';
   hideBallPanel();
 }
 function victory(){
   state.phase = 'win';
+  const dust = awardDust();
   $('resultTitle').textContent = '🏆 守住了！';
-  $('resultStats').innerHTML = `10 波全部守住！击杀 ${state.kills} 只<br>剩余生命 ${state.lives}　累计赚了 ${state.goldEarned} 金币`;
+  $('resultStats').innerHTML = `10 波全部守住！击杀 ${state.kills} 只<br>剩余生命 ${state.lives}　累计赚了 ${state.goldEarned} 金币<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`;
   saveBest(WAVES.length);
   $('resultOverlay').style.display = 'flex';
   hideBallPanel();
@@ -588,7 +796,10 @@ function resetGame(){
   for (const e of [...state.enemies]){ scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg); }
   state.enemies = []; state.projectiles = [];
   for (const pr of state.projectiles) scene.remove(pr.mesh);
-  state.gold = START_GOLD; state.lives = START_LIVES; state.wave = 0;
+  buildMap(state.mapId);
+  state.gold = START_GOLD + 15*(meta.up.gold||0) + (MAPS[state.mapId].bonus||0);
+  state.lives = START_LIVES + 2*(meta.up.life||0);
+  state.wave = 0;
   state.kills = 0; state.goldEarned = 0; state.speed = 1; state.totalDraws = 0;
   $('speedBtn').textContent = '1x';
   state.phase = 'build'; state.buildLeft = FIRST_BUILD_TIME;
@@ -601,9 +812,90 @@ $('startBtn').addEventListener('click', () => {
 });
 $('retryBtn').addEventListener('click', () => { resetGame(); });
 
+/* ---- 地图选择 ---- */
+function renderMapBtns(){
+  const box = $('mapBtns'); box.innerHTML = '';
+  for (const [id, m] of Object.entries(MAPS)){
+    const b = document.createElement('button');
+    b.className = 'mapBtn' + (state.mapId===id ? ' on' : '');
+    b.textContent = m.name;
+    b.addEventListener('click', () => {
+      state.mapId = id; meta.mapId = id; saveMeta();
+      buildMap(id);
+      renderMapBtns();
+    });
+    box.appendChild(b);
+  }
+}
+renderMapBtns();
+
+/* ---- 图鉴 / 养成 / 皮肤 ---- */
+function openPanel(id){
+  for (const p of ['pediaPanel','growPanel','skinPanel']) $(p).style.display = 'none';
+  $(id).style.display = 'flex';
+}
+function closePanels(){ for (const p of ['pediaPanel','growPanel','skinPanel']) $(p).style.display = 'none'; }
+$('pediaBtn').addEventListener('click', () => { renderPedia(); openPanel('pediaPanel'); });
+$('growBtn').addEventListener('click', () => { renderGrow(); openPanel('growPanel'); });
+$('skinBtn').addEventListener('click', () => { renderSkins(); openPanel('skinPanel'); });
+for (const id of ['pediaClose','growClose','skinClose']) $(id).addEventListener('click', closePanels);
+
+function renderPedia(){
+  const box = $('pediaList'); box.innerHTML = '';
+  for (const [k,t] of Object.entries(BALL_TYPES)){
+    const d = document.createElement('div');
+    d.className = 'pediaItem' + (meta.seen[k] ? '' : ' locked');
+    d.innerHTML = `<b style="color:#${t.color.toString(16).padStart(6,'0')}">${meta.seen[k] ? t.name : '？？？'}</b><span>${meta.seen[k] ? t.desc : '抽到后解锁图鉴'}</span>`;
+    box.appendChild(d);
+  }
+}
+function renderGrow(){
+  $('dustLabel').textContent = `✨ 星尘：${meta.dust}`;
+  const box = $('growList'); box.innerHTML = '';
+  for (const [k,u] of Object.entries(UPGRADES)){
+    const lv = meta.up[k]||0, maxed = lv >= u.max, cost = u.cost(lv);
+    const d = document.createElement('div');
+    d.className = 'growItem';
+    d.innerHTML = `<div><b>${u.name} Lv.${lv}</b><br><span>${u.desc}</span></div>`;
+    const btn = document.createElement('button');
+    btn.textContent = maxed ? '已满级' : `升级 ${cost}✨`;
+    btn.disabled = maxed || meta.dust < cost;
+    btn.addEventListener('click', () => {
+      if (meta.dust < cost || maxed) return;
+      meta.dust -= cost; meta.up[k] = lv+1; saveMeta();
+      renderGrow();
+    });
+    d.appendChild(btn);
+    box.appendChild(d);
+  }
+}
+function renderSkins(){
+  const box = $('skinList'); box.innerHTML = '';
+  for (const [k,s] of Object.entries(SKINS)){
+    const owned = !!meta.skins[k], using = meta.skin === k;
+    const d = document.createElement('div');
+    d.className = 'growItem';
+    d.innerHTML = `<div><b>${s.name}</b></div>`;
+    const btn = document.createElement('button');
+    btn.textContent = using ? '使用中' : owned ? '使用' : `购买 ${s.cost}✨`;
+    btn.disabled = using || (!owned && meta.dust < s.cost);
+    btn.addEventListener('click', () => {
+      if (using) return;
+      if (!owned){
+        if (meta.dust < s.cost) return;
+        meta.dust -= s.cost; meta.skins[k] = true;
+      }
+      meta.skin = k; saveMeta();
+      renderSkins();
+    });
+    d.appendChild(btn);
+    box.appendChild(d);
+  }
+}
+
 saveBest(0);
 updateHUD();
 updateWaveInfo('');
 
 /* 调试出口（自动化测试用） */
-window.__td4 = { state, startWave, placeBall, removeBall, drawBall, cells, makeEnemy, damageEnemy, mergeBalls, WAVES, BALL_TYPES, PATH_LEN };
+window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, pathLen:()=>state.pathLen, resetGame, updateHUD };
