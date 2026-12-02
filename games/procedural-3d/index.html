@@ -634,7 +634,7 @@ const cds=[0,0,0,0,0,0];
 let buffT=0, act=null, shakeT=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease=t=>t*t*(3-2*t);
-function setAct(n,d){ act={name:n,t:0,dur:d,f1:false,f2:0}; }
+function setAct(n,d){ act={name:n,t:0,dur:d,f1:false,f2:0,a0:armR?armR.rotation.x:0}; }
 function playSkill(i){
   if(cds[i]>0) return;
   const cm=buffT>0? .55:1;
@@ -813,7 +813,11 @@ function animate(){
   if(act){
     act.t+=dt; const p=Math.min(act.t/act.dur,1);
     if(act.name==='attack'){
-      armR.rotation.x=-2.4+3*ease(p); armR.rotation.z=-.2;
+      const a0=act.a0||0;
+      if(p<.3){const q=ease(p/.3); armR.rotation.x=a0+(-.7-a0)*q;}
+      else if(p<.52){const q=(p-.3)/.22; armR.rotation.x=-.7-1.9*q*q;}
+      else{const q=ease((p-.52)/.48); armR.rotation.x=-2.6+2.6*q;}
+      armR.rotation.z=-.2;
       torso.rotation.y=-.25*Math.sin(p*Math.PI);
     }else if(act.name==='storm'){
       playerVisual.rotation.y+=dt*9;
@@ -838,9 +842,21 @@ function animate(){
       }
     }else if(act.name==='buff'){
       armL.rotation.z=1*ease(p); armR.rotation.z=-1*ease(p);
+    }else if(act.name==='recover'){
+      const q=ease(p), f=act.from;
+      armL.rotation.x=f[0]*(1-q); armL.rotation.z=f[1]+(.08-f[1])*q;
+      armR.rotation.x=f[2]*(1-q); armR.rotation.z=f[3]+(-.08-f[3])*q;
+      torso.rotation.y=f[4]*(1-q);
     }
-    if(p>=1){ act=null; armL.rotation.set(0,0,.08); armR.rotation.set(0,0,-.08); torso.rotation.y=0; }
+    if(p>=1){
+      if(act.name!=='recover'){
+        act={name:'recover',t:0,dur:.16,from:[armL.rotation.x,armL.rotation.z,armR.rotation.x,armR.rotation.z,torso.rotation.y]};
+      }else{
+        act=null; armL.rotation.set(0,0,.08); armR.rotation.set(0,0,-.08); torso.rotation.y=0;
+      }
+    }
   }
+  updateRemoteActs(dt);
   player.position.set(playerX,groundY(playerX,playerZ),playerZ);
   target.lerp(new THREE.Vector3(playerX,groundY(playerX,playerZ)+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
   if(shakeT>0){
@@ -1005,18 +1021,24 @@ setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
-setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25;
+setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
+// 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
+function updateRemoteActs(dt){
+  remotes.forEach(g=>{
     const a=g.userData.act;
-    if(a){ a.t+=.05; const p=Math.min(a.t/a.dur,1);
+    if(a){ a.t+=dt; const p=Math.min(a.t/a.dur,1);
       if(a.name==='attack') g.rotation.x=-.7*Math.sin(p*Math.PI);
-      else if(a.name==='storm') g.rotation.y+=.45;
+      else if(a.name==='storm') g.rotation.y+=dt*9;
       else if(a.name==='dash') g.rotation.x=-.35*(1-p);
       else if(a.name==='slam') g.scale.y=1-.35*Math.sin(p*Math.PI);
       else if(a.name==='ult') g.scale.setScalar(1+.12*Math.sin(p*Math.PI));
       else if(a.name==='buff') g.scale.setScalar(1+.1*Math.sin(p*Math.PI));
       if(p>=1){ g.userData.act=null; g.rotation.x=0; g.scale.set(1,1,1); }
     }
-    else if(g.userData.bump>0){ g.userData.bump=Math.max(0,g.userData.bump-.08); g.scale.setScalar(1+.25*Math.sin(g.userData.bump*Math.PI)); } else g.scale.setScalar(1); }); },50);
+    else if(g.userData.bump>0){ g.userData.bump=Math.max(0,g.userData.bump-dt*1.6); g.scale.setScalar(1+.25*Math.sin(g.userData.bump*Math.PI)); }
+    else g.scale.setScalar(1);
+  });
+}
 animate();
 </script>
 </body>
