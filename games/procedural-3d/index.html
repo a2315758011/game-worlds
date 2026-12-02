@@ -71,7 +71,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #flash{position:fixed;inset:0;background:#fff8d8;opacity:0;pointer-events:none;z-index:1}
 </style>
 <script type="importmap">
-{"imports":{"three":"./three.module.js"}}
+{"imports":{"three":"./three.module.min.js"}}
 </script>
 </head>
 <body>
@@ -116,7 +116,12 @@ setTimeout(function(){
 },9000);
 </script>
 <script type="module">
-import * as THREE from 'three';
+let THREE;
+try{
+  THREE = await import('./three.module.min.js');
+}catch(e){
+  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js');
+}
 window.__gw3d_ok = true;
 
 const scene = new THREE.Scene();
