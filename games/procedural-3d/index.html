@@ -84,6 +84,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
     <button data-tab="bag" class="on">背包</button>
     <button data-tab="shop">商店</button>
     <button data-tab="skin">皮肤</button>
+    <button data-tab="char">衣橱</button>
   </div>
   <div id="panelBody"></div>
 </div>
@@ -429,6 +430,9 @@ function renderPanel(){
       const id=el.dataset.skin,sk=SKINS.find(s=>s.id===id);
       curSkin=id;applySkin(id);renderPanel();toast('已换上'+sk.name);
     });
+  }else if(tab==='char'){
+    if(!charManifest){ panelBody.innerHTML='<div class="panelTip">衣橱清单加载中…</div>'; loadCharManifest().then(()=>{if(tab==='char')renderPanel();}); }
+    else renderCharTab();
   }
 }
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
@@ -964,9 +968,11 @@ function makeAvatar(p){
   cx.strokeText(nm,128,42);cx.fillText(nm,128,42);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
   tag.scale.set(2.2,.55,1);tag.position.y=2.35;g.add(tag);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0;
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null;
   g.position.set(p.x,groundY(p.x,p.z),p.z);
-  scene.add(g); remotes.set(p.id,g); return g;
+  scene.add(g); remotes.set(p.id,g);
+  if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
+  return g;
 }
 function netPlace(kind,x,z){
   const key=keyOf(kind,x,z);
@@ -1043,13 +1049,114 @@ document.getElementById('setAdmBtn').addEventListener('click',()=>{
   else if(c)toast('需6位数字');
 });
 updatePermUI();
+
+// ---------- 角色衣橱：按需下载的角色资源包 ----------
+const CHARS_URL='./characters/manifest.json';
+let charManifest=null;
+const charMem={};
+const charOwned=lsGet('gw3d_chars',{});
+let selChar=lsGet('gw3d_char',null);
+function posMsg(){return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined};}
+function charState(id,v){
+  if(selChar===id)return '使用中';
+  const o=charOwned[id];
+  if(o==null)return '未下载';
+  if(v&&o<v)return '有新版';
+  return '已下载';
+}
+async function loadCharManifest(){
+  if(charManifest)return charManifest;
+  try{ const r=await fetch(CHARS_URL); charManifest=await r.json(); }
+  catch(e){ toast('衣橱清单加载失败'); }
+  return charManifest;
+}
+async function importChar(id){
+  if(charMem[id])return charMem[id];
+  const c=((charManifest&&charManifest.chars)||[]).find(x=>x.id===id);
+  if(!c)throw new Error('no char');
+  const m=await import('./'+c.file.replace(/^\.\//,''));
+  charMem[id]=m.default||m;
+  return charMem[id];
+}
+function stripCharAdded(pv){
+  (pv.userData.charAdded||[]).forEach(m=>{pv.remove(m);m.traverse&&m.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material&&n.material.dispose)n.material.dispose();});});
+  pv.userData.charAdded=[];
+}
+function applyCharTo(pv,mod){
+  stripCharAdded(pv);
+  if(mod.colors){
+    if(pv===playerVisual){ armor.color.setHex(mod.colors.a); armorD.color.setHex(mod.colors.d); torsoM.color.setHex(mod.colors.t); scarfM.color.setHex(mod.colors.s); }
+    else{ const b=pv.children[0]; if(b&&b.material)b.material.color.setHex(mod.colors.a); }
+  }
+  if(mod.apply)pv.userData.charAdded=mod.apply(pv)||[];
+}
+function restoreBaseLook(pv){
+  stripCharAdded(pv);
+  if(pv===playerVisual)applySkin(curSkin);
+  else{ const sk=SKINS.find(s=>s.id===pv.userData.skin)||SKINS[0]; const b=pv.children[0]; if(b&&b.material)b.material.color.setHex(sk.c.a); }
+}
+function useChar(id){
+  if(!id){ if(selChar&&charMem[selChar])restoreBaseLook(playerVisual); selChar=null;lsSet('gw3d_char',null);renderPanel();if(netUp)pub(posMsg());toast('已换回默认剑客');return; }
+  const mod=charMem[id]; if(!mod)return;
+  if(selChar&&charMem[selChar])restoreBaseLook(playerVisual);
+  applyCharTo(playerVisual,mod);
+  selChar=id;charOwned[id]=mod.ver||1;lsSet('gw3d_chars',charOwned);lsSet('gw3d_char',id);
+  renderPanel();if(netUp)pub(posMsg());toast('已换上「'+mod.name+'」');
+}
+function renderCharTab(){
+  let h='<div class="panelTip">角色资源包按需下载，不占游戏首次加载；缓存在本机，可随时删除。</div>';
+  h+=`<div class="skinrow ${!selChar?'on':''}" data-char="">
+      <div class="sw" style="background:#2b4c8c"></div>
+      <div class="info"><b>默认剑客</b><div>${!selChar?'使用中':'点击穿上'}</div></div></div>`;
+  ((charManifest&&charManifest.chars)||[]).forEach(c=>{
+    const st=charState(c.id,c.v);
+    let btn='';
+    if(st==='未下载')btn=`<button data-dl="${c.id}">下载${c.size?' '+c.size:''}</button>`;
+    else if(st==='下载中')btn='<button disabled>下载中…</button>';
+    else if(st==='有新版')btn=`<button data-dl="${c.id}">更新</button><button data-del="${c.id}">删除</button>`;
+    else btn=`<button data-use="${c.id}">使用</button><button data-del="${c.id}">删除</button>`;
+    h+=`<div class="skinrow ${selChar===c.id?'on':''}" data-char="${c.id}">
+        <div class="sw" style="background:#${c.color||'ff8fb5'}"></div>
+        <div class="info"><b>${c.name}</b><div>${c.style||''} · ${st}</div></div>${btn}</div>`;
+  });
+  panelBody.innerHTML=h;
+  panelBody.querySelectorAll('[data-char]').forEach(el=>el.onclick=e=>{
+    if(e.target.tagName==='BUTTON')return;
+    const id=el.dataset.char;
+    if(!id){useChar(null);return;}
+    if(charOwned[id]==null)return;
+    (async()=>{ try{ await importChar(id); useChar(id); }catch(err){ toast('资源包加载失败'); } })();
+  });
+  panelBody.querySelectorAll('[data-use]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.use;
+    (async()=>{ try{ await importChar(id); useChar(id); }catch(err){ toast('资源包加载失败'); } })();
+  });
+  panelBody.querySelectorAll('[data-dl]').forEach(el=>el.onclick=async()=>{
+    const id=el.dataset.dl; el.disabled=true; el.textContent='下载中…';
+    try{
+      await importChar(id);
+      const c=charManifest.chars.find(x=>x.id===id);
+      charOwned[id]=(c&&c.v)||1; lsSet('gw3d_chars',charOwned);
+      toast('下载完成'); renderPanel();
+    }catch(e){ toast('下载失败，稍后再试'); renderPanel(); }
+  });
+  panelBody.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.del; delete charOwned[id]; lsSet('gw3d_chars',charOwned);
+    if(selChar===id){ restoreBaseLook(playerVisual); selChar=null; lsSet('gw3d_char',null); if(netUp)pub(posMsg()); }
+    renderPanel(); toast('已删除资源包');
+  });
+}
+// 开机恢复已选角色（不阻塞基础加载）
+if(selChar&&charOwned[selChar]!=null){
+  loadCharManifest().then(()=>importChar(selChar)).then(m=>applyCharTo(playerVisual,m)).catch(()=>{});
+}
 let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt';
 function clearRemotes(){ remotes.forEach(g=>scene.remove(g)); remotes.clear(); lastSeen.clear(); }
 function handleNetMessage(d,fromPid){
   if(!d||typeof d!=='object'||d.id===myId)return;
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
-    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0});
+    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch});
   }
   else if(d.t==='pos'){
     lastSeen.set(d.id,Date.now());
@@ -1060,6 +1167,10 @@ function handleNetMessage(d,fromPid){
       if(dt>0.02&&dt<2){ g.userData.vx=(d.x-g.userData.tx)/dt; g.userData.vz=(d.z-g.userData.tz)/dt; }
       g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry;
       if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
+      if(d.ch!==undefined&&g.userData.ch!==(d.ch||null)){
+        g.userData.ch=d.ch||null; restoreBaseLook(g);
+        if(d.ch&&charOwned[d.ch]!=null){ (async()=>{ try{ const m=await importChar(d.ch); if(remotes.get(d.id)===g)applyCharTo(g,m); }catch(e){} })(); }
+      }
     }
   }
   else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z); }
@@ -1089,7 +1200,7 @@ function netConnect(){
     netUp=true;
     updateNetBtn();
     client.subscribe(TOPIC,()=>{});
-    pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0});
+    pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
     pub({t:'sync',id:myId});
     pubCfg();
     toast('中转线路已连接，朋友打开同一地址就能一起玩');
@@ -1112,7 +1223,7 @@ async function startP2P(){
       p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
     }
     p2pRoom.onPeerJoin(()=>{
-      pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0});
+      pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
       pub({t:'sync',id:myId});
       toast('P2P 直连已接通，延迟更低');
     });
@@ -1145,7 +1256,7 @@ updateNetBtn();
 if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
-setInterval(()=>{ if(netUp) pub({t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin}); },100);
+setInterval(()=>{ if(netUp) pub(posMsg()); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
 setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=groundY(g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 // 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
