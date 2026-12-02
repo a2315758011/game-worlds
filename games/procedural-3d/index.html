@@ -1354,6 +1354,7 @@ document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(b=>b.oncli
 });
 document.getElementById('chatSend').addEventListener('click',sendChat);
 chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.stopPropagation(); sendChat(); } });
+window.__gw3d_chat={ receive:chatReceive, get log(){return chatLog;} };
 // ---------- 聊天系统结束 ----------
 // 网格建造开关（默认开，记住选择）
 const gridBtn=document.getElementById('gridToggle');
