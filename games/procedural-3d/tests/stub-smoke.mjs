@@ -985,13 +985,13 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes('id="profSexM"')&&html.includes('id="profSexF"')&&html.includes('id="profBY"')&&html.includes('id="profBM"')&&html.includes('id="profSave"'),'账号面板有性别与出生年月设置');
   ok(html.includes('function calcAge(b)')&&html.includes('myAge=calcAge(myBirth);'),'出生年月自动计算年龄');
   ok(html.includes("lsSet('gw3d_sex',mySex); lsSet('gw3d_birth',myBirth); lsSet('gw3d_age',myAge);"),'角色信息保存到本机');
-  ok(html.includes('birth:myBirth||undefined'),'账号存档携带出生年月');
+  ok(!html.includes('birth:myBirth'),'账号存档不携带生日（隐私：生日只存本机）');
   ok(html.includes('出生年月</span><b>${myBirth?'),'我的角色面板展示出生年月');
   ok(html.includes("toast('角色信息已保存，联机玩家在详情里能看到你的性别和年龄')"),'保存后即时广播给房间');
-  ok(html.includes('sex:mySex||undefined,age:myAge||undefined,birth:myBirth||undefined,savedAt:Date.now()'),'账号存档携带性别年龄');
+  ok(html.includes('sex:mySex||undefined,age:myAge||undefined,savedAt:Date.now()'),'账号存档携带性别年龄（不含生日）');
   ok(html.includes("if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }"),'登录恢复性别档案');
   ok(html.includes("if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }"),'登录恢复年龄档案');
-  ok(html.includes("if(typeof p.birth==='string'&&/^(\\d{4})-(\\d{2})$/.test(p.birth))"),'登录恢复出生年月档案');
+  ok(html.includes("if(ca&&!myBirth){ myAge=ca; }")&&!html.includes("myBirth=p.birth"),'旧档年龄兜底且不回写生日');
   // 管理员传送：逻辑抽成 tpToPeer 共用函数，条目小图标与面板共用
   ok(html.includes('function tpToPeer(id){'),'传送逻辑抽成 tpToPeer 共用函数');
   ok(html.includes('playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;'),'传送到目标旁1.5米不重叠');
@@ -1323,6 +1323,35 @@ console.log('套件35：飞行审计修复');
     ok(r.flyMode===false,'两次点击后飞行回到关闭态');
     ok(calls.length===1&&calls[0].t==='pos'&&calls[0].fy==='SENTINEL','关闭飞行时广播一次落地位置');
   }
+}
+
+// ---------- 套件36：隐私与体检报告审计（生日不上账号通道+出生年月回显+autoFix标签） ----------
+console.log('套件36：隐私与体检报告审计');
+{
+  // P1：生日不得进入任何对外发布消息——账号记录全网可订阅（ACCT_BASE#' retained）
+  ok(!html.includes('birth:myBirth'),'账号发布记录不再携带生日字段');
+  ok(html.includes("acctPublish(name,{v:1,name,salt,hash,profile:{skin:curSkin,ch:selChar||undefined,sex:mySex||undefined,age:myAge||undefined},ts:Date.now()})"),'注册发布记录仅含性别年龄');
+  const pm=html.match(/function posMsg\(\)\{[^\n]*\}/);
+  ok(!!pm&&!pm[0].includes('birth'),'位置广播不含生日');
+  ok(html.includes("lsSet('gw3d_birth'")&&html.includes('function calcAge(b)'),'生日仍只存本机且年龄照常计算');
+  // P2：出生年月下拉框启动时回显已保存值（旧守卫导致永不回显）
+  ok(html.includes('profBY.value=bm[0]||\'\'; profBM.value=bm[1]||\'\';'),'下拉框启动/保存后同步已保存出生年月');
+  ok(!html.includes("if(profBY.value)profBY.value=bm[0]||''"),'旧的永不回显守卫已移除');
+  // 行为测试：calcAge 用注入的假 Date 验证年龄边界
+  const cm=html.match(/function calcAge\(b\)\{.*/); // 单行函数，取整行避免正则量词截断
+  ok(!!cm,'能提取calcAge源码');
+  if(cm){
+    class FakeDate{constructor(){} getFullYear(){return 2026;} getMonth(){return 11;}} // 固定为 2026 年 12 月
+    const calcAge=new Function('Date','return ('+cm[0]+')')(FakeDate);
+    ok(calcAge('2020-06')===6,'2020年6月生，2026年12月为6岁');
+    ok(calcAge('2020-12')===6,'2020年12月生，当月按已满岁计');
+    ok(calcAge('2021-01')===5,'2021年1月生，生日月未到减一岁');
+    ok(calcAge('1899-05')===null&&calcAge(null)===null&&calcAge('bad')===null,'非法与缺失出生年月返回空');
+  }
+  // 体检报告：autoFix 是计划不是已执行，标签不得声称"已自动修复"
+  const inspSrc=readFileSync(join(root,'ugc/ugc-inspect.js'),'utf-8');
+  ok(inspSrc.includes('可自动修复（待执行，尚未改动包）'),'autoFix 区块标签如实标注待执行');
+  ok(!inspSrc.includes('已自动修复'),'不再声称已自动修复');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

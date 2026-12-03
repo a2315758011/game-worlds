@@ -114,7 +114,7 @@ export function reportHtml(inspection, esc) {
     ${sec('不兼容（禁止发布）', inspection.plan.incompatible, lv.error)}
     ${sec('需要你配置', inspection.plan.needConfig, lv.warn)}
     ${sec('可自动生成', inspection.plan.autoGen, '#2b7cb9')}
-    ${sec('已自动修复', inspection.plan.autoFix, '#2b7cb9')}
+    ${sec('可自动修复（待执行，尚未改动包）', inspection.plan.autoFix, '#2b7cb9')}
     ${sec('发现的问题', inspection.issues, lv.warn)}
   </div>`;
 }
