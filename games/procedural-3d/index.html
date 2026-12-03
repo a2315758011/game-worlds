@@ -368,7 +368,8 @@ function makeSandboxGround(){
   g.rotation.x=-Math.PI/2; g.receiveShadow=true; baseWorld.add(g); groundMeshes.push(g);
   const skirt=new THREE.Mesh(new THREE.BoxGeometry(S,2,S),mats.side);
   skirt.position.y=-1.01; baseWorld.add(skirt);
-  const grid=new THREE.GridHelper(S,Math.max(2,Math.round(S/CELL)),0x5f8a52,0x6f9a60);
+  // 格线画在格子边界（奇数坐标）：方块中心吸附偶数=格子中心，方块填满格子而不是骑在格线上
+  const grid=new THREE.GridHelper(S-CELL,Math.max(2,Math.round((S-CELL)/CELL)),0x5f8a52,0x6f9a60);
   grid.position.y=0.02; grid.material.transparent=true; grid.material.opacity=.35; baseWorld.add(grid);
   scene.fog=new THREE.Fog(0x9bc9d1,60,S*1.2+60);
   const ext=S/2+12;
