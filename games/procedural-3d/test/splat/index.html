@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>高斯泼溅渲染测试</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#111;}
+  #hud{position:fixed;top:8px;left:8px;color:#fff;font:12px/1.5 monospace;background:rgba(0,0,0,.5);padding:6px 10px;border-radius:6px;z-index:10;white-space:pre;}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "@sparkjsdev/spark": "https://cdn.jsdelivr.net/npm/@sparkjsdev/spark/dist/spark.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">加载中…</div>
+<script type="module">
+import * as THREE from 'three';
+import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const hud = document.getElementById('hud');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x202530);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.01, 1000);
+camera.position.set(0, 0.4, 2.2);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+scene.add(new SparkRenderer({ renderer }));
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.2;
+
+const splat = new SplatMesh({ url: './hornedlizard.spz' });
+splat.quaternion.set(1, 0, 0, 0); // SPZ 是 Y-up 翻转修正
+scene.add(splat);
+
+let frames = 0, last = performance.now(), fps = 0, ready = false;
+splat.initialized.then(() => {
+  ready = true;
+  const n = splat.splatCount || splat.geometry?.attributes?.splatCenter?.count || '?';
+  hud.textContent = `加载完成 splat数=${n}`;
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+  frames++;
+  const now = performance.now();
+  if (now - last >= 1000) {
+    fps = Math.round(frames * 1000 / (now - last));
+    frames = 0; last = now;
+    hud.textContent = (ready ? hud.textContent.split('\n')[0] : '加载中…') + `\nFPS=${fps}`;
+  }
+});
+</script>
+</body>
+</html>
