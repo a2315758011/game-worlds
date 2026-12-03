@@ -74,7 +74,13 @@ async function loadModel(item){
 }
 function applySize(root,size){
   if(!size)return;
-  root.scale.set(size.bw*size.s*size.mx,size.bh*size.s*size.my,size.bd*size.s*size.mz);
+  // 自动归一化：先量模型原始尺寸，再缩放到目标大小（基础×整体×轴倍率，单位米）。
+  // 不同来源的 GLB 原始尺度相差几百倍，直接当缩放系数用会巨大或巨小。
+  root.scale.set(1,1,1);
+  root.updateMatrixWorld(true);
+  const raw=new THREE.Box3().setFromObject(root);
+  const rw=Math.max(1e-6,raw.max.x-raw.min.x), rh=Math.max(1e-6,raw.max.y-raw.min.y), rd=Math.max(1e-6,raw.max.z-raw.min.z);
+  root.scale.set(size.bw*size.s*size.mx/rw, size.bh*size.s*size.my/rh, size.bd*size.s*size.mz/rd);
   root.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(root);
   root.position.y-=box.min.y;
@@ -105,10 +111,10 @@ function dmgText(x,z,text,color){
 // 内置默认怪物：没发布过配置也能直接刷（模型来自塔防资源库，全部 CC0）。
 // 管理后台发布过的配置始终优先；w 为出现权重，越小越稀有。
 const DEFAULT_MONSTERS=[
-  {id:'d-slime', name:'史莱姆', cur:'slime',          attrs:{hp:60, atk:8,  spd:1.2}, size:{bw:1,bh:1.6,bd:1,s:.9, mx:1,my:1,mz:1}, anim:{map:{}}, w:4},
-  {id:'d-rat',   name:'巨鼠',   cur:'giant-rat',      attrs:{hp:90, atk:12, spd:2.0}, size:{bw:1,bh:1.6,bd:1,s:1.0,mx:1,my:1,mz:1}, anim:{map:{}}, w:3},
-  {id:'d-forest',name:'森林怪', cur:'forest-monster', attrs:{hp:160,atk:18, spd:1.4}, size:{bw:1,bh:1.6,bd:1,s:1.5,mx:1,my:1,mz:1}, anim:{map:{}}, w:2},
-  {id:'d-wolf',  name:'狼人',   cur:'werewolf',       attrs:{hp:240,atk:26, spd:1.8}, size:{bw:1,bh:1.6,bd:1,s:1.2,mx:1,my:1,mz:1}, anim:{map:{}}, w:1},
+  {id:'d-slime', name:'史莱姆', cur:'slime',          attrs:{hp:60, atk:8,  spd:1.2}, size:{bw:1.1,bh:1.2,bd:1.15,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:4},
+  {id:'d-rat',   name:'巨鼠',   cur:'giant-rat',      attrs:{hp:90, atk:12, spd:2.0}, size:{bw:0.9,bh:1.0,bd:1.5,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:3},
+  {id:'d-forest',name:'森林怪', cur:'forest-monster', attrs:{hp:160,atk:18, spd:1.4}, size:{bw:1.0,bh:1.8,bd:0.8,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:2},
+  {id:'d-wolf',  name:'狼人',   cur:'werewolf',       attrs:{hp:240,atk:26, spd:1.8}, size:{bw:1.3,bh:2.0,bd:0.7,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:1},
 ];
 function allMonsters(){
   return (published&&published.monsters&&published.monsters.length)?published.monsters:DEFAULT_MONSTERS;

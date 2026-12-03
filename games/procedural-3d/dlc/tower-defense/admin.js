@@ -257,7 +257,12 @@ function spawnMonster(mon,item,spot){
   }).catch(()=>ctx.toast('模型加载失败'));
 }
 function applySize(root,size){
-  root.scale.set(size.bw*size.s*size.mx,size.bh*size.s*size.my,size.bd*size.s*size.mz);
+  // 自动归一化：先量模型原始尺寸，再缩放到目标大小（与 combat.js 同一套逻辑）
+  root.scale.set(1,1,1);
+  root.updateMatrixWorld(true);
+  const raw=new THREE.Box3().setFromObject(root);
+  const rw=Math.max(1e-6,raw.max.x-raw.min.x), rh=Math.max(1e-6,raw.max.y-raw.min.y), rd=Math.max(1e-6,raw.max.z-raw.min.z);
+  root.scale.set(size.bw*size.s*size.mx/rw, size.bh*size.s*size.my/rh, size.bd*size.s*size.mz/rd);
   // 地面锚点：按包围盒贴地，防穿地/悬空
   root.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(root);
@@ -482,7 +487,7 @@ function renderSize(el){
   const z=mon.size,c=mon.col;
   const fin=(b,s,m)=>+(b*s*m).toFixed(2);
   const inp=(k,label,val,st)=>`<label style="font-size:12px;flex:1;min-width:88px">${label}<input type="number" step="0.01" data-${st}="${k}" value="${val}" style="width:100%;padding:3px 5px"></label>`;
-  let s=`<div class="panelTip"><b>${esc(mon.name)}</b> 体型与碰撞（最终尺寸 = 基础 × 整体 × 轴倍率）</div>`;
+  let s=`<div class="panelTip"><b>${esc(mon.name)}</b> 体型与碰撞（最终尺寸 = 基础 × 整体 × 轴倍率，单位米；模型原始大小会自动归一化，填多少米就是多少米）</div>`;
   s+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'+SIZE_PRESETS.map(p=>`<button data-preset="${p[1]}">${p[0]}</button>`).join('')+'</div>';
   s+='<div style="font-size:12px;margin:4px 0"><b>基础尺寸（米）</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">';
   s+=inp('bw','宽',z.bw,'z')+inp('bh','高',z.bh,'z')+inp('bd','深',z.bd,'z')+'</div>';
