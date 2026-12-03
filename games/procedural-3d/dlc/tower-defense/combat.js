@@ -64,7 +64,7 @@ export function combatScan(objs,owner){
 }
 
 // ---------- 模型加载（与资源库同一份缓存） ----------
-async function loadModel(item){
+export async function loadModel(item){
   const url='./'+String(item.file||'').replace(/^\.\//,'');
   let buf=null;
   try{ const c=await caches.open(CACHE_NAME); const r=await c.match(url); if(r)buf=await r.arrayBuffer(); }catch(e){}
@@ -72,7 +72,7 @@ async function loadModel(item){
   const gltf=await new GLTFLoader().parseAsync(buf,'');
   return gltf;
 }
-function applySize(root,size){
+export function applySize(root,size){
   if(!size)return;
   // 自动归一化：先量模型原始尺寸，再缩放到目标大小（基础×整体×轴倍率，单位米）。
   // 不同来源的 GLB 原始尺度相差几百倍，直接当缩放系数用会巨大或巨小。
@@ -85,7 +85,7 @@ function applySize(root,size){
   const box=new THREE.Box3().setFromObject(root);
   root.position.y-=box.min.y;
 }
-function makeBar(maxhp){
+export function makeBar(maxhp){
   const cv=document.createElement('canvas'); cv.width=128; cv.height=16;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));
   sp.scale.set(1.3,.16,1);
@@ -163,7 +163,7 @@ function spawnFromBlock(b,forceMon){
 }
 
 // ---------- 玩家受伤 ----------
-function damagePlayer(dmg,fromName){
+export function damagePlayer(dmg,fromName){
   if(playerHp<=0)return;
   playerHp=Math.max(0,playerHp-dmg); playerHurtT=0;
   if(C.flash){ C.flash.style.background='#e04b3c'; C.flash.style.opacity=.35;
@@ -176,7 +176,12 @@ function damagePlayer(dmg,fromName){
 }
 
 // ---------- 技能伤害（玩家放技能时调用） ----------
-const SKILL_DMG=[{d:30,r:2.6,f:1.2},{d:18,r:3.4,f:0},{d:25,r:2.4,f:1.0},{d:45,r:3.8,f:.8},{d:60,r:4.4,f:1.5},{d:0,r:0,f:0}];
+export const SKILL_DMG=[{d:30,r:2.6,f:1.2},{d:18,r:3.4,f:0},{d:25,r:2.4,f:1.0},{d:45,r:3.8,f:.8},{d:60,r:4.4,f:1.5},{d:0,r:0,f:0}];
+// 技能伤害参数（供王者峡谷等模块复用同一套数值）
+export function skillDmgInfo(i,buffed){
+  const s=SKILL_DMG[i]; if(!s||!s.d)return null;
+  return {dmg:Math.round(s.d*(buffed?1.5:1)), r:s.r};
+}
 // 目标锁定：优先锁技能触及范围内最近的怪物（自家+远程镜像都算）；没有目标就打角色正前方
 function findTarget(px,pz,reach){
   let best=null,bd=reach*reach;

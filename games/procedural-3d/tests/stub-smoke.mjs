@@ -707,5 +707,81 @@ console.log('套件22：画笔坐标对齐修复');
   ok(idxSrc.includes('cellKey(x*CELL,z*CELL)'),'isCellUsed接线按世界坐标查物件');
 }
 
+// ---------- 套件23：王者峡谷（MOBA 区域：兵线/防御塔/基地/技能接入） ----------
+console.log('套件23：王者峡谷');
+{
+  const moba=await import(new URL('../dlc/moba.js',import.meta.url));
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(typeof moba.initMoba==='function'&&typeof moba.toggle==='function'&&typeof moba.tick==='function'&&typeof moba.onSkill==='function','moba.js 暴露 init/toggle/tick/onSkill 入口');
+
+  // 兵线几何：三路、蓝基地西南、红基地东北、中路过原点
+  const lanes=moba.laneWaypoints(20);
+  ok(lanes.mid.length===3&&lanes.top.length===3&&lanes.bot.length===3,'三条兵线航点齐全');
+  ok(lanes.mid[0].x<0&&lanes.mid[0].z>0&&lanes.mid[2].x>0&&lanes.mid[2].z<0,'蓝基地西南、红基地东北');
+  const p0=moba.pointAt(lanes.mid,0), p1=moba.pointAt(lanes.mid,1), pm=moba.pointAt(lanes.mid,.5);
+  ok(Math.abs(p0.x-lanes.mid[0].x)<1e-6&&Math.abs(p1.z-lanes.mid[2].z)<1e-6,'pointAt 端点对齐航点');
+  ok(Math.abs(pm.x)<1e-6&&Math.abs(pm.z)<1e-6,'中路中点在原点（对称）');
+
+  // 技能伤害参数复用战斗模块同一套数值
+  ok(combat.skillDmgInfo(0,false).dmg===30&&combat.skillDmgInfo(0,true).dmg===45,'技能伤害参数与战斗模块一致');
+
+  // 桩环境：canvas 2d 上下文、document、场景
+  const ctx2d=new Proxy({},{get:()=>()=>{},set:()=>true});
+  const docStub={createElement:()=>({style:{},getContext:()=>ctx2d,appendChild:()=>{},querySelector:()=>null,innerHTML:''}),body:{appendChild:()=>{}}};
+  const scene=new THREE.Scene();
+  const toasts=[];
+  const ctx={THREE,scene,SB_SIZE:120,SB_LIMIT:58,CELL:2,toast:m=>toasts.push(m),groundY:()=>0,playerPos:()=>({x:0,z:5.4})};
+  const realDoc=globalThis.document;
+  globalThis.document=docStub;
+  try{
+    moba.initMoba(ctx);
+    ok(moba.isBuilt()===false,'初始未建造');
+    moba.toggle();
+    ok(moba.isBuilt()===true,'峡谷建造成功');
+    let d=moba.mobaDebug();
+    ok(d.turrets.length===6&&d.turrets.filter(t=>t.side==='blue').length===3&&d.turrets.filter(t=>t.side==='red').length===3,'六座防御塔，双方各三座');
+    ok(d.blueBase===2000&&d.redBase===2000,'双方基地满血 2000');
+    ok(d.waveNo===0&&d.waveTimer>0,'首波倒计时已就绪');
+
+    // 波次推进：倒计时归零触发刷波（Node 无模型，验证波次计数与上限逻辑）
+    moba.tick(4);
+    d=moba.mobaDebug();
+    ok(d.waveNo===1,'倒计时归零刷出第 1 波');
+
+    // 玩家技能打红方结构：红塔掉血、蓝塔不掉血
+    const redMid=d.turrets.find(t=>t.side==='red'&&t.lane==='mid');
+    const blueMid=d.turrets.find(t=>t.side==='blue'&&t.lane==='mid');
+    const lanes2=moba.laneWaypoints(20);
+    const rpos=moba.pointAt(lanes2.mid,.65), bpos=moba.pointAt(lanes2.mid,.35);
+    moba.onSkill(rpos.x,rpos.z,3,100);
+    moba.onSkill(bpos.x,bpos.z,3,100);
+    d=moba.mobaDebug();
+    ok(d.turrets.find(t=>t.side==='red'&&t.lane==='mid').hp===redMid.hp-100,'技能命中红塔掉血');
+    ok(d.turrets.find(t=>t.side==='blue'&&t.lane==='mid').hp===blueMid.hp,'蓝方塔不受玩家技能伤害');
+
+    // 拆掉红方基地 → 胜利 → 重置
+    const rbase=moba.laneWaypoints(20).mid[2];
+    moba.onSkill(rbase.x,rbase.z,10,9999);
+    d=moba.mobaDebug();
+    ok(d.over===true,'红方水晶被摧毁判负结束');
+    for(let i=0;i<60;i++)moba.tick(.1); // 5 秒后自动重置
+    d=moba.mobaDebug();
+    ok(d.over===false&&d.redBase===2000,'5 秒后峡谷自动重置满血');
+
+    // 拆除
+    moba.toggle();
+    ok(moba.isBuilt()===false,'峡谷拆除干净');
+  }finally{
+    if(realDoc!==undefined)globalThis.document=realDoc;
+  }
+
+  // index.html 接线关键点
+  ok(html.includes("mbApi=await import('./dlc/moba.js')"),'沙盒分支加载峡谷模块');
+  ok(html.includes('mbApi.initMoba({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,groundY,playerPos:()=>({x:playerX,z:playerZ})})'),'峡谷初始化接线完整');
+  ok(html.includes('if(mbApi)mbApi.tick(dt);'),'主循环驱动峡谷');
+  ok(html.includes('mbApi.onSkill(cast.x,cast.z,sdi.r,sdi.dmg)'),'玩家技能伤害接入峡谷');
+  ok(html.includes("id='mbBtn'")||html.includes('id="mbBtn"'),'沙盒有峡谷入口按钮');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -310,7 +310,7 @@ const SANDBOX=SBQ.get('mode')==='sandbox';
 const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
-let tpApi=null,bpApi=null,zpApi=null,ppApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态
+let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷
 let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界式建造系统：模块句柄与共享状态
 function groundY(x,z){
   if(SANDBOX)return 0;
@@ -1036,6 +1036,7 @@ function playSkill(i){
   cds[i]=cdMax[i]*cm;
   // 目标锁定在战斗模块里做：有怪锁最近的（有距离限制），没怪打正前方；返回落点给特效用
   const cast=combat?combat.combatSkill(i,playerX,playerZ,playerVisual.rotation.y,buffT>0):null;
+  if(mbApi&&cast){ const sdi=combat.skillDmgInfo(i,buffT>0); if(sdi)mbApi.onSkill(cast.x,cast.z,sdi.r,sdi.dmg); }
   if(i===0){ setAct('attack',.32); sfx.slash(); fxSlash(); }
   if(i===1){ setAct('storm',2.2); sfx.storm(); fxStorm(); }
   if(i===2){ setAct('dash',.3); sfx.dash(); }
@@ -1373,6 +1374,7 @@ function animate(){
   }
   updateRemoteActs(dt);
   if(combat)combat.combatTick(dt,t);
+  if(mbApi)mbApi.tick(dt);
   let py;
   if(CastleMod){
     const cr=CastleMod.playerHeight(myCF,playerX,playerZ);
@@ -2268,6 +2270,7 @@ if(SANDBOX){
   try{ bpApi=await import('./dlc/block-paint.js'); }catch(e){ console.warn('block-paint module load failed',e); }
   try{ zpApi=await import('./dlc/zone-paint.js'); }catch(e){ console.warn('zone-paint module load failed',e); }
   try{ ppApi=await import('./dlc/plan-paint.js'); }catch(e){ console.warn('plan-paint module load failed',e); }
+  try{ mbApi=await import('./dlc/moba.js'); }catch(e){ console.warn('moba module load failed',e); }
   // 环世界式建造系统（墙体地板/家具/房间区域蓝图），数据共用一份 state + history
   try{ bdCore=await import('./dlc/building/core.js'); }catch(e){ console.warn('building core load failed',e); }
   try{ bdWalls=await import('./dlc/building/walls.js'); }catch(e){ console.warn('building walls load failed',e); }
@@ -2316,6 +2319,15 @@ if(SANDBOX){
     getBuilding:()=>bdCore&&bdState?bdCore.serializeBuilding(bdState):{},
     applyBuilding:raw=>{ raw=raw||{}; if(bdWalls)bdWalls.applyBuildingData(raw); if(bdFurn)bdFurn.applyFurnitureData(raw.furniture||{}); if(bdRooms)bdRooms.applyRoomsData(raw.zones||{}); },toast});
   else toast('沙盒模块加载失败，请刷新重试');
+  // 王者峡谷：一块区域变成 MOBA 对战地图（本地运行，不联网）
+  if(mbApi)mbApi.initMoba({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,groundY,playerPos:()=>({x:playerX,z:playerZ})});
+  if(mbApi){
+    const mbBtn=document.createElement('button');
+    mbBtn.id='mbBtn'; mbBtn.textContent='🏵 王者峡谷';
+    mbBtn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:52px;margin-left:392px;z-index:41;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#fffdf0e8;color:#40536a;font-size:12px;font-weight:800;box-shadow:0 4px 0 #75b8c2;cursor:pointer;font-family:system-ui,sans-serif';
+    mbBtn.onclick=()=>{ const on=mbApi.toggle(); mbBtn.textContent=on?'🏵 拆除峡谷':'🏵 王者峡谷'; };
+    document.body.appendChild(mbBtn);
+  }
 }else if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
