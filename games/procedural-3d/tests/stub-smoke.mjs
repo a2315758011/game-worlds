@@ -1739,5 +1739,27 @@ console.log('套件46：设置中心画质档位联动实时生效');
   ok(b.settings.fxLite===false&&fxCalls.length===2,'非低档：不强制联动特效减量（fxLite 保持 false，applyFx 幂等再执行）');
 }
 
+// ---------- 套件47：方块画笔 paintCells 入参校验（防越界类型打崩 rebuild 取色） ----------
+console.log('套件47：方块画笔蓝图通道入参校验');
+{
+  const bsrc=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
+  ok(bsrc.match(/export function beginPaint\(wx, wz\) \{\n  if \(!C\) return;/),'beginPaint 有空上下文守卫（与 dragPaint 一致）');
+  const pcSrc=bsrc.match(/export function paintCells[\s\S]*?\n\}/)[0].replace('export ','');
+  ok(pcSrc.includes('Number.isInteger(x)')&&pcSrc.includes('t > BP_TYPES.length')&&pcSrc.indexOf('continue')<pcSrc.indexOf('applyCell(x, z)'),'paintCells 校验整数与类型/层数范围后才落笔');
+  // 行为：提取真实 paintCells，桩环境验证坏条目跳过、好条目落笔
+  const calls=[];
+  const mkPC=()=>{
+    const fn=new Function('pushUndo','afterChange','BP_TYPES','BP_HMIN','BP_HMAX','calls',
+      'let type=1,height=3;\n'+
+      'function applyCell(x,z){calls.push([x,z,type,height]);return true;}\n'+
+      pcSrc+'\nreturn paintCells;')(
+      ()=>{},()=>{},[{id:1},{id:2},{id:3},{id:4},{id:5}],1,8,calls);
+    return fn;
+  };
+  const pc=mkPC();
+  pc([[0,0,1,3],[1,1,99,3],[2,2,1,99],[3,3,1,3],[4,4],[5,5,1.5,3],['6',6,1,3],[7,7,0,3],'-notarray']);
+  ok(JSON.stringify(calls)==='[[0,0,1,3],[3,3,1,3]]','坏条目（越界类型/层数/非整数/缺字段）全跳过，好条目正常落笔');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

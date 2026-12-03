@@ -246,6 +246,7 @@ export function initBlockPaint(ctx) {
 export function isEnabled() { return on; }
 export function setOn(v) { setEnabled(!!v); }
 export function beginPaint(wx, wz) {
+  if (!C) return; // 与 dragPaint/paintBrush 一致的空上下文守卫
   lastCell = null; pushUndo(); stroke = new Map();
   if (rectMode) {
     rectStart = [Math.round(wx / C.CELL), Math.round(wz / C.CELL)];
@@ -283,7 +284,8 @@ export function undo() {
   for (const [k, v] of s) { if (v == null) blocks.delete(k); else blocks.set(k, v); }
   afterChange();
 }
-// 供规划蓝图「照着建」：批量写入方块（带撤销记录）
+// 供规划蓝图「照着建」：批量写入方块（带撤销记录）。入参逐条校验——坏数据跳过不进档，
+// 否则越界类型会让 rebuild() 取色时抛错，rAF 循环反复崩溃拖垮整个方块层
 export function paintCells(list) {
   if (!Array.isArray(list) || !list.length) return;
   pushUndo(); stroke = new Map();
@@ -291,6 +293,8 @@ export function paintCells(list) {
   for (const it of list) {
     if (!Array.isArray(it) || it.length < 3) continue;
     const [x, z, t, h] = it;
+    if (!Number.isInteger(x) || !Number.isInteger(z) || !Number.isInteger(t) || !Number.isInteger(h)) continue;
+    if (t < 1 || t > BP_TYPES.length || h < BP_HMIN || h > BP_HMAX) continue;
     const prevType = type, prevH = height;
     type = t; height = h;
     if (applyCell(x, z)) changed = true;
