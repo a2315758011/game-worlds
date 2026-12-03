@@ -78,7 +78,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #peerBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#fff;border-radius:14px;padding:14px;min-width:240px;max-width:88vw;box-shadow:0 10px 30px #0003;display:none}
 #peerBox .vrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;color:#40536a;border-bottom:1px solid #f0f0f0}
 #peerBox .vrow:last-child{border-bottom:none}
-#peerBox button{font-size:13px;font-weight:800;padding:8px 12px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0;color:#40536a;cursor:pointer}
+#peerBox button{font-size:12px;font-weight:800;padding:7px 8px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0;color:#40536a;cursor:pointer;flex:1 1 30%;white-space:nowrap}
 .cback{margin-bottom:8px;font-size:11px;padding:6px 10px}
 #chatInputRow{display:flex;gap:6px;margin-top:8px}
 #chatInputRow input{flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;background:#fff;outline:none}
@@ -177,13 +177,13 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和开监听<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button><button id="sbBtn" type="button" title="单人沙盒模式">🏠沙盒</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和全房间监听，点玩家详情的👂监听可定向听TA和TA周围的声音<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button><button id="sbBtn" type="button" title="单人沙盒模式">🏠沙盒</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="voiceBtn" title="语音：关/自动/按住">🎤</div>
 <div id="netDot" title="联机未连接"></div>
 <div id="pttBtn">🗣<br>按住说话</div>
 <div id="voiceAdminBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px;color:#40536a">🎙 语音管理</b><button id="monBtn" type="button" style="margin-left:auto">监听:关</button><button id="voiceAdminClose" type="button" style="flex:0 0 30px" title="关闭">×</button></div><div id="voiceAdminList"></div></div>
-<div id="peerBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b id="peerTitle" style="font-size:14px;color:#40536a">玩家信息</b><button id="peerClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="peerInfo"></div><div id="peerOps" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div></div>
+<div id="peerBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b id="peerTitle" style="font-size:14px;color:#40536a">玩家信息</b><button id="peerClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="peerInfo"></div><div id="peerOps" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
@@ -2129,10 +2129,14 @@ function renderPeerPanel(){
     `<div class="vrow"><span style="flex:1">坐标</span><b>${g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)}</b></div>`+
     `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`;
   let ops='<button type="button" id="peerDm">💬 私聊</button>';
-  if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理员':'任命为管理员'}</button>`;
-  if(isAdmin())ops+=`<button type="button" id="peerMute">${voiceApi&&voiceApi.mutedSet.has(peerTarget)?'🎙 解除禁言':'🎙 语音禁言'}</button>`;
-  if(isAdmin())ops+='<button type="button" id="peerTp">🚀 传送到TA身边</button>';
-  ops+='<button type="button" id="peerClr">🗑 清空与TA的聊天记录</button>';
+  if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理':'任命管理'}</button>`;
+  if(isAdmin()){
+    ops+=`<button type="button" id="peerMute">${voiceApi&&voiceApi.mutedSet.has(peerTarget)?'解除禁言':'🎙 禁言'}</button>`;
+    const listening=voiceApi&&voiceApi.listenTarget===peerTarget;
+    ops+=`<button type="button" id="peerListen" style="${listening?'background:#e8f2ff;border-color:#7ab8f5;color:#2b6cb0':''}">${listening?'👂 监听中':'👂 监听'}</button>`;
+    ops+='<button type="button" id="peerTp">🚀 传送</button>';
+  }
+  ops+='<button type="button" id="peerClr">🗑 清记录</button>';
   peerOps.innerHTML=ops;
   document.getElementById('peerDm').onclick=()=>{ chatPeer=peerTarget; closePeerPanel(); renderChat(); };
   const gr=document.getElementById('peerGrant');
@@ -2144,6 +2148,11 @@ function renderPeerPanel(){
   };
   const mu=document.getElementById('peerMute');
   if(mu)mu.onclick=()=>{ ensureVoice().then(()=>{ if(voiceApi){ voiceApi.muteToggle(peerTarget); renderPeerPanel(); } }); };
+  const li=document.getElementById('peerListen');
+  if(li)li.onclick=()=>{ ensureVoice().then(()=>{ if(!voiceApi)return;
+    const on=voiceApi.setListen(peerTarget); renderPeerPanel();
+    toast(on?('正在监听 '+remoteName(peerTarget)+'：能听到TA说话和TA周围的声音'):'已停止监听');
+  }); };
   const tp=document.getElementById('peerTp');
   if(tp)tp.onclick=()=>{
     const g=remotes.get(peerTarget); if(!g)return;

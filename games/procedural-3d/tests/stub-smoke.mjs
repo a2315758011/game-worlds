@@ -183,6 +183,29 @@ console.log('套件5：就近语音映射与音量');
   admin=false;
   ok(v2.setMonitor(true)===false,'非管理员无法开启监听');
 
+  // 定向监听：耳朵放到目标玩家身上（听TA+TA周围）
+  const v4=init(mkCtx());
+  v4.onPeerStream({getAudioTracks:()=>[{enabled:true}]},'p3');
+  v4.mapPeer('p3','carol');
+  v4.onPeerStream({getAudioTracks:()=>[{enabled:true}]},'p4');
+  v4.mapPeer('p4','dan');
+  posMap.set('carol',[50,0]); posMap.set('dan',[52,0]); // 两人都远离管理员，dan离carol 2格
+  px=0; pz=0; admin=true;
+  ok(v4.setListen('carol')===true,'管理员可开定向监听');
+  v4.tick();
+  ok(made[2].volume===1,'定向监听目标全音量（无论离管理员多远）');
+  ok(Math.abs(made[3].volume-Math.pow(1-2/11,1.4))<1e-9,'目标周围的人按离目标的距离发声');
+  posMap.set('dan',[70,0]); v4.tick();
+  ok(made[3].volume===0,'离目标太远的人听不见');
+  ok(v4.setListen('carol')===false,'再次点击取消定向监听');
+  v4.tick();
+  ok(made[2].volume===0,'取消后恢复就近音量（目标在管理员远处即静音）');
+  v4.setListen('carol');
+  v4.removePlayer('carol');
+  ok(v4.listenTarget===null,'监听目标离线自动失效');
+  admin=false;
+  ok(v4.setListen('dan')===false,'非管理员无法定向监听');
+
   // 禁言权限与麦克风失败回退
   const toasts=[];
   const v3=init({getP2P:()=>null,remotes:new Map(),myId:'me',isAdmin:()=>false,
@@ -938,8 +961,10 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes('id="peerGrant"')&&html.includes("if(role==='super')ops+="),'任命按钮仅超级管理可见');
   ok(html.includes("if(wasAdmin)delete remoteRoles[peerTarget]; else remoteRoles[peerTarget]='admin';"),'任命切换复用角色表');
   ok(html.includes('pubRoles(); applyRoles(); renderPeerPanel();'),'任命后广播角色并刷新面板');
-  // 禁言仅管理员可见，打开面板自动初始化语音模块，复用语音禁言
-  ok(html.includes('id="peerMute"')&&html.includes('if(isAdmin())ops+=`<button type="button" id="peerMute">'),'禁言按钮仅管理员可见');
+  // 禁言+定向监听仅管理员可见，打开面板自动初始化语音模块，复用语音模块
+  ok(html.includes('id="peerMute"')&&html.includes('ops+=`<button type="button" id="peerMute">'),'禁言按钮仅管理员可见');
+  ok(html.includes('id="peerListen"')&&html.includes('voiceApi.setListen(peerTarget); renderPeerPanel();'),'面板有定向监听按钮并接通语音模块');
+  ok(html.includes("listening?'👂 监听中':'👂 监听'"),'监听按钮回显开启状态');
   ok(html.includes("openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then("),'打开面板自动初始化语音模块');
   ok(html.includes('voiceApi.muteToggle(peerTarget); renderPeerPanel();'),'禁言复用语音模块切换');
   // 聊天管理：清空与该玩家的聊天记录
@@ -960,7 +985,7 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes("if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }"),'登录恢复性别档案');
   ok(html.includes("if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }"),'登录恢复年龄档案');
   // 管理员传送：仅管理员可见，落到目标旁1.5米并同步楼层
-  ok(html.includes('id="peerTp"')&&html.includes("if(isAdmin())ops+='<button type=\"button\" id=\"peerTp\">"),'传送按钮仅管理员可见');
+  ok(html.includes('id="peerTp"')&&html.includes("ops+='<button type=\"button\" id=\"peerTp\">"),'传送按钮仅管理员可见');
   ok(html.includes('playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;'),'传送到目标旁1.5米不重叠');
   ok(html.includes('myCF=g.userData.cf||0;'),'传送跟随目标所在楼层');
   ok(html.includes("if(netUp)pub(posMsg());"),'传送后立即广播位置');

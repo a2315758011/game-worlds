@@ -11,7 +11,8 @@ export function initVoice(ctx){
   const pidMap=new Map();// trysteroPid -> 玩家id
   const playerPids=new Map(); // 玩家id -> trysteroPid
   const mutedSet=new Set();   // 被禁言的玩家id
-  let monitor=false;     // 管理员监听
+  let monitor=false;     // 管理员监听（全房间）
+  let listenTarget=null; // 定向监听：管理员把耳朵放到该玩家身上（听TA+TA周围）
   const HEAR_DIST=11;    // 听得见的距离（超出静音）
 
   const MODE_TXT=['语音:关','语音:自动','语音:按住'];
@@ -148,6 +149,7 @@ export function initVoice(ctx){
     pidMap.delete(pid);
   }
   function removePlayer(pl){
+    if(pl===listenTarget)listenTarget=null; // 监听目标离线，定向监听自动失效
     const pid=playerPids.get(pl);
     if(pid)peerLeft(pid);
     if(mqttPeers.has(pl)){ try{mqttPeers.get(pl).gain.disconnect();}catch(x){} mqttPeers.delete(pl); }
@@ -166,6 +168,15 @@ export function initVoice(ctx){
   // ---------- 就近音量 ----------
   function proxVol(playerId,mon,mx,mz){
     if(mon)return 1;
+    if(listenTarget&&isAdmin()){ // 定向监听：目标本人全音量，其他人按离目标的距离衰减
+      if(playerId===listenTarget)return 1;
+      const lpos=getRemotePos(listenTarget);
+      if(lpos){
+        const pos=playerId&&getRemotePos(playerId);
+        if(pos){ const d=Math.hypot(pos[0]-lpos[0],pos[1]-lpos[1]); return d<HEAR_DIST?Math.pow(1-d/HEAR_DIST,1.4):0; }
+        return 0;
+      }
+    }
     const pos=playerId&&getRemotePos(playerId);
     if(!pos)return 0;
     const d=Math.hypot(pos[0]-mx,pos[1]-mz);
@@ -208,6 +219,11 @@ export function initVoice(ctx){
     if(!isAdmin()){ toast('只有管理员能开监听'); return false; }
     monitor=!!v; return monitor;
   }
+  function setListen(target){ // 定向监听：再点一次取消；目标离线自动失效
+    if(!isAdmin()){ toast('只有管理员能开监听'); return false; }
+    listenTarget=(target&&target!==listenTarget)?target:null;
+    return !!listenTarget;
+  }
 
   // ---------- 开关 ----------
   function cycleMode(){
@@ -231,8 +247,8 @@ export function initVoice(ctx){
   function selfMuted(){ return amMuted(); }
 
   return {cycleMode,setPtt,tick,onPeerStream,peerLeft,removePlayer,mapPeer,
-          onMuteMsg,muteToggle,setMonitor,netChanged,selfMuted,onMqttAudio,
+          onMuteMsg,muteToggle,setMonitor,setListen,netChanged,selfMuted,onMqttAudio,
           get mode(){return mode;},get modeTxt(){return MODE_TXT[mode];},
-          get monitor(){return monitor;},get mutedSet(){return mutedSet;},
+          get monitor(){return monitor;},get listenTarget(){return listenTarget;},get mutedSet(){return mutedSet;},
           get talking(){return shouldSend();}};
 }
