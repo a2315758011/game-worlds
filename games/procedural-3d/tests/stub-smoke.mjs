@@ -564,6 +564,11 @@ console.log('套件17：方块画笔');
   ok(html.includes("if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false);"),'画笔互斥开关统一接线');
   // 模块可独立加载
   ok(typeof bp.initBlockPaint==='function'&&typeof bp.applyBlockData==='function'&&typeof bp.setOn==='function','方块画笔模块导出完整');
+  // 环世界式拖放计数：宽×长 + 实际要放的格子数（周长/实心口径不同）
+  ok(bp.rectLabelText(0,0,4,2,1)==='5×3 · 12格'&&bp.rectLabelText(0,0,4,2,2)==='5×3 · 15格','矩形拖放实时显示宽×长与格子数');
+  ok(bp.rectLabelText(2,2,2,2,1)==='1×1 · 1格'&&bp.rectLabelText(3,1,0,1,2)==='4×1 · 4格','单格与反向拖动计数正确');
+  const bpSrc17=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
+  ok(bpSrc17.includes('bpRectLbl')&&bpSrc17.includes('placeRectLbl')&&bpSrc17.includes('rectLbl.style.display = \'none\''),'计数标签跟随指针、收笔隐藏');
 }
 
 // ---------- 套件18：区域画笔（环世界式区域划分） ----------

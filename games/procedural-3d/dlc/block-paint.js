@@ -44,6 +44,12 @@ export function rectCells(x0, z0, x1, z1, mode) {
   }
   return out;
 }
+// 纯逻辑：环世界式拖放计数——宽×长 + 这一笔实际要放的格子数
+export function rectLabelText(x0, z0, x1, z1, mode) {
+  const w = Math.abs(x1 - x0) + 1, h = Math.abs(z1 - z0) + 1;
+  const count = rectCells(x0, z0, x1, z1, mode).length;
+  return `${w}×${h} · ${count}格`;
+}
 
 // ---------- 运行时（只在沙盒地图内初始化） ----------
 let C = null; // {THREE, scene, SB_SIZE, SB_LIMIT, CELL, toast, onChange, isCellUsed, onEnable}
@@ -57,6 +63,26 @@ let lastCell = null, rebuildQueued = false;
 let stroke = null;               // 当前一笔的改动记录 key->旧值(null=原本没有)
 let undoStack = [];              // 已完成笔画的撤销栈
 let uiBar = null, uiBtn = null;
+let rectLbl = null, ptrX = 0, ptrY = 0; // 拖放计数标签与指针位置（跟随手指/鼠标）
+
+function ensureRectLbl() {
+  if (rectLbl) return;
+  rectLbl = document.createElement('div');
+  rectLbl.id = 'bpRectLbl';
+  rectLbl.style.cssText = 'position:fixed;left:0;top:0;z-index:93000;pointer-events:none;display:none;padding:3px 9px;border:2px solid #fff;border-radius:9px;background:#fffdf0ee;color:#40536a;font-size:12px;font-weight:800;font-family:system-ui,sans-serif;box-shadow:0 4px 10px #466b7340;white-space:nowrap';
+  document.body.appendChild(rectLbl);
+  window.addEventListener('pointerdown', e => { ptrX = e.clientX; ptrY = e.clientY; }, true);
+  window.addEventListener('pointermove', e => {
+    ptrX = e.clientX; ptrY = e.clientY;
+    if (rectLbl && rectLbl.style.display === 'block') placeRectLbl();
+  }, true);
+}
+function placeRectLbl() {
+  if (!rectLbl) return;
+  const x = Math.min(Math.max(8, ptrX + 16), window.innerWidth - rectLbl.offsetWidth - 8);
+  const y = Math.min(Math.max(8, ptrY - 36), window.innerHeight - rectLbl.offsetHeight - 8);
+  rectLbl.style.left = x + 'px'; rectLbl.style.top = y + 'px';
+}
 
 function rebuild() {
   if (!mesh) return;
@@ -117,7 +143,15 @@ function updatePreview() {
     preview.position.set(cx * C.CELL, 0.12, cz * C.CELL);
     preview.scale.set(Math.abs(x1 - x0) + 1, 1, Math.abs(z1 - z0) + 1).multiplyScalar(C.CELL);
     preview.visible = true;
-  } else preview.visible = false;
+    // 环世界式：拖动时在指针旁实时显示宽×长与格子数
+    ensureRectLbl();
+    rectLbl.textContent = rectLabelText(x0, z0, x1, z1, rectMode);
+    rectLbl.style.display = 'block';
+    placeRectLbl();
+  } else {
+    preview.visible = false;
+    if (rectLbl) rectLbl.style.display = 'none';
+  }
 }
 function refreshSel() {
   if (!uiBar) return;
@@ -144,7 +178,7 @@ function setEnabled(v) {
   if (uiBtn) uiBtn.style.background = on ? '#d8f3e4' : '#fffdf0e8';
   if (on && C) {
     if (C.onEnable) C.onEnable('block');
-    if (C.toast) C.toast('点/拖刷方块；▭框拖一圈出墙、▉实心铺地板；↩撤销上一笔');
+    if (C.toast) C.toast('点/拖刷方块；▭框拖一圈出墙、▉实心铺地板，拖动时显示格子数；↩撤销上一笔');
   }
 }
 function buildUI() {
@@ -241,6 +275,7 @@ export function endPaint() {
   pushUndo();
   rectStart = rectLast = null; lastCell = null;
   if (preview) preview.visible = false;
+  if (rectLbl) rectLbl.style.display = 'none';
 }
 export function undo() {
   const s = undoStack.pop();
