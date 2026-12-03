@@ -783,5 +783,58 @@ console.log('套件23：王者峡谷');
   ok(html.includes("id='mbBtn'")||html.includes('id="mbBtn"'),'沙盒有峡谷入口按钮');
 }
 
+// ---------- 套件23：建造系统审计——平面缩放轴向+洪水填充性能+存档清洗 ----------
+console.log('套件23：建造系统审计');
+{
+  const coreSrc=readFileSync(join(root,'dlc/building/core.js'),'utf-8');
+  const wallsSrc=readFileSync(join(root,'dlc/building/walls.js'),'utf-8');
+  const roomsSrc=readFileSync(join(root,'dlc/building/rooms.js'),'utf-8');
+  // 1) 平面色块深度缩放必须放本地y轴（PlaneGeometry 本地z=0，缩放z无效→世界z只有1米长条）
+  ok(roomsSrc.includes('dummy.scale.set(C.CELL * 0.98, C.CELL * 0.98, 1)'),'区域色块深度缩放在y轴');
+  ok(roomsSrc.includes('dummy.scale.set(C.CELL * 0.92, C.CELL * 0.92, 1)'),'房间色块深度缩放在y轴');
+  ok(wallsSrc.includes('scale.set(Math.abs(x1 - x0) + 1, Math.abs(z1 - z0) + 1, 1)'),'矩形地板预览深度缩放在y轴');
+  // 2) 洪水填充用索引指针，不用 shift()（大房间 O(n²) 卡顿）
+  ok(coreSrc.includes('let head = 0')&&coreSrc.includes('queue[head++]')&&!coreSrc.includes('queue.shift()'),'洪水填充索引指针无shift');
+  // 3) 存档清洗兜底：坏档不崩、门窗必须挂墙上、超量截断
+  ok(coreSrc.includes('if (!out.walls.has(wallKey(p[0], p[1], p[2]))) continue'),'门窗清洗必须挂存在的墙');
+  ok(coreSrc.includes('if (n >= BUILD_LIMITS.walls) break'),'墙清洗超量截断');
+  // 4) 墙边规范化：S/W 归一到邻格 N/E，每条边只存一份
+  ok(coreSrc.includes('if (s === WALL_S) return [x, z - 1, WALL_N]')&&coreSrc.includes('if (s === WALL_W) return [x - 1, z, WALL_E]'),'墙边规范化去重');
+  // 5) 家具合法性：占位旋转换向+重叠拒绝
+  ok(coreSrc.includes('const swap = rot % 2 === 1'),'家具占位旋转换向');
+  ok(coreSrc.includes("return '与家具重叠'"),'家具重叠拒绝');
+  // 6) 行为测试：真实模块跑变更单/撤销/房间识别
+  const bcore=await import(new URL('../dlc/building/core.js',import.meta.url));
+  const st=bcore.createState();
+  const ch1=[{coll:'walls',key:'0,0,0',before:null,after:1},{coll:'floors',key:'0,0',before:null,after:2}];
+  bcore.applyChanges(st,ch1);
+  ok(st.walls.get('0,0,0')===1&&st.floors.get('0,0')===2,'变更单落状态');
+  bcore.applyChanges(st,bcore.invertChanges(ch1));
+  ok(st.walls.size===0&&st.floors.size===0,'变更单反转=撤销');
+  const hist=bcore.createHistory();
+  hist.push(ch1); hist.undo(st);
+  ok(st.walls.size===0&&hist.canRedo,'撤销栈工作');
+  hist.redo(st);
+  ok(st.walls.get('0,0,0')===1,'重做恢复');
+  // 房间识别：四面墙围一格=房间；开门后与外界连通=不算
+  const st2=bcore.createState();
+  st2.walls.set(bcore.wallKey(0,0,bcore.WALL_N),1);
+  st2.walls.set(bcore.wallKey(0,0,bcore.WALL_E),1);
+  st2.walls.set(bcore.wallKey(0,0,bcore.WALL_S),1);
+  st2.walls.set(bcore.wallKey(0,0,bcore.WALL_W),1);
+  st2.floors.set('0,0',1);
+  const room1=bcore.floodRoom(st2,0,0,29);
+  ok(room1&&room1.area===1,'四面墙围出单格房间');
+  st2.openings.set(bcore.wallKey(0,0,bcore.WALL_N),{kind:'door'});
+  const room2=bcore.floodRoom(st2,0,0,29);
+  ok(room2&&room2.area>1,'开门后洪水填充穿门与外界连通');
+  // 7) 总装接线：三模块共享 state/history、存档分发
+  const html2=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html2.includes('bdState=bdCore.createState()')&&html2.includes('const bdHist=bdCore.createHistory()'),'建造共享状态与撤销栈');
+  ok(html2.includes('history:bdHist,state:bdState')&&html2.split('history:bdHist,state:bdState').length-1===3,'三模块同接一份state+history');
+  ok(html2.includes("bdWalls.applyBuildingData(raw); if(bdFurn)bdFurn.applyFurnitureData(raw.furniture||{}); if(bdRooms)bdRooms.applyRoomsData(raw.zones||{})"),'存档按模块分发读档');
+  ok(html2.includes('bdWalls.beginPaint(gh[0].point.x,gh[0].point.z)')&&html2.includes('bdFurn.endPaint()')&&html2.includes('bdRooms.endPaint()'),'指针事件三模块接线完整');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -205,7 +205,7 @@ function updateRectPreview() {
   if (painting && tool === 'floor' && floorMode === 1 && startCell && lastCell) {
     const [x0, z0] = startCell, [x1, z1] = lastCell;
     rectPreview.position.set((x0 + x1) / 2 * C.CELL, 0.12, (z0 + z1) / 2 * C.CELL);
-    rectPreview.scale.set(Math.abs(x1 - x0) + 1, 1, Math.abs(z1 - z0) + 1).multiplyScalar(C.CELL);
+    rectPreview.scale.set(Math.abs(x1 - x0) + 1, Math.abs(z1 - z0) + 1, 1).multiplyScalar(C.CELL); // 平面本地y=世界z
     rectPreview.visible = true;
   } else rectPreview.visible = false;
 }

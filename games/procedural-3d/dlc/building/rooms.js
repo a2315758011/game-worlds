@@ -108,7 +108,7 @@ function rebuild() {
   for (const [key, t] of C.state.zones) {
     const [x, z] = key.split(',').map(Number);
     dummy.position.set(x * C.CELL, 0.03, z * C.CELL);
-    dummy.scale.set(C.CELL * 0.98, 1, C.CELL * 0.98);
+    dummy.scale.set(C.CELL * 0.98, C.CELL * 0.98, 1); // 平面本地y=世界z，深度缩放必须放y轴
     dummy.rotation.set(-Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     zoneMesh.setMatrixAt(i, dummy.matrix);
@@ -125,7 +125,7 @@ function rebuild() {
       for (const [x, z] of room.cells) {
         if (i >= BUILD_LIMITS.floors) break;
         dummy.position.set(x * C.CELL, 0.06, z * C.CELL);
-        dummy.scale.set(C.CELL * 0.92, 1, C.CELL * 0.92);
+        dummy.scale.set(C.CELL * 0.92, C.CELL * 0.92, 1); // 同上：深度缩放放y轴
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.updateMatrix();
         roomMesh.setMatrixAt(i, dummy.matrix);

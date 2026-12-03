@@ -138,8 +138,9 @@ export function checkFurniture(state, f, defs, lim) {
 export function floodRoom(state, sx, sz, lim) {
   if (state.floors.size + state.walls.size === 0) return null;
   const seen = new Set([`${sx},${sz}`]); const queue = [[sx, sz]]; const cells = [];
-  while (queue.length) {
-    const [x, z] = queue.shift(); cells.push([x, z]);
+  let head = 0; // 索引指针代替 shift()，大房间填充从 O(n²) 降到 O(n)
+  while (head < queue.length) {
+    const [x, z] = queue[head++]; cells.push([x, z]);
     if (cells.length > BUILD_LIMITS.floors) break; // 防炸
     const nbrs = [[x, z + 1, WALL_N], [x + 1, z, WALL_E], [x, z - 1, WALL_S], [x - 1, z, WALL_W]];
     for (const [nx, nz, s] of nbrs) {
