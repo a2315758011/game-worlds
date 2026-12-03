@@ -202,12 +202,22 @@ function makeTag(text){
 
 // ---------- 测试场景（在游戏世界里试放怪物走格子） ----------
 let testers=[];
+function disposeTree(root){ // 测试怪为独立加载的 GLB，移除时遍历释放几何体/材质/贴图
+  root.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    const mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    mats.forEach(m=>{
+      Object.values(m).forEach(v=>{ if(v&&v.isTexture)v.dispose(); });
+      m.dispose();
+    });
+  });
+}
 function tick(dt){
   testers=testers.filter(t=>{
     t.t+=dt;
     if(t.t>1.0){ t.t=0; t.step++; t.root.position.x+=2; }
     if(t.mixer)t.mixer.update(dt);
-    if(t.step>6){ ctx.scene.remove(t.root); return false; }
+    if(t.step>6){ ctx.scene.remove(t.root); disposeTree(t.root); return false; }
     return true;
   });
 }
@@ -372,6 +382,15 @@ function renderLevels(el){
   el.querySelectorAll('[data-catd]').forEach(b=>b.onclick=()=>move(draft.cats,+b.dataset.catd,1));
   el.querySelectorAll('[data-catx]').forEach(b=>b.onclick=()=>{ removeCat(+b.dataset.catx); upd(); });
 }
+function pruneAnimMap(mon){ // 换模型后清理新模型里不存在的动画映射（模型无动画清单时不动）
+  const it=manifest&&manifest.items.find(i=>i.id===mon.cur);
+  const clips=(it&&it.animations)||[];
+  if(!clips.length)return;
+  ANIM_SLOTS.forEach(slot=>{
+    const v=mon.anim.map[slot];
+    if(v&&!clips.includes(v))delete mon.anim.map[slot];
+  });
+}
 function renderMonsters(el){
   let h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">';
   h+=`<select id="monSel" style="padding:4px;max-width:150px"><option value="">选择怪物…</option>${
@@ -442,8 +461,8 @@ function renderMonsters(el){
   });
   const addSel=ed.querySelector('#addModel');
   if(addSel)addSel.onchange=()=>{ if(addSel.value){ mon.models.push(addSel.value); if(!mon.cur)mon.cur=addSel.value; saveDraft(); renderMonsters(el); } };
-  ed.querySelectorAll('[data-setm]').forEach(b=>b.onclick=()=>{ mon.cur=b.dataset.setm; saveDraft(); renderMonsters(el); });
-  ed.querySelectorAll('[data-rmm]').forEach(b=>b.onclick=()=>{ mon.models=mon.models.filter(m=>m!==b.dataset.rmm); if(mon.cur===b.dataset.rmm)mon.cur=mon.models[0]||null; saveDraft(); renderMonsters(el); });
+  ed.querySelectorAll('[data-setm]').forEach(b=>b.onclick=()=>{ mon.cur=b.dataset.setm; pruneAnimMap(mon); saveDraft(); renderMonsters(el); });
+  ed.querySelectorAll('[data-rmm]').forEach(b=>b.onclick=()=>{ mon.models=mon.models.filter(m=>m!==b.dataset.rmm); if(mon.cur===b.dataset.rmm){ mon.cur=mon.models[0]||null; pruneAnimMap(mon); } saveDraft(); renderMonsters(el); });
   ed.querySelectorAll('[data-pvm]').forEach(b=>b.onclick=async()=>{
     const it=manifest.items.find(i=>i.id===b.dataset.pvm);
     try{ const glb=await loadGLB(it); openPreview([{item:it,glb}]); }catch(e){ ctx.toast('预览失败'); }

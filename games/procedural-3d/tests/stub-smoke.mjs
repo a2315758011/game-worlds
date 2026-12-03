@@ -231,5 +231,41 @@ console.log('套件6：管理后台状态防御与分类同步');
   ok(fn2.removeCat(9)===false,'越界删除安全返回');
 }
 
+// 套件7：测试怪资源释放 + 动画映射清理
+{
+  const src=readFileSync(join(root,'dlc/tower-defense/admin.js'),'utf-8');
+  const ANIM_SLOTS=['Idle','Walk','Run','Attack','Hurt','Death','Skill','Spawn'];
+
+  // disposeTree：遍历释放几何体/材质/贴图
+  const s1=src.indexOf('function disposeTree('),e1=src.indexOf('function tick(dt)');
+  ok(s1>=0&&e1>s1,'disposeTree 代码块可提取');
+  const geoN={n:0},matN={n:0},texN={n:0};
+  const geo=()=>({dispose:()=>geoN.n++});
+  const tex=()=>({isTexture:true,dispose:()=>texN.n++});
+  const mat=(t)=>{const m={dispose:()=>matN.n++};if(t)m.map=t();return m;};
+  const node=(kids,geometry,material)=>({traverse(fn){fn(this);(kids||[]).forEach(k=>k.traverse(fn));},geometry,material});
+  const child1=node([],geo(),mat(tex));           // 单材质+贴图
+  const child2=node([],geo(),[mat(),mat(tex)]);   // 多材质数组
+  const tree=node([child1,child2],geo(),null);      // 根节点无材质
+  const fn1=new Function('root',`${src.slice(s1,e1)}\nreturn disposeTree;`);
+  fn1(tree)(tree);
+  ok(geoN.n===3&&matN.n===3&&texN.n===2,'测试怪移除时几何体/材质/贴图全部释放');
+
+  // pruneAnimMap：换模型后清理新模型不存在的映射
+  const s2=src.indexOf('function pruneAnimMap('),e2=src.indexOf('function renderMonsters(');
+  ok(s2>=0&&e2>s2,'pruneAnimMap 代码块可提取');
+  const mkMon=(map,cur)=>({cur:cur||'m2',anim:{map}});
+  const manifest={items:[{id:'m2',animations:['walk_new','idle_new']},{id:'m1',animations:['walk_old']},{id:'m3'}]};
+  const fn2=new Function('manifest','ANIM_SLOTS',`${src.slice(s2,e2)}\nreturn pruneAnimMap;`);
+  const prune=fn2(manifest,ANIM_SLOTS);
+  const mon=mkMon({Idle:'idle_new',Walk:'walk_old',Attack:'walk_new'});
+  prune(mon);
+  ok(mon.anim.map.Idle==='idle_new','新模型存在的映射保留');
+  ok(mon.anim.map.Walk===undefined&&mon.anim.map.Attack==='walk_new','新模型不存在的旧映射被清理');
+  const mon2=mkMon({Idle:'walk_old'},'m3');
+  prune(mon2);
+  ok(mon2.anim.map.Idle==='walk_old','新模型无动画清单时不误清');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
