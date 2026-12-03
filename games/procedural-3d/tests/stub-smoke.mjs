@@ -969,15 +969,15 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(!html.includes('id="peerMute"')&&!html.includes('id="peerTp"'),'面板不再有禁言/传送大按钮');
   ok(html.includes('id="peerListen"')&&html.includes('voiceApi.setListen(peerTarget); renderPeerPanel();'),'面板有定向监听按钮并接通语音模块');
   ok(html.includes("listening?'👂 监听中':'👂 监听'"),'监听按钮回显开启状态');
-  ok(html.includes("openPeerPanel(id){ peerTarget=id; closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then("),'打开面板自动初始化语音模块');
+  ok(html.includes("openPeerPanel(id){ peerTarget=id; peerSelf=false; if(peerTimer){clearInterval(peerTimer);peerTimer=null;} closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then("),'打开面板自动初始化语音模块');
   // 聊天管理：清空与该玩家的聊天记录
   ok(html.includes('id="peerClr"'),'面板提供清空聊天记录入口');
   ok(html.includes('delete chatLog.dm[peerTarget]; chatPersist();'),'清空只删该玩家的私聊记录并落盘');
   // 角色信息：面板展示性别年龄，未设置显示占位
-  ok(html.includes("g.userData.sex?chatEsc(g.userData.sex):'未设置'"),'面板展示性别（未设置有占位）');
-  ok(html.includes("g.userData.age?chatEsc(g.userData.age):'未设置'"),'面板展示年龄（未设置有占位）');
+  ok(html.includes("st.sex?chatEsc(st.sex):'未设置'"),'面板展示性别（未设置有占位）');
+  ok(html.includes("st.age?chatEsc(st.age):'未设置'"),'面板展示年龄（未设置有占位）');
   ok(html.includes('g.userData.sex=p.sex||null; g.userData.age=p.age||null;'),'玩家模型记录性别年龄');
-  ok(html.includes('sex:mySex||undefined,age:myAge||undefined};'),'位置广播携带性别年龄');
+  ok(html.includes('sex:mySex||undefined,age:myAge||undefined,hp:st?st.hp:undefined'),'位置广播携带性别年龄与生命');
   ok(html.includes('if(d.sex!==undefined)g.userData.sex=d.sex||null;'),'位置更新同步性别');
   ok(html.includes('if(d.age!==undefined)g.userData.age=d.age||null;'),'位置更新同步年龄');
   // 自己的角色信息设置：账号面板内，本机保存+账号跟随+即时广播
@@ -1200,9 +1200,27 @@ console.log('套件31：面板互斥');
   ok(bagSeg.includes("if(opening)closeOtherPanels('panel')"),'右上背包按钮打开时关闭其他面板');
   const slotSeg=html.slice(html.indexOf("b.id='bagSlotBtn'"),html.indexOf('hotbarEl.appendChild(b);'));
   ok(slotSeg.includes("if(opening)closeOtherPanels('panel')"),'物品栏背包格打开时关闭其他面板');
-  ok(html.includes("function openPeerPanel(id){ peerTarget=id; closeOtherPanels('peerBox');"),'打开玩家详情时关闭其他面板');
+  ok(html.includes("function openPeerPanel(id){ peerTarget=id; peerSelf=false;"),'打开玩家详情时关闭其他面板');
   ok(html.includes("window.__openStoreTab=()=>{ tab='store'; closeOtherPanels('panel');"),'资源商店页签打开时关闭其他面板');
   ok(html.includes("openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); closeOtherPanels('panel');"),'交互商店打开时关闭其他面板');
+}
+
+// ---------- 套件32：魔兽式角色资料（点血条看自己/点玩家看对方） ----------
+console.log('套件32：魔兽式角色资料');
+{
+  const cb=(await import('fs')).readFileSync(new URL('../dlc/tower-defense/combat.js',import.meta.url),'utf8');
+  ok(cb.includes('export function combatStats()'),'战斗模块导出生命/击杀属性查询');
+  ok(cb.includes('hp:Math.max(0,Math.round(playerHp)),maxhp:PLAYER_MAXHP,kills'),'属性查询返回当前生命/上限/击杀');
+  ok(cb.includes('pointer-events:auto;cursor:pointer')&&cb.includes('hud.onclick='),'左上血条可点击打开角色资料');
+  ok(cb.includes("if(C&&C.openProfile)C.openProfile()"),'血条点击回调接通主面板');
+  ok(html.includes('hp:st?st.hp:undefined,maxhp:st?st.maxhp:undefined,kills:st?st.kills:undefined'),'位置同步携带生命与击杀');
+  ok(html.includes('if(d.hp!==undefined)g.userData.hp=d.hp;'),'远程玩家保存生命/击杀数据');
+  ok(html.includes('function hpBarHtml(hp,maxhp)'),'有魔兽式生命条渲染');
+  ok(html.includes('function skillsHtml()'),'角色资料展示技能与伤害');
+  ok(html.includes('function renderSelfPanel()')&&html.includes('function openSelfPanel()'),'点血条打开自己的角色资料');
+  ok(html.includes('openProfile:openSelfPanel'),'战斗模块接通我的角色面板');
+  ok(html.includes('peerSelf=true; peerTarget=null; closeOtherPanels(\'peerBox\')'),'我的资料面板也遵守面板互斥');
+  ok(html.includes('peerTimer=setInterval('),'我的资料面板生命实时刷新');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

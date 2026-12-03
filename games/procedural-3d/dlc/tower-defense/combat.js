@@ -37,10 +37,12 @@ export function combatCfg(c){ onCfg(c); }
 
 function buildHud(){
   hud=document.createElement('div');
-  hud.style.cssText='position:fixed;left:12px;top:64px;z-index:30;background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;min-width:150px';
+  hud.style.cssText='position:fixed;left:12px;top:64px;z-index:30;background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:auto;cursor:pointer;min-width:150px';
   hud.innerHTML='<div style="display:flex;align-items:center;gap:6px"><span>❤️</span><div style="flex:1;height:10px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div id="cbHp" style="height:100%;width:100%;background:linear-gradient(90deg,#7ab648,#a4d06a);border-radius:6px"></div></div></div><div id="cbKill" style="margin-top:3px;color:#5b7fa6">击杀 0</div>';
   document.body.appendChild(hud);
   hpFill=hud.querySelector('#cbHp'); killLbl=hud.querySelector('#cbKill');
+  hud.title='点开看角色资料';
+  hud.onclick=()=>{ if(C&&C.openProfile)C.openProfile(); };
 }
 
 // ---------- 出生点方块 ----------
@@ -376,6 +378,9 @@ export function combatTick(dt,t){
 export function combatDebug(){
   return {spawnBlocks:[...spawnBlocks.values()],myMonsters:myMonsters.size,remoteMonsters:remoteMonsters.size,
     published:!!published,manifest:!!manifest,playerHp};
+}
+export function combatStats(){ // 角色资料面板用：当前生命/上限/击杀数
+  return {hp:Math.max(0,Math.round(playerHp)),maxhp:PLAYER_MAXHP,kills};
 }
 export function combatTestSpawn(x,z){ // 测试钩子：直接注册一个出生点并立即刷一只
   registerBlock(x,z,C.myId);

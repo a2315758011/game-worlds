@@ -1779,7 +1779,7 @@ let charManifest=null;
 const charMem={};
 const charOwned=lsGet('gw3d_chars',{});
 let selChar=lsGet('gw3d_char',null);
-function posMsg(){return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined,sex:mySex||undefined,age:myAge||undefined};}
+function posMsg(){const st=combat?combat.combatStats():null;return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined,sex:mySex||undefined,age:myAge||undefined,hp:st?st.hp:undefined,maxhp:st?st.maxhp:undefined,kills:st?st.kills:undefined};}
 function charState(id,v){
   if(selChar===id)return '使用中';
   const o=charOwned[id];
@@ -1905,6 +1905,9 @@ async function handleNetMessage(d,fromPid){
       g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry; g.userData.cf=d.cf||0;
       if(d.sex!==undefined)g.userData.sex=d.sex||null;
       if(d.age!==undefined)g.userData.age=d.age||null;
+      if(d.hp!==undefined)g.userData.hp=d.hp;
+      if(d.maxhp!==undefined)g.userData.maxhp=d.maxhp;
+      if(d.kills!==undefined)g.userData.kills=d.kills;
       if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
       if(d.ch!==undefined&&g.userData.ch!==(d.ch||null)){
         g.userData.ch=d.ch||null; restoreBaseLook(g);
@@ -2133,18 +2136,40 @@ function renderChat(){
 // ---------- 玩家信息与管理面板 ----------
 const peerBox=document.getElementById('peerBox'),peerInfo=document.getElementById('peerInfo'),peerOps=document.getElementById('peerOps');
 let peerTarget=null;
+let peerSelf=false,peerTimer=null;
+function hpBarHtml(hp,maxhp){ // 魔兽式生命条
+  if(hp==null||!maxhp)return '<div class="vrow"><span style="flex:1">❤️ 生命</span><b>——</b></div>';
+  const pct=Math.max(0,Math.min(100,hp/maxhp*100));
+  return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12px;color:#40536a"><span>❤️ 生命</span><b>${hp} / ${maxhp}</b></div><div style="height:12px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7ab648,#a4d06a)"></div></div></div>`;
+}
+function skillsHtml(){ // 技能及伤害（魔兽角色面板的技能页签）
+  if(!combat)return '';
+  const dmg=combat.SKILL_DMG||[];
+  return '<div style="margin-top:6px;font-size:12px;color:#40536a"><b>技能</b></div>'+SKILLS.map((s,i)=>{
+    const d=dmg[i]?dmg[i].d:0;
+    return `<div class="vrow"><span style="flex:1">${s.icon} ${s.n}</span><b>${d>0?('伤害 '+d):(i===5?'增益':'—')}</b></div>`;
+  }).join('');
+}
 function renderPeerPanel(){
+  if(peerSelf){ renderSelfPanel(); return; }
   if(!peerTarget)return;
   const g=remotes.get(peerTarget);
   if(!g){ closePeerPanel(); toast('该玩家已离线'); return; }
   document.getElementById('peerTitle').textContent=remoteName(peerTarget);
+  const st=g.userData;
+  const roleTxt=remoteRoles[peerTarget]==='admin'?'管理员':'普通玩家';
   peerInfo.innerHTML=
     `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(remoteName(peerTarget))}</b></div>`+
-    `<div class="vrow"><span style="flex:1">身份</span><b>${remoteRoles[peerTarget]==='admin'?'管理员':'普通玩家'}</b></div>`+
-    `<div class="vrow"><span style="flex:1">性别</span><b>${g.userData.sex?chatEsc(g.userData.sex):'未设置'}</b></div>`+
-    `<div class="vrow"><span style="flex:1">年龄</span><b>${g.userData.age?chatEsc(g.userData.age):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">称号</span><b>${roleTxt}</b></div>`+
+    hpBarHtml(st.hp,st.maxhp)+
+    `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills!=null?st.kills:'——'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">职业</span><b>${st.ch?'自定义角色':'默认剑客'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">皮肤</span><b>${st.skin?((SKINS.find(s=>s.id===st.skin)||{name:st.skin}).name):'默认'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">性别</span><b>${st.sex?chatEsc(st.sex):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">年龄</span><b>${st.age?chatEsc(st.age):'未设置'}</b></div>`+
     `<div class="vrow"><span style="flex:1">坐标</span><b>${g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)}</b></div>`+
-    `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`;
+    `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`+
+    skillsHtml();
   let ops='<button type="button" id="peerDm">💬 私聊</button>';
   if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理':'任命管理'}</button>`;
   if(isAdmin()){
@@ -2178,8 +2203,32 @@ function tpToPeer(id){
   if(netUp)pub(posMsg());
   toast('已传送到 '+remoteName(id)+' 身边');
 }
-function openPeerPanel(id){ peerTarget=id; closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
-function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; }
+function openPeerPanel(id){ peerTarget=id; peerSelf=false; if(peerTimer){clearInterval(peerTimer);peerTimer=null;} closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
+function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; peerSelf=false; if(peerTimer){clearInterval(peerTimer);peerTimer=null;} }
+function renderSelfPanel(){ // 自己的角色资料（魔兽角色面板式，生命实时刷新）
+  document.getElementById('peerTitle').textContent='我的角色';
+  const st=combat?combat.combatStats():{hp:100,maxhp:100,kills:0};
+  peerInfo.innerHTML=
+    `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(myName)}</b></div>`+
+    `<div class="vrow"><span style="flex:1">称号</span><b>${role==='super'?'超级管理员':isAdmin()?'管理员':'普通玩家'}</b></div>`+
+    hpBarHtml(st.hp,st.maxhp)+
+    `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills}</b></div>`+
+    `<div class="vrow"><span style="flex:1">职业</span><b>${selChar?'自定义角色':'默认剑客'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">皮肤</span><b>${(SKINS.find(s=>s.id===curSkin)||{name:curSkin}).name}</b></div>`+
+    `<div class="vrow"><span style="flex:1">性别</span><b>${mySex?chatEsc(mySex):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">年龄</span><b>${myAge?chatEsc(myAge):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">坐标</span><b>${playerX.toFixed(1)}, ${playerZ.toFixed(1)}</b></div>`+
+    `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`+
+    skillsHtml();
+  peerOps.innerHTML='<button type="button" id="peerSelfClose">✕ 关闭</button>';
+  document.getElementById('peerSelfClose').onclick=closePeerPanel;
+}
+function openSelfPanel(){ // 点左上血条打开自己的角色资料
+  peerSelf=true; peerTarget=null; closeOtherPanels('peerBox');
+  peerBox.style.display='block'; renderSelfPanel();
+  if(peerTimer)clearInterval(peerTimer);
+  peerTimer=setInterval(()=>{ if(peerSelf&&peerBox.style.display==='block')renderSelfPanel(); else{clearInterval(peerTimer);peerTimer=null;} },1000);
+}
 document.getElementById('peerClose').addEventListener('click',closePeerPanel);
 function sendChat(){
   const txt=chatIn.value.trim(); if(!txt)return;
@@ -2474,7 +2523,8 @@ if(combat){
   combat.initCombat({
     scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
     placedObjs,playerPos:()=>({x:playerX,z:playerZ}),
-    respawn:()=>{ playerX=0; playerZ=5.4; }
+    respawn:()=>{ playerX=0; playerZ=5.4; },
+    openProfile:openSelfPanel
   });
 }
 __bootStage('联机连接中…',92);
