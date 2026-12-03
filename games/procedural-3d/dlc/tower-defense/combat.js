@@ -155,12 +155,25 @@ function damagePlayer(dmg,fromName){
 
 // ---------- 技能伤害（玩家放技能时调用） ----------
 const SKILL_DMG=[{d:30,r:2.6,f:1.2},{d:18,r:3.4,f:0},{d:25,r:2.4,f:1.0},{d:45,r:3.8,f:.8},{d:60,r:4.4,f:1.5},{d:0,r:0,f:0}];
+// 目标锁定：优先锁技能触及范围内最近的怪物（自家+远程镜像都算）；没有目标就打角色正前方
+function findTarget(px,pz,reach){
+  let best=null,bd=reach*reach;
+  const consider=pos=>{ const dx=pos.x-px,dz=pos.z-pz,d2=dx*dx+dz*dz; if(d2<=bd){bd=d2;best=pos;} };
+  for(const m of myMonsters.values()) if(m.root) consider({x:m.root.position.x,z:m.root.position.z});
+  for(const m of remoteMonsters.values()) if(m.root) consider({x:m.root.position.x,z:m.root.position.z});
+  return best;
+}
 export function combatSkill(i,px,pz,ry,buffed){
-  const s=SKILL_DMG[i]; if(!s||!s.d)return;
+  const s=SKILL_DMG[i]; if(!s||!s.d)return null;
   const dmg=Math.round(s.d*(buffed?1.5:1));
-  const x=px+Math.sin(ry)*s.f, z=pz+Math.cos(ry)*s.f;
+  const reach=s.f+s.r;
+  const tgt=findTarget(px,pz,reach);
+  let x,z,locked=false;
+  if(tgt){ x=tgt.x; z=tgt.z; locked=true; }
+  else{ x=px+Math.sin(ry)*s.f; z=pz+Math.cos(ry)*s.f; }
   C.pub({t:'tdmg',x:+x.toFixed(1),z:+z.toFixed(1),r:s.r,dmg,from:C.myId});
   applyAreaDamage(x,z,s.r,dmg,true);
+  return {x:+x.toFixed(2),z:+z.toFixed(2),locked};
 }
 function applyAreaDamage(x,z,r,dmg,local){
   let hit=0;

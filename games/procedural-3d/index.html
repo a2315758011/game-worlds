@@ -880,7 +880,7 @@ function fxSlash(sc=1,src){
   const mk=(rad,tube,color,dy)=>{
     const m=new THREE.Mesh(new THREE.TorusGeometry(rad,tube,6,24,Math.PI*.85),
       new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
-    m.position.copy(P.position); m.position.y=1.35+dy;
+    m.position.copy(P.position); m.position.y=P.position.y+1.35+dy;
     m.rotation.y=R+Math.PI*.08;
     addFx(m,.3,f=>{ const k=f.t/f.life; f.obj.material.opacity=.95*(1-k); f.obj.scale.setScalar(1+k*.8); f.obj.rotation.z=-k*1.3; });
   };
@@ -888,7 +888,7 @@ function fxSlash(sc=1,src){
   mk(1.33*sc,.08*sc,0x6fb4ff,.01);
   const f2=Math.sin(R), f3=Math.cos(R);
   for(let i=0;i<12;i++){
-    spawnP(new THREE.Vector3(P.position.x+f2*1.3*sc+(Math.random()-.5)*.6, 1.1+Math.random()*.7, P.position.z+f3*1.3*sc+(Math.random()-.5)*.6),
+    spawnP(new THREE.Vector3(P.position.x+f2*1.3*sc+(Math.random()-.5)*.6, P.position.y+1.1+Math.random()*.7, P.position.z+f3*1.3*sc+(Math.random()-.5)*.6),
       new THREE.Vector3(f2*2+(Math.random()-.5)*2, 1+Math.random()*2, f3*2+(Math.random()-.5)*2),
       i%3?0x9fd4ff:0xffffff, (.12+Math.random()*.1)*sc, .35+Math.random()*.2, 4);
   }
@@ -896,11 +896,11 @@ function fxSlash(sc=1,src){
 function fxAxe(){
   const m=new THREE.Mesh(new THREE.RingGeometry(.5,.9,40),
     new THREE.MeshBasicMaterial({color:0xffd090,transparent:true,opacity:.85,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
-  m.rotation.x=-Math.PI/2; m.position.copy(player.position); m.position.y=.1;
+  m.rotation.x=-Math.PI/2; m.position.copy(player.position); m.position.y=player.position.y+.1;
   addFx(m,.5,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*5); f.obj.material.opacity=.85*(1-k); });
   const f2=Math.sin(playerVisual.rotation.y), f3=Math.cos(playerVisual.rotation.y);
   for(let i=0;i<16;i++){
-    spawnP(new THREE.Vector3(player.position.x+f2*1.6+(Math.random()-.5)*.8, .3+Math.random()*1.2, player.position.z+f3*1.6+(Math.random()-.5)*.8),
+    spawnP(new THREE.Vector3(player.position.x+f2*1.6+(Math.random()-.5)*.8, player.position.y+.3+Math.random()*1.2, player.position.z+f3*1.6+(Math.random()-.5)*.8),
       new THREE.Vector3(f2*3+(Math.random()-.5)*3, 1.5+Math.random()*2, f3*3+(Math.random()-.5)*3),
       i%2?0xffc890:0xffe8c8, .2+Math.random()*.15, .4+Math.random()*.25, 5);
   }
@@ -926,7 +926,7 @@ function fxStorm(src){
     f.n=(f.n||0)+1;
     if(f.n%5===0){
       const a=Math.random()*Math.PI*2;
-      spawnP(new THREE.Vector3(P.position.x+Math.cos(a)*1.5,.6+Math.random()*1.4,P.position.z+Math.sin(a)*1.5),
+      spawnP(new THREE.Vector3(P.position.x+Math.cos(a)*1.5,P.position.y+.6+Math.random()*1.4,P.position.z+Math.sin(a)*1.5),
         new THREE.Vector3(-Math.sin(a)*2,1,-Math.cos(a)*2), 0x8fc8ff, .22, .5);
     }
   });
@@ -935,52 +935,55 @@ function fxGhost(src){
   const P=src||player;
   const m=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.85,4,8),
     new THREE.MeshBasicMaterial({color:0x6fb4ff,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
-  m.position.copy(P.position); m.position.y=1.05;
+  m.position.copy(P.position); m.position.y=P.position.y+1.05;
   addFx(m,.4,f=>{ const k=f.t/f.life; f.obj.material.opacity=.45*(1-k); f.obj.scale.setScalar(1-k*.4); });
-  spawnP(new THREE.Vector3(P.position.x,1+Math.random()*.6,P.position.z),
+  spawnP(new THREE.Vector3(P.position.x,P.position.y+1+Math.random()*.6,P.position.z),
     new THREE.Vector3((Math.random()-.5)*.5,.5,(Math.random()-.5)*.5), 0x6fb4ff, .3, .3);
 }
-function fxRing(src){
+function fxRing(src,cast){
   const P=src||player;
+  // 落点：优先用锁定目标位置；否则角色正前方（战意 buff 传自身坐标即原地）
+  const cp=cast||castPoint(0.8,P);
+  const y0=P.position.y;
   const m=new THREE.Mesh(new THREE.RingGeometry(.5,.85,40),
     new THREE.MeshBasicMaterial({color:0xffc890,transparent:true,opacity:.9,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
-  m.rotation.x=-Math.PI/2; m.position.copy(P.position); m.position.y=.06;
+  m.rotation.x=-Math.PI/2; m.position.set(cp.x,y0+.06,cp.z);
   addFx(m,.6,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*7); f.obj.material.opacity=.9*(1-k); });
   const m2=new THREE.Mesh(new THREE.RingGeometry(.9,1,40),
     new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
-  m2.rotation.x=-Math.PI/2; m2.position.copy(m.position); m2.position.y=.07;
+  m2.rotation.x=-Math.PI/2; m2.position.set(cp.x,y0+.07,cp.z);
   addFx(m2,.5,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*9); f.obj.material.opacity=.7*(1-k); });
   for(let i=0;i<10;i++){
     const d=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.09),new THREE.MeshBasicMaterial({color:0x8a6a4a}));
-    d.position.copy(P.position); d.position.y=.1;
+    d.position.set(cp.x+(Math.random()-.5),y0+.1,cp.z+(Math.random()-.5));
     const vx=(Math.random()-.5)*3.5, vz=(Math.random()-.5)*3.5, vy=2.5+Math.random()*3;
     addFx(d,.9,(f,fdt)=>{ f.obj.position.x+=vx*fdt; f.obj.position.y+=vy*fdt*(1.2-f.t/f.life); f.obj.position.z+=vz*fdt; f.obj.rotation.x+=.25; f.obj.rotation.y+=.2; });
   }
   for(let i=0;i<14;i++){
     const a=Math.random()*Math.PI*2, r=.6+Math.random()*.8;
-    spawnP(new THREE.Vector3(P.position.x+Math.cos(a)*r,.15,P.position.z+Math.sin(a)*r),
+    spawnP(new THREE.Vector3(cp.x+Math.cos(a)*r,y0+.15,cp.z+Math.sin(a)*r),
       new THREE.Vector3(Math.cos(a)*1.5,.8+Math.random(),Math.sin(a)*1.5),
       i%2?0xffc890:0xfff0dd, .3+Math.random()*.25, .5+Math.random()*.3, 1.5);
   }
 }
-function fxBolt(x,z){
+function fxBolt(x,z,y0=0){
   const h=14, segs=4;
   for(let s=0;s<segs;s++){
-    const y0=s*h/segs, y1=(s+1)*h/segs;
+    const ya=y0+s*h/segs, yb=y0+(s+1)*h/segs;
     const off=(Math.random()-.5)*.9;
     const m=new THREE.Mesh(new THREE.CylinderGeometry(.04,.09,h/segs*1.15,6,1,true),
       new THREE.MeshBasicMaterial({color:0xeaf4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
-    m.position.set(x+off*(s/segs), (y0+y1)/2, z+(Math.random()-.5)*.5);
+    m.position.set(x+off*(s/segs), (ya+yb)/2, z+(Math.random()-.5)*.5);
     m.rotation.z=(Math.random()-.5)*.15;
     addFx(m,.4,f=>{ const k=f.t/f.life; f.obj.material.opacity=(1-k)*(Math.random()>.3?1:.4); });
   }
   const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xcfe8ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
-  gl.position.set(x,.4,z); gl.scale.setScalar(3);
+  gl.position.set(x,y0+.4,z); gl.scale.setScalar(3);
   addFx(gl,.45,f=>{ const k=f.t/f.life; f.obj.material.opacity=1-k; f.obj.scale.setScalar(3+k*4); });
-  const l=new THREE.PointLight(0xaaccff,50,24); l.position.set(x,3,z);
+  const l=new THREE.PointLight(0xaaccff,50,24); l.position.set(x,y0+3,z);
   addFx(l,.4,f=>{ f.obj.intensity=50*(1-f.t/f.life); });
   for(let i=0;i<14;i++){
-    spawnP(new THREE.Vector3(x+(Math.random()-.5)*.6,.3,z+(Math.random()-.5)*.6),
+    spawnP(new THREE.Vector3(x+(Math.random()-.5)*.6,y0+.3,z+(Math.random()-.5)*.6),
       new THREE.Vector3((Math.random()-.5)*5,2+Math.random()*4,(Math.random()-.5)*5),
       i%2?0xd8ecff:0xffffff, .15+Math.random()*.15, .4+Math.random()*.3, 6);
   }
@@ -993,35 +996,44 @@ let buffT=0, act=null, shakeT=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease=t=>t*t*(3-2*t);
 function setAct(n,d){ act={name:n,t:0,dur:d,f1:false,f2:0,a0:armR?armR.rotation.x:0}; }
+// 无锁定目标时的默认落点：角色正前方 f 米（与战斗模块的正前方伤害中心一致）
+function castPoint(f,src){
+  const P=src||player;
+  const ry=src?src.rotation.y:playerVisual.rotation.y;
+  return {x:P.position.x+Math.sin(ry)*f, z:P.position.z+Math.cos(ry)*f};
+}
 function playSkill(i){
   if(cds[i]>0) return;
   const cm=buffT>0? .55:1;
   cds[i]=cdMax[i]*cm;
+  // 目标锁定在战斗模块里做：有怪锁最近的（有距离限制），没怪打正前方；返回落点给特效用
+  const cast=combat?combat.combatSkill(i,playerX,playerZ,playerVisual.rotation.y,buffT>0):null;
   if(i===0){ setAct('attack',.32); sfx.slash(); fxSlash(); }
   if(i===1){ setAct('storm',2.2); sfx.storm(); fxStorm(); }
   if(i===2){ setAct('dash',.3); sfx.dash(); }
-  if(i===3){ setAct('slam',.5); sfx.slam(); }
-  if(i===4){ setAct('ult',1.2); sfx.thunder(); }
+  if(i===3){ setAct('slam',.5); sfx.slam(); if(cast)act.cast=cast; }
+  if(i===4){ setAct('ult',1.2); sfx.thunder(); if(cast)act.cast=cast; }
   if(i===5){ buffT=6; setAct('buff',.8); sfx.buff(); }
-  pub({t:'fx',id:myId,k:i});
-  if(combat)combat.combatSkill(i,playerX,playerZ,playerVisual.rotation.y,buffT>0);
+  pub({t:'fx',id:myId,k:i,cx:cast?cast.x:undefined,cz:cast?cast.z:undefined});
 }
 
 // 远程玩家技能特效：按消息里的技能编号在对方小人位置复现
 const RACTS={0:['attack',.32],1:['storm',2.2],2:['dash',.3],3:['slam',.5],4:['ult',1.2],5:['buff',.8]};
-function remoteFx(k,g){
+function remoteFx(k,g,cx,cz){
   g.userData.bump=1;
   const ra=RACTS[k]; if(ra) g.userData.act={name:ra[0],t:0,dur:ra[1]};
   const P=g.position, R=g.rotation.y;
+  const cp=(cx!=null&&cz!=null)?{x:cx,z:cz}:null;
   if(k===0) fxSlash(1,g);
   else if(k===1) fxStorm(g);
   else if(k===2) fxGhost(g);
-  else if(k===3) fxRing(g);
+  else if(k===3) fxRing(g,cp);
   else if(k===4){
-    const fx2=Math.sin(R), fz2=Math.cos(R), rx2=Math.cos(R), rz2=-Math.sin(R);
-    [-2,0,2].forEach((o,i)=>setTimeout(()=>fxBolt(P.x+rx2*o+fx2*1.5, P.z+rz2*o+fz2*1.5),i*170));
+    const c=cp||castPoint(1.5,g);
+    const rx2=Math.cos(R), rz2=-Math.sin(R), y0=P.y;
+    [-2,0,2].forEach((o,i)=>setTimeout(()=>fxBolt(c.x+rx2*o, c.z+rz2*o, y0),i*170));
   }
-  else if(k===5) fxRing(g);
+  else if(k===5) fxRing(g,{x:P.x,z:P.z});
 }
 const flashEl=document.getElementById('flash');
 
@@ -1235,14 +1247,15 @@ function animate(){
       if(t-act.f2>.05){ fxGhost(); act.f2=t; }
     }else if(act.name==='slam'){
       armR.rotation.x=.6-3.4*ease(Math.min(p*1.6,1));
-      if(!act.f1&&p>.45){ act.f1=true; fxRing(); if(!reduced) shakeT=.25; }
+      if(!act.f1&&p>.45){ act.f1=true; fxRing(null,act.cast); if(!reduced) shakeT=.25; }
     }else if(act.name==='ult'){
       armL.rotation.x=armR.rotation.x=-2.9*ease(Math.min(p*2,1));
       if(!act.f1&&p>.3){
         act.f1=true;
-        const fy=playerVisual.rotation.y, fx2=Math.sin(fy), fz2=Math.cos(fy);
-        const rx2=Math.cos(fy), rz2=-Math.sin(fy);
-        [-2,0,2].forEach((o,k)=>setTimeout(()=>fxBolt(playerX+rx2*o+fx2*1.5, playerZ+rz2*o+fz2*1.5),k*170));
+        const cp=act.cast||castPoint(1.5);
+        const fy=playerVisual.rotation.y, rx2=Math.cos(fy), rz2=-Math.sin(fy);
+        const y0=player.position.y;
+        [-2,0,2].forEach((o,k)=>setTimeout(()=>fxBolt(cp.x+rx2*o, cp.z+rz2*o, y0),k*170));
         flashEl.style.opacity=.55;
         if(!reduced) shakeT=.5;
       }
@@ -1743,7 +1756,7 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='tdcfg'){ if(d.p&&await verifyAuth(d,true)){ let c; try{c=JSON.parse(d.p).c}catch(e){return} window.__tdPub=c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(c); if(combat)combat.combatCfg(c); } }
   else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
   else if(d.t==='restore'){ adoptMap(d.placements,d.ts); scheduleMapPublish(); }
-  else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g); }
+  else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g,d.cx,d.cz); }
   else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
   else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); }

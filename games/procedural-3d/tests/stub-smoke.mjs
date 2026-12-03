@@ -400,5 +400,33 @@ console.log('套件12：联机状态小点');
   ok(html.includes("netDot.addEventListener('click',()=>helpBox.classList.toggle('open'))"),'点小点可打开帮助面板');
 }
 
+// ---------- 套件13：技能落点锁定与特效高度 ----------
+console.log('套件13：技能落点锁定与特效高度');
+{
+  const cb=(await import('fs')).readFileSync(new URL('../dlc/tower-defense/combat.js',import.meta.url),'utf8');
+  ok(cb.includes('function findTarget(px,pz,reach)'),'combat.js 有最近目标查找函数');
+  ok(cb.includes('const reach=s.f+s.r;'),'锁定距离=技能射程+怪物半径');
+  ok(cb.includes('return {x:+x.toFixed(2),z:+z.toFixed(2),locked};'),'技能落点返回坐标与锁定标记');
+  ok(cb.includes('px+Math.sin(ry)*s.f'),'无目标时默认打角色正前方');
+  // findTarget 行为验证：提取 findTarget 到 combatSkill 之间代码，注入假怪物表
+  const seg=cb.slice(cb.indexOf('function findTarget(px,pz,reach)'),cb.indexOf('function combatSkill')).replace(/export\s*;?/g,'');
+  const mk=x=>({root:{position:{x,z:0}}});
+  const asMap=arr=>new Map(arr.map((m,i)=>[i,m]));
+  const run=(my,rem,px,pz)=>new Function('myMonsters','remoteMonsters','px','pz',seg+';return findTarget(px,pz,5);')(asMap(my),asMap(rem),px,pz);
+  ok(run([mk(3)],[],0,0)&&run([mk(3)],[],0,0).x===3,'范围内怪可被锁定');
+  ok(run([mk(4),mk(2)],[],0,0).x===2,'多目标取最近');
+  ok(run([mk(9)],[],0,0)===null,'范围外(9>reach5)不锁定');
+  ok(run([],[mk(4.9)],0,0).x===4.9,'远程镜像怪(4.9)也可锁');
+  // index.html：特效相对高度与落点广播
+  ok(html.includes('m.position.y=P.position.y+1.35+dy'),'斩击特效跟随人物高度');
+  ok(html.includes('function fxBolt(x,z,y0=0)'),'雷击特效支持传入基准高度');
+  ok(html.includes('function fxRing(src,cast)'),'环形特效支持指定落点');
+  ok(html.includes('const cp=cast||castPoint(0.8,P)'),'默认落点为角色正前方');
+  ok(html.includes('if(cast)act.cast=cast'),'动画动作携带锁定落点');
+  ok(html.includes("pub({t:'fx',id:myId,k:i,cx:cast?cast.x:undefined,cz:cast?cast.z:undefined})"),'联机广播技能落点');
+  ok(html.includes('remoteFx(d.k,g,d.cx,d.cz)'),'远端按广播落点播放特效');
+  ok(html.includes('else if(k===5) fxRing(g,{x:P.x,z:P.z})'),'原地增益特效落在自己脚下');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
