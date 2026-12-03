@@ -3,6 +3,7 @@
 import * as THREE from '../three.module.min.js';
 import { GLTFLoader } from '../dlc/tower-defense/GLTFLoader.js';
 import { parseUgcZip, UgcStore, computeSha256, makeUgcPreview, TYPES } from './ugc-core.js';
+import { inspectPack, reportHtml } from './ugc-inspect.js';
 
 const LS_CATALOG = 'gw3d_ugc_catalog';   // 房间公共目录（联机同步）
 const LS_DLREC = 'gw3d_ugc_dlrec';       // 下载记录（localStorage 存 JSON，量小够用）
@@ -151,6 +152,9 @@ async function renderLib(el) {
   el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (!confirm('删除该资源包？')) return; await store.delete(b.dataset.rm); renderLib(el); });
   el.querySelectorAll('[data-pub]').forEach(b => b.onclick = async () => {
     const p = await store.get(b.dataset.pub); if (!p) return;
+    // GW-UGC 2.0 发布闸门：体检有不兼容项的包禁止发布，不给玩家跑不起来的资源
+    const gate = inspectPack(p.manifest, p.files instanceof Map ? p.files : new Map(p.files || []));
+    if (gate.plan.incompatible.length) { ctx.toast('拒绝发布：' + gate.plan.incompatible[0]); showInspectReport(p, gate); return; }
     const catalog = getCatalog();
     const i = catalog.findIndex(c => c.id === p.id);
     if (i >= 0 && catalog[i].version === p.version) { catalog.splice(i, 1); ctx.toast('已下架'); }
@@ -184,7 +188,11 @@ async function renderLib(el) {
       const pubd = getCatalog().find(c => c.id === parsed.manifest.id && c.version === parsed.manifest.version && c.sha256);
       if (pubd && pubd.sha256 !== sha) { ctx.toast('已拒绝：与公共目录已发布版本的哈希不一致（可能被篡改或传错包）'); return; }
       const rec = await store.put({ manifest: parsed.manifest, files: parsed.files, sha256: sha });
-      ctx.toast('上传成功：' + rec.name + (parsed.warnings.length ? '（' + parsed.warnings.length + ' 条警告）' : ''));
+      // GW-UGC 2.0：上传即体检——盘点资源、发现问题、给出修复计划（不只看上传成功）
+      const insp = inspectPack(parsed.manifest, parsed.files);
+      const bad = insp.plan.incompatible.length;
+      ctx.toast('上传成功：' + rec.name + (bad ? '（体检发现不兼容问题，看资源库里的报告）' : ''));
+      showInspectReport(rec, insp);
       renderLib(el);
     } catch (err) { ctx.toast('上传失败：' + err.message); }
   };
@@ -206,6 +214,20 @@ async function renderLib(el) {
       if (c) downloadAndInstall(c, el);
     });
   }
+}
+
+// ---------- 资源体检报告弹层（GW-UGC 2.0 适配中心） ----------
+function showInspectReport(pack, insp) {
+  if (pv) { pv.dispose(); pv = null; }
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,30,.92);display:flex;flex-direction:column';
+  ov.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;color:#fff"><b>资源体检：${esc(pack.name)}</b><span style="flex:1"></span><button id="ugcInspX">知道了</button></div>
+    <div style="flex:1;overflow:auto;background:#fff;margin:0 10px 10px;border-radius:10px;padding:10px">
+      <div style="font-size:12px;color:#567">模型 ${insp.inventory.models.length} · 动画 ${insp.inventory.animations.length} · 图标 ${insp.inventory.icons.length} · 音频 ${insp.inventory.audio.length} · 特效 ${insp.inventory.effects.length} · 交互 ${insp.inventory.interactions.length}</div>
+      ${reportHtml(insp, esc)}
+    </div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#ugcInspX').onclick = () => ov.remove();
 }
 
 async function previewPack(id) {

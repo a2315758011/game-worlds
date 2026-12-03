@@ -1241,5 +1241,53 @@ console.log('套件33：管理员飞行');
   ok(html.includes('✈️飞行：管理员在「?」面板点「飞行」开关'),'帮助说明包含飞行操作');
 }
 
+// ---------- 套件34：GW-UGC 2.0 资源自动识别与适配中心 ----------
+console.log('套件34：GW-UGC 2.0 适配中心');
+{
+  const insp = await import(new URL('../ugc/ugc-inspect.js', import.meta.url));
+  const ugc = await import(new URL('../ugc/ugc-core.js', import.meta.url));
+  const slimeBytes = new Uint8Array(readFileSync(join(root, 'dlc/tower-defense/assets/enemies/slime.glb')));
+  const slimeBuf = slimeBytes.buffer.slice(slimeBytes.byteOffset, slimeBytes.byteOffset + slimeBytes.byteLength);
+  const fetchAsset = async () => slimeBuf;
+  // GLB 探查：用真实史莱姆模型验证
+  const probe = insp.probeGlb(slimeBytes);
+  ok(probe.ok && probe.meshes >= 1, 'GLB 探查能读出网格数');
+  ok(Array.isArray(probe.animations), 'GLB 探查返回动画片段列表');
+  ok(insp.probeGlb(new Uint8Array([1, 2, 3, 4])).ok === false, '非 GLB 数据探查报错不抛异常');
+  // 体检：完整测试包应无 incompatible
+  const goodZip = await ugc.createTestPack(fetchAsset);
+  const good = await ugc.parseUgcZip(goodZip);
+  const inspGood = insp.inspectPack(good.manifest, good.files);
+  ok(inspGood.plan.incompatible.length === 0, '合规测试包体检无不兼容项');
+  ok(inspGood.inventory.models.length >= 1, '体检盘点出模型资源');
+  // 体检：损坏模型 → incompatible + 发布闸门
+  const brokenManifest = { ...good.manifest, models: [{ file: 'models/broken.glb', role: 'body' }], animations: [] };
+  const brokenFiles = new Map(good.files); brokenFiles.set('models/broken.glb', new Uint8Array([1, 2, 3, 4, 5]));
+  const inspBad = insp.inspectPack(brokenManifest, brokenFiles);
+  ok(inspBad.plan.incompatible.length >= 1, '损坏模型被判定为不兼容');
+  ok(insp.reportHtml(inspBad).includes('不兼容'), '体检报告渲染不兼容区块');
+  // 角色包缺 idle/attack → 需配置或自动生成
+  const noAnim = { ...good.manifest, animations: [] };
+  const inspNoAnim = insp.inspectPack(noAnim, good.files);
+  ok(inspNoAnim.plan.autoGen.some(s => s.includes('idle')), '缺 idle 进自动生成计划');
+  ok(inspNoAnim.plan.needConfig.some(s => s.includes('攻击')), '缺攻击动画进需配置计划');
+  // 音频未绑定 → needConfig；未引用文件 → autoFix
+  const withAudio = { ...good.manifest, audio: [{ file: 'audio/x.ogg', bind: undefined }] };
+  const af = new Map(good.files); af.set('audio/x.ogg', new Uint8Array([1, 2, 3])); af.set('extra/notes.json', new Uint8Array([1, 2, 3]));
+  const inspAudio = insp.inspectPack(withAudio, af);
+  ok(inspAudio.plan.needConfig.some(s => s.includes('x.ogg')), '未绑定音频进需配置计划');
+  ok(inspAudio.plan.autoFix.some(s => s.includes('未引用')), '未引用文件进自动修复计划');
+  // 接线：上传即体检 + 发布闸门
+  const admSrc = readFileSync(join(root, 'ugc/ugc-admin.js'), 'utf-8');
+  ok(admSrc.includes("import { inspectPack, reportHtml } from './ugc-inspect.js'"), '管理台引入体检模块');
+  ok(admSrc.includes('const insp = inspectPack(parsed.manifest, parsed.files);'), '上传成功即运行体检');
+  ok(admSrc.includes('showInspectReport(rec, insp)'), '上传后展示体检报告');
+  ok(admSrc.includes('if (gate.plan.incompatible.length) { ctx.toast(\'拒绝发布：\''), '发布闸门拦截不兼容包');
+  // 规范文档记录 2.0
+  const specSrc = readFileSync(join(root, 'ugc/ugc-spec.md'), 'utf-8');
+  ok(specSrc.includes('GW-UGC 2.0') && specSrc.includes('资源自动修复与适配中心'), '规范文档记录 2.0 架构与适配中心');
+  ok(specSrc.includes('G8 运行时系统'), '规范文档记录八大模块验收');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
