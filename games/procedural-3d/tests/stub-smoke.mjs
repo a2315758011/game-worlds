@@ -1494,5 +1494,45 @@ console.log('套件39：首屏下载速度显示');
   }
 }
 
+// ---------- 套件41：第26轮——禁言收音端静音+禁言指令签名防伪造 ----------
+console.log('套件41：禁言收音端静音+禁言指令签名防伪造');
+{
+  const vs=readFileSync(join(root,'dlc/voice.js'),'utf-8');
+  // P1：收音端对被禁言玩家直接静音（P2P 与中转两条线路），不再依赖对方自觉闭麦
+  ok((vs.match(/if\(mutedSet\.has\((e\.playerId|pid)\)\)v=0;/g)||[]).length===2,'tick两条线路都对被禁言玩家静音');
+  // 禁言指令改为签名负载：管理员/超管发 vmute 必须带签名
+  ok(vs.includes('const p=JSON.stringify({target,muted});')&&vs.includes('msg.auth=await ctx.signPayload(p);'),'muteToggle发出带签名的负载消息');
+  ok(vs.includes('const j=JSON.parse(d.p)')&&vs.includes('muted=!!j.muted'),'onMuteMsg解析签名负载格式');
+  // 主脚本：vmute 必须验签（超管签名或已登记管理员签名），vcert 登记需管理码证明
+  ok(/d\.t==='vmute'\)\{[\s\S]{0,200}verifyAuth\(d,true\)[\s\S]{0,200}verifySig\(d,adminPubs\[d\.id\]\)[\s\S]{0,200}if\(okSuper\|\|okAdmin\)/.test(html),'vmute分支强制验签后才执行');
+  ok(html.includes("d.t==='vcert'")&&/d\.t==='vcert'[\s\S]{0,300}codeHashOf\(roomCfg\.adminCode/.test(html),'管理员公钥登记需管理码证明且仅超管处理');
+  ok(html.includes("apubs:role==='super'?(roomCfg.adminPubs||{}):undefined"),'roles签名消息携带管理员公钥登记表');
+  ok(html.includes('adminPubs=r.apubs||{}'),'登记表只来自验签过的roles消息');
+  ok(!html.includes('delete roomCfg.adminCode')&&html.includes('roomCfg.adminCode=c.trim()'),'超管本机保留管理码明文用于校验登记');
+  ok(html.includes('delete roomCfg.adminPubs[tid]'),'收回管理员同步作废其签名登记');
+  ok(html.includes('remoteRoles,pub,signPayload,'),'语音模块接入签名能力');
+  ok(html.includes('async function verifySig(d,pubJson)')&&html.includes('return verifySig(d,pj);'),'验签逻辑抽出复用且verifyAuth行为不变');
+  // 行为测试：提取真实 tick 源码——被禁言玩家音量归零，未被禁言正常按距离出声
+  const tickSrc=vs.match(/function tick\(\)\{[\s\S]*?\n  \}/)[0];
+  const el={volume:0}; const gainCalls=[];
+  const mkTick=muted=>new Function('getPlayerPos','monitor','isAdmin','proxVol','peers','mqttPeers','pbActx','mutedSet',tickSrc+'\nreturn tick;')(
+    ()=>[0,0],true,()=>true,()=>1,
+    new Map([['pid1',{playerId:'p1',audioEl:el}]]),
+    new Map([['p1',{gain:{gain:{setTargetAtTime(v){gainCalls.push(v);}}}}]]),
+    {currentTime:0},
+    muted?new Set(['p1']):new Set()
+  );
+  mkTick(false)(); ok(el.volume===1&&gainCalls[0]===1,'未被禁言：P2P与中转音量正常');
+  mkTick(true)(); ok(el.volume===0&&gainCalls[1]===0,'被禁言：P2P与中转收音端都静音');
+  // 行为测试：提取真实 muteToggle 源码——管理员禁言带签名，非管理员被拒
+  const mtSrc=vs.match(/async function muteToggle\(target\)\{[\s\S]*?\n  \}/)[0];
+  const pubd=[]; const toasts=[];
+  const mkMT=adm=>new Function('isAdmin','mutedSet','pub','ctx','myId','toast',mtSrc+'\nreturn muteToggle;')(()=>adm,new Set(),m=>pubd.push(m),{signPayload:async p=>({sig:'x',pub:'k'})},'me',t=>toasts.push(t));
+  await mkMT(true)('p2');
+  ok(pubd.length===1&&pubd[0].t==='vmute'&&pubd[0].p===JSON.stringify({target:'p2',muted:true})&&pubd[0].auth&&pubd[0].auth.sig==='x','管理员禁言消息带签名负载');
+  await mkMT(false)('p2');
+  ok(pubd.length===1&&toasts.length===1,'非管理员禁言被拒且不发包');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

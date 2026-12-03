@@ -186,32 +186,40 @@ export function initVoice(ctx){
     const [mx,mz]=getPlayerPos();
     const mon=monitor&&isAdmin();
     peers.forEach(e=>{
-      const v=proxVol(e.playerId,mon,mx,mz);
+      let v=proxVol(e.playerId,mon,mx,mz);
+      if(mutedSet.has(e.playerId))v=0; // 被禁言：收音端直接静音，不依赖对方自觉闭麦
       if(e.audioEl.volume!==v)e.audioEl.volume=v;
     });
     if(pbActx)mqttPeers.forEach((e,pid)=>{
-      const v=proxVol(pid,mon,mx,mz);
+      let v=proxVol(pid,mon,mx,mz);
+      if(mutedSet.has(pid))v=0; // 中转线路同样收音端静音
       e.gain.gain.setTargetAtTime(v,pbActx.currentTime,.08);
     });
   }
 
   // ---------- 禁言 ----------
   function onMuteMsg(d){
-    if(!d||!d.target)return;
+    // 主脚本已验签（超管签名或已登记管理员签名），这里只解析与执行
+    let target,muted;
+    try{ const j=JSON.parse(d.p); target=j.target; muted=!!j.muted; }catch(e){ return; }
+    if(!target)return;
     const sender=d.id;
     const ok=sender===myId||remoteRoles[sender]==='admin'||remoteRoles[sender]==='super';
     if(!ok)return;
-    if(d.muted)mutedSet.add(d.target); else mutedSet.delete(d.target);
-    if(d.target===myId){
+    if(muted)mutedSet.add(target); else mutedSet.delete(target);
+    if(target===myId){
       syncSend();
-      toast(d.muted?'你已被管理员禁言':'你已被解除禁言');
+      toast(muted?'你已被管理员禁言':'你已被解除禁言');
     }
     if(ctx.onMuteListChange)ctx.onMuteListChange();
   }
-  function muteToggle(target){
+  async function muteToggle(target){
     if(!isAdmin()){ toast('只有管理员能禁言'); return; }
     const muted=!mutedSet.has(target);
-    pub({t:'vmute',id:myId,target,muted});
+    const p=JSON.stringify({target,muted});
+    const msg={t:'vmute',id:myId,p};
+    try{ if(ctx.signPayload)msg.auth=await ctx.signPayload(p); }catch(e){}
+    pub(msg);
     if(muted)mutedSet.add(target); else mutedSet.delete(target);
     if(ctx.onMuteListChange)ctx.onMuteListChange();
   }

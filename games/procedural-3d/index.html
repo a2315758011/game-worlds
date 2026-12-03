@@ -804,7 +804,7 @@ function ensureVoice(){
   return import('./dlc/voice.js').then(m=>{
     voiceApi=m.initVoice({
       getP2P:()=>(netMode==='p2p'?p2pRoom:null),
-      remotes,myId,isAdmin,toast,remoteRoles,pub,
+      remotes,myId,isAdmin,toast,remoteRoles,pub,signPayload,
       getPlayerPos:()=>[playerX,playerZ],
       getRemotePos:id=>{const g=remotes.get(id);return g?[g.position.x,g.position.z]:null;},
       onModeChange:updateVoiceUI,
@@ -1639,6 +1639,14 @@ async function signPayload(payloadStr){
   return {sig:b64e(sig),pub:await crypto.subtle.exportKey('jwk',kp.publicKey)};
 }
 let roomPubKey=lsGet('gw3d_roompub',null);
+async function verifySig(d,pubJson){
+  try{
+    if(!d||!d.auth||!d.auth.sig||!d.auth.pub||!d.p)return false;
+    if(JSON.stringify(d.auth.pub)!==pubJson)return false;
+    const key=await crypto.subtle.importKey('jwk',d.auth.pub,{name:'ECDSA',namedCurve:'P-256'},true,['verify']);
+    return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64d(d.auth.sig),ENC.encode(d.p));
+  }catch(e){return false;}
+}
 async function verifyAuth(d,needKnownKey){
   try{
     if(!d||!d.auth||!d.auth.sig||!d.auth.pub||!d.p)return false;
@@ -1647,8 +1655,7 @@ async function verifyAuth(d,needKnownKey){
     if(known){ if(known!==pj)return false; }
     else if(needKnownKey){ return false; }
     else { roomPubKey=pj; lsSet('gw3d_roompub',pj); }
-    const key=await crypto.subtle.importKey('jwk',d.auth.pub,{name:'ECDSA',namedCurve:'P-256'},true,['verify']);
-    return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64d(d.auth.sig),ENC.encode(d.p));
+    return verifySig(d,pj);
   }catch(e){return false;}
 }
 function publicCfg(){
@@ -1664,10 +1671,22 @@ async function pubCfg(){
   pub(msg);
 }
 async function pubRoles(){
-  const p=JSON.stringify({roles:Object.assign({},remoteRoles,role==='super'?{[myId]:'super'}:{})});
+  const p=JSON.stringify({roles:Object.assign({},remoteRoles,role==='super'?{[myId]:'super'}:{}),apubs:role==='super'?(roomCfg.adminPubs||{}):undefined});
   const msg={t:'roles',id:myId,p};
   if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
   pub(msg);
+}
+// 管理员禁言签名公钥登记表：只接受超管签名的 roles 消息分发，防冒充管理员发禁言指令
+let adminPubs={};
+async function pubVcert(){
+  if(role!=='admin')return;
+  try{
+    if(!myAdmCode)return;
+    const kp=await ensureKeys();
+    const pubJ=await crypto.subtle.exportKey('jwk',kp.publicKey);
+    const proof=await codeHashOf(myAdmCode,JSON.stringify(pubJ)+'|'+myId);
+    pub({t:'vcert',id:myId,pub:pubJ,proof});
+  }catch(e){}
 }
 async function pubTD(c){
   const p=JSON.stringify({c});
@@ -1702,6 +1721,7 @@ async function adoptSuperKey(code){
   }catch(e){return false;}
 }
 let myCode=null;
+let myAdmCode=null; // 管理员本人记住管理码明文，用于向超管登记签名公钥（不上传）
 (async function migrateCodes(){
   try{
     if(roomCfg.superCode&&!roomCfg.superHash&&role==='super'){
@@ -1711,7 +1731,7 @@ let myCode=null;
       const salt=rndHex(8);
       roomCfg.adminHash=await codeHashOf(roomCfg.adminCode,salt);
       roomCfg.adminSalt=salt;
-      delete roomCfg.adminCode;
+      // 保留 adminCode 明文在本机（不进 publicCfg 广播）：超管需要它校验管理员签名公钥登记
       lsSet('gw3d_cfg',roomCfg);
     }
   }catch(e){}
@@ -1769,8 +1789,8 @@ document.getElementById('codeBtn').addEventListener('click',async()=>{
     toast('已验证：超级管理');return;
   }
   if(roomCfg.adminHash){
-    if(await codeHashOf(c,roomCfg.adminSalt||'')===roomCfg.adminHash){role='admin';updatePermUI();toast('已验证：管理员');return;}
-  }else if(roomCfg.adminCode&&c===roomCfg.adminCode){role='admin';updatePermUI();toast('已验证：管理员');return;}
+    if(await codeHashOf(c,roomCfg.adminSalt||'')===roomCfg.adminHash){role='admin';myAdmCode=c;updatePermUI();toast('已验证：管理员');pubVcert();return;}
+  }else if(roomCfg.adminCode&&c===roomCfg.adminCode){role='admin';myAdmCode=c;updatePermUI();toast('已验证：管理员');pubVcert();return;}
   toast('验证码不对');
 });
 document.getElementById('bakBtn').addEventListener('click',()=>doBackup(false));
@@ -1798,7 +1818,8 @@ document.getElementById('setAdmBtn').addEventListener('click',async()=>{
     const salt=rndHex(8);
     roomCfg.adminHash=await codeHashOf(c.trim(),salt);
     roomCfg.adminSalt=salt;
-    delete roomCfg.adminCode;
+    roomCfg.adminCode=c.trim(); // 本机保留明文用于管理员公钥登记校验，不广播
+    roomCfg.adminPubs={}; // 管理码换了，旧登记全部作废
     lsSet('gw3d_cfg',roomCfg);pubCfg();toast('管理码已更新');
   }
   else if(c)toast('需6位数字');
@@ -1811,7 +1832,7 @@ document.getElementById('grantBtn').addEventListener('click',()=>{
   const idx=parseInt(prompt('选择玩家（输入序号，可任命/收回管理员）：\n'+list));
   if(!(idx>=1&&idx<=entries.length))return;
   const [tid,g]=entries[idx-1];
-  if(remoteRoles[tid]==='admin') delete remoteRoles[tid];
+  if(remoteRoles[tid]==='admin'){ delete remoteRoles[tid]; if(roomCfg.adminPubs){delete roomCfg.adminPubs[tid];lsSet('gw3d_cfg',roomCfg);} }
   else remoteRoles[tid]='admin';
   pubRoles(); applyRoles();
   toast((remoteRoles[tid]==='admin'?'已任命 ':'已收回 ')+(g.userData.name||tid)+' 的管理员权限');
@@ -1967,7 +1988,7 @@ async function handleNetMessage(d,fromPid){
       if(role==='super'&&myCode&&roomCfg.superEnc&&!admKeys)adoptSuperKey(myCode); }
     else if(!d.auth){ roomCfg.allowBuild=!!c.allowBuild; roomCfg.creative=!!c.creative; lsSet('gw3d_cfg',roomCfg); updatePermUI(); }
   } }
-  else if(d.t==='roles'){ if(d.p&&await verifyAuth(d,true)){ let r; try{r=JSON.parse(d.p).roles}catch(e){return} if(r){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,r); applyRoles(); } } }
+  else if(d.t==='roles'){ if(d.p&&await verifyAuth(d,true)){ let r; try{r=JSON.parse(d.p)}catch(e){return} if(r&&r.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,r.roles); adminPubs=r.apubs||{}; applyRoles(); if(role==='admin'&&!adminPubs[myId])pubVcert(); } } }
   else if(d.t==='tdcfg'){ if(d.p&&await verifyAuth(d,true)){ let c; try{c=JSON.parse(d.p).c}catch(e){return} window.__tdPub=c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(c); if(combat)combat.combatCfg(c); } }
   else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
   else if(d.t==='restore'){ adoptMap(d.placements,d.ts); scheduleMapPublish(); }
@@ -1978,7 +1999,19 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z,d.id); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ removeRemote(d.id, remotes.get(d.id)); }
-  else if(d.t==='vmute'){ if(voiceApi)voiceApi.onMuteMsg(d); }
+  else if(d.t==='vcert'){ // 管理员登记禁言签名公钥：超管用本机管理码明文校验证明，仅超管处理
+    if(role==='super'&&roomCfg.adminCode&&d.id&&d.pub&&d.proof){
+      try{
+        const h=await codeHashOf(roomCfg.adminCode,JSON.stringify(d.pub)+'|'+d.id);
+        if(h===d.proof){ roomCfg.adminPubs=roomCfg.adminPubs||{}; roomCfg.adminPubs[d.id]=JSON.stringify(d.pub); lsSet('gw3d_cfg',roomCfg); pubRoles(); }
+      }catch(e){}
+    }
+  }
+  else if(d.t==='vmute'){ // 禁言指令必须带签名：超管签名或已登记的管理员签名，防冒充管理员乱发
+    const okSuper=await verifyAuth(d,true);
+    const okAdmin=!okSuper&&adminPubs[d.id]?await verifySig(d,adminPubs[d.id]):false;
+    if(okSuper||okAdmin){ if(voiceApi)voiceApi.onMuteMsg(d); }
+  }
   else if(d.t==='vau'){ if(voiceApi)voiceApi.onMqttAudio(d); }
 }
 function pub(o){
