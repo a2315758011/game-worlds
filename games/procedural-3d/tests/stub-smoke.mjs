@@ -944,6 +944,15 @@ console.log('套件26：统一橡皮擦');
   // 未初始化时 eraseCell 安全返回 false（不抛错）
   ok([tp,bp2,zp,pp].every(m=>m.eraseCell(0,0)===false),'画笔模块未初始化时擦除安全返回 false');
   ok(bw.eraseCell(0,0)===false&&bf.eraseCell(0,0)===false&&br.eraseCell(0,0)===false,'建造模块未初始化时擦除安全返回 false');
+  // 套件27：迷你世界式物品栏——11格上限+第12格背包，背包翻页
+  ok(html.includes("b.id='bagSlotBtn'"),'物品栏背包格有固定锚点');
+  ok(html.includes('AssetStore.renderHotbarExtras(hotbarEl,placeKind,(k,name)=>{'),'物品栏追加背包资源槽位');
+  ok(html.includes('},3);'),'物品栏资源槽位限3格（8基础+3资源=11格）');
+  const asSrc=readFileSync(new URL('../dlc/asset-store.js',import.meta.url),'utf8');
+  ok(asSrc.includes('const BAG_PAGE = 24'),'背包翻页每页24件');
+  ok(asSrc.includes("hotbarEl.querySelector('#bagSlotBtn')"),'资源槽位插入背包格之前（背包固定最后）');
+  ok(asSrc.includes('data-bpnav="-1"')&&asSrc.includes('data-bpnav="1"'),'背包有上一页/下一页翻页按钮');
+  ok(asSrc.includes('第 ${bagPage + 1} / ${pages} 页'),'翻页显示页码与总数');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

@@ -98,18 +98,19 @@ export function makePlaced(kind, x, z) {
   return g;
 }
 
-// ---------- 底部物品栏扩展（背包资源槽位） ----------
-export function renderHotbarExtras(hotbarEl, placeKind, onPick) {
+// ---------- 底部物品栏扩展（背包资源槽位，迷你世界式：限量插入背包格之前） ----------
+export function renderHotbarExtras(hotbarEl, placeKind, onPick, maxSlots = 3) {
   if (!ctx) return;
   bAll().then(list => {
-    list.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)).slice(0, 32).forEach(rec => {
+    const bagBtn = hotbarEl.querySelector('#bagSlotBtn');
+    list.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)).slice(0, maxSlots).forEach(rec => {
       const k = 'u:' + rec.id;
       const d = document.createElement('div');
       d.className = 'slot' + (placeKind === k ? ' sel' : '');
       d.innerHTML = `${rec.icon || '📦'}<span class="cnt">∞</span>`;
       d.title = rec.name + '（背包资源）';
       d.onclick = () => onPick(k, rec.name);
-      hotbarEl.appendChild(d);
+      bagBtn ? hotbarEl.insertBefore(d, bagBtn) : hotbarEl.appendChild(d);
     });
   }).catch(() => {});
 }
@@ -118,6 +119,8 @@ export function renderHotbarExtras(hotbarEl, placeKind, onPick) {
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : (n / 1024).toFixed(0) + 'KB';
 const BTN = 'padding:4px 9px;border-radius:8px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:11px;color:#40536a';
+const BAG_PAGE = 24; // 迷你世界式：背包翻页，每页件数
+let bagPage = 0;
 
 let manifestP = null;
 function loadManifest() {
@@ -136,13 +139,23 @@ export async function renderStoreTab(body, ui) {
   if (!owned.length) {
     h += '<div class="panelTip">背包还是空的，从下面的资源包挑几件下载吧。下载后点「选中放置」，再点地面就摆上去了。</div>';
   } else {
+    const pages = Math.max(1, Math.ceil(owned.length / BAG_PAGE));
+    if (bagPage >= pages) bagPage = pages - 1;
+    if (bagPage < 0) bagPage = 0;
+    const slice = owned.slice(bagPage * BAG_PAGE, bagPage * BAG_PAGE + BAG_PAGE);
     h += '<div class="grid">';
-    owned.forEach(rec => {
+    slice.forEach(rec => {
       h += `<div class="item"><span class="ic">${rec.icon || '📦'}</span><div class="nm">${esc(rec.name)}</div>
         <button data-bp="${esc(rec.id)}" type="button" style="${BTN};margin-top:4px">选中放置</button>
         <button data-bprm="${esc(rec.id)}" type="button" style="${BTN};margin-top:4px">移除</button></div>`;
     });
     h += '</div>';
+    if (pages > 1) {
+      h += '<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0">'
+        + `<button data-bpnav="-1" type="button" style="${BTN}" ${bagPage <= 0 ? 'disabled' : ''}>◀ 上一页</button>`
+        + `<span style="font-size:12px;color:#52706e">第 ${bagPage + 1} / ${pages} 页 · 共 ${owned.length} 件</span>`
+        + `<button data-bpnav="1" type="button" style="${BTN}" ${bagPage >= pages - 1 ? 'disabled' : ''}>下一页 ▶</button></div>`;
+    }
   }
 
   // 官方资源包
@@ -198,6 +211,9 @@ export async function renderStoreTab(body, ui) {
   body.innerHTML = h;
 
   const refresh = () => renderStoreTab(body, ui);
+  body.querySelectorAll('[data-bpnav]').forEach(el => el.onclick = () => {
+    bagPage += Number(el.dataset.bpnav); refresh();
+  });
   body.querySelectorAll('[data-bp]').forEach(el => el.onclick = () => {
     ui.setPlaceKind('u:' + el.dataset.bp);
   });

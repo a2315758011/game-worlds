@@ -643,17 +643,18 @@ function renderHotbar(){
     hotbarEl.appendChild(d);
   }
   const b=document.createElement('div');
+  b.id='bagSlotBtn';
   b.className='slot'; b.innerHTML='🎒'; b.title='背包 / 商店 / 皮肤';
   b.onclick=(e)=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();};
   hotbarEl.appendChild(b);
-  // 背包资源槽位（资源商店下载的模型）
+  // 背包资源槽位（迷你世界式：最多 3 格，第 12 格是背包，其余进背包翻页）
   if(AssetStore)AssetStore.renderHotbarExtras(hotbarEl,placeKind,(k,name)=>{
     placeKind=(placeKind===k?null:k);
     renderer.domElement.style.cursor=placeKind?'crosshair':'';
     if(!placeKind)cellHi.visible=false;
     renderHotbar();
     if(placeKind)toast('点击地面放置'+name+'，再点一次取消');
-  });
+  },3);
 }
 renderHotbar();
 // ---------- 背包面板：背包 / 商店 / 皮肤 ----------
