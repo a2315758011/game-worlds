@@ -29,6 +29,16 @@
       "url": "games/procedural-3d-3/index.html",
       "cover": "forest",
       "status": "open"
+    },
+    {
+      "num": 4,
+      "id": "procedural-3d-4",
+      "name": "球球塔防",
+      "creator": "jiaming",
+      "description": "球球英雄式 3D 塔防：抽球拼运气、同球合成升星，9 种球球各有所长，10 波怪物带 Boss 压轴；支持单机、双人合作与 1V1，四张地图任选。",
+      "url": "games/procedural-3d-4/index.html",
+      "cover": "forest",
+      "status": "open"
     }
   ]
 }
