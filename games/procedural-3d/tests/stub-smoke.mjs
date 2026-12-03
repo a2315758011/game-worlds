@@ -482,5 +482,18 @@ console.log('套件15：资源商店与玩家背包');
   catch(e){ ok(false,'资源模块可独立加载且导出完整（'+(e&&e.message)+'）'); }
 }
 
+// ---------- 套件16：资源商店健壮性（第15轮审计） ----------
+console.log('套件16：资源商店健壮性');
+{
+  const storeSrc=(await import('fs')).readFileSync(new URL('../dlc/asset-store.js',import.meta.url),'utf8');
+  ok(storeSrc.includes('manifestP = null; throw e'),'清单加载失败不缓存，下次自动重试');
+  ok(storeSrc.includes('bdbP.catch(() => { bdbP = null; })'),'IndexedDB 打开失败不缓存，可重试');
+  ok(storeSrc.includes('phGeo.userData.shared = true')&&storeSrc.includes('phMat.userData.shared = true'),'占位块几何体/材质共享并标记 shared');
+  ok(storeSrc.includes("root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; })"),'背包模型克隆标记共享几何体，防拆除误释放');
+  ok((storeSrc.match(/new T\(\)\.BoxGeometry/g)||[]).length===1,'占位几何体只创建一次（模块级复用）');
+  try{ const m=await import('../dlc/asset-store.js'); ok(typeof m.makePlaced==='function'&&typeof m.renderStoreTab==='function','修复后模块仍可独立加载'); }
+  catch(e){ ok(false,'修复后模块仍可独立加载（'+(e&&e.message)+'）'); }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

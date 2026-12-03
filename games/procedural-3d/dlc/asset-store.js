@@ -21,6 +21,7 @@ function bdb() {
     rq.onsuccess = () => res(rq.result);
     rq.onerror = () => rej(rq.error || new Error('indexedDB 打开失败'));
   });
+  bdbP.catch(() => { bdbP = null; }); // 打开失败不缓存，下次操作自动重试
   return bdbP;
 }
 const bAll = () => bdb().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
@@ -73,12 +74,14 @@ function fitModel(root, target) {
 }
 
 // ---------- 放置（netPlace/placeAt 调用，同步返回占位组，模型异步挂载） ----------
+let phGeo = null, phMat = null; // 占位块共享几何体/材质（标记 shared，不随放置/拆除反复建删）
 export function makePlaced(kind, x, z) {
   const g = new T().Group();
   g.position.set(x, ctx.groundY ? ctx.groundY(x, z) : 0, z);
   g.userData.kind = kind; g.userData.dynamic = true;
   // 占位块：模型加载前可见可选中，加载成功后隐藏；加载失败保留（可选中拆除）
-  const ph = new T().Mesh(new T().BoxGeometry(.7, .7, .7), new T().MeshBasicMaterial({ color: 0x9ecbff, transparent: true, opacity: .35 }));
+  if (!phGeo) { phGeo = new T().BoxGeometry(.7, .7, .7); phGeo.userData.shared = true; phMat = new T().MeshBasicMaterial({ color: 0x9ecbff, transparent: true, opacity: .35 }); phMat.userData.shared = true; }
+  const ph = new T().Mesh(phGeo, phMat);
   ph.name = 'bpPlaceholder'; ph.position.y = .35; g.add(ph);
   ctx.world.add(g); ctx.pickables.push(g);
   const id = kind.slice(2);
@@ -87,6 +90,7 @@ export function makePlaced(kind, x, z) {
     return loadAssetGlb(rec).then(glb => {
       const root = glb.scene.clone(true);
       fitModel(root, rec.src && rec.src.scale);
+      root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; }); // 克隆与 glbCache 共享几何体，标记防拆除/重建世界时误释放
       g.add(root);
       const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
     });
@@ -117,7 +121,7 @@ const BTN = 'padding:4px 9px;border-radius:8px;border:1px solid #cbd5dd;backgrou
 
 let manifestP = null;
 function loadManifest() {
-  if (!manifestP) manifestP = fetch('assets/packs/manifest.json').then(r => { if (!r.ok) throw new Error('清单加载失败'); return r.json(); });
+  if (!manifestP) manifestP = fetch('assets/packs/manifest.json').then(r => { if (!r.ok) throw new Error('清单加载失败'); return r.json(); }).catch(e => { manifestP = null; throw e; }); // 失败不缓存，下次打开自动重试
   return manifestP;
 }
 
