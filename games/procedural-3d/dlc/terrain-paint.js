@@ -70,6 +70,9 @@ function paintBrush(wx, wz) {
   const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
   for (const [dx, dz] of brushOffsets(brush)) {
     const x = cx + dx, z = cz + dz, key = x + '|' + z;
+    // 边界守卫：贴图画布只覆盖地图内格子（像素 cx+N/2 ∈ [0,N)），界外格子存了也渲染不出，
+    // 只会变成「看不见却占存档」的垃圾数据
+    if (x < -N / 2 || x >= N / 2 || z < -N / 2 || z >= N / 2) continue;
     if (!type) { if (cells.has(key)) { recordKey(key); cells.delete(key); drawCell(x, z, 0); } }
     else if (cells.has(key)) { if (cells.get(key) !== type) { recordKey(key); cells.set(key, type); drawCell(x, z, type); } }
     else { if (cells.size >= TP_MAX) continue; recordKey(key); cells.set(key, type); drawCell(x, z, type); }
@@ -165,7 +168,7 @@ export function initTerrainPaint(ctx) {
   buildUI();
 }
 export function isEnabled() { return on; }
-export function beginPaint(wx, wz) { pushUndo(); stroke = new Map(); lastCell = null; paintBrush(wx, wz); }
+export function beginPaint(wx, wz) { if (!C) return; pushUndo(); stroke = new Map(); lastCell = null; paintBrush(wx, wz); }
 export function dragPaint(wx, wz) {
   if (!C) return;
   const k = Math.round(wx / C.CELL) + '|' + Math.round(wz / C.CELL);

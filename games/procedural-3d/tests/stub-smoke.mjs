@@ -1761,5 +1761,26 @@ console.log('套件47：方块画笔蓝图通道入参校验');
   ok(JSON.stringify(calls)==='[[0,0,1,3],[3,3,1,3]]','坏条目（越界类型/层数/非整数/缺字段）全跳过，好条目正常落笔');
 }
 
+// ---------- 套件48：地形画笔边界守卫（界外格子不入档）+ beginPaint 守卫 ----------
+console.log('套件48：地形画笔边界守卫');
+{
+  const tsrc=readFileSync(join(root,'dlc/terrain-paint.js'),'utf-8');
+  ok(tsrc.match(/export function beginPaint\(wx, wz\) \{ if \(!C\) return;/),'beginPaint 有空上下文守卫（与 dragPaint 一致）');
+  const pbSrc=tsrc.match(/function paintBrush\(wx, wz\) \{[\s\S]*?\n\}/)[0];
+  ok(pbSrc.includes('x < -N / 2')&&pbSrc.includes('z >= N / 2'),'paintBrush 有地图边界守卫');
+  // 行为：提取真实 paintBrush，桩环境验证界外格子不入档、界内正常
+  const mkPB=()=>{
+    return new Function('C','drawCell','recordKey','stroke','TP_MAX','tex','brushOffsets',
+      'let type=1,brush=1,N=4;\nlet cells=new Map();\n'+pbSrc+'\nreturn {paintBrush,cells};')(
+      {CELL:1,onChange(){}},()=>{},()=>{},new Map(),45000,null,
+      (s)=>{const r=Math.max(0,Math.min(2,s-1));const o=[];for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)o.push([dx,dz]);return o;});
+  };
+  const {paintBrush,cells}=mkPB();
+  paintBrush(0,0);     // 界内：0|0
+  paintBrush(2.4,0);   // cx=2，越上界（px=N 超出画布）
+  paintBrush(-2.6,0);  // cx=-3，越下界
+  ok(cells.has('0|0')&&!cells.has('2|0')&&!cells.has('-3|0'),'界内格子正常入档，界外格子不入档（不再产生看不见的垃圾数据）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
