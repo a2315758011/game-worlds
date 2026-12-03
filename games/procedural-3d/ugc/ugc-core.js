@@ -201,57 +201,61 @@ class UgcStore {
   async put(pack) {
     // pack: { manifest, files: Map, sha256 }
     const db = await openDb();
-    const record = {
-      id: pack.manifest.id,
-      version: pack.manifest.version,
-      type: pack.manifest.type,
-      name: pack.manifest.name,
-      author: pack.manifest.author,
-      license: pack.manifest.license,
-      manifest: pack.manifest,
-      files: Array.from(pack.files.entries()),
-      sha256: pack.sha256 || null,
-      installedAt: Date.now(),
-    };
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction('packs', 'readwrite');
-      tx.objectStore('packs').put(record);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    return record;
+    try {
+      const record = {
+        id: pack.manifest.id,
+        version: pack.manifest.version,
+        type: pack.manifest.type,
+        name: pack.manifest.name,
+        author: pack.manifest.author,
+        license: pack.manifest.license,
+        manifest: pack.manifest,
+        files: Array.from(pack.files.entries()),
+        sha256: pack.sha256 || null,
+        installedAt: Date.now(),
+      };
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('packs', 'readwrite');
+        tx.objectStore('packs').put(record);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      return record;
+    } finally { db.close(); }
   }
   async get(id) {
     const db = await openDb();
-    const rec = await new Promise((resolve, reject) => {
-      const req = db.transaction('packs').objectStore('packs').get(id);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    if (rec) rec.files = new Map(rec.files);
-    return rec;
+    try {
+      const rec = await new Promise((resolve, reject) => {
+        const req = db.transaction('packs').objectStore('packs').get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      if (rec) rec.files = new Map(rec.files);
+      return rec;
+    } finally { db.close(); }
   }
   async list(typeFilter) {
     const db = await openDb();
-    const all = await new Promise((resolve, reject) => {
-      const req = db.transaction('packs').objectStore('packs').getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return typeFilter ? all.filter(r => r.type === typeFilter) : all;
+    try {
+      const all = await new Promise((resolve, reject) => {
+        const req = db.transaction('packs').objectStore('packs').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      return typeFilter ? all.filter(r => r.type === typeFilter) : all;
+    } finally { db.close(); }
   }
   async delete(id) {
     const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction('packs', 'readwrite');
-      tx.objectStore('packs').delete(id);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('packs', 'readwrite');
+        tx.objectStore('packs').delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally { db.close(); }
   }
 }
 
@@ -264,6 +268,21 @@ async function computeSha256(blob) {
 }
 
 // ---------- 3D 预览 ----------
+
+// 遍历释放场景树的几何体/材质/贴图（预览关闭后 GPU 资源不残留）
+function disposeSceneTree(root) {
+  root.traverse(obj => {
+    if (obj.geometry) obj.geometry.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+    mats.forEach(m => {
+      for (const k in m) {
+        const v = m[k];
+        if (v && v.isTexture) v.dispose();
+      }
+      m.dispose();
+    });
+  });
+}
 
 // sceneSetup: { container: HTMLElement, THREE, GLTFLoader }（GLTFLoader 从 dlc/tower-defense/GLTFLoader.js 引入）
 // 返回 { dispose(), playAction(name) }
@@ -285,6 +304,7 @@ function makeUgcPreview(sceneSetup, glbFile) {
   let mixer = null;
   let actions = {};
   let disposed = false;
+  let currentScene = null;
   const loader = new GLTFLoader();
   let raf = 0;
   const clock = new THREE.Clock();
@@ -297,6 +317,8 @@ function makeUgcPreview(sceneSetup, glbFile) {
   tick();
   const url = URL.createObjectURL(glbFile);
   loader.load(url, (gltf) => {
+    if (disposed) { disposeSceneTree(gltf.scene); return; } // 预览已关闭才加载完成：直接释放不进场景
+    currentScene = gltf.scene;
     scene.add(gltf.scene);
     if (gltf.animations && gltf.animations.length) {
       mixer = new THREE.AnimationMixer(gltf.scene);
@@ -310,7 +332,10 @@ function makeUgcPreview(sceneSetup, glbFile) {
       disposed = true;
       cancelAnimationFrame(raf);
       URL.revokeObjectURL(url);
+      if (mixer && currentScene) mixer.uncacheRoot(currentScene);
+      if (currentScene) disposeSceneTree(currentScene);
       renderer.dispose();
+      renderer.forceContextLoss(); // 立即归还 WebGL 上下文（浏览器有活跃上下文数上限）
       if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
     },
     playAction(name) {

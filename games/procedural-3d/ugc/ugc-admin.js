@@ -137,7 +137,10 @@ async function renderLib(el) {
     if (i >= 0 && catalog[i].version === p.version) { catalog.splice(i, 1); ctx.toast('已下架'); }
     else {
       if (i >= 0) catalog.splice(i, 1);
-      catalog.unshift({ id: p.id, name: p.name, version: p.version, author: p.author, type: p.type, size: (p.files || []).reduce((s, f) => s + (f[1] || []).length, 0), sha256: p.sha256, at: Date.now() });
+      // store.get 返回的 files 是 Map，不能直接 .reduce（旧写法在此抛 TypeError 致发布失效）
+      const filesArr = p.files instanceof Map ? Array.from(p.files.values()) : (p.files || []);
+      const packSize = filesArr.reduce((s, d) => s + ((d && d.length) || 0), 0);
+      catalog.unshift({ id: p.id, name: p.name, version: p.version, author: p.author, type: p.type, size: packSize, sha256: p.sha256, at: Date.now() });
       ctx.toast('已发布到房间公共目录');
     }
     setCatalog(catalog); renderLib(el);

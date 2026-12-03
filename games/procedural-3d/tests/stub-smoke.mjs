@@ -284,5 +284,44 @@ console.log('套件6：管理后台状态防御与分类同步');
   ok(!mixers.has(deadMix)&&mixers.has(alive)&&mixers.has(pv),'断线混音器清理且本地不误清');
 }
 
+// 套件9：UGC 预览资源释放 + 发布目录 Map 兼容
+{
+  const src=readFileSync(join(root,'ugc/ugc-core.js'),'utf-8');
+
+  // disposeSceneTree：遍历释放几何体/材质/贴图
+  const s1=src.indexOf('function disposeSceneTree('),e1=src.indexOf('function makeUgcPreview(');
+  ok(s1>=0&&e1>s1,'disposeSceneTree 代码块可提取');
+  const geoN={n:0},matN={n:0},texN={n:0};
+  const geo=()=>({dispose:()=>geoN.n++});
+  const tex=()=>({isTexture:true,dispose:()=>texN.n++});
+  const mat=(t)=>{const m={dispose:()=>matN.n++};if(t)m.map=t();return m;};
+  const node=(kids,geometry,material)=>({traverse(fn){fn(this);(kids||[]).forEach(k=>k.traverse(fn));},geometry,material});
+  const child1=node([],geo(),mat(tex));
+  const child2=node([],geo(),[mat(),mat(tex)]);
+  const tree=node([child1,child2],geo(),null);
+  const fn1=new Function('root',`${src.slice(s1,e1)}\nreturn disposeSceneTree;`);
+  fn1(tree)(tree);
+  ok(geoN.n===3&&matN.n===3&&texN.n===2,'预览关闭时几何体/材质/贴图全部释放');
+
+  // makeUgcPreview：上下文归还 + 混音器解绑 + 晚到 GLB 守卫
+  ok(src.includes('renderer.forceContextLoss()'),'预览关闭强制归还 WebGL 上下文');
+  ok(src.includes('mixer.uncacheRoot(currentScene)'),'预览关闭解绑动画混音器缓存');
+  ok(/loader\.load\(url, \(gltf\) => \{\s*\n\s*if \(disposed\)/.test(src),'预览关闭后晚到的 GLB 不进场景直接释放');
+
+  // UgcStore：四个方法出错路径也关库连接
+  ok((src.match(/\} finally \{ db\.close\(\); \}/g)||[]).length===4,'UgcStore 四方法 db.close 均在 finally');
+
+  // 发布到房间公共目录：store.get 的 files 是 Map，旧写法 .reduce 直接抛错
+  const src2=readFileSync(join(root,'ugc/ugc-admin.js'),'utf-8');
+  ok(!src2.includes('(p.files || []).reduce'),'发布大小不再对 Map 类型 files 直接 .reduce');
+  const s2=src2.indexOf('const filesArr'),e2=src2.indexOf('catalog.unshift',s2);
+  ok(s2>=0&&e2>s2,'发布大小计算代码块可提取');
+  let oldThrows=false;
+  try{ (new Map([['a.glb',{length:100}]])||[]).reduce((s,f)=>s,0); }catch(err){ oldThrows=true; }
+  ok(oldThrows,'复现：Map 调 .reduce 确实抛 TypeError（旧发布失效根因）');
+  const fn2=new Function('p',`${src2.slice(s2,e2)}\nreturn packSize;`);
+  ok(fn2({files:new Map([['a.glb',{length:100}],['b.png',{length:50}]])})===150,'发布大小计算兼容 Map 类型 files');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
