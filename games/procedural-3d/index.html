@@ -178,7 +178,7 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和全房间监听，点玩家详情的👂监听可定向听TA和TA周围的声音<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button><button id="sbBtn" type="button" title="单人沙盒模式">🏠沙盒</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>✈️飞行：管理员在「?」面板点「飞行」开关；WASD移动，空格上升，Shift下降，无视空气墙和地形，城堡还是挡着的<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和全房间监听，点玩家详情的👂监听可定向听TA和TA周围的声音<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="flyBtn" type="button">飞行:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button><button id="sbBtn" type="button" title="单人沙盒模式">🏠沙盒</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="voiceBtn" title="语音：关/自动/按住">🎤</div>
 <div id="netDot" title="联机未连接"></div>
@@ -1378,8 +1378,9 @@ function animate(){
   if(Math.abs(forward)+Math.abs(strafe)>0){
     const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
     const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
-    playerX+=dx*4.2*dt; playerZ+=dz*4.2*dt;
-    {const nx=playerX,nz=playerZ;
+    const spd=flyMode?7.5:4.2;
+    playerX+=dx*spd*dt; playerZ+=dz*spd*dt;
+    if(!flyMode){const nx=playerX,nz=playerZ;
      if(!isWalkable(nx,playerZ))playerX-=dx*4.2*dt;
      if(!isWalkable(playerX,nz))playerZ-=dz*4.2*dt;}
     playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10;
@@ -1401,7 +1402,7 @@ function animate(){
     }else if(act.name==='dash'){
       const fy=playerVisual.rotation.y, fx2=Math.sin(fy), fz2=Math.cos(fy);
       playerX+=fx2*13*dt; playerZ+=fz2*13*dt;
-      {const nx=playerX,nz=playerZ;
+      if(!flyMode){const nx=playerX,nz=playerZ;
        if(!isWalkable(nx,playerZ))playerX-=fx2*13*dt;
        if(!isWalkable(playerX,nz))playerZ-=fz2*13*dt;}
       if(t-act.f2>.05){ fxGhost(); act.f2=t; }
@@ -1439,7 +1440,13 @@ function animate(){
   if(combat)combat.combatTick(dt,t);
   if(mbApi)mbApi.tick(dt);
   let py;
-  if(CastleMod){
+  if(flyMode){
+    if(keys.has('Space'))flyY+=6.5*dt;
+    if(keys.has('ShiftLeft')||keys.has('ShiftRight'))flyY-=6.5*dt;
+    if(CastleMod){ const cdx=playerX-0, cdz=playerZ-(-2); if(Math.hypot(cdx,cdz)<=7.6) flyY=Math.max(flyY,28.4+.6); }
+    flyY=Math.max(flyY,.4);
+    py=flyY;
+  }else if(CastleMod){
     const cr=CastleMod.playerHeight(myCF,playerX,playerZ);
     py=cr.y==null?groundY(playerX,playerZ):cr.y;
     if(cr.cf!==myCF){ myCF=cr.cf; if(ambienceApi)ambienceApi.setDance(myCF===2); if(netUp)pub(posMsg()); }
@@ -1528,7 +1535,7 @@ function makeAvatar(p){
   const nm=p.name||('玩家'+p.id);
   g.userData.pid=p.id; g.userData.name=nm; g.userData.sex=p.sex||null; g.userData.age=p.age||null;
   drawTag(g,nm,remoteRoles[p.id]);
-  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.cf=p.cf||0;  g.position.set(p.x,remoteY(p.cf||0,p.x,p.z),p.z);
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.cf=p.cf||0; g.userData.fy=(p.fy!=null)?p.fy:null;  g.position.set(p.x,(p.fy!=null)?p.fy:remoteY(p.cf||0,p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g);
   if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
   return g;
@@ -1561,6 +1568,15 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let roomCfg=lsGet('gw3d_cfg',{superCode:null,adminCode:null,allowBuild:false});
 const isAdmin=()=>role==='super'||role==='admin';
 const buildAllowed=()=>!!roomCfg.creative;
+// ---- 管理员飞行：无视空气墙和地形，城堡等建筑仍然挡着 ----
+let flyMode=false, flyY=0;
+function toggleFly(){
+  if(!isAdmin()){toast('只有管理员能开关飞行');return;}
+  flyMode=!flyMode;
+  const fb=document.getElementById('flyBtn'); if(fb)fb.textContent='飞行:'+(flyMode?'开':'关');
+  if(flyMode){ flyY=Math.max(player.position.y,groundY(playerX,playerZ))+.1; toast('飞行开启：WASD移动，空格上升，Shift下降，再点按钮落地'); }
+  else{ if(netUp)pub(posMsg()); toast('飞行已关闭，落回地面'); }
+}
 // ---- 管理员身份安全：管理码不明文上网，配置消息带签名防伪造 ----
 const ENC=new TextEncoder();
 const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -1730,6 +1746,7 @@ document.getElementById('codeBtn').addEventListener('click',async()=>{
   toast('验证码不对');
 });
 document.getElementById('bakBtn').addEventListener('click',()=>doBackup(false));
+document.getElementById('flyBtn').addEventListener('click',toggleFly);
 document.getElementById('resBtn').addEventListener('click',()=>{
   const baks=getBaks();
   if(!baks.length){toast('还没有备份');return;}
@@ -1779,7 +1796,7 @@ let charManifest=null;
 const charMem={};
 const charOwned=lsGet('gw3d_chars',{});
 let selChar=lsGet('gw3d_char',null);
-function posMsg(){const st=combat?combat.combatStats():null;return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined,sex:mySex||undefined,age:myAge||undefined,hp:st?st.hp:undefined,maxhp:st?st.maxhp:undefined,kills:st?st.kills:undefined};}
+function posMsg(){const st=combat?combat.combatStats():null;return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined,sex:mySex||undefined,age:myAge||undefined,hp:st?st.hp:undefined,maxhp:st?st.maxhp:undefined,kills:st?st.kills:undefined,fy:flyMode?+flyY.toFixed(2):undefined};}
 function charState(id,v){
   if(selChar===id)return '使用中';
   const o=charOwned[id];
@@ -1892,7 +1909,7 @@ async function handleNetMessage(d,fromPid){
   if(voiceApi)voiceApi.mapPeer(fromPid,d.id);
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
-    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0,sex:d.sex,age:d.age});
+    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0,sex:d.sex,age:d.age,fy:d.fy});
     if(role==='super') pubRoles();
   }
   else if(d.t==='pos'){
@@ -1902,7 +1919,7 @@ async function handleNetMessage(d,fromPid){
     else{
       const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
       if(dt>0.02&&dt<2){ g.userData.vx=(d.x-g.userData.tx)/dt; g.userData.vz=(d.z-g.userData.tz)/dt; }
-      g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry; g.userData.cf=d.cf||0;
+      g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry; g.userData.cf=d.cf||0; g.userData.fy=(d.fy!=null)?d.fy:null;
       if(d.sex!==undefined)g.userData.sex=d.sex||null;
       if(d.age!==undefined)g.userData.age=d.age||null;
       if(d.hp!==undefined)g.userData.hp=d.hp;
@@ -2648,7 +2665,7 @@ setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub(posMsg()); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ removeRemote(id,g); } }); },2000);
-setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=remoteY(g.userData.cf||0,g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
+setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z); g.position.y+=(ty-g.position.y)*.35; g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 // 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
 function updateRemoteActs(dt){
   remotes.forEach(g=>{

@@ -978,6 +978,7 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes("st.age?chatEsc(st.age):'未设置'"),'面板展示年龄（未设置有占位）');
   ok(html.includes('g.userData.sex=p.sex||null; g.userData.age=p.age||null;'),'玩家模型记录性别年龄');
   ok(html.includes('sex:mySex||undefined,age:myAge||undefined,hp:st?st.hp:undefined'),'位置广播携带性别年龄与生命');
+  ok(html.includes('kills:st?st.kills:undefined,fy:flyMode?+flyY.toFixed(2):undefined};'),'位置广播携带击杀数与飞行高度');
   ok(html.includes('if(d.sex!==undefined)g.userData.sex=d.sex||null;'),'位置更新同步性别');
   ok(html.includes('if(d.age!==undefined)g.userData.age=d.age||null;'),'位置更新同步年龄');
   // 自己的角色信息设置：账号面板内，本机保存+账号跟随+即时广播
@@ -1221,6 +1222,23 @@ console.log('套件32：魔兽式角色资料');
   ok(html.includes('openProfile:openSelfPanel'),'战斗模块接通我的角色面板');
   ok(html.includes('peerSelf=true; peerTarget=null; closeOtherPanels(\'peerBox\')'),'我的资料面板也遵守面板互斥');
   ok(html.includes('peerTimer=setInterval('),'我的资料面板生命实时刷新');
+}
+
+// ---------- 套件33：管理员飞行（无视空气墙和地形，城堡仍阻挡，面板按钮开关） ----------
+console.log('套件33：管理员飞行');
+{
+  ok(html.includes('<button id="flyBtn" type="button">飞行:关</button>'),'帮助面板有飞行开关按钮');
+  ok(html.includes("function toggleFly(){")&&html.includes("if(!isAdmin()){toast('只有管理员能开关飞行');return;}"),'飞行开关仅管理员可用');
+  ok(html.includes("document.getElementById('flyBtn').addEventListener('click',toggleFly);"),'飞行按钮已接线');
+  ok(html.includes('const spd=flyMode?7.5:4.2;'),'飞行移动加速');
+  ok(html.includes('if(!flyMode){const nx=playerX,nz=playerZ;'),'飞行时跳过空气墙和地形判定');
+  ok(html.includes("if(keys.has('Space'))flyY+=6.5*dt;")&&html.includes("if(keys.has('ShiftLeft')||keys.has('ShiftRight'))flyY-=6.5*dt;"),'空格上升Shift下降');
+  ok(html.includes('if(Math.hypot(cdx,cdz)<=7.6) flyY=Math.max(flyY,28.4+.6);'),'城堡范围内飞行不低于顶层，建筑仍阻挡');
+  ok(html.includes('flyY=Math.max(flyY,.4);'),'飞行有最低高度');
+  ok(html.includes('fy:flyMode?+flyY.toFixed(2):undefined'),'位置广播携带飞行高度');
+  ok(html.includes("g.userData.fy=(d.fy!=null)?d.fy:null;"),'远端记录飞行高度');
+  ok(html.includes('const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z);'),'远端玩家按飞行高度显示');
+  ok(html.includes('✈️飞行：管理员在「?」面板点「飞行」开关'),'帮助说明包含飞行操作');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
