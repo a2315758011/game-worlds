@@ -116,13 +116,13 @@ console.log('套件4：战斗索敌目标选择');
 {
   const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
   ok(!/var tgt=/.test(src),'索敌无 var tgt 遮蔽回归（远程玩家可被正确选为目标）');
-  const s=src.indexOf('let tx=null,tz=null,best=1e9,tgt=null;'),e=src.indexOf('const dist=',s);
+  const s=src.indexOf('let tx=null,tz=null,best=1e9,tgt=null;'),e=src.indexOf('m.atkCd-=dt;',s);
   ok(s>=0&&e>s,'索敌代码块可提取');
   const code=src.slice(s,e);
-  const run=(mx,mz,remotes,px,pz)=>new Function('C','m',`${code}
+  const run=(mx,mz,remotes,px,pz,home)=>new Function('C','m','AGGRO','LEASH',`${code}
     return {tgt,best,tx,tz};`)(
       {playerPos:()=>({x:px,z:pz}),remotes:new Map(remotes)},
-      {root:{position:{x:mx,z:mz}}});
+      {root:{position:{x:mx,z:mz}},tx:home?home[0]:mx,tz:home?home[1]:mz},7,12);
   let r=run(5,5,[['pB',{position:{x:4,z:5}}]],7,5);
   ok(r.tgt==='pB','更近的远程玩家被选为攻击目标（修复前恒为 me）');
   r=run(5,5,[['pB',{position:{x:4,z:5}}]],4.5,5);
@@ -131,6 +131,15 @@ console.log('套件4：战斗索敌目标选择');
   ok(r.tgt==='me','无远程玩家时目标为本地');
   r=run(5,5,[['pA',{position:{x:9,z:5}}],['pB',{position:{x:4,z:5}}]],7,5);
   ok(r.tgt==='pB'&&r.tx===4,'多远程玩家取最近者');
+  // 仇恨范围与拴绳：怪物不再全图追人
+  r=run(0,0,[],20,0);
+  ok(r.tgt===null,'玩家超出仇恨范围（7米）怪物视而不见');
+  r=run(10,0,[],30,0,[0,0]);
+  ok(r.tgt==='home'&&r.tx===0&&r.tz===0,'脱战后怪物走回出生点');
+  r=run(15,0,[['pB',{position:{x:14,z:0}}]],14,0,[0,0]);
+  ok(r.tgt==='home'&&r.tx===0,'追出拴绳距离（12米）即使玩家在眼前也脱战回家');
+  r=run(6,0,[['pB',{position:{x:5.8,z:0}}]],6.5,0,[0,0]);
+  ok(r.tgt==='pB','拴绳内正常追击不受影响');
 }
 
 // ---------- 套件5：就近语音映射与音量（voice.js） ----------

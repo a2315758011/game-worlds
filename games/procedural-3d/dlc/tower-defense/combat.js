@@ -8,6 +8,8 @@ const LS_PUB='gw3d_td_pub';
 const MANIFEST_URL='./dlc/tower-defense/manifest.json';
 const CACHE_NAME='gw3d-td-v1';
 const SPAWN_INTERVAL=6, ALIVE_CAP=6, MONSTER_HIT_CD=1.5, PLAYER_MAXHP=100;
+// 仇恨与脱战：怪物只对仇恨范围内的玩家起意；追出拴绳距离就放弃、走回出生点
+const AGGRO=7, LEASH=12;
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
 let manifest=null, published=null;
@@ -300,15 +302,19 @@ export function combatTick(dt,t){
     }
   }
   for(const m of myMonsters.values()){
-    // 目标：最近的玩家（自己+远程）
+    // 目标：仇恨范围内的最近玩家（自己+远程）；超出仇恨范围视而不见
     let tx=null,tz=null,best=1e9,tgt=null;
+    const aggro2=AGGRO*AGGRO;
     { const dx=C.playerPos().x-m.root.position.x, dz=C.playerPos().z-m.root.position.z, d2=dx*dx+dz*dz;
-      if(d2<best){best=d2;tx=C.playerPos().x;tz=C.playerPos().z;tgt='me';} }
+      if(d2<aggro2&&d2<best){best=d2;tx=C.playerPos().x;tz=C.playerPos().z;tgt='me';} }
     C.remotes.forEach((g,pid)=>{ const dx=g.position.x-m.root.position.x, dz=g.position.z-m.root.position.z, d2=dx*dx+dz*dz;
-      if(d2<best){best=d2;tx=g.position.x;tz=g.position.z;tgt=pid;} });
-    const dist=Math.sqrt(best);
+      if(d2<aggro2&&d2<best){best=d2;tx=g.position.x;tz=g.position.z;tgt=pid;} });
+    // 拴绳：追出出生点太远就脱战，走回家（防止拉着怪满图跑）
+    const homeD=Math.hypot(m.tx-m.root.position.x,m.tz-m.root.position.z);
+    if(tgt&&homeD>LEASH){ tgt=null; tx=null; tz=null; }
+    if(tgt==null&&homeD>1.2){ tx=m.tx; tz=m.tz; tgt='home'; } // 没目标且离开出生点，走回去
     m.atkCd-=dt;
-    if(dist>1.4&&tx!=null){
+    if(tx!=null&&tgt==='home'){
       const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
       const step=Math.min(m.spd*dt,l);
       let nx=m.root.position.x+dx/l*step, nz=m.root.position.z+dz/l*step;
@@ -321,14 +327,31 @@ export function combatTick(dt,t){
       if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
       if(m.actions.atk&&m.actions.atk.isRunning())m.actions.atk.stop();
     }else if(tx!=null){
-      m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
-      m.root.rotation.y=m.ry;
-      if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
-      if(m.atkCd<=0){
-        m.atkCd=MONSTER_HIT_CD;
-        if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
-        if(tgt==='me')damagePlayer(m.atk,m.cfg.name);
-        else C.pub({t:'thit',to:tgt,dmg:m.atk,fromName:m.cfg.name});
+      const dist=Math.sqrt(best);
+      if(dist>1.4){
+        // 追击：朝目标走
+        const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
+        const step=Math.min(m.spd*dt,l);
+        let nx=m.root.position.x+dx/l*step, nz=m.root.position.z+dz/l*step;
+        if(!C.isWalkable(nx,nz)){ if(C.isWalkable(nx,m.root.position.z))nz=m.root.position.z;
+          else if(C.isWalkable(m.root.position.x,nz))nx=m.root.position.x;
+          else{nx=m.root.position.x;nz=m.root.position.z;} }
+        m.ry=Math.atan2(dx,dz);
+        m.root.position.set(nx,C.groundY(nx,nz),nz);
+        m.root.rotation.y=m.ry;
+        if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
+        if(m.actions.atk&&m.actions.atk.isRunning())m.actions.atk.stop();
+      }else{
+        // 进入攻击距离：停下动手
+        m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
+        m.root.rotation.y=m.ry;
+        if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
+        if(m.atkCd<=0){
+          m.atkCd=MONSTER_HIT_CD;
+          if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
+          if(tgt==='me')damagePlayer(m.atk,m.cfg.name);
+          else C.pub({t:'thit',to:tgt,dmg:m.atk,fromName:m.cfg.name});
+        }
       }
     }
     if(m.mixer)m.mixer.update(dt);
