@@ -44,6 +44,7 @@ let zones = new Map();   // id(数字) -> 名字
 let cells = new Map();   // 'x|z' -> id
 let brush = 1, curZone = 0, on = false, showZones = true; // curZone 0=擦除
 let lastCell = null;
+let stroke = null, undoStack = []; // 撤销：当前一笔改动 + 已完成笔画栈
 let uiBar = null, uiBtn = null;
 
 function zoneColor(id) { return ZONE_COLORS[(id - 1) % ZONE_COLORS.length]; }
@@ -61,6 +62,7 @@ function redrawAll() {
   for (const [k, id] of cells) { const [cx, cz] = k.split('|').map(Number); drawCell(cx, cz, id); }
   if (tex) tex.needsUpdate = true;
 }
+function recordKey(key) { if (stroke && !stroke.has(key)) stroke.set(key, cells.has(key) ? cells.get(key) : null); }
 function paintBrush(wx, wz) {
   if (!C) return;
   const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
@@ -69,13 +71,28 @@ function paintBrush(wx, wz) {
   for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
     const x = cx + dx, z = cz + dz, key = x + '|' + z;
     if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) continue;
-    if (!curZone) { if (cells.has(key)) { cells.delete(key); drawCell(x, z, 0); changed = true; } }
+    if (!curZone) { if (cells.has(key)) { recordKey(key); cells.delete(key); drawCell(x, z, 0); changed = true; } }
     else if (cells.get(key) !== curZone) {
       if (!cells.has(key) && cells.size >= ZCELL_MAX) continue;
-      cells.set(key, curZone); drawCell(x, z, curZone); changed = true;
+      recordKey(key); cells.set(key, curZone); drawCell(x, z, curZone); changed = true;
     }
   }
   if (changed) { if (tex) tex.needsUpdate = true; if (C.onChange) C.onChange(); }
+}
+function pushUndo() {
+  if (stroke && stroke.size) { undoStack.push(stroke); if (undoStack.length > 20) undoStack.shift(); }
+  stroke = null;
+}
+export function undoZone() {
+  const s = undoStack.pop();
+  if (!s) { if (C && C.toast) C.toast('没有可撤销的了'); return; }
+  for (const [k, v] of s) {
+    const [x, z] = k.split('|').map(Number);
+    if (v == null) cells.delete(k); else cells.set(k, v);
+    drawCell(x, z, v || 0);
+  }
+  if (tex) tex.needsUpdate = true;
+  if (C.onChange) C.onChange();
 }
 function updateOverlayVisible() { if (overlay) overlay.visible = on && showZones; }
 function renderChips() {
@@ -110,9 +127,11 @@ function renderChips() {
   if (del) del.onclick = () => {
     const name = zones.get(curZone);
     if (!confirm('删除区域「' + name + '」？划进它的格子会一起清掉')) return;
+    pushUndo(); stroke = new Map();
     zones.delete(curZone);
-    for (const [k, id] of cells) if (id === curZone) { cells.delete(k); const [cx, cz] = k.split('|').map(Number); drawCell(cx, cz, 0); }
+    for (const [k, id] of cells) if (id === curZone) { recordKey(k); cells.delete(k); const [cx, cz] = k.split('|').map(Number); drawCell(cx, cz, 0); }
     curZone = 0; renderChips(); if (tex) tex.needsUpdate = true; if (C && C.onChange) C.onChange();
+    pushUndo();
   };
 }
 function refreshSel() {
@@ -151,10 +170,12 @@ function buildUI() {
     <button data-zb="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">小刷</button>
     <button data-zb="2" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">中刷</button>
     <button data-zb="3" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">大刷</button>
+    <button data-zundo="1" title="撤销最近一笔" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">↩撤销</button>
     <button data-zw="0" title="擦除（把格子移出区域）" style="width:34px;height:30px;border-radius:9px;border:1px solid #cbd5dd;font-size:14px;cursor:pointer;background:#fff">🧽</button>
     <button data-zeye="1" title="显示/隐藏区域颜色" style="width:34px;height:30px;border-radius:9px;border:1px solid #cbd5dd;font-size:14px;cursor:pointer;background:#fff">👁</button>
     <button data-zx="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">✕</button></div>`;
   uiBar.querySelectorAll('[data-zb]').forEach(b => b.onclick = () => { brush = Number(b.dataset.zb); refreshSel(); });
+  uiBar.querySelector('[data-zundo]').onclick = () => undoZone();
   uiBar.querySelector('[data-zw]').onclick = () => { curZone = 0; renderChips(); };
   uiBar.querySelector('[data-zeye]').onclick = () => { showZones = !showZones; updateOverlayVisible(); refreshSel(); };
   uiBar.querySelector('[data-zx]').onclick = () => setEnabled(false);
@@ -186,14 +207,14 @@ export function initZonePaint(ctx) {
 }
 export function isEnabled() { return on; }
 export function setOn(v) { setEnabled(!!v); }
-export function beginPaint(wx, wz) { lastCell = null; paintBrush(wx, wz); }
+export function beginPaint(wx, wz) { pushUndo(); stroke = new Map(); lastCell = null; paintBrush(wx, wz); }
 export function dragPaint(wx, wz) {
   if (!C) return;
   const k = Math.round(wx / C.CELL) + '|' + Math.round(wz / C.CELL);
   if (k === lastCell) return;
   lastCell = k; paintBrush(wx, wz);
 }
-export function endPaint() { lastCell = null; }
+export function endPaint() { pushUndo(); lastCell = null; }
 export function getZoneData() {
   const zs = {}; for (const [id, name] of zones) zs[id] = name;
   const cs = {}; for (const [k, id] of cells) cs[k] = id;
@@ -204,6 +225,7 @@ export function applyZoneData(raw) {
   zones = new Map(Object.entries(sanitizeZones(raw.zones)).map(([k, v]) => [Number(k), v]));
   cells = new Map(Object.entries(sanitizeZoneCells(raw.zoneCells, new Set(zones.keys()))));
   if (curZone && !zones.has(curZone)) curZone = 0;
+  undoStack = [];
   redrawAll(); updateOverlayVisible(); renderChips();
 }
 export function zoneCount() { return zones.size; }

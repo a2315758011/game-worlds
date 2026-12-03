@@ -453,7 +453,7 @@ console.log('套件14：地形画笔');
   ok(html.includes("tpApi=await import('./dlc/terrain-paint.js')"),'沙盒模式加载地形画笔模块');
   ok(html.includes('tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷');
   ok(html.includes('tpApi.dragPaint(gh[0].point.x,gh[0].point.z)'),'拖动连续刷地形');
-  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
+  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
   ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
   ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
@@ -492,7 +492,7 @@ console.log('套件16：资源商店健壮性');
   ok(storeSrc.includes('bdbP.catch(() => { bdbP = null; })'),'IndexedDB 打开失败不缓存，可重试');
   ok(storeSrc.includes('phGeo.userData.shared = true')&&storeSrc.includes('phMat.userData.shared = true'),'占位块几何体/材质共享并标记 shared');
   ok(storeSrc.includes("root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; })"),'背包模型克隆标记共享几何体，防拆除误释放');
-  ok((storeSrc.match(/new T\(\)\.BoxGeometry/g)||[]).length===1,'占位几何体只创建一次（模块级复用）');
+  ok((storeSrc.match(/new\s*\(T\(\)\.BoxGeometry\)/g)||[]).length===1,'占位几何体只创建一次（模块级复用）');
   try{ const m=await import('../dlc/asset-store.js'); ok(typeof m.makePlaced==='function'&&typeof m.renderStoreTab==='function','修复后模块仍可独立加载'); }
   catch(e){ ok(false,'修复后模块仍可独立加载（'+(e&&e.message)+'）'); }
 }
@@ -559,14 +559,14 @@ console.log('套件19：方块画笔审计');
   const bpSrc=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
   // 静态断言：isCellUsed 只在刷置分支，BP_MAX 守卫在位
   ok(!/if\s*\(C\.isCellUsed[\s\S]*?if\s*\(!type\)/.test(bpSrc),'擦除路径不再被物件格子拦截（isCellUsed 移入刷置分支）');
-  ok(bpSrc.includes('if (!blocks.has(key) && blocks.size >= BP_MAX) continue;'),'运行时方块数守 BP_MAX 上限');
-  // 行为测试：提取 paintBrush 纯逻辑段注入桩
-  const m=bpSrc.match(/function paintBrush[\s\S]*?(?=function refreshSel)/);
+  ok(bpSrc.includes('if (!blocks.has(key) && blocks.size >= BP_MAX) return false;'),'运行时方块数守 BP_MAX 上限');
+  // 行为测试：提取 recordKey/applyCell/paintBrush 纯逻辑段注入桩
+  const m=bpSrc.match(/function recordKey[\s\S]*?(?=function refreshSel)/);
   ok(!!m,'paintBrush 源码段可提取');
   const makePaint=(C,blocks,BP_MAX,type,height,brush)=>{
-    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild',
+    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild','stroke',
       m[0]+'; return paintBrush;')(
-      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{});
+      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{},undefined);
     return paint;
   };
   const baseC=()=>({CELL:2,SB_LIMIT:150,onChange:null});
@@ -602,6 +602,39 @@ console.log('套件19：方块画笔审计');
   }
   // 6) 修复后模块仍可独立加载
   ok(typeof bp.initBlockPaint==='function'&&bp.BP_MAX===20000,'修复后模块仍可独立加载');
+}
+
+// ---------- 套件20：规划蓝图+矩形拖放+撤销（环世界式编辑器对标） ----------
+console.log('套件20：规划蓝图+矩形拖放+撤销');
+{
+  // 1) 规划蓝图模块导出完整
+  const pp=await import(new URL('../dlc/plan-paint.js',import.meta.url));
+  ok(typeof pp.initPlanPaint==='function'&&typeof pp.getPlanData==='function'&&typeof pp.applyPlanData==='function'&&typeof pp.setOn==='function','plan-paint 模块导出完整');
+  // 2) rectCells 纯逻辑：周长/实心/单格/反向收敛
+  const bp2=await import(new URL('../dlc/block-paint.js',import.meta.url));
+  ok(bp2.rectCells(0,0,3,3,1).length===12,'3×3 矩形周长=12格');
+  ok(bp2.rectCells(0,0,3,3,2).length===16,'3×3 矩形实心=16格');
+  ok(bp2.rectCells(5,5,5,5,1).length===1&&bp2.rectCells(5,5,5,5,2).length===1,'单格矩形=1格');
+  ok(bp2.rectCells(3,3,0,0,2).length===16,'反向拖放收敛为同一矩形');
+  // 3) index.html 接线断言
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes("ppApi=await import('./dlc/plan-paint.js')"),'index.html 已加载 plan-paint 模块');
+  ok(html.includes('buildBlocks:list=>{ if(bpApi)bpApi.paintCells(list); }'),'照着建回调已接方块画笔批量写入');
+  ok(html.includes('getPlans:()=>ppApi?ppApi.getPlanData():{}'),'沙盒存档携带规划数据');
+  ok(html.includes("if(n!=='plan'&&ppApi)ppApi.setOn(false)"),'四把画笔互斥含规划');
+  // 4) 三模块撤销接线
+  const bpSrc=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
+  ok(bpSrc.includes('export function undo()')&&bpSrc.includes('export function paintCells(list)'),'方块画笔含撤销与批量写入导出');
+  const tpSrc=readFileSync(join(root,'dlc/terrain-paint.js'),'utf-8');
+  ok(tpSrc.includes('export function undoTerrain()')&&tpSrc.includes('data-tundo'),'地形画笔含撤销导出与按钮');
+  const zpSrc=readFileSync(join(root,'dlc/zone-paint.js'),'utf-8');
+  ok(zpSrc.includes('export function undoZone()')&&zpSrc.includes('data-zundo'),'区域画笔含撤销导出与按钮');
+  // 5) plan 源码含照着建/清空按钮
+  const ppSrc=readFileSync(join(root,'dlc/plan-paint.js'),'utf-8');
+  ok(ppSrc.includes('data-pbuild')&&ppSrc.includes('data-pclear'),'规划蓝图含照着建与清空按钮');
+  // 6) sandbox normalizeRec 携带 plans
+  const sbSrc=readFileSync(join(root,'dlc/sandbox.js'),'utf-8');
+  ok(/plans\s*[:=].*sanitizeBlocks/.test(sbSrc)||sbSrc.includes('sanitizeBlocks(raw.plans)'),'沙盒记录清洗并携带 plans 字段');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

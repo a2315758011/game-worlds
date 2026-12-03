@@ -310,7 +310,7 @@ const SANDBOX=SBQ.get('mode')==='sandbox';
 const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
-let tpApi=null,bpApi=null,zpApi=null,paintDrag=false; // 地形/方块/区域画笔（沙盒）：模块句柄与拖刷状态
+let tpApi=null,bpApi=null,zpApi=null,ppApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态
 function groundY(x,z){
   if(SANDBOX)return 0;
   if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
@@ -1169,6 +1169,12 @@ renderer.domElement.addEventListener('pointerdown',e=>{
     raycaster.setFromCamera(pointer,camera);
     const gh=raycaster.intersectObjects(groundMeshes,true);
     if(gh.length){ zpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(ppApi&&ppApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ ppApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
   }
 });
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -1182,6 +1188,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
       if(tpApi&&tpApi.isEnabled())tpApi.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(bpApi&&bpApi.isEnabled())bpApi.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(zpApi&&zpApi.isEnabled())zpApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(ppApi&&ppApi.isEnabled())ppApi.dragPaint(gh[0].point.x,gh[0].point.z);
     }
     return;
   }
@@ -1193,7 +1200,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 renderer.domElement.addEventListener('pointerup',e=>{
   down=false;
-  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); return; }
+  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); return; }
   if(!moved){
     if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
     else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
@@ -1222,8 +1229,8 @@ renderer.domElement.addEventListener('wheel',e=>{
 },{passive:true});
 // 建造预览：高亮当前格子
 renderer.domElement.addEventListener('pointermove',e=>{
-  const tpOn=tpApi&&tpApi.isEnabled(), bpOn=bpApi&&bpApi.isEnabled(), zpOn=zpApi&&zpApi.isEnabled();
-  if(!placeKind&&!tpOn&&!bpOn&&!zpOn){if(cellHi.visible)cellHi.visible=false;return;}
+  const tpOn=tpApi&&tpApi.isEnabled(), bpOn=bpApi&&bpApi.isEnabled(), zpOn=zpApi&&zpApi.isEnabled(), ppOn=ppApi&&ppApi.isEnabled();
+  if(!placeKind&&!tpOn&&!bpOn&&!zpOn&&!ppOn){if(cellHi.visible)cellHi.visible=false;return;}
   if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
   else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
   raycaster.setFromCamera(pointer,camera);
@@ -1234,11 +1241,11 @@ renderer.domElement.addEventListener('pointermove',e=>{
   }
   if(!gh.length){cellHi.visible=false;return;}
   const pt=gh[0].point;
-  if((tpOn||bpOn||zpOn)&&!placeKind){
+  if((tpOn||bpOn||zpOn||ppOn)&&!placeKind){
     const sx=snapV(pt.x),sz=snapV(pt.z);
     cellHi.position.set(sx,0.08,sz);
     cellHi.visible=Math.abs(sx)<=SB_LIMIT&&Math.abs(sz)<=SB_LIMIT;
-    cellHi.material.color.setHex(zpOn?0xb06ae0:(bpOn?0xe8b25a:0x6fc3e8));
+    cellHi.material.color.setHex(ppOn?0x6ab0e0:(zpOn?0xb06ae0:(bpOn?0xe8b25a:0x6fc3e8)));
     return;
   }
   if(gridBuild){
@@ -2238,16 +2245,19 @@ if(SANDBOX){
   try{ tpApi=await import('./dlc/terrain-paint.js'); }catch(e){ console.warn('terrain-paint module load failed',e); }
   try{ bpApi=await import('./dlc/block-paint.js'); }catch(e){ console.warn('block-paint module load failed',e); }
   try{ zpApi=await import('./dlc/zone-paint.js'); }catch(e){ console.warn('zone-paint module load failed',e); }
+  try{ ppApi=await import('./dlc/plan-paint.js'); }catch(e){ console.warn('plan-paint module load failed',e); }
   const paintTouch=()=>{ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} };
-  // 三把画笔互斥：启用一把时把另外两把收起（只关别人，避免重入）
-  const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); };
+  // 四把画笔互斥：启用一把时把另外几把收起（只关别人，避免重入）
+  const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); };
   if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
   if(SB_MAP_ID&&bpApi)bpApi.initBlockPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,isCellUsed:(x,z)=>cellUsed.has(cellKey(x,z)),onEnable:paintExclusive});
   if(SB_MAP_ID&&zpApi)zpApi.initZonePaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
+  if(SB_MAP_ID&&ppApi)ppApi.initPlanPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,buildBlocks:list=>{ if(bpApi)bpApi.paintCells(list); }});
   if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],
     getTerrain:()=>tpApi?tpApi.getTerrainData():{},applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); },
     getBlocks:()=>bpApi?bpApi.getBlockData():{},applyBlocks:b=>{ if(bpApi)bpApi.applyBlockData(b); },
-    getZones:()=>zpApi?zpApi.getZoneData():{},applyZones:d=>{ if(zpApi)zpApi.applyZoneData(d); },toast});
+    getZones:()=>zpApi?zpApi.getZoneData():{},applyZones:d=>{ if(zpApi)zpApi.applyZoneData(d); },
+    getPlans:()=>ppApi?ppApi.getPlanData():{},applyPlans:p=>{ if(ppApi)ppApi.applyPlanData(p); },toast});
   else toast('沙盒模块加载失败，请刷新重试');
 }else if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);

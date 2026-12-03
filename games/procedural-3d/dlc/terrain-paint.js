@@ -39,6 +39,7 @@ let overlay = null, tex = null, c2d = null, N = 0;
 let cells = new Map();
 let brush = 1, type = 1, on = false;
 let lastCell = null;
+let stroke = null, undoStack = []; // 撤销：当前一笔改动 + 已完成笔画栈
 let uiBar = null, uiBtn = null;
 
 function hexShade(hex, d) {
@@ -63,14 +64,30 @@ function redrawAll() {
   for (const [k, t] of cells) { const [cx, cz] = k.split('|').map(Number); drawCell(cx, cz, t); }
   if (tex) tex.needsUpdate = true;
 }
+function recordKey(key) { if (stroke && !stroke.has(key)) stroke.set(key, cells.has(key) ? cells.get(key) : null); }
 function paintBrush(wx, wz) {
   if (!C) return;
   const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
   for (const [dx, dz] of brushOffsets(brush)) {
     const x = cx + dx, z = cz + dz, key = x + '|' + z;
-    if (!type) { if (cells.has(key)) { cells.delete(key); drawCell(x, z, 0); } }
-    else if (cells.has(key)) { if (cells.get(key) !== type) { cells.set(key, type); drawCell(x, z, type); } }
-    else { if (cells.size >= TP_MAX) continue; cells.set(key, type); drawCell(x, z, type); }
+    if (!type) { if (cells.has(key)) { recordKey(key); cells.delete(key); drawCell(x, z, 0); } }
+    else if (cells.has(key)) { if (cells.get(key) !== type) { recordKey(key); cells.set(key, type); drawCell(x, z, type); } }
+    else { if (cells.size >= TP_MAX) continue; recordKey(key); cells.set(key, type); drawCell(x, z, type); }
+  }
+  if (tex) tex.needsUpdate = true;
+  if (C.onChange) C.onChange();
+}
+function pushUndo() {
+  if (stroke && stroke.size) { undoStack.push(stroke); if (undoStack.length > 20) undoStack.shift(); }
+  stroke = null;
+}
+export function undoTerrain() {
+  const s = undoStack.pop();
+  if (!s) { if (C && C.toast) C.toast('没有可撤销的了'); return; }
+  for (const [k, v] of s) {
+    const [x, z] = k.split('|').map(Number);
+    if (v == null) cells.delete(k); else cells.set(k, v);
+    drawCell(x, z, v || 0);
   }
   if (tex) tex.needsUpdate = true;
   if (C.onChange) C.onChange();
@@ -116,9 +133,11 @@ function buildUI() {
     <button data-tb="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">小刷</button>
     <button data-tb="2" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">中刷</button>
     <button data-tb="3" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">大刷</button>
+    <button data-tundo="1" title="撤销最近一笔" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">↩撤销</button>
     <button data-tx="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">✕</button>`;
   uiBar.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { type = Number(b.dataset.tp); refreshSel(); });
   uiBar.querySelectorAll('[data-tb]').forEach(b => b.onclick = () => { brush = Number(b.dataset.tb); refreshSel(); });
+  uiBar.querySelector('[data-tundo]').onclick = () => undoTerrain();
   uiBar.querySelector('[data-tx]').onclick = () => setEnabled(false);
   document.body.appendChild(uiBar);
   refreshSel();
@@ -146,16 +165,17 @@ export function initTerrainPaint(ctx) {
   buildUI();
 }
 export function isEnabled() { return on; }
-export function beginPaint(wx, wz) { lastCell = null; paintBrush(wx, wz); }
+export function beginPaint(wx, wz) { pushUndo(); stroke = new Map(); lastCell = null; paintBrush(wx, wz); }
 export function dragPaint(wx, wz) {
   if (!C) return;
   const k = Math.round(wx / C.CELL) + '|' + Math.round(wz / C.CELL);
   if (k === lastCell) return;
   lastCell = k; paintBrush(wx, wz);
 }
-export function endPaint() { lastCell = null; }
+export function endPaint() { pushUndo(); lastCell = null; }
 export function getTerrainData() { const o = {}; for (const [k, v] of cells) o[k] = v; return o; }
 export function applyTerrainData(raw) {
   cells = new Map(Object.entries(sanitizeTerrain(raw)));
+  undoStack = [];
   redrawAll(); updateOverlayVisible();
 }

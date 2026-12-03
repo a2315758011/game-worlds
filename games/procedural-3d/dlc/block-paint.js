@@ -2,6 +2,7 @@
 // 和地形画笔的区别：刷出来的是真实 3D 方块（有体积、有高度），能砌墙、盖楼、围院子。
 // 数据：稀疏格子表 {'x|z': 类型*100+层数}，随沙盒地图存本机（IndexedDB），不联网。
 // 渲染：单个 InstancedMesh + 每实例颜色/矩阵，两万方块一次绘制调用，手机也扛得住。
+// 环世界式能力：矩形拖放（▭框出周长墙 / ▉实心铺地板）+ 撤销最近一笔。
 
 export const BP_TYPES = [
   { id: 1, name: '木板', color: 0xb98c5a },
@@ -12,6 +13,7 @@ export const BP_TYPES = [
 ];
 export const BP_MAX = 20000;   // 方块总数上限，防炸档
 export const BP_HMIN = 1, BP_HMAX = 8; // 单格层数范围（每层1米）
+export const BP_UNDO_MAX = 20; // 撤销步数上限
 
 // 纯逻辑：存档清洗——只留合法键值，超量截断，坏数据不崩档
 export function sanitizeBlocks(raw) {
@@ -31,13 +33,28 @@ export function sanitizeBlocks(raw) {
 // 纯逻辑：编码/解码（类型*100+层数）
 export function encodeBlock(t, h) { return t * 100 + h; }
 export function decodeBlock(v) { return { t: Math.floor(v / 100), h: v % 100 }; }
+// 纯逻辑：矩形覆盖的格子（mode 1=周长 2=实心；起点终点为格子坐标，任意方向）
+export function rectCells(x0, z0, x1, z1, mode) {
+  const out = [];
+  const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+  const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+  for (let x = xa; x <= xb; x++) for (let z = za; z <= zb; z++) {
+    if (mode === 1 && x !== xa && x !== xb && z !== za && z !== zb) continue;
+    out.push([x, z]);
+  }
+  return out;
+}
 
 // ---------- 运行时（只在沙盒地图内初始化） ----------
 let C = null; // {THREE, scene, SB_SIZE, CELL, toast, onChange, isCellUsed, onEnable}
-let mesh = null, dummy = null, col = null;
+let mesh = null, dummy = null, col = null, preview = null;
 let blocks = new Map();
 let brush = 1, type = 1, height = 3, on = false;
+let rectMode = 0; // 0=自由刷 1=矩形框 2=矩形实心
+let rectStart = null, rectLast = null;
 let lastCell = null, rebuildQueued = false;
+let stroke = null;               // 当前一笔的改动记录 key->旧值(null=原本没有)
+let undoStack = [];              // 已完成笔画的撤销栈
 let uiBar = null, uiBtn = null;
 
 function rebuild() {
@@ -62,23 +79,44 @@ function queueRebuild() {
   rebuildQueued = true;
   requestAnimationFrame(() => { rebuildQueued = false; rebuild(); });
 }
+function recordKey(key) { if (stroke && !stroke.has(key)) stroke.set(key, blocks.has(key) ? blocks.get(key) : null); }
+function applyCell(x, z) {
+  const key = x + '|' + z;
+  if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) return false;
+  if (!type) { // 擦除不受物件格子限制，否则先刷后摆的方块永远擦不掉
+    if (!blocks.has(key)) return false;
+    recordKey(key); blocks.delete(key); return true;
+  }
+  if (C.isCellUsed && C.isCellUsed(x, z)) return false; // 有物件（树/屋等）的格子不刷，避免穿模
+  if (!blocks.has(key) && blocks.size >= BP_MAX) return false; // 运行时守上限，超量不静默丢已有方块
+  const v = encodeBlock(type, height);
+  if (blocks.get(key) === v) return false;
+  recordKey(key); blocks.set(key, v); return true;
+}
+function afterChange() { queueRebuild(); if (C.onChange) C.onChange(); }
 function paintBrush(wx, wz) {
   if (!C) return;
   const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
   const r = Math.max(0, Math.min(2, brush - 1));
   let changed = false;
   for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
-    const x = cx + dx, z = cz + dz, key = x + '|' + z;
-    if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) continue;
-    if (!type) { if (blocks.has(key)) { blocks.delete(key); changed = true; } } // 擦除不受物件格子限制，否则先刷后摆的方块永远擦不掉
-    else {
-      if (C.isCellUsed && C.isCellUsed(x, z)) continue; // 有物件（树/屋等）的格子不刷，避免穿模
-      if (!blocks.has(key) && blocks.size >= BP_MAX) continue; // 运行时守上限，超量不静默丢已有方块
-      const v = encodeBlock(type, height);
-      if (blocks.get(key) !== v) { blocks.set(key, v); changed = true; }
-    }
+    if (applyCell(cx + dx, cz + dz)) changed = true;
   }
-  if (changed) { queueRebuild(); if (C.onChange) C.onChange(); }
+  if (changed) afterChange();
+}
+function pushUndo() {
+  if (stroke && stroke.size) { undoStack.push(stroke); if (undoStack.length > BP_UNDO_MAX) undoStack.shift(); }
+  stroke = null;
+}
+function updatePreview() {
+  if (!preview) return;
+  if (rectMode && rectStart && rectLast) {
+    const [x0, z0] = rectStart, [x1, z1] = rectLast;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    preview.position.set(cx, 0.12, cz);
+    preview.scale.set(Math.abs(x1 - x0) + 1, 1, Math.abs(z1 - z0) + 1).multiplyScalar(C.CELL);
+    preview.visible = true;
+  } else preview.visible = false;
 }
 function refreshSel() {
   if (!uiBar) return;
@@ -91,6 +129,11 @@ function refreshSel() {
     b.style.background = sel ? '#79d887' : '#fff';
     b.style.color = sel ? '#fff' : '#40536a';
   });
+  uiBar.querySelectorAll('[data-brm]').forEach(b => {
+    const sel = Number(b.dataset.brm) === rectMode;
+    b.style.background = sel ? '#79d887' : '#fff';
+    b.style.color = sel ? '#fff' : '#40536a';
+  });
   const hv = uiBar.querySelector('#bpHv');
   if (hv) hv.textContent = height + '层';
 }
@@ -100,7 +143,7 @@ function setEnabled(v) {
   if (uiBtn) uiBtn.style.background = on ? '#d8f3e4' : '#fffdf0e8';
   if (on && C) {
     if (C.onEnable) C.onEnable('block');
-    if (C.toast) C.toast('点/拖地面刷方块：选材质、调层数，砌墙盖楼；🧽擦掉方块');
+    if (C.toast) C.toast('点/拖刷方块；▭框拖一圈出墙、▉实心铺地板；↩撤销上一笔');
   }
 }
 function buildUI() {
@@ -121,16 +164,19 @@ function buildUI() {
     <b id="bpHv" style="font-size:11px;min-width:30px;text-align:center">3层</b>
     <button data-bh="1" style="width:28px;height:30px;border-radius:8px;border:1px solid #cbd5dd;font-size:14px;font-weight:800;cursor:pointer">＋</button>
     <span style="width:1px;height:26px;background:#cbd5dd"></span>
-    <button data-bb="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">小刷</button>
-    <button data-bb="2" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">中刷</button>
-    <button data-bb="3" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">大刷</button>
+    <button data-brm="0" title="自由刷" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">自由</button>
+    <button data-brm="1" title="拖矩形出周长墙" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">▭框</button>
+    <button data-brm="2" title="拖矩形铺满地板" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">▉实心</button>
+    <button data-bundo="1" title="撤销最近一笔" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">↩撤销</button>
     <button data-bx="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">✕</button>`;
   uiBar.querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { type = Number(b.dataset.bp); refreshSel(); });
   uiBar.querySelectorAll('[data-bb]').forEach(b => b.onclick = () => { brush = Number(b.dataset.bb); refreshSel(); });
+  uiBar.querySelectorAll('[data-brm]').forEach(b => b.onclick = () => { rectMode = Number(b.dataset.brm); refreshSel(); });
   uiBar.querySelectorAll('[data-bh]').forEach(b => b.onclick = () => {
     height = Math.max(BP_HMIN, Math.min(BP_HMAX, height + Number(b.dataset.bh)));
     refreshSel();
   });
+  uiBar.querySelector('[data-bundo]').onclick = () => undo();
   uiBar.querySelector('[data-bx]').onclick = () => setEnabled(false);
   document.body.appendChild(uiBar);
   refreshSel();
@@ -148,23 +194,78 @@ export function initBlockPaint(ctx) {
   mesh.frustumCulled = false;
   mesh.count = 0;
   ctx.scene.add(mesh);
+  // 矩形拖放预览：半透明平面
+  preview = new ctx.THREE.Mesh(
+    new ctx.THREE.PlaneGeometry(1, 1),
+    new ctx.THREE.MeshBasicMaterial({ color: 0x79d887, transparent: true, opacity: 0.3, depthWrite: false })
+  );
+  preview.rotation.x = -Math.PI / 2;
+  preview.renderOrder = 3;
+  preview.visible = false;
+  ctx.scene.add(preview);
   dummy = new ctx.THREE.Object3D();
   col = new ctx.THREE.Color();
   buildUI();
 }
 export function isEnabled() { return on; }
 export function setOn(v) { setEnabled(!!v); }
-export function beginPaint(wx, wz) { lastCell = null; paintBrush(wx, wz); }
+export function beginPaint(wx, wz) {
+  lastCell = null; pushUndo(); stroke = new Map();
+  if (rectMode) {
+    rectStart = [Math.round(wx / C.CELL), Math.round(wz / C.CELL)];
+    rectLast = rectStart.slice(); updatePreview();
+  } else paintBrush(wx, wz);
+}
 export function dragPaint(wx, wz) {
   if (!C) return;
   const k = Math.round(wx / C.CELL) + '|' + Math.round(wz / C.CELL);
+  if (rectMode) {
+    rectLast = [Math.round(wx / C.CELL), Math.round(wz / C.CELL)];
+    updatePreview();
+    return;
+  }
   if (k === lastCell) return;
   lastCell = k; paintBrush(wx, wz);
 }
-export function endPaint() { lastCell = null; }
+export function endPaint() {
+  if (rectMode && rectStart && rectLast) {
+    pushUndo(); stroke = new Map();
+    let changed = false;
+    for (const [x, z] of rectCells(rectStart[0], rectStart[1], rectLast[0], rectLast[1], rectMode)) {
+      if (applyCell(x, z)) changed = true;
+    }
+    if (changed) afterChange();
+  }
+  pushUndo();
+  rectStart = rectLast = null; lastCell = null;
+  if (preview) preview.visible = false;
+}
+export function undo() {
+  const s = undoStack.pop();
+  if (!s) { if (C && C.toast) C.toast('没有可撤销的了'); return; }
+  for (const [k, v] of s) { if (v == null) blocks.delete(k); else blocks.set(k, v); }
+  afterChange();
+}
+// 供规划蓝图「照着建」：批量写入方块（带撤销记录）
+export function paintCells(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  pushUndo(); stroke = new Map();
+  let changed = false;
+  for (const it of list) {
+    if (!Array.isArray(it) || it.length < 3) continue;
+    const [x, z, t, h] = it;
+    const prevType = type, prevH = height;
+    type = t; height = h;
+    if (applyCell(x, z)) changed = true;
+    type = prevType; height = prevH;
+  }
+  if (changed) afterChange();
+  pushUndo();
+}
 export function getBlockData() { const o = {}; for (const [k, v] of blocks) o[k] = v; return o; }
 export function applyBlockData(raw) {
   blocks = new Map(Object.entries(sanitizeBlocks(raw)));
+  undoStack = [];
   rebuild();
 }
 export function blockCount() { return blocks.size; }
