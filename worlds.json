@@ -39,6 +39,16 @@
       "url": "games/procedural-3d-4/index.html",
       "cover": "forest",
       "status": "open"
+    },
+    {
+      "num": 5,
+      "id": "procedural-3d-5",
+      "name": "生存建造",
+      "creator": "jiaming",
+      "description": "3D 生存建造原型：采集资源、合成装备、盖房扎营，白天囤积、夜晚打怪，NPC 给任务，自动存档断点续玩。",
+      "url": "games/procedural-3d-5/index.html",
+      "cover": "forest",
+      "status": "open"
     }
   ]
 }
