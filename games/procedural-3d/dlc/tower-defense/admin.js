@@ -495,7 +495,7 @@ function renderSize(el){
   s+='<div style="font-size:12px;margin:6px 0 2px"><b>XYZ 轴独立倍率</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+inp('mx','X宽',z.mx,'z')+inp('my','Y高',z.my,'z')+inp('mz','Z深',z.mz,'z')+'</div>';
   s+=`<div style="font-size:12px;margin:8px 0;padding:6px 8px;background:#eef6e8;border-radius:8px">
     最终：宽 <b>${fin(z.bw,z.s,z.mx)}</b> × 高 <b>${fin(z.bh,z.s,z.my)}</b> × 深 <b>${fin(z.bd,z.s,z.mz)}</b> 米</div>`;
-  s+='<div style="margin:4px 0"><button id="szAuto">从模型读取实际尺寸</button> <button id="szReset">恢复默认</button> <button id="szCopy">复制到…</button></div>';
+  s+='<div style="margin:4px 0"><button id="szAuto">查看模型原始尺寸</button> <button id="szReset">恢复默认</button> <button id="szCopy">复制到…</button></div>';
   // 碰撞体
   s+='<div style="font-size:12px;margin:10px 0 4px"><b>碰撞体</b></div>';
   s+=`<label style="font-size:12px"><input type="checkbox" data-col="auto" ${c.auto?'checked':''}> 自动跟随模型尺寸</label>`;
@@ -513,8 +513,7 @@ function renderSize(el){
     const it=manifest&&manifest.items.find(i=>i.id===mon.cur);
     if(!it){ ctx.toast('先给怪物设置当前模型'); return; }
     try{ const glb=await loadGLB(it); const box=new THREE.Box3().setFromObject(glb.scene);
-      z.bw=+(box.max.x-box.min.x).toFixed(2); z.bh=+(box.max.y-box.min.y).toFixed(2); z.bd=+(box.max.z-box.min.z).toFixed(2);
-      saveDraft(); renderSize(el); ctx.toast(`已读取：${z.bw}×${z.bh}×${z.bd} 米`);
+      ctx.toast(`模型原始尺寸：${(box.max.x-box.min.x).toFixed(2)}×${(box.max.y-box.min.y).toFixed(2)}×${(box.max.z-box.min.z).toFixed(2)} 米（仅供查看，系统会自动归一化，直接填想要的大小即可）`);
     }catch(e){ ctx.toast('模型加载失败'); }
   };
   ed.querySelector('#szReset').onclick=()=>{ Object.assign(z,{bw:1,bh:1.6,bd:1,s:1,mx:1,my:1,mz:1}); Object.assign(c,{auto:true,w:1,h:1.6,d:1,ox:0,oy:0,oz:0,barY:2}); saveDraft(); renderSize(el); };

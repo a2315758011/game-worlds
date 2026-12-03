@@ -319,6 +319,18 @@ function makeUgcPreview(sceneSetup, glbFile) {
   loader.load(url, (gltf) => {
     if (disposed) { disposeSceneTree(gltf.scene); return; } // 预览已关闭才加载完成：直接释放不进场景
     currentScene = gltf.scene;
+    // 归一化：最长边缩放到 2 米并贴地居中，巨大/极小的原始模型都能正常预览
+    const pbox = new THREE.Box3().setFromObject(gltf.scene);
+    if (!pbox.isEmpty()) {
+      const psize = pbox.getSize(new THREE.Vector3());
+      const pmax = Math.max(psize.x, psize.y, psize.z) || 1;
+      gltf.scene.scale.multiplyScalar(2 / pmax);
+      pbox.setFromObject(gltf.scene);
+      const pc = pbox.getCenter(new THREE.Vector3());
+      gltf.scene.position.x -= pc.x;
+      gltf.scene.position.z -= pc.z;
+      gltf.scene.position.y -= pbox.min.y;
+    }
     scene.add(gltf.scene);
     if (gltf.animations && gltf.animations.length) {
       mixer = new THREE.AnimationMixer(gltf.scene);
