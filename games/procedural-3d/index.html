@@ -635,7 +635,18 @@ try{ if(!SANDBOX){ const savedMap=lsGetEarly('gw3d_map',null); if(Array.isArray(
 __bootStage('准备界面…',82);
 
 const helpBox=document.getElementById('helpBox');
-document.getElementById('helpBtn').addEventListener('click',()=>helpBox.classList.toggle('open'));
+// 面板互斥：帮助/背包(含沙盒建造)/聊天/玩家详情同时只开一个，避免叠在一起互相遮挡
+function closeOtherPanels(except){
+  ['helpBox','panel','chatBox'].forEach(id=>{
+    if(id!==except){const el=document.getElementById(id); if(el)el.classList.remove('open');}
+  });
+  if(except!=='peerBox')closePeerPanel();
+}
+document.getElementById('helpBtn').addEventListener('click',()=>{
+  const opening=!helpBox.classList.contains('open');
+  if(opening)closeOtherPanels('helpBox');
+  helpBox.classList.toggle('open');
+});
 
 // ---------- 底部物品栏（迷你世界式） ----------
 const hotbarEl=document.getElementById('hotbar');
@@ -658,7 +669,7 @@ function renderHotbar(){
   const b=document.createElement('div');
   b.id='bagSlotBtn';
   b.className='slot'; b.innerHTML='🎒'; b.title='背包 / 商店 / 皮肤';
-  b.onclick=(e)=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();};
+  b.onclick=(e)=>{e.stopPropagation();const opening=!panel.classList.contains('open'); if(opening)closeOtherPanels('panel'); panel.classList.toggle('open');renderPanel();};
   hotbarEl.appendChild(b);
   // 背包资源槽位（迷你世界式：最多 3 格，第 12 格是背包，其余进背包翻页）
   if(AssetStore)AssetStore.renderHotbarExtras(hotbarEl,placeKind,(k,name)=>{
@@ -732,7 +743,7 @@ function renderPanel(){
     }).catch(e=>{ panelBody.innerHTML='<div class="panelTip">资源页加载失败：'+String(e&&e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>'; });
   }
 }
-window.__openStoreTab=()=>{ tab='store'; panel.classList.add('open'); renderPanel(); };
+window.__openStoreTab=()=>{ tab='store'; closeOtherPanels('panel'); panel.classList.add('open'); renderPanel(); };
 let TDMod=null;
 function ensureTD(){
   if(TDMod)return Promise.resolve(TDMod);
@@ -819,7 +830,7 @@ monBtn.addEventListener('click',()=>{
   });
 });
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
-document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
+document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();const opening=!panel.classList.contains('open'); if(opening)closeOtherPanels('panel'); panel.classList.toggle('open');renderPanel();});
 addEventListener('pointerdown',e=>{ if(panel.classList.contains('open') && !panel.contains(e.target) && e.target.id!=='bagBtn') panel.classList.remove('open'); });
 
 // 苍羽：程序化剑客人物（无外部模型）
@@ -2009,7 +2020,7 @@ function updateNetBtn(){
 }
 window.__net={ get mode(){return netMode}, get up(){return netUp}, get peers(){ try{ return p2pRoom?Object.keys(p2pRoom.getPeers()):[] }catch(e){ return [] } }, get users(){ try{ return p2pRoom?Object.keys(p2pRoom.getUsers()):[] }catch(e){ return [] } } };
 netBtn.addEventListener('click',switchNet);
-netDot.addEventListener('click',()=>helpBox.classList.toggle('open'));
+netDot.addEventListener('click',()=>{const opening=!helpBox.classList.contains('open'); if(opening)closeOtherPanels('helpBox'); helpBox.classList.toggle('open');});
 // ---------- 聊天系统：世界频道 + 私聊 ----------
 const chatBtn=document.getElementById('chatBtn'),chatBox=document.getElementById('chatBox'),
       chatBody=document.getElementById('chatBody'),chatIn=document.getElementById('chatIn'),
@@ -2165,7 +2176,7 @@ function tpToPeer(id){
   if(netUp)pub(posMsg());
   toast('已传送到 '+remoteName(id)+' 身边');
 }
-function openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
+function openPeerPanel(id){ peerTarget=id; closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
 function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; }
 document.getElementById('peerClose').addEventListener('click',closePeerPanel);
 function sendChat(){
@@ -2189,9 +2200,9 @@ function sendChat(){
 }
 chatBtn.addEventListener('click',()=>{
   const opening=!chatBox.classList.contains('open');
+  if(opening)closeOtherPanels('chatBox');
   chatBox.classList.toggle('open');
   if(opening){
-    document.getElementById('panel').classList.remove('open');
     renderChat();
     setTimeout(()=>chatIn.focus(),50);
   }
@@ -2471,7 +2482,7 @@ if(interactApi){
   const losRay=new THREE.Raycaster();
   interactApi.initInteract({THREE,scene,camera,toast,
     playerPos:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;},
-    openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); panel.classList.add('open'); },
+    openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); closeOtherPanels('panel'); panel.classList.add('open'); },
     toggleDoor:(x,z)=>bdWalls?bdWalls.toggleDoorAt(x,z):false,
     checkLos:(px,pz,pt)=>{ // 视线遮挡：从玩家胸口到交互点，被墙挡住则不可交互
       const occ=bdWalls?bdWalls.getOccluders():[];

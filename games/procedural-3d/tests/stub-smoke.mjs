@@ -440,7 +440,7 @@ console.log('套件12：联机状态小点');
   ok(fn.includes("netDot.classList.toggle('on',!!netUp)"),'小点随联机状态变色');
   ok(fn.includes('联机未连接'),'断开时有未连接提示');
   ok(fn.includes("if(SANDBOX){ netDot.style.display='none'; return; }"),'沙盒模式隐藏小点');
-  ok(html.includes("netDot.addEventListener('click',()=>helpBox.classList.toggle('open'))"),'点小点可打开帮助面板');
+  ok(html.includes("netDot.addEventListener('click',()=>{const opening=!helpBox.classList.contains('open'); if(opening)closeOtherPanels('helpBox'); helpBox.classList.toggle('open');})"),'点小点可打开帮助面板');
 }
 
 // ---------- 套件13：技能落点锁定与特效高度 ----------
@@ -969,7 +969,7 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(!html.includes('id="peerMute"')&&!html.includes('id="peerTp"'),'面板不再有禁言/传送大按钮');
   ok(html.includes('id="peerListen"')&&html.includes('voiceApi.setListen(peerTarget); renderPeerPanel();'),'面板有定向监听按钮并接通语音模块');
   ok(html.includes("listening?'👂 监听中':'👂 监听'"),'监听按钮回显开启状态');
-  ok(html.includes("openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then("),'打开面板自动初始化语音模块');
+  ok(html.includes("openPeerPanel(id){ peerTarget=id; closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then("),'打开面板自动初始化语音模块');
   // 聊天管理：清空与该玩家的聊天记录
   ok(html.includes('id="peerClr"'),'面板提供清空聊天记录入口');
   ok(html.includes('delete chatLog.dm[peerTarget]; chatPersist();'),'清空只删该玩家的私聊记录并落盘');
@@ -1183,6 +1183,26 @@ console.log('套件29：统一物体定义与空间交互系统');
   const te1={x:3,z:1,range:3},te2b={box:tbox,range:3};
   ok(it.pickTarget([te1,te2b],5.5,1).entry===te2b,'两个目标取距离最近者（盒最近点1.5 < 点目标2.5）');
   ok(it.pickTarget([te2b],10,1)===null,'超出交互距离不选中');
+}
+
+// ---------- 套件31：面板互斥（帮助/背包/聊天/玩家详情同时只开一个） ----------
+console.log('套件31：面板互斥');
+{
+  ok(html.includes('function closeOtherPanels(except)'),'有统一的面板互斥函数');
+  const fn=html.slice(html.indexOf('function closeOtherPanels(except)'),html.indexOf('document.getElementById(\'helpBtn\')'));
+  ok(fn.includes("['helpBox','panel','chatBox']"),'互斥覆盖帮助/背包(沙盒建造)/聊天三个常驻面板');
+  ok(fn.includes("if(except!=='peerBox')closePeerPanel()"),'互斥时关闭玩家详情面板');
+  const helpSeg=html.slice(html.indexOf("document.getElementById('helpBtn').addEventListener"),html.indexOf('// ---------- 底部物品栏'));
+  ok(helpSeg.includes("if(opening)closeOtherPanels('helpBox')"),'打开帮助时关闭其他面板');
+  const chatSeg=html.slice(html.indexOf('chatBtn.addEventListener'),html.indexOf("document.getElementById('chatClose')"));
+  ok(chatSeg.includes("if(opening)closeOtherPanels('chatBox')"),'打开聊天时关闭其他面板');
+  const bagSeg=html.slice(html.indexOf("document.getElementById('bagBtn').addEventListener"),html.indexOf("addEventListener('pointerdown',e=>{ if(panel.classList.contains('open')"));
+  ok(bagSeg.includes("if(opening)closeOtherPanels('panel')"),'右上背包按钮打开时关闭其他面板');
+  const slotSeg=html.slice(html.indexOf("b.id='bagSlotBtn'"),html.indexOf('hotbarEl.appendChild(b);'));
+  ok(slotSeg.includes("if(opening)closeOtherPanels('panel')"),'物品栏背包格打开时关闭其他面板');
+  ok(html.includes("function openPeerPanel(id){ peerTarget=id; closeOtherPanels('peerBox');"),'打开玩家详情时关闭其他面板');
+  ok(html.includes("window.__openStoreTab=()=>{ tab='store'; closeOtherPanels('panel');"),'资源商店页签打开时关闭其他面板');
+  ok(html.includes("openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); closeOtherPanels('panel');"),'交互商店打开时关闭其他面板');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
