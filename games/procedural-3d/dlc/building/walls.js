@@ -362,6 +362,28 @@ export function eraseCell(wx, wz) {
   return true;
 }
 
+// 统一交互·门组件：切换格点四边中最近墙边的门洞（开/关），无墙返回 false
+export function toggleDoorAt(wx, wz) {
+  if (!C || !C.state) return false;
+  const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
+  for (const s of [WALL_N, WALL_E, WALL_S, WALL_W]) {
+    const key = wallKey(cx, cz, s);
+    if (!C.state.walls.has(key)) continue;
+    const cur = C.state.openings.get(key);
+    const ch = cur
+      ? [{ coll: 'openings', key, before: cur, after: null }]
+      : [{ coll: 'openings', key, before: null, after: { kind: 'door' } }];
+    applyChanges(C.state, ch);
+    C.history.push(ch);
+    rebuild();
+    if (C.onChange) C.onChange();
+    return true;
+  }
+  return false;
+}
+// 统一交互·视线遮挡：墙体网格作为遮挡物（InstancedMesh 支持射线检测）
+export function getOccluders() { return wallMesh ? [wallMesh] : []; }
+
 // ---------- 存档（只管 walls/openings/floors 三样，zones/furniture 归别的模块） ----------
 export function getBuildingData() {
   if (!C) return { v: 1, walls: {}, openings: {}, floors: {} };

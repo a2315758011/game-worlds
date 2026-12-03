@@ -321,6 +321,8 @@ const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
 let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,ezApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷；ezApi=统一橡皮擦
+let interactApi=null; // 统一物体定义与空间交互系统（商店/NPC/宝箱/工作台/仓库/传送门/门/采集点）
+let groundPickCb=null; // 交互编辑器：点击地面设置目标点回调
 let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界式建造系统：模块句柄与共享状态
 function groundY(x,z){
   if(SANDBOX)return 0;
@@ -584,6 +586,7 @@ function placeAt(kind,x,z){
   else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(makeAny(kind,x,z));
   updateStats();
+  if(interactApi)interactApi.onPlaced(placedObjs[placedObjs.length-1],x,z);
   placedKeys.add(keyOf(kind,x,z));
   touchMap();
   if(combat)combat.combatOnPlace(kind,x,z,myId);
@@ -597,6 +600,7 @@ function removePlacedAt(kind,px,pz){
   else if(kind==='dirt')dirtCells.delete(cellKey(snapV(px),snapV(pz))); // 自由摆放的土地方块：dirtCells 记的是吸附格，按吸附格清
   const obj=placedObjs.find(o=>o.userData.kind===kind&&Math.abs(o.position.x-px)<0.05&&Math.abs(o.position.z-pz)<0.05);
   if(obj){
+    if(interactApi)interactApi.onRemoved(obj);
     const i=pickables.indexOf(obj);if(i>=0)pickables.splice(i,1);
     world.remove(obj);disposeObject(obj);
     if(selected===obj)selected=null;
@@ -662,6 +666,7 @@ renderHotbar();
 const panel=document.getElementById('panel');
 const panelBody=document.getElementById('panelBody');
 let tab='bag';
+let shopLabel='',shopGoods=null; // 统一交互系统：当前商店标题与商品过滤（null=全部物品）
 function renderPanel(){
   panel.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   if(tab==='bag'){
@@ -673,8 +678,9 @@ function renderPanel(){
     panelBody.querySelector('#sellBtn').onclick=sellSelected;
     const rb=panelBody.querySelector('#rebuildBtn'); if(rb)rb.onclick=()=>{buildWorld();toast('世界已重开');};
   }else if(tab==='shop'){
-    let h='<div class="grid">';
-    for(const k in ITEMS){const it=ITEMS[k];
+    const goods=(shopGoods&&shopGoods.length)?shopGoods:null; // 统一交互：商店可配置商品清单，空则全部
+    let h=(shopLabel?`<div class="panelTip" style="font-weight:800">${shopLabel}</div>`:'')+'<div class="grid">';
+    for(const k in ITEMS){ if(goods&&!goods.includes(k))continue; const it=ITEMS[k];
       h+=`<div class="item" data-buy="${k}"><span class="ic">${it.icon}</span><div class="nm">${it.name}</div><div class="pr">无限</div><div class="own">×∞</div></div>`;}
     h+='</div><div class="panelTip">创造模式：所有物品无限供应，点一下直接选中，去底部物品栏或点地面放置。</div>';
     panelBody.innerHTML=h;
@@ -1265,10 +1271,20 @@ renderer.domElement.addEventListener('pointerup',e=>{
       cellHi.visible=false;
       return;
     }
+    if(groundPickCb){ // 统一交互编辑器：等待点击地面设置目标点
+      const gcb=groundPickCb; groundPickCb=null;
+      const gg=raycaster.intersectObjects(groundMeshes,true);
+      if(gg.length)gcb(gg[0].point.x,gg[0].point.z); else toast('要点在地图上才能设置');
+      return;
+    }
     const hits=raycaster.intersectObjects(pickables,true);
     if(hits.length){
       let o=hits[0].object;while(o.parent && !o.userData.dynamic)o=o.parent;
-      if(o.userData.dynamic){selected=o;toast(`选中：${o.userData.kind}`);}
+      if(o.userData.dynamic){
+        if(interactApi&&interactApi.editorPick(o))return;
+        if(interactApi&&interactApi.clickPick(o))return;
+        selected=o;toast(`选中：${o.userData.kind}`);
+      }
     } else selected=null;
   }
 });
@@ -1334,6 +1350,7 @@ function updateShadowCull(dt){
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+  if(interactApi)interactApi.keyTick(dt,keys.has('KeyE'));
   updateShadowCull(dt);
   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
   const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyVec.x;
@@ -1509,6 +1526,7 @@ function netPlace(kind,x,z,byId){
     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
   }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
   placedObjs.push(makeAny(kind,x,z)); updateStats();
+  if(interactApi)interactApi.onPlaced(placedObjs[placedObjs.length-1],x,z);
   if(combat)combat.combatOnPlace(kind,x,z,byId||null);
 }
 
@@ -2354,6 +2372,34 @@ if(combat){
   });
 }
 __bootStage('联机连接中…',92);
+// 统一物体定义与空间交互系统：商店/NPC/宝箱/工作台/仓库/传送门/门/采集点，键鼠+触屏
+try{ interactApi=await import('./dlc/interact.js'); }catch(e){ console.warn('interact module load failed',e); }
+if(interactApi){
+  const losRay=new THREE.Raycaster();
+  interactApi.initInteract({THREE,scene,camera,toast,
+    playerPos:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;},
+    openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); panel.classList.add('open'); },
+    toggleDoor:(x,z)=>bdWalls?bdWalls.toggleDoorAt(x,z):false,
+    checkLos:(px,pz,pt)=>{ // 视线遮挡：从玩家胸口到交互点，被墙挡住则不可交互
+      const occ=bdWalls?bdWalls.getOccluders():[];
+      if(!occ.length)return true;
+      const from=new THREE.Vector3(px,1.4,pz), to=new THREE.Vector3(pt.x,1.0,pt.z);
+      const dir=to.clone().sub(from), dist=dir.length(); dir.normalize();
+      losRay.set(from,dir); losRay.far=Math.max(0.1,dist-0.3);
+      const blocked=losRay.intersectObjects(occ,false).length>0;
+      losRay.far=Infinity;
+      return !blocked;
+    },
+    giveItem:k=>{ if(ITEMS[k]){ placeKind=k; renderer.domElement.style.cursor='crosshair'; renderHotbar(); toast('已选中'+ITEMS[k].name+'，点击地面放置'); } },
+    pickGround:cb=>{ groundPickCb=cb; toast('点击地面设置目标'); },
+    mapKey:SANDBOX?('sb'+SB_MAP_ID):'world',
+    isAdmin:()=>isAdmin(),
+  });
+  const ieBtn=document.createElement('button');
+  ieBtn.id='ieBtn'; ieBtn.type='button'; ieBtn.textContent='🧩物体编辑';
+  ieBtn.onclick=()=>{ interactApi.openEditor(mesh=>{ if(mesh)interactApi.editObject(mesh); }); };
+  document.getElementById('admTools').appendChild(ieBtn);
+}
 if(SANDBOX){
   // 单人沙盒：不连网，进入地图管理或加载指定地图
   let sbApi=null;

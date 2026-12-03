@@ -992,5 +992,73 @@ console.log('套件26：统一橡皮擦');
   ok(html.includes('while(n&&!(n.userData&&n.userData.kind))n=n.parent;'),'命中物件按落点擦（点哪擦哪）');
 }
 
+// ---------- 套件29：统一物体定义与空间交互系统（数据驱动定义+交互管理器+管理员编辑器） ----------
+console.log('套件29：统一物体定义与空间交互系统');
+{
+  const it=await import(new URL('../dlc/interact.js',import.meta.url));
+  // 任务书规定的 10 类初始距离与交互方式
+  const dist={shop:3,weapon_shop:3,potion_shop:3,npc:2.5,chest:1.5,workbench:2,storage:2,teleporter:3,door:1.5,resource_node:2};
+  ok(it.DEFAULT_DEFS.length===10,'物体定义表共 10 类');
+  for(const d of it.DEFAULT_DEFS){
+    ok(dist[d.id]===d.distance,`定义 ${d.id} 初始距离 ${d.distance} 与任务书一致`);
+  }
+  ok(it.DEFAULT_DEFS.every(d=>Array.isArray(d.components)&&d.components.length>0),'每类定义都挂了至少一个交互组件');
+  ok(it.DEF_MODES.length===7&&new Set(it.DEF_MODES.map(m=>m.id)).size===7,'共 7 种交互模式');
+  // 定义覆盖合并：管理员改的距离/方式生效，身份不变
+  const base=it.effectiveDef('shop');
+  const ovr=it.effectiveDef('shop',{distance:5,mode:'click'});
+  ok(ovr.distance===5&&ovr.mode==='click'&&ovr.id==='shop'&&ovr.name===base.name,'覆盖合并：改距离/方式，保留身份与名称');
+  ok(it.effectiveDef('shop').distance===3,'覆盖不污染内置默认表');
+  ok(it.effectiveDef('unknown').id==='shop','未知类型回退到商店定义');
+  // 大型建筑碰撞盒最近点：盒内取自身，盒外取最近边
+  const box={min:{x:10,z:10},max:{x:14,z:14}};
+  ok(it.boxNearestPoint(box,12,12).d===0,'碰撞盒内最近点距离为 0（大建筑可交互）');
+  const np=it.boxNearestPoint(box,8,12);
+  ok(np.x===10&&np.z===12&&np.d===2,'盒外最近点取盒边（不是模型中心）');
+  const cp=it.boxNearestPoint(box,8,8);
+  ok(cp.x===10&&cp.z===10&&Math.abs(cp.d-2*Math.SQRT2)<1e-9,'对角外最近点取盒角');
+  // 空间哈希：插入/查询/删除
+  const h=new it.SpatialHash(4);
+  const e1={range:3},e2={range:3};
+  h.insert(e1,0,0); h.insert(e2,20,20);
+  ok(h.query(1,1).includes(e1)&&!h.query(1,1).includes(e2),'空间哈希按近邻格查询');
+  ok(h.query(3.9,3.9).includes(e1),'范围边缘仍在查询格内');
+  h.remove(e1);
+  ok(!h.query(1,1).includes(e1)&&h.query(1,1).length===0,'删除后不再被查询到');
+  // 最近目标优先：范围内最近者胜，超距排除
+  const mkE=(id,x,z,range)=>({id,x,z,range});
+  ok(it.pickTarget([mkE('a',2,0,3),mkE('b',1,0,3)],0,0).entry.id==='b','最近目标优先');
+  ok(it.pickTarget([mkE('a',2,0,3),mkE('b',5,0,3)],0,0).entry.id==='a','超距目标被排除');
+  ok(it.pickTarget([mkE('a',10,0,3)],0,0)===null,'全部超距返回 null');
+  const big={id:'big',box,range:3};
+  ok(it.pickTarget([big],11,13).entry.id==='big','大型建筑按碰撞盒最近点算距离');
+  // 模块导出完整
+  ok(['register','unregister','onPlaced','onRemoved','tick','tryInteract','keyTick','clickPick','openEditor','editObject','editorPick','initInteract','isBusy'].every(k=>typeof it[k]==='function'),'交互模块导出完整');
+  // 未初始化安全：不抛错、不误触发
+  ok(it.onPlaced(null,0,0)===undefined&&it.onRemoved(null)===undefined,'未初始化时放置/移除钩子安全');
+  ok(it.tick()===undefined&&it.keyTick(0.016,false)===undefined,'未初始化时主循环钩子安全');
+  ok(it.clickPick({parent:null})===false&&it.editorPick({})===false,'未初始化时点击拾取安全返回 false');
+  ok(it.isBusy()===false,'未初始化时不在交互占用状态');
+  // index.html 接线
+  ok(html.includes("interactApi=await import('./dlc/interact.js')"),'主页面加载统一交互模块');
+  ok(html.includes('interactApi.initInteract({THREE,scene,camera,toast,'),'交互模块带完整上下文初始化');
+  ok(html.includes('if(interactApi)interactApi.onPlaced(placedObjs[placedObjs.length-1],x,z);'),'本地与联机放置都接入 onPlaced 注册');
+  ok(html.includes('if(interactApi)interactApi.onRemoved(obj);'),'拆除接入 onRemoved 注销');
+  ok(html.includes('if(interactApi&&interactApi.editorPick(o))return;'),'点击先走编辑器拾取');
+  ok(html.includes('if(interactApi&&interactApi.clickPick(o))return;'),'点击/目标模式物体可点击交互');
+  ok(html.includes("if(interactApi)interactApi.keyTick(dt,keys.has('KeyE'));"),'主循环接入按键交互节拍');
+  ok(html.includes("let shopLabel='',shopGoods=null;"),'商店面板支持自定义标题与商品清单');
+  ok(html.includes('const goods=(shopGoods&&shopGoods.length)?shopGoods:null;'),'商店按配置商品过滤（空则全部）');
+  ok(html.includes('if(groundPickCb){ // 统一交互编辑器：等待点击地面设置目标点'),'编辑器支持点地面设目标点');
+  ok(html.includes('ieBtn.onclick='),'管理员工具有交互编辑入口');
+  ok(html.includes('openEditor(mesh=>{ if(mesh)interactApi.editObject(mesh); })'),'编辑入口串起选物体→改配置');
+  // 墙体模块：门切换与视线遮挡物
+  const bw=await import(new URL('../dlc/building/walls.js',import.meta.url));
+  ok(typeof bw.toggleDoorAt==='function'&&bw.toggleDoorAt(0,0)===false,'墙体模块导出门切换（未初始化安全返回 false）');
+  ok(Array.isArray(bw.getOccluders())&&bw.getOccluders().length===0,'墙体模块导出视线遮挡物清单（未初始化为空）');
+  ok(html.includes('checkLos:'),'交互系统接入视线遮挡检测');
+  ok(html.includes('toggleDoor:'),'门组件接入墙体开关');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
