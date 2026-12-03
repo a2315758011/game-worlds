@@ -23,13 +23,18 @@ const BALL_KEYS = Object.keys(BALL_TYPES);
 const MAX_LEVEL = 6;
 
 // 地图：paths 为若干条完整路径（最后一点是水晶），分叉图每波怪轮流走不同岔路
+// 路径点一律收在岛面半径 16 以内（草地半径 17，路半宽 0.85），避免路线悬到水上
 const MAPS = {
-  s:    { name:'小岛S路', paths: [[[-15.5,4],[-11,4],[-11,-4],[-3,-4],[-3,4],[3,4],[3,-4],[3,-8.5]]] },
-  fork: { name:'双岔河口', hpMul:0.6, paths: [
-    [[-15.5,4],[-11,4],[-11,-4],[-6,-4],[-6,6.5],[0,6.5],[0,-2],[3,-2],[3,-8.5]],
-    [[-15.5,4],[-11,4],[-11,-4],[-6,-4],[-1,-4],[-1,-7],[3,-7],[3,-8.5]],
+  s:    { name:'小岛S路', paths: [[[-15,4],[-11,4],[-11,-4],[-3,-4],[-3,4],[3,4],[3,-4],[3,-8.5]]] },
+  h:    { name:'双闸H道', hpMul:0.8, paths: [
+    [[-12,-10.5],[-12,2],[-8,2],[-8,13]],
+    [[-4,-11],[-4,2],[-8,2],[-8,13]],
   ] },
-  ring: { name:'环形跑道', hpMul:1.3, paths: [[[-15.5,4],[-15,9],[-2,10.5],[12,10],[17,2],[17,-5],[10,-10.5],[-3,-10.5],[-13,-9],[-16,-3],[-12,-1],[-6,-1.5],[0,-2.5],[2,-6],[3,-8.5]]] },
+  fork: { name:'双岔河口', hpMul:0.6, paths: [
+    [[-15,4],[-11,4],[-11,-4],[-6,-4],[-6,6.5],[0,6.5],[0,-2],[3,-2],[3,-8.5]],
+    [[-15,4],[-11,4],[-11,-4],[-6,-4],[-1,-4],[-1,-7],[3,-7],[3,-8.5]],
+  ] },
+  ring: { name:'环形跑道', hpMul:1.3, paths: [[[-15,4],[-13.8,8],[-2,9.5],[11,9],[14.5,2],[14.5,-4],[9,-9],[-3,-9],[-12,-7.5],[-14.5,-2.5],[-11,-1],[-6,-1.5],[0,-2.5],[2,-6],[3,-8.5]]] },
 };
 
 // 皮肤：色相偏移
@@ -106,11 +111,14 @@ const cells = [];
 
 function buildMap(id){
   if (id === curMapId) return;
-  // 清理旧地图物件
+  // 清理旧地图物件：从场景移除并释放几何体/材质，避免切图内存泄漏
   if (mapGroup){
-    for (const m of [...mapGroup.children]) mapGroup.remove(m);
-    scene.remove(mapGroup);
     for (const c of cells){ if (c.ball) removeBall(c.ball); }
+    mapGroup.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material){ (Array.isArray(o.material) ? o.material : [o.material]).forEach(m=>m.dispose()); }
+    });
+    scene.remove(mapGroup);
     cells.length = 0;
   }
   curMapId = id;
@@ -124,17 +132,26 @@ function buildMap(id){
       const len = Math.hypot(x2-x1, z2-z1);
       const seg = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, len), mat);
       seg.position.set((x1+x2)/2, 0.09, (z1+z2)/2);
-      if (Math.abs(x2-x1) > Math.abs(z2-z1)) seg.rotation.y = Math.PI/2;
+      // 道路长边(Z)对准实际路径方向，斜线段不再横铺
+      seg.rotation.y = Math.atan2(x2-x1, z2-z1);
       mapGroup.add(seg);
     }
   }
 
-  const start = map.paths[0][0], end = map.paths[0][map.paths[0].length-1];
-  const portal = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 12, 30),
-    new THREE.MeshStandardMaterial({ color:0x7b2cbf, emissive:0x7b2cbf, emissiveIntensity:0.9 }));
-  portal.position.set(start[0], 1.3, start[1]); mapGroup.add(portal);
-  window.__portal = portal;
+  // 每个不同入口放一座传送门，终点放水晶
+  const seenStart = new Set();
+  for (const path of map.paths){
+    const [sx,sz] = path[0];
+    const key = sx+','+sz;
+    if (seenStart.has(key)) continue;
+    seenStart.add(key);
+    const portal = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 12, 30),
+      new THREE.MeshStandardMaterial({ color:0x7b2cbf, emissive:0x7b2cbf, emissiveIntensity:0.9 }));
+    portal.position.set(sx, 1.3, sz); mapGroup.add(portal);
+    window.__portal = portal;
+  }
 
+  const end = map.paths[0][map.paths[0].length-1];
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.0),
     new THREE.MeshStandardMaterial({ color:0x48cae4, emissive:0x48cae4, emissiveIntensity:0.8 }));
   crystal.position.set(end[0], 1.4, end[1]); mapGroup.add(crystal);
@@ -178,6 +195,7 @@ const state = {
   buildLeft:0, spawnQueue:[], spawnTimer:0,
   speed:1, selected:null, kills:0, goldEarned:0,
   mapId:'s', pathCursor:0, pathLen:0,
+  upLv:{}, resultShown:false,    // 局内升级等级 / 结算幂等
 };
 
 /* ---- 联机基础（房间合作：房主权威模拟） ---- */
@@ -186,7 +204,7 @@ const net = {
   room:null, isHost:false, up:false, client:null, hostId:null, syncGot:false,
   id: Math.random().toString(36).slice(2,8),
   name: localStorage.getItem('td4_name') || ('玩家'+Math.floor(Math.random()*90+10)),
-  peers:{}, golds:{}, draws:{}, hudDirty:false,
+  peers:{}, golds:{}, draws:{}, decks:{}, hudDirty:false,
 };
 const isAuthority = () => !net.room || net.isHost;
 function peerName(pid){ return pid===net.id ? '你' : (net.peers[pid] || '队友'); }
@@ -221,10 +239,14 @@ function hpBarSprite(){
   return { bg, fg };
 }
 
-/* ---- 局外存档（星尘/图鉴/养成/皮肤） ---- */
+/* ---- 局外存档（星尘/图鉴/养成/皮肤/阵容） ---- */
 const META_KEY = 'td4_meta_v1';
-let meta = { dust:0, up:{gold:0,life:0,dmg:0}, seen:{}, skins:{classic:true}, skin:'classic', mapId:'s' };
+const DEFAULT_DECK = ['spark','spike','hammer','frost','gold'];
+let meta = { dust:0, up:{gold:0,life:0,dmg:0}, seen:{}, skins:{classic:true}, skin:'classic', mapId:'s', deck:DEFAULT_DECK.slice() };
 try { const raw = localStorage.getItem(META_KEY); if (raw) meta = Object.assign(meta, JSON.parse(raw)); } catch(e){}
+// 阵容必须是 5 种已存在的球，坏档回默认
+if (!Array.isArray(meta.deck) || meta.deck.length!==5 || meta.deck.some(k=>!BALL_TYPES[k])) meta.deck = DEFAULT_DECK.slice();
+function myDeck(){ return meta.deck; }
 if (MAPS[meta.mapId]) state.mapId = meta.mapId;
 buildMap(state.mapId);
 function saveMeta(){ try{ localStorage.setItem(META_KEY, JSON.stringify(meta)); }catch(e){} }
@@ -236,11 +258,17 @@ function skinColor(hex){
 }
 
 /* ---- 球 ---- */
+// 局内升级：SP 升级全场同类型球（与局外星尘养成互不影响）
+const UP_MAX = 5;
+const upDmgMul = type => 1 + 0.25*(state.upLv?.[type]||0);
+const upRateMul = type => 1 + 0.10*(state.upLv?.[type]||0);
+const upCost = lv => 40 + 30*lv;   // lv 为当前等级(0起)，价格递增
 function ballDmg(ball){
   const t = BALL_TYPES[ball.type];
   let dmg = t.dmg * Math.pow(2, ball.level-1);
   if (ball.aura) dmg *= (1 + ball.aura);
   dmg *= (1 + 0.06 * (meta.up.dmg||0));
+  dmg *= upDmgMul(ball.type);
   if (ball.isPhantom) dmg *= 0.5;
   return dmg;
 }
@@ -250,11 +278,16 @@ function refreshAuras(){
     const b = c.ball;
     if (!b || b.type!=='holy') continue;
     const buff = BALL_TYPES.holy.aura * b.level;
-    for (const c2 of cells){
-      if (c2===c || !c2.ball || c2.ball.type==='holy') continue;
-      if (Math.abs(c2.x-c.x)<=2.51 && Math.abs(c2.z-c.z)<=2.51){
-        c2.ball.aura = Math.max(c2.ball.aura, buff);
-      }
+    // 周围 8 格：按棋盘行列索引判断（3 行 × 5 列），不受格距差异影响
+    const ci = cells.indexOf(c);
+    if (ci < 0) continue;
+    const col = Math.floor(ci / GRID_Z.length), row = ci % GRID_Z.length;
+    for (let dc=-1; dc<=1; dc++) for (let dr=-1; dr<=1; dr++){
+      if (!dc && !dr) continue;
+      const nc = col+dc, nr = row+dr;
+      if (nc<0 || nc>=GRID_X.length || nr<0 || nr>=GRID_Z.length) continue;
+      const c2 = cells[nc*GRID_Z.length + nr];
+      if (c2.ball && c2.ball.type!=='holy') c2.ball.aura = Math.max(c2.ball.aura, buff);
     }
   }
   for (const c of cells) if (c.ball) updateBallLabel(c.ball);
@@ -322,11 +355,21 @@ function spawnPhantom(parent){
   state.balls.push(ph);
   return ph;
 }
-function mergeBalls(a, b){
+function retypeBall(ball, type){
+  if (ball.type === type) return;
+  ball.type = type;
+  const col = skinColor(BALL_TYPES[type].color);
+  ball.mesh.material.color = col; ball.mesh.material.emissive = col;
+}
+// 合成：两个同类型同星级 → 消耗两球，产出一个更高星级的球；
+// 结果类型从合成者的战斗阵容内随机（可能恰好还是原类型，但不固定保留）
+function mergeBalls(a, b, resultType){
   if (a.isPhantom || b.isPhantom) return false;
   if (a.type!==b.type || a.level!==b.level || a.level>=MAX_LEVEL) return false;
   removeBall(a);
+  if (resultType && BALL_TYPES[resultType]) retypeBall(b, resultType);
   b.level++; updateBallLabel(b);
+  refreshAuras();
   mergeFx(b.cell.x, b.cell.z, BALL_TYPES[b.type].color);
   return true;
 }
@@ -381,12 +424,22 @@ function positionOnPath(e, dist){
       const r = d/len;
       e.mesh.position.set(x1+(x2-x1)*r, ENEMY_TYPES[e.type].r+0.15, z1+(z2-z1)*r);
       e.dist = d; e.progress = dist;
+      e.dirX = (x2-x1)/len; e.dirZ = (z2-z1)/len;   // 当前段朝向，供平滑转向
       return;
     }
     d -= len; e.seg++;
   }
   // 走到头 = 漏怪
   leak(e);
+}
+// 拐角平滑转向：朝向向行进方向插值，不瞬转
+function smoothTurn(e, dt){
+  if (!e.dirX && !e.dirZ) return;
+  const target = Math.atan2(e.dirX, e.dirZ);
+  let diff = target - e.mesh.rotation.y;
+  while (diff > Math.PI) diff -= Math.PI*2;
+  while (diff < -Math.PI) diff += Math.PI*2;
+  e.mesh.rotation.y += diff * Math.min(1, dt*10);
 }
 
 function leak(e){
@@ -412,10 +465,10 @@ function killEnemy(e, owner){
   else { state.gold += e.bounty; state.goldEarned += e.bounty; }
   updateHUD();
 }
-function damageEnemy(e, dmg, srcBall){
+function damageEnemy(e, dmg, owner){
   if (e.dead || !isAuthority()) return;
   e.hp -= dmg * (1 - e.armor);
-  if (e.hp <= 0){ killEnemy(e, srcBall ? srcBall.owner : null); return; }
+  if (e.hp <= 0){ killEnemy(e, owner); return; }
   if (e.type==='boss' && !e.enraged && e.hp < e.maxHp*0.3){
     e.enraged = true; e.speed *= 1.6;
     e.mesh.material.color.set(0xff2b2b);
@@ -474,10 +527,10 @@ function hit(pr){
   const t = pr.t;
   if (t.splash){
     for (const e of [...state.enemies]){
-      if (e.mesh.position.distanceTo(pr.target.mesh.position) <= t.splash) damageEnemy(e, pr.dmg);
+      if (e.mesh.position.distanceTo(pr.target.mesh.position) <= t.splash) damageEnemy(e, pr.dmg, pr.owner);
     }
   } else {
-    damageEnemy(pr.target, pr.dmg);
+    damageEnemy(pr.target, pr.dmg, pr.owner);
     if (t.slow){ pr.target.slowUntil = elapsed + t.slowDur; pr.target.slowF = 1 - t.slow; }
   }
   if (t.poison && !pr.target.dead){
@@ -491,7 +544,7 @@ function hit(pr){
       if (hits >= t.chain) break;
       if (e === pr.target || e.dead) continue;
       if (e.mesh.position.distanceTo(pr.target.mesh.position) <= 3.5){
-        damageEnemy(e, pr.dmg * 0.6);
+        damageEnemy(e, pr.dmg * 0.6, pr.owner);
         chainFx(e.mesh.position, t.color);
         hits++;
       }
@@ -590,7 +643,7 @@ function ballLoop(dt){
         if (!best || e.progress > best.progress) best = e;
       }
     }
-    if (best){ fire(ball, best); ball.cd = 1/t.rate; }
+    if (best){ fire(ball, best); ball.cd = 1/(t.rate * upRateMul(ball.type)); }
   }
 }
 
@@ -628,9 +681,10 @@ function tick(){
       const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1);
       positionOnPath(e, e.dist + sp*dt);
       if (e.dead) continue;
+      smoothTurn(e, dt);
       // 毒素结算
       if (elapsed < e.poisonUntil && e.poisonDps > 0){
-        damageEnemy(e, e.poisonDps*dt, { owner: e.poisonOwner });
+        damageEnemy(e, e.poisonDps*dt, e.poisonOwner);
         if (e.dead) continue;
       }
       updateEnemyBar(e);
@@ -670,9 +724,11 @@ function tick(){
     for (const e of state.enemies){
       if (e.eid==null) continue;
       const k = Math.min(1, dt*10);
-      e.mesh.position.x += (e.tx - e.mesh.position.x)*k;
-      e.mesh.position.z += (e.tz - e.mesh.position.z)*k;
+      const dx = e.tx - e.mesh.position.x, dz = e.tz - e.mesh.position.z;
+      e.mesh.position.x += dx*k;
+      e.mesh.position.z += dz*k;
       e.mesh.position.y = ENEMY_TYPES[e.type].r + 0.15;
+      if (Math.abs(dx)+Math.abs(dz) > 0.001){ e.dirX = dx; e.dirZ = dz; smoothTurn(e, dt); }
       updateEnemyBar(e);
     }
     if (state.phase==='wave'){
@@ -728,10 +784,10 @@ function updateHUD(){
   $('lives').textContent = state.lives;
   const dt = $('dustTop'); if (dt) dt.textContent = '✨ ' + meta.dust;
   $('waveLabel').textContent = state.phase==='win'||state.phase==='over' ? `第 ${state.wave} 波` : `第 ${Math.min(state.wave+ (state.phase==='build'?1:0), WAVES.length)} 波`;
-  $('drawBtn').textContent = `抽球 ${cost}💰`;
+  $('drawBtn').textContent = `抽球 ${cost} SP`;
   $('drawBtn').disabled = state.phase!=='build' && state.phase!=='wave' ? true : (state.gold < cost || !cells.some(c=>!c.ball));
   const wb = $('waveBtn');
-  if (state.phase==='build'){ wb.style.display=''; wb.textContent = `开波 +5💰 (${Math.ceil(Math.max(state.buildLeft,0))}s)`; wb.disabled = false; wb.classList.add('counting'); }
+  if (state.phase==='build'){ wb.style.display=''; wb.textContent = `开波 +5 SP (${Math.ceil(Math.max(state.buildLeft,0))}s)`; wb.disabled = false; wb.classList.add('counting'); }
   else { wb.style.display=''; wb.disabled = state.phase!=='build'; if (state.phase!=='build') wb.style.display='none'; }
 }
 function updateWaveInfo(html){ $('waveInfo').innerHTML = html; }
@@ -755,6 +811,15 @@ function showBallPanel(ball, readonly){
   if (ball.aura && ball.type!=='holy') extra = `　圣光加成：+${Math.round(ball.aura*100)}%`;
   $('bpDesc').textContent = `${t.desc}　伤害 ${Math.round(ballDmg(ball))}${extra}`;
   $('sellBtn').style.display = (readonly || (net.room && ball.owner!==net.id)) ? 'none' : '';
+  // 局内升级：全场同类型球受益，价格递增
+  const ub = $('upgradeBtn');
+  const lv = state.upLv?.[ball.type]||0;
+  if (readonly || lv >= UP_MAX){ ub.style.display = 'none'; }
+  else {
+    ub.style.display = '';
+    ub.textContent = lv ? `升级 ${t.name} Lv.${lv}→${lv+1}（${upCost(lv)} SP）` : `升级 ${t.name}（${upCost(0)} SP）`;
+    ub.disabled = state.gold < upCost(lv);
+  }
   $('ballPanel').style.display = 'block';
   // 选中高亮
   for (const c of cells){
@@ -789,7 +854,8 @@ addEventListener('pointerdown', ev => {
       netSend({ k:'merge', a:cells.indexOf(state.selected.cell), b:cells.indexOf(ball) });
       hideBallPanel(); return;
     }
-    const ok = mergeBalls(state.selected, ball);
+    const nt = myDeck()[Math.floor(Math.random()*myDeck().length)];
+    const ok = mergeBalls(state.selected, ball, nt);
     if (ok){ hideBallPanel(); showHint('合成！升到 Lv.'+ (ball.level) +' 💥'); updateHUD(); return; }
   }
   showBallPanel(ball, net.room && ball.owner!==net.id);
@@ -802,8 +868,9 @@ function drawBall(cellArg){
   if (state.gold < cost) return null;
   if (!empty.length) return null;
   state.gold -= cost;
-  let type = BALL_KEYS[Math.floor(Math.random()*BALL_KEYS.length)];
-  if (!state.totalDraws) type = 'spark';   // 首抽保底输出
+  const deck = myDeck();
+  let type = deck[Math.floor(Math.random()*deck.length)];   // 只从当前阵容抽
+  if (!state.totalDraws) type = deck.includes('spark') ? 'spark' : deck[0];   // 首抽保底输出
   state.totalDraws = (state.totalDraws||0) + 1;
   if (!meta.seen[type]){ meta.seen[type] = true; saveMeta(); }
   const cell = (cellArg && !cellArg.ball) ? cellArg : empty[Math.floor(Math.random()*empty.length)];
@@ -814,10 +881,28 @@ function drawBall(cellArg){
 }
 $('drawBtn').addEventListener('click', () => {
   const cost = drawCost();
-  if (state.gold < cost){ showHint('金币不够啦'); return; }
+  if (state.gold < cost){ showHint('SP 不够啦'); return; }
   if (!cells.some(c=>!c.ball)){ showHint('格子满了，先合成腾位置'); return; }
   if (net.room){ netSend({ k:'draw' }); return; }
   drawBall();
+});
+// 局内升级：SP 升级全场同类型球
+$('upgradeBtn').addEventListener('click', () => {
+  const b = state.selected; if (!b) return;
+  if (net.room){
+    if (b.owner!==net.id){ showHint('只能升级自己的球所属类型'); return; }
+    netSend({ k:'upgrade', type:b.type });
+    return;
+  }
+  const lv = state.upLv?.[b.type]||0;
+  const cost = upCost(lv);
+  if (lv >= UP_MAX) return;
+  if (state.gold < cost){ showHint('SP 不够啦'); return; }
+  state.gold -= cost;
+  state.upLv[b.type] = lv+1;
+  for (const c of cells) if (c.ball) updateBallLabel(c.ball);
+  showHint(`${BALL_TYPES[b.type].name} 全队升级到 ${lv+1} 级！伤害+25% 攻速+10%`);
+  updateHUD();
 });
 $('waveBtn').addEventListener('click', () => {
   if (state.phase!=='build') return;
@@ -841,7 +926,7 @@ $('sellBtn').addEventListener('click', () => {
   const refund = 15 * Math.pow(2, b.level-1);
   state.gold += refund;
   removeBall(b);
-  showHint(`卖出 +${refund}💰`);
+  showHint(`卖出 +${refund} SP`);
   updateHUD();
 });
 $('closePanel').addEventListener('click', hideBallPanel);
@@ -862,10 +947,12 @@ function victory(){
   showResult(true);
 }
 function showResult(win){
+  if (state.resultShown) return;   // 结算幂等：一局只结算一次
+  state.resultShown = true;
   const dust = awardDust();
   $('resultTitle').textContent = win ? '🏆 守住了！' : '基地失守…';
   const killLine = net.room ? `团队击杀 ${state.kills} 只` : `击杀 ${state.kills} 只`;
-  const goldLine = net.room ? '' : `<br>累计赚了 ${state.goldEarned} 金币`;
+  const goldLine = net.room ? '' : `<br>累计赚了 ${state.goldEarned} SP`;
   $('resultStats').innerHTML = win
     ? `10 波全部守住！${killLine}${goldLine}<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`
     : `坚持到了第 ${state.wave} 波　${killLine}${goldLine}<br>✨ 获得 ${dust} 星尘（共 ${meta.dust}）`;
@@ -885,13 +972,17 @@ function saveBest(w){
 function resetGame(){
   for (const b of [...state.balls]) removeBall(b);
   for (const e of [...state.enemies]){ scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg); }
-  state.enemies = []; state.projectiles = [];
-  for (const pr of state.projectiles) scene.remove(pr.mesh);
+  state.enemies = [];
+  for (const pr of state.projectiles) scene.remove(pr.mesh);   // 先摘弹道再清数组
+  state.projectiles = [];
+  for (const f of state.fx) scene.remove(f.mesh);              // 残留特效一并清
+  state.fx = [];
   buildMap(state.mapId);
   state.gold = START_GOLD + 15*(meta.up.gold||0) + (MAPS[state.mapId].bonus||0);
   state.lives = START_LIVES + 2*(meta.up.life||0);
   state.wave = 0;
   state.kills = 0; state.goldEarned = 0; state.speed = 1; state.totalDraws = 0;
+  state.upLv = {}; state.resultShown = false;
   $('speedBtn').textContent = '1x';
   $('retryBtn').disabled = false; $('retryBtn').textContent = '再来一局';
   state.phase = 'build'; state.buildLeft = FIRST_BUILD_TIME;
@@ -936,16 +1027,48 @@ function renderMapBtns(){
 }
 renderMapBtns();
 
-/* ---- 图鉴 / 养成 / 皮肤 ---- */
+/* ---- 图鉴 / 养成 / 皮肤 / 阵容 ---- */
 function openPanel(id){
-  for (const p of ['pediaPanel','growPanel','skinPanel']) $(p).style.display = 'none';
+  for (const p of ['pediaPanel','growPanel','skinPanel','deckPanel']) $(p).style.display = 'none';
   $(id).style.display = 'flex';
 }
-function closePanels(){ for (const p of ['pediaPanel','growPanel','skinPanel']) $(p).style.display = 'none'; }
+function closePanels(){ for (const p of ['pediaPanel','growPanel','skinPanel','deckPanel']) $(p).style.display = 'none'; }
 $('pediaBtn').addEventListener('click', () => { renderPedia(); openPanel('pediaPanel'); });
 $('growBtn').addEventListener('click', () => { renderGrow(); openPanel('growPanel'); });
 $('skinBtn').addEventListener('click', () => { renderSkins(); openPanel('skinPanel'); });
-for (const id of ['pediaClose','growClose','skinClose']) $(id).addEventListener('click', closePanels);
+$('deckBtn').addEventListener('click', () => { renderDeck(); openPanel('deckPanel'); });
+for (const id of ['pediaClose','growClose','skinClose','deckClose']) $(id).addEventListener('click', closePanels);
+
+// 阵容编辑：9 选 5，保存到存档，抽球/合成只出阵容内的球
+function renderDeck(){
+  const box = $('deckList'); box.innerHTML = '';
+  for (const [k,t] of Object.entries(BALL_TYPES)){
+    const on = meta.deck.includes(k);
+    const d = document.createElement('div');
+    d.className = 'growItem' + (on ? '' : ' locked');
+    d.style.opacity = on ? '1' : '.55';
+    d.innerHTML = `<div><b style="color:#${t.color.toString(16).padStart(6,'0')}">${t.name}</b><br><span>${t.desc}</span></div>`;
+    const btn = document.createElement('button');
+    btn.textContent = on ? '上阵中' : '上阵';
+    btn.addEventListener('click', () => {
+      if (meta.deck.includes(k)) return;
+      if (meta.deck.length >= 5){ showHint('阵容满 5 个了，先下掉一个'); return; }
+      meta.deck.push(k); saveMeta();
+      renderDeck();
+    });
+    const off = document.createElement('button');
+    off.textContent = '下阵';
+    off.style.background = '#c92a2a';
+    off.addEventListener('click', () => {
+      if (meta.deck.length <= 1){ showHint('至少留一种球'); return; }
+      meta.deck = meta.deck.filter(x=>x!==k); saveMeta();
+      renderDeck();
+    });
+    d.appendChild(btn); d.appendChild(off);
+    box.appendChild(d);
+  }
+  $('deckCount').textContent = `已上阵 ${meta.deck.length}/5：${meta.deck.map(k=>BALL_TYPES[k].name).join('、')}`;
+}
 
 function renderPedia(){
   const box = $('pediaList'); box.innerHTML = '';
@@ -1023,7 +1146,7 @@ function netSend(m){
   else netPub(Object.assign({ t:'act', id:net.id }, m));
 }
 
-function netConnect(room, asHost){
+function netConnect(room, asHost, fresh=true){
   if (typeof mqtt === 'undefined'){ showHint('联机组件没加载出来，刷新页面再试'); return false; }
   net.room = room; net.isHost = asHost; net.syncGot = false;
   try{
@@ -1040,10 +1163,15 @@ function netConnect(room, asHost){
       net.hostId = net.id;
       $('startOverlay').style.display = 'none';
       $('roomTag').textContent = '房间 ' + room;
-      resetGame();
-      showHint('房间开好了！把房间号 '+room+' 告诉朋友');
+      if (fresh){
+        net.decks = { [net.id]: myDeck().slice() };
+        resetGame();
+        showHint('房间开好了！把房间号 '+room+' 告诉朋友');
+      } else {
+        showHint('连接恢复了，对局继续');   // 断线重连不重置比赛
+      }
     } else {
-      netPub({ t:'join', id:net.id, name:net.name });
+      netPub({ t:'join', id:net.id, name:net.name, deck:myDeck() });
       netPub({ t:'sync', id:net.id });
       setTimeout(()=>{ if (!net.syncGot && net.room && !net.isHost) netEnd('没找到房间，检查房间号再试'); }, 5000);
     }
@@ -1057,7 +1185,7 @@ function netEnd(msg){
   if (net.room) netPub({ t:'leave', id:net.id });
   try{ if (net.client) net.client.end(true); }catch(e){}
   net.client = null; net.up = false; net.room = null; net.isHost = false; net.hostId = null;
-  net.peers = {}; net.golds = {}; net.draws = {};
+  net.peers = {}; net.golds = {}; net.draws = {}; net.decks = {};
   $('roomTag').textContent = '';
   $('startOverlay').style.display = 'flex';
   $('resultOverlay').style.display = 'none';
@@ -1074,14 +1202,14 @@ function netSendSnap(){
     +en.mesh.position.x.toFixed(2), +en.mesh.position.z.toFixed(2),
     Math.round(en.hp), Math.round(en.maxHp), +en.progress.toFixed(2)]);
   const hud = { lives:state.lives, wave:state.wave, phase:state.phase, buildLeft:Math.max(state.buildLeft,0),
-    speed:state.speed, golds:net.golds, draws:net.draws, kills:state.kills };
+    speed:state.speed, golds:net.golds, draws:net.draws, kills:state.kills, ups:state.upLv };
   netPub({ t:'snap', id:net.id, e, hud });
 }
 
 function netSendFull(to){
   netPub({ t:'full', id:net.id, to,
     mapId:state.mapId, wave:state.wave, phase:state.phase, buildLeft:Math.max(state.buildLeft,0),
-    lives:state.lives, golds:net.golds, draws:net.draws, kills:state.kills,
+    lives:state.lives, golds:net.golds, draws:net.draws, kills:state.kills, ups:state.upLv,
     balls: state.balls.filter(b=>!b.isPhantom && b.cell).map(b=>({ ci:cells.indexOf(b.cell), pid:b.owner, type:b.type, lv:b.level })),
     enemies: state.enemies.map(en=>[en.eid, ENEMY_KEYS.indexOf(en.type),
       +en.mesh.position.x.toFixed(2), +en.mesh.position.z.toFixed(2),
@@ -1116,7 +1244,12 @@ function applyEv(m){
   }
   else if (k==='merge'){
     const a = cells[m.a] && cells[m.a].ball, b = cells[m.b] && cells[m.b].ball;
-    if (a && b) mergeBalls(a, b);
+    if (a && b) mergeBalls(a, b, m.nt);
+  }
+  else if (k==='upgrade'){
+    state.upLv[m.type] = m.lv;
+    for (const c of cells) if (c.ball) updateBallLabel(c.ball);
+    updateHUD();
   }
   else if (k==='sell'){
     const b = cells[m.ci] && cells[m.ci].ball;
@@ -1171,6 +1304,9 @@ function applyEv(m){
 }
 
 // 房主裁判：验证并执行玩家操作
+function validDeck(d){
+  return Array.isArray(d) && d.length===5 && d.every(k=>BALL_TYPES[k]) ? d : null;
+}
 function hostAct(pid, m){
   if (!net.isHost) return;
   if (m.k==='draw'){
@@ -1180,9 +1316,10 @@ function hostAct(pid, m){
     if (!empty.length) return;
     net.draws[pid] = (net.draws[pid]||0) + 1;
     if (pid===net.id) state.totalDraws = net.draws[pid];
-    let type = BALL_KEYS[Math.floor(Math.random()*BALL_KEYS.length)];
-    if (net.draws[pid]===1) type = 'spark';
-    if (!meta.seen[type]){ meta.seen[type] = true; saveMeta(); }
+    const deck = net.decks[pid] || myDeck();
+    let type = deck[Math.floor(Math.random()*deck.length)];   // 只从该玩家阵容抽
+    if (net.draws[pid]===1) type = deck.includes('spark') ? 'spark' : deck[0];
+    if (pid===net.id && !meta.seen[type]){ meta.seen[type] = true; saveMeta(); }
     addGold(pid, -cost);
     const pick = empty[Math.floor(Math.random()*empty.length)];
     netEv({ k:'place', ci:pick.i, type, lv:1, pid });
@@ -1192,8 +1329,19 @@ function hostAct(pid, m){
     const a = cells[m.a] && cells[m.a].ball, b = cells[m.b] && cells[m.b].ball;
     if (!a || !b || a===b || a.owner!==pid || b.owner!==pid) return;
     if (a.isPhantom || b.isPhantom || a.type!==b.type || a.level!==b.level || a.level>=MAX_LEVEL) return;
-    netEv({ k:'merge', a:m.a, b:m.b });
+    const deck = net.decks[pid] || myDeck();
+    const nt = deck[Math.floor(Math.random()*deck.length)];   // 合成结果从该玩家阵容随机
+    netEv({ k:'merge', a:m.a, b:m.b, nt });
     netEv({ k:'hint', text:`${peerName(pid)}合成！升到 Lv.${b.level+1} 💥` });
+  }
+  else if (m.k==='upgrade'){
+    const lv = state.upLv?.[m.type]||0;
+    if (!BALL_TYPES[m.type] || lv >= UP_MAX) return;
+    const cost = upCost(lv);
+    if ((net.golds[pid]||0) < cost) return;
+    addGold(pid, -cost);
+    netEv({ k:'upgrade', type:m.type, lv:lv+1 });
+    netEv({ k:'hint', text:`${peerName(pid)}把${BALL_TYPES[m.type].name}全队升到 ${lv+1} 级！` });
   }
   else if (m.k==='sell'){
     const b = cells[m.ci] && cells[m.ci].ball;
@@ -1201,7 +1349,7 @@ function hostAct(pid, m){
     const refund = 15 * Math.pow(2, b.level-1);
     addGold(pid, refund);
     netEv({ k:'sell', ci:m.ci });
-    netEv({ k:'hint', text:`${peerName(pid)}卖出球 +${refund}💰` });
+    netEv({ k:'hint', text:`${peerName(pid)}卖出球 +${refund} SP` });
   }
   else if (m.k==='wave'){
     if (state.phase!=='build') return;
@@ -1226,6 +1374,8 @@ function netReceive(m){
   if (net.isHost){
     if (m.t==='join'){
       net.peers[m.id] = m.name||'玩家';
+      const d = validDeck(m.deck);
+      if (d) net.decks[m.id] = d.slice();
       if (net.golds[m.id]==null){
         net.golds[m.id] = START_GOLD + 15*(meta.up.gold||0);
         net.draws[m.id] = 0;
@@ -1263,6 +1413,7 @@ function netApplySnap(m){
   state.buildLeft = hud.buildLeft;
   if (hud.golds && hud.golds[net.id]!=null) state.gold = hud.golds[net.id];
   if (hud.draws && hud.draws[net.id]!=null) state.totalDraws = hud.draws[net.id];
+  if (hud.ups) state.upLv = hud.ups;
   updateHUD();
 }
 
@@ -1277,6 +1428,7 @@ function netApplyFull(m){
   for (const row of m.enemies) makeEnemyVisual(...row);
   state.wave = m.wave; state.phase = m.phase; state.buildLeft = m.buildLeft;
   state.lives = m.lives; state.kills = m.kills;
+  if (m.ups) state.upLv = m.ups;
   state.gold = m.golds[net.id]||0; state.totalDraws = m.draws[net.id]||0;
   $('startOverlay').style.display = 'none';
   $('roomTag').textContent = '房间 ' + net.room;
@@ -1304,16 +1456,16 @@ $('joinBtn').addEventListener('click', () => {
   showHint('连接中…');
 });
 
-// 中转断了自动换线重连
+// 中转断了自动换线重连（不重置对局）
 setInterval(()=>{
   if (net.room && !net.up){
     brokerIdx = (brokerIdx+1) % BROKERS.length;
     const room = net.room, asHost = net.isHost;
     try{ if (net.client) net.client.end(true); }catch(e){}
     net.client = null;
-    netConnect(room, asHost);
+    netConnect(room, asHost, false);
   }
 }, 20000);
 
 /* 调试出口（自动化测试用） */
-window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive };
+window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, killEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive, myDeck, upCost, UP_MAX, validDeck, showResult, GRID_X, GRID_Z, refreshAuras, ballDmg };

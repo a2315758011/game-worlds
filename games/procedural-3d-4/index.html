@@ -30,6 +30,7 @@
   #ballPanel .row { display:flex; gap:8px; }
   #ballPanel button { flex:1; border:none; border-radius:10px; padding:8px 0; font-size:13px; font-weight:700; color:#fff; cursor:pointer; }
   #sellBtn { background:#c92a2a; }
+  #upgradeBtn { background:#2e8b57; }
   #closePanel { background:rgba(255,255,255,.18); }
   .overlay { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:rgba(5,8,20,.82); color:#fff; text-align:center; padding:20px; }
   .overlay h1 { font-size:34px; letter-spacing:2px; }
@@ -70,7 +71,7 @@
 <canvas id="c"></canvas>
 
 <div class="hud" id="topbar">
-  <div class="grp"><span>❤️ <span id="lives">10</span></span><span>💰 <span id="gold">0</span></span><span id="roomTag"></span></div>
+  <div class="grp"><span>❤️ <span id="lives">10</span></span><span>SP <span id="gold">0</span></span><span id="roomTag"></span></div>
   <div class="grp"><span id="waveLabel">第 1 波</span><span id="speedBtn">1x</span></div>
 </div>
 <div class="hud" id="hint"></div>
@@ -78,20 +79,20 @@
 <div class="hud" id="bottombar">
   <div id="waveInfo"></div>
   <div id="actions">
-    <button class="btn" id="drawBtn">抽球 25💰</button>
-    <button class="btn" id="waveBtn">开波 +5💰</button>
+    <button class="btn" id="drawBtn">抽球 25 SP</button>
+    <button class="btn" id="waveBtn">开波 +5 SP</button>
   </div>
 </div>
 
 <div id="ballPanel">
   <h4><span id="bpName">球</span> <span class="lv" id="bpLv"></span></h4>
   <div class="desc" id="bpDesc"></div>
-  <div class="row"><button id="sellBtn">卖出</button><button id="closePanel">收起</button></div>
+  <div class="row"><button id="upgradeBtn">升级</button><button id="sellBtn">卖出</button><button id="closePanel">收起</button></div>
 </div>
 
 <div class="overlay" id="startOverlay">
   <h1>球球塔防</h1>
-  <p>金币抽球，两个一样的球点一起合成升级。<br>9 种球各有神通，搭配是关键。<br>守住 10 波，别让怪摸到水晶！</p>
+  <p>SP 抽球，两个一样的球点一起合成升级（结果从阵容随机）。<br>先选好 5 种球的出战阵容，再开战。<br>守住 10 波，别让怪摸到水晶！</p>
   <div id="mapBtns"></div>
   <div class="netRow">
     <input id="nameInput" placeholder="你的名字" maxlength="6">
@@ -101,12 +102,21 @@
   </div>
   <div class="metaRow">
     <span class="dust" id="dustTop">✨ 0</span>
+    <button class="btn" id="deckBtn">🃏 阵容</button>
     <button class="btn" id="pediaBtn">📖 图鉴</button>
     <button class="btn" id="growBtn">🌟 养成</button>
     <button class="btn" id="skinBtn">🎨 皮肤</button>
   </div>
   <button class="btn" id="startBtn">单人开始</button>
   <p style="font-size:12px;opacity:.6" id="bestLabel"></p>
+</div>
+
+<div class="panel" id="deckPanel">
+  <h2>🃏 出战阵容</h2>
+  <p style="font-size:13px;color:#b9c7e6">选 5 种球球上阵，抽球和合成都只出阵容里的球</p>
+  <div class="list" id="deckList"></div>
+  <div style="font-size:13px;color:#ffe9a8" id="deckCount"></div>
+  <button class="closeBtn" id="deckClose">关闭</button>
 </div>
 
 <div class="panel" id="pediaPanel">
