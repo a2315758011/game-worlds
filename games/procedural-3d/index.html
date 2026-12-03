@@ -569,7 +569,7 @@ function placeAt(kind,x,z){
     netPlace(kind,x,z,myId);
     return;
   }
-  if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
+  if(!buildAllowed()){toast('创造模式未开启：点「?」面板里的「创造模式」按钮（管理员以上可开）');return;}
   if(kind==='spawn'&&!SANDBOX&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
   if(gridBuild){
     x=snapV(x); z=snapV(z);
