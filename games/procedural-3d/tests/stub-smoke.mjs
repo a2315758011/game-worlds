@@ -1466,5 +1466,31 @@ console.log('套件39：首屏下载速度显示');
   ok(prog[1][1]===1536,'总大小取自响应头');
 }
 
+// ---------- 套件40：第25轮——报错弹窗门控+气泡计时器竞态+下载浮条失败收起 ----------
+{
+  // P1：全局报错监听在游戏加载完成后不再弹"加载出错"遮罩（error+unhandledrejection 双通道门控）
+  ok((html.match(/if\(window\.__gw3d_ok\)return; showStuck/g)||[]).length===2,'报错监听双通道都有加载完成门控');
+  ok(html.includes('window.__gw3d_ok = true;'),'加载完成置位门控变量');
+  // P2：气泡 paint 设新 timer 前先清旧 timer（表情 onload 异步，连发时旧 timer 变孤儿导致提前收泡）
+  ok((html.match(/if\(g\.userData\.bubbleTimer\)clearTimeout\(g\.userData\.bubbleTimer\);/g)||[]).length===2,'气泡入口与paint双处清旧计时器');
+  // P2：下载浮条失败也收起（try/finally）；GLB 缓存失败即删仍在
+  const storeSrc40=readFileSync(join(root,'dlc/asset-store.js'),'utf-8');
+  ok(storeSrc40.includes('} finally { dlPillHide(); }'),'下载浮条失败路径也收起');
+  ok(storeSrc40.includes('p.catch(() => glbCache.delete(rec.id));'),'GLB缓存失败即删防中毒');
+  // 行为测试：提取 fetchWithSpeed 真实源码，断网中途浮条也要收起
+  const m40=storeSrc40.match(/async function fetchWithSpeed\(path\) \{[\s\S]*?\n\}/);
+  ok(!!m40,'能提取 fetchWithSpeed 源码');
+  if(m40){
+    const make=()=>new Function('dlPillShow','dlPillHide','fmtB','fetch','performance',m40[0]+'\nreturn fetchWithSpeed;');
+    const mkFetch=failAt=>async()=>({ok:true,headers:{get:()=>''},body:{getReader(){let n=0;return{read:async()=>{n++;if(n>=failAt)throw new Error('网络中断');return{done:false,value:new Uint8Array(16)};}};}}});
+    let hidden=false,threw=false;
+    try{ await make()(()=>{},()=>{hidden=true;},b=>b+'B',mkFetch(3),performance)('x'); }catch(e){ threw=true; }
+    ok(threw&&hidden,'下载中途断网：报错且浮条收起');
+    let hidden2=false,ok2=false;
+    try{ const buf=await make()(()=>{},()=>{hidden2=true;},b=>b+'B',async()=>({ok:true,headers:{get:()=>''},body:{getReader(){let n=0;return{read:async()=>{n++;return n>2?{done:true}:{done:false,value:new Uint8Array(8)};}};}}}),performance)('x'); ok2=buf instanceof ArrayBuffer; }catch(e){}
+    ok(ok2&&hidden2,'正常下载完成：拿到数据且浮条收起');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

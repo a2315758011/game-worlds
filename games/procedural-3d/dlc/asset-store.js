@@ -56,15 +56,16 @@ async function fetchWithSpeed(path) {
   const total = +(r.headers.get('content-length') || 0);
   const reader = r.body.getReader();
   const chunks = []; let got = 0; const t0 = performance.now();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value); got += value.length;
-    const sp = got / ((performance.now() - t0) / 1000);
-    const spd = sp >= 1048576 ? (sp / 1048576).toFixed(1) + ' MB/s' : Math.round(sp / 1024) + ' KB/s';
-    dlPillShow('下载中… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
-  }
-  dlPillHide();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      const sp = got / ((performance.now() - t0) / 1000);
+      const spd = sp >= 1048576 ? (sp / 1048576).toFixed(1) + ' MB/s' : Math.round(sp / 1024) + ' KB/s';
+      dlPillShow('下载中… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
+    }
+  } finally { dlPillHide(); } // 失败/中断也要收起浮条，否则永远留在屏幕上
   return await new Blob(chunks).arrayBuffer();
 }
 async function loadAssetGlb(rec) {

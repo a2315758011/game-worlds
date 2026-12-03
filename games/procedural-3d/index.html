@@ -241,8 +241,8 @@ function showStuck(msg){
   b.style.display='block';
   document.getElementById('stuckGo').onclick=function(){ location.reload(); };
 }
-window.addEventListener('error',function(e){ showStuck(e && e.message ? e.message : 'script error'); },true);
-window.addEventListener('unhandledrejection',function(e){ showStuck(e && e.reason ? (e.reason.message||e.reason) : 'promise error'); });
+window.addEventListener('error',function(e){ if(window.__gw3d_ok)return; showStuck(e && e.message ? e.message : 'script error'); },true);
+window.addEventListener('unhandledrejection',function(e){ if(window.__gw3d_ok)return; showStuck(e && e.reason ? (e.reason.message||e.reason) : 'promise error'); });
 // 9秒还没进游戏：仍在下载时首屏已有实时速度，不再弹"卡住"框吓人；只有卡在其他阶段才提示
 setTimeout(function(){
   if(window.__gw3d_ok) return;
@@ -2365,6 +2365,7 @@ function showBubble(g,msg){
     spr.scale.set(1.05*cv.width/cv.height,1.05,1);
     spr.position.y=3.2;
     spr.visible=true;
+    if(g.userData.bubbleTimer)clearTimeout(g.userData.bubbleTimer); // 表情onload异步到达，连发时旧timer会变孤儿提前收泡
     g.userData.bubbleTimer=setTimeout(()=>{
       if(g.userData.bubbleSpr===spr){g.remove(spr);spr.material.map.dispose();spr.material.dispose();g.userData.bubbleSpr=null;}
       g.userData.bubbleTimer=null;
