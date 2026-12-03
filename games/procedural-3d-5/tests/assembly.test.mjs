@@ -98,4 +98,13 @@ const ok = () => { n++; };
   assert.ok(ITEMS.wood && ITEMS.spear); ok();
 }
 
+// 接线约定回归（真机bug教训）：每个模块必须导出 init<Cap(name)>，与 index.html 的查找一致
+{
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  for (const name of ['world', 'player', 'ai', 'survival', 'build', 'inventory', 'ui', 'save']) {
+    const m = await import(`../js/${name}.js`);
+    assert.ok(m['init' + cap(name)], `${name}.js 缺少 init${cap(name)}`); ok();
+  }
+}
+
 console.log(`assembly.test.mjs: ${n} 断言全部通过`);

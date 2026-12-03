@@ -3,7 +3,7 @@ import { ITEMS, DAY_LENGTH } from './core.js';
 
 const HOTBAR = ['axe', 'spear', 'wall', 'floor', 'campfire'];
 
-export function initUI(ctx) {
+export function initUi(ctx) {
   if (ctx._ui) return;
   ctx._ui = true;
   const { state } = ctx;
