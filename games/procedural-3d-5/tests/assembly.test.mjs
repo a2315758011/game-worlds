@@ -107,4 +107,14 @@ const ok = () => { n++; };
   }
 }
 
+// 移动端触控回归（真机bug教训）：canvas 必须 touch-action:none，否则浏览器手势抢事件、摇杆失灵
+{
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(/canvas\{[^}]*touch-action:\s*none/.test(html), 'index.html canvas 缺少 touch-action:none'); ok();
+  assert.ok(/overscroll-behavior:\s*none/.test(html), 'index.html 缺少 overscroll-behavior:none（防下拉刷新抢触摸）'); ok();
+  const playerSrc = readFileSync(new URL('../js/player.js', import.meta.url), 'utf8');
+  assert.ok(playerSrc.includes('轻点攻击'), 'player.js 缺少触屏轻点攻击入口'); ok();
+}
+
 console.log(`assembly.test.mjs: ${n} 断言全部通过`);

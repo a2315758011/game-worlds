@@ -24,7 +24,9 @@ function bindInput() {
   // 触屏：左半屏虚拟摇杆移动，右半屏滑动转视角
   const dom = ctx.renderer.domElement;
   let joyId = null, lookId = null, lx = 0, ly = 0;
+  let tapInfo = null; // 触屏点按检测：快速轻点 = 攻击/采集
   dom.addEventListener('pointerdown', e => {
+    tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType };
     if (e.clientX < innerWidth / 2 && joyId === null) {
       joyId = e.pointerId; joy.active = true; joy.sx = e.clientX; joy.sy = e.clientY; joy.dx = 0; joy.dz = 0;
     } else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
@@ -38,6 +40,11 @@ function bindInput() {
     }
   });
   const up = e => {
+    if (tapInfo && tapInfo.type !== 'mouse') {
+      const moved = Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y);
+      if (moved < 12 && performance.now() - tapInfo.t < 350) attackReq = true; // 轻点攻击
+    }
+    tapInfo = null;
     if (e.pointerId === joyId) { joyId = null; joy.active = false; joy.dx = joy.dz = 0; }
     if (e.pointerId === lookId) lookId = null;
   };
