@@ -7,7 +7,7 @@ const NIGHT = t => t > 0.6 || t < 0.05;
 const SPAWN_R_MIN = 25, SPAWN_R_MAX = 40;
 const MAX_DAY = 3, MAX_NIGHT = 6;
 const MONSTER_HP = 20, ATK = 8, ATK_RANGE = 1.8, ATK_CD = 1;
-const WANDER_SPD = 1.5, CHASE_SPD = 3.5, CHASE_R = 30;
+const WANDER_SPD = 1.5, CHASE_SPD = 3.5, CHASE_R = 30, GIVEUP_R = 42, REACT = 0.3;
 
 export function initAI(ctx) {
   if (ctx._ai) return;
@@ -76,6 +76,7 @@ export function initAI(ctx) {
     state.flags.kills = (state.flags.kills || 0) + 1;
     scene.remove(m.mesh);
     monsters.splice(monsters.indexOf(m), 1);
+    ctx.juice?.('medium'); // 击杀顿帧+震屏
     ctx.onChange();
     checkQuests();
   }
@@ -106,7 +107,14 @@ export function initAI(ctx) {
 
     for (const m of monsters) {
       const d = Math.sqrt(dist2(m.mesh.position, p));
-      if (night && d < CHASE_R) { // 追击
+      // 迟滞防抖（game-ai 技能）：进追击用 CHASE_R，放弃用 GIVEUP_R；首次发现延迟 REACT 秒，给玩家反应时间
+      if (m.chasing && (!night || d > GIVEUP_R)) { m.chasing = false; m.alert = undefined; }
+      if (!m.chasing && night && d < CHASE_R) {
+        if (m.alert === undefined) m.alert = REACT;
+        m.alert -= dt;
+        if (m.alert <= 0) m.chasing = true;
+      }
+      if (m.chasing) { // 追击
         const vx = (p.x - m.mesh.position.x) / d, vz = (p.z - m.mesh.position.z) / d;
         m.mesh.position.x += vx * CHASE_SPD * dt;
         m.mesh.position.z += vz * CHASE_SPD * dt;
@@ -121,6 +129,7 @@ export function initAI(ctx) {
         const def = state.equip.armor ? 3 : 0;
         state.hp = Math.max(0, state.hp - Math.max(1, ATK - def));
         ctx.toast('被怪物攻击了！');
+        ctx.juice?.('medium'); // 受击震屏
         ctx.onChange();
       }
     }

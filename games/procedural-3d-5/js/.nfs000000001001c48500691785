@@ -67,6 +67,7 @@ export function initSurvival(ctx) {
     state.hp = 100; state.hunger = 50; state.time = 0.25;
     if (typeof ctx.setPlayerPos === 'function') ctx.setPlayerPos(0, 0);
     ctx.toast('你倒下了……在出生点醒来，丢了一半物资');
+    ctx.juice?.('large'); // 死亡大震屏+长顿帧
     ctx.onChange();
   }
   ctx._survivalDie = die;

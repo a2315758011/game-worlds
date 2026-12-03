@@ -49,16 +49,20 @@ if (P) {
 }
 if (A) A.updateAI.ctx = ctx;
 if (S) { S.updateSurvival.ctx = ctx; ctx.eat = (st, id) => S.eat(st, id); }
-// 开机自动读档
-try { const raw = JSON.parse(localStorage.getItem('g5save_v1'));
-  if (raw) { Object.assign(state, sanitizeState(raw.state));
-    for (const m of ['world','player','ai','survival','build']) { const mod = ctx.mods[m]; if (mod && mod['apply'+cap(m)] && raw[m]) mod['apply'+cap(m)](ctx, raw[m]); }
+if (P) ctx.juice = P.juice; // 手感层：受击/击杀/死亡震屏顿帧
+// 开机自动读档（主档损坏自动回退备份）
+try {
+  const r = ctx.mods.save?.readSave?.();
+  if (r && r.data) {
+    Object.assign(state, sanitizeState(r.data.state));
+    for (const m of ['world','player','ai','survival','build']) { const mod = ctx.mods[m]; if (mod && mod['apply'+cap(m)] && r.data[m]) mod['apply'+cap(m)](ctx, r.data[m]); }
   }
 } catch(e){ console.warn('autoload failed', e); }
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
-  const now = performance.now(), dt = Math.min(0.05, (now-last)/1000); last = now;
+  const now = performance.now(), raw = Math.min(0.05, (now-last)/1000); last = now;
+  const dt = raw * (P ? P.getTimeScale() : 1); // 命中顿帧：只缩放 dt，不改模拟
   for (const [name,m] of Object.entries(ctx.mods)) if (m['update'+cap(name)]) { try{ m['update'+cap(name)](dt, ctx); }catch(e){ console.warn(name+' update error', e); } }
   renderer.render(scene, camera);
 });
