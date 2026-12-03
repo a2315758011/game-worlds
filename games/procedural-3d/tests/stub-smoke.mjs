@@ -1239,6 +1239,9 @@ console.log('套件33：管理员飞行');
   ok(html.includes("g.userData.fy=(d.fy!=null)?d.fy:null;"),'远端记录飞行高度');
   ok(html.includes('const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z);'),'远端玩家按飞行高度显示');
   ok(html.includes('✈️飞行：管理员在「?」面板点「飞行」开关'),'帮助说明包含飞行操作');
+  // 手机适配：角色/玩家详情面板限高可滚动，标题吸顶关闭按钮始终可达
+  ok(html.includes('max-height:86vh;overflow-y:auto;-webkit-overflow-scrolling:touch'),'角色详情面板限高86vh支持触摸滚动');
+  ok(html.includes('position:sticky;top:-14px;background:#fff;padding:4px 0;z-index:1'),'面板标题吸顶，滚动时关闭按钮仍可见');
 }
 
 // ---------- 套件34：GW-UGC 2.0 资源自动识别与适配中心 ----------
