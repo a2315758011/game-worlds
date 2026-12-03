@@ -366,7 +366,8 @@ console.log('套件11：单人沙盒模式');
   ok(src.includes('export function initSandbox'),'sandbox.js 暴露 initSandbox 入口');
   ok(src.includes('indexedDB.open'),'沙盒存档走 IndexedDB');
   const seg=src.slice(src.indexOf('export const SB_SIZES'),src.indexOf('const esc =')).replace(/export\s+/g,'');
-  const fn=new Function(`${seg};return {clampSize,normalizeRec};`)();
+  const tpMod=await import(new URL('../dlc/terrain-paint.js',import.meta.url));
+  const fn=new Function('sanitizeTerrain',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain);
   ok(fn.clampSize(0)===40&&fn.clampSize(99999)===300&&fn.clampSize(120)===120,'地图尺寸收敛在 40-300 米');
   ok(fn.clampSize('85.6')===86,'非整尺寸四舍五入');
   let r=fn.normalizeRec({id:'sb_x',name:'  测试  ',size:'200',placements:['tree|1.00|2.00',42,null,'x'.repeat(80)],created:'bad'});
@@ -382,7 +383,7 @@ console.log('套件11：单人沙盒模式');
   ok(html.includes('if(SANDBOX)return Math.abs(x)<=SB_HALF&&Math.abs(z)<=SB_HALF'),'沙盒行走边界随地图尺寸');
   ok(html.includes('if(SANDBOX){ // 沙盒：无需权限'),'沙盒放置免权限全图可建');
   ok(html.includes("if(!SANDBOX&&netMode==='mqtt'&&!netUp)"),'沙盒不触发联机重连');
-  ok(html.includes('sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],toast})'),'沙盒接管地图加载与自动保存');
+  ok(html.includes('sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],'),'沙盒接管地图加载与自动保存');
   ok(html.includes('if(window.__sbSaveNow)try{window.__sbSaveNow()}catch(e){}'),'沙盒存档重定向到 sandbox 模块');
   ok(html.includes('id="sbBtn"'),'大厅有沙盒入口按钮');
 }
@@ -426,6 +427,34 @@ console.log('套件13：技能落点锁定与特效高度');
   ok(html.includes("pub({t:'fx',id:myId,k:i,cx:cast?cast.x:undefined,cz:cast?cast.z:undefined})"),'联机广播技能落点');
   ok(html.includes('remoteFx(d.k,g,d.cx,d.cz)'),'远端按广播落点播放特效');
   ok(html.includes('else if(k===5) fxRing(g,{x:P.x,z:P.z})'),'原地增益特效落在自己脚下');
+}
+
+// ---------- 套件14：地形画笔（环世界式格子刷子） ----------
+console.log('套件14：地形画笔');
+{
+  const tp=await import(new URL('../dlc/terrain-paint.js',import.meta.url));
+  ok(tp.TP_TYPES.length===5&&tp.TP_TYPES.every(t=>t.id>=1&&t.color),'五种地形类型在位');
+  ok(tp.brushOffsets(1).length===1&&tp.brushOffsets(2).length===9&&tp.brushOffsets(3).length===25,'刷子大小=1格/3x3/5x5');
+  ok(tp.brushOffsets(99).length===25&&tp.brushOffsets(0).length===1&&tp.brushOffsets('x').length===1,'刷子越界收敛不炸');
+  ok(tp.brushOffsets(2).some(([x,z])=>x===0&&z===0)&&tp.brushOffsets(2).every(([x,z])=>Math.abs(x)<=1&&Math.abs(z)<=1),'刷子以中心格为原点');
+  const longKey='x'.repeat(30)+'|1';
+  const s=tp.sanitizeTerrain({'0|0':1,'1|2':5,bad:3,'2|2':9,'3|3':0,'-4|-5':2.5,[longKey]:4});
+  ok(Object.keys(s).length===2&&s['0|0']===1&&s['1|2']===5,'非法键值被清洗（坏键/越界类型/小数）');
+  ok(Object.keys(tp.sanitizeTerrain(null)).length===0&&Object.keys(tp.sanitizeTerrain([1,2])).length===0,'空与数组输入返回空表');
+  const big={}; for(let i=0;i<tp.TP_MAX+100;i++)big[(i%200)+'|'+i]=1;
+  ok(Object.keys(tp.sanitizeTerrain(big)).length===tp.TP_MAX,'地形格子数上限防炸档');
+  // sandbox.js 存档接线
+  const sb=await import(new URL('../dlc/sandbox.js',import.meta.url));
+  const r=sb.normalizeRec({id:'t',terrain:{'0|0':2,bad:1},placements:[]});
+  ok(r.terrain&&r.terrain['0|0']===2&&Object.keys(r.terrain).length===1,'存档记录携带清洗后的地形数据');
+  // index.html 接线关键点
+  ok(html.includes("tpApi=await import('./dlc/terrain-paint.js')"),'沙盒模式加载地形画笔模块');
+  ok(html.includes('tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷');
+  ok(html.includes('tpApi.dragPaint(gh[0].point.x,gh[0].point.z)'),'拖动连续刷地形');
+  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
+  ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
+  ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
+  ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

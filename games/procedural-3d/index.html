@@ -307,6 +307,7 @@ const SANDBOX=SBQ.get('mode')==='sandbox';
 const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
+let tpApi=null,paintDrag=false; // 地形画笔（沙盒）：模块句柄与拖刷状态
 function groundY(x,z){
   if(SANDBOX)return 0;
   if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
@@ -1124,9 +1125,24 @@ let down=false, moved=false, lastX=0,lastY=0;
 renderer.domElement.addEventListener('pointerdown',e=>{
   down=true;moved=false;lastX=e.clientX;lastY=e.clientY;
   renderer.domElement.setPointerCapture(e.pointerId);
+  if(tpApi&&tpApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  }
 });
 renderer.domElement.addEventListener('pointermove',e=>{
   if(!down)return;
+  if(paintDrag){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length)tpApi.dragPaint(gh[0].point.x,gh[0].point.z);
+    return;
+  }
   let dx=e.clientX-lastX,dy=e.clientY-lastY;
   if(fakeLS){const t=dx;dx=dy;dy=-t;}
   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
@@ -1135,6 +1151,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 renderer.domElement.addEventListener('pointerup',e=>{
   down=false;
+  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); return; }
   if(!moved){
     if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
     else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
@@ -1163,7 +1180,8 @@ renderer.domElement.addEventListener('wheel',e=>{
 },{passive:true});
 // 建造预览：高亮当前格子
 renderer.domElement.addEventListener('pointermove',e=>{
-  if(!placeKind){if(cellHi.visible)cellHi.visible=false;return;}
+  const tpOn=tpApi&&tpApi.isEnabled();
+  if(!placeKind&&!tpOn){if(cellHi.visible)cellHi.visible=false;return;}
   if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
   else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
   raycaster.setFromCamera(pointer,camera);
@@ -1174,6 +1192,13 @@ renderer.domElement.addEventListener('pointermove',e=>{
   }
   if(!gh.length){cellHi.visible=false;return;}
   const pt=gh[0].point;
+  if(tpOn&&!placeKind){
+    const sx=snapV(pt.x),sz=snapV(pt.z);
+    cellHi.position.set(sx,0.08,sz);
+    cellHi.visible=Math.abs(sx)<=SB_LIMIT&&Math.abs(sz)<=SB_LIMIT;
+    cellHi.material.color.setHex(0x6fc3e8);
+    return;
+  }
   if(gridBuild){
     const sx=snapV(pt.x),sz=snapV(pt.z);
     const lim=placeKind==='dirt'?63:44;
@@ -2168,7 +2193,10 @@ if(SANDBOX){
   // 单人沙盒：不连网，进入地图管理或加载指定地图
   let sbApi=null;
   try{ sbApi=await import('./dlc/sandbox.js'); }catch(e){ console.warn('sandbox module load failed',e); }
-  if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],toast});
+  try{ tpApi=await import('./dlc/terrain-paint.js'); }catch(e){ console.warn('terrain-paint module load failed',e); }
+  if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast,onChange:()=>{ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} }});
+  if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],
+    getTerrain:()=>tpApi?tpApi.getTerrainData():{},applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); },toast});
   else toast('沙盒模块加载失败，请刷新重试');
 }else if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
