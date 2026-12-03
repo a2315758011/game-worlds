@@ -920,7 +920,7 @@ console.log('套件26：统一橡皮擦');
   // index.html 接线：加载、初始化（带各系统 hooks）、指针路由、互斥
   ok(html.includes("ezApi=await import('./dlc/eraser.js')"),'沙盒模式加载统一橡皮擦模块');
   ok(html.includes('ezApi.initEraser({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,hooks:{'),'橡皮擦带各系统 hooks 初始化');
-  ok(html.includes("placed:(wx,wz)=>{ // 擦掉该格摆放的物件"),'橡皮擦可擦摆放物件');
+  ok(html.includes("placed:(wx,wz)=>{ // 擦掉该处摆放的物件"),'橡皮擦可擦摆放物件');
   ok(html.includes("terrain:(wx,wz)=>tpApi?tpApi.eraseCell(wx,wz):false"),'橡皮擦可擦地形涂色');
   ok(html.includes("block:(wx,wz)=>bpApi?bpApi.eraseCell(wx,wz):false"),'橡皮擦可刷的方块');
   ok(html.includes("zone:(wx,wz)=>zpApi?zpApi.eraseCell(wx,wz):false"),'橡皮擦可擦区域');
@@ -953,6 +953,35 @@ console.log('套件26：统一橡皮擦');
   ok(asSrc.includes("hotbarEl.querySelector('#bagSlotBtn')"),'资源槽位插入背包格之前（背包固定最后）');
   ok(asSrc.includes('data-bpnav="-1"')&&asSrc.includes('data-bpnav="1"'),'背包有上一页/下一页翻页按钮');
   ok(asSrc.includes('第 ${bagPage + 1} / ${pages} 页'),'翻页显示页码与总数');
+  // 套件28：橡皮擦擦自由摆放物件（最近邻匹配+实际坐标拆除+自由土方格子清理）
+  ok(html.includes('Math.hypot(o.position.x-wx,o.position.z-wz)'),'placed 钩子按最近邻距离匹配物件');
+  ok(html.includes('best>CELL*0.71'),'最近邻有半径上限（采样点周围一格内）');
+  ok(html.includes('px=obj.position.x,pz=obj.position.z'),'拆除按物件实际坐标（自由摆放不在格点上）');
+  ok(html.includes("else if(kind==='dirt')dirtCells.delete(cellKey(snapV(px),snapV(pz)))"),'自由摆放土地方块按吸附格清 dirtCells');
+  // 行为测试：从 index.html 提取真实 placed 钩子源码，注入桩依赖验证
+  const pm=html.match(/placed:\(wx,wz\)=>\{([\s\S]*?)\n    \},/);
+  ok(!!pm,'placed 钩子源码可提取');
+  if(pm){
+    const hook=new Function('wx','wz','placedObjs','CELL','removePlacedAt','pub','myId',pm[1]);
+    const mk=kind=>({userData:{kind},position:{x:0,z:0}});
+    let removed=null,pubbed=null;
+    const R=(k,x,z)=>{removed=[k,x,z];return true;};
+    // 自由摆放：物件在 (3.7,-1.2)，采样点在格点 (4,0)——旧精确匹配永远找不到
+    const free=mk('tree');free.position.x=3.7;free.position.z=-1.2;
+    removed=null;pubbed=null;
+    const r1=hook(4,0,[free],2,R,m=>{pubbed=m;});
+    ok(r1===true&&removed[0]==='tree'&&removed[1]===3.7&&removed[2]===-1.2,'自由摆放物件被最近邻命中并按实际坐标拆除');
+    ok(pubbed&&pubbed.t==='remove'&&pubbed.x===3.7&&pubbed.z===-1.2,'拆除广播用实际坐标');
+    // 格点摆放：精确命中，距离 0
+    const grid=mk('house');grid.position.x=4;grid.position.z=0;
+    removed=null;
+    ok(hook(4,0,[grid],2,R,()=>{})===true&&removed[1]===4&&removed[2]===0,'格点物件仍精确命中');
+    // 半径外不误擦
+    const far=mk('rock');far.position.x=8;far.position.z=0;
+    removed=null;
+    ok(hook(4,0,[far],2,R,()=>{})===false&&removed===null,'半径外最近物件不误擦');
+    ok(hook(4,0,[],2,R,()=>{})===false,'空场景安全返回 false');
+  }
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

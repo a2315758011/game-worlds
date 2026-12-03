@@ -594,6 +594,7 @@ function removePlacedAt(kind,px,pz){
   if(!placedKeys.has(key))return false;
   placedKeys.delete(key); touchMap();
   if(gridBuild&&snapV(px)===px&&snapV(pz)===pz){cellUsed.delete(cellKey(px,pz)); if(kind==='dirt')dirtCells.delete(cellKey(px,pz));}
+  else if(kind==='dirt')dirtCells.delete(cellKey(snapV(px),snapV(pz))); // 自由摆放的土地方块：dirtCells 记的是吸附格，按吸附格清
   const obj=placedObjs.find(o=>o.userData.kind===kind&&Math.abs(o.position.x-px)<0.05&&Math.abs(o.position.z-pz)<0.05);
   if(obj){
     const i=pickables.indexOf(obj);if(i>=0)pickables.splice(i,1);
@@ -2407,13 +2408,13 @@ if(SANDBOX){
   else toast('沙盒模块加载失败，请刷新重试');
   // 统一橡皮擦：点/拖擦掉该处所有玩家创建内容（物件/方块/地形/区域/规划/墙地板家具/房间区域），原始大陆不受影响
   if(SB_MAP_ID&&ezApi)ezApi.initEraser({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,hooks:{
-    placed:(wx,wz)=>{ // 擦掉该格摆放的物件（树/屋/土地方块/出生点/UGC 等都是玩家放的）
-      const x=snapV(wx),z=snapV(wz);
-      const obj=placedObjs.find(o=>Math.abs(o.position.x-x)<0.05&&Math.abs(o.position.z-z)<0.05);
-      if(!obj)return false;
-      const kind=obj.userData.kind;
-      if(!removePlacedAt(kind,x,z))return false;
-      pub({t:'remove',kind,x:+x.toFixed(2),z:+z.toFixed(2),id:myId});
+    placed:(wx,wz)=>{ // 擦掉该处摆放的物件（树/屋/土地方块/出生点/UGC 等都是玩家放的）；自由摆放的物件不在格点上，按最近邻匹配
+      let obj=null,best=Infinity;
+      for(const o of placedObjs){const d=Math.hypot(o.position.x-wx,o.position.z-wz);if(d<best){best=d;obj=o;}}
+      if(!obj||best>CELL*0.71)return false; // 覆盖采样点周围一格内任意落点（格角最远 √2/2·CELL）
+      const kind=obj.userData.kind,px=obj.position.x,pz=obj.position.z;
+      if(!removePlacedAt(kind,px,pz))return false;
+      pub({t:'remove',kind,x:+px.toFixed(2),z:+pz.toFixed(2),id:myId});
       return true;
     },
     terrain:(wx,wz)=>tpApi?tpApi.eraseCell(wx,wz):false,
