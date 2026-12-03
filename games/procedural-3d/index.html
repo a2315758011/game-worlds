@@ -74,6 +74,11 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 .cpeer{display:flex;align-items:center;gap:10px;padding:9px;border:2px solid #e3ecdf;border-radius:14px;margin-bottom:8px;cursor:pointer;background:#f4faf0;font-size:12px;font-weight:800;color:#40536a}
 .cpeer .dot{width:10px;height:10px;border-radius:50%;background:#79d887;flex:none}
 .cpeer .cnt{margin-left:auto;font-size:10px;background:#ff5252;color:#fff;border-radius:999px;padding:2px 7px}
+.cpeer .gear{flex:none;width:28px;height:28px;border-radius:9px;border:1px solid #d8e6d0;background:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}
+#peerBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#fff;border-radius:14px;padding:14px;min-width:240px;max-width:88vw;box-shadow:0 10px 30px #0003;display:none}
+#peerBox .vrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;color:#40536a;border-bottom:1px solid #f0f0f0}
+#peerBox .vrow:last-child{border-bottom:none}
+#peerBox button{font-size:13px;font-weight:800;padding:8px 12px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0;color:#40536a;cursor:pointer}
 .cback{margin-bottom:8px;font-size:11px;padding:6px 10px}
 #chatInputRow{display:flex;gap:6px;margin-top:8px}
 #chatInputRow input{flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;background:#fff;outline:none}
@@ -178,6 +183,7 @@ function __bootDone(){
 <div id="netDot" title="联机未连接"></div>
 <div id="pttBtn">🗣<br>按住说话</div>
 <div id="voiceAdminBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px;color:#40536a">🎙 语音管理</b><button id="monBtn" type="button" style="margin-left:auto">监听:关</button><button id="voiceAdminClose" type="button" style="flex:0 0 30px" title="关闭">×</button></div><div id="voiceAdminList"></div></div>
+<div id="peerBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b id="peerTitle" style="font-size:14px;color:#40536a">玩家信息</b><button id="peerClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="peerInfo"></div><div id="peerOps" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div></div>
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
@@ -2089,7 +2095,7 @@ function renderChat(){
     h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${m.img}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
   }else if(!chatPeer){
     const ps=[...remotes.keys()];
-    h=ps.length?ps.map(id=>`<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}</div>`).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
+    h=ps.length?ps.map(id=>`<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}<button class="gear" type="button" data-pgear="${chatEsc(id)}" title="玩家信息与管理">⚙️</button></div>`).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
   }else{
     dmUnread[chatPeer]=0; updChatDot();
     const arr=chatLog.dm[chatPeer]||[];
@@ -2101,7 +2107,39 @@ function renderChat(){
   const back=document.getElementById('chatBack');
   if(back)back.onclick=()=>{chatPeer=null;renderChat();};
   chatBody.querySelectorAll('.cpeer').forEach(el=>el.onclick=()=>{chatPeer=el.dataset.pid;renderChat();});
+  chatBody.querySelectorAll('[data-pgear]').forEach(el=>el.onclick=e=>{e.stopPropagation();openPeerPanel(el.dataset.pgear);});
 }
+// ---------- 玩家信息与管理面板 ----------
+const peerBox=document.getElementById('peerBox'),peerInfo=document.getElementById('peerInfo'),peerOps=document.getElementById('peerOps');
+let peerTarget=null;
+function renderPeerPanel(){
+  if(!peerTarget)return;
+  const g=remotes.get(peerTarget);
+  if(!g){ closePeerPanel(); toast('该玩家已离线'); return; }
+  document.getElementById('peerTitle').textContent=remoteName(peerTarget);
+  peerInfo.innerHTML=
+    `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(remoteName(peerTarget))}</b></div>`+
+    `<div class="vrow"><span style="flex:1">身份</span><b>${remoteRoles[peerTarget]==='admin'?'管理员':'普通玩家'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">坐标</span><b>${g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)}</b></div>`+
+    `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`;
+  let ops='<button type="button" id="peerDm">💬 私聊</button>';
+  if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理员':'任命为管理员'}</button>`;
+  if(isAdmin()&&voiceApi)ops+=`<button type="button" id="peerMute">${voiceApi.mutedSet.has(peerTarget)?'解除禁言':'禁言'}</button>`;
+  peerOps.innerHTML=ops;
+  document.getElementById('peerDm').onclick=()=>{ chatPeer=peerTarget; closePeerPanel(); renderChat(); };
+  const gr=document.getElementById('peerGrant');
+  if(gr)gr.onclick=()=>{
+    const wasAdmin=remoteRoles[peerTarget]==='admin';
+    if(wasAdmin)delete remoteRoles[peerTarget]; else remoteRoles[peerTarget]='admin';
+    pubRoles(); applyRoles(); renderPeerPanel();
+    toast((wasAdmin?'已收回 ':'已任命 ')+remoteName(peerTarget)+' 的管理员权限');
+  };
+  const mu=document.getElementById('peerMute');
+  if(mu)mu.onclick=()=>{ if(voiceApi){ voiceApi.muteToggle(peerTarget); renderPeerPanel(); } };
+}
+function openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); }
+function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; }
+document.getElementById('peerClose').addEventListener('click',closePeerPanel);
 function sendChat(){
   const txt=chatIn.value.trim(); if(!txt)return;
   chatIn.value='';

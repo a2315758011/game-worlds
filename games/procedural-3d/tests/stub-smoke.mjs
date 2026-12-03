@@ -920,6 +920,31 @@ console.log('套件25：聊天表情包');
   ok(html.includes("(msg.img?'[表情]':msg.txt)"),'私聊通知对表情消息显示占位符');
 }
 
+// ---------- 套件25b：私聊玩家信息与管理面板 ----------
+console.log('套件25b：私聊玩家信息与管理面板');
+{
+  // 入口：私聊列表每个玩家条目带设置按钮，点击不触发切私聊
+  ok(html.includes('class="gear" type="button" data-pgear='),'私聊玩家条目带设置按钮');
+  ok(html.includes("el.onclick=e=>{e.stopPropagation();openPeerPanel(el.dataset.pgear);}"),'点设置按钮打开面板且不切私聊');
+  // 面板结构与信息展示
+  ok(html.includes('id="peerBox"')&&html.includes('id="peerInfo"')&&html.includes('id="peerOps"'),'玩家信息面板结构在位');
+  ok(html.includes("remoteRoles[peerTarget]==='admin'?'管理员':'普通玩家'"),'面板展示玩家身份');
+  ok(html.includes('g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)'),'面板展示实时坐标');
+  ok(html.includes("if(!g){ closePeerPanel(); toast('该玩家已离线'); return; }"),'玩家离线时面板安全关闭');
+  // 管理操作：私聊入口所有人可用
+  ok(html.includes('id="peerDm"'),'面板提供私聊入口');
+  ok(html.includes('chatPeer=peerTarget; closePeerPanel(); renderChat();'),'点私聊切到对应会话');
+  // 任命/收回仅超级管理可见，复用角色广播链路
+  ok(html.includes('id="peerGrant"')&&html.includes("if(role==='super')ops+="),'任命按钮仅超级管理可见');
+  ok(html.includes("if(wasAdmin)delete remoteRoles[peerTarget]; else remoteRoles[peerTarget]='admin';"),'任命切换复用角色表');
+  ok(html.includes('pubRoles(); applyRoles(); renderPeerPanel();'),'任命后广播角色并刷新面板');
+  // 禁言仅管理员可见，复用语音禁言
+  ok(html.includes('id="peerMute"')&&html.includes('if(isAdmin()&&voiceApi)ops+='),'禁言按钮仅管理员可见');
+  ok(html.includes('voiceApi.muteToggle(peerTarget); renderPeerPanel();'),'禁言复用语音模块切换');
+  // 面板样式与关闭
+  ok(html.includes('#peerBox{position:fixed')&&html.includes("getElementById('peerClose').addEventListener('click',closePeerPanel)"),'面板样式与关闭在位');
+}
+
 // ---------- 套件26：统一橡皮擦（擦掉除原始大陆外的任何玩家创建内容） ----------
 console.log('套件26：统一橡皮擦');
 {
