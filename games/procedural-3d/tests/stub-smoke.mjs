@@ -1554,5 +1554,15 @@ console.log('套件42：禁言名单重进同步');
   ok(pubd.length===2,'非管理员不重发');
 }
 
+// ---------- 套件43：第28轮——沙盒模块首次审计：删除当前地图防复活+关页冲刷保存 ----------
+console.log('套件43：沙盒删除当前地图防复活+关页冲刷保存');
+{
+  const sb = readFileSync(join(root,'dlc/sandbox.js'),'utf-8');
+  ok(sb.includes("if (mgrCtx && mgrCtx.currentId === b.dataset.del) { curRec = null;")&&sb.includes("clearTimeout(saveTimer); saveTimer = null; } location.href = '?'; return;"),'删除当前游玩中地图时清运行时记录并退出大堂（防自动保存复活）');
+  ok(/data-del[\s\S]*?try \{ await idbDel\(b\.dataset\.del\); \} catch \(e\) \{ alert\('删除失败：'/.test(sb),'删除失败不再静默（try/catch+提示）');
+  ok(sb.includes("window.addEventListener('pagehide', () => { if (curRec && saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveNow(true); } });"),'关页前冲刷2秒防抖窗口内未落库改动');
+  ok(/async function saveNow\(silent\) \{\n  if \(!curRec \|\| !getPlacements\) return;/.test(sb),'saveNow 对已清空的 curRec 安全跳过');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

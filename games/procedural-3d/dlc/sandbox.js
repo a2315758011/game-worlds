@@ -64,7 +64,10 @@ async function renderMgrList() {
   box.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => { location.href = '?mode=sandbox&map=' + encodeURIComponent(b.dataset.enter) + '&size=' + b.dataset.size; });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('删除这张地图？删除后无法恢复')) return;
-    await idbDel(b.dataset.del); renderMgrList();
+    try { await idbDel(b.dataset.del); } catch (e) { alert('删除失败：' + (e && e.message)); return; }
+    // 删的是当前游玩中的地图：清掉运行时记录并退出到大堂，防止自动保存/pagehide兜底把已删记录写回去（复活）
+    if (mgrCtx && mgrCtx.currentId === b.dataset.del) { curRec = null; if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } location.href = '?'; return; }
+    renderMgrList();
   });
 }
 function showManager(ctx) {
@@ -149,6 +152,8 @@ export function initSandbox(opts) {
     buildToolbar(curRec);
     window.__sbSaveNow = () => saveNow(true);
     window.__sbTouch = touchSave;
+    // 关页/切后台前把 2 秒防抖窗口内未落库的改动冲刷保存（尽力而为）
+    window.addEventListener('pagehide', () => { if (curRec && saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveNow(true); } });
     try { if (opts.applyPlacements) opts.applyPlacements(curRec.placements); } catch (e) { console.warn('sandbox placements apply failed', e); }
     try { if (opts.applyTerrain) opts.applyTerrain(curRec.terrain); } catch (e) { console.warn('sandbox terrain apply failed', e); }
     try { if (opts.applyBlocks) opts.applyBlocks(curRec.blocks); } catch (e) { console.warn('sandbox blocks apply failed', e); }
