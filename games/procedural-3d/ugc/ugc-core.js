@@ -3,10 +3,11 @@
 
 const SPEC = 'gw-ugc';
 const SPEC_VERSION = 1;
-const ALLOWED_EXT = ['.glb', '.gltf', '.png', '.webp', '.ogg', '.json'];
+const ALLOWED_EXT = ['.glb', '.png', '.webp', '.ogg', '.json'];
 const MAX_PACK = 50 * 1024 * 1024;
 const MAX_FILE = 30 * 1024 * 1024;
 const MAX_MANIFEST = 64 * 1024;
+const MAX_UNCOMP_TOTAL = MAX_PACK; // 全包解压后总体积预算，防压缩炸弹
 const TYPES = ['model', 'animation', 'effect', 'audio', 'interaction', 'character-pack'];
 const ACTIONS = ['idle', 'walk', 'run', 'attack', 'hurt', 'death', 'dance', 'victory', 'emote'];
 
@@ -27,6 +28,7 @@ async function readZipEntries(blob) {
   for (let n = 0; n < entryCount; n++) {
     if (dv.getUint32(ptr, true) !== 0x02014b50) break; // central dir signature
     const method = dv.getUint16(ptr + 10, true);
+    const crc = dv.getUint32(ptr + 16, true);
     const compSize = dv.getUint32(ptr + 20, true);
     const uncompSize = dv.getUint32(ptr + 24, true);
     const nameLen = dv.getUint16(ptr + 28, true);
@@ -35,17 +37,24 @@ async function readZipEntries(blob) {
     const localOff = dv.getUint32(ptr + 42, true);
     const name = new TextDecoder().decode(buf.slice(ptr + 46, ptr + 46 + nameLen));
     ptr += 46 + nameLen + extraLen + commentLen;
-    entries.push({ name, method, compSize, uncompSize, localOff });
+    entries.push({ name, method, crc, compSize, uncompSize, localOff });
   }
-  // 逐条解压
+  // 逐条解压（解压前按声明大小预检，防压缩炸弹）
   const files = new Map();
+  let totalUncomp = 0;
   for (const e of entries) {
     if (e.name.endsWith('/')) continue; // 目录项
+    if (e.uncompSize > MAX_FILE) throw new Error(`文件声明大小超限: ${e.name}`);
+    totalUncomp += e.uncompSize;
+    if (totalUncomp > MAX_UNCOMP_TOTAL) throw new Error('解压后总体积超过预算，疑似压缩炸弹');
+    if (files.has(e.name)) throw new Error(`重复文件名: ${e.name}`);
     const off = e.localOff;
+    if (off + 30 > buf.length) throw new Error(`ZIP 局部头偏移越界: ${e.name}`);
     if (dv.getUint32(off, true) !== 0x04034b50) throw new Error(`ZIP 局部头损坏: ${e.name}`);
     const nameLen = dv.getUint16(off + 26, true);
     const extraLen = dv.getUint16(off + 28, true);
     const dataStart = off + 30 + nameLen + extraLen;
+    if (dataStart + e.compSize > buf.length) throw new Error(`ZIP 数据越界: ${e.name}`);
     const raw = buf.slice(dataStart, dataStart + e.compSize);
     let data;
     if (e.method === 0) {
@@ -58,6 +67,7 @@ async function readZipEntries(blob) {
       throw new Error(`不支持的压缩方式 ${e.method}: ${e.name}`);
     }
     if (data.length !== e.uncompSize) throw new Error(`解压大小不符: ${e.name}`);
+    if (crc32(data) !== e.crc) throw new Error(`CRC32 校验失败: ${e.name}`);
     files.set(e.name, data);
   }
   return files;

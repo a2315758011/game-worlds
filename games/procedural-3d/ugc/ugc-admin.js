@@ -5,9 +5,8 @@ import { GLTFLoader } from '../dlc/tower-defense/GLTFLoader.js';
 import { parseUgcZip, UgcStore, computeSha256, makeUgcPreview, TYPES } from './ugc-core.js';
 
 const LS_CATALOG = 'gw3d_ugc_catalog';   // 房间公共目录（联机同步）
-const LS_DLSET = 'gw3d_ugc_dlset';       // 自动下载设置
 const LS_DLREC = 'gw3d_ugc_dlrec';       // 下载记录（localStorage 存 JSON，量小够用）
-const MAX_AUTO_DL = 20 * 1024 * 1024;    // 自动下载单包上限
+const PACK_BASE = 'ugc/packs/';          // 包文件静态托管目录（管理员发布后提交进仓库）
 
 let ctx = null; // {pub,isAdmin,toast,lsGet,lsSet,myName}
 let store = new UgcStore();
@@ -30,9 +29,6 @@ function addDlRec(rec) {
   const r = dlRecs(); r.unshift(rec);
   if (r.length > 200) r.length = 200;
   ctx.lsSet(LS_DLREC, r);
-}
-function dlSettings() {
-  return ctx.lsGet(LS_DLSET, null) || { autoOnFav: false, wifiOnly: false, cap: MAX_AUTO_DL };
 }
 
 // ---------- ZIP 打包（store 模式，用于完整设计提取） ----------
@@ -95,6 +91,29 @@ async function downloadPack(pack, via) {
   ctx.toast('已开始下载（保存到浏览器默认下载目录）');
 }
 
+// ---------- 从公共目录下载安装（静态托管 + 哈希校验闭环） ----------
+async function downloadAndInstall(c, el) {
+  if (!c.url) { ctx.toast('该资源的包文件还没上传，请联系管理员'); return; }
+  try {
+    const res = await fetch(c.url);
+    if (!res.ok) { ctx.toast('下载失败：HTTP ' + res.status); return; }
+    const blob = await res.blob();
+    const sha = await computeSha256(blob);
+    if (c.sha256 && sha !== c.sha256) {
+      addDlRec({ who: ctx.myName || '我', name: c.name, resId: c.id, version: c.version, time: Date.now(), size: blob.size, url: c.url, save: '未安装', status: '哈希不符', sha: sha.slice(0, 12) + '…', via: '公共目录' });
+      ctx.toast('哈希校验失败，已拒绝安装（文件与发布版不一致）');
+      if (el) renderLib(el);
+      return;
+    }
+    const parsed = await parseUgcZip(blob);
+    if (parsed.errors.length) { ctx.toast('解析失败：' + parsed.errors[0]); return; }
+    await store.put({ manifest: parsed.manifest, files: parsed.files, sha256: sha });
+    addDlRec({ who: ctx.myName || '我', name: c.name, resId: c.id, version: c.version, time: Date.now(), size: blob.size, url: c.url, save: '已安装到资源库', status: '成功', sha: sha.slice(0, 12) + '…', via: '公共目录' });
+    ctx.toast('已安装：' + parsed.manifest.name);
+  } catch (err) { ctx.toast('下载安装失败：' + err.message); }
+  if (el) renderLib(el);
+}
+
 // ---------- 渲染 ----------
 function renderUgc(body) {
   const isAdmin = ctx.isAdmin();
@@ -114,7 +133,7 @@ async function renderLib(el) {
   const list = el.querySelector('#ugcList');
   const packs = await store.list();
   const catalog = getCatalog();
-  if (!packs.length) list.innerHTML = '<div class="panelTip">还没有资源包。上传一个 GW-UGC zip，或让朋友分享给你。</div>';
+  if (!packs.length && !catalog.length) list.innerHTML = '<div class="panelTip">还没有资源包。上传一个 GW-UGC zip，或从下方公共目录下载。</div>';
   packs.forEach(p => {
     const pubd = catalog.some(c => c.id === p.id && c.version === p.version);
     const faved = favs().includes(p.id);
@@ -140,8 +159,18 @@ async function renderLib(el) {
       // store.get 返回的 files 是 Map，不能直接 .reduce（旧写法在此抛 TypeError 致发布失效）
       const filesArr = p.files instanceof Map ? Array.from(p.files.values()) : (p.files || []);
       const packSize = filesArr.reduce((s, d) => s + ((d && d.length) || 0), 0);
-      catalog.unshift({ id: p.id, name: p.name, version: p.version, author: p.author, type: p.type, size: packSize, sha256: p.sha256, at: Date.now() });
+      catalog.unshift({ id: p.id, name: p.name, version: p.version, author: p.author, type: p.type, size: packSize, sha256: p.sha256, url: PACK_BASE + p.id + '-' + p.version + '.zip', at: Date.now() });
       ctx.toast('已发布到房间公共目录');
+      // 发布即导出包文件：交给管理员放进 ugc/packs/ 后，其他玩家才能真正下载
+      try {
+        const { blob } = await extractFullDesign(p);
+        const url2 = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url2; a.download = p.id + '-' + p.version + '.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url2), 30000);
+        ctx.toast('包文件已导出（' + a.download + '），交给管理员放入 ugc/packs/ 即可完成分发');
+      } catch (e) { ctx.toast('包文件导出失败：' + e.message); }
     }
     setCatalog(catalog); renderLib(el);
   });
@@ -151,11 +180,32 @@ async function renderLib(el) {
       const parsed = await parseUgcZip(f);
       if (parsed.errors.length) { ctx.toast('解析失败：' + parsed.errors[0]); return; }
       const sha = await computeSha256(f);
+      // 重新导入校验：同 id 同版本已在公共目录发布过时，哈希必须一致（防篡改/传错包）
+      const pubd = getCatalog().find(c => c.id === parsed.manifest.id && c.version === parsed.manifest.version && c.sha256);
+      if (pubd && pubd.sha256 !== sha) { ctx.toast('已拒绝：与公共目录已发布版本的哈希不一致（可能被篡改或传错包）'); return; }
       const rec = await store.put({ manifest: parsed.manifest, files: parsed.files, sha256: sha });
       ctx.toast('上传成功：' + rec.name + (parsed.warnings.length ? '（' + parsed.warnings.length + ' 条警告）' : ''));
       renderLib(el);
     } catch (err) { ctx.toast('上传失败：' + err.message); }
   };
+  // 公共目录里尚未安装的资源（其他玩家发布、本机没有的）
+  const localIds = new Set(packs.map(p => p.id));
+  const remote = catalog.filter(c => !localIds.has(c.id));
+  if (remote.length) {
+    list.insertAdjacentHTML('beforeend', '<div style="font-size:12px;color:#789;margin:10px 0 4px">公共目录（其他玩家发布）</div>');
+    remote.forEach(c => {
+      const dl = c.url ? `<button data-rdl="${esc(c.id)}">⬇ 下载安装</button>` : '<span style="font-size:11px;color:#b58900">包文件待管理员上传</span>';
+      list.insertAdjacentHTML('beforeend', `<div class="skinrow">
+        <div class="sw" style="background:#8aa8c8;display:flex;align-items:center;justify-content:center">🌐</div>
+        <div class="info"><b>${esc(c.name)}</b>
+          <div>${esc(c.type)} · ${esc(c.author || '未知')} · v${esc(c.version)} · ${esc(c.license || '授权未声明')} · ${fmtSize(c.size || 0)}</div></div>
+        <div>${dl}</div></div>`);
+    });
+    list.querySelectorAll('[data-rdl]').forEach(b => b.onclick = () => {
+      const c = catalog.find(x => x.id === b.dataset.rdl);
+      if (c) downloadAndInstall(c, el);
+    });
+  }
 }
 
 async function previewPack(id) {
@@ -191,16 +241,6 @@ function renderFav(el) {
     list.querySelectorAll(`[data-dlx="${id}"]`)[0].onclick = () => downloadPack(p, '收藏下载');
     list.querySelectorAll(`[data-unf="${id}"]`)[0].onclick = () => { toggleFav(id); renderFav(el); };
   });
-  // 自动下载设置
-  const s = dlSettings();
-  el.insertAdjacentHTML('beforeend', `<div style="margin-top:10px;padding:8px;background:#eef6e8;border-radius:8px;font-size:12px">
-    <b>自动下载</b><br>
-    <label><input type="checkbox" id="autoFav" ${s.autoOnFav ? 'checked' : ''}> 收藏后自动下载</label><br>
-    <label><input type="checkbox" id="autoWifi" ${s.wifiOnly ? 'checked' : ''}> 仅 Wi-Fi 时自动下载</label><br>
-    单包上限：${fmtSize(s.cap)}（内置上限，防止流量失控）
-  </div>`);
-  el.querySelector('#autoFav').onchange = e => { s.autoOnFav = e.target.checked; ctx.lsSet(LS_DLSET, JSON.stringify(s)); };
-  el.querySelector('#autoWifi').onchange = e => { s.wifiOnly = e.target.checked; ctx.lsSet(LS_DLSET, JSON.stringify(s)); };
 }
 
 function renderDl(el) {

@@ -637,5 +637,46 @@ console.log('套件20：规划蓝图+矩形拖放+撤销');
   ok(/plans\s*[:=].*sanitizeBlocks/.test(sbSrc)||sbSrc.includes('sanitizeBlocks(raw.plans)'),'沙盒记录清洗并携带 plans 字段');
 }
 
+// ---------- 套件21：UGC v1.1——ZIP加固+格式统一+哈希闭环+跨玩家分发 ----------
+console.log('套件21：UGC v1.1 ZIP加固与跨玩家分发');
+{
+  const coreSrc=readFileSync(join(root,'ugc/ugc-core.js'),'utf-8');
+  // 1) 格式统一：白名单不再含 .gltf
+  ok(!coreSrc.includes(".gltf"),'ugc-core 白名单已移除 .gltf');
+  // 2) ZIP 加固静态断言
+  ok(coreSrc.includes('if (e.uncompSize > MAX_FILE) throw')&&coreSrc.includes('解压前按声明大小预检'),'解压前按声明大小预检');
+  ok(coreSrc.includes('MAX_UNCOMP_TOTAL')&&coreSrc.includes('疑似压缩炸弹'),'全包解压总体积预算');
+  ok(coreSrc.includes('crc32(data) !== e.crc'),'解压后 CRC32 校验');
+  ok(coreSrc.includes('if (files.has(e.name)) throw'),'重复文件名拒绝');
+  ok(coreSrc.includes('ZIP 局部头偏移越界')&&coreSrc.includes('ZIP 数据越界'),'ZIP 偏移与数据越界防护');
+  // 3) 管理端：分发闭环与死开关移除
+  const admSrc=readFileSync(join(root,'ugc/ugc-admin.js'),'utf-8');
+  ok(admSrc.includes('PACK_BASE')&&admSrc.includes('url: PACK_BASE + p.id'),'发布目录条目携带托管地址');
+  ok(admSrc.includes('async function downloadAndInstall')&&admSrc.includes('sha !== c.sha256'),'下载安装含哈希校验闭环');
+  ok(admSrc.includes('公共目录（其他玩家发布）'),'资源库展示未安装的公共目录资源');
+  ok(admSrc.includes('与公共目录已发布版本的哈希不一致'),'重新导入比对已发布哈希');
+  ok(!admSrc.includes('autoFav')&&!admSrc.includes('wifiOnly')&&!admSrc.includes('LS_DLSET'),'自动下载死开关已移除');
+  ok(admSrc.includes("a.download = p.id + '-' + p.version + '.zip'"),'发布时导出包文件供管理员上传');
+  // 4) 行为测试：真实 ZIP 走完整解析（Node 22 原生 DecompressionStream）
+  const ugc=await import(new URL('../ugc/ugc-core.js',import.meta.url));
+  const slimeBytes=new Uint8Array(readFileSync(join(root,'dlc/tower-defense/assets/enemies/slime.glb')));
+  const fetchAsset=async()=>slimeBytes.buffer.slice(slimeBytes.byteOffset,slimeBytes.byteOffset+slimeBytes.byteLength);
+  const goodZip=await ugc.createTestPack(fetchAsset);
+  const good=await ugc.parseUgcZip(goodZip);
+  ok(good.errors.length===0&&good.manifest&&good.manifest.id==='test-slime-hero','合法测试包解析零错误');
+  // 5) 篡改检测：改一个数据字节 → CRC32 校验失败
+  const tampered=new Uint8Array(await goodZip.arrayBuffer());
+  const mIdx=tampered.findIndex((b,i)=>i>100&&b===0x1a&&tampered[i+1]===0x1b); // 定位不到也无妨，改 manifest 中段字节
+  const flipAt=mIdx>0?mIdx:200;
+  tampered[flipAt]^=0xff;
+  const bad=await ugc.parseUgcZip(new Blob([tampered]));
+  ok(bad.errors.some(e=>e.includes('CRC32')),'篡改包被 CRC32 校验拦截');
+  // 6) 规范文档同步
+  const specSrc=readFileSync(join(root,'ugc/ugc-spec.md'),'utf-8');
+  ok(specSrc.includes('防压缩炸弹')&&specSrc.includes('CRC32 校验'),'规范记录 ZIP 加固');
+  ok(specSrc.includes('## 分发')&&specSrc.includes('ugc/packs/'),'规范记录静态托管分发');
+  ok(!specSrc.includes('保留最近 20 个版本'),'规范移除未实现的20版本回滚承诺');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
