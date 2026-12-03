@@ -883,5 +883,33 @@ console.log('套件24：MOBA峡谷审计');
   ok(g3.bases.red.hp===2000,'终局后伤害冻结不误触重置');
 }
 
+// ---------- 套件25：聊天表情包（本地上传/本地保存/快捷发送） ----------
+console.log('套件25：聊天表情包');
+{
+  // 静态接线：入口按钮、面板、文件选择器、样式
+  ok(html.includes('id="chatStk"'),'聊天输入行有表情包入口按钮');
+  ok(html.includes('id="stkPanel"'),'聊天框有表情包面板');
+  ok(html.includes('id="stkFile"')&&html.includes('accept="image/*"'),'有图片文件选择器（相册/文件）');
+  ok(html.includes('#stkPanel.open{display:grid}')&&html.includes('.cstk{'),'表情面板与消息内图片样式在位');
+  // 存储与上限
+  ok(html.includes("localStorage.getItem('gw3d_stickers')")&&html.includes("localStorage.setItem('gw3d_stickers'"),'表情包走本地存储');
+  ok(html.includes('STK_MAX=24')&&html.includes('stickers.length<STK_MAX'),'最多保存24张');
+  ok(html.includes("catch(e){ if(stickers.length>1){ stickers.shift(); stkPersist(); }"),'本地空间不足时丢弃最旧表情重试');
+  // 压缩：canvas 缩到 100px 内，webp 优先、jpeg 兜底、超长拒绝
+  ok(html.includes('100/Math.max(img.width,img.height)'),'上传图片缩放到100px内');
+  ok(html.includes("c.toDataURL('image/webp',0.6)")&&html.includes("c.toDataURL('image/jpeg',0.6)"),'webp优先jpeg兜底压缩');
+  ok(html.includes("if(url.length>STK_LEN){ toast('这张图太大了，换一张试试'); return; }"),'超长图片拒绝入库');
+  // 发送链路：点图立刻发出，世界/私聊都带 img 字段，txt 用占位符
+  ok(/el\.onclick=\(\)=>\{ sendSticker\(stickers\[i\]\); stkPanel\.classList\.remove\('open'\); \}/.test(html),'点图立刻发出并收起面板');
+  ok((html.match(/img:url\}/g)||[]).length===2,'世界频道与私聊都广播表情图片');
+  ok(html.includes("txt:'[表情]'"),'表情消息文本用占位符');
+  // 接收侧：img 字段校验（data:image 前缀 + 长度上限），防脏数据
+  ok(html.includes("typeof d.img==='string'&&d.img.startsWith('data:image/')&&d.img.length<=60000"),'接收表情校验格式与大小');
+  // 存档瘦身：聊天存档不落图片数据，防撑爆 localStorage
+  ok(html.includes('if(m.img){ const c={...m}; delete c.img; return c; }'),'聊天存档剥离图片数据');
+  // 私聊未读提示表情消息显示占位符
+  ok(html.includes("(msg.img?'[表情]':msg.txt)"),'私聊通知对表情消息显示占位符');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

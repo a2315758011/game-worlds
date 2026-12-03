@@ -80,6 +80,14 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 #chatInputRow button{padding:8px 14px}
 #chatSug{flex:0 0 40px}
 #chatSug.on{background:#ffe9a8;border-color:#e8c25a;box-shadow:0 3px 0 #cfa53f}
+#chatStk{flex:0 0 40px}
+#stkPanel{display:none;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;padding:8px;border:2px solid #e3ecdf;border-radius:14px;background:#fff;max-height:180px;overflow:auto}
+#stkPanel.open{display:grid}
+#stkPanel .stk{position:relative;border:0;padding:0;background:none;cursor:pointer}
+#stkPanel .stk img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#f2f7f4}
+#stkPanel .stk .del{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;background:#ff8a80;color:#fff;font-size:10px;line-height:14px;text-align:center;font-weight:900}
+#stkPanel .stkAdd{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:2px dashed #b9d3c4;border-radius:8px;background:none;color:#6a9a83;font-size:20px;cursor:pointer}
+.cstk{max-width:96px;max-height:96px;border-radius:10px;vertical-align:middle;display:block}
 #sugBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:320px;max-width:calc(100vw - 24px);max-height:70vh;display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
 #sugBox.open{display:flex}
 #sugList{flex:1;overflow:auto;min-height:100px;max-height:48vh;display:flex;flex-direction:column;gap:6px;padding:4px 2px;margin:8px 0}
@@ -173,7 +181,9 @@ function __bootDone(){
 <div id="chatBox">
   <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
   <div id="chatBody"></div>
-  <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatSug" type="button" title="标记为建议">💡</button><button id="chatSend" type="button">发送</button></div>
+  <div id="stkPanel"></div>
+  <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatStk" type="button" title="表情包">😀</button><button id="chatSug" type="button" title="标记为建议">💡</button><button id="chatSend" type="button">发送</button></div>
+  <input id="stkFile" type="file" accept="image/*" multiple style="display:none">
 </div><div id="sugBox"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:#40536a">💬 聊天档案</b><span style="font-size:10px;color:#8aa0ae">保留最近30天</span><button id="sugFilter" type="button" style="font-size:11px">只看建议</button><button id="sugClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="sugList"></div><button id="sugClear" type="button" style="font-size:12px">清空全部存档</button></div><div id="acctBox">
   <div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px;color:#40536a">👤 账号</b><button id="acctClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div>
   <div id="acctStatus" style="font-size:12px;color:#5a6b7a;margin:8px 0"></div>
@@ -1970,7 +1980,11 @@ function chatPurge(){
   for(const k in chatLog.dm) chatLog.dm[k]=(chatLog.dm[k]||[]).filter(m=>m.ts>=cut).slice(-120);
 }
 function chatPersist(){
-  try{localStorage.setItem('gw3d_chatlog',JSON.stringify({world:chatLog.world,dm:chatLog.dm}))}catch(e){}
+  try{
+    const strip=a=>a.map(m=>{ if(m.img){ const c={...m}; delete c.img; return c; } return m; });
+    const dm={}; for(const k in chatLog.dm)dm[k]=strip(chatLog.dm[k]);
+    localStorage.setItem('gw3d_chatlog',JSON.stringify({world:strip(chatLog.world),dm}));
+  }catch(e){}
 }
 function chatStore(key,msg){
   const arr=key==='world'?chatLog.world:(chatLog.dm[key]=chatLog.dm[key]||[]);
@@ -2017,6 +2031,7 @@ function chatReceive(d){
   if(!d||!d.txt)return;
   const msg={id:d.id,name:d.name||'玩家',txt:String(d.txt).slice(0,200),ts:Date.now()};
   if(d.sug&&d.mid)msg.sug=1;
+  if(typeof d.img==='string'&&d.img.startsWith('data:image/')&&d.img.length<=60000)msg.img=d.img;
   const open=chatBox.classList.contains('open');
   if(d.ch==='world'){
     if(d.mid)archStore({mid:d.mid,id:d.id,name:msg.name,txt:msg.txt,ts:msg.ts,sug:d.sug});
@@ -2026,7 +2041,7 @@ function chatReceive(d){
     chatStore(d.id,msg);
     if(!(open&&chatTab==='p2p'&&chatPeer===d.id)){
       dmUnread[d.id]=(dmUnread[d.id]||0)+1;
-      if(!open)toast('[私聊] '+msg.name+'：'+msg.txt,2600);
+      if(!open)toast('[私聊] '+msg.name+'：'+(msg.img?'[表情]':msg.txt),2600);
     }
   }else return;
   updChatDot();
@@ -2036,7 +2051,7 @@ function renderChat(){
   let h='';
   if(chatTab==='world'){
     worldUnread=0; updChatDot();
-    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
+    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${m.img}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
   }else if(!chatPeer){
     const ps=[...remotes.keys()];
     h=ps.length?ps.map(id=>`<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}</div>`).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
@@ -2044,7 +2059,7 @@ function renderChat(){
     dmUnread[chatPeer]=0; updChatDot();
     const arr=chatLog.dm[chatPeer]||[];
     h='<button class="cback" id="chatBack" type="button">← 返回玩家列表</button>'+
-      ((arr.map(m=>`<div class="cmsg dm${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">和 '+chatEsc(remoteName(chatPeer))+' 的悄悄话，只有你们俩能看到</div>');
+      ((arr.map(m=>`<div class="cmsg dm${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${m.img}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">和 '+chatEsc(remoteName(chatPeer))+' 的悄悄话，只有你们俩能看到</div>');
   }
   chatBody.innerHTML=h;
   chatBody.scrollTop=chatBody.scrollHeight;
@@ -2098,6 +2113,68 @@ chatSugBtn.addEventListener('click',()=>{
   toast(on?'这条消息会作为建议发给管理员':'已取消建议标记');
 });
 const sugBox=document.getElementById('sugBox'),sugList=document.getElementById('sugList');
+// ---------- 表情包：本地上传、本地保存、聊天快捷发送 ----------
+const STK_MAX=24, STK_LEN=60000;
+let stickers=[];
+try{ stickers=JSON.parse(localStorage.getItem('gw3d_stickers'))||[]; if(!Array.isArray(stickers))stickers=[]; }catch(e){ stickers=[]; }
+stickers=stickers.filter(s=>typeof s==='string'&&s.startsWith('data:image/')&&s.length<=STK_LEN).slice(0,STK_MAX);
+const stkPanel=document.getElementById('stkPanel'),stkFile=document.getElementById('stkFile'),chatStkBtn=document.getElementById('chatStk');
+function stkPersist(){
+  try{ localStorage.setItem('gw3d_stickers',JSON.stringify(stickers)); }
+  catch(e){ if(stickers.length>1){ stickers.shift(); stkPersist(); } else toast('本地空间不够，存不下了'); }
+}
+function renderStkPanel(){
+  stkPanel.innerHTML=stickers.map((s,i)=>`<button class="stk" type="button" data-si="${i}"><img src="${s}" alt="表情"></button>`).join('')+
+    (stickers.length<STK_MAX?'<button class="stkAdd" type="button" id="stkAddBtn" title="添加表情">＋</button>':'');
+  stkPanel.querySelectorAll('.stk').forEach(el=>{
+    const i=+el.dataset.si;
+    el.onclick=()=>{ sendSticker(stickers[i]); stkPanel.classList.remove('open'); };
+    const del=document.createElement('span'); del.className='del'; del.textContent='×'; del.title='删除';
+    del.onclick=e=>{ e.stopPropagation(); stickers.splice(i,1); stkPersist(); renderStkPanel(); };
+    el.appendChild(del);
+  });
+  const add=document.getElementById('stkAddBtn');
+  if(add)add.onclick=()=>stkFile.click();
+}
+function sendSticker(url){
+  if(chatTab==='p2p'&&!chatPeer){ toast('先在私聊列表里选一个玩家'); return; }
+  const msg={id:myId,name:myName,txt:'[表情]',img:url,ts:Date.now()};
+  if(chatTab==='world'){
+    chatStore('world',msg);
+    if(!netUp)toast('未联机，表情仅自己可见');
+    pub({t:'chat',id:myId,name:myName,ch:'world',txt:'[表情]',img:url});
+  }else{
+    chatStore(chatPeer,msg);
+    if(!netUp)toast('未联机，表情仅自己可见');
+    else if(netMode==='p2p'&&!remotes.has(chatPeer))toast('对方好像不在线，表情可能没送到');
+    pub({t:'chat',id:myId,name:myName,ch:'p2p',to:chatPeer,txt:'[表情]',img:url});
+  }
+  renderChat();
+}
+chatStkBtn.addEventListener('click',()=>{ const on=stkPanel.classList.toggle('open'); if(on)renderStkPanel(); });
+stkFile.addEventListener('change',()=>{
+  [...stkFile.files||[]].slice(0,STK_MAX-stickers.length).forEach(f=>{
+    if(stickers.length>=STK_MAX){ toast('最多存'+STK_MAX+'张，先删几张'); return; }
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const s=Math.min(1,100/Math.max(img.width,img.height));
+        const c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        let url=c.toDataURL('image/webp',0.6);
+        if(!url.startsWith('data:image/webp')||url.length>STK_LEN)url=c.toDataURL('image/jpeg',0.6);
+        if(url.length>STK_LEN)url=c.toDataURL('image/jpeg',0.4);
+        if(url.length>STK_LEN){ toast('这张图太大了，换一张试试'); return; }
+        stickers.push(url); stkPersist(); renderStkPanel();
+        if(stickers.length===1)toast('表情已保存，点一下就能发');
+      }catch(e){ toast('这张图处理失败'); }
+    };
+    img.onerror=()=>toast('这张图读不出来');
+    img.src=URL.createObjectURL(f);
+  });
+  stkFile.value='';
+});
 let sugFilterOn=false;
 const sugDay=ts=>{const d=new Date(ts);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+chatTime(ts);};
 function renderSugs(){
