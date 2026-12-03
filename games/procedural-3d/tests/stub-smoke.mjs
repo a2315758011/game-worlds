@@ -387,5 +387,18 @@ console.log('套件11：单人沙盒模式');
   ok(html.includes('id="sbBtn"'),'大厅有沙盒入口按钮');
 }
 
+// ---------- 套件12：联机状态小点 ----------
+console.log('套件12：联机状态小点');
+{
+  ok(html.includes('id="netDot"'),'页面有联机状态小点元素');
+  ok(html.includes('#netDot.on{background:#37b24d}'),'连通状态绿色样式在位');
+  ok(html.includes('#netDot{')&&html.includes('background:#9aa5ad'),'断开状态灰色样式在位');
+  const fn=html.slice(html.indexOf('function updateNetBtn()'),html.indexOf('window.__net='));
+  ok(fn.includes("netDot.classList.toggle('on',!!netUp)"),'小点随联机状态变色');
+  ok(fn.includes('联机未连接'),'断开时有未连接提示');
+  ok(fn.includes("if(SANDBOX){ netDot.style.display='none'; return; }"),'沙盒模式隐藏小点');
+  ok(html.includes("netDot.addEventListener('click',()=>helpBox.classList.toggle('open'))"),'点小点可打开帮助面板');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
