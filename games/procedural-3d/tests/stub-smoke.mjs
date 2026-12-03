@@ -1515,23 +1515,43 @@ console.log('套件41：禁言收音端静音+禁言指令签名防伪造');
   // 行为测试：提取真实 tick 源码——被禁言玩家音量归零，未被禁言正常按距离出声
   const tickSrc=vs.match(/function tick\(\)\{[\s\S]*?\n  \}/)[0];
   const el={volume:0}; const gainCalls=[];
-  const mkTick=muted=>new Function('getPlayerPos','monitor','isAdmin','proxVol','peers','mqttPeers','pbActx','mutedSet',tickSrc+'\nreturn tick;')(
+  const mkTick=muted=>new Function('getPlayerPos','monitor','isAdmin','proxVol','peers','mqttPeers','pbActx','mutedSet','mode',tickSrc+'\nreturn tick;')(
     ()=>[0,0],true,()=>true,()=>1,
     new Map([['pid1',{playerId:'p1',audioEl:el}]]),
     new Map([['p1',{gain:{gain:{setTargetAtTime(v){gainCalls.push(v);}}}}]]),
     {currentTime:0},
-    muted?new Set(['p1']):new Set()
+    muted?new Set(['p1']):new Set(),
+    1
   );
   mkTick(false)(); ok(el.volume===1&&gainCalls[0]===1,'未被禁言：P2P与中转音量正常');
   mkTick(true)(); ok(el.volume===0&&gainCalls[1]===0,'被禁言：P2P与中转收音端都静音');
   // 行为测试：提取真实 muteToggle 源码——管理员禁言带签名，非管理员被拒
   const mtSrc=vs.match(/async function muteToggle\(target\)\{[\s\S]*?\n  \}/)[0];
+  const pmSrc=vs.match(/async function publishMute\(target,muted\)\{[\s\S]*?\n  \}/)[0];
   const pubd=[]; const toasts=[];
-  const mkMT=adm=>new Function('isAdmin','mutedSet','pub','ctx','myId','toast',mtSrc+'\nreturn muteToggle;')(()=>adm,new Set(),m=>pubd.push(m),{signPayload:async p=>({sig:'x',pub:'k'})},'me',t=>toasts.push(t));
+  const mkMT=adm=>new Function('isAdmin','mutedSet','pub','ctx','myId','toast',pmSrc+'\n'+mtSrc+'\nreturn muteToggle;')(()=>adm,new Set(),m=>pubd.push(m),{signPayload:async p=>({sig:'x',pub:'k'})},'me',t=>toasts.push(t));
   await mkMT(true)('p2');
   ok(pubd.length===1&&pubd[0].t==='vmute'&&pubd[0].p===JSON.stringify({target:'p2',muted:true})&&pubd[0].auth&&pubd[0].auth.sig==='x','管理员禁言消息带签名负载');
   await mkMT(false)('p2');
   ok(pubd.length===1&&toasts.length===1,'非管理员禁言被拒且不发包');
+}
+
+// ---------- 套件42：第27轮——禁言名单重进同步 ----------
+console.log('套件42：禁言名单重进同步');
+{
+  const vs=readFileSync(join(root,'dlc/voice.js'),'utf-8');
+  ok(vs.includes('async function rebroadcastMutes')&&vs.includes('muteToggle,rebroadcastMutes,'),'名单重发函数存在且已导出');
+  ok((vs.match(/await publishMute\(/g)||[]).length===2,'禁言开关与名单重发共用签名发布路径');
+  ok(html.includes('if(isAdmin()&&voiceApi)voiceApi.rebroadcastMutes();'),'新玩家进房时管理员重发禁言名单');
+  // 行为：名单重发——管理员逐条带签名重发，非管理员不发
+  const rmSrc=vs.match(/async function rebroadcastMutes\(\)\{[\s\S]*?\n  \}/)[0];
+  const pmSrc42=vs.match(/async function publishMute\(target,muted\)\{[\s\S]*?\n  \}/)[0];
+  const pubd=[];
+  const mkRM=adm=>new Function('isAdmin','mutedSet','pub','ctx','myId',pmSrc42+'\n'+rmSrc+'\nreturn rebroadcastMutes;')(()=>adm,new Set(['p1','p2']),m=>pubd.push(m),{signPayload:async p=>({sig:'x'})},'me');
+  await mkRM(true)();
+  ok(pubd.length===2&&pubd.every(m=>m.t==='vmute'&&m.auth&&['p1','p2'].includes(JSON.parse(m.p).target)&&JSON.parse(m.p).muted===true),'管理员进房逐条带签名重发禁言名单');
+  await mkRM(false)();
+  ok(pubd.length===2,'非管理员不重发');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

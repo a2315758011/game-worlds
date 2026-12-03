@@ -1995,7 +1995,7 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g,d.cx,d.cz); }
   else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
   else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
-  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); }
+  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); if(isAdmin()&&voiceApi)voiceApi.rebroadcastMutes(); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z,d.id); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
   else if(d.t==='leave'){ removeRemote(d.id, remotes.get(d.id)); }

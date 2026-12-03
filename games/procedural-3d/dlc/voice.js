@@ -213,15 +213,22 @@ export function initVoice(ctx){
     }
     if(ctx.onMuteListChange)ctx.onMuteListChange();
   }
-  async function muteToggle(target){
-    if(!isAdmin()){ toast('只有管理员能禁言'); return; }
-    const muted=!mutedSet.has(target);
+  async function publishMute(target,muted){ // 签名禁言消息统一走这里（禁言开关与名单重发共用）
     const p=JSON.stringify({target,muted});
     const msg={t:'vmute',id:myId,p};
     try{ if(ctx.signPayload)msg.auth=await ctx.signPayload(p); }catch(e){}
     pub(msg);
+  }
+  async function muteToggle(target){
+    if(!isAdmin()){ toast('只有管理员能禁言'); return; }
+    const muted=!mutedSet.has(target);
+    await publishMute(target,muted);
     if(muted)mutedSet.add(target); else mutedSet.delete(target);
     if(ctx.onMuteListChange)ctx.onMuteListChange();
+  }
+  async function rebroadcastMutes(){ // 新玩家（或重进者）进房时，管理员把现有禁言名单重发一遍：新人同步名单，被禁言者本人也会收到通知
+    if(!isAdmin()||!mutedSet.size)return;
+    for(const target of mutedSet)await publishMute(target,true);
   }
   function setMonitor(v){
     if(!isAdmin()){ toast('只有管理员能开监听'); return false; }
@@ -255,7 +262,7 @@ export function initVoice(ctx){
   function selfMuted(){ return amMuted(); }
 
   return {cycleMode,setPtt,tick,onPeerStream,peerLeft,removePlayer,mapPeer,
-          onMuteMsg,muteToggle,setMonitor,setListen,netChanged,selfMuted,onMqttAudio,
+          onMuteMsg,muteToggle,rebroadcastMutes,setMonitor,setListen,netChanged,selfMuted,onMqttAudio,
           get mode(){return mode;},get modeTxt(){return MODE_TXT[mode];},
           get monitor(){return monitor;},get listenTarget(){return listenTarget;},get mutedSet(){return mutedSet;},
           get talking(){return shouldSend();}};
