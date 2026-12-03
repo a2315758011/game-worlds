@@ -982,12 +982,16 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes('if(d.sex!==undefined)g.userData.sex=d.sex||null;'),'位置更新同步性别');
   ok(html.includes('if(d.age!==undefined)g.userData.age=d.age||null;'),'位置更新同步年龄');
   // 自己的角色信息设置：账号面板内，本机保存+账号跟随+即时广播
-  ok(html.includes('id="profSexM"')&&html.includes('id="profSexF"')&&html.includes('id="profAge"')&&html.includes('id="profSave"'),'账号面板有性别年龄设置');
-  ok(html.includes("lsSet('gw3d_sex',mySex); lsSet('gw3d_age',myAge);"),'角色信息保存到本机');
-  ok(html.includes("toast('角色信息已保存，联机玩家在详情里能看到')"),'保存后即时广播给房间');
-  ok(html.includes('sex:mySex||undefined,age:myAge||undefined,savedAt:Date.now()'),'账号存档携带性别年龄');
+  ok(html.includes('id="profSexM"')&&html.includes('id="profSexF"')&&html.includes('id="profBY"')&&html.includes('id="profBM"')&&html.includes('id="profSave"'),'账号面板有性别与出生年月设置');
+  ok(html.includes('function calcAge(b)')&&html.includes('myAge=calcAge(myBirth);'),'出生年月自动计算年龄');
+  ok(html.includes("lsSet('gw3d_sex',mySex); lsSet('gw3d_birth',myBirth); lsSet('gw3d_age',myAge);"),'角色信息保存到本机');
+  ok(html.includes('birth:myBirth||undefined'),'账号存档携带出生年月');
+  ok(html.includes('出生年月</span><b>${myBirth?'),'我的角色面板展示出生年月');
+  ok(html.includes("toast('角色信息已保存，联机玩家在详情里能看到你的性别和年龄')"),'保存后即时广播给房间');
+  ok(html.includes('sex:mySex||undefined,age:myAge||undefined,birth:myBirth||undefined,savedAt:Date.now()'),'账号存档携带性别年龄');
   ok(html.includes("if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }"),'登录恢复性别档案');
   ok(html.includes("if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }"),'登录恢复年龄档案');
+  ok(html.includes("if(typeof p.birth==='string'&&/^(\\d{4})-(\\d{2})$/.test(p.birth))"),'登录恢复出生年月档案');
   // 管理员传送：逻辑抽成 tpToPeer 共用函数，条目小图标与面板共用
   ok(html.includes('function tpToPeer(id){'),'传送逻辑抽成 tpToPeer 共用函数');
   ok(html.includes('playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;'),'传送到目标旁1.5米不重叠');
