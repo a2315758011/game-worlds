@@ -107,9 +107,11 @@ function buildToolbar(rec) {
   bar.id = 'sbBar';
   bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:40;display:flex;gap:6px;align-items:center;padding:5px 10px;border:2px solid #fff;border-radius:14px;background:#fffdf0e8;backdrop-filter:blur(10px);font-size:12px;box-shadow:0 6px 14px #466b7340;font-family:system-ui,sans-serif;color:#40536a;max-width:94vw';
   bar.innerHTML = `<b>🗺 ${esc(rec.name)}</b><span style="color:#8aa0ae">${rec.size}米</span>
+    <button data-a="store" type="button" style="${BTN};background:#ffd46e;border-color:#e8c25a">🛒商店</button>
     <button data-a="save" type="button" style="${BTN}">💾保存</button>
     <button data-a="list" type="button" style="${BTN}">地图列表</button>
     <button data-a="lobby" type="button" style="${BTN}">🏠大厅</button>`;
+  bar.querySelector('[data-a=store]').onclick = () => { if (window.__openStoreTab) window.__openStoreTab(); else if (toastFn) toastFn('资源商店加载中，稍等一下再点'); };
   bar.querySelector('[data-a=save]').onclick = () => saveNow(false);
   bar.querySelector('[data-a=list]').onclick = () => showManager({ currentId: rec.id });
   bar.querySelector('[data-a=lobby]').onclick = () => { location.href = '?'; };

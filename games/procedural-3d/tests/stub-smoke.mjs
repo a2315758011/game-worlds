@@ -457,5 +457,30 @@ console.log('套件14：地形画笔');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
 }
 
+// ---------- 套件15：资源商店与玩家背包 ----------
+console.log('套件15：资源商店与玩家背包');
+{
+  const storeSrc=(await import('fs')).readFileSync(new URL('../dlc/asset-store.js',import.meta.url),'utf8');
+  const sbSrc=(await import('fs')).readFileSync(new URL('../dlc/sandbox.js',import.meta.url),'utf8');
+  ok(storeSrc.includes("indexedDB.open(DB_NAME, 1)")&&storeSrc.includes("createObjectStore(STORE"),'背包走独立 IndexedDB 存储');
+  ok(storeSrc.includes("export function makePlaced(kind, x, z)")&&storeSrc.includes("g.userData.kind = kind; g.userData.dynamic = true;"),'放置物带类型与可选中标记');
+  ok(storeSrc.includes("kind: 'official', pack: pack.id, file: it.file")&&storeSrc.includes("kind: 'ugc', packId: rec.id, file"),'官方包与玩家上传都可入背包');
+  ok(storeSrc.includes("loader.parse(buf, '', ok, err)")&&storeSrc.includes("glbCache"),'GLB 解析带缓存');
+  ok(storeSrc.includes("root.position.y -= (box.min.y || 0)")&&storeSrc.includes("(target || 1.7) / maxD"),'模型归一尺寸并贴地');
+  ok(storeSrc.includes("bpPlaceholder"),'加载前有占位块可选中');
+  ok(storeSrc.includes("export async function renderStoreTab(body, ui)")&&storeSrc.includes('data-packdl'),'资源页含官方包一键下载');
+  ok(storeSrc.includes("import('../ugc/ugc-core.js')")&&storeSrc.includes("new UgcStore().list()"),'玩家上传列表复用 UGC 存储');
+  ok(html.includes('<button data-tab="store">资源</button>'),'面板有资源页签');
+  ok(html.includes('AssetStore.renderStoreTab(panelBody')&&html.includes('refreshHotbar:renderHotbar'),'资源页签接入面板');
+  ok(html.includes('AssetStore.renderHotbarExtras(hotbarEl,placeKind'),'物品栏追加背包资源槽位');
+  ok(html.includes("kind.slice(0,2)==='u:'")&&html.includes('AssetStore.makePlaced(kind,x,z)'),'放置入口分发背包资源类型');
+  ok(html.includes('AssetStore = await import'),'资源模块随启动加载');
+  ok(html.includes('window.__openStoreTab'),'资源页有全局打开入口');
+  ok(sbSrc.includes('data-a="store"')&&sbSrc.includes('window.__openStoreTab()'),'沙盒工具条有商店按钮');
+  // 模块可加载（Node 下静态导入，无顶层浏览器依赖）
+  try{ const m=await import('../dlc/asset-store.js'); ok(typeof m.initAssetStore==='function'&&typeof m.makePlaced==='function'&&typeof m.renderStoreTab==='function','资源模块可独立加载且导出完整'); }
+  catch(e){ ok(false,'资源模块可独立加载且导出完整（'+(e&&e.message)+'）'); }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

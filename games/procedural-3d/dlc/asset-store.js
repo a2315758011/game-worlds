@@ -1,0 +1,237 @@
+// dlc/asset-store.js — 资源商店 + 玩家背包（迷你世界式搭建的资源来源）
+// 官方资源包：assets/packs/manifest.json（全部 CC0，随游戏分发）
+// 玩家上传：复用 UGC 包（IndexedDB gw-ugc-store，UGC 页签上传）
+// 背包：本机 IndexedDB（gw3d_assets/items），下载过的资源随时可摆
+// 放置：kind='u:'+assetId，地图存档（kind|x|z 字符串）天然兼容，恢复地图时自动重载
+// 由 index.html 在启动时动态引入；makePlaced 在模块就绪前不可用，netPlace 有兜底
+
+let ctx = null; // {THREE, world, pickables, groundY, toast}
+export function initAssetStore(c) { ctx = c; }
+const T = () => ctx.THREE;
+
+// ---------- 背包存储（IndexedDB） ----------
+const DB_NAME = 'gw3d_assets', STORE = 'items';
+let bdbP = null;
+function bdb() {
+  if (bdbP) return bdbP;
+  bdbP = new Promise((res, rej) => {
+    let rq;
+    try { rq = indexedDB.open(DB_NAME, 1); } catch (e) { rej(e); return; }
+    rq.onupgradeneeded = () => { try { rq.result.createObjectStore(STORE, { keyPath: 'id' }); } catch (e) {} };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error || new Error('indexedDB 打开失败'));
+  });
+  return bdbP;
+}
+const bAll = () => bdb().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+const bGet = id => bdb().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+const bPut = rec => bdb().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readwrite').objectStore(STORE).put(rec); r.onsuccess = () => res(true); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+const bDel = id => bdb().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readwrite').objectStore(STORE).delete(id); r.onsuccess = () => res(true); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+
+// ---------- GLB 加载（带缓存） ----------
+let loaderP = null;
+function getLoader() {
+  if (!loaderP) loaderP = import('./tower-defense/GLTFLoader.js').then(m => new m.GLTFLoader());
+  return loaderP;
+}
+const glbCache = new Map(); // assetId -> Promise<glb>
+async function loadAssetGlb(rec) {
+  if (glbCache.has(rec.id)) return glbCache.get(rec.id);
+  const p = (async () => {
+    let buf;
+    if (rec.src && rec.src.kind === 'official') {
+      const path = 'assets/packs/' + encodeURIComponent(rec.src.pack) + '/' + rec.src.file.split('/').map(encodeURIComponent).join('/');
+      const r = await fetch(path);
+      if (!r.ok) throw new Error('资源文件缺失');
+      buf = await r.arrayBuffer();
+    } else {
+      const { UgcStore } = await import('../ugc/ugc-core.js');
+      const pack = await new UgcStore().get(rec.src.packId);
+      const f = pack && pack.files && pack.files.get(rec.src.file);
+      if (!f) throw new Error('上传包里找不到该模型');
+      if (f instanceof Blob) buf = await f.arrayBuffer();
+      else if (f instanceof ArrayBuffer) buf = f;
+      else buf = f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength);
+    }
+    const loader = await getLoader();
+    return await new Promise((ok, err) => { try { loader.parse(buf, '', ok, err); } catch (e) { err(e); } });
+  })();
+  glbCache.set(rec.id, p);
+  p.catch(() => glbCache.delete(rec.id));
+  return p;
+}
+
+// 尺寸归一：最长边收到目标尺寸（默认 1.7，约一格），底部贴地
+function fitModel(root, target) {
+  const box = new T().Box3().setFromObject(root);
+  if (box.isEmpty()) return;
+  const size = box.getSize(new T().Vector3());
+  const maxD = Math.max(size.x, size.y, size.z) || 1;
+  root.scale.multiplyScalar((target || 1.7) / maxD);
+  box.setFromObject(root);
+  root.position.y -= (box.min.y || 0);
+}
+
+// ---------- 放置（netPlace/placeAt 调用，同步返回占位组，模型异步挂载） ----------
+export function makePlaced(kind, x, z) {
+  const g = new T().Group();
+  g.position.set(x, ctx.groundY ? ctx.groundY(x, z) : 0, z);
+  g.userData.kind = kind; g.userData.dynamic = true;
+  // 占位块：模型加载前可见可选中，加载成功后隐藏；加载失败保留（可选中拆除）
+  const ph = new T().Mesh(new T().BoxGeometry(.7, .7, .7), new T().MeshBasicMaterial({ color: 0x9ecbff, transparent: true, opacity: .35 }));
+  ph.name = 'bpPlaceholder'; ph.position.y = .35; g.add(ph);
+  ctx.world.add(g); ctx.pickables.push(g);
+  const id = kind.slice(2);
+  bGet(id).then(rec => {
+    if (!rec) return;
+    return loadAssetGlb(rec).then(glb => {
+      const root = glb.scene.clone(true);
+      fitModel(root, rec.src && rec.src.scale);
+      g.add(root);
+      const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
+    });
+  }).catch(e => { if (ctx.toast) ctx.toast('资源加载失败：' + (e && e.message)); });
+  return g;
+}
+
+// ---------- 底部物品栏扩展（背包资源槽位） ----------
+export function renderHotbarExtras(hotbarEl, placeKind, onPick) {
+  if (!ctx) return;
+  bAll().then(list => {
+    list.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)).slice(0, 32).forEach(rec => {
+      const k = 'u:' + rec.id;
+      const d = document.createElement('div');
+      d.className = 'slot' + (placeKind === k ? ' sel' : '');
+      d.innerHTML = `${rec.icon || '📦'}<span class="cnt">∞</span>`;
+      d.title = rec.name + '（背包资源）';
+      d.onclick = () => onPick(k, rec.name);
+      hotbarEl.appendChild(d);
+    });
+  }).catch(() => {});
+}
+
+// ---------- 资源页签 UI ----------
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : (n / 1024).toFixed(0) + 'KB';
+const BTN = 'padding:4px 9px;border-radius:8px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:11px;color:#40536a';
+
+let manifestP = null;
+function loadManifest() {
+  if (!manifestP) manifestP = fetch('assets/packs/manifest.json').then(r => { if (!r.ok) throw new Error('清单加载失败'); return r.json(); });
+  return manifestP;
+}
+
+export async function renderStoreTab(body, ui) {
+  if (!ctx) { body.innerHTML = '<div class="panelTip">资源模块未就绪</div>'; return; }
+  const owned = await bAll().catch(() => []);
+  const ownedIds = new Set(owned.map(o => o.id));
+  let h = '';
+
+  // 背包
+  h += '<div style="font-size:12px;font-weight:700;margin:2px 0 6px">🎒 我的背包 <span style="font-weight:400;color:#8aa0ae">（' + owned.length + ' 件，存本机）</span></div>';
+  if (!owned.length) {
+    h += '<div class="panelTip">背包还是空的，从下面的资源包挑几件下载吧。下载后点「选中放置」，再点地面就摆上去了。</div>';
+  } else {
+    h += '<div class="grid">';
+    owned.forEach(rec => {
+      h += `<div class="item"><span class="ic">${rec.icon || '📦'}</span><div class="nm">${esc(rec.name)}</div>
+        <button data-bp="${esc(rec.id)}" type="button" style="${BTN};margin-top:4px">选中放置</button>
+        <button data-bprm="${esc(rec.id)}" type="button" style="${BTN};margin-top:4px">移除</button></div>`;
+    });
+    h += '</div>';
+  }
+
+  // 官方资源包
+  h += '<div style="font-size:12px;font-weight:700;margin:12px 0 6px;border-top:1px dashed #cbd5dd;padding-top:10px">🛍 官方资源包 <span style="font-weight:400;color:#8aa0ae">（开源授权，随游戏自带）</span></div>';
+  try {
+    const mf = await loadManifest();
+    (mf.packs || []).forEach(pack => {
+      const items = pack.items || [];
+      const allOwned = items.every(it => ownedIds.has('u_' + pack.id + '_' + it.id));
+      h += `<div style="background:#f4f7e8;border-radius:10px;padding:8px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:12px">${pack.icon || '📦'} ${esc(pack.name)}</b>
+        <span style="font-size:10px;color:#8aa0ae">${esc(pack.license || 'CC0')} · ${items.length}件</span>
+        <button data-packdl="${esc(pack.id)}" type="button" style="${BTN};margin-left:auto" ${allOwned ? 'disabled' : ''}>${allOwned ? '已全入背包' : '一键下载'}</button></div>
+        ${pack.desc ? `<div style="font-size:10px;color:#8aa0ae;margin:3px 0">${esc(pack.desc)}</div>` : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">`;
+      items.forEach(it => {
+        const gid = 'u_' + pack.id + '_' + it.id;
+        const has = ownedIds.has(gid);
+        h += `<button data-dl="${esc(pack.id)}|${esc(it.id)}" type="button" style="${BTN};${has ? 'opacity:.55' : 'border-color:#68c879;background:#79d887;color:#fff'}">${has ? '✓' : '＋'}${esc(it.name)}</button>`;
+      });
+      h += '</div></div>';
+    });
+  } catch (e) {
+    h += '<div class="panelTip">资源包清单加载失败：' + esc(e && e.message) + '</div>';
+  }
+
+  // 玩家上传（UGC）
+  h += '<div style="font-size:12px;font-weight:700;margin:12px 0 6px;border-top:1px dashed #cbd5dd;padding-top:10px">📤 玩家上传 <span style="font-weight:400;color:#8aa0ae">（在「UGC」页签上传 .zip 资源包后，这里可加入背包）</span></div>';
+  try {
+    const { UgcStore } = await import('../ugc/ugc-core.js');
+    const packs = await new UgcStore().list();
+    const withModels = packs.filter(p => p.manifest && Array.isArray(p.manifest.models) && p.manifest.models.length);
+    if (!withModels.length) {
+      h += '<div class="panelTip">还没有可用的上传模型。去「UGC」页签上传一个 .zip 资源包（内含 GLB 模型），就能加进背包拿来建图。</div>';
+    } else {
+      withModels.forEach(rec => {
+        h += `<div style="background:#f4f7e8;border-radius:10px;padding:8px;margin-bottom:8px">
+          <b style="font-size:12px">📦 ${esc(rec.name || rec.id)}</b><span style="font-size:10px;color:#8aa0ae"> · ${esc(rec.author || '玩家')} · ${esc(rec.license || '授权见包')}</span>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">`;
+        (rec.manifest.models || []).forEach(m => {
+          const gid = 'g_' + rec.id + '_' + String(m.file).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+          const has = ownedIds.has(gid);
+          h += `<button data-ugcdl="${esc(rec.id)}|${esc(m.file)}" type="button" style="${BTN};${has ? 'opacity:.55' : 'border-color:#68c879;background:#79d887;color:#fff'}">${has ? '✓' : '＋'}${esc(m.name || m.file.split('/').pop())}</button>`;
+        });
+        h += '</div></div>';
+      });
+    }
+  } catch (e) {
+    h += '<div class="panelTip">上传列表读取失败：' + esc(e && e.message) + '</div>';
+  }
+
+  h += '<div class="panelTip">放置：点「选中放置」或底部物品栏的资源槽 → 点地面；一格一样，拆除选中的物体即可移除。地图存档会记住你摆的资源。</div>';
+  body.innerHTML = h;
+
+  const refresh = () => renderStoreTab(body, ui);
+  body.querySelectorAll('[data-bp]').forEach(el => el.onclick = () => {
+    ui.setPlaceKind('u:' + el.dataset.bp);
+  });
+  body.querySelectorAll('[data-bprm]').forEach(el => el.onclick = async () => {
+    await bDel(el.dataset.bprm).catch(() => {});
+    ui.refreshHotbar(); refresh();
+  });
+  body.querySelectorAll('[data-dl]').forEach(el => el.onclick = async () => {
+    const [packId, itemId] = el.dataset.dl.split('|');
+    try {
+      const mf = await loadManifest();
+      const pack = (mf.packs || []).find(p => p.id === packId); if (!pack) throw new Error('找不到资源包');
+      const it = (pack.items || []).find(x => x.id === itemId); if (!it) throw new Error('找不到资源项');
+      await bPut({ id: 'u_' + pack.id + '_' + it.id, name: it.name, icon: it.icon || '📦', src: { kind: 'official', pack: pack.id, file: it.file, scale: it.scale, y: it.y }, addedAt: Date.now() });
+      ui.toast('「' + it.name + '」已进背包'); ui.refreshHotbar(); refresh();
+    } catch (e) { ui.toast('下载失败：' + (e && e.message)); }
+  });
+  body.querySelectorAll('[data-packdl]').forEach(el => el.onclick = async () => {
+    try {
+      const mf = await loadManifest();
+      const pack = (mf.packs || []).find(p => p.id === el.dataset.packdl); if (!pack) throw new Error('找不到资源包');
+      const ownedNow = new Set((await bAll().catch(() => [])).map(o => o.id));
+      for (const it of (pack.items || [])) {
+        const gid = 'u_' + pack.id + '_' + it.id;
+        if (!ownedNow.has(gid)) await bPut({ id: gid, name: it.name, icon: it.icon || '📦', src: { kind: 'official', pack: pack.id, file: it.file, scale: it.scale, y: it.y }, addedAt: Date.now() });
+      }
+      ui.toast('「' + pack.name + '」整包已进背包'); ui.refreshHotbar(); refresh();
+    } catch (e) { ui.toast('下载失败：' + (e && e.message)); }
+  });
+  body.querySelectorAll('[data-ugcdl]').forEach(el => el.onclick = async () => {
+    const [packId, file] = el.dataset.ugcdl.split('|');
+    try {
+      const { UgcStore } = await import('../ugc/ugc-core.js');
+      const rec = await new UgcStore().get(packId); if (!rec) throw new Error('找不到上传包');
+      const m = (rec.manifest.models || []).find(x => x.file === file);
+      const gid = 'g_' + rec.id + '_' + String(file).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+      await bPut({ id: gid, name: (m && m.name) || file.split('/').pop(), icon: '📦', src: { kind: 'ugc', packId: rec.id, file }, addedAt: Date.now() });
+      ui.toast('已加入背包'); ui.refreshHotbar(); refresh();
+    } catch (e) { ui.toast('加入失败：' + (e && e.message)); }
+  });
+}

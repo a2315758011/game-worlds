@@ -158,6 +158,7 @@ function __bootDone(){
     <button data-tab="char">衣橱</button>
     <button data-tab="td">图鉴</button>
     <button data-tab="ugc">UGC</button>
+    <button data-tab="store">资源</button>
     <button data-tab="tdadmin" id="tdAdminBtn" style="display:none">管理</button>
   </div>
   <div id="panelBody"></div>
@@ -236,6 +237,8 @@ window.__gw3d_ok = true;
 __bootStage('下载资源中…',45);
 let combat=null;
 try{ combat = await import('./dlc/tower-defense/combat.js'); }catch(e){ console.warn('combat module load failed',e); }
+let AssetStore=null;
+try{ AssetStore = await import('./dlc/asset-store.js'); }catch(e){ console.warn('asset-store module load failed',e); }
 __bootStage('场景生成中…',62);
 try{ var __sb=document.getElementById('stuckBox'); if(__sb && document.getElementById('stuckMsg').textContent.indexOf('加载出错')===-1) __sb.style.display='none'; }catch(e){}
 
@@ -494,6 +497,12 @@ const ITEMS={
   spawn: {name:'怪物出生点',icon:'👾',price:20,make:(x,z)=>makeSpawnBlock(x,z,1)},
 };
 const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity,dirt:Infinity};
+// 资源商店/背包：官方资源包 + 玩家上传（UGC），放置 kind='u:'+assetId
+if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast});
+function makeAny(kind,x,z){
+  if(kind&&kind.slice(0,2)==='u:'){ if(AssetStore)return AssetStore.makePlaced(kind,x,z); const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; }
+  return ITEMS[kind].make(x,z);
+}
 let placeKind=null;
 const placedObjs=[];
 const placedKeys=new Set();
@@ -562,7 +571,7 @@ function placeAt(kind,x,z){
     cellUsed.add(cellKey(x,z));
   }else if(Math.abs(x)>(kind==='dirt'?63:44.6)){toast('放里面一点，太靠边了');return;}
   else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
-  placedObjs.push(ITEMS[kind].make(x,z));
+  placedObjs.push(makeAny(kind,x,z));
   updateStats();
   placedKeys.add(keyOf(kind,x,z));
   touchMap();
@@ -626,6 +635,14 @@ function renderHotbar(){
   b.className='slot'; b.innerHTML='🎒'; b.title='背包 / 商店 / 皮肤';
   b.onclick=(e)=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();};
   hotbarEl.appendChild(b);
+  // 背包资源槽位（资源商店下载的模型）
+  if(AssetStore)AssetStore.renderHotbarExtras(hotbarEl,placeKind,(k,name)=>{
+    placeKind=(placeKind===k?null:k);
+    renderer.domElement.style.cursor=placeKind?'crosshair':'';
+    if(!placeKind)cellHi.visible=false;
+    renderHotbar();
+    if(placeKind)toast('点击地面放置'+name+'，再点一次取消');
+  });
 }
 renderHotbar();
 // ---------- 背包面板：背包 / 商店 / 皮肤 ----------
@@ -678,8 +695,17 @@ function renderPanel(){
   }else if(tab==='ugc'){
     panelBody.innerHTML='<div class="panelTip">加载中…</div>';
     ensureUGC().then(m=>m.renderUgcPanel(panelBody,role)).catch(()=>{ panelBody.innerHTML='<div class="panelTip">UGC 模块加载失败</div>'; });
+  }else if(tab==='store'){
+    if(!AssetStore){ panelBody.innerHTML='<div class="panelTip">资源模块加载失败</div>'; return; }
+    panelBody.innerHTML='<div class="panelTip">加载中…</div>';
+    AssetStore.renderStoreTab(panelBody,{
+      toast,
+      setPlaceKind:(k)=>{ placeKind=k; renderer.domElement.style.cursor='crosshair'; renderHotbar(); panel.classList.remove('open'); toast('点击地面放置，再点一次取消'); },
+      refreshHotbar:renderHotbar,
+    }).catch(e=>{ panelBody.innerHTML='<div class="panelTip">资源页加载失败：'+String(e&&e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>'; });
   }
 }
+window.__openStoreTab=()=>{ tab='store'; panel.classList.add('open'); renderPanel(); };
 let TDMod=null;
 function ensureTD(){
   if(TDMod)return Promise.resolve(TDMod);
@@ -1410,7 +1436,7 @@ function netPlace(kind,x,z,byId){
     cellUsed.add(cellKey(snapV(x),snapV(z)));
     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
   }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
-  placedObjs.push(ITEMS[kind].make(x,z)); updateStats();
+  placedObjs.push(makeAny(kind,x,z)); updateStats();
   if(combat)combat.combatOnPlace(kind,x,z,byId||null);
 }
 
