@@ -19,6 +19,7 @@ button{border:1px solid #dbe9e9;background:#edf8f4;color:#52706e;padding:9px 11p
 <div id="toast"></div>
 <script type="module">
 const THREE = await import('three');
+const { createState, sanitizeState } = await import('./js/core.js');
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
@@ -28,22 +29,37 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 500)
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.position.set(30,50,20); scene.add(sun);
 scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a9a6a, 0.6));
 
-const state = {}; // 总装时接 core.createState()
-const ctx = {THREE, scene, camera, renderer, state,
+const state = createState();
+const ctx = {THREE, scene, camera, renderer, state, mods: {},
   toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(ctx._tt); ctx._tt=setTimeout(()=>t.style.opacity=0,1800); },
   onChange(){}};
 
-const mods = {};
-const FILES = [['world','./js/world.js'],['player','./js/player.js'],['ai','./js/ai.js'],['survival','./js/survival.js'],['build','./js/build.js'],['inventory','./js/inventory.js'],['ui','./js/ui.js']];
+const FILES = [['world','./js/world.js'],['player','./js/player.js'],['ai','./js/ai.js'],['survival','./js/survival.js'],['build','./js/build.js'],['inventory','./js/inventory.js'],['ui','./js/ui.js'],['save','./js/save.js']];
 const cap = s => s[0].toUpperCase()+s.slice(1);
 for (const [name,url] of FILES) {
-  try { const m = await import(url); mods[name]=m; if(m['init'+cap(name)]) m['init'+cap(name)](ctx); }
+  try { const m = await import(url); ctx.mods[name]=m; if(m['init'+cap(name)]) m['init'+cap(name)](ctx); }
   catch(e){ console.warn(name+' load failed', e); }
 }
+// ---- 总装接线 ----
+const P = ctx.mods.player, A = ctx.mods.ai, S = ctx.mods.survival;
+if (P) {
+  ctx.playerPos = () => P.getPlayerPos();
+  ctx.setPlayerPos = (x, z) => { const p = P.getPlayerPos(); p.x = x; p.z = z; };
+  if (ctx.aiHit) P.onAttack(dmg => ctx.aiHit(dmg, 3.2)); // 玩家挥砍也打怪
+}
+if (A) A.updateAI.ctx = ctx;
+if (S) { S.updateSurvival.ctx = ctx; ctx.eat = (st, id) => S.eat(st, id); }
+// 开机自动读档
+try { const raw = JSON.parse(localStorage.getItem('g5save_v1'));
+  if (raw) { Object.assign(state, sanitizeState(raw.state));
+    for (const m of ['world','player','ai','survival','build']) { const mod = ctx.mods[m]; if (mod && mod['apply'+cap(m)] && raw[m]) mod['apply'+cap(m)](ctx, raw[m]); }
+  }
+} catch(e){ console.warn('autoload failed', e); }
+
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min(0.05, (now-last)/1000); last = now;
-  for (const [name,m] of Object.entries(mods)) if (m['update'+cap(name)]) { try{ m['update'+cap(name)](dt); }catch(e){ console.warn(name+' update error', e); } }
+  for (const [name,m] of Object.entries(ctx.mods)) if (m['update'+cap(name)]) { try{ m['update'+cap(name)](dt, ctx); }catch(e){ console.warn(name+' update error', e); } }
   renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
