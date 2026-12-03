@@ -70,7 +70,8 @@ function updHud(){
   const bp=bases.blue?Math.max(0,Math.round(bases.blue.hp/bases.blue.maxhp*100)):100;
   const rp=bases.red?Math.max(0,Math.round(bases.red.hp/bases.red.maxhp*100)):100;
   const next=over?'已结束':Math.ceil(waveTimer)+'s';
-  hud.innerHTML=`<span style="color:#3f7fd1">🔵 ${bp}%</span> · 第${waveNo||1}波 ${next}s · <span style="color:#d1534f">${rp}% 🔴</span>`;
+  const s=`<span style="color:#3f7fd1">🔵 ${bp}%</span> · 第${waveNo||1}波 ${next}s · <span style="color:#d1534f">${rp}% 🔴</span>`;
+  if(hud.__txt!==s){ hud.__txt=s; hud.innerHTML=s; }
 }
 
 export function isBuilt(){ return built; }
@@ -78,15 +79,22 @@ export function toggle(){
   if(built) removeArena(); else buildArena();
   return built;
 }
+function disposeTree(root){
+  root.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];
+      for(const m of mats){ if(m.map)m.map.dispose(); m.dispose(); }}
+  });
+}
 function clearGroup(){
   if(!group)return;
-  group.traverse(o=>{ if(o.material&&o.material.map)o.material.map.dispose(); if(o.material)o.material.dispose(); });
+  disposeTree(group);
   C.scene.remove(group);
   group=null;
 }
 function removeArena(){
   built=false; over=false; waveNo=0;
-  for(const m of creeps.values()){ C.scene.remove(m.root); }
+  for(const m of creeps.values()){ C.scene.remove(m.root); disposeTree(m.root); }
   creeps.clear();
   turrets.length=0; bases.blue=null; bases.red=null;
   projectiles.length=0;
@@ -221,7 +229,7 @@ function enemiesOf(side){
   for(const m of creeps.values()) if(m.side!==side) out.push({kind:'creep',ref:m,x:m.root.position.x,z:m.root.position.z});
   for(const t of turrets) if(t.side!==side&&t.hp>0) out.push({kind:'turret',ref:t,x:t.pos.x,z:t.pos.z});
   const eb=bases[side==='blue'?'red':'blue'];
-  if(eb) out.push({kind:'base',ref:eb,x:eb.pos.x,z:eb.pos.z});
+  if(eb&&eb.hp>0) out.push({kind:'base',ref:eb,side:(side==='blue'?'red':'blue'),x:eb.pos.x,z:eb.pos.z});
   if(side==='red'){ const p=C.playerPos(); out.push({kind:'player',ref:null,x:p.x,z:p.z}); }
   return out;
 }
@@ -239,6 +247,7 @@ function hurtCreep(m,dmg){
   if(m.hp<=0){
     creeps.delete(m.id);
     C.scene.remove(m.root);
+    disposeTree(m.root);
   }
 }
 function hurtTurret(t,dmg){
@@ -257,7 +266,7 @@ function hurtBase(side,dmg){
   }
 }
 function resetArena(){
-  for(const m of creeps.values()) C.scene.remove(m.root);
+  for(const m of creeps.values()) { C.scene.remove(m.root); disposeTree(m.root); }
   creeps.clear();
   for(const t of turrets){ t.hp=t.maxhp; t.root.visible=true; t.bar.visible=true; t.bar.userData.draw(1); t.tgt=null; }
   for(const s of ['blue','red']){ if(bases[s]){ bases[s].hp=BASE_HP; bases[s].bar.userData.draw(1); } }
@@ -377,6 +386,7 @@ export function tick(dt){
     p.mesh.position.set(p.sx+(p.tx-p.sx)*f,1.2+(p.ty-1.2)*f+Math.sin(f*Math.PI)*.8,p.sz+(p.tz-p.sz)*f);
     if(f>=1){
       C.scene.remove(p.mesh);
+      p.mesh.geometry.dispose(); p.mesh.material.dispose();
       projectiles.splice(i,1);
       if(p.tgt.kind==='creep'){ if(creeps.has(p.tgt.ref.id))hurtCreep(p.tgt.ref,TURRET.atk); }
       else if(p.tgt.kind==='turret')hurtTurret(p.tgt.ref,TURRET.atk);

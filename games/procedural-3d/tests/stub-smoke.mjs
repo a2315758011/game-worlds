@@ -836,5 +836,52 @@ console.log('套件23：建造系统审计');
   ok(html2.includes('bdWalls.beginPaint(gh[0].point.x,gh[0].point.z)')&&html2.includes('bdFurn.endPaint()')&&html2.includes('bdRooms.endPaint()'),'指针事件三模块接线完整');
 }
 
+
+// ---------- 套件24：MOBA峡谷审计——胜利条件+资源释放+HUD节流 ----------
+console.log('套件24：MOBA峡谷审计');
+{
+  const src=readFileSync(join(root,'dlc/moba.js'),'utf-8');
+  // 1) 胜利条件：enemiesOf 的 base 目标必须带 side 字段（否则 dealCreepDamage 的 hurtBase(undefined) 静默无效，小兵永远打不动水晶）
+  ok(src.includes('side:(side===\'blue\'?\'red\':\'blue\')'),'基地目标携带side字段');
+  ok(src.includes('if(eb&&eb.hp>0)'),'已摧毁基地不再被索敌');
+  // 2) 资源释放：小兵死亡/重置/拆除/场景组清理/弹道命中 五路全接 disposeTree 或显式释放
+  ok((src.match(/disposeTree\(/g)||[]).length===5,'disposeTree定义+四处调用');
+  ok(src.includes('p.mesh.geometry.dispose(); p.mesh.material.dispose();'),'弹道命中释放几何体与材质');
+  // 3) HUD 节流：内容不变不重写 innerHTML（每帧 DOM 写入是手机端无谓开销）
+  ok(src.includes('if(hud.__txt!==s){ hud.__txt=s; hud.innerHTML=s; }'),'HUD内容变化才重写');
+  // 4) 行为测试：真实模块导入——兵线航点与弧长取点
+  const moba=await import(new URL('../dlc/moba.js',import.meta.url));
+  const L=moba.laneWaypoints(20);
+  ok(L.mid[0].x===-17&&L.mid[0].z===17&&L.mid[2].x===17&&L.mid[2].z===-17,'中路连接蓝红基地');
+  ok(L.top[1].x===-17&&L.top[1].z===-17&&L.bot[1].x===17&&L.bot[1].z===17,'上下路过对应角落');
+  const p0=moba.pointAt(L.mid,0), p1=moba.pointAt(L.mid,1), pm=moba.pointAt(L.mid,0.5);
+  ok(Math.abs(p0.x-(-17))<1e-9&&Math.abs(p0.z-17)<1e-9,'弧长取点t=0回起点');
+  ok(Math.abs(p1.x-17)<1e-9&&Math.abs(p1.z-(-17))<1e-9,'弧长取点t=1到终点');
+  ok(Math.abs(pm.x)<1e-9&&Math.abs(pm.z)<1e-9,'弧长取点t=0.5到中点');
+  // 5) 行为注入：小兵攻击基地必须真的掉血（修复前 hurtBase(undefined) 静默返回）
+  function grab(name){
+    const i=src.indexOf(`function ${name}(`);
+    let d=0,j=i;
+    for(;j<src.length;j++){ if(src[j]==='{')d++; else if(src[j]==='}'){d--; if(d===0){j++;break;}} }
+    return src.slice(i,j);
+  }
+  const mk=(over)=>{ const bases={blue:{hp:2000,maxhp:2000,pos:{x:0,z:0},bar:{userData:{draw(){}}}},red:{hp:2000,maxhp:2000,pos:{x:9,z:-9},bar:{userData:{draw(){}}}}};
+    const creeps=new Map(), turrets=[], C={playerPos:()=>({x:0,z:0})};
+    const api=new Function('creeps','turrets','bases','C','over',`${grab('enemiesOf')}\n${grab('dealCreepDamage')}\n${grab('hurtBase')}\nreturn {enemiesOf,dealCreepDamage};`)(creeps,turrets,bases,C,over);
+    return {bases,api};
+  };
+  const g1=mk(false);
+  const tgt=g1.api.enemiesOf('blue').find(e=>e.kind==='base');
+  ok(tgt&&tgt.side==='red','蓝方索敌拿到红方基地且side=red');
+  g1.api.dealCreepDamage({atk:50,side:'blue'},tgt);
+  ok(g1.bases.red.hp===1950,'小兵打水晶真实掉血');
+  const g2=mk(false);
+  g2.bases.red.hp=0;
+  ok(!g2.api.enemiesOf('blue').some(e=>e.kind==='base'),'摧毁后的基地不再进入索敌列表');
+  const g3=mk(true);
+  g3.api.dealCreepDamage({atk:50,side:'blue'},{kind:'base',ref:g3.bases.red,side:'red',x:9,z:-9});
+  ok(g3.bases.red.hp===2000,'终局后伤害冻结不误触重置');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
