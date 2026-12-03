@@ -959,6 +959,11 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes('sex:mySex||undefined,age:myAge||undefined,savedAt:Date.now()'),'账号存档携带性别年龄');
   ok(html.includes("if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }"),'登录恢复性别档案');
   ok(html.includes("if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }"),'登录恢复年龄档案');
+  // 管理员传送：仅管理员可见，落到目标旁1.5米并同步楼层
+  ok(html.includes('id="peerTp"')&&html.includes("if(isAdmin())ops+='<button type=\"button\" id=\"peerTp\">"),'传送按钮仅管理员可见');
+  ok(html.includes('playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;'),'传送到目标旁1.5米不重叠');
+  ok(html.includes('myCF=g.userData.cf||0;'),'传送跟随目标所在楼层');
+  ok(html.includes("if(netUp)pub(posMsg());"),'传送后立即广播位置');
   // 面板样式与关闭
   ok(html.includes('#peerBox{position:fixed')&&html.includes("getElementById('peerClose').addEventListener('click',closePeerPanel)"),'面板样式与关闭在位');
 }

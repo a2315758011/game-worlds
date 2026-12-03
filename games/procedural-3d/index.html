@@ -2131,6 +2131,7 @@ function renderPeerPanel(){
   let ops='<button type="button" id="peerDm">💬 私聊</button>';
   if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理员':'任命为管理员'}</button>`;
   if(isAdmin())ops+=`<button type="button" id="peerMute">${voiceApi&&voiceApi.mutedSet.has(peerTarget)?'🎙 解除禁言':'🎙 语音禁言'}</button>`;
+  if(isAdmin())ops+='<button type="button" id="peerTp">🚀 传送到TA身边</button>';
   ops+='<button type="button" id="peerClr">🗑 清空与TA的聊天记录</button>';
   peerOps.innerHTML=ops;
   document.getElementById('peerDm').onclick=()=>{ chatPeer=peerTarget; closePeerPanel(); renderChat(); };
@@ -2143,6 +2144,17 @@ function renderPeerPanel(){
   };
   const mu=document.getElementById('peerMute');
   if(mu)mu.onclick=()=>{ ensureVoice().then(()=>{ if(voiceApi){ voiceApi.muteToggle(peerTarget); renderPeerPanel(); } }); };
+  const tp=document.getElementById('peerTp');
+  if(tp)tp.onclick=()=>{
+    const g=remotes.get(peerTarget); if(!g)return;
+    const tx=(g.userData.tx!=null)?g.userData.tx:g.position.x, tz=(g.userData.tz!=null)?g.userData.tz:g.position.z;
+    const dx=tx-playerX, dz=tz-playerZ, dist=Math.hypot(dx,dz)||1;
+    myCF=g.userData.cf||0;
+    playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;
+    if(netUp)pub(posMsg());
+    closePeerPanel();
+    toast('已传送到 '+remoteName(peerTarget)+' 身边');
+  };
   const cl=document.getElementById('peerClr');
   if(cl)cl.onclick=()=>{ delete chatLog.dm[peerTarget]; chatPersist(); closePeerPanel(); renderChat(); toast('已清空和 '+remoteName(peerTarget)+' 的聊天记录'); };
 }
