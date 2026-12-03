@@ -1804,5 +1804,26 @@ console.log('套件49：区域画笔区域id不复用');
   ok(r2.curZone===3,'现存最大 id 为 2 时新建顺延得 id 3');
 }
 
+// ---------- 套件50：规划蓝图 beginPaint 空上下文守卫（矩形分支直接触达 C.CELL） ----------
+console.log('套件50：规划蓝图beginPaint守卫');
+{
+  const psrc=readFileSync(join(root,'dlc/plan-paint.js'),'utf-8');
+  ok(psrc.match(/export function beginPaint\(wx, wz\) \{\n  if \(!C\) return;/),'beginPaint 有空上下文守卫（与 dragPaint/paintBrush 一致）');
+  // 行为：提取真实 beginPaint，桩环境验证 C 未初始化不抛错、正常路径开笔画进画笔
+  const bpSrc=psrc.match(/export function beginPaint\(wx, wz\) \{[\s\S]*?\n\}/)[0];
+  const runBP=(C,rectMode,paintBrush)=>{
+    return new Function('C','rectMode','updatePreview','paintBrush',
+      'let lastCell=null,stroke=null,undoStack=[],rectStart=null,rectLast=null;\n'+
+      'function pushUndo(){if(stroke&&stroke.size){undoStack.push(stroke);if(undoStack.length>20)undoStack.shift();}stroke=null;}\n'+
+      bpSrc.replace(/^export /,'')+'\nbeginPaint(1,1);\nreturn {get stroke(){return stroke;},get rectStart(){return rectStart;}};')(
+      C,rectMode,()=>{},paintBrush);
+  };
+  let threw=false; try{ runBP(null,1,()=>{}); }catch(e){ threw=true; }
+  ok(!threw,'C 未初始化时 beginPaint 不抛错（矩形模式也不触达 C.CELL）');
+  let painted=0;
+  const r2=runBP({CELL:1},0,()=>{painted++;});
+  ok(painted===1&&r2.stroke instanceof Map&&r2.rectStart===null,'自由画模式正常进入 paintBrush 并开新笔画');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

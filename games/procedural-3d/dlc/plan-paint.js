@@ -188,6 +188,7 @@ export function initPlanPaint(ctx) {
 export function isEnabled() { return on; }
 export function setOn(v) { setEnabled(!!v); }
 export function beginPaint(wx, wz) {
+  if (!C) return; // 与 dragPaint/paintBrush 一致；矩形分支直接触达 C.CELL，无内部守卫兜底
   lastCell = null; pushUndo(); stroke = new Map();
   if (rectMode) {
     rectStart = [Math.round(wx / C.CELL), Math.round(wz / C.CELL)];
