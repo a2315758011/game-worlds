@@ -42,7 +42,7 @@ function bindInput() {
   const up = e => {
     if (tapInfo && tapInfo.type !== 'mouse') {
       const moved = Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y);
-      if (moved < 12 && performance.now() - tapInfo.t < 350) attackReq = true; // 轻点攻击
+      if (moved < 12 && performance.now() - tapInfo.t < 350) { attackReq = true; window.__g5tap = (window.__g5tap || 0) + 1; } // 轻点攻击
     }
     tapInfo = null;
     if (e.pointerId === joyId) { joyId = null; joy.active = false; joy.dx = joy.dz = 0; }
@@ -78,6 +78,8 @@ export function getTrauma() { return trauma; }
 function doHit() {
   if (!ctx.state || !ctx.state.inv) return;
   const target = getNearestResource(pos, REACH);
+  window.__g5hit = (window.__g5hit || 0) + 1;
+  window.__g5hitInfo = target ? `${target.type}:${Math.hypot(target.x - pos.x, target.z - pos.z).toFixed(2)}` : 'none';
   const dmg = (ctx.state.inv.axe || 0) > 0 ? 2 : 1;
   if (target) {
     const got = harvestNode(target, ctx.state.inv, dmg);
