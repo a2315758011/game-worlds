@@ -1713,5 +1713,31 @@ console.log('套件45：个人试炼系统（经验·试炼币·阶段·强化·
   ok(saved&&typeof saved.level==='number'&&saved.upg&&typeof saved.coins==='number','试炼进度落盘独立键（不改既有存档格式）');
 }
 
+// ---------- 套件46：设置中心档位联动实时生效（修：低档联动fxLite只落盘不应用） ----------
+console.log('套件46：设置中心画质档位联动实时生效');
+{
+  const sc=readFileSync(join(root,'dlc/settings-center.js'),'utf-8');
+  // 源码断言：applyGfx 在低档联动 fxLite 后必须调用 applyFx()
+  const agSrc=sc.match(/function applyGfx\(\) ?\{[\s\S]*?\n\}/)[0];
+  ok(agSrc.includes('settings.fxLite = true')&&agSrc.indexOf('applyFx()')>agSrc.indexOf('settings.fxLite = true'),'低档联动 fxLite 后立即调用 applyFx（实时生效）');
+  ok(agSrc.includes("saveSet(settings)")&&agSrc.includes('return tier'),'档位应用后落盘并返回档位');
+  // 行为：提取真实 applyGfx 源码，桩环境验证低档联动即时应用
+  const fxCalls=[];
+  const mkAG2=(tierName,applyTier)=>{
+    const settings={gfxTier:tierName,fxLite:false,shadows:true};
+    const fn=new Function('window','settings','saveSet','applyFx','applyShadows','applyCamSens','applyJoy',
+      agSrc+'\nreturn applyGfx;')(
+      {__gw3d_applyGfx:()=>applyTier,__gw3d_detectTier:()=>'medium'},
+      settings,()=>{},()=>fxCalls.push('fx'),()=>{},()=>{},()=>{});
+    return {fn,settings};
+  };
+  const a=mkAG2('low',{label:'低',shadowEnabled:false});
+  a.fn();
+  ok(a.settings.fxLite===true&&fxCalls.length===1,'低档：fxLite 联动置真且 applyFx 当场执行');
+  const b=mkAG2('ultra',{label:'极高',shadowEnabled:true});
+  b.fn();
+  ok(b.settings.fxLite===false&&fxCalls.length===2,'非低档：不强制联动特效减量（fxLite 保持 false，applyFx 幂等再执行）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -32,6 +32,7 @@ function applyGfx() {
     settings.shadows = tier.shadowEnabled;               // 档位决定阴影默认开/关，用户之后仍可单独改
     if (settings.gfxTier === 'low') settings.fxLite = true; // 低档=省电优先，联动特效减量
     saveSet(settings);
+    applyFx(); // 低档联动改了 fxLite 必须立即应用（原先只落盘不应用，重启才生效，与「改档实时生效」不符）
   }
   return tier;
 }
