@@ -7,6 +7,7 @@ export const ZONE_COLORS = ['#e07a6a', '#6ab0e0', '#8fd06a', '#e0c46a', '#b06ae0
 export const ZONE_MAX = 16;      // 区域数量上限
 export const ZCELL_MAX = 45000;  // 区域格子总数上限，防炸档
 export const ZONE_NAME_MAX = 8;  // 区域名最长字数
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // 纯逻辑：区域表清洗——只留数字 id 和非空短名字
 export function sanitizeZones(raw) {
@@ -89,6 +90,10 @@ export function undoZone() {
   if (!s) { if (C && C.toast) C.toast('没有可撤销的了'); return; }
   for (const [k, v] of s) {
     const [x, z] = k.split('|').map(Number);
+    if (v != null && !zones.has(v)) { // 区域已删除：撤销时不恢复孤儿格子
+      if (cells.has(k)) { cells.delete(k); drawCell(x, z, 0); }
+      continue;
+    }
     if (v == null) cells.delete(k); else cells.set(k, v);
     drawCell(x, z, v || 0);
   }
@@ -101,7 +106,7 @@ function renderChips() {
   const chipBox = uiBar.querySelector('#zpChips');
   if (!chipBox) return;
   const chips = [...zones.entries()].map(([id, name]) =>
-    `<button data-zc="${id}" title="${name}" style="display:flex;align-items:center;gap:3px;padding:4px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer;background:${curZone === Number(id) ? '#dff3d8' : '#fff'};color:#40536a"><span style="width:10px;height:10px;border-radius:3px;background:${zoneColor(Number(id))};display:inline-block"></span>${name}</button>`).join('');
+    `<button data-zc="${id}" title="${esc(name)}" style="display:flex;align-items:center;gap:3px;padding:4px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer;background:${curZone === Number(id) ? '#dff3d8' : '#fff'};color:#40536a"><span style="width:10px;height:10px;border-radius:3px;background:${zoneColor(Number(id))};display:inline-block"></span>${esc(name)}</button>`).join('');
   chipBox.innerHTML = chips + `<button data-znew="1" style="padding:4px 8px;border-radius:9px;border:1px dashed #9bb8a8;font-size:11px;font-weight:800;cursor:pointer;background:#f4faf0;color:#2b7cb9">＋新建区域</button>
     ${curZone > 0 ? `<button data-zren="1" style="padding:4px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer;background:#fff">✏改名</button><button data-zdel="1" style="padding:4px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer;background:#fff">🗑删除</button>` : ''}`;
   chipBox.querySelectorAll('[data-zc]').forEach(b => b.onclick = () => {
