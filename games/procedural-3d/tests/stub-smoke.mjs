@@ -267,5 +267,22 @@ console.log('套件6：管理后台状态防御与分类同步');
   ok(mon2.anim.map.Idle==='walk_old','新模型无动画清单时不误清');
 }
 
+// 套件8：表情模块断线引用清理
+{
+  const src=readFileSync(join(root,'ugc/emotes.js'),'utf-8');
+  const s1=src.indexOf('function pruneRemoved('),e1=src.indexOf('let lastT');
+  ok(s1>=0&&e1>s1,'pruneRemoved 代码块可提取');
+  const remoteEmotes=new Map(),mixers=new Map();
+  const fn=new Function('remoteEmotes','mixers','playerVisual',`${src.slice(s1,e1)}\nreturn pruneRemoved;`);
+  const pv={parent:null};
+  const prune=fn(remoteEmotes,mixers,pv);
+  const alive={parent:{}},dead={parent:null},deadMix={parent:null};
+  remoteEmotes.set(alive,{def:{},t:0}); remoteEmotes.set(dead,{def:{},t:0});
+  mixers.set(alive,{mixer:{}}); mixers.set(deadMix,{mixer:{}}); mixers.set(pv,{mixer:{}});
+  prune();
+  ok(remoteEmotes.has(alive)&&!remoteEmotes.has(dead),'断线玩家的动作状态被清理');
+  ok(!mixers.has(deadMix)&&mixers.has(alive)&&mixers.has(pv),'断线混音器清理且本地不误清');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

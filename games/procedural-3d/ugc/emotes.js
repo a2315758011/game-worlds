@@ -112,9 +112,14 @@ export function initEmotes(ctx){
   }
 
   // ---------- 主更新（自持 rAF；主循环先注册，本循环后执行，覆盖写入即生效） ----------
+  function pruneRemoved(){ // 远程玩家断线后主循环直接 scene.remove，这里同步清理动作/混音器引用防泄漏
+    remoteEmotes.forEach((st,g)=>{ if(!g.parent)remoteEmotes.delete(g); });
+    mixers.forEach((m,g)=>{ if(g!==playerVisual&&!g.parent)mixers.delete(g); });
+  }
   let lastT = performance.now();
   function tick(now){
     const dt = Math.min((now-lastT)/1000, .1); lastT = now;
+    pruneRemoved();
     if(localEmote){
       localEmote.t += dt;
       const p = Math.min(localEmote.t/localEmote.def.dur, 1);
