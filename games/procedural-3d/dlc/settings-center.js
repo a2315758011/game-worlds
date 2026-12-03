@@ -8,7 +8,7 @@ import { HUDLayout } from './hud-layout.js';
 const SET_KEY = 'gw3d_settings_v1';
 function loadSet() { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } }
 function saveSet(s) { try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch (e) {} }
-let settings = Object.assign({ camSens: 1, joyScale: 1, joyOpacity: 1, shadows: true, fxLite: false }, loadSet());
+let settings = Object.assign({ camSens: 1, joyScale: 1, joyOpacity: 1, shadows: true, fxLite: false, gfxTier: 'auto' }, loadSet());
 
 function applyCamSens() { if (window.__gw3d_camSens) window.__gw3d_camSens.v = settings.camSens; }
 function applyJoy() {
@@ -17,10 +17,25 @@ function applyJoy() {
 }
 function applyShadows() {
   const r = window.__gw3d_renderer;
-  if (r) { r.shadowMap.enabled = !!settings.shadows; r.scene && r.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); }
+  if (r) { r.shadowMap.enabled = !!settings.shadows; const sc = window.__gw3d_scene; if (sc) sc.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); }
 }
 function applyFx() { if (window.__gw3d_setFxLite) window.__gw3d_setFxLite(!!settings.fxLite); }
-function applyAll() { applyCamSens(); applyJoy(); applyShadows(); applyFx(); }
+// 画质档位：auto=按设备自动（移动端封顶中档），手动档直接应用；应用后同步阴影/特效开关保持一致
+function applyGfx() {
+  const apply = window.__gw3d_applyGfx;
+  if (!apply) return null;
+  const t = settings.gfxTier === 'auto'
+    ? (window.__gw3d_detectTier ? window.__gw3d_detectTier() : 'medium')
+    : settings.gfxTier;
+  const tier = apply(t);
+  if (tier) {
+    settings.shadows = tier.shadowEnabled;               // 档位决定阴影默认开/关，用户之后仍可单独改
+    if (settings.gfxTier === 'low') settings.fxLite = true; // 低档=省电优先，联动特效减量
+    saveSet(settings);
+  }
+  return tier;
+}
+function applyAll() { applyGfx(); applyCamSens(); applyJoy(); applyShadows(); applyFx(); }
 
 // ---------- 注册现有 HUD 元素 ----------
 const BUILTIN = [
@@ -86,10 +101,23 @@ function renderTab(tab) {
     body.querySelector('#setJoyScale').oninput = (e) => { settings.joyScale = +e.target.value; body.querySelector('#joyScaleVal').textContent = settings.joyScale + 'x'; saveSet(settings); applyJoy(); };
     body.querySelector('#setJoyOpacity').oninput = (e) => { settings.joyOpacity = +e.target.value; body.querySelector('#joyOpacityVal').textContent = settings.joyOpacity; saveSet(settings); applyJoy(); };
   } else if (tab === 'gfx') {
+    const tiers = (window.__gw3d_GFX_TIERS) || { low:{label:'低'}, medium:{label:'中'}, high:{label:'高'}, ultra:{label:'极高'} };
+    const order = ['auto','low','medium','high','ultra'];
+    const names = { auto:'自动', low:'低', medium:'中', high:'高', ultra:'极高' };
+    const detected = window.__gw3d_detectTier ? window.__gw3d_detectTier() : 'medium';
     body.innerHTML = `
+      <p style="margin:4px 0 6px;font-weight:800">画质档位</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap" id="tierBtns">
+        ${order.map(k => `<button data-tier="${k}" type="button" style="border:0;border-radius:10px;padding:7px 14px;font-weight:800;cursor:pointer;font-size:13px;background:${settings.gfxTier === k ? '#79d887' : '#efe8d6'};color:${settings.gfxTier === k ? '#fff' : '#5a6b7a'}">${names[k]}${k === 'auto' ? `（当前${tiers[detected] ? tiers[detected].label : detected}）` : ''}</button>`).join('')}
+      </div>
+      <p style="color:#8aa0ae;font-size:12px;margin:6px 0 10px">自动=按设备性能选择（手机最高中档）。改档实时生效，重启不丢。</p>
       <label style="display:block;margin:6px 0"><input id="setShadow" type="checkbox" ${settings.shadows ? 'checked' : ''}> 阴影（关掉更流畅，低配手机建议关）</label>
-      <label style="display:block;margin:6px 0"><input id="setFx" type="checkbox" ${settings.fxLite ? 'checked' : ''}> 特效减量（减少震屏和粒子，省电）</label>
-      <p style="color:#8aa0ae;font-size:12px">分辨率、帧率档位等渲染设置待接入游戏渲染参数后开放。</p>`;
+      <label style="display:block;margin:6px 0"><input id="setFx" type="checkbox" ${settings.fxLite ? 'checked' : ''}> 特效减量（减少震屏和粒子，省电）</label>`;
+    body.querySelector('#tierBtns').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tier]'); if (!b) return;
+      settings.gfxTier = b.dataset.tier; saveSet(settings);
+      applyGfx(); renderTab('gfx');
+    });
     body.querySelector('#setShadow').onchange = (e) => { settings.shadows = e.target.checked; saveSet(settings); applyShadows(); };
     body.querySelector('#setFx').onchange = (e) => { settings.fxLite = e.target.checked; saveSet(settings); applyFx(); };
   } else if (tab === 'sens') {

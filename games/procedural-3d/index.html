@@ -309,6 +309,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 window.__gw3d_renderer = renderer;
+window.__gw3d_scene = scene; // 供设置中心阴影开关触发材质重编译（renderer.scene 不存在，旧写法失效）
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -319,19 +320,58 @@ const sun = new THREE.DirectionalLight(0xffedca, 2.3);
 sun.position.set(-12, 22, 10); sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-52; sun.shadow.camera.right=52;
 sun.shadow.camera.top=52; sun.shadow.camera.bottom=-52;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; // 消阴影痤疮与悬浮（平面阴影常见伪影）
 scene.add(sun);
 
-const mats = {
-  grass:new THREE.MeshStandardMaterial({color:0x739b62, roughness:1, flatShading:true}),
-  side:new THREE.MeshStandardMaterial({color:0x536e4c, roughness:1, flatShading:true}),
-  trunk:new THREE.MeshStandardMaterial({color:0x76513a, roughness:1, flatShading:true}),
-  leaf1:new THREE.MeshStandardMaterial({color:0x397b54, roughness:1, flatShading:true}),
-  leaf2:new THREE.MeshStandardMaterial({color:0x55975e, roughness:1, flatShading:true}),
-  rock:new THREE.MeshStandardMaterial({color:0x89969a, roughness:1, flatShading:true}),
-  roof:new THREE.MeshStandardMaterial({color:0xb96e4b, roughness:1, flatShading:true}),
-  wall:new THREE.MeshStandardMaterial({color:0xe1c99b, roughness:1, flatShading:true}),
-  path:new THREE.MeshStandardMaterial({color:0xc4ae83, roughness:1, flatShading:true})
+// ---------- 画质档位（低/中/高/极高 + 自动）：设置中心调用，改档实时生效 ----------
+// 管理像素比上限、阴影开关/精度/柔度；移动端自动档最高只给中，绝不默认极高。
+const GFX_TIERS = {
+  low:   { label:'低',   pixelRatio:0.75, shadowEnabled:false, shadowMap:0,    shadowRadius:1 },
+  medium:{ label:'中',   pixelRatio:1.0,  shadowEnabled:true,  shadowMap:1024, shadowRadius:2 },
+  high:  { label:'高',   pixelRatio:1.3,  shadowEnabled:true,  shadowMap:2048, shadowRadius:3 },
+  ultra: { label:'极高', pixelRatio:1.6,  shadowEnabled:true,  shadowMap:4096, shadowRadius:4 }
 };
+function detectTier(){
+  const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+  if(touch){
+    const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+    return (mem >= 6 && cores >= 6) ? 'medium' : 'low'; // 移动端封顶中档
+  }
+  return 'high'; // 桌面默认高档
+}
+function applyGfxTier(tierName){
+  let tier = GFX_TIERS[tierName];
+  if(!tier) tier = GFX_TIERS[detectTier()] || GFX_TIERS.medium;
+  try{
+    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
+    renderer.shadowMap.enabled = tier.shadowEnabled;
+    if(tier.shadowMap > 0){
+      sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap);
+      if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } // 丢弃旧阴影图强制按新精度重建
+    }
+    sun.shadow.radius = tier.shadowRadius;
+    scene.traverse(o => { if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m => { m.needsUpdate = true; }); });
+    return tier;
+  }catch(e){
+    try{ renderer.shadowMap.enabled = false; renderer.setPixelRatio(0.75); }catch(_){} // WebGL异常安全降级：先关阴影（最大开销）再降像素比
+    return GFX_TIERS.low;
+  }
+}
+window.__gw3d_applyGfx = applyGfxTier;
+window.__gw3d_detectTier = detectTier;
+window.__gw3d_GFX_TIERS = GFX_TIERS;
+
+const mats = {
+  grass:new THREE.MeshStandardMaterial({color:0x739b62, roughness:.95, flatShading:true}),
+  side:new THREE.MeshStandardMaterial({color:0x536e4c, roughness:1, flatShading:true}),
+  trunk:new THREE.MeshStandardMaterial({color:0x76513a, roughness:.9, flatShading:true}),
+  leaf1:new THREE.MeshStandardMaterial({color:0x397b54, roughness:.8, flatShading:true}),
+  leaf2:new THREE.MeshStandardMaterial({color:0x55975e, roughness:.8, flatShading:true}),
+  rock:new THREE.MeshStandardMaterial({color:0x89969a, roughness:.92, flatShading:true}),
+  roof:new THREE.MeshStandardMaterial({color:0xb96e4b, roughness:.7, flatShading:true}),
+  wall:new THREE.MeshStandardMaterial({color:0xe1c99b, roughness:.85, flatShading:true}),
+  path:new THREE.MeshStandardMaterial({color:0xc4ae83, roughness:.95, flatShading:true})
+}; // 粗糙度分层：植被/屋顶略带光泽、地面保持哑光，同色系拉开材质层次（保留flatShading风格）
 
 const world = new THREE.Group(); scene.add(world);
 const baseWorld = new THREE.Group(); world.add(baseWorld);

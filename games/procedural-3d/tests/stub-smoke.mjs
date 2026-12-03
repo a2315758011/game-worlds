@@ -1569,5 +1569,41 @@ console.log('套件43：沙盒删除当前地图防复活+关页冲刷保存');
   ok(/async function saveNow\(silent\) \{\n  if \(!curRec \|\| !getPlacements\) return;/.test(sb),'saveNow 对已清空的 curRec 安全跳过');
 }
 
+// ---------- 套件44：画质档位系统（低/中/高/极高+自动）与阴影开关修复 ----------
+console.log('套件44：画质档位与阴影开关修复');
+{
+  // 静态：档位表、应用函数、自动检测、降级兜底、阴影偏移、场景暴露齐全
+  ok(html.includes('const GFX_TIERS')&&html.includes('ultra:')&&html.includes('shadowRadius'),'四档画质表存在且管理阴影柔度');
+  ok(html.includes('function detectTier()')&&html.includes("return (mem >= 6 && cores >= 6) ? 'medium' : 'low'"),'自动检测：移动端按内存核数给档且封顶中档');
+  ok(html.includes('window.__gw3d_applyGfx = applyGfxTier')&&html.includes('window.__gw3d_detectTier = detectTier'),'档位接口暴露给设置中心');
+  ok(/catch\(e\)\{\s*\n\s*try\{ renderer\.shadowMap\.enabled = false; renderer\.setPixelRatio\(0\.75\); \}catch\(_\)\{\}/.test(html),'WebGL异常安全降级到最低档');
+  ok(html.includes('sun.shadow.bias = -0.0004')&&html.includes('sun.shadow.normalBias = 0.03'),'阴影偏移参数消痤疮');
+  ok(html.includes('window.__gw3d_scene = scene'),'场景引用暴露（修阴影开关失效bug）');
+  const sc=readFileSync(join(root,'dlc/settings-center.js'),'utf-8');
+  ok(sc.includes("gfxTier: 'auto'")&&sc.includes('window.__gw3d_applyGfx')&&sc.includes('window.__gw3d_detectTier'),'设置中心默认自动档并接线应用');
+  ok(sc.includes("data-tier=")&&sc.includes('画质档位')&&!sc.includes('渲染设置待接入'),'画面页有档位按钮且移除待接入占位');
+  ok(sc.includes('window.__gw3d_scene')&&!sc.includes('r.scene'),'阴影开关改用真实场景引用触发材质重编译');
+  // 行为：提取真实 detectTier/applyGfxTier 源码，桩环境验证
+  const dtSrc=html.match(/function detectTier\(\)\{[\s\S]*?\n\}/)[0];
+  const mkDT=(touch,mem,cores)=>new Function('matchMedia','window','navigator',dtSrc+'\nreturn detectTier();')(
+    ()=>({matches:touch}), touch?{ontouchstart:null}:{}, {deviceMemory:mem,hardwareConcurrency:cores});
+  ok(mkDT(true,6,6)==='medium'&&mkDT(true,2,2)==='low','触屏设备：高配中档/低配低档，绝不极高');
+  ok(mkDT(false,16,16)==='high','桌面默认高档');
+  const tiersSrc=html.match(/const GFX_TIERS = \{[\s\S]*?\n\};/)[0];
+  const agSrc=html.match(/function applyGfxTier\(tierName\)\{[\s\S]*?\n\}/)[0];
+  const mkR=()=>({pr:0,setPixelRatio(v){this.pr=v;},shadowMap:{enabled:null}});
+  const mkS=()=>({shadow:{mapSize:{set(a,b){this.size=[a,b];}},map:{dispose(){}},radius:0}});
+  const mkAG=(r,sunS,sceneS,dpr,win)=>new Function('renderer','sun','scene','devicePixelRatio','window','detectTier',tiersSrc+'\n'+agSrc+'\nreturn applyGfxTier;')(r,sunS,sceneS,dpr,win,()=> 'high');
+  const r1=mkR(),s1=mkS(); mkAG(r1,s1,{traverse(){}},2,{}).call(null,'ultra');
+  ok(r1.pr===1.6&&r1.shadowMap.enabled===true&&s1.shadow.mapSize.size[0]===4096,'极高档：像素比1.6+4096阴影图');
+  const r2=mkR(),s2=mkS(); mkAG(r2,s2,{traverse(){}},3,{}).call(null,'low');
+  ok(r2.shadowMap.enabled===false,'低档关闭阴影');
+  const r3=mkR(),s3=mkS(); mkAG(r3,s3,{traverse(){}},2,{}).call(null,'不存在的档');
+  ok(r3.pr===1.3&&r3.shadowMap.enabled===true,'未知档名回退到自动检测档');
+  const r4={setPixelRatio(){throw new Error('webgl lost');},shadowMap:{enabled:null}},s4=mkS();
+  const fb=mkAG(r4,s4,{traverse(){}},2,{}).call(null,'high');
+  ok(fb&&fb.label==='低'&&r4.shadowMap.enabled===false,'渲染器异常时安全降级最低档');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
