@@ -1,7 +1,7 @@
 // AI 迟滞测试：反应延迟、进追/放弃双阈值防抖
 import assert from 'node:assert';
 import { fakeCtx } from './stub.mjs';
-import { initAI } from '../js/ai.js';
+import { initAi } from '../js/ai.js';
 
 let n = 0;
 const ok = () => { n++; };
@@ -9,7 +9,7 @@ const ok = () => { n++; };
 const ctx = fakeCtx();
 ctx.state = { inv: {}, hp: 100, hunger: 100, equip: {}, time: 0.7, quests: [], flags: {} }; // 夜晚
 ctx.playerPos = () => ({ x: 0, y: 0, z: 0 });
-initAI(ctx);
+initAi(ctx);
 
 // 先刷出一只怪
 ctx._aiTick(0.1);

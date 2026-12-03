@@ -1,6 +1,6 @@
 // ai.js 测试：刷怪窗口、追击攻击扣血、护甲减伤、掉落、任务判定
 import assert from 'node:assert';
-import { initAI, getAIData, applyAIData } from '../js/ai.js';
+import { initAi, getAIData, applyAIData } from '../js/ai.js';
 import { createState } from '../js/core.js';
 
 // stub.mjs 的 fakeCtx 有bug（箭头函数不能 new），这里用本地等价工厂，已在报告中说明
@@ -43,7 +43,7 @@ const ok = c => { assert.ok(c, `断言${++n}失败`); };
 
 // --- 基础初始化 ---
 const ctx = fakeCtx({ state: createState() });
-initAI(ctx);
+initAi(ctx);
 ok(ctx._ai === true);
 ok(ctx.state.quests.length === 2);
 ok(ctx.state.quests[0].title.includes('木头'));
@@ -115,7 +115,7 @@ ok(ctx.nearNPC().name === '村长阿木');
 const data = getAIData(ctx);
 ok(typeof data.kills === 'number');
 const ctx2 = fakeCtx({ state: createState() });
-initAI(ctx2);
+initAi(ctx2);
 applyAIData(ctx2, { kills: 7 });
 ok(ctx2.state.flags.kills === 7);
 applyAIData(ctx2, null); // 容错

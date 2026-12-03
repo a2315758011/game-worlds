@@ -9,7 +9,7 @@ const MAX_DAY = 3, MAX_NIGHT = 6;
 const MONSTER_HP = 20, ATK = 8, ATK_RANGE = 1.8, ATK_CD = 1;
 const WANDER_SPD = 1.5, CHASE_SPD = 3.5, CHASE_R = 30, GIVEUP_R = 42, REACT = 0.3;
 
-export function initAI(ctx) {
+export function initAi(ctx) {
   if (ctx._ai) return;
   ctx._ai = true;
   const { THREE, scene, state } = ctx;
