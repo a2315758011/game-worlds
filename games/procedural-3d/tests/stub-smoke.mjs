@@ -938,9 +938,27 @@ console.log('套件25b：私聊玩家信息与管理面板');
   ok(html.includes('id="peerGrant"')&&html.includes("if(role==='super')ops+="),'任命按钮仅超级管理可见');
   ok(html.includes("if(wasAdmin)delete remoteRoles[peerTarget]; else remoteRoles[peerTarget]='admin';"),'任命切换复用角色表');
   ok(html.includes('pubRoles(); applyRoles(); renderPeerPanel();'),'任命后广播角色并刷新面板');
-  // 禁言仅管理员可见，复用语音禁言
-  ok(html.includes('id="peerMute"')&&html.includes('if(isAdmin()&&voiceApi)ops+='),'禁言按钮仅管理员可见');
+  // 禁言仅管理员可见，打开面板自动初始化语音模块，复用语音禁言
+  ok(html.includes('id="peerMute"')&&html.includes('if(isAdmin())ops+=`<button type="button" id="peerMute">'),'禁言按钮仅管理员可见');
+  ok(html.includes("openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then("),'打开面板自动初始化语音模块');
   ok(html.includes('voiceApi.muteToggle(peerTarget); renderPeerPanel();'),'禁言复用语音模块切换');
+  // 聊天管理：清空与该玩家的聊天记录
+  ok(html.includes('id="peerClr"'),'面板提供清空聊天记录入口');
+  ok(html.includes('delete chatLog.dm[peerTarget]; chatPersist();'),'清空只删该玩家的私聊记录并落盘');
+  // 角色信息：面板展示性别年龄，未设置显示占位
+  ok(html.includes("g.userData.sex?chatEsc(g.userData.sex):'未设置'"),'面板展示性别（未设置有占位）');
+  ok(html.includes("g.userData.age?chatEsc(g.userData.age):'未设置'"),'面板展示年龄（未设置有占位）');
+  ok(html.includes('g.userData.sex=p.sex||null; g.userData.age=p.age||null;'),'玩家模型记录性别年龄');
+  ok(html.includes('sex:mySex||undefined,age:myAge||undefined};'),'位置广播携带性别年龄');
+  ok(html.includes('if(d.sex!==undefined)g.userData.sex=d.sex||null;'),'位置更新同步性别');
+  ok(html.includes('if(d.age!==undefined)g.userData.age=d.age||null;'),'位置更新同步年龄');
+  // 自己的角色信息设置：账号面板内，本机保存+账号跟随+即时广播
+  ok(html.includes('id="profSexM"')&&html.includes('id="profSexF"')&&html.includes('id="profAge"')&&html.includes('id="profSave"'),'账号面板有性别年龄设置');
+  ok(html.includes("lsSet('gw3d_sex',mySex); lsSet('gw3d_age',myAge);"),'角色信息保存到本机');
+  ok(html.includes("toast('角色信息已保存，联机玩家在详情里能看到')"),'保存后即时广播给房间');
+  ok(html.includes('sex:mySex||undefined,age:myAge||undefined,savedAt:Date.now()'),'账号存档携带性别年龄');
+  ok(html.includes("if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }"),'登录恢复性别档案');
+  ok(html.includes("if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }"),'登录恢复年龄档案');
   // 面板样式与关闭
   ok(html.includes('#peerBox{position:fixed')&&html.includes("getElementById('peerClose').addEventListener('click',closePeerPanel)"),'面板样式与关闭在位');
 }

@@ -199,6 +199,7 @@ function __bootDone(){
     <div style="display:flex;gap:6px"><button id="acctReg" type="button" style="flex:1">注册</button><button id="acctLogin" type="button" style="flex:1">登录</button></div>
   </div>
   <div id="acctLogged" style="display:none"><button id="acctOut" type="button">退出登录</button></div>
+  <div id="profRow" style="display:flex;gap:6px;align-items:center;margin:8px 0 0;font-size:12px;font-weight:800;color:#40536a;flex-wrap:wrap"><b>角色信息</b><button id="profSexM" type="button" style="padding:5px 10px">男</button><button id="profSexF" type="button" style="padding:5px 10px">女</button><input id="profAge" type="number" min="1" max="120" placeholder="年龄" style="width:58px;padding:5px 6px;border-radius:8px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;outline:none"><button id="profSave" type="button" style="padding:5px 10px">保存</button></div>
   <div style="font-size:10px;color:#8aa0ae;margin-top:8px">游客数据只存本机；注册后皮肤、角色等数据跟着账号走，换设备登录不丢，以后还会扩展更多成长数据。</div>
 </div>
 <div id="dataBox">
@@ -1477,6 +1478,7 @@ const TOPIC='qxgp/gw3d/v1/'+ROOM;
 const myId=Math.random().toString(36).slice(2,8);
 const guestName=new URLSearchParams(location.search).get('name')||('玩家'+myId.slice(0,2).toUpperCase());
 let myName=guestName;
+let mySex=lsGetEarly('gw3d_sex',null),myAge=lsGetEarly('gw3d_age',null);
 let client=null, netUp=false;
 const remotes=new Map();
 const lastSeen=new Map();
@@ -1510,7 +1512,7 @@ function makeAvatar(p){
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(.26,.6,4,10),mat(sk.c.a)); body.position.y=1.2; body.castShadow=true; g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(0xe6c19a)); head.position.y=1.82; g.add(head);
   const nm=p.name||('玩家'+p.id);
-  g.userData.pid=p.id; g.userData.name=nm;
+  g.userData.pid=p.id; g.userData.name=nm; g.userData.sex=p.sex||null; g.userData.age=p.age||null;
   drawTag(g,nm,remoteRoles[p.id]);
   g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.cf=p.cf||0;  g.position.set(p.x,remoteY(p.cf||0,p.x,p.z),p.z);
   scene.add(g); remotes.set(p.id,g);
@@ -1763,7 +1765,7 @@ let charManifest=null;
 const charMem={};
 const charOwned=lsGet('gw3d_chars',{});
 let selChar=lsGet('gw3d_char',null);
-function posMsg(){return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined};}
+function posMsg(){return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined,sex:mySex||undefined,age:myAge||undefined};}
 function charState(id,v){
   if(selChar===id)return '使用中';
   const o=charOwned[id];
@@ -1876,7 +1878,7 @@ async function handleNetMessage(d,fromPid){
   if(voiceApi)voiceApi.mapPeer(fromPid,d.id);
   if(d.t==='join'){
     lastSeen.set(d.id,Date.now());
-    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0});
+    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0,sex:d.sex,age:d.age});
     if(role==='super') pubRoles();
   }
   else if(d.t==='pos'){
@@ -1887,6 +1889,8 @@ async function handleNetMessage(d,fromPid){
       const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
       if(dt>0.02&&dt<2){ g.userData.vx=(d.x-g.userData.tx)/dt; g.userData.vz=(d.z-g.userData.tz)/dt; }
       g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry; g.userData.cf=d.cf||0;
+      if(d.sex!==undefined)g.userData.sex=d.sex||null;
+      if(d.age!==undefined)g.userData.age=d.age||null;
       if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
       if(d.ch!==undefined&&g.userData.ch!==(d.ch||null)){
         g.userData.ch=d.ch||null; restoreBaseLook(g);
@@ -2120,11 +2124,14 @@ function renderPeerPanel(){
   peerInfo.innerHTML=
     `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(remoteName(peerTarget))}</b></div>`+
     `<div class="vrow"><span style="flex:1">身份</span><b>${remoteRoles[peerTarget]==='admin'?'管理员':'普通玩家'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">性别</span><b>${g.userData.sex?chatEsc(g.userData.sex):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">年龄</span><b>${g.userData.age?chatEsc(g.userData.age):'未设置'}</b></div>`+
     `<div class="vrow"><span style="flex:1">坐标</span><b>${g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)}</b></div>`+
     `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`;
   let ops='<button type="button" id="peerDm">💬 私聊</button>';
   if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理员':'任命为管理员'}</button>`;
-  if(isAdmin()&&voiceApi)ops+=`<button type="button" id="peerMute">${voiceApi.mutedSet.has(peerTarget)?'解除禁言':'禁言'}</button>`;
+  if(isAdmin())ops+=`<button type="button" id="peerMute">${voiceApi&&voiceApi.mutedSet.has(peerTarget)?'🎙 解除禁言':'🎙 语音禁言'}</button>`;
+  ops+='<button type="button" id="peerClr">🗑 清空与TA的聊天记录</button>';
   peerOps.innerHTML=ops;
   document.getElementById('peerDm').onclick=()=>{ chatPeer=peerTarget; closePeerPanel(); renderChat(); };
   const gr=document.getElementById('peerGrant');
@@ -2135,9 +2142,11 @@ function renderPeerPanel(){
     toast((wasAdmin?'已收回 ':'已任命 ')+remoteName(peerTarget)+' 的管理员权限');
   };
   const mu=document.getElementById('peerMute');
-  if(mu)mu.onclick=()=>{ if(voiceApi){ voiceApi.muteToggle(peerTarget); renderPeerPanel(); } };
+  if(mu)mu.onclick=()=>{ ensureVoice().then(()=>{ if(voiceApi){ voiceApi.muteToggle(peerTarget); renderPeerPanel(); } }); };
+  const cl=document.getElementById('peerClr');
+  if(cl)cl.onclick=()=>{ delete chatLog.dm[peerTarget]; chatPersist(); closePeerPanel(); renderChat(); toast('已清空和 '+remoteName(peerTarget)+' 的聊天记录'); };
 }
-function openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); }
+function openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
 function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; }
 document.getElementById('peerClose').addEventListener('click',closePeerPanel);
 function sendChat(){
@@ -2299,7 +2308,7 @@ function acctSave(){
   if(!acct)return;
   setTimeout(()=>{
     const rec=acctRecords.get(acct.name); if(!rec)return;
-    rec.profile=Object.assign({},rec.profile,{skin:curSkin,ch:selChar||undefined,savedAt:Date.now()});
+    rec.profile=Object.assign({},rec.profile,{skin:curSkin,ch:selChar||undefined,sex:mySex||undefined,age:myAge||undefined,savedAt:Date.now()});
     acct.profile=rec.profile; acctPublish(acct.name,rec);
   },600);
 }
@@ -2307,6 +2316,9 @@ function acctApplyProfile(){
   const p=(acct&&acct.profile)||{};
   if(p.skin&&SKINS.some(s=>s.id===p.skin)){ curSkin=p.skin; applySkin(p.skin); }
   if(p.ch){ (async()=>{ try{ await importChar(p.ch); useChar(p.ch); }catch(e){} })(); }
+  if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }
+  if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }
+  profUI();
   myName=acct?acct.name:guestName;
   if(netUp)pub(posMsg());
 }
@@ -2317,7 +2329,7 @@ async function acctRegister(name,pwd){
   if(!netUp||netMode!=='mqtt'){ toast('联机还没连上，稍等一下再试'); return; }
   if(await acctRequest(name)){ toast('这个名字已被注册，换一个或直接登录'); return; }
   const salt=Math.random().toString(36).slice(2,10), hash=await acctHash(salt,pwd);
-  acctPublish(name,{v:1,name,salt,hash,profile:{skin:curSkin,ch:selChar||undefined},ts:Date.now()});
+  acctPublish(name,{v:1,name,salt,hash,profile:{skin:curSkin,ch:selChar||undefined,sex:mySex||undefined,age:myAge||undefined},ts:Date.now()});
   acct={name,profile:{}};
   acctCreds={name,pwd};
   try{ localStorage.setItem(ACCT_KEY,JSON.stringify(acctCreds)); }catch(e){}
@@ -2356,6 +2368,28 @@ document.getElementById('acctReg').addEventListener('click',()=>acctRegister(acc
 document.getElementById('acctLogin').addEventListener('click',()=>acctLogin(acctName.value,acctPwd.value,false));
 document.getElementById('acctOut').addEventListener('click',acctLogout);
 acctUI();
+// 角色信息：性别 + 年龄，本机保存、注册后跟账号走，联机广播给房间
+const profSexM=document.getElementById('profSexM'),profSexF=document.getElementById('profSexF'),profAge=document.getElementById('profAge');
+function profUI(){
+  profSexM.style.background=mySex==='男'?'#79d887':'';
+  profSexM.style.color=mySex==='男'?'#fff':'';
+  profSexF.style.background=mySex==='女'?'#79d887':'';
+  profSexF.style.color=mySex==='女'?'#fff':'';
+  if(document.activeElement!==profAge)profAge.value=myAge||'';
+}
+profSexM.addEventListener('click',()=>{ mySex='男'; profUI(); });
+profSexF.addEventListener('click',()=>{ mySex='女'; profUI(); });
+document.getElementById('profSave').addEventListener('click',()=>{
+  const a=parseInt(profAge.value,10);
+  myAge=(a>=1&&a<=120)?a:null;
+  if(profAge.value&&myAge===null){ toast('年龄要填1-120的数字'); return; }
+  lsSet('gw3d_sex',mySex); lsSet('gw3d_age',myAge);
+  if(acct)acctSave();
+  if(netUp)pub(posMsg());
+  profUI();
+  toast('角色信息已保存，联机玩家在详情里能看到');
+});
+profUI();
 // ---------- 数据中心：超级管理员查看/导出留存数据 ----------
 const dataBox=document.getElementById('dataBox');
 function fmtT(ts){ try{ return new Date(ts).toLocaleString('zh-CN',{hour12:false}); }catch(e){ return String(ts||''); } }
