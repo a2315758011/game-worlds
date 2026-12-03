@@ -1,0 +1,123 @@
+// dlc/settings-center.js — 游戏设置中心
+// 参考和平精英的设置交互：分类页签 + 每项设置真实生效 + 自定义 HUD 布局编辑器入口。
+// 第一期接入（全部真实生效）：界面布局（HUD编辑器/方案/导入导出）、摇杆（大小/透明度）、
+// 画面（阴影/特效减量）、灵敏度（镜头）。音效、通知等后续按游戏变量扩充。
+
+import { HUDLayout } from './hud-layout.js';
+
+const SET_KEY = 'gw3d_settings_v1';
+function loadSet() { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } }
+function saveSet(s) { try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch (e) {} }
+let settings = Object.assign({ camSens: 1, joyScale: 1, joyOpacity: 1, shadows: true, fxLite: false }, loadSet());
+
+function applyCamSens() { if (window.__gw3d_camSens) window.__gw3d_camSens.v = settings.camSens; }
+function applyJoy() {
+  const joy = document.getElementById('joy');
+  if (joy) { joy.style.transform = `scale(${settings.joyScale})`; joy.style.opacity = settings.joyOpacity; }
+}
+function applyShadows() {
+  const r = window.__gw3d_renderer;
+  if (r) { r.shadowMap.enabled = !!settings.shadows; r.scene && r.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); }); }
+}
+function applyFx() { if (window.__gw3d_setFxLite) window.__gw3d_setFxLite(!!settings.fxLite); }
+function applyAll() { applyCamSens(); applyJoy(); applyShadows(); applyFx(); }
+
+// ---------- 注册现有 HUD 元素 ----------
+const BUILTIN = [
+  ['chip', '血条信息'], ['hotbar', '物品栏'], ['skills', '技能区'], ['joy', '虚拟摇杆'],
+  ['bagBtn', '背包按钮'], ['helpBtn', '帮助按钮'], ['chatBtn', '聊天按钮'], ['voiceBtn', '语音按钮'],
+  ['netDot', '联机状态点'], ['pttBtn', '对讲按钮'], ['mobilepad', '移动按键组'],
+];
+function registerBuiltins() {
+  BUILTIN.forEach(([id, name]) => { const el = document.getElementById(id); if (el) HUDLayout.register(id, el, { name }); });
+  // 动态创建的建造/怪物按钮
+  setTimeout(() => { ['bdBtn', 'mbBtn'].forEach(id => { const el = document.getElementById(id); if (el) HUDLayout.register(id, el, { name: id === 'bdBtn' ? '建造按钮' : '怪物按钮' }); }); }, 3000);
+}
+
+// ---------- 设置面板 ----------
+let panel = null;
+function buildPanel() {
+  if (panel) return panel;
+  panel = document.createElement('div');
+  panel.id = 'settingsCenter';
+  panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:94000;width:min(92vw,560px);max-height:84vh;display:none;flex-direction:column;background:#fffdf0;border:2px solid #fff;border-radius:18px;box-shadow:0 14px 40px #0004;font-family:system-ui;color:#40536a;overflow:hidden';
+  panel.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e8e2d0">
+      <b style="font-size:15px">⚙️ 设置中心</b>
+      <button data-act="close" type="button" style="border:0;background:#eee6d4;border-radius:10px;padding:5px 12px;font-weight:800;cursor:pointer">✕</button>
+    </div>
+    <div style="display:flex;gap:4px;padding:8px 10px 0;flex-wrap:wrap" id="setTabs"></div>
+    <div id="setBody" style="padding:12px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:13px;line-height:1.8"></div>`;
+  document.body.appendChild(panel);
+  panel.addEventListener('click', (e) => {
+    if (e.target.dataset.act === 'close') closePanel();
+    const t = e.target.closest('[data-tab]'); if (t) renderTab(t.dataset.tab);
+    const act = e.target.dataset.act;
+    if (act === 'edit') { closePanel(); HUDLayout.enterEditor(); }
+    else if (act === 'resetAll') { if (confirm('恢复全部方案的默认布局？')) { HUDLayout.resetAll(); renderTab(curTab); } }
+  });
+  return panel;
+}
+const TABS = [
+  ['layout', '🎛 界面布局'], ['joy', '🕹 摇杆'], ['gfx', '🖼 画面'], ['sens', '🎯 灵敏度'],
+];
+let curTab = 'layout';
+function renderTab(tab) {
+  curTab = tab;
+  const tabs = panel.querySelector('#setTabs');
+  tabs.innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}" type="button" style="border:0;border-radius:10px;padding:6px 12px;font-weight:800;cursor:pointer;font-size:12px;background:${id === tab ? '#79d887' : '#efe8d6'};color:${id === tab ? '#fff' : '#5a6b7a'}">${label}</button>`).join('');
+  const body = panel.querySelector('#setBody');
+  if (tab === 'layout') {
+    const list = HUDLayout.list();
+    body.innerHTML = `
+      <p style="margin:4px 0 10px;color:#7a8a96">游戏里的按钮、摇杆、物品栏全部可以自由调整：位置、大小、透明度、显隐、锁定。改完实时生效，重启不丢。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button data-act="edit" type="button" style="padding:9px 18px;border:0;border-radius:12px;background:#ff9d5c;color:#fff;font-weight:900;font-size:14px;cursor:pointer">进入布局编辑</button>
+        <button data-act="resetAll" type="button" style="padding:9px 14px;border:1px solid #e0b7a8;border-radius:12px;background:#ffefe8;color:#a05a3a;font-weight:800;cursor:pointer">恢复全部默认</button>
+      </div>
+      <p style="margin:12px 0 4px;font-weight:800">已接入布局系统的元素（${list.length}）</p>
+      <div style="color:#8aa0ae;font-size:12px">${list.map(x => x.name).join(' · ')}</div>
+      <p style="margin:10px 0 0;color:#8aa0ae;font-size:12px">以后新增的功能按钮只要注册一次，就自动拥有全部布局能力。</p>`;
+  } else if (tab === 'joy') {
+    body.innerHTML = `
+      <label style="display:block;margin:6px 0">摇杆大小 <input id="setJoyScale" type="range" min="0.6" max="1.8" step="0.1" value="${settings.joyScale}"> <b id="joyScaleVal">${settings.joyScale}x</b></label>
+      <label style="display:block;margin:6px 0">摇杆透明度 <input id="setJoyOpacity" type="range" min="0.2" max="1" step="0.1" value="${settings.joyOpacity}"> <b id="joyOpacityVal">${settings.joyOpacity}</b></label>
+      <p style="color:#8aa0ae;font-size:12px">摇杆位置也可以在「界面布局」里自由拖动。</p>`;
+    body.querySelector('#setJoyScale').oninput = (e) => { settings.joyScale = +e.target.value; body.querySelector('#joyScaleVal').textContent = settings.joyScale + 'x'; saveSet(settings); applyJoy(); };
+    body.querySelector('#setJoyOpacity').oninput = (e) => { settings.joyOpacity = +e.target.value; body.querySelector('#joyOpacityVal').textContent = settings.joyOpacity; saveSet(settings); applyJoy(); };
+  } else if (tab === 'gfx') {
+    body.innerHTML = `
+      <label style="display:block;margin:6px 0"><input id="setShadow" type="checkbox" ${settings.shadows ? 'checked' : ''}> 阴影（关掉更流畅，低配手机建议关）</label>
+      <label style="display:block;margin:6px 0"><input id="setFx" type="checkbox" ${settings.fxLite ? 'checked' : ''}> 特效减量（减少震屏和粒子，省电）</label>
+      <p style="color:#8aa0ae;font-size:12px">分辨率、帧率档位等渲染设置待接入游戏渲染参数后开放。</p>`;
+    body.querySelector('#setShadow').onchange = (e) => { settings.shadows = e.target.checked; saveSet(settings); applyShadows(); };
+    body.querySelector('#setFx').onchange = (e) => { settings.fxLite = e.target.checked; saveSet(settings); applyFx(); };
+  } else if (tab === 'sens') {
+    body.innerHTML = `
+      <label style="display:block;margin:6px 0">镜头灵敏度 <input id="setSens" type="range" min="0.4" max="2" step="0.1" value="${settings.camSens}"> <b id="sensVal">${settings.camSens}x</b></label>
+      <p style="color:#8aa0ae;font-size:12px">按武器/按视角的独立灵敏度等战斗数值接入后开放。</p>`;
+    body.querySelector('#setSens').oninput = (e) => { settings.camSens = +e.target.value; body.querySelector('#sensVal').textContent = settings.camSens + 'x'; saveSet(settings); applyCamSens(); };
+  }
+}
+function openPanel() { buildPanel(); panel.style.display = 'flex'; renderTab(curTab); }
+function closePanel() { if (panel) panel.style.display = 'none'; }
+
+// ---------- 入口按钮 ----------
+function addEntryButton() {
+  if (document.getElementById('settingsBtn')) return;
+  const b = document.createElement('button');
+  b.id = 'settingsBtn';
+  b.textContent = '⚙️';
+  b.title = '设置中心';
+  b.style.cssText = 'position:fixed;right:244px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#e8f5e0;color:#5a8a4a;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #8ab87a;font-family:system-ui';
+  b.addEventListener('click', openPanel);
+  document.body.appendChild(b);
+  HUDLayout.register('settingsBtn', b, { name: '设置按钮' });
+}
+
+function init() {
+  registerBuiltins();
+  addEntryButton();
+  applyAll();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

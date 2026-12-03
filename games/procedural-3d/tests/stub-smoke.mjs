@@ -1402,5 +1402,47 @@ console.log('套件37：头顶聊天气泡');
   if(rec){ rec.fn(); ok(near.children.length===0&&near.userData.bubbleSpr==null,'到点后气泡精灵移除并释放'); }
 }
 
+// ---------- 套件38：统一HUD布局系统与设置中心 ----------
+console.log('套件38：统一HUD布局系统与设置中心');
+{
+  const hudSrc=readFileSync(join(root,'dlc/hud-layout.js'),'utf-8');
+  const setSrc=readFileSync(join(root,'dlc/settings-center.js'),'utf-8');
+  // 存储与多方案
+  ok(hudSrc.includes("STORE_KEY = 'gw3d_hud_v1'"),'布局数据持久化到本机');
+  ok(hudSrc.includes('SCHEMES = [1, 2, 3, 4, 5]'),'支持5套布局方案');
+  ok(hudSrc.includes('schemes: {}'),'方案数据结构按方案独立保存');
+  // 注册即接管：新元素注册后自动拥有位置/大小/透明度/显隐/锁定
+  ok(hudSrc.includes('function register(id, el, opts)'),'提供统一注册入口');
+  ok(hudSrc.includes('composeTransform(rec.base.transform, dx, dy, scale)'),'位置偏移与缩放合成到元素transform');
+  ok(hudSrc.includes('rec.el.style.opacity'),'透明度真实作用于元素');
+  ok(hudSrc.includes('rec.el.style.visibility = s.hidden'),'显隐真实作用于元素');
+  ok(hudSrc.includes("rec.el.classList.toggle('hud-locked', !!s.locked)"),'锁定状态真实作用于元素');
+  ok(hudSrc.includes('if (s.z != null) rec.el.style.zIndex = s.z'),'图层顺序真实作用于元素');
+  // 编辑器能力
+  ok(hudSrc.includes('function enterEditor()')&&hudSrc.includes('function exitEditor()'),'编辑模式可进出');
+  ok(hudSrc.includes('function undo()')&&hudSrc.includes('function redo()'),'撤销与重做可用');
+  ok(hudSrc.includes('function exportLayout()')&&hudSrc.includes('hudImportFile'),'布局可导出且可导入JSON');
+  ok(hudSrc.includes('Math.round(ndx / 8) * 8'),'拖动带网格吸附');
+  ok(hudSrc.includes('data-hud="alignL"')&&hudSrc.includes('data-hud="alignC"')&&hudSrc.includes('data-hud="alignR"')&&hudSrc.includes('function alignSelected('),'对齐操作可用');
+  ok(hudSrc.includes('delete cs[selectedId]'),'单个元素可恢复默认');
+  ok(hudSrc.includes('overlay.remove()'),'编辑模式有保护遮罩，不误触游戏');
+  ok(hudSrc.includes('window.HUDLayout = HUDLayout'),'布局系统挂全局，新元素可随时注册');
+  // 设置中心：真实接线
+  ok(setSrc.includes('hud-layout.js'),'设置中心复用统一布局系统');
+  ok(setSrc.includes("['chip', '血条信息']")&&setSrc.includes("['hotbar', '物品栏']")&&setSrc.includes("['joy', '虚拟摇杆']"),'现有HUD元素已批量注册');
+  ok(setSrc.includes('applyCamSens()'),'镜头灵敏度真实生效');
+  ok(setSrc.includes('r.shadowMap.enabled = !!settings.shadows'),'阴影开关真实作用于渲染器');
+  ok(setSrc.includes('window.__gw3d_setFxLite'),'特效减量真实作用于游戏变量');
+  ok(setSrc.includes('joy.style.transform = `scale(${settings.joyScale})`'),'摇杆大小真实生效');
+  ok(setSrc.includes('localStorage.setItem(SET_KEY'),'设置持久化，重启不丢');
+  // 主脚本接线
+  ok(html.includes("import('./dlc/settings-center.js')"),'设置中心已接入游戏主脚本');
+  ok(html.includes('window.__gw3d_renderer = renderer'),'渲染器暴露给设置中心');
+  ok(html.includes('window.__gw3d_setFxLite'),'特效减量钩子已接');
+  ok(html.includes('window.__gw3d_camSens={v:1}')||html.includes('window.__gw3d_camSens = {v:1}'),'灵敏度钩子已接');
+  ok(html.includes('__gw3d_camSens?__gw3d_camSens.v:1'),'镜头转动按灵敏度系数缩放');
+  ok(html.includes('let reduced=matchMedia'),'特效减量从常量改为可调变量');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

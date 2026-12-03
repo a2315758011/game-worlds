@@ -286,6 +286,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+window.__gw3d_renderer = renderer;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -1061,7 +1062,9 @@ function fxBolt(x,z,y0=0){
 const cdMax=[.9,5,6,9,16,14];
 const cds=[0,0,0,0,0,0];
 let buffT=0, act=null, shakeT=0;
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+window.__gw3d_setFxLite=v=>{ reduced=v||matchMedia('(prefers-reduced-motion: reduce)').matches; };
+window.__gw3d_camSens={v:1};
 const ease=t=>t*t*(3-2*t);
 function setAct(n,d){ act={name:n,t:0,dur:d,f1:false,f2:0,a0:armR?armR.rotation.x:0}; }
 // 无锁定目标时的默认落点：角色正前方 f 米（与战斗模块的正前方伤害中心一致）
@@ -1271,7 +1274,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   let dx=e.clientX-lastX,dy=e.clientY-lastY;
   if(fakeLS){const t=dx;dx=dy;dy=-t;}
   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
-  yaw-=dx*.006;pitch=Math.max(.12,Math.min(1.42,pitch+dy*.005));
+  yaw-=dx*.006*(__gw3d_camSens?__gw3d_camSens.v:1);pitch=Math.max(.12,Math.min(1.42,pitch+dy*.005*(__gw3d_camSens?__gw3d_camSens.v:1)));
   lastX=e.clientX;lastY=e.clientY;updateCamera();
 });
 renderer.domElement.addEventListener('pointerup',e=>{
@@ -1511,6 +1514,8 @@ import('./ugc/emotes.js').then(m=>{ emotesApi=m.initEmotes({THREE,scene,playerVi
 // 环境氛围特效（萤火虫/舞池彩屑）：加载失败不阻塞游戏
 let ambienceApi=null;
 import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); }).catch(e=>console.warn('ambience module load failed',e));
+// 设置中心 + 统一HUD布局系统：加载失败不阻塞游戏
+import('./dlc/settings-center.js').catch(e=>console.warn('settings center load failed',e));
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
 // userData.kind 历史上存的是中文名（make* 注册时传入），placedKeys/联机消息用的英文 kind；读取处统一换算成英文 kind
 const kindOfUd=ud=>{ if(!ud||!ud.kind)return null; if(ITEMS[ud.kind])return ud.kind; for(const k in ITEMS){ if(ITEMS[k].name===ud.kind)return k; } return ud.kind; };
