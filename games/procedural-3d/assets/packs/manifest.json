@@ -1,47 +1,246 @@
 {
- "version": 1,
- "packs": [
-  {
-   "id": "medieval-banquet",
-   "name": "中世纪宴会",
-   "icon": "🍖",
-   "desc": "长桌圆桌、座椅条凳、木桶木箱、绿植地毯——把宴会厅摆起来。全部 CC0 开源模型（Kenney Furniture Kit），可自由使用与修改。",
-   "license": "CC0",
-   "source": "Kenney (kenney.nl, CC0)",
-   "items": [
-    {"id": "wood-table",    "name": "木质长桌",   "icon": "🪵", "file": "wood-table.glb",    "scale": 1.7},
-    {"id": "round-table",   "name": "圆桌",       "icon": "🟤", "file": "round-table.glb",   "scale": 1.7},
-    {"id": "table-cloth",   "name": "铺布长桌",   "icon": "🍽", "file": "table-cloth.glb",   "scale": 1.7},
-    {"id": "wood-chair",    "name": "木椅",       "icon": "🪑", "file": "wood-chair.glb",    "scale": 1.2},
-    {"id": "chair-cushion", "name": "软垫椅",     "icon": "🛋", "file": "chair-cushion.glb", "scale": 1.2},
-    {"id": "wood-bench",    "name": "长条凳",     "icon": "🪑", "file": "wood-bench.glb",    "scale": 1.6},
-    {"id": "bar-stool",     "name": "吧台凳",     "icon": "🪑", "file": "bar-stool.glb",     "scale": 1.1},
-    {"id": "square-stool",  "name": "方凳",       "icon": "🪑", "file": "square-stool.glb",  "scale": 1.0},
-    {"id": "wood-barrel",   "name": "木桶",       "icon": "🛢", "file": "wood-barrel.glb",   "scale": 1.2},
-    {"id": "barrel-pair",   "name": "双桶架",     "icon": "🛢", "file": "barrel-pair.glb",   "scale": 1.4},
-    {"id": "wooden-box",    "name": "木箱",       "icon": "📦", "file": "wooden-box.glb",    "scale": 1.2},
-    {"id": "potted-plant",  "name": "盆栽",       "icon": "🪴", "file": "potted-plant.glb",  "scale": 1.3},
-    {"id": "small-plant",   "name": "小绿植",     "icon": "🌱", "file": "small-plant.glb",   "scale": 0.9},
-    {"id": "floor-rug",     "name": "地毯",       "icon": "🟥", "file": "floor-rug.glb",     "scale": 1.9},
-    {"id": "old-books",     "name": "旧书堆",     "icon": "📚", "file": "old-books.glb",     "scale": 0.8},
-    {"id": "bread-loaf",    "name": "面包",       "icon": "🍞", "file": "bread-loaf.glb",    "scale": 0.5},
-    {"id": "baguette",      "name": "法棍",       "icon": "🥖", "file": "baguette.glb",      "scale": 0.5},
-    {"id": "cheese-wheel",  "name": "奶酪",       "icon": "🧀", "file": "cheese-wheel.glb",  "scale": 0.5},
-    {"id": "roast-meat",    "name": "烤肉",       "icon": "🍖", "file": "roast-meat.glb",    "scale": 0.5},
-    {"id": "roast-turkey",  "name": "烤火鸡",     "icon": "🍗", "file": "roast-turkey.glb",  "scale": 0.6},
-    {"id": "apple",         "name": "苹果",       "icon": "🍎", "file": "apple.glb",         "scale": 0.4},
-    {"id": "grapes",        "name": "葡萄",       "icon": "🍇", "file": "grapes.glb",        "scale": 0.4},
-    {"id": "cake",          "name": "蛋糕",       "icon": "🎂", "file": "cake.glb",          "scale": 0.5},
-    {"id": "dinner-plate",  "name": "餐盘",       "icon": "🍽", "file": "dinner-plate.glb",  "scale": 0.4},
-    {"id": "soup-bowl",     "name": "汤碗",       "icon": "🥣", "file": "soup-bowl.glb",     "scale": 0.4},
-    {"id": "wine-glass",    "name": "酒杯",       "icon": "🍷", "file": "wine-glass.glb",    "scale": 0.35},
-    {"id": "wine-bottle-red",  "name": "红酒",    "icon": "🍾", "file": "wine-bottle-red.glb",  "scale": 0.4},
-    {"id": "wine-bottle-white", "name": "白酒",   "icon": "🍾", "file": "wine-bottle-white.glb", "scale": 0.4},
-    {"id": "mug",           "name": "木杯",       "icon": "🍺", "file": "mug.glb",           "scale": 0.35},
-    {"id": "fork",          "name": "餐叉",       "icon": "🍴", "file": "fork.glb",          "scale": 0.3},
-    {"id": "knife",         "name": "餐刀",       "icon": "🔪", "file": "knife.glb",         "scale": 0.3},
-    {"id": "spoon",         "name": "汤匙",       "icon": "🥄", "file": "spoon.glb",         "scale": 0.3}
-   ]
-  }
- ]
+  "version": 1,
+  "packs": [
+    {
+      "id": "medieval-banquet",
+      "name": "中世纪宴会",
+      "icon": "🍖",
+      "desc": "长桌圆桌、座椅条凳、木桶木箱、绿植地毯——把宴会厅摆起来。全部 CC0 开源模型（Kenney Furniture Kit），可自由使用与修改。",
+      "license": "CC0",
+      "source": "Kenney (kenney.nl, CC0)",
+      "items": [
+        {
+          "id": "wood-table",
+          "name": "木质长桌",
+          "icon": "🪵",
+          "file": "wood-table.glb",
+          "scale": 1.7
+        },
+        {
+          "id": "round-table",
+          "name": "圆桌",
+          "icon": "🟤",
+          "file": "round-table.glb",
+          "scale": 1.7
+        },
+        {
+          "id": "table-cloth",
+          "name": "铺布长桌",
+          "icon": "🍽",
+          "file": "table-cloth.glb",
+          "scale": 1.7
+        },
+        {
+          "id": "wood-chair",
+          "name": "木椅",
+          "icon": "🪑",
+          "file": "wood-chair.glb",
+          "scale": 1.2
+        },
+        {
+          "id": "chair-cushion",
+          "name": "软垫椅",
+          "icon": "🛋",
+          "file": "chair-cushion.glb",
+          "scale": 1.2
+        },
+        {
+          "id": "wood-bench",
+          "name": "长条凳",
+          "icon": "🪑",
+          "file": "wood-bench.glb",
+          "scale": 1.6
+        },
+        {
+          "id": "bar-stool",
+          "name": "吧台凳",
+          "icon": "🪑",
+          "file": "bar-stool.glb",
+          "scale": 1.1
+        },
+        {
+          "id": "square-stool",
+          "name": "方凳",
+          "icon": "🪑",
+          "file": "square-stool.glb",
+          "scale": 1.0
+        },
+        {
+          "id": "wood-barrel",
+          "name": "木桶",
+          "icon": "🛢",
+          "file": "wood-barrel.glb",
+          "scale": 1.2
+        },
+        {
+          "id": "barrel-pair",
+          "name": "双桶架",
+          "icon": "🛢",
+          "file": "barrel-pair.glb",
+          "scale": 1.4
+        },
+        {
+          "id": "wooden-box",
+          "name": "木箱",
+          "icon": "📦",
+          "file": "wooden-box.glb",
+          "scale": 1.2
+        },
+        {
+          "id": "potted-plant",
+          "name": "盆栽",
+          "icon": "🪴",
+          "file": "potted-plant.glb",
+          "scale": 1.3
+        },
+        {
+          "id": "small-plant",
+          "name": "小绿植",
+          "icon": "🌱",
+          "file": "small-plant.glb",
+          "scale": 0.9
+        },
+        {
+          "id": "floor-rug",
+          "name": "地毯",
+          "icon": "🟥",
+          "file": "floor-rug.glb",
+          "scale": 1.9
+        },
+        {
+          "id": "old-books",
+          "name": "旧书堆",
+          "icon": "📚",
+          "file": "old-books.glb",
+          "scale": 0.8
+        },
+        {
+          "id": "bread-loaf",
+          "name": "面包",
+          "icon": "🍞",
+          "file": "bread-loaf.glb",
+          "scale": 0.5
+        },
+        {
+          "id": "baguette",
+          "name": "法棍",
+          "icon": "🥖",
+          "file": "baguette.glb",
+          "scale": 0.5
+        },
+        {
+          "id": "cheese-wheel",
+          "name": "奶酪",
+          "icon": "🧀",
+          "file": "cheese-wheel.glb",
+          "scale": 0.5
+        },
+        {
+          "id": "roast-meat",
+          "name": "烤肉",
+          "icon": "🍖",
+          "file": "roast-meat.glb",
+          "scale": 0.5
+        },
+        {
+          "id": "roast-turkey",
+          "name": "烤火鸡",
+          "icon": "🍗",
+          "file": "roast-turkey.glb",
+          "scale": 0.6
+        },
+        {
+          "id": "apple",
+          "name": "苹果",
+          "icon": "🍎",
+          "file": "apple.glb",
+          "scale": 0.4
+        },
+        {
+          "id": "grapes",
+          "name": "葡萄",
+          "icon": "🍇",
+          "file": "grapes.glb",
+          "scale": 0.4
+        },
+        {
+          "id": "cake",
+          "name": "蛋糕",
+          "icon": "🎂",
+          "file": "cake.glb",
+          "scale": 0.5
+        },
+        {
+          "id": "dinner-plate",
+          "name": "餐盘",
+          "icon": "🍽",
+          "file": "dinner-plate.glb",
+          "scale": 0.4
+        },
+        {
+          "id": "soup-bowl",
+          "name": "汤碗",
+          "icon": "🥣",
+          "file": "soup-bowl.glb",
+          "scale": 0.4
+        },
+        {
+          "id": "wine-glass",
+          "name": "酒杯",
+          "icon": "🍷",
+          "file": "wine-glass.glb",
+          "scale": 0.35
+        },
+        {
+          "id": "wine-bottle-red",
+          "name": "红酒",
+          "icon": "🍾",
+          "file": "wine-bottle-red.glb",
+          "scale": 0.4
+        },
+        {
+          "id": "wine-bottle-white",
+          "name": "白酒",
+          "icon": "🍾",
+          "file": "wine-bottle-white.glb",
+          "scale": 0.4
+        },
+        {
+          "id": "mug",
+          "name": "木杯",
+          "icon": "🍺",
+          "file": "mug.glb",
+          "scale": 0.35
+        },
+        {
+          "id": "fork",
+          "name": "餐叉",
+          "icon": "🍴",
+          "file": "fork.glb",
+          "scale": 0.3
+        },
+        {
+          "id": "knife",
+          "name": "餐刀",
+          "icon": "🔪",
+          "file": "knife.glb",
+          "scale": 0.3
+        },
+        {
+          "id": "spoon",
+          "name": "汤匙",
+          "icon": "🥄",
+          "file": "spoon.glb",
+          "scale": 0.3
+        },
+        {
+          "id": "candlestick",
+          "name": "烛台",
+          "icon": "🕯",
+          "file": "candlestick.glb",
+          "scale": 1.0
+        }
+      ]
+    }
+  ]
 }

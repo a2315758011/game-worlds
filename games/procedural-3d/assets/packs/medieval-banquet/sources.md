@@ -59,3 +59,13 @@ All 17 models below are from **Kenney Food Kit** (200 models), downloaded direct
 | fork.glb | Fork | utensil-fork.glb | 4,816 |
 | knife.glb | Knife | utensil-knife.glb | 3,492 |
 | spoon.glb | Spoon | utensil-spoon.glb | 6,128 |
+
+## Batch 3 — Candlestick (2026-12-03)
+
+- File: candlestick.glb (1.29 MB, GLB with embedded 1024x1024 PNG texture)
+- Source: "Candelabrum" by Marco Antonio Meireles Carvalho, from the game "Radya: Visions From The Past"
+  - Page: https://opengameart.org/content/candelabrumfrom-my-game-radyavisions-from-the-past
+  - Original files: Candelabrum.zip (OBJ/FBX/3DS + baked TGA textures)
+- License: Public domain (CC0-equivalent, author's statement: "You can use it for free (public domain) in anything you want"). The author requests a courtesy credit (not a legal requirement): https://marcoantoniomeirelescarvalho.artstation.com/
+- Conversion pipeline: OBJ -> GLB via trimesh; geometry normalized to 0.5 units tall (manifest scale 1.0); baked albedo texture downscaled 2048->1024 and pastel-adapted (desaturated + brightened + cream tint) to match the game's bright pastel art style.
+- Poly Pizza note: the originally planned "Candlestick" by CreativeTrio (CC0, poly.pizza) could not be downloaded from this environment — poly.pizza is behind Cloudflare bot protection that blocks datacenter IPs, and its API requires an account key. The OpenGameArt CC0 candelabrum was used instead.
