@@ -23,7 +23,24 @@
     {"id": "potted-plant",  "name": "盆栽",       "icon": "🪴", "file": "potted-plant.glb",  "scale": 1.3},
     {"id": "small-plant",   "name": "小绿植",     "icon": "🌱", "file": "small-plant.glb",   "scale": 0.9},
     {"id": "floor-rug",     "name": "地毯",       "icon": "🟥", "file": "floor-rug.glb",     "scale": 1.9},
-    {"id": "old-books",     "name": "旧书堆",     "icon": "📚", "file": "old-books.glb",     "scale": 0.8}
+    {"id": "old-books",     "name": "旧书堆",     "icon": "📚", "file": "old-books.glb",     "scale": 0.8},
+    {"id": "bread-loaf",    "name": "面包",       "icon": "🍞", "file": "bread-loaf.glb",    "scale": 0.5},
+    {"id": "baguette",      "name": "法棍",       "icon": "🥖", "file": "baguette.glb",      "scale": 0.5},
+    {"id": "cheese-wheel",  "name": "奶酪",       "icon": "🧀", "file": "cheese-wheel.glb",  "scale": 0.5},
+    {"id": "roast-meat",    "name": "烤肉",       "icon": "🍖", "file": "roast-meat.glb",    "scale": 0.5},
+    {"id": "roast-turkey",  "name": "烤火鸡",     "icon": "🍗", "file": "roast-turkey.glb",  "scale": 0.6},
+    {"id": "apple",         "name": "苹果",       "icon": "🍎", "file": "apple.glb",         "scale": 0.4},
+    {"id": "grapes",        "name": "葡萄",       "icon": "🍇", "file": "grapes.glb",        "scale": 0.4},
+    {"id": "cake",          "name": "蛋糕",       "icon": "🎂", "file": "cake.glb",          "scale": 0.5},
+    {"id": "dinner-plate",  "name": "餐盘",       "icon": "🍽", "file": "dinner-plate.glb",  "scale": 0.4},
+    {"id": "soup-bowl",     "name": "汤碗",       "icon": "🥣", "file": "soup-bowl.glb",     "scale": 0.4},
+    {"id": "wine-glass",    "name": "酒杯",       "icon": "🍷", "file": "wine-glass.glb",    "scale": 0.35},
+    {"id": "wine-bottle-red",  "name": "红酒",    "icon": "🍾", "file": "wine-bottle-red.glb",  "scale": 0.4},
+    {"id": "wine-bottle-white", "name": "白酒",   "icon": "🍾", "file": "wine-bottle-white.glb", "scale": 0.4},
+    {"id": "mug",           "name": "木杯",       "icon": "🍺", "file": "mug.glb",           "scale": 0.35},
+    {"id": "fork",          "name": "餐叉",       "icon": "🍴", "file": "fork.glb",          "scale": 0.3},
+    {"id": "knife",         "name": "餐刀",       "icon": "🔪", "file": "knife.glb",         "scale": 0.3},
+    {"id": "spoon",         "name": "汤匙",       "icon": "🥄", "file": "spoon.glb",         "scale": 0.3}
    ]
   }
  ]
