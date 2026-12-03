@@ -133,7 +133,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
   <div id="bootInner">
     <div id="bootTitle">轻量程序化 3D 世界</div>
     <div id="bootBarWrap"><div id="bootBar"></div></div>
-    <div id="bootStage">正在连接服务器…</div>
+    <div id="bootStage">正在下载游戏文件…首次进入较慢，请耐心等待</div>
     <div id="bootTip">首次进入需要下载资源，之后打开会更快</div>
   </div>
 </div>
@@ -220,7 +220,7 @@ function __bootDone(){
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
-<div id="stuckBox"><span id="stuckMsg">画面加载卡住了，点下面按钮重试</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
+<div id="stuckBox"><span id="stuckMsg">还在下载游戏文件（首次约1-3分钟），稍等会自动进入；点重试也不会浪费已下载的部分</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
 <script>
 function showStuck(msg){
   var b=document.getElementById('stuckBox');
