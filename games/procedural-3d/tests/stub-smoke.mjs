@@ -1354,5 +1354,53 @@ console.log('套件36：隐私与体检报告审计');
   ok(!inspSrc.includes('已自动修复'),'不再声称已自动修复');
 }
 
+// ---------- 套件37：头顶聊天气泡（世界消息冒泡+附近可见+自动消失） ----------
+console.log('套件37：头顶聊天气泡');
+{
+  // 接线断言：三条世界消息路径都要冒泡
+  ok(/chatStore\('world',msg\);\s*\n\s*chatBubbleFor\(d\.id,msg\);/.test(html),'收到的世界消息触发气泡');
+  ok(/pub\(\{t:'chat',id:myId,name:myName,ch:'world',txt:txt\.slice\(0,200\),sug:sugOn\?1:undefined,mid:mid\}\);\s*\n\s*chatBubbleFor\(myId,/.test(html),'自己发的世界文字触发气泡');
+  ok(/ch:'world',txt:'\[表情\]',img:url\}\);\s*\n\s*chatBubbleFor\(myId,msg\);/.test(html),'自己发的世界表情触发气泡');
+  ok(html.split('chatBubbleFor(').length-1===4,'气泡接线共4处（3处调用+1处定义）');
+  // 行为测试：折行、距离过滤、超时清理
+  const src=html.slice(html.indexOf('const BUBBLE_DIST'),html.indexOf('function chatBubbleFor'));
+  const body=html.slice(html.indexOf('function chatBubbleFor'),html.indexOf('// 建议按钮与建议面板'));
+  const timers=[];
+  const mkGroup=(x,z)=>({children:[],userData:{},position:{x,z,y:0},
+    add(o){this.children.push(o);o.parent=this;},
+    remove(o){this.children=this.children.filter(c=>c!==o);}});
+  const ctxStub={font:'',measureText:t=>({width:t.length*10}),fillText(){},beginPath(){},moveTo(){},
+    lineTo(){},quadraticCurveTo(){},closePath(){},fill(){},stroke(){},drawImage(){},scale(){}};
+  const docStub={createElement:()=>({width:0,height:0,getContext:()=>ctxStub})};
+  class ImageStub{set src(v){ if(this.onload)this.onload(); }}
+  const remotesMap=new Map();
+  const env=new Function('THREE','playerX','playerZ','myId','remotes','setTimeout','clearTimeout','document','Image',`
+    ${src}
+    ${body}
+    return {bubbleWrap,showBubble,chatBubbleFor,BUBBLE_DIST,BUBBLE_MS};
+  `)(THREE,3,4,'me',remotesMap,
+    (fn,ms)=>{timers.push({fn,ms,id:timers.length+1});return timers.length;},
+    id=>{const i=timers.findIndex(t=>t.id===id);if(i>=0)timers.splice(i,1);},
+    docStub,ImageStub);
+  // 折行：超长中文按宽度折行且最多5行（每行约23字，104字→5行）
+  const meas={measureText:t=>({width:t.length*10})};
+  const lines=env.bubbleWrap(meas,'一二三四五六七八九十百千万'.repeat(8),232);
+  ok(lines.length===5&&lines.every(l=>l.length*10<=242),'超长消息折成最多5行');
+  ok(env.bubbleWrap(meas,'短消息',232).length===1,'短消息单行');
+  // 距离过滤：附近玩家显示，远处玩家不显示
+  const near=mkGroup(5,5), far=mkGroup(500,500);
+  remotesMap.set('r1',near); remotesMap.set('r2',far);
+  env.chatBubbleFor('r1',{txt:'你好'});
+  ok(near.children.length===1,'附近玩家头顶出现气泡');
+  ok(near.userData.bubbleTimer!=null,'气泡带自动清理定时器');
+  env.chatBubbleFor('r2',{txt:'远处'});
+  ok(far.children.length===0,'远处玩家不显示气泡');
+  ok(env.BUBBLE_DIST===25&&env.BUBBLE_MS===6000,'可见半径25米、显示6秒');
+  // 定时器到点：清理精灵与材质
+  const rec=timers.find(x=>x.ms===6000);
+  ok(!!rec,'定时器时长为6秒');
+  if(rec){ rec.fn(); ok(near.children.length===0&&near.userData.bubbleSpr==null,'到点后气泡精灵移除并释放'); }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

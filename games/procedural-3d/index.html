@@ -2116,6 +2116,7 @@ function chatReceive(d){
   if(d.ch==='world'){
     if(d.mid)archStore({mid:d.mid,id:d.id,name:msg.name,txt:msg.txt,ts:msg.ts,sug:d.sug});
     chatStore('world',msg);
+    chatBubbleFor(d.id,msg);
     if(!(open&&chatTab==='world'))worldUnread++;
   }else if(d.ch==='p2p'&&d.to===myId){
     chatStore(d.id,msg);
@@ -2260,6 +2261,7 @@ function sendChat(){
     archStore({mid,id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now(),sug:sugOn?1:undefined});
     if(!netUp)toast('未联机，消息仅自己可见');
     pub({t:'chat',id:myId,name:myName,ch:'world',txt:txt.slice(0,200),sug:sugOn?1:undefined,mid:mid});
+    chatBubbleFor(myId,{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
   }else if(chatPeer){
     chatStore(chatPeer,{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
     if(!netUp)toast('未联机，消息仅自己可见');
@@ -2286,6 +2288,75 @@ document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(b=>b.oncli
 document.getElementById('chatSend').addEventListener('click',sendChat);
 chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.stopPropagation(); sendChat(); } });
 window.__gw3d_chat={ receive:chatReceive, get log(){return chatLog;} };
+// ---------- 头顶聊天气泡：世界频道消息在说话人头顶冒泡，附近玩家可见，约6秒消失 ----------
+const BUBBLE_DIST=25, BUBBLE_MS=6000;
+function bubbleWrap(cx,txt,maxW){
+  const lines=[];let line='';
+  for(const ch of String(txt)){
+    if(ch==='\n'){lines.push(line);line='';continue;}
+    const t=line+ch;
+    if(cx.measureText(t).width>maxW&&line){lines.push(line);line=ch;}
+    else line=t;
+  }
+  if(line)lines.push(line);
+  return lines.slice(0,5);
+}
+function showBubble(g,msg){
+  if(!g)return;
+  if(g.userData.bubbleTimer)clearTimeout(g.userData.bubbleTimer);
+  const cv=g.userData.bubbleCv||(g.userData.bubbleCv=document.createElement('canvas'));
+  const cx=cv.getContext('2d');
+  const fs=26,pad=14,lh=34,maxW=232,tailH=16;
+  const paint=(img)=>{
+    cx.font='bold '+fs+'px sans-serif';
+    const lines=bubbleWrap(cx,msg.txt,maxW);
+    const tw=lines.length?Math.max(...lines.map(l=>cx.measureText(l).width)):0;
+    const iw=img?140:0, ih=img?Math.min(140,(img.height||1)*(140/(img.width||1))):0;
+    const w=Math.ceil(Math.max(Math.min(maxW,tw),iw))+pad*2;
+    const h=lines.length*lh+pad*2+(img?ih+6:0);
+    const S=2;
+    cv.width=(w+4)*S; cv.height=(h+tailH+4)*S;
+    cx.scale(S,S);
+    cx.font='bold '+fs+'px sans-serif';
+    const r=12,W=w,H=h;
+    cx.beginPath();
+    cx.moveTo(r,0);cx.lineTo(W-r,0);cx.quadraticCurveTo(W,0,W,r);cx.lineTo(W,H-r);cx.quadraticCurveTo(W,H,W-r,H);
+    cx.lineTo(24,H);cx.lineTo(16,H+tailH);cx.lineTo(10,H);cx.lineTo(r,H);cx.quadraticCurveTo(0,H,0,H-r);cx.lineTo(0,r);cx.quadraticCurveTo(0,0,r,0);
+    cx.closePath();
+    cx.fillStyle='rgba(255,253,240,.97)';cx.fill();
+    cx.lineWidth=3;cx.strokeStyle='rgba(74,127,165,.95)';cx.stroke();
+    cx.fillStyle='#40536a';cx.textAlign='left';cx.textBaseline='top';
+    lines.forEach((l,i)=>cx.fillText(l,pad,pad+i*lh));
+    if(img)cx.drawImage(img,pad,pad+lines.length*lh+2,iw,ih);
+    let spr=g.userData.bubbleSpr;
+    if(!spr){
+      spr=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
+      spr.renderOrder=10;
+      g.userData.bubbleSpr=spr;g.add(spr);
+    }
+    spr.material.map.needsUpdate=true;
+    spr.scale.set(1.05*cv.width/cv.height,1.05,1);
+    spr.position.y=3.2;
+    spr.visible=true;
+    g.userData.bubbleTimer=setTimeout(()=>{
+      if(g.userData.bubbleSpr===spr){g.remove(spr);spr.material.map.dispose();spr.material.dispose();g.userData.bubbleSpr=null;}
+      g.userData.bubbleTimer=null;
+    },BUBBLE_MS);
+  };
+  if(msg.img){
+    const im=new Image();
+    im.onload=()=>paint(im);
+    im.onerror=()=>paint(null);
+    im.src=msg.img;
+  }else paint(null);
+}
+function chatBubbleFor(id,msg){
+  if(!msg)return;
+  if(id===myId){ showBubble(player,msg); return; }
+  const g=remotes.get(id); if(!g)return;
+  const dx=g.position.x-playerX,dz=g.position.z-playerZ;
+  if(Math.hypot(dx,dz)<=BUBBLE_DIST)showBubble(g,msg);
+}
 // 建议按钮与建议面板
 const chatSugBtn=document.getElementById('chatSug');
 chatSugBtn.addEventListener('click',()=>{
@@ -2325,6 +2396,7 @@ function sendSticker(url){
     chatStore('world',msg);
     if(!netUp)toast('未联机，表情仅自己可见');
     pub({t:'chat',id:myId,name:myName,ch:'world',txt:'[表情]',img:url});
+    chatBubbleFor(myId,msg);
   }else{
     chatStore(chatPeer,msg);
     if(!netUp)toast('未联机，表情仅自己可见');
