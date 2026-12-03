@@ -552,5 +552,57 @@ console.log('套件18：区域画笔');
   ok(typeof zp.initZonePaint==='function'&&typeof zp.applyZoneData==='function'&&typeof zp.setOn==='function','区域画笔模块导出完整');
 }
 
+// ---------- 套件19：方块画笔审计（擦除不受物件格子拦截 + 运行时守BP_MAX上限） ----------
+console.log('套件19：方块画笔审计');
+{
+  const bp=await import(new URL('../dlc/block-paint.js',import.meta.url));
+  const bpSrc=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
+  // 静态断言：isCellUsed 只在刷置分支，BP_MAX 守卫在位
+  ok(!/if\s*\(C\.isCellUsed[\s\S]*?if\s*\(!type\)/.test(bpSrc),'擦除路径不再被物件格子拦截（isCellUsed 移入刷置分支）');
+  ok(bpSrc.includes('if (!blocks.has(key) && blocks.size >= BP_MAX) continue;'),'运行时方块数守 BP_MAX 上限');
+  // 行为测试：提取 paintBrush 纯逻辑段注入桩
+  const m=bpSrc.match(/function paintBrush[\s\S]*?(?=function refreshSel)/);
+  ok(!!m,'paintBrush 源码段可提取');
+  const makePaint=(C,blocks,BP_MAX,type,height,brush)=>{
+    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild',
+      m[0]+'; return paintBrush;')(
+      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{});
+    return paint;
+  };
+  const baseC=()=>({CELL:2,SB_LIMIT:150,onChange:null});
+  // 1) 有物件的格子不刷（刷置被拦截）
+  {
+    const blocks=new Map(); const C=baseC(); C.isCellUsed=(x,z)=>x===5&&z===5;
+    makePaint(C,blocks,20000,1,3,1)(10,10);
+    ok(blocks.size===0,'有物件的格子不刷新方块（防穿模保留）');
+  }
+  // 2) 擦除可删有物件格子的方块（先刷后摆场景）
+  {
+    const blocks=new Map([['5|5',103]]); const C=baseC(); C.isCellUsed=(x,z)=>x===5&&z===5;
+    makePaint(C,blocks,20000,0,3,1)(10,10);
+    ok(!blocks.has('5|5'),'橡皮擦可删除已摆物件格子的方块');
+  }
+  // 3) 满 BP_MAX 时新格不增（不静默超量）
+  {
+    const blocks=new Map([['0|0',101],['1|1',101],['2|2',101]]); const C=baseC();
+    makePaint(C,blocks,3,1,3,1)(20,20);
+    ok(blocks.size===3&&!blocks.has('10|10'),'满上限时新格不再增加方块');
+  }
+  // 4) 满上限时改已有格仍允许（换材质/层数不受限）
+  {
+    const blocks=new Map([['0|0',101],['1|1',101],['2|2',101]]); const C=baseC();
+    makePaint(C,blocks,3,2,5,1)(0,0);
+    ok(blocks.size===3&&blocks.get('0|0')===205,'满上限时改已有格仍生效');
+  }
+  // 5) 擦除空格子安全无变化
+  {
+    const blocks=new Map([['0|0',101]]); const C=baseC();
+    makePaint(C,blocks,20000,0,3,1)(40,40);
+    ok(blocks.size===1&&blocks.get('0|0')===101,'擦除无方块格子安全无副作用');
+  }
+  // 6) 修复后模块仍可独立加载
+  ok(typeof bp.initBlockPaint==='function'&&bp.BP_MAX===20000,'修复后模块仍可独立加载');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

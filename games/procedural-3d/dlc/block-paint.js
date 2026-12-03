@@ -70,9 +70,10 @@ function paintBrush(wx, wz) {
   for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
     const x = cx + dx, z = cz + dz, key = x + '|' + z;
     if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) continue;
-    if (C.isCellUsed && C.isCellUsed(x, z)) continue; // 有物件（树/屋等）的格子不刷，避免穿模
-    if (!type) { if (blocks.has(key)) { blocks.delete(key); changed = true; } }
+    if (!type) { if (blocks.has(key)) { blocks.delete(key); changed = true; } } // 擦除不受物件格子限制，否则先刷后摆的方块永远擦不掉
     else {
+      if (C.isCellUsed && C.isCellUsed(x, z)) continue; // 有物件（树/屋等）的格子不刷，避免穿模
+      if (!blocks.has(key) && blocks.size >= BP_MAX) continue; // 运行时守上限，超量不静默丢已有方块
       const v = encodeBlock(type, height);
       if (blocks.get(key) !== v) { blocks.set(key, v); changed = true; }
     }
