@@ -162,6 +162,17 @@ function __bootDone(){
     setTimeout(function(){ if(bs&&bs.parentNode)bs.parentNode.removeChild(bs); },700);
   }catch(e){}
 }
+// 首屏下载实时速度：边下边显示 KB/s 或 MB/s 与已下载量
+function __bootFmt(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB';}
+function __bootSpeed(got,total,ms){
+  try{
+    var sp=got/(ms/1000);
+    var spd=sp>=1048576?(sp/1048576).toFixed(1)+' MB/s':Math.round(sp/1024)+' KB/s';
+    var txt='正在下载游戏文件… '+spd+(total?('（'+__bootFmt(got)+' / '+__bootFmt(total)+'）'):('（已下载 '+__bootFmt(got)+'）'));
+    __bootStage(txt,5+Math.min(35,total?35*got/total:20));
+  }catch(e){}
+}
+window.__gw3d_downloading=false;
 </script>
 <div id="hotbar"></div>
 <div id="bagBtn" title="背包 / 商店 / 皮肤">🎒</div>
@@ -232,26 +243,37 @@ function showStuck(msg){
 }
 window.addEventListener('error',function(e){ showStuck(e && e.message ? e.message : 'script error'); },true);
 window.addEventListener('unhandledrejection',function(e){ showStuck(e && e.reason ? (e.reason.message||e.reason) : 'promise error'); });
+// 9秒还没进游戏：仍在下载时首屏已有实时速度，不再弹"卡住"框吓人；只有卡在其他阶段才提示
 setTimeout(function(){
   if(window.__gw3d_ok) return;
+  if(window.__gw3d_downloading){
+    try{ var tip=document.getElementById('bootTip'); if(tip) tip.textContent='首次进入需要下载资源（约1-3分钟），上面是实时速度，之后打开会更快'; }catch(e){}
+    return;
+  }
   showStuck('');
-},9000);
-</script>
-<script>
-setTimeout(function(){
-  if(window.__gw3d_ok) return;
-  document.getElementById('stuckBox').style.display='block';
-  document.getElementById('stuckGo').onclick=function(){ location.reload(); };
 },9000);
 </script>
 <script src="mqtt.min.js"></script>
 <script type="module">
 let THREE;
-try{
-  THREE = await import('./three.module.min.js');
-}catch(e){
-  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js');
+// 流式下载：边下边把实时速度显示到首屏（下载完转成本地地址给引擎加载）
+async function __bootFetch(url,onProg){
+  const res=await fetch(url);
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  if(!res.body||!window.ReadableStream)return URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'application/javascript'}));
+  const total=+(res.headers.get('content-length')||0);
+  const reader=res.body.getReader();
+  const chunks=[];let got=0;const t0=performance.now();
+  for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;if(onProg)onProg(got,total,performance.now()-t0);}
+  return URL.createObjectURL(new Blob(chunks,{type:'application/javascript'}));
 }
+window.__gw3d_downloading=true;
+try{
+  THREE=await import(await __bootFetch('./three.module.min.js',__bootSpeed));
+}catch(e){
+  THREE=await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js');
+}
+window.__gw3d_downloading=false;
 window.__gw3d_ok = true;
 __bootStage('下载资源中…',45);
 let combat=null;

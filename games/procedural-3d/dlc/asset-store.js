@@ -36,15 +36,44 @@ function getLoader() {
   return loaderP;
 }
 const glbCache = new Map(); // assetId -> Promise<glb>
+// 下载进度小浮条：显示实时速度与已下载量
+let dlPill = null;
+function dlPillShow(txt) {
+  if (!dlPill) {
+    dlPill = document.createElement('div');
+    dlPill.style.cssText = 'position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:70;padding:7px 14px;border-radius:14px;border:2px solid #fff;background:#fffdf0f2;box-shadow:0 8px 20px #466b7340;font-size:12px;font-weight:700;color:#40536a;pointer-events:none';
+    document.body.appendChild(dlPill);
+  }
+  dlPill.style.display = 'block';
+  dlPill.textContent = txt;
+}
+function dlPillHide() { if (dlPill) dlPill.style.display = 'none'; }
+const fmtB = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+async function fetchWithSpeed(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error('资源文件缺失');
+  if (!r.body) return await r.arrayBuffer();
+  const total = +(r.headers.get('content-length') || 0);
+  const reader = r.body.getReader();
+  const chunks = []; let got = 0; const t0 = performance.now();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    const sp = got / ((performance.now() - t0) / 1000);
+    const spd = sp >= 1048576 ? (sp / 1048576).toFixed(1) + ' MB/s' : Math.round(sp / 1024) + ' KB/s';
+    dlPillShow('下载中… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
+  }
+  dlPillHide();
+  return await new Blob(chunks).arrayBuffer();
+}
 async function loadAssetGlb(rec) {
   if (glbCache.has(rec.id)) return glbCache.get(rec.id);
   const p = (async () => {
     let buf;
     if (rec.src && rec.src.kind === 'official') {
       const path = 'assets/packs/' + encodeURIComponent(rec.src.pack) + '/' + rec.src.file.split('/').map(encodeURIComponent).join('/');
-      const r = await fetch(path);
-      if (!r.ok) throw new Error('资源文件缺失');
-      buf = await r.arrayBuffer();
+      buf = await fetchWithSpeed(path);
     } else {
       const { UgcStore } = await import('../ugc/ugc-core.js');
       const pack = await new UgcStore().get(rec.src.packId);
