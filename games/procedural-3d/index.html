@@ -161,7 +161,7 @@ function __bootDone(){
   <div id="panelBody"></div>
 </div>
 <div id="helpBtn">?</div>
-<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和开监听<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button></div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和开监听<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button><button id="sbBtn" type="button" title="单人沙盒模式">🏠沙盒</button></div>
 <div id="chatBtn">💬<span id="chatDot"></span></div>
 <div id="voiceBtn" title="语音：关/自动/按住">🎤</div>
 <div id="pttBtn">🗣<br>按住说话</div>
@@ -298,12 +298,35 @@ function rand(){
   return seed / 4294967296;
 }
 const DIRT_TOP=0.055; // 土块顶面统一高度（略高于岛面草皮0.045，避免共面闪烁）
+// ---------- 单人沙盒模式（迷你世界式）：?mode=sandbox&map=<id>&size=<米> ----------
+const SBQ=new URLSearchParams(location.search);
+const SANDBOX=SBQ.get('mode')==='sandbox';
+const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
+const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
+const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
 function groundY(x,z){
+  if(SANDBOX)return 0;
   if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
   return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9);
 }
 
+function makeSandboxGround(){
+  const S=SB_SIZE;
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(S,S),mats.grass);
+  g.rotation.x=-Math.PI/2; g.receiveShadow=true; baseWorld.add(g); groundMeshes.push(g);
+  const skirt=new THREE.Mesh(new THREE.BoxGeometry(S,2,S),mats.side);
+  skirt.position.y=-1.01; baseWorld.add(skirt);
+  const grid=new THREE.GridHelper(S,Math.max(2,Math.round(S/CELL)),0x5f8a52,0x6f9a60);
+  grid.position.y=0.02; grid.material.transparent=true; grid.material.opacity=.35; baseWorld.add(grid);
+  scene.fog=new THREE.Fog(0x9bc9d1,60,S*1.2+60);
+  const ext=S/2+12;
+  sun.shadow.camera.left=-ext; sun.shadow.camera.right=ext;
+  sun.shadow.camera.top=ext; sun.shadow.camera.bottom=-ext;
+  sun.shadow.camera.updateProjectionMatrix();
+}
+
 function makeIsland(){
+  if(SANDBOX){ makeSandboxGround(); return; }
   const S=90, H=1.5;
   const geo = new THREE.BoxGeometry(S, H, S);
   const p = geo.attributes.position;
@@ -426,6 +449,7 @@ let CastleMod=null,myCF=0; // 浮空城堡模块与我的楼层（0=地面）
 function buildWorld(){
   clearDynamic(); clearPlaced(); seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0;
   if(!baseBuilt){ makeIsland(); baseBuilt=true; }
+  if(SANDBOX){ updateStats(); return; } // 沙盒：空地起步，不加村子和树，也不上城堡
   // A small village and a reusable procedural forest
   makeHouse(-2.6,-1.3,1.15); makeHouse(0.1,-2.1,.9); makeHouse(2.7,-.6,.82);
   for(let i=0;i<120;i++){
@@ -476,8 +500,8 @@ let gridBuild=lsGetEarly('gw3d_grid',true);
 // ---------- 地图跨设备同步：本地存档 + 版本号合并 ----------
 let mapRev=lsGetEarly('gw3d_maprev',0);
 let mapSaveTimer=null, adopting=false;
-function persistMapNow(){ try{localStorage.setItem('gw3d_map',JSON.stringify([...placedKeys]))}catch(e){} }
-function touchMap(){ mapRev=Date.now(); try{localStorage.setItem('gw3d_maprev',String(mapRev))}catch(e){} if(mapSaveTimer)clearTimeout(mapSaveTimer); mapSaveTimer=setTimeout(persistMapNow,2000); }
+function persistMapNow(){ if(SANDBOX){ if(window.__sbSaveNow)try{window.__sbSaveNow()}catch(e){} return; } try{localStorage.setItem('gw3d_map',JSON.stringify([...placedKeys]))}catch(e){} }
+function touchMap(){ if(SANDBOX){ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} return; } mapRev=Date.now(); try{localStorage.setItem('gw3d_maprev',String(mapRev))}catch(e){} if(mapSaveTimer)clearTimeout(mapSaveTimer); mapSaveTimer=setTimeout(persistMapNow,2000); }
 function adoptMap(list,ts){
   clearPlaced(); adopting=true;
   try{ (list||[]).forEach(k=>{ const [kind,x,z]=String(k).split('|'); netPlace(kind,+x,+z); }); }
@@ -496,7 +520,7 @@ const snapV=v=>Math.round(v/CELL)*CELL;
 const cellKey=(x,z)=>'c|'+x+'|'+z;
 const cellUsed=new Set();
 const dirtCells=new Set();
-const isWalkable=(x,z)=>{ if(Math.abs(x)<=44.65&&Math.abs(z)<=44.65)return true; return dirtCells.has(cellKey(snapV(x),snapV(z))); };
+const isWalkable=(x,z)=>{ if(SANDBOX)return Math.abs(x)<=SB_HALF&&Math.abs(z)<=SB_HALF; if(Math.abs(x)<=44.65&&Math.abs(z)<=44.65)return true; return dirtCells.has(cellKey(snapV(x),snapV(z))); };
 const cellHi=new THREE.Mesh(new THREE.PlaneGeometry(CELL-.12,CELL-.12),new THREE.MeshBasicMaterial({color:0x79d887,transparent:true,opacity:.45,depthWrite:false}));
 cellHi.rotation.x=-Math.PI/2; cellHi.position.y=0.08; cellHi.visible=false; scene.add(cellHi);
 const SKINS=[
@@ -514,6 +538,13 @@ function applySkin(id){
   acctSave();
 }
 function placeAt(kind,x,z){
+  if(SANDBOX){ // 沙盒：无需权限，全图可建，一格一样
+    x=snapV(x); z=snapV(z);
+    if(Math.abs(x)>SB_LIMIT||Math.abs(z)>SB_LIMIT){toast('到地图边缘了');return;}
+    if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
+    netPlace(kind,x,z,myId);
+    return;
+  }
   if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
   if(kind==='spawn'&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
   if(gridBuild){
@@ -550,7 +581,7 @@ function removePlacedAt(kind,px,pz){
   return true;
 }
 function sellSelected(){
-  if(!isAdmin()){toast('需要管理员权限才能拆除');return;}
+  if(!SANDBOX&&!isAdmin()){toast('需要管理员权限才能拆除');return;}
   if(!selected){toast('请先点击选择一个物体');return;}
   const kind=selected.userData.kind;
   const px=selected.position.x, pz=selected.position.z;
@@ -562,8 +593,8 @@ function sellSelected(){
 }
 __bootStage('场景生成中…',72);
 buildWorld();
-// 恢复本机地图存档（不更新版本号，以便与线上快照按时间合并）
-try{ const savedMap=lsGetEarly('gw3d_map',null); if(Array.isArray(savedMap)&&savedMap.length){ adopting=true; try{ applyPlacements(savedMap); }finally{ adopting=false; } } }catch(e){}
+// 恢复本机地图存档（不更新版本号，以便与线上快照按时间合并）；沙盒地图由 sandbox 模块加载
+try{ if(!SANDBOX){ const savedMap=lsGetEarly('gw3d_map',null); if(Array.isArray(savedMap)&&savedMap.length){ adopting=true; try{ applyPlacements(savedMap); }finally{ adopting=false; } } } }catch(e){}
 __bootStage('准备界面…',82);
 
 const helpBox=document.getElementById('helpBox');
@@ -602,11 +633,11 @@ function renderPanel(){
   if(tab==='bag'){
     let h='<div class="grid">';
     for(const k in ITEMS) h+=`<div class="item"><span class="ic">${ITEMS[k].icon}</span><div class="nm">${ITEMS[k].name}</div><div class="own">×∞</div></div>`;
-    h+='</div><div class="panelFoot"><button id="sellBtn" class="primary">拆除选中</button><button id="rebuildBtn">重开世界</button></div>';
-    h+='<div class="panelTip">创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。土地方块🟫可以铺到岛外，铺到哪就能走到哪。</div>';
+    h+='</div><div class="panelFoot"><button id="sellBtn" class="primary">拆除选中</button>'+(SANDBOX?'':'<button id="rebuildBtn">重开世界</button>')+'</div>';
+    h+='<div class="panelTip">'+(SANDBOX?'单人沙盒：物品无限，点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。建造会自动保存到本机。':'创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。土地方块🟫可以铺到岛外，铺到哪就能走到哪。')+'</div>';
     panelBody.innerHTML=h;
     panelBody.querySelector('#sellBtn').onclick=sellSelected;
-    panelBody.querySelector('#rebuildBtn').onclick=()=>{buildWorld();toast('世界已重开');};
+    const rb=panelBody.querySelector('#rebuildBtn'); if(rb)rb.onclick=()=>{buildWorld();toast('世界已重开');};
   }else if(tab==='shop'){
     let h='<div class="grid">';
     for(const k in ITEMS){const it=ITEMS[k];
@@ -1461,6 +1492,8 @@ let myCode=null;
   }catch(e){}
 })();
 function updatePermUI(){
+  const hb0=document.getElementById('hotbar');
+  if(SANDBOX){ if(hb0)hb0.style.display='flex'; return; } // 沙盒：建造始终开放
   const rl=document.getElementById('roleLbl'); if(rl)rl.textContent=role==='super'?'超级管理':role==='admin'?'管理员':'普通玩家';
   const at=document.getElementById('admTools'); if(at)at.style.display=isAdmin()?'inline':'none';
   const tb=document.getElementById('tdAdminBtn'); if(tb)tb.style.display=isAdmin()?'inline':'none';
@@ -2096,6 +2129,8 @@ if(gridBtn) gridBtn.addEventListener('click',()=>{
   toast(gridBuild?'建造已开启网格吸附，一格放一样':'建造已关闭网格吸附，自由摆放');
 });
 document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
+const sbBtn=document.getElementById('sbBtn');
+if(sbBtn)sbBtn.addEventListener('click',()=>{ toast('进入单人沙盒…'); setTimeout(()=>{location.href='?mode=sandbox';},300); });
 updateNetBtn();
 if(combat){
   combat.initCombat({
@@ -2105,8 +2140,14 @@ if(combat){
   });
 }
 __bootStage('联机连接中…',92);
-if(netMode==='p2p') startP2P(); else netConnect();
-setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
+if(SANDBOX){
+  // 单人沙盒：不连网，进入地图管理或加载指定地图
+  let sbApi=null;
+  try{ sbApi=await import('./dlc/sandbox.js'); }catch(e){ console.warn('sandbox module load failed',e); }
+  if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],toast});
+  else toast('沙盒模块加载失败，请刷新重试');
+}else if(netMode==='p2p') startP2P(); else netConnect();
+setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub(posMsg()); },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ removeRemote(id,g); } }); },2000);

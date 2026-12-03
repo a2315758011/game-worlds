@@ -1,0 +1,130 @@
+// dlc/sandbox.js — 单人沙盒模式（迷你世界式）
+// 本地多地图存档（IndexedDB），不联网也能玩；地图大小 40-300 米。
+// 由 index.html 在 ?mode=sandbox 时调用：
+//   无 map 参数 → 显示地图管理（列表/新建/进入/删除）
+//   有 map 参数 → 加载地图、接管自动保存、显示沙盒工具条
+// 玩法设计路线：P1 自由搭建（本版）→ P2 机关互动 → P3 规则刷怪 → P4 P2P/局域网共享。
+
+const DB_NAME = 'gw3d_sandbox', STORE = 'maps';
+let dbp = null;
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    let rq;
+    try { rq = indexedDB.open(DB_NAME, 1); } catch (e) { rej(e); return; }
+    rq.onupgradeneeded = () => { try { rq.result.createObjectStore(STORE, { keyPath: 'id' }); } catch (e) {} };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error || new Error('indexedDB 打开失败'));
+  });
+  return dbp;
+}
+function idbAll() { return db().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); }
+function idbGet(id) { return db().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); }
+function idbPut(rec) { return db().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readwrite').objectStore(STORE).put(rec); r.onsuccess = () => res(true); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); }
+function idbDel(id) { return db().then(d => new Promise((res, rej) => { try { const r = d.transaction(STORE, 'readwrite').objectStore(STORE).delete(id); r.onsuccess = () => res(true); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); }
+
+export const SB_SIZES = [60, 120, 200, 300];
+export function clampSize(n) { n = Math.round(Number(n) || 0); if (n < 40) n = 40; if (n > 300) n = 300; return n; }
+// 存档记录清洗：坏字段补全、越界值收敛，不让脏数据崩掉地图管理
+export function normalizeRec(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = String(raw.id || '').slice(0, 40); if (!id) return null;
+  const placements = Array.isArray(raw.placements) ? raw.placements.filter(k => typeof k === 'string' && k.length < 64).slice(0, 20000) : [];
+  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size: clampSize(raw.size), placements, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtT = ts => { try { return new Date(ts).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+const BTN = 'padding:5px 10px;border-radius:9px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:12px;color:#40536a';
+
+// ---------- 地图管理 ----------
+let mgrEl = null, mgrCtx = null;
+async function renderMgrList() {
+  const box = mgrEl && mgrEl.querySelector('#sbList'); if (!box) return;
+  let maps = [];
+  try { maps = (await idbAll()).map(normalizeRec).filter(Boolean).sort((a, b) => b.ts - a.ts); } catch (e) { box.innerHTML = '<div style="font-size:12px;color:#b05">存档读取失败：' + esc(e && e.message) + '</div>'; return; }
+  if (!maps.length) { box.innerHTML = '<div style="font-size:12px;color:#8aa0ae;padding:8px 0">还没有地图，先在下面新建一张吧</div>'; return; }
+  box.innerHTML = maps.map(m => `<div style="display:flex;align-items:center;gap:8px;padding:8px;background:#f4f7e8;border-radius:10px;margin-bottom:6px">
+    <div style="flex:1;min-width:0"><b style="font-size:13px">${esc(m.name)}</b>${mgrCtx && mgrCtx.currentId === m.id ? ' <span style="font-size:10px;color:#2b7cb9">当前</span>' : ''}<br>
+    <span style="font-size:10px;color:#8aa0ae">${m.size}米 · ${m.placements.length}个物件 · ${fmtT(m.ts)}</span></div>
+    <button data-enter="${esc(m.id)}" data-size="${m.size}" type="button" style="${BTN};background:#79d887;border-color:#68c879;color:#fff">进入</button>
+    <button data-del="${esc(m.id)}" type="button" style="${BTN}">删除</button></div>`).join('');
+  box.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => { location.href = '?mode=sandbox&map=' + encodeURIComponent(b.dataset.enter) + '&size=' + b.dataset.size; });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('删除这张地图？删除后无法恢复')) return;
+    await idbDel(b.dataset.del); renderMgrList();
+  });
+}
+function showManager(ctx) {
+  mgrCtx = ctx || {};
+  if (mgrEl) { mgrEl.style.display = 'flex'; renderMgrList(); return; }
+  mgrEl = document.createElement('div');
+  mgrEl.id = 'sbMgr';
+  mgrEl.style.cssText = 'position:fixed;inset:0;z-index:9000;background:linear-gradient(160deg,#0d2b3e 0%,#123a52 55%,#1b5a6b 100%);display:flex;align-items:center;justify-content:center';
+  mgrEl.innerHTML = `<div style="width:min(92vw,470px);max-height:88vh;overflow:auto;background:#fffdf0f5;border:2px solid #fff;border-radius:18px;padding:16px;box-shadow:0 12px 30px #466b7340;font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;color:#40536a">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">🗺 单人沙盒 · 我的地图</b><span style="font-size:10px;color:#8aa0ae">数据只存本机，不联网也能玩</span>
+    ${mgrCtx.currentId ? `<button id="sbResume" type="button" style="${BTN};margin-left:auto">继续游玩</button>` : ''}</div>
+    <div id="sbList" style="margin:10px 0"></div>
+    <div style="border-top:1px dashed #cbd5dd;padding-top:10px">
+      <div style="font-size:12px;margin-bottom:6px">新建地图</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <input id="sbName" placeholder="地图名字（可留空）" maxlength="12" style="flex:1;min-width:110px;padding:6px 8px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">
+        <select id="sbSize" style="padding:6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">${SB_SIZES.map(s => `<option value="${s}">${s}×${s}米</option>`).join('')}</select>
+        <button id="sbCreate" type="button" style="${BTN};background:#79d887;border-color:#68c879;color:#fff">创建并进入</button>
+      </div>
+      <div style="font-size:10px;color:#8aa0ae;margin-top:6px">进图后：点底部物品栏选物件，点地面放置；点物件再点「拆除选中」移除。建造会自动保存。</div>
+    </div>
+    <div style="margin-top:10px;text-align:center"><a href="?" style="font-size:11px;color:#2b7cb9">← 返回联机大厅</a></div>
+  </div>`;
+  document.body.appendChild(mgrEl);
+  const resume = mgrEl.querySelector('#sbResume');
+  if (resume) resume.onclick = () => { mgrEl.style.display = 'none'; };
+  mgrEl.querySelector('#sbCreate').onclick = async () => {
+    const name = mgrEl.querySelector('#sbName').value.trim() || ('我的地图' + String(Date.now()).slice(-4));
+    const size = clampSize(mgrEl.querySelector('#sbSize').value);
+    const rec = normalizeRec({ id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, size, placements: [], created: Date.now(), ts: Date.now() });
+    try { await idbPut(rec); } catch (e) { alert('存档创建失败：' + (e && e.message)); return; }
+    location.href = '?mode=sandbox&map=' + encodeURIComponent(rec.id) + '&size=' + rec.size;
+  };
+  renderMgrList();
+}
+
+// ---------- 进入地图后的运行时 ----------
+let curRec = null, saveTimer = null, getPlacements = null, toastFn = () => {};
+async function saveNow(silent) {
+  if (!curRec || !getPlacements) return;
+  curRec.placements = getPlacements().slice(0, 20000);
+  curRec.ts = Date.now();
+  try { await idbPut(curRec); if (!silent && toastFn) toastFn('已保存「' + curRec.name + '」'); }
+  catch (e) { if (toastFn) toastFn('保存失败：' + (e && e.message)); }
+}
+function touchSave() { if (saveTimer) clearTimeout(saveTimer); saveTimer = setTimeout(() => saveNow(true), 2000); }
+function buildToolbar(rec) {
+  const bar = document.createElement('div');
+  bar.id = 'sbBar';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:40;display:flex;gap:6px;align-items:center;padding:5px 10px;border:2px solid #fff;border-radius:14px;background:#fffdf0e8;backdrop-filter:blur(10px);font-size:12px;box-shadow:0 6px 14px #466b7340;font-family:system-ui,sans-serif;color:#40536a;max-width:94vw';
+  bar.innerHTML = `<b>🗺 ${esc(rec.name)}</b><span style="color:#8aa0ae">${rec.size}米</span>
+    <button data-a="save" type="button" style="${BTN}">💾保存</button>
+    <button data-a="list" type="button" style="${BTN}">地图列表</button>
+    <button data-a="lobby" type="button" style="${BTN}">🏠大厅</button>`;
+  bar.querySelector('[data-a=save]').onclick = () => saveNow(false);
+  bar.querySelector('[data-a=list]').onclick = () => showManager({ currentId: rec.id });
+  bar.querySelector('[data-a=lobby]').onclick = () => { location.href = '?'; };
+  document.body.appendChild(bar);
+}
+export function initSandbox(opts) {
+  opts = opts || {};
+  toastFn = opts.toast || (() => {});
+  getPlacements = opts.getPlacements || (() => []);
+  // 沙盒不联网：隐藏联机专属入口，避免误导
+  ['netToggle', 'voiceBtn', 'pttBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  if (!opts.mapId) { showManager({}); return; }
+  idbGet(opts.mapId).then(raw => {
+    curRec = normalizeRec(raw);
+    if (!curRec) { if (toastFn) toastFn('地图存档不存在，回到地图列表'); showManager({}); return; }
+    buildToolbar(curRec);
+    window.__sbSaveNow = () => saveNow(true);
+    window.__sbTouch = touchSave;
+    try { if (opts.applyPlacements) opts.applyPlacements(curRec.placements); } catch (e) { console.warn('sandbox placements apply failed', e); }
+    if (toastFn) toastFn('沙盒地图：' + curRec.name + '（建造自动保存）', 2600);
+  }).catch(e => { if (toastFn) toastFn('存档读取失败：' + (e && e.message)); showManager({}); });
+}

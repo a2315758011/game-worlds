@@ -359,5 +359,33 @@ console.log('套件6：管理后台状态防御与分类同步');
   ok(/7000\)\{\s*removeRemote\(id,g\);\s*\}/.test(html),'7秒超时走统一移除出口');
 }
 
+// 套件11：单人沙盒模式（sandbox.js + index.html 接线）
+console.log('套件11：单人沙盒模式');
+{
+  const src=readFileSync(join(root,'dlc/sandbox.js'),'utf-8');
+  ok(src.includes('export function initSandbox'),'sandbox.js 暴露 initSandbox 入口');
+  ok(src.includes('indexedDB.open'),'沙盒存档走 IndexedDB');
+  const seg=src.slice(src.indexOf('export const SB_SIZES'),src.indexOf('const esc =')).replace(/export\s+/g,'');
+  const fn=new Function(`${seg};return {clampSize,normalizeRec};`)();
+  ok(fn.clampSize(0)===40&&fn.clampSize(99999)===300&&fn.clampSize(120)===120,'地图尺寸收敛在 40-300 米');
+  ok(fn.clampSize('85.6')===86,'非整尺寸四舍五入');
+  let r=fn.normalizeRec({id:'sb_x',name:'  测试  ',size:'200',placements:['tree|1.00|2.00',42,null,'x'.repeat(80)],created:'bad'});
+  ok(r&&r.id==='sb_x'&&r.name==='测试'&&r.size===200,'存档记录字段清洗（名字/尺寸）');
+  ok(r.placements.length===1&&r.placements[0]==='tree|1.00|2.00','非字符串与超长放置键被过滤');
+  ok(fn.normalizeRec(null)===null&&fn.normalizeRec({})===null,'无 id 的坏记录被拒');
+  r=fn.normalizeRec({id:'ok',placements:Array(25000).fill('tree|0|0')});
+  ok(r.placements.length===20000,'放置数量上限 2 万条防炸档');
+
+  // index.html 接线关键点
+  ok(html.includes("const SANDBOX=SBQ.get('mode')==='sandbox'"),'沙盒模式入口参数解析');
+  ok(html.includes('if(SANDBOX){ makeSandboxGround(); return; }'),'沙盒地面替代浮空岛');
+  ok(html.includes('if(SANDBOX)return Math.abs(x)<=SB_HALF&&Math.abs(z)<=SB_HALF'),'沙盒行走边界随地图尺寸');
+  ok(html.includes('if(SANDBOX){ // 沙盒：无需权限'),'沙盒放置免权限全图可建');
+  ok(html.includes("if(!SANDBOX&&netMode==='mqtt'&&!netUp)"),'沙盒不触发联机重连');
+  ok(html.includes('sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],toast})'),'沙盒接管地图加载与自动保存');
+  ok(html.includes('if(window.__sbSaveNow)try{window.__sbSaveNow()}catch(e){}'),'沙盒存档重定向到 sandbox 模块');
+  ok(html.includes('id="sbBtn"'),'大厅有沙盒入口按钮');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
