@@ -37,7 +37,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.autoRotate = true;
 controls.autoRotateSpeed = 1.2;
 
-const splat = new SplatMesh({ url: './hornedlizard.spz' });
+const splat = new SplatMesh({ url: './hornedlizard-small.spz' });
 splat.quaternion.set(1, 0, 0, 0); // SPZ 是 Y-up 翻转修正
 scene.add(splat);
 
