@@ -369,7 +369,8 @@ console.log('套件11：单人沙盒模式');
   const tpMod=await import(new URL('../dlc/terrain-paint.js',import.meta.url));
   const bpMod=await import(new URL('../dlc/block-paint.js',import.meta.url));
   const zpMod=await import(new URL('../dlc/zone-paint.js',import.meta.url));
-  const fn=new Function('sanitizeTerrain','sanitizeBlocks','sanitizeZones','sanitizeZoneCells',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain,bpMod.sanitizeBlocks,zpMod.sanitizeZones,zpMod.sanitizeZoneCells);
+  const bdMod=await import(new URL('../dlc/building/core.js',import.meta.url));
+  const fn=new Function('sanitizeTerrain','sanitizeBlocks','sanitizeZones','sanitizeZoneCells','sanitizeBuilding','serializeBuilding',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain,bpMod.sanitizeBlocks,zpMod.sanitizeZones,zpMod.sanitizeZoneCells,bdMod.sanitizeBuilding,bdMod.serializeBuilding);
   ok(fn.clampSize(0)===40&&fn.clampSize(99999)===300&&fn.clampSize(120)===120,'地图尺寸收敛在 40-300 米');
   ok(fn.clampSize('85.6')===86,'非整尺寸四舍五入');
   let r=fn.normalizeRec({id:'sb_x',name:'  测试  ',size:'200',placements:['tree|1.00|2.00',42,null,'x'.repeat(80)],created:'bad'});
@@ -378,6 +379,13 @@ console.log('套件11：单人沙盒模式');
   ok(fn.normalizeRec(null)===null&&fn.normalizeRec({})===null,'无 id 的坏记录被拒');
   r=fn.normalizeRec({id:'ok',placements:Array(25000).fill('tree|0|0')});
   ok(r.placements.length===20000,'放置数量上限 2 万条防炸档');
+  // 建造系统数据随地图存取
+  ok(r.building&&typeof r.building==='object'&&r.building.walls,'存档记录含建造数据字段');
+  let rb=fn.normalizeRec({id:'bd',size:200,building:{walls:{'0,0,0':1,'bad':9,'999,999,0':1},floors:{'1,1':2,'x':3},furniture:{f1:{type:1,x:0,z:0,rot:9}},zones:{'2,2':5}}});
+  ok(rb.building.walls['0,0,0']===1&&!rb.building.walls['bad']&&!rb.building.walls['999,999,0'],'建造坏档清洗：非法墙键被滤');
+  ok(rb.building.floors['1,1']===2&&!rb.building.floors.x,'建造坏档清洗：非法地板被滤');
+  ok(rb.building.furniture.f1&&rb.building.furniture.f1.rot===1,'建造坏档清洗：家具朝向收敛');
+  ok(rb.building.zones['2,2']===5,'建造区域数据保留');
 
   // index.html 接线关键点
   ok(html.includes("const SANDBOX=SBQ.get('mode')==='sandbox'"),'沙盒模式入口参数解析');
@@ -453,7 +461,7 @@ console.log('套件14：地形画笔');
   ok(html.includes("tpApi=await import('./dlc/terrain-paint.js')"),'沙盒模式加载地形画笔模块');
   ok(html.includes('tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷');
   ok(html.includes('tpApi.dragPaint(gh[0].point.x,gh[0].point.z)'),'拖动连续刷地形');
-  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
+  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); return; }'),'画笔拖动不触发放置/选中');
   ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
   ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');

@@ -311,6 +311,7 @@ const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
 let tpApi=null,bpApi=null,zpApi=null,ppApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态
+let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界式建造系统：模块句柄与共享状态
 function groundY(x,z){
   if(SANDBOX)return 0;
   if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
@@ -1175,6 +1176,24 @@ renderer.domElement.addEventListener('pointerdown',e=>{
     raycaster.setFromCamera(pointer,camera);
     const gh=raycaster.intersectObjects(groundMeshes,true);
     if(gh.length){ ppApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bdWalls&&bdWalls.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bdWalls.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bdFurn&&bdFurn.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bdFurn.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bdRooms&&bdRooms.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bdRooms.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
   }
 });
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -1189,6 +1208,9 @@ renderer.domElement.addEventListener('pointermove',e=>{
       else if(bpApi&&bpApi.isEnabled())bpApi.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(zpApi&&zpApi.isEnabled())zpApi.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(ppApi&&ppApi.isEnabled())ppApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bdWalls&&bdWalls.isEnabled())bdWalls.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bdFurn&&bdFurn.isEnabled())bdFurn.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bdRooms&&bdRooms.isEnabled())bdRooms.dragPaint(gh[0].point.x,gh[0].point.z);
     }
     return;
   }
@@ -1200,7 +1222,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 renderer.domElement.addEventListener('pointerup',e=>{
   down=false;
-  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); return; }
+  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); return; }
   if(!moved){
     if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
     else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
@@ -2246,6 +2268,11 @@ if(SANDBOX){
   try{ bpApi=await import('./dlc/block-paint.js'); }catch(e){ console.warn('block-paint module load failed',e); }
   try{ zpApi=await import('./dlc/zone-paint.js'); }catch(e){ console.warn('zone-paint module load failed',e); }
   try{ ppApi=await import('./dlc/plan-paint.js'); }catch(e){ console.warn('plan-paint module load failed',e); }
+  // 环世界式建造系统（墙体地板/家具/房间区域蓝图），数据共用一份 state + history
+  try{ bdCore=await import('./dlc/building/core.js'); }catch(e){ console.warn('building core load failed',e); }
+  try{ bdWalls=await import('./dlc/building/walls.js'); }catch(e){ console.warn('building walls load failed',e); }
+  try{ bdFurn=await import('./dlc/building/furniture.js'); }catch(e){ console.warn('building furniture load failed',e); }
+  try{ bdRooms=await import('./dlc/building/rooms.js'); }catch(e){ console.warn('building rooms load failed',e); }
   const paintTouch=()=>{ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} };
   // 四把画笔互斥：启用一把时把另外几把收起（只关别人，避免重入）
   const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); };
@@ -2253,11 +2280,41 @@ if(SANDBOX){
   if(SB_MAP_ID&&bpApi)bpApi.initBlockPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,isCellUsed:(x,z)=>cellUsed.has(cellKey(x*CELL,z*CELL)),onEnable:paintExclusive});
   if(SB_MAP_ID&&zpApi)zpApi.initZonePaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
   if(SB_MAP_ID&&ppApi)ppApi.initPlanPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,buildBlocks:list=>{ if(bpApi)bpApi.paintCells(list); }});
+  // 建造系统初始化：与画笔互斥，三模块共享 state/history，一个入口按钮统一切换
+  if(SB_MAP_ID&&bdCore&&bdWalls&&bdFurn&&bdRooms){
+    bdState=bdCore.createState();
+    const bdHist=bdCore.createHistory();
+    const bdMods={bdw:bdWalls,bdf:bdFurn,bdr:bdRooms};
+    const bdEnable=n=>{ for(const k in bdMods) if(k!==n) bdMods[k].setOn(false); };
+    const bdAll=n=>{ paintExclusive(n); bdEnable(n); };
+    bdWalls.initWalls({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:bdAll,history:bdHist,state:bdState});
+    bdFurn.initFurniture({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:bdAll,history:bdHist,state:bdState});
+    bdRooms.initRooms({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:bdAll,history:bdHist,state:bdState});
+    if(document.getElementById('fuBtn'))document.getElementById('fuBtn').style.display='none'; // 家具入口并入建造菜单
+    const bdBtn=document.createElement('button');
+    bdBtn.id='bdBtn'; bdBtn.textContent='🏗 建造';
+    bdBtn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:52px;margin-left:304px;z-index:41;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#fffdf0e8;color:#40536a;font-size:12px;font-weight:800;box-shadow:0 4px 0 #75b8c2;cursor:pointer;font-family:system-ui,sans-serif';
+    const bdBar=document.createElement('div');
+    bdBar.id='bdBar';
+    bdBar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:88px;z-index:42;display:none;gap:6px;padding:6px 10px;border:2px solid #fff;border-radius:12px;background:#fffdf0ee;box-shadow:0 6px 14px #466b7340;font-family:system-ui,sans-serif';
+    bdBar.innerHTML=`<button data-bd="bdw" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">🧱 墙与地板</button>
+      <button data-bd="bdf" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">🛋 家具</button>
+      <button data-bd="bdr" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">🏠 房间/蓝图</button>
+      <button data-bdx="1" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">✕</button>`;
+    bdBtn.onclick=()=>{ bdBar.style.display=bdBar.style.display==='none'?'flex':'none'; };
+    bdBar.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{
+      const m=bdMods[b.dataset.bd]; if(m)m.setOn(true); bdBar.style.display='none';
+    });
+    bdBar.querySelector('[data-bdx]').onclick=()=>{ bdEnable(''); bdBar.style.display='none'; };
+    document.body.appendChild(bdBtn); document.body.appendChild(bdBar);
+  }
   if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],
     getTerrain:()=>tpApi?tpApi.getTerrainData():{},applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); },
     getBlocks:()=>bpApi?bpApi.getBlockData():{},applyBlocks:b=>{ if(bpApi)bpApi.applyBlockData(b); },
     getZones:()=>zpApi?zpApi.getZoneData():{},applyZones:d=>{ if(zpApi)zpApi.applyZoneData(d); },
-    getPlans:()=>ppApi?ppApi.getPlanData():{},applyPlans:p=>{ if(ppApi)ppApi.applyPlanData(p); },toast});
+    getPlans:()=>ppApi?ppApi.getPlanData():{},applyPlans:p=>{ if(ppApi)ppApi.applyPlanData(p); },
+    getBuilding:()=>bdCore&&bdState?bdCore.serializeBuilding(bdState):{},
+    applyBuilding:raw=>{ raw=raw||{}; if(bdWalls)bdWalls.applyBuildingData(raw); if(bdFurn)bdFurn.applyFurnitureData(raw.furniture||{}); if(bdRooms)bdRooms.applyRoomsData(raw.zones||{}); },toast});
   else toast('沙盒模块加载失败，请刷新重试');
 }else if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);

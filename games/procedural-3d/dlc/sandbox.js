@@ -8,6 +8,7 @@
 import {sanitizeTerrain} from './terrain-paint.js';
 import {sanitizeBlocks} from './block-paint.js';
 import {sanitizeZones, sanitizeZoneCells} from './zone-paint.js';
+import {sanitizeBuilding, serializeBuilding} from './building/core.js';
 // 规划蓝图与方块同格式，复用 sanitizeBlocks 清洗
 
 const DB_NAME = 'gw3d_sandbox', STORE = 'maps';
@@ -40,7 +41,9 @@ export function normalizeRec(raw) {
   const zones = sanitizeZones(raw.zones);
   const zoneCells = sanitizeZoneCells(raw.zoneCells, Object.keys(zones));
   const plans = sanitizeBlocks(raw.plans);
-  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size: clampSize(raw.size), placements, terrain, blocks, zones, zoneCells, plans, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
+  const size = clampSize(raw.size);
+  const building = serializeBuilding(sanitizeBuilding(raw.building, Math.floor((size / 2 - 2) / 2))); // 清洗后存普通对象，格子上限=世界半宽/CELL
+  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size, placements, terrain, blocks, zones, zoneCells, plans, building, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtT = ts => { try { return new Date(ts).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -99,7 +102,7 @@ function showManager(ctx) {
 }
 
 // ---------- 进入地图后的运行时 ----------
-let curRec = null, saveTimer = null, getPlacements = null, getTerrain = null, getBlocks = null, getZones = null, getPlans = null, toastFn = () => {};
+let curRec = null, saveTimer = null, getPlacements = null, getTerrain = null, getBlocks = null, getZones = null, getPlans = null, getBuilding = null, toastFn = () => {};
 async function saveNow(silent) {
   if (!curRec || !getPlacements) return;
   curRec.placements = getPlacements().slice(0, 20000);
@@ -107,6 +110,7 @@ async function saveNow(silent) {
   if (getBlocks) curRec.blocks = getBlocks();
   if (getZones) { const z = getZones(); curRec.zones = z.zones; curRec.zoneCells = z.zoneCells; }
   if (getPlans) curRec.plans = getPlans();
+  if (getBuilding) curRec.building = getBuilding();
   curRec.ts = Date.now();
   try { await idbPut(curRec); if (!silent && toastFn) toastFn('已保存「' + curRec.name + '」'); }
   catch (e) { if (toastFn) toastFn('保存失败：' + (e && e.message)); }
@@ -135,6 +139,7 @@ export function initSandbox(opts) {
   getBlocks = opts.getBlocks || (() => ({}));
   getZones = opts.getZones || (() => ({ zones: {}, zoneCells: {} }));
   getPlans = opts.getPlans || (() => ({}));
+  getBuilding = opts.getBuilding || null;
   // 沙盒不联网：隐藏联机专属入口，避免误导
   ['netToggle', 'voiceBtn', 'pttBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
   if (!opts.mapId) { showManager({}); return; }
@@ -149,6 +154,7 @@ export function initSandbox(opts) {
     try { if (opts.applyBlocks) opts.applyBlocks(curRec.blocks); } catch (e) { console.warn('sandbox blocks apply failed', e); }
     try { if (opts.applyZones) opts.applyZones({ zones: curRec.zones, zoneCells: curRec.zoneCells }); } catch (e) { console.warn('sandbox zones apply failed', e); }
     try { if (opts.applyPlans) opts.applyPlans(curRec.plans); } catch (e) { console.warn('sandbox plans apply failed', e); }
+    try { if (opts.applyBuilding) opts.applyBuilding(curRec.building); } catch (e) { console.warn('sandbox building apply failed', e); }
     if (toastFn) toastFn('沙盒地图：' + curRec.name + '（建造自动保存）', 2600);
   }).catch(e => { if (toastFn) toastFn('存档读取失败：' + (e && e.message)); showManager({}); });
 }
