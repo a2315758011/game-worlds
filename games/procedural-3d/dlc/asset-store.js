@@ -64,9 +64,9 @@ async function loadAssetGlb(rec) {
 
 // 尺寸归一：最长边收到目标尺寸（默认 1.7，约一格），底部贴地
 function fitModel(root, target) {
-  const box = new T().Box3().setFromObject(root);
+  const box = new (T().Box3)().setFromObject(root);
   if (box.isEmpty()) return;
-  const size = box.getSize(new T().Vector3());
+  const size = box.getSize(new (T().Vector3)());
   const maxD = Math.max(size.x, size.y, size.z) || 1;
   root.scale.multiplyScalar((target || 1.7) / maxD);
   box.setFromObject(root);
@@ -76,12 +76,12 @@ function fitModel(root, target) {
 // ---------- 放置（netPlace/placeAt 调用，同步返回占位组，模型异步挂载） ----------
 let phGeo = null, phMat = null; // 占位块共享几何体/材质（标记 shared，不随放置/拆除反复建删）
 export function makePlaced(kind, x, z) {
-  const g = new T().Group();
+  const g = new (T().Group)();
   g.position.set(x, ctx.groundY ? ctx.groundY(x, z) : 0, z);
   g.userData.kind = kind; g.userData.dynamic = true;
   // 占位块：模型加载前可见可选中，加载成功后隐藏；加载失败保留（可选中拆除）
-  if (!phGeo) { phGeo = new T().BoxGeometry(.7, .7, .7); phGeo.userData.shared = true; phMat = new T().MeshBasicMaterial({ color: 0x9ecbff, transparent: true, opacity: .35 }); phMat.userData.shared = true; }
-  const ph = new T().Mesh(phGeo, phMat);
+  if (!phGeo) { phGeo = new (T().BoxGeometry)(.7, .7, .7); phGeo.userData.shared = true; phMat = new (T().MeshBasicMaterial)({ color: 0x9ecbff, transparent: true, opacity: .35 }); phMat.userData.shared = true; }
+  const ph = new (T().Mesh)(phGeo, phMat);
   ph.name = 'bpPlaceholder'; ph.position.y = .35; g.add(ph);
   ctx.world.add(g); ctx.pickables.push(g);
   const id = kind.slice(2);
