@@ -1440,6 +1440,7 @@ function animate(){
   if(combat)combat.combatTick(dt,t);
   if(mbApi)mbApi.tick(dt);
   let py;
+  if(CastleMod)CastleMod.tick(dt,t); // 城堡动画/传送阵/音乐每帧照常走，管理员飞行时也不停摆
   if(flyMode){
     if(keys.has('Space'))flyY+=6.5*dt;
     if(keys.has('ShiftLeft')||keys.has('ShiftRight'))flyY-=6.5*dt;
@@ -1450,7 +1451,6 @@ function animate(){
     const cr=CastleMod.playerHeight(myCF,playerX,playerZ);
     py=cr.y==null?groundY(playerX,playerZ):cr.y;
     if(cr.cf!==myCF){ myCF=cr.cf; if(ambienceApi)ambienceApi.setDance(myCF===2); if(netUp)pub(posMsg()); }
-    CastleMod.tick(dt,t);
   }else py=groundY(playerX,playerZ);
   player.position.set(playerX,py,playerZ);
   target.lerp(new THREE.Vector3(playerX,py+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
@@ -2540,7 +2540,7 @@ if(combat){
   combat.initCombat({
     scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
     placedObjs,playerPos:()=>({x:playerX,z:playerZ}),
-    respawn:()=>{ playerX=0; playerZ=5.4; },
+    respawn:()=>{ playerX=0; playerZ=5.4; if(flyMode)flyY=groundY(0,5.4)+.1; },
     openProfile:openSelfPanel
   });
 }

@@ -1289,5 +1289,34 @@ console.log('套件34：GW-UGC 2.0 适配中心');
   ok(specSrc.includes('G8 运行时系统'), '规范文档记录八大模块验收');
 }
 
+// ---------- 套件35：管理员飞行审计修复（城堡tick不停摆+重生高度复位） ----------
+console.log('套件35：飞行审计修复');
+{
+  // 修复1：城堡tick提升到飞行分支之外，管理员飞行时城堡动画/传送阵/音乐不停摆
+  ok(html.includes('if(CastleMod)CastleMod.tick(dt,t);'),'城堡tick每帧无条件执行');
+  const tickIdx=html.indexOf('if(CastleMod)CastleMod.tick(dt,t);');
+  const flyIdx=html.indexOf('if(flyMode){');
+  ok(tickIdx>0&&flyIdx>tickIdx,'城堡tick在飞行分支之前执行');
+  ok(!html.includes("if(netUp)pub(posMsg()); }\n    CastleMod.tick(dt,t);"),'行走分支不再重复调用城堡tick');
+  // 修复2：死亡重生时飞行高度复位，不会悬在出生点上空
+  ok(html.includes('respawn:()=>{ playerX=0; playerZ=5.4; if(flyMode)flyY=groundY(0,5.4)+.1; }'),'死亡重生时飞行高度复位到出生点地面');
+  // 行为测试：提取toggleFly源码，验证开关切换与关闭时广播落地
+  const m=html.match(/function toggleFly\(\)\{[\s\S]*?\n\}/);
+  ok(!!m&&m[0].includes('pub(posMsg())'),'能提取toggleFly且关闭时广播位置');
+  if(m){
+    const calls=[];
+    const fn=new Function('isAdmin','document','player','groundY','playerX','playerZ','netUp','pub','posMsg','toast',[
+      'let flyMode=false, flyY=0;',
+      m[0],
+      'toggleFly(); toggleFly();',
+      'return {flyMode,flyY};'
+    ].join('\n'));
+    const r=fn(()=>true,{getElementById:()=>({textContent:''})},{position:{y:2}},()=>1,0,0,true,
+      msg=>calls.push(msg),()=>({t:'pos',fy:'SENTINEL'}),()=>{});
+    ok(r.flyMode===false,'两次点击后飞行回到关闭态');
+    ok(calls.length===1&&calls[0].t==='pos'&&calls[0].fy==='SENTINEL','关闭飞行时广播一次落地位置');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
