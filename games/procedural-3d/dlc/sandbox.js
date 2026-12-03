@@ -6,6 +6,7 @@
 // 玩法设计路线：P1 自由搭建（本版）→ P2 机关互动 → P3 规则刷怪 → P4 P2P/局域网共享。
 
 import {sanitizeTerrain} from './terrain-paint.js';
+import {sanitizeBlocks} from './block-paint.js';
 
 const DB_NAME = 'gw3d_sandbox', STORE = 'maps';
 let dbp = null;
@@ -33,7 +34,8 @@ export function normalizeRec(raw) {
   const id = String(raw.id || '').slice(0, 40); if (!id) return null;
   const placements = Array.isArray(raw.placements) ? raw.placements.filter(k => typeof k === 'string' && k.length < 64).slice(0, 20000) : [];
   const terrain = sanitizeTerrain(raw.terrain);
-  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size: clampSize(raw.size), placements, terrain, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
+  const blocks = sanitizeBlocks(raw.blocks);
+  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size: clampSize(raw.size), placements, terrain, blocks, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtT = ts => { try { return new Date(ts).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -92,11 +94,12 @@ function showManager(ctx) {
 }
 
 // ---------- 进入地图后的运行时 ----------
-let curRec = null, saveTimer = null, getPlacements = null, getTerrain = null, toastFn = () => {};
+let curRec = null, saveTimer = null, getPlacements = null, getTerrain = null, getBlocks = null, toastFn = () => {};
 async function saveNow(silent) {
   if (!curRec || !getPlacements) return;
   curRec.placements = getPlacements().slice(0, 20000);
   if (getTerrain) curRec.terrain = getTerrain();
+  if (getBlocks) curRec.blocks = getBlocks();
   curRec.ts = Date.now();
   try { await idbPut(curRec); if (!silent && toastFn) toastFn('已保存「' + curRec.name + '」'); }
   catch (e) { if (toastFn) toastFn('保存失败：' + (e && e.message)); }
@@ -122,6 +125,7 @@ export function initSandbox(opts) {
   toastFn = opts.toast || (() => {});
   getPlacements = opts.getPlacements || (() => []);
   getTerrain = opts.getTerrain || (() => ({}));
+  getBlocks = opts.getBlocks || (() => ({}));
   // 沙盒不联网：隐藏联机专属入口，避免误导
   ['netToggle', 'voiceBtn', 'pttBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
   if (!opts.mapId) { showManager({}); return; }
@@ -133,6 +137,7 @@ export function initSandbox(opts) {
     window.__sbTouch = touchSave;
     try { if (opts.applyPlacements) opts.applyPlacements(curRec.placements); } catch (e) { console.warn('sandbox placements apply failed', e); }
     try { if (opts.applyTerrain) opts.applyTerrain(curRec.terrain); } catch (e) { console.warn('sandbox terrain apply failed', e); }
+    try { if (opts.applyBlocks) opts.applyBlocks(curRec.blocks); } catch (e) { console.warn('sandbox blocks apply failed', e); }
     if (toastFn) toastFn('沙盒地图：' + curRec.name + '（建造自动保存）', 2600);
   }).catch(e => { if (toastFn) toastFn('存档读取失败：' + (e && e.message)); showManager({}); });
 }

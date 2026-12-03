@@ -367,7 +367,8 @@ console.log('套件11：单人沙盒模式');
   ok(src.includes('indexedDB.open'),'沙盒存档走 IndexedDB');
   const seg=src.slice(src.indexOf('export const SB_SIZES'),src.indexOf('const esc =')).replace(/export\s+/g,'');
   const tpMod=await import(new URL('../dlc/terrain-paint.js',import.meta.url));
-  const fn=new Function('sanitizeTerrain',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain);
+  const bpMod=await import(new URL('../dlc/block-paint.js',import.meta.url));
+  const fn=new Function('sanitizeTerrain','sanitizeBlocks',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain,bpMod.sanitizeBlocks);
   ok(fn.clampSize(0)===40&&fn.clampSize(99999)===300&&fn.clampSize(120)===120,'地图尺寸收敛在 40-300 米');
   ok(fn.clampSize('85.6')===86,'非整尺寸四舍五入');
   let r=fn.normalizeRec({id:'sb_x',name:'  测试  ',size:'200',placements:['tree|1.00|2.00',42,null,'x'.repeat(80)],created:'bad'});
@@ -451,7 +452,7 @@ console.log('套件14：地形画笔');
   ok(html.includes("tpApi=await import('./dlc/terrain-paint.js')"),'沙盒模式加载地形画笔模块');
   ok(html.includes('tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷');
   ok(html.includes('tpApi.dragPaint(gh[0].point.x,gh[0].point.z)'),'拖动连续刷地形');
-  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
+  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
   ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
   ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
@@ -493,6 +494,35 @@ console.log('套件16：资源商店健壮性');
   ok((storeSrc.match(/new T\(\)\.BoxGeometry/g)||[]).length===1,'占位几何体只创建一次（模块级复用）');
   try{ const m=await import('../dlc/asset-store.js'); ok(typeof m.makePlaced==='function'&&typeof m.renderStoreTab==='function','修复后模块仍可独立加载'); }
   catch(e){ ok(false,'修复后模块仍可独立加载（'+(e&&e.message)+'）'); }
+}
+
+// ---------- 套件17：方块画笔（迷你世界式刷方块盖楼） ----------
+console.log('套件17：方块画笔');
+{
+  const bp=await import(new URL('../dlc/block-paint.js',import.meta.url));
+  ok(bp.BP_TYPES.length===5&&bp.BP_TYPES.every(t=>t.id>=1&&t.color),'五种方块类型在位');
+  ok(bp.BP_HMIN===1&&bp.BP_HMAX===8,'层数范围1-8层');
+  ok(bp.encodeBlock(2,3)===203&&bp.decodeBlock(203).t===2&&bp.decodeBlock(203).h===3,'类型与层数编解码一致');
+  const s=bp.sanitizeBlocks({'0|0':203,'1|1':108,bad:3,'2|2':999,'3|3':0,'4|4':2.5,'5|5':908,'6|6':-104});
+  ok(Object.keys(s).length===2&&s['0|0']===203&&s['1|1']==108,'非法键值被清洗（坏键/越界类型/越界层数/小数/负数）');
+  ok(Object.keys(bp.sanitizeBlocks(null)).length===0&&Object.keys(bp.sanitizeBlocks([1])).length===0,'空与数组输入返回空表');
+  const big={}; for(let i=0;i<bp.BP_MAX+100;i++)big[(i%200)+'|'+i]=101;
+  ok(Object.keys(bp.sanitizeBlocks(big)).length===bp.BP_MAX,'方块总数上限防炸档');
+  // sandbox.js 存档接线
+  const sb=await import(new URL('../dlc/sandbox.js',import.meta.url));
+  const r=sb.normalizeRec({id:'t',blocks:{'0|0':203,bad:1},placements:[]});
+  ok(r.blocks&&r.blocks['0|0']===203&&Object.keys(r.blocks).length===1,'存档记录携带清洗后的方块数据');
+  // index.html 接线关键点
+  ok(html.includes("bpApi=await import('./dlc/block-paint.js')"),'沙盒模式加载方块画笔模块');
+  ok(html.includes('bpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷方块');
+  ok(html.includes('else if(bpApi&&bpApi.isEnabled())bpApi.dragPaint(gh[0].point.x,gh[0].point.z);'),'拖动连续刷方块');
+  ok(html.includes('if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint();'),'收笔两把画笔都复位');
+  ok(html.includes('getBlocks:()=>bpApi?bpApi.getBlockData():{}'),'方块数据随沙盒存档保存');
+  ok(html.includes('applyBlocks:b=>{ if(bpApi)bpApi.applyBlockData(b); }'),'进图恢复已刷方块');
+  ok(html.includes('isCellUsed:(x,z)=>cellUsed.has(cellKey(x,z))'),'有物件的格子不刷方块，避免穿模');
+  ok(html.includes('onEnable:n=>{ if(n===\'terrain\'&&bpApi)bpApi.setOn(false); }'),'两把画笔互斥开关');
+  // 模块可独立加载
+  ok(typeof bp.initBlockPaint==='function'&&typeof bp.applyBlockData==='function'&&typeof bp.setOn==='function','方块画笔模块导出完整');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

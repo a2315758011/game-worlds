@@ -93,8 +93,12 @@ function setEnabled(v) {
   if (uiBar) uiBar.style.display = on ? 'flex' : 'none';
   if (uiBtn) uiBtn.style.background = on ? '#d8f3e4' : '#fffdf0e8';
   updateOverlayVisible();
-  if (on && C && C.toast) C.toast('点/拖地面刷地形；选颜色和刷子大小，🧽擦回草地');
+  if (on && C) {
+    if (C.onEnable) C.onEnable('terrain');
+    if (C.toast) C.toast('点/拖地面刷地形；选颜色和刷子大小，🧽擦回草地');
+  }
 }
+export function setOn(v) { setEnabled(!!v); }
 function buildUI() {
   uiBtn = document.createElement('button');
   uiBtn.id = 'tpBtn';
