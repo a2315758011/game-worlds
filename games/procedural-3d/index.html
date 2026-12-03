@@ -75,6 +75,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 .cpeer .dot{width:10px;height:10px;border-radius:50%;background:#79d887;flex:none}
 .cpeer .cnt{margin-left:auto;font-size:10px;background:#ff5252;color:#fff;border-radius:999px;padding:2px 7px}
 .cpeer .gear{flex:none;width:28px;height:28px;border-radius:9px;border:1px solid #d8e6d0;background:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}
+.cpeer .icon{flex:none;width:28px;height:28px;border-radius:9px;border:1px solid #d8e6d0;background:#fff;font-size:13px;line-height:1;cursor:pointer;padding:0}
 #peerBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#fff;border-radius:14px;padding:14px;min-width:240px;max-width:88vw;box-shadow:0 10px 30px #0003;display:none}
 #peerBox .vrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;color:#40536a;border-bottom:1px solid #f0f0f0}
 #peerBox .vrow:last-child{border-bottom:none}
@@ -2099,7 +2100,8 @@ function renderChat(){
     h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${m.img}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
   }else if(!chatPeer){
     const ps=[...remotes.keys()];
-    h=ps.length?ps.map(id=>`<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}<button class="gear" type="button" data-pgear="${chatEsc(id)}" title="玩家信息与管理">⚙️</button></div>`).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
+    const adm=isAdmin();
+    h=ps.length?ps.map(id=>{const muted=voiceApi&&voiceApi.mutedSet.has(id);return `<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}${adm?`<button class="icon" type="button" data-pmute="${chatEsc(id)}" title="${muted?'解除禁言':'语音禁言'}">${muted?'🔇':'🎙'}</button><button class="icon" type="button" data-ptp="${chatEsc(id)}" title="传送到TA身边">🚀</button>`:''}<button class="gear" type="button" data-pgear="${chatEsc(id)}" title="玩家信息与管理">⚙️</button></div>`;}).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
   }else{
     dmUnread[chatPeer]=0; updChatDot();
     const arr=chatLog.dm[chatPeer]||[];
@@ -2112,6 +2114,8 @@ function renderChat(){
   if(back)back.onclick=()=>{chatPeer=null;renderChat();};
   chatBody.querySelectorAll('.cpeer').forEach(el=>el.onclick=()=>{chatPeer=el.dataset.pid;renderChat();});
   chatBody.querySelectorAll('[data-pgear]').forEach(el=>el.onclick=e=>{e.stopPropagation();openPeerPanel(el.dataset.pgear);});
+  chatBody.querySelectorAll('[data-pmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();ensureVoice().then(()=>{ if(voiceApi){ voiceApi.muteToggle(el.dataset.pmute); renderChat(); } });});
+  chatBody.querySelectorAll('[data-ptp]').forEach(el=>el.onclick=e=>{e.stopPropagation();tpToPeer(el.dataset.ptp);});
 }
 // ---------- 玩家信息与管理面板 ----------
 const peerBox=document.getElementById('peerBox'),peerInfo=document.getElementById('peerInfo'),peerOps=document.getElementById('peerOps');
@@ -2131,10 +2135,8 @@ function renderPeerPanel(){
   let ops='<button type="button" id="peerDm">💬 私聊</button>';
   if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理':'任命管理'}</button>`;
   if(isAdmin()){
-    ops+=`<button type="button" id="peerMute">${voiceApi&&voiceApi.mutedSet.has(peerTarget)?'解除禁言':'🎙 禁言'}</button>`;
     const listening=voiceApi&&voiceApi.listenTarget===peerTarget;
     ops+=`<button type="button" id="peerListen" style="${listening?'background:#e8f2ff;border-color:#7ab8f5;color:#2b6cb0':''}">${listening?'👂 监听中':'👂 监听'}</button>`;
-    ops+='<button type="button" id="peerTp">🚀 传送</button>';
   }
   ops+='<button type="button" id="peerClr">🗑 清记录</button>';
   peerOps.innerHTML=ops;
@@ -2146,26 +2148,22 @@ function renderPeerPanel(){
     pubRoles(); applyRoles(); renderPeerPanel();
     toast((wasAdmin?'已收回 ':'已任命 ')+remoteName(peerTarget)+' 的管理员权限');
   };
-  const mu=document.getElementById('peerMute');
-  if(mu)mu.onclick=()=>{ ensureVoice().then(()=>{ if(voiceApi){ voiceApi.muteToggle(peerTarget); renderPeerPanel(); } }); };
   const li=document.getElementById('peerListen');
   if(li)li.onclick=()=>{ ensureVoice().then(()=>{ if(!voiceApi)return;
     const on=voiceApi.setListen(peerTarget); renderPeerPanel();
     toast(on?('正在监听 '+remoteName(peerTarget)+'：能听到TA说话和TA周围的声音'):'已停止监听');
   }); };
-  const tp=document.getElementById('peerTp');
-  if(tp)tp.onclick=()=>{
-    const g=remotes.get(peerTarget); if(!g)return;
-    const tx=(g.userData.tx!=null)?g.userData.tx:g.position.x, tz=(g.userData.tz!=null)?g.userData.tz:g.position.z;
-    const dx=tx-playerX, dz=tz-playerZ, dist=Math.hypot(dx,dz)||1;
-    myCF=g.userData.cf||0;
-    playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;
-    if(netUp)pub(posMsg());
-    closePeerPanel();
-    toast('已传送到 '+remoteName(peerTarget)+' 身边');
-  };
   const cl=document.getElementById('peerClr');
   if(cl)cl.onclick=()=>{ delete chatLog.dm[peerTarget]; chatPersist(); closePeerPanel(); renderChat(); toast('已清空和 '+remoteName(peerTarget)+' 的聊天记录'); };
+}
+function tpToPeer(id){
+  const g=remotes.get(id); if(!g)return;
+  const tx=(g.userData.tx!=null)?g.userData.tx:g.position.x, tz=(g.userData.tz!=null)?g.userData.tz:g.position.z;
+  const dx=tx-playerX, dz=tz-playerZ, dist=Math.hypot(dx,dz)||1;
+  myCF=g.userData.cf||0;
+  playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;
+  if(netUp)pub(posMsg());
+  toast('已传送到 '+remoteName(id)+' 身边');
 }
 function openPeerPanel(id){ peerTarget=id; peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
 function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; }
