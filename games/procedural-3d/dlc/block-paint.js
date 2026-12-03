@@ -46,7 +46,8 @@ export function rectCells(x0, z0, x1, z1, mode) {
 }
 
 // ---------- 运行时（只在沙盒地图内初始化） ----------
-let C = null; // {THREE, scene, SB_SIZE, CELL, toast, onChange, isCellUsed, onEnable}
+let C = null; // {THREE, scene, SB_SIZE, SB_LIMIT, CELL, toast, onChange, isCellUsed, onEnable}
+let LIM = 0; // 格子序号边界（SB_LIMIT 是世界单位，序号要除以 CELL）
 let mesh = null, dummy = null, col = null, preview = null;
 let blocks = new Map();
 let brush = 1, type = 1, height = 3, on = false;
@@ -63,7 +64,7 @@ function rebuild() {
   for (const [k, v] of blocks) {
     const [x, z] = k.split('|').map(Number);
     const { t, h } = decodeBlock(v);
-    dummy.position.set(x, h / 2, z);
+    dummy.position.set(x * C.CELL, h / 2, z * C.CELL); // 格子序号×CELL=世界坐标，与地面网格/地形颜色对齐
     dummy.scale.set(C.CELL * 0.96, h, C.CELL * 0.96);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
@@ -82,7 +83,7 @@ function queueRebuild() {
 function recordKey(key) { if (stroke && !stroke.has(key)) stroke.set(key, blocks.has(key) ? blocks.get(key) : null); }
 function applyCell(x, z) {
   const key = x + '|' + z;
-  if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) return false;
+  if (Math.abs(x) > LIM || Math.abs(z) > LIM) return false;
   if (!type) { // 擦除不受物件格子限制，否则先刷后摆的方块永远擦不掉
     if (!blocks.has(key)) return false;
     recordKey(key); blocks.delete(key); return true;
@@ -113,7 +114,7 @@ function updatePreview() {
   if (rectMode && rectStart && rectLast) {
     const [x0, z0] = rectStart, [x1, z1] = rectLast;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    preview.position.set(cx, 0.12, cz);
+    preview.position.set(cx * C.CELL, 0.12, cz * C.CELL);
     preview.scale.set(Math.abs(x1 - x0) + 1, 1, Math.abs(z1 - z0) + 1).multiplyScalar(C.CELL);
     preview.visible = true;
   } else preview.visible = false;
@@ -186,6 +187,7 @@ export function initBlockPaint(ctx) {
   if (!ctx || !ctx.THREE || !ctx.scene) return;
   C = ctx;
   C.SB_LIMIT = ctx.SB_LIMIT !== undefined ? ctx.SB_LIMIT : ctx.SB_SIZE / 2 - 2;
+  LIM = Math.max(1, Math.floor(C.SB_LIMIT / C.CELL)); // 世界半宽换算成格子序号边界
   const geo = new ctx.THREE.BoxGeometry(1, 1, 1);
   const mat = new ctx.THREE.MeshLambertMaterial({ color: 0xffffff });
   mesh = new ctx.THREE.InstancedMesh(geo, mat, BP_MAX);

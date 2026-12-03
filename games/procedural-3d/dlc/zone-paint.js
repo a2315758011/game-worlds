@@ -39,6 +39,7 @@ export function sanitizeZoneCells(raw, zoneIds) {
 
 // ---------- 运行时（只在沙盒地图内初始化） ----------
 let C = null; // {THREE, scene, SB_SIZE, SB_LIMIT, CELL, toast, onChange, onEnable}
+let LIM = 0; // 格子序号边界（SB_LIMIT 是世界单位，序号要除以 CELL）
 let overlay = null, tex = null, c2d = null, N = 0;
 let zones = new Map();   // id(数字) -> 名字
 let cells = new Map();   // 'x|z' -> id
@@ -70,7 +71,7 @@ function paintBrush(wx, wz) {
   let changed = false;
   for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
     const x = cx + dx, z = cz + dz, key = x + '|' + z;
-    if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) continue;
+    if (Math.abs(x) > LIM || Math.abs(z) > LIM) continue;
     if (!curZone) { if (cells.has(key)) { recordKey(key); cells.delete(key); drawCell(x, z, 0); changed = true; } }
     else if (cells.get(key) !== curZone) {
       if (!cells.has(key) && cells.size >= ZCELL_MAX) continue;
@@ -187,6 +188,7 @@ export function initZonePaint(ctx) {
   if (!ctx || !ctx.THREE || !ctx.scene) return;
   C = ctx;
   C.SB_LIMIT = ctx.SB_LIMIT !== undefined ? ctx.SB_LIMIT : ctx.SB_SIZE / 2 - 2;
+  LIM = Math.max(1, Math.floor(C.SB_LIMIT / C.CELL)); // 世界半宽换算成格子序号边界
   N = Math.max(2, Math.round(ctx.SB_SIZE / ctx.CELL));
   const cv = document.createElement('canvas'); cv.width = N; cv.height = N;
   c2d = cv.getContext('2d');

@@ -520,7 +520,7 @@ console.log('套件17：方块画笔');
   ok(html.includes('if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint();'),'收笔两把画笔都复位');
   ok(html.includes('getBlocks:()=>bpApi?bpApi.getBlockData():{}'),'方块数据随沙盒存档保存');
   ok(html.includes('applyBlocks:b=>{ if(bpApi)bpApi.applyBlockData(b); }'),'进图恢复已刷方块');
-  ok(html.includes('isCellUsed:(x,z)=>cellUsed.has(cellKey(x,z))'),'有物件的格子不刷方块，避免穿模');
+  ok(html.includes('isCellUsed:(x,z)=>cellUsed.has(cellKey(x*CELL,z*CELL))'),'有物件的格子不刷方块（序号×CELL换算世界坐标后查占用）');
   ok(html.includes("if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false);"),'画笔互斥开关统一接线');
   // 模块可独立加载
   ok(typeof bp.initBlockPaint==='function'&&typeof bp.applyBlockData==='function'&&typeof bp.setOn==='function','方块画笔模块导出完整');
@@ -564,9 +564,9 @@ console.log('套件19：方块画笔审计');
   const m=bpSrc.match(/function recordKey[\s\S]*?(?=function refreshSel)/);
   ok(!!m,'paintBrush 源码段可提取');
   const makePaint=(C,blocks,BP_MAX,type,height,brush)=>{
-    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild','stroke',
+    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild','stroke','LIM',
       m[0]+'; return paintBrush;')(
-      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{},undefined);
+      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{},undefined,75);
     return paint;
   };
   const baseC=()=>({CELL:2,SB_LIMIT:150,onChange:null});
@@ -676,6 +676,27 @@ console.log('套件21：UGC v1.1 ZIP加固与跨玩家分发');
   ok(specSrc.includes('防压缩炸弹')&&specSrc.includes('CRC32 校验'),'规范记录 ZIP 加固');
   ok(specSrc.includes('## 分发')&&specSrc.includes('ugc/packs/'),'规范记录静态托管分发');
   ok(!specSrc.includes('保留最近 20 个版本'),'规范移除未实现的20版本回滚承诺');
+}
+
+// ---------- 套件22：画笔坐标对齐——渲染×CELL、isCellUsed序号换算、LIM序号边界 ----------
+console.log('套件22：画笔坐标对齐修复');
+{
+  const blockSrc=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
+  const planSrc=readFileSync(join(root,'dlc/plan-paint.js'),'utf-8');
+  const zoneSrc=readFileSync(join(root,'dlc/zone-paint.js'),'utf-8');
+  const idxSrc=readFileSync(join(root,'index.html'),'utf-8');
+  // 1) rebuild 渲染位置乘 CELL，对齐地面网格
+  ok(blockSrc.includes('dummy.position.set(x * C.CELL, h / 2, z * C.CELL)'),'方块画笔渲染位置×CELL');
+  ok(planSrc.includes('dummy.position.set(x * C.CELL, h / 2, z * C.CELL)'),'规划蓝图渲染位置×CELL');
+  // 2) 预览位置×CELL
+  ok(blockSrc.includes('preview.position.set(cx * C.CELL'),'方块预览位置×CELL');
+  ok(planSrc.includes('/ 2 * C.CELL'),'规划预览位置×CELL');
+  // 3) 格子序号边界改用 LIM（世界限值÷格宽）
+  ok(blockSrc.includes('Math.floor(C.SB_LIMIT / C.CELL)')&&blockSrc.includes('Math.abs(x) > LIM'),'方块画笔序号边界用LIM');
+  ok(planSrc.includes('Math.floor(C.SB_LIMIT / C.CELL)')&&planSrc.includes('Math.abs(x) > LIM'),'规划画笔序号边界用LIM');
+  ok(zoneSrc.includes('Math.abs(x) > LIM'),'区域画笔序号边界用LIM');
+  // 4) isCellUsed 接线：序号换算世界坐标再查物件
+  ok(idxSrc.includes('cellKey(x*CELL,z*CELL)'),'isCellUsed接线按世界坐标查物件');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

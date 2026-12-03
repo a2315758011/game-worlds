@@ -2250,7 +2250,7 @@ if(SANDBOX){
   // 四把画笔互斥：启用一把时把另外几把收起（只关别人，避免重入）
   const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); };
   if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
-  if(SB_MAP_ID&&bpApi)bpApi.initBlockPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,isCellUsed:(x,z)=>cellUsed.has(cellKey(x,z)),onEnable:paintExclusive});
+  if(SB_MAP_ID&&bpApi)bpApi.initBlockPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,isCellUsed:(x,z)=>cellUsed.has(cellKey(x*CELL,z*CELL)),onEnable:paintExclusive});
   if(SB_MAP_ID&&zpApi)zpApi.initZonePaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
   if(SB_MAP_ID&&ppApi)ppApi.initPlanPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,buildBlocks:list=>{ if(bpApi)bpApi.paintCells(list); }});
   if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],

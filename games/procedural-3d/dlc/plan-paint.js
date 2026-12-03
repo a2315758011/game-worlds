@@ -5,6 +5,7 @@
 import { BP_TYPES, BP_MAX, BP_HMIN, BP_HMAX, BP_UNDO_MAX, sanitizeBlocks, encodeBlock, decodeBlock, rectCells } from './block-paint.js';
 
 let C = null;
+let LIM = 0; // 格子序号边界（SB_LIMIT 是世界单位，序号要除以 CELL）
 let mesh = null, dummy = null, col = null, preview = null;
 let plans = new Map();
 let brush = 1, type = 1, height = 3, on = false;
@@ -19,7 +20,7 @@ function rebuild() {
   for (const [k, v] of plans) {
     const [x, z] = k.split('|').map(Number);
     const { t, h } = decodeBlock(v);
-    dummy.position.set(x, h / 2, z);
+    dummy.position.set(x * C.CELL, h / 2, z * C.CELL); // 格子序号×CELL=世界坐标，与地面网格对齐
     dummy.scale.set(C.CELL * 0.96, h, C.CELL * 0.96);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
@@ -38,7 +39,7 @@ function queueRebuild() {
 function recordKey(key) { if (stroke && !stroke.has(key)) stroke.set(key, plans.has(key) ? plans.get(key) : null); }
 function applyCell(x, z) {
   const key = x + '|' + z;
-  if (Math.abs(x) > C.SB_LIMIT || Math.abs(z) > C.SB_LIMIT) return false;
+  if (Math.abs(x) > LIM || Math.abs(z) > LIM) return false;
   if (!type) { if (!plans.has(key)) return false; recordKey(key); plans.delete(key); return true; }
   if (!plans.has(key) && plans.size >= BP_MAX) return false;
   const v = encodeBlock(type, height);
@@ -64,7 +65,7 @@ function updatePreview() {
   if (!preview) return;
   if (rectMode && rectStart && rectLast) {
     const [x0, z0] = rectStart, [x1, z1] = rectLast;
-    preview.position.set((x0 + x1) / 2, 0.12, (z0 + z1) / 2);
+    preview.position.set((x0 + x1) / 2 * C.CELL, 0.12, (z0 + z1) / 2 * C.CELL);
     preview.scale.set(Math.abs(x1 - x0) + 1, 1, Math.abs(z1 - z0) + 1).multiplyScalar(C.CELL);
     preview.visible = true;
   } else preview.visible = false;
@@ -163,6 +164,7 @@ export function initPlanPaint(ctx) {
   if (!ctx || !ctx.THREE || !ctx.scene) return;
   C = ctx;
   C.SB_LIMIT = ctx.SB_LIMIT !== undefined ? ctx.SB_LIMIT : ctx.SB_SIZE / 2 - 2;
+  LIM = Math.max(1, Math.floor(C.SB_LIMIT / C.CELL)); // 世界半宽换算成格子序号边界
   const geo = new ctx.THREE.BoxGeometry(1, 1, 1);
   const mat = new ctx.THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.38, depthWrite: false });
   mesh = new ctx.THREE.InstancedMesh(geo, mat, BP_MAX);
