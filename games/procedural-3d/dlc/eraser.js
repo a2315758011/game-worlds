@@ -15,8 +15,8 @@ function eraseAt(wx, wz) {
   let changed = false;
   for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
     const x = (cx + dx) * C.CELL, z = (cz + dz) * C.CELL;
-    // 顺序：先擦叠在上面的（建造/物件），再擦地面层（方块/地形/区域/规划）
-    for (const h of ['walls', 'furn', 'rooms', 'placed', 'block', 'terrain', 'zone', 'plan']) {
+    // 顺序：先擦最上层的（怪物/建造/物件），再擦地面层（方块/地形/区域/规划）
+    for (const h of ['monsters', 'walls', 'furn', 'rooms', 'placed', 'block', 'terrain', 'zone', 'plan']) {
       const f = C.hooks[h];
       if (f && f(x, z)) changed = true;
     }

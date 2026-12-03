@@ -1211,8 +1211,14 @@ renderer.domElement.addEventListener('pointerdown',e=>{
     if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
     else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
     raycaster.setFromCamera(pointer,camera);
-    const gh=raycaster.intersectObjects(groundMeshes,true);
-    if(gh.length){ ezApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+    const gh=raycaster.intersectObjects([...groundMeshes,...pickables],true);
+    if(gh.length){
+      let pt=gh[0].point;
+      let n=gh[0].object; // 点在物件正身上：射线会穿过物件落到远处地面，改按物件落点擦，点哪擦哪
+      while(n&&!(n.userData&&n.userData.kind))n=n.parent;
+      if(n)pt=n.position;
+      ezApi.beginPaint(pt.x,pt.z); paintDrag=true;
+    }
   }
 });
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -2408,6 +2414,7 @@ if(SANDBOX){
   else toast('沙盒模块加载失败，请刷新重试');
   // 统一橡皮擦：点/拖擦掉该处所有玩家创建内容（物件/方块/地形/区域/规划/墙地板家具/房间区域），原始大陆不受影响
   if(SB_MAP_ID&&ezApi)ezApi.initEraser({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,hooks:{
+    monsters:(wx,wz)=>combat?combat.combatClearNear(wx,wz,CELL*0.71):false, // 怪物出生点刷出的怪也归橡皮擦管
     placed:(wx,wz)=>{ // 擦掉该处摆放的物件（树/屋/土地方块/出生点/UGC 等都是玩家放的）；自由摆放的物件不在格点上，按最近邻匹配
       let obj=null,best=Infinity;
       for(const o of placedObjs){const d=Math.hypot(o.position.x-wx,o.position.z-wz);if(d<best){best=d;obj=o;}}

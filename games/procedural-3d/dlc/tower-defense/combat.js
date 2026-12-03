@@ -222,6 +222,16 @@ function killMonster(m,byLocal){
   if(byLocal){ kills++; killLbl.textContent='击杀 '+kills; dmgText(m.root.position.x,m.root.position.z,'击杀!','#7ab648'); }
 }
 
+// 统一橡皮擦：清掉指针附近我模拟的怪物（不记击杀分），返回是否有清除
+export function combatClearNear(px,pz,r){
+  let cleared=false; const R2=r*r;
+  for(const [id,m] of myMonsters){
+    const dx=m.root.position.x-px,dz=m.root.position.z-pz;
+    if(dx*dx+dz*dz<=R2){ myMonsters.delete(id); C.scene.remove(m.root); C.pub({t:'tkill',id}); cleared=true; }
+  }
+  return cleared;
+}
+
 // ---------- 网络消息 ----------
 export function combatNet(d){
   if(d.t==='tmon'&&d.id!==C.myId){

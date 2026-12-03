@@ -982,6 +982,14 @@ console.log('套件26：统一橡皮擦');
     ok(hook(4,0,[far],2,R,()=>{})===false&&removed===null,'半径外最近物件不误擦');
     ok(hook(4,0,[],2,R,()=>{})===false,'空场景安全返回 false');
   }
+  // 怪物也归橡皮擦管：出生点刷出的怪不随出生点消失，需单独清
+  const cb=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(typeof cb.combatClearNear==='function','战斗模块导出 combatClearNear');
+  ok(cb.combatClearNear(0,0,3)===false,'未初始化时清怪安全返回 false');
+  ok(html.includes('monsters:(wx,wz)=>combat?combat.combatClearNear(wx,wz,CELL*0.71):false'),'橡皮擦接入清怪钩子');
+  // 点在物件正身上也能擦：射线含 pickables，命中物件按其落点擦
+  ok(html.includes('[...groundMeshes,...pickables]'),'橡皮擦射线同时打地面与物件');
+  ok(html.includes('while(n&&!(n.userData&&n.userData.kind))n=n.parent;'),'命中物件按落点擦（点哪擦哪）');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
