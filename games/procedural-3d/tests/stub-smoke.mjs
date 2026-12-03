@@ -1782,5 +1782,27 @@ console.log('套件48：地形画笔边界守卫');
   ok(cells.has('0|0')&&!cells.has('2|0')&&!cells.has('-3|0'),'界内格子正常入档，界外格子不入档（不再产生看不见的垃圾数据）');
 }
 
+// ---------- 套件49：区域画笔 id 发号器（删除后新建不复用 id，防撤销张冠李戴）+ beginPaint 守卫 ----------
+console.log('套件49：区域画笔区域id不复用');
+{
+  const zsrc=readFileSync(join(root,'dlc/zone-paint.js'),'utf-8');
+  ok(zsrc.includes('let idSeq = 0')&&zsrc.includes('idSeq++; const id = idSeq;'),'新建区域用只增发号器，不再回收旧 id');
+  ok(zsrc.includes('idSeq = 0; for (const id of zones.keys()) if (id > idSeq) idSeq = id;'),'读档时发号器续接现存最大 id');
+  ok(zsrc.match(/export function beginPaint\(wx, wz\) \{ if \(!C\) return;/),'beginPaint 有空上下文守卫（与 dragPaint 一致）');
+  // 行为：提取真实「新建区域」处理器，桩环境验证删除最大区域后新建不复用其 id
+  const znSrc=zsrc.match(/chipBox\.querySelector\('\[data-znew\]'\)\.onclick = \(\) => \{[\s\S]*?\n  \};/)[0];
+  const runZnew=(zones,idSeq0)=>{
+    return new Function('zones','renderChips','C','prompt','ZONE_MAX','ZONE_NAME_MAX','chipBox',
+      'let idSeq='+idSeq0+';let curZone=0;\n'+znSrc+'\nreturn {idSeq,curZone};')(
+      zones,()=>{}, {toast(){}}, ()=>'仓库', 16, 8, {querySelector:()=>({set onclick(fn){fn();}})});
+  };
+  // 场景：区域1「家」已删除（撤销栈仍按 id 1 引用格子），新建应得 id 2 而非复用 1
+  const r1=runZnew(new Map(),1);
+  ok(r1.curZone===2&&r1.idSeq===2,'删除区域1后新建得到 id 2，不复用旧 id');
+  // 场景：现存区域1、2，新建应顺延得 id 3
+  const r2=runZnew(new Map([[1,'家'],[2,'仓库']]),2);
+  ok(r2.curZone===3,'现存最大 id 为 2 时新建顺延得 id 3');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

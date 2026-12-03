@@ -45,6 +45,7 @@ let overlay = null, tex = null, c2d = null, N = 0;
 let zones = new Map();   // id(数字) -> 名字
 let cells = new Map();   // 'x|z' -> id
 let brush = 1, curZone = 0, on = false, showZones = true; // curZone 0=擦除
+let idSeq = 0; // 区域 id 发号器：只增不减——删除区域后新建不复用 id，防撤销把旧区域的格子恢复成新区域的颜色
 let lastCell = null;
 let stroke = null, undoStack = []; // 撤销：当前一笔改动 + 已完成笔画栈
 let uiBar = null, uiBtn = null;
@@ -118,7 +119,7 @@ function renderChips() {
     if (zones.size >= ZONE_MAX) { if (C && C.toast) C.toast('区域最多 ' + ZONE_MAX + ' 个，先删一个'); return; }
     const name = (prompt('给区域起个名字（如：家、仓库、农田）') || '').trim().slice(0, ZONE_NAME_MAX);
     if (!name) return;
-    let id = 1; while (zones.has(id)) id++;
+    idSeq++; const id = idSeq; // 不回收旧 id：撤销栈仍按 id 引用格子，复用会让恢复张冠李戴
     zones.set(id, name); curZone = id;
     renderChips();
     if (C && C.toast) C.toast('「' + name + '」建好了，现在在地上拖动把它划出来');
@@ -214,7 +215,7 @@ export function initZonePaint(ctx) {
 }
 export function isEnabled() { return on; }
 export function setOn(v) { setEnabled(!!v); }
-export function beginPaint(wx, wz) { pushUndo(); stroke = new Map(); lastCell = null; paintBrush(wx, wz); }
+export function beginPaint(wx, wz) { if (!C) return; pushUndo(); stroke = new Map(); lastCell = null; paintBrush(wx, wz); }
 export function dragPaint(wx, wz) {
   if (!C) return;
   const k = Math.round(wx / C.CELL) + '|' + Math.round(wz / C.CELL);
@@ -244,6 +245,7 @@ export function applyZoneData(raw) {
   raw = raw || {};
   zones = new Map(Object.entries(sanitizeZones(raw.zones)).map(([k, v]) => [Number(k), v]));
   cells = new Map(Object.entries(sanitizeZoneCells(raw.zoneCells, new Set(zones.keys()))));
+  idSeq = 0; for (const id of zones.keys()) if (id > idSeq) idSeq = id; // 发号器续接现存最大 id（读档时撤销栈已清空，回收无害）
   if (curZone && !zones.has(curZone)) curZone = 0;
   undoStack = [];
   redrawAll(); updateOverlayVisible(); renderChips();
