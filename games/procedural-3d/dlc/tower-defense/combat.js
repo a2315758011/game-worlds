@@ -102,15 +102,31 @@ function dmgText(x,z,text,color){
 }
 
 // ---------- 刷怪 ----------
+// 内置默认怪物：没发布过配置也能直接刷（模型来自塔防资源库，全部 CC0）。
+// 管理后台发布过的配置始终优先；w 为出现权重，越小越稀有。
+const DEFAULT_MONSTERS=[
+  {id:'d-slime', name:'史莱姆', cur:'slime',          attrs:{hp:60, atk:8,  spd:1.2}, size:{bw:1,bh:1.6,bd:1,s:.9, mx:1,my:1,mz:1}, anim:{map:{}}, w:4},
+  {id:'d-rat',   name:'巨鼠',   cur:'giant-rat',      attrs:{hp:90, atk:12, spd:2.0}, size:{bw:1,bh:1.6,bd:1,s:1.0,mx:1,my:1,mz:1}, anim:{map:{}}, w:3},
+  {id:'d-forest',name:'森林怪', cur:'forest-monster', attrs:{hp:160,atk:18, spd:1.4}, size:{bw:1,bh:1.6,bd:1,s:1.5,mx:1,my:1,mz:1}, anim:{map:{}}, w:2},
+  {id:'d-wolf',  name:'狼人',   cur:'werewolf',       attrs:{hp:240,atk:26, spd:1.8}, size:{bw:1,bh:1.6,bd:1,s:1.2,mx:1,my:1,mz:1}, anim:{map:{}}, w:1},
+];
+function allMonsters(){
+  return (published&&published.monsters&&published.monsters.length)?published.monsters:DEFAULT_MONSTERS;
+}
+function findMonCfg(mid){
+  const pub=(published&&published.monsters)||[];
+  return pub.find(m=>m.id===mid)||DEFAULT_MONSTERS.find(m=>m.id===mid);
+}
 function pickMonster(){
-  if(!published||!published.monsters||!published.monsters.length)return null;
-  const withModel=published.monsters.filter(m=>m.cur);
-  if(!withModel.length)return null;
-  return withModel[Math.floor(Math.random()*withModel.length)];
+  const list=allMonsters().filter(m=>m.cur);
+  if(!list.length)return null;
+  const pool=[];
+  for(const m of list){ const w=Math.max(1,m.w|0||1); for(let i=0;i<w;i++)pool.push(m); }
+  return pool[Math.floor(Math.random()*pool.length)];
 }
 function spawnFromBlock(b,forceMon){
   const mon=forceMon||pickMonster();
-  if(!mon){ if(!b.hinted){ C.toast('还没有已发布的怪物配置，先在管理后台发布'); b.hinted=true; } return; }
+  if(!mon){ if(!b.hinted){ C.toast('怪物资源还没加载好，稍等几秒再试'); b.hinted=true; } return; }
   const item=manifest&&manifest.items.find(i=>i.id===mon.cur);
   if(!item)return;
   loadModel(item).then(gltf=>{
@@ -214,7 +230,7 @@ function updateRemoteMonster(s){
   let r=remoteMonsters.get(s.id);
   if(!r){
     if(!s.mid)return;
-    const mon=(published&&published.monsters||[]).find(m=>m.id===s.mid);
+    const mon=findMonCfg(s.mid);
     const item=manifest&&manifest.items.find(i=>i.id===(mon&&mon.cur));
     if(!item)return;
     loadModel(item).then(gltf=>{

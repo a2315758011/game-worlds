@@ -559,7 +559,7 @@ function placeAt(kind,x,z){
     return;
   }
   if(!buildAllowed()){toast('需要管理员权限或管理员开放建造');return;}
-  if(kind==='spawn'&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
+  if(kind==='spawn'&&!SANDBOX&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
   if(gridBuild){
     x=snapV(x); z=snapV(z);
     if(Math.abs(x)>63||Math.abs(z)>63){toast('太远了，先从边上扩');return;}
