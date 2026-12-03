@@ -368,7 +368,8 @@ console.log('套件11：单人沙盒模式');
   const seg=src.slice(src.indexOf('export const SB_SIZES'),src.indexOf('const esc =')).replace(/export\s+/g,'');
   const tpMod=await import(new URL('../dlc/terrain-paint.js',import.meta.url));
   const bpMod=await import(new URL('../dlc/block-paint.js',import.meta.url));
-  const fn=new Function('sanitizeTerrain','sanitizeBlocks',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain,bpMod.sanitizeBlocks);
+  const zpMod=await import(new URL('../dlc/zone-paint.js',import.meta.url));
+  const fn=new Function('sanitizeTerrain','sanitizeBlocks','sanitizeZones','sanitizeZoneCells',`${seg};return {clampSize,normalizeRec};`)(tpMod.sanitizeTerrain,bpMod.sanitizeBlocks,zpMod.sanitizeZones,zpMod.sanitizeZoneCells);
   ok(fn.clampSize(0)===40&&fn.clampSize(99999)===300&&fn.clampSize(120)===120,'地图尺寸收敛在 40-300 米');
   ok(fn.clampSize('85.6')===86,'非整尺寸四舍五入');
   let r=fn.normalizeRec({id:'sb_x',name:'  测试  ',size:'200',placements:['tree|1.00|2.00',42,null,'x'.repeat(80)],created:'bad'});
@@ -452,7 +453,7 @@ console.log('套件14：地形画笔');
   ok(html.includes("tpApi=await import('./dlc/terrain-paint.js')"),'沙盒模式加载地形画笔模块');
   ok(html.includes('tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷');
   ok(html.includes('tpApi.dragPaint(gh[0].point.x,gh[0].point.z)'),'拖动连续刷地形');
-  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
+  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
   ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
   ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
@@ -520,9 +521,35 @@ console.log('套件17：方块画笔');
   ok(html.includes('getBlocks:()=>bpApi?bpApi.getBlockData():{}'),'方块数据随沙盒存档保存');
   ok(html.includes('applyBlocks:b=>{ if(bpApi)bpApi.applyBlockData(b); }'),'进图恢复已刷方块');
   ok(html.includes('isCellUsed:(x,z)=>cellUsed.has(cellKey(x,z))'),'有物件的格子不刷方块，避免穿模');
-  ok(html.includes('onEnable:n=>{ if(n===\'terrain\'&&bpApi)bpApi.setOn(false); }'),'两把画笔互斥开关');
+  ok(html.includes("if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false);"),'画笔互斥开关统一接线');
   // 模块可独立加载
   ok(typeof bp.initBlockPaint==='function'&&typeof bp.applyBlockData==='function'&&typeof bp.setOn==='function','方块画笔模块导出完整');
+}
+
+// ---------- 套件18：区域画笔（环世界式区域划分） ----------
+console.log('套件18：区域画笔');
+{
+  const zp=await import(new URL('../dlc/zone-paint.js',import.meta.url));
+  ok(zp.ZONE_COLORS.length>=8&&zp.ZONE_MAX===16&&zp.ZCELL_MAX===45000,'区域调色板与上限在位');
+  ok(zp.ZONE_NAME_MAX===8,'区域名最长8字');
+  const s=zp.sanitizeZones({'1':'家','2':'  仓库  ',bad:'x','0':'无id','-1':'负id','3':'',4:123,'5':'这个名字超过八个字会被截断'});
+  ok(s['1']==='家'&&s['2']==='仓库'&&s['4']==='123'&&s['5']==='这个名字超过八个'&&Object.keys(s).length===4,'区域表清洗（非数字id/空名/超长名截断到8字）');
+  const sc=zp.sanitizeZoneCells({'0|0':1,'1|1':2,bad:1,'2|2':0,'3|3':2.5,'4|4':99},new Set(['1','2']));
+  ok(Object.keys(sc).length===2&&sc['0|0']===1&&sc['1|1']===2,'格子归属清洗（坏键/越界id/不存在的区域/小数）');
+  ok(Object.keys(zp.sanitizeZones(null)).length===0&&Object.keys(zp.sanitizeZoneCells([1],new Set())).length===0,'空与数组输入返回空表');
+  // sandbox.js 存档接线
+  const sb=await import(new URL('../dlc/sandbox.js',import.meta.url));
+  const r=sb.normalizeRec({id:'t',zones:{'1':'家',bad:1},zoneCells:{'0|0':1,'1|1':9},placements:[]});
+  ok(r.zones&&r.zones['1']==='家'&&r.zoneCells&&r.zoneCells['0|0']===1&&!r.zoneCells['1|1'],'存档记录携带清洗后的区域数据，孤儿格子被剔除');
+  // index.html 接线关键点
+  ok(html.includes("zpApi=await import('./dlc/zone-paint.js')"),'沙盒模式加载区域画笔模块');
+  ok(html.includes('zpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始划区域');
+  ok(html.includes('else if(zpApi&&zpApi.isEnabled())zpApi.dragPaint(gh[0].point.x,gh[0].point.z);'),'拖动连续划区域');
+  ok(html.includes('if(zpApi)zpApi.endPaint();'),'收笔区域画笔复位');
+  ok(html.includes("getZones:()=>zpApi?zpApi.getZoneData():{}"),'区域数据随沙盒存档保存');
+  ok(html.includes('applyZones:d=>{ if(zpApi)zpApi.applyZoneData(d); }'),'进图恢复已划区域');
+  ok(html.includes("if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false);"),'三把画笔互斥且无重入');
+  ok(typeof zp.initZonePaint==='function'&&typeof zp.applyZoneData==='function'&&typeof zp.setOn==='function','区域画笔模块导出完整');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
