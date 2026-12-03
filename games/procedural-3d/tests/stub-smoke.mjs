@@ -962,25 +962,37 @@ console.log('套件26：统一橡皮擦');
   const pm=html.match(/placed:\(wx,wz\)=>\{([\s\S]*?)\n    \},/);
   ok(!!pm,'placed 钩子源码可提取');
   if(pm){
-    const hook=new Function('wx','wz','placedObjs','CELL','removePlacedAt','pub','myId',pm[1]);
+    // userData.kind 历史上是中文名，钩子需换算成英文 kind 才能命中 placedKeys——注入真实换算函数验证
+    const kf=html.match(/const kindOfUd=.+/);
+    ok(!!kf,'存在 userData.kind 中英文换算函数 kindOfUd');
+    const kindOfUd=kf?new Function('ITEMS',kf[0]+';return kindOfUd;')({
+      tree:{name:'树木'},rock:{name:'岩石'},house:{name:'小屋'},torch:{name:'火把'},
+      flower:{name:'花'},lamp:{name:'路灯'},dirt:{name:'土地方块'},spawn:{name:'怪物出生点'}
+    }):(u=>u&&u.kind);
+    ok(kindOfUd({kind:'小屋'})==='house'&&kindOfUd({kind:'怪物出生点'})==='spawn'&&kindOfUd({kind:'house'})==='house','中文名与英文 kind 都换算为英文 kind');
+    const hook=new Function('wx','wz','placedObjs','CELL','removePlacedAt','pub','myId','kindOfUd',pm[1]);
     const mk=kind=>({userData:{kind},position:{x:0,z:0}});
     let removed=null,pubbed=null;
     const R=(k,x,z)=>{removed=[k,x,z];return true;};
     // 自由摆放：物件在 (3.7,-1.2)，采样点在格点 (4,0)——旧精确匹配永远找不到
     const free=mk('tree');free.position.x=3.7;free.position.z=-1.2;
     removed=null;pubbed=null;
-    const r1=hook(4,0,[free],2,R,m=>{pubbed=m;});
+    const r1=hook(4,0,[free],2,R,m=>{pubbed=m;},null,kindOfUd);
     ok(r1===true&&removed[0]==='tree'&&removed[1]===3.7&&removed[2]===-1.2,'自由摆放物件被最近邻命中并按实际坐标拆除');
     ok(pubbed&&pubbed.t==='remove'&&pubbed.x===3.7&&pubbed.z===-1.2,'拆除广播用实际坐标');
+    // 中文 kind（register 传入的中文名）也能换算后拆除——橡皮擦擦不掉小屋/出生点的回归
+    const cn=mk('小屋');cn.position.x=4;cn.position.z=0;
+    removed=null;
+    ok(hook(4,0,[cn],2,R,()=>{},null,kindOfUd)===true&&removed[0]==='house','中文 kind 物件换算成英文后拆除');
     // 格点摆放：精确命中，距离 0
     const grid=mk('house');grid.position.x=4;grid.position.z=0;
     removed=null;
-    ok(hook(4,0,[grid],2,R,()=>{})===true&&removed[1]===4&&removed[2]===0,'格点物件仍精确命中');
+    ok(hook(4,0,[grid],2,R,()=>{},null,kindOfUd)===true&&removed[1]===4&&removed[2]===0,'格点物件仍精确命中');
     // 半径外不误擦
     const far=mk('rock');far.position.x=8;far.position.z=0;
     removed=null;
-    ok(hook(4,0,[far],2,R,()=>{})===false&&removed===null,'半径外最近物件不误擦');
-    ok(hook(4,0,[],2,R,()=>{})===false,'空场景安全返回 false');
+    ok(hook(4,0,[far],2,R,()=>{},null,kindOfUd)===false&&removed===null,'半径外最近物件不误擦');
+    ok(hook(4,0,[],2,R,()=>{},null,kindOfUd)===false,'空场景安全返回 false');
   }
   // 怪物也归橡皮擦管：出生点刷出的怪不随出生点消失，需单独清
   const cb=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
