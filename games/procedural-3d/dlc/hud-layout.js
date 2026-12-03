@@ -37,20 +37,14 @@ function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 50) und
 function undo() { if (!undoStack.length) return false; redoStack.push(snapshot()); state.schemes = JSON.parse(undoStack.pop()); persist(); applyAll(); refreshProp(); return true; }
 function redo() { if (!redoStack.length) return false; undoStack.push(snapshot()); state.schemes = JSON.parse(redoStack.pop()); persist(); applyAll(); refreshProp(); return true; }
 
-// 把基础 transform 与用户偏移/缩放合成；保留元素原有的居中位移等
-function composeTransform(base, dx, dy, scale) {
-  const parts = [];
-  if (base) parts.push(base);
-  parts.push(`translate(${dx || 0}px, ${dy || 0}px)`);
-  if (scale && scale !== 1) parts.push(`scale(${scale})`);
-  return parts.join(' ');
-}
-
 function applyOne(id) {
   const rec = registry.get(id); if (!rec) return;
   const s = getElemState(id) || {};
   const dx = s.dx || 0, dy = s.dy || 0, scale = s.scale || 1;
-  rec.el.style.transform = composeTransform(rec.base.transform, dx, dy, scale);
+  // 用独立 translate/scale 属性承载偏移与缩放，不碰元素原 transform
+  // （否则会覆盖样式表里的 translateX(-50%) 居中，物品栏会整体右移出屏）
+  rec.el.style.translate = `${dx}px ${dy}px`;
+  rec.el.style.scale = (scale && scale !== 1) ? String(scale) : '';
   rec.el.style.opacity = (s.opacity == null ? 1 : s.opacity);
   rec.el.style.visibility = s.hidden ? 'hidden' : rec.base.visibility;
   if (s.z != null) rec.el.style.zIndex = s.z;

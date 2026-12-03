@@ -1413,7 +1413,9 @@ console.log('套件38：统一HUD布局系统与设置中心');
   ok(hudSrc.includes('schemes: {}'),'方案数据结构按方案独立保存');
   // 注册即接管：新元素注册后自动拥有位置/大小/透明度/显隐/锁定
   ok(hudSrc.includes('function register(id, el, opts)'),'提供统一注册入口');
-  ok(hudSrc.includes('composeTransform(rec.base.transform, dx, dy, scale)'),'位置偏移与缩放合成到元素transform');
+  ok(hudSrc.includes('rec.el.style.translate'),'位置偏移用独立translate属性');
+  ok(hudSrc.includes("rec.el.style.scale = (scale && scale !== 1) ? String(scale) : ''"),'缩放用独立scale属性，不用时清空');
+  ok(!/rec\.el\.style\.transform\s*=/.test(hudSrc),'布局系统不改写元素transform，保留样式表居中（物品栏translateX(-50%)不丢）');
   ok(hudSrc.includes('rec.el.style.opacity'),'透明度真实作用于元素');
   ok(hudSrc.includes('rec.el.style.visibility = s.hidden'),'显隐真实作用于元素');
   ok(hudSrc.includes("rec.el.classList.toggle('hud-locked', !!s.locked)"),'锁定状态真实作用于元素');
