@@ -323,5 +323,41 @@ console.log('套件6：管理后台状态防御与分类同步');
   ok(fn2({files:new Map([['a.glb',{length:100}],['b.png',{length:50}]])})===150,'发布大小计算兼容 Map 类型 files');
 }
 
+// 套件10：远程玩家移除统一出口（资源释放+语音通知）
+{
+  const s=html.indexOf('function disposeAvatar('),e=html.indexOf('async function handleNetMessage');
+  ok(s>=0&&e>s,'removeRemote 代码块可提取');
+  const seg=html.slice(s,e);
+  const geoN={n:0},matN={n:0},texN={n:0};
+  const geo=()=>({dispose:()=>geoN.n++});
+  const tex=()=>({isTexture:true,dispose:()=>texN.n++});
+  const mat=(t)=>{const m={dispose:()=>matN.n++};if(t)m.map=t();return m;};
+  const node=(kids,geometry,material)=>({traverse(fn){fn(this);(kids||[]).forEach(k=>k.traverse(fn));},geometry,material});
+  const removed=[],voiceOut=[];
+  const scene={remove:o=>removed.push(o)};
+  const remotes=new Map(),lastSeen=new Map();
+  const voiceApi={removePlayer:id=>voiceOut.push(id)};
+  const api=new Function('scene','remotes','lastSeen','voiceApi',`${seg}\nreturn {removeRemote,clearRemotes};`)(scene,remotes,lastSeen,voiceApi);
+
+  const avatar=node([],geo(),mat(tex));
+  remotes.set('p1',avatar); lastSeen.set('p1',1);
+  api.removeRemote('p1',avatar);
+  ok(removed.length===1&&remotes.size===0&&!lastSeen.has('p1'),'离场玩家从场景与映射中移除');
+  ok(geoN.n===1&&matN.n===1&&texN.n===1,'离场头像几何体/材质/名牌贴图释放');
+  ok(voiceOut.join()==='p1','离场玩家已通知语音模块清理');
+
+  api.removeRemote('p2',undefined);
+  ok(removed.length===1&&voiceOut.length===2,'不存在的玩家移除安全且仍通知语音');
+
+  const a2=node([],geo(),mat()),a3=node([],geo(),[mat(tex),mat()]);
+  remotes.set('a',a2);remotes.set('b',a3);lastSeen.set('a',1);lastSeen.set('b',1);
+  api.clearRemotes();
+  ok(remotes.size===0&&removed.length===3&&voiceOut.length===4,'断线清场释放全部头像并逐个通知语音');
+  ok(geoN.n===3&&matN.n===4&&texN.n===2,'清场释放计数精确（含双材质数组）');
+
+  ok(html.includes("else if(d.t==='leave'){ removeRemote(d.id, remotes.get(d.id)); }"),'leave 消息走统一移除出口');
+  ok(/7000\)\{\s*removeRemote\(id,g\);\s*\}/.test(html),'7秒超时走统一移除出口');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

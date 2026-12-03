@@ -1660,7 +1660,19 @@ if(selChar&&charOwned[selChar]!=null){
   loadCharManifest().then(()=>importChar(selChar)).then(m=>applyCharTo(playerVisual,m)).catch(()=>{});
 }
 let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt';
-function clearRemotes(){ remotes.forEach(g=>scene.remove(g)); remotes.clear(); lastSeen.clear(); }
+// 远程玩家移除统一出口：释放头像逐人资源（几何体/材质/名牌贴图）并通知语音模块
+function disposeAvatar(g){
+  g.traverse(n=>{
+    if(n.geometry)n.geometry.dispose();
+    if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{ if(m.map)m.map.dispose(); m.dispose(); });
+  });
+}
+function removeRemote(id,g){
+  if(g){ scene.remove(g); disposeAvatar(g); }
+  remotes.delete(id); lastSeen.delete(id);
+  if(voiceApi)voiceApi.removePlayer(id);
+}
+function clearRemotes(){ remotes.forEach((g,id)=>removeRemote(id,g)); }
 async function handleNetMessage(d,fromPid){
   if(!d||typeof d!=='object'||d.id===myId)return;
   if(voiceApi)voiceApi.mapPeer(fromPid,d.id);
@@ -1701,7 +1713,7 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); }
   else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z,d.id); }); if(combat)combat.combatScan(placedObjs,d.id); }
   else if(d.t==='chat'){ chatReceive(d); }
-  else if(d.t==='leave'){ const g=remotes.get(d.id); if(g){ scene.remove(g); remotes.delete(d.id); } lastSeen.delete(d.id); if(voiceApi)voiceApi.removePlayer(d.id); }
+  else if(d.t==='leave'){ removeRemote(d.id, remotes.get(d.id)); }
   else if(d.t==='vmute'){ if(voiceApi)voiceApi.onMuteMsg(d); }
   else if(d.t==='vau'){ if(voiceApi)voiceApi.onMqttAudio(d); }
 }
@@ -2097,7 +2109,7 @@ if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
 setInterval(()=>{ if(netUp) pub(posMsg()); },100);
-setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ scene.remove(g); remotes.delete(id); lastSeen.delete(id); } }); },2000);
+setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ removeRemote(id,g); } }); },2000);
 setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; g.position.y=remoteY(g.userData.cf||0,g.position.x,g.position.z); g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 // 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
 function updateRemoteActs(dt){
