@@ -115,6 +115,12 @@ const ok = () => { n++; };
   assert.ok(/overscroll-behavior:\s*none/.test(html), 'index.html 缺少 overscroll-behavior:none（防下拉刷新抢触摸）'); ok();
   const playerSrc = readFileSync(new URL('../js/player.js', import.meta.url), 'utf8');
   assert.ok(playerSrc.includes('轻点攻击'), 'player.js 缺少触屏轻点攻击入口'); ok();
+  // 模块单实例回归（真机bug教训）：被其他模块内部 import 的文件不得带版本查询，否则浏览器视为两个实例、nodes 为空、采集永远打不中
+  const filesLine = html.match(/const FILES = \[(.*?)\];/s)[1];
+  for (const m of playerSrc.matchAll(/from '\.\/([a-z]+)\.js'/g)) {
+    const name = m[1];
+    assert.ok(!new RegExp(`'\\./js/${name}\\.js\\?`).test(filesLine), `index.html 给 ${name}.js 加了版本查询，会与内部 import 形成双实例`); ok();
+  }
 }
 
 console.log(`assembly.test.mjs: ${n} 断言全部通过`);

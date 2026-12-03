@@ -34,7 +34,7 @@ const ctx = {THREE, scene, camera, renderer, state, mods: {},
   toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(ctx._tt); ctx._tt=setTimeout(()=>t.style.opacity=0,1800); },
   onChange(){}};
 
-const FILES = [['world','./js/world.js?v=1.1'],['player','./js/player.js?v=1.3'],['ai','./js/ai.js?v=1.1'],['survival','./js/survival.js?v=1.1'],['build','./js/build.js?v=1.1'],['inventory','./js/inventory.js?v=1.1'],['ui','./js/ui.js?v=1.1'],['save','./js/save.js?v=1.1']];
+const FILES = [['world','./js/world.js'],['player','./js/player.js?v=1.3'],['ai','./js/ai.js?v=1.1'],['survival','./js/survival.js?v=1.1'],['build','./js/build.js?v=1.1'],['inventory','./js/inventory.js?v=1.1'],['ui','./js/ui.js?v=1.1'],['save','./js/save.js?v=1.1']];
 const cap = s => s[0].toUpperCase()+s.slice(1);
 for (const [name,url] of FILES) {
   try { const m = await import(url); ctx.mods[name]=m; if(m['init'+cap(name)]) m['init'+cap(name)](ctx); }
