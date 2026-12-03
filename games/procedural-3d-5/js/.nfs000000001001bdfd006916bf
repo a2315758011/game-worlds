@@ -24,6 +24,22 @@ export function initUI(ctx) {
   questBox.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2;padding:8px 12px;border:2px solid #fff;border-radius:14px;background:#fffdf0e8;font-size:11px;font-weight:800;color:#52718a;max-width:220px';
   document.body.appendChild(questBox);
 
+  // 调试面板（prototype-fast 技能）：` 键开关，调参时看数值
+  const dbg = document.createElement('div');
+  dbg.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:6;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#1a2430e8;color:#9fe8a0;font:11px/1.7 monospace;display:none;white-space:pre';
+  document.body.appendChild(dbg);
+  let dbgOn = false, fps = 0, fpsT = 0, fpsN = 0;
+  addEventListener('keydown', e => { if (e.key === '`') { dbgOn = !dbgOn; dbg.style.display = dbgOn ? 'block' : 'none'; } });
+  function tickDbg(dt) {
+    fpsT += dt; fpsN++;
+    if (fpsT >= 0.5) { fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
+    if (!dbgOn) return;
+    const p = ctx.playerPos ? ctx.playerPos() : { x: 0, y: 0, z: 0 };
+    const mons = ctx._aiMonsters ? ctx._aiMonsters.length : 0;
+    dbg.textContent = `FPS ${fps} · 坐标 ${p.x.toFixed(0)},${p.y.toFixed(1)},${p.z.toFixed(0)}\n`
+      + `HP ${Math.round(state.hp)} 饥饿 ${Math.round(state.hunger)} · 怪 ${mons} · 击杀 ${state.flags.kills || 0}`;
+  }
+
   function renderHotbar() {
     hotbar.innerHTML = HOTBAR.map(id => {
       const n = state.inv[id] || 0;
@@ -44,6 +60,7 @@ export function initUI(ctx) {
   }
 
   ctx.onChangeUI = () => { renderHotbar(); tick(); };
+  ctx._uiTickDbg = tickDbg;
   // 包一层 onChange：模块通知 + UI 刷新
   const base = ctx.onChange;
   ctx.onChange = () => { base(); if (ctx.onChangeUI) ctx.onChangeUI(); };
@@ -54,5 +71,8 @@ export function initUI(ctx) {
 export function updateUI(dt, ctx) {
   if (ctx._uiTick === undefined) ctx._uiTick = 0;
   ctx._uiTick += dt;
+  if (ctx._dbgTick === undefined) ctx._dbgTick = 0;
+  ctx._dbgTick += dt;
+  if (ctx._dbgTick > 0.25) { ctx._dbgTick = 0; if (ctx._uiTickDbg) ctx._uiTickDbg(dt); }
   if (ctx._uiTick > 0.5) { ctx._uiTick = 0; if (ctx.onChangeUI) ctx.onChangeUI(); }
 }
