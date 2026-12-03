@@ -340,6 +340,28 @@ export function undo() {
   else if (C.toast) C.toast('没有可撤销的了');
 }
 
+// 统一橡皮擦：擦掉一格的墙/门窗（四条边）与地板，不检查开关与当前工具
+export function eraseCell(wx, wz) {
+  if (!C || !C.state) return false;
+  const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
+  const ch = [];
+  for (const s of [WALL_N, WALL_E, WALL_S, WALL_W]) {
+    const key = wallKey(cx, cz, s);
+    const op = C.state.openings.get(key);
+    if (op) ch.push({ coll: 'openings', key, before: op, after: null });
+    const w = C.state.walls.get(key);
+    if (w) ch.push({ coll: 'walls', key, before: w, after: null });
+  }
+  const fk = `${cx},${cz}`;
+  if (C.state.floors.has(fk)) ch.push({ coll: 'floors', key: fk, before: C.state.floors.get(fk), after: null });
+  if (!ch.length) return false;
+  applyChanges(C.state, ch);
+  C.history.push(ch);
+  rebuild();
+  if (C.onChange) C.onChange();
+  return true;
+}
+
 // ---------- 存档（只管 walls/openings/floors 三样，zones/furniture 归别的模块） ----------
 export function getBuildingData() {
   if (!C) return { v: 1, walls: {}, openings: {}, floors: {} };

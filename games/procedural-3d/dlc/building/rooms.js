@@ -309,6 +309,15 @@ export function getRoomsData() {
   if (!C || !C.state) return {};
   const o = {}; for (const [k, v] of C.state.zones) o[k] = v; return o;
 }
+// 统一橡皮擦：擦掉一格的房间区域色块，不检查开关与当前工具
+export function eraseCell(wx, wz) {
+  if (!C || !C.state) return false;
+  const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
+  const changes = clearZones(C.state, [[cx, cz]], LIM());
+  if (!changes.length) return false;
+  pushChange(changes); afterChange();
+  return true;
+}
 export function applyRoomsData(raw) {
   if (!C || !C.state) return;
   const clean = sanitizeBuilding({ zones: raw }, LIM());

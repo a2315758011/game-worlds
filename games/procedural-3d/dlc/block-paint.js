@@ -265,6 +265,17 @@ export function paintCells(list) {
   pushUndo();
 }
 export function getBlockData() { const o = {}; for (const [k, v] of blocks) o[k] = v; return o; }
+// 统一橡皮擦：擦掉一格刷的方块，不检查开关与当前笔刷
+export function eraseCell(wx, wz) {
+  if (!C) return false;
+  const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
+  const key = cx + '|' + cz;
+  if (!blocks.has(key)) return false;
+  undoStack.push(new Map([[key, blocks.get(key)]]));
+  if (undoStack.length > BP_UNDO_MAX) undoStack.shift();
+  blocks.delete(key); afterChange();
+  return true;
+}
 export function applyBlockData(raw) {
   blocks = new Map(Object.entries(sanitizeBlocks(raw)));
   undoStack = [];

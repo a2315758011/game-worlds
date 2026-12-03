@@ -283,6 +283,16 @@ export function getFurnitureData() {
   if (!state) return {};
   const o = {}; for (const [k, v] of state.furniture) o[k] = v; return o;
 }
+// 统一橡皮擦：删掉指针所在格压到的家具，不检查开关与当前工具
+export function eraseCell(wx, wz) {
+  if (!C || !state) return false;
+  const hit = pickFurnitureAt(state, wx, wz, C.CELL, FURN_DEFS);
+  if (!hit) return false;
+  const r = deleteFurniture(state, hit);
+  if (!r.ok) return false;
+  pushChange(r.change); afterChange();
+  return true;
+}
 export function applyFurnitureData(raw) {
   if (!state) return;
   state.furniture = new Map(Object.entries(sanitizeFurniture(raw, LIM)));

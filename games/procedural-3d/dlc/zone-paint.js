@@ -217,6 +217,19 @@ export function dragPaint(wx, wz) {
   lastCell = k; paintBrush(wx, wz);
 }
 export function endPaint() { pushUndo(); lastCell = null; }
+// 统一橡皮擦：把格子移出所在区域，不检查开关与当前笔刷
+export function eraseCell(wx, wz) {
+  if (!C) return false;
+  const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
+  const key = cx + '|' + cz;
+  if (!cells.has(key)) return false;
+  undoStack.push(new Map([[key, cells.get(key)]]));
+  if (undoStack.length > 20) undoStack.shift();
+  cells.delete(key); drawCell(cx, cz, 0);
+  if (tex) tex.needsUpdate = true;
+  if (C.onChange) C.onChange();
+  return true;
+}
 export function getZoneData() {
   const zs = {}; for (const [id, name] of zones) zs[id] = name;
   const cs = {}; for (const [k, id] of cells) cs[k] = id;

@@ -461,7 +461,7 @@ console.log('套件14：地形画笔');
   ok(html.includes("tpApi=await import('./dlc/terrain-paint.js')"),'沙盒模式加载地形画笔模块');
   ok(html.includes('tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷');
   ok(html.includes('tpApi.dragPaint(gh[0].point.x,gh[0].point.z)'),'拖动连续刷地形');
-  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); return; }'),'画笔拖动不触发放置/选中');
+  ok(html.includes('if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); if(ezApi)ezApi.endPaint(); return; }'),'画笔拖动不触发放置/选中');
   ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
   ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
@@ -909,6 +909,41 @@ console.log('套件25：聊天表情包');
   ok(html.includes('if(m.img){ const c={...m}; delete c.img; return c; }'),'聊天存档剥离图片数据');
   // 私聊未读提示表情消息显示占位符
   ok(html.includes("(msg.img?'[表情]':msg.txt)"),'私聊通知对表情消息显示占位符');
+}
+
+// ---------- 套件26：统一橡皮擦（擦掉除原始大陆外的任何玩家创建内容） ----------
+console.log('套件26：统一橡皮擦');
+{
+  const ez=await import(new URL('../dlc/eraser.js',import.meta.url));
+  ok(typeof ez.initEraser==='function'&&typeof ez.setOn==='function'&&typeof ez.isEnabled==='function'
+    &&typeof ez.beginPaint==='function'&&typeof ez.dragPaint==='function'&&ez.endPaint()===undefined,'橡皮擦模块导出完整');
+  // index.html 接线：加载、初始化（带各系统 hooks）、指针路由、互斥
+  ok(html.includes("ezApi=await import('./dlc/eraser.js')"),'沙盒模式加载统一橡皮擦模块');
+  ok(html.includes('ezApi.initEraser({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,hooks:{'),'橡皮擦带各系统 hooks 初始化');
+  ok(html.includes("placed:(wx,wz)=>{ // 擦掉该格摆放的物件"),'橡皮擦可擦摆放物件');
+  ok(html.includes("terrain:(wx,wz)=>tpApi?tpApi.eraseCell(wx,wz):false"),'橡皮擦可擦地形涂色');
+  ok(html.includes("block:(wx,wz)=>bpApi?bpApi.eraseCell(wx,wz):false"),'橡皮擦可刷的方块');
+  ok(html.includes("zone:(wx,wz)=>zpApi?zpApi.eraseCell(wx,wz):false"),'橡皮擦可擦区域');
+  ok(html.includes("plan:(wx,wz)=>ppApi?ppApi.eraseCell(wx,wz):false"),'橡皮擦可擦规划蓝图');
+  ok(html.includes("walls:(wx,wz)=>bdWalls?bdWalls.eraseCell(wx,wz):false"),'橡皮擦可擦墙/门窗/地板');
+  ok(html.includes("furn:(wx,wz)=>bdFurn?bdFurn.eraseCell(wx,wz):false"),'橡皮擦可擦家具');
+  ok(html.includes("rooms:(wx,wz)=>bdRooms?bdRooms.eraseCell(wx,wz):false"),'橡皮擦可擦房间区域');
+  ok(html.includes('} else if(ezApi&&ezApi.isEnabled()){'),'按下地面即开始擦（指针路由）');
+  ok(html.includes('else if(ezApi&&ezApi.isEnabled())ezApi.dragPaint(gh[0].point.x,gh[0].point.z);'),'拖动连续擦除');
+  ok(html.includes('if(ezApi)ezApi.endPaint(); return; }'),'收笔橡皮擦复位');
+  ok(html.includes("if(n!=='eraser'&&ezApi)ezApi.setOn(false);"),'橡皮擦并入画笔互斥');
+  // 各系统补了按格擦除接口（不检查开关，供橡皮擦调用）
+  const tp=await import(new URL('../dlc/terrain-paint.js',import.meta.url));
+  const bp2=await import(new URL('../dlc/block-paint.js',import.meta.url));
+  const zp=await import(new URL('../dlc/zone-paint.js',import.meta.url));
+  const pp=await import(new URL('../dlc/plan-paint.js',import.meta.url));
+  const bw=await import(new URL('../dlc/building/walls.js',import.meta.url));
+  const bf=await import(new URL('../dlc/building/furniture.js',import.meta.url));
+  const br=await import(new URL('../dlc/building/rooms.js',import.meta.url));
+  ok([tp,bp2,zp,pp,bw,bf,br].every(m=>typeof m.eraseCell==='function'),'七个子系统都有 eraseCell 按格擦除接口');
+  // 未初始化时 eraseCell 安全返回 false（不抛错）
+  ok([tp,bp2,zp,pp].every(m=>m.eraseCell(0,0)===false),'画笔模块未初始化时擦除安全返回 false');
+  ok(bw.eraseCell(0,0)===false&&bf.eraseCell(0,0)===false&&br.eraseCell(0,0)===false,'建造模块未初始化时擦除安全返回 false');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

@@ -225,6 +225,17 @@ export function undo() {
   afterChange();
 }
 export function getPlanData() { const o = {}; for (const [k, v] of plans) o[k] = v; return o; }
+// 统一橡皮擦：擦掉一格规划蓝图，不检查开关与当前笔刷
+export function eraseCell(wx, wz) {
+  if (!C) return false;
+  const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
+  const key = cx + '|' + cz;
+  if (!plans.has(key)) return false;
+  undoStack.push(new Map([[key, plans.get(key)]]));
+  if (undoStack.length > BP_UNDO_MAX) undoStack.shift();
+  plans.delete(key); afterChange();
+  return true;
+}
 export function applyPlanData(raw) {
   plans = new Map(Object.entries(sanitizeBlocks(raw)));
   undoStack = [];

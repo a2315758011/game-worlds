@@ -320,7 +320,7 @@ const SANDBOX=SBQ.get('mode')==='sandbox';
 const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
-let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷
+let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,ezApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷；ezApi=统一橡皮擦
 let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界式建造系统：模块句柄与共享状态
 function groundY(x,z){
   if(SANDBOX)return 0;
@@ -1205,6 +1205,12 @@ renderer.domElement.addEventListener('pointerdown',e=>{
     raycaster.setFromCamera(pointer,camera);
     const gh=raycaster.intersectObjects(groundMeshes,true);
     if(gh.length){ bdRooms.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(ezApi&&ezApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ ezApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
   }
 });
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -1222,6 +1228,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
       else if(bdWalls&&bdWalls.isEnabled())bdWalls.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(bdFurn&&bdFurn.isEnabled())bdFurn.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(bdRooms&&bdRooms.isEnabled())bdRooms.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(ezApi&&ezApi.isEnabled())ezApi.dragPaint(gh[0].point.x,gh[0].point.z);
     }
     return;
   }
@@ -1233,7 +1240,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 renderer.domElement.addEventListener('pointerup',e=>{
   down=false;
-  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); return; }
+  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); if(ezApi)ezApi.endPaint(); return; }
   if(!moved){
     if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
     else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
@@ -2347,6 +2354,7 @@ if(SANDBOX){
   try{ bpApi=await import('./dlc/block-paint.js'); }catch(e){ console.warn('block-paint module load failed',e); }
   try{ zpApi=await import('./dlc/zone-paint.js'); }catch(e){ console.warn('zone-paint module load failed',e); }
   try{ ppApi=await import('./dlc/plan-paint.js'); }catch(e){ console.warn('plan-paint module load failed',e); }
+  try{ ezApi=await import('./dlc/eraser.js'); }catch(e){ console.warn('eraser module load failed',e); }
   try{ mbApi=await import('./dlc/moba.js'); }catch(e){ console.warn('moba module load failed',e); }
   // 环世界式建造系统（墙体地板/家具/房间区域蓝图），数据共用一份 state + history
   try{ bdCore=await import('./dlc/building/core.js'); }catch(e){ console.warn('building core load failed',e); }
@@ -2355,7 +2363,7 @@ if(SANDBOX){
   try{ bdRooms=await import('./dlc/building/rooms.js'); }catch(e){ console.warn('building rooms load failed',e); }
   const paintTouch=()=>{ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} };
   // 四把画笔互斥：启用一把时把另外几把收起（只关别人，避免重入）
-  const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); };
+  const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); if(n!=='eraser'&&ezApi)ezApi.setOn(false); };
   if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
   if(SB_MAP_ID&&bpApi)bpApi.initBlockPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,isCellUsed:(x,z)=>cellUsed.has(cellKey(x*CELL,z*CELL)),onEnable:paintExclusive});
   if(SB_MAP_ID&&zpApi)zpApi.initZonePaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
@@ -2396,6 +2404,25 @@ if(SANDBOX){
     getBuilding:()=>bdCore&&bdState?bdCore.serializeBuilding(bdState):{},
     applyBuilding:raw=>{ raw=raw||{}; if(bdWalls)bdWalls.applyBuildingData(raw); if(bdFurn)bdFurn.applyFurnitureData(raw.furniture||{}); if(bdRooms)bdRooms.applyRoomsData(raw.zones||{}); },toast});
   else toast('沙盒模块加载失败，请刷新重试');
+  // 统一橡皮擦：点/拖擦掉该处所有玩家创建内容（物件/方块/地形/区域/规划/墙地板家具/房间区域），原始大陆不受影响
+  if(SB_MAP_ID&&ezApi)ezApi.initEraser({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,hooks:{
+    placed:(wx,wz)=>{ // 擦掉该格摆放的物件（树/屋/土地方块/出生点/UGC 等都是玩家放的）
+      const x=snapV(wx),z=snapV(wz);
+      const obj=placedObjs.find(o=>Math.abs(o.position.x-x)<0.05&&Math.abs(o.position.z-z)<0.05);
+      if(!obj)return false;
+      const kind=obj.userData.kind;
+      if(!removePlacedAt(kind,x,z))return false;
+      pub({t:'remove',kind,x:+x.toFixed(2),z:+z.toFixed(2),id:myId});
+      return true;
+    },
+    terrain:(wx,wz)=>tpApi?tpApi.eraseCell(wx,wz):false,
+    block:(wx,wz)=>bpApi?bpApi.eraseCell(wx,wz):false,
+    zone:(wx,wz)=>zpApi?zpApi.eraseCell(wx,wz):false,
+    plan:(wx,wz)=>ppApi?ppApi.eraseCell(wx,wz):false,
+    walls:(wx,wz)=>bdWalls?bdWalls.eraseCell(wx,wz):false,
+    furn:(wx,wz)=>bdFurn?bdFurn.eraseCell(wx,wz):false,
+    rooms:(wx,wz)=>bdRooms?bdRooms.eraseCell(wx,wz):false,
+  }});
   // 王者峡谷：一块区域变成 MOBA 对战地图（本地运行，不联网）
   if(mbApi)mbApi.initMoba({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,groundY,playerPos:()=>({x:playerX,z:playerZ})});
   if(mbApi){
