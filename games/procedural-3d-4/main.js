@@ -35,6 +35,10 @@ const MAPS = {
     [[-15,4],[-11,4],[-11,-4],[-6,-4],[-1,-4],[-1,-7],[3,-7],[3,-8.5]],
   ] },
   ring: { name:'环形跑道', hpMul:1.3, paths: [[[-15,4],[-13.8,8],[-2,9.5],[11,9],[14.5,2],[14.5,-4],[9,-9],[-3,-9],[-12,-7.5],[-14.5,-2.5],[-11,-1],[-6,-1.5],[0,-2.5],[2,-6],[3,-8.5]]] },
+  maze: { name:'迷环双径', hpMul:1.0, dynamic:true, paths: [
+    [[-15,4],[-11,4],[-11,-4],[-2,-4],[-2,4],[3,4],[3,-8.5]],
+    [[-15,-4],[-11,-4],[-11,4],[-2,4],[-2,-4],[3,-4],[3,-8.5]],
+  ] },
 };
 
 // 皮肤：色相偏移
@@ -62,10 +66,12 @@ const ENEMY_TYPES = {
   armored: { name:'护甲怪', hp:1,    speed:1.6, bounty:6,  leak:1, color:0x8d99ae, r:0.5, armor:0.4 },
   swarm:   { name:'蜂群怪', hp:0.35, speed:2.4, bounty:3,  leak:1, color:0xf9c74f, r:0.26 },
   elite:   { name:'精英',   hp:1,    speed:1.1, bounty:35, leak:3, color:0x9b5de5, r:0.9, armor:0.2 },
+  healer:  { name:'治愈怪', hp:0.8,  speed:1.8, bounty:12, leak:1, color:0x69db7c, r:0.5, healer:true },
+  titan:   { name:'巨像',   hp:2.2,  speed:0.9, bounty:30, leak:2, color:0x495057, r:1.0, armor:0.5 },
   boss:    { name:'Boss',   hp:1,    speed:1.0, bounty:100,leak:5, color:0x6a040f, r:1.3 },
 };
 
-const WAVES = [{"groups": [{type: "grunt", count: 5, hp: 30, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 6, hp: 35, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 9, hp: 42, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "armored", count: 8, hp: 44, speed: 1.6, gap: 0.9, bounty: 6, armor: 0.3}], cb: 25}, {"groups": [{type: "elite", count: 1, hp: 420, speed: 1.1, gap: 1, bounty: 35, armor: 0.2}], cb: 25, preview: "精英来袭！"}, {"groups": [{type: "grunt", count: 12, hp: 66, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 13, hp: 78, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "armored", count: 8, hp: 82, speed: 2.0, gap: 0.7, bounty: 6, armor: 0.3}, {type: "swarm", count: 7, hp: 42, speed: 3.0, gap: 0.35, bounty: 4}], cb: 25, preview: "护甲怪 ×8 + 蜂群 ×7"}, {"groups": [{type: "grunt", count: 15, hp: 105, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "boss", count: 1, hp: 1300, speed: 1.0, gap: 1, bounty: 100}, {type: "grunt", count: 5, hp: 105, speed: 2.4, gap: 0.8, bounty: 5}], cb: 100, preview: "BOSS 来了！"}];
+const WAVES = [{"groups": [{type: "grunt", count: 5, hp: 30, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 6, hp: 35, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 9, hp: 42, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "armored", count: 8, hp: 44, speed: 1.6, gap: 0.9, bounty: 6, armor: 0.3}], cb: 25}, {"groups": [{type: "elite", count: 1, hp: 420, speed: 1.1, gap: 1, bounty: 35, armor: 0.2}], cb: 25, preview: "精英来袭！"}, {"groups": [{type: "grunt", count: 12, hp: 66, speed: 2.3, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "grunt", count: 13, hp: 78, speed: 2.0, gap: 0.7, bounty: 5}], cb: 25}, {"groups": [{type: "armored", count: 8, hp: 82, speed: 2.0, gap: 0.7, bounty: 6, armor: 0.3}, {type: "swarm", count: 7, hp: 42, speed: 3.0, gap: 0.35, bounty: 4}], cb: 25, preview: "护甲怪 ×8 + 蜂群 ×7"}, {"groups": [{type: "grunt", count: 10, hp: 105, speed: 2.3, gap: 0.7, bounty: 5}, {type: "healer", count: 2, hp: 160, speed: 1.8, gap: 1.2, bounty: 12}], cb: 25, preview: "小怪 ×10 + 治愈怪 ×2"}, {"groups": [{type: "boss", count: 1, hp: 1300, speed: 1.0, gap: 1, bounty: 100}, {type: "titan", count: 2, hp: 900, speed: 0.9, gap: 2, bounty: 30, armor: 0.5}, {type: "grunt", count: 5, hp: 105, speed: 2.4, gap: 0.8, bounty: 5}], cb: 100, preview: "BOSS 率巨像来袭！"}];
 
 /* ================= 三维场景 ================= */
 
@@ -195,7 +201,7 @@ const state = {
   buildLeft:0, spawnQueue:[], spawnTimer:0,
   speed:1, selected:null, kills:0, goldEarned:0,
   mapId:'s', pathCursor:0, pathLen:0,
-  upLv:{}, resultShown:false,    // 局内升级等级 / 结算幂等
+  upLv:{}, resultShown:false, hasteUntil:0, activePath:null,    // 局内升级 / 结算幂等 / BOSS加速 / 动态路线
 };
 
 /* ---- 联机基础（房间合作：房主权威模拟） ---- */
@@ -385,10 +391,15 @@ function buildEnemyMesh(type){
   e1.position.set(-t.r*0.35, t.r*0.25, t.r*0.85);
   e2.position.set( t.r*0.35, t.r*0.25, t.r*0.85);
   mesh.add(e1, e2);
-  if (type==='armored' || type==='elite' || type==='boss'){
+  if (type==='armored' || type==='elite' || type==='boss' || type==='titan'){
     const helm = new THREE.Mesh(new THREE.CylinderGeometry(t.r*0.75, t.r*0.85, t.r*0.5, 12),
-      new THREE.MeshLambertMaterial({ color: type==='boss'?0xd00000:0x33415c }));
+      new THREE.MeshLambertMaterial({ color: type==='boss'?0xd00000:(type==='titan'?0x212529:0x33415c) }));
     helm.position.y = t.r*0.75; mesh.add(helm);
+  }
+  if (type==='healer'){
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(t.r*0.7, t.r*0.12, 8, 20),
+      new THREE.MeshStandardMaterial({ color:0xb2f2bb, emissive:0x69db7c, emissiveIntensity:0.7 }));
+    halo.rotation.x = Math.PI/2; halo.position.y = t.r*1.15; mesh.add(halo);
   }
   if (type==='boss'){
     const crown = new THREE.Mesh(new THREE.ConeGeometry(t.r*0.5, t.r*0.6, 6),
@@ -405,10 +416,14 @@ function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
   const bar = hpBarSprite(); scene.add(bar.bg, bar.fg);
   scene.add(mesh);
   const paths = MAPS[state.mapId].paths;
+  // 动态路线图：每波只从活跃入口刷怪（startWave 决定），普通图轮询所有入口
+  const path = (paths.length > 1 && MAPS[state.mapId].dynamic && state.activePath != null)
+    ? paths[state.activePath]
+    : paths[state.pathCursor++ % paths.length];
   const e = { eid: eidSeq++, type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, dist:0, progress:0,
-              path: paths[state.pathCursor++ % paths.length],
+              path,
               mesh, bar, slowUntil:0, slowF:1, dead:false, summonCd:6, disruptCd:5, enraged:false, baseColor:t.color,
-              poisonUntil:0, poisonDps:0, poisonOwner:null };
+              healCd:3, poisonUntil:0, poisonDps:0, poisonOwner:null };
   positionOnPath(e, 0);
   state.enemies.push(e);
   return e;
@@ -571,6 +586,11 @@ function startWave(){
   state.wave++;
   if (state.wave > WAVES.length) return;
   const w = WAVES[state.wave-1];
+  // 动态路线图：每波随机选一个活跃入口
+  if (MAPS[state.mapId].dynamic){
+    state.activePath = Math.floor(Math.random()*MAPS[state.mapId].paths.length);
+    showHint(`本波怪从${state.activePath===0?'南':'北'}门入口来！`, 2500);
+  }
   state.spawnQueue = [];
   for (const g of w.groups){
     for (let i=0;i<g.count;i++){
@@ -678,7 +698,7 @@ function tick(){
 
     // 敌人移动
     for (const e of [...state.enemies]){
-      const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1);
+      const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1) * (elapsed < (state.hasteUntil||0) ? 1.5 : 1);
       positionOnPath(e, e.dist + sp*dt);
       if (e.dead) continue;
       smoothTurn(e, dt);
@@ -688,7 +708,18 @@ function tick(){
         if (e.dead) continue;
       }
       updateEnemyBar(e);
-      // Boss：召唤 + 干扰（禁锢/降星/转换）
+      // 治愈怪：周期性治疗周围同伴
+      if (ENEMY_TYPES[e.type].healer){
+        e.healCd -= dt;
+        if (e.healCd <= 0){
+          e.healCd = 3;
+          for (const o of state.enemies){
+            if (o===e || o.dead || o.hp >= o.maxHp) continue;
+            if (e.mesh.position.distanceTo(o.mesh.position) <= 5) o.hp = Math.min(o.maxHp, o.hp + o.maxHp*0.06);
+          }
+        }
+      }
+      // Boss：召唤 + 技能轮盘（干扰/摧毁/恢复/路线干扰）
       if (e.type==='boss'){
         e.summonCd -= dt;
         if (e.summonCd <= 0){
@@ -698,7 +729,7 @@ function tick(){
         e.disruptCd -= dt;
         if (e.disruptCd <= 0){
           e.disruptCd = 7;
-          bossDisrupt(e);
+          bossAct(e);
         }
       }
     }
@@ -742,7 +773,36 @@ function tick(){
 }
 tick();
 
-// Boss 干扰技能：禁锢 / 降星 / 转换（房主计算，事件同步画面）
+// Boss 技能轮盘：摧毁 / 恢复 / 路线干扰 / 禁锢降星转换（房主计算，事件同步画面）
+function bossAct(boss, force){
+  const roll = force != null ? force : Math.random();
+  if (roll < 0.22){ bossSmash(boss); return; }
+  if (roll < 0.44){ bossHeal(boss); return; }
+  if (roll < 0.66){ bossHaste(boss); return; }
+  bossDisrupt(boss);
+}
+// 摧毁：随机打掉一颗球
+function bossSmash(boss){
+  const real = state.balls.filter(b=>!b.isPhantom);
+  if (!real.length) return;
+  const victim = real[Math.floor(Math.random()*real.length)];
+  const ci = cells.indexOf(victim.cell);
+  if (ci < 0) return;
+  const name = BALL_TYPES[victim.type].name;
+  netEv({ k:'disrupt', ci, smash:1, text:`Boss 摧毁了${ballOwnerName(victim)}的${name}！` });
+}
+// 恢复：BOSS 回血（不超上限），血条走快照同步
+function bossHeal(boss){
+  if (boss.dead) return;
+  boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp*0.12);
+  netEv({ k:'disrupt', text:'Boss 恢复了部分护盾！' });
+}
+// 路线干扰：全体怪加速 5 秒
+function bossHaste(boss){
+  state.hasteUntil = elapsed + 5;
+  netEv({ k:'disrupt', text:'Boss 干扰了路线，怪群全体加速！' });
+}
+// 干扰：禁锢 / 降星 / 转换
 function bossDisrupt(boss){
   const real = state.balls.filter(b=>!b.isPhantom);
   if (!real.length) return;
@@ -982,7 +1042,7 @@ function resetGame(){
   state.lives = START_LIVES + 2*(meta.up.life||0);
   state.wave = 0;
   state.kills = 0; state.goldEarned = 0; state.speed = 1; state.totalDraws = 0;
-  state.upLv = {}; state.resultShown = false;
+  state.upLv = {}; state.resultShown = false; state.hasteUntil = 0; state.activePath = null;
   $('speedBtn').textContent = '1x';
   $('retryBtn').disabled = false; $('retryBtn').textContent = '再来一局';
   state.phase = 'build'; state.buildLeft = FIRST_BUILD_TIME;
@@ -1226,7 +1286,7 @@ function makeEnemyVisual(eid, type, x, z, hp, mhp, progress){
   mesh.position.set(x, t.r+0.15, z);
   const e = { eid, type, mesh, bar, hp, maxHp:mhp, dead:false, tx:x, tz:z, progress:progress||0,
     dist:0, seg:0, path:null, speed:0, bounty:0, armor:0, slowUntil:0, slowF:1,
-    poisonUntil:0, poisonDps:0, poisonOwner:null, enraged:false, baseColor:t.color, summonCd:0, disruptCd:0 };
+    poisonUntil:0, poisonDps:0, poisonOwner:null, enraged:false, baseColor:t.color, summonCd:0, disruptCd:0, healCd:0 };
   state.enemies.push(e);
   return e;
 }
@@ -1258,14 +1318,18 @@ function applyEv(m){
   else if (k==='disrupt'){
     const b = cells[m.ci] && cells[m.ci].ball;
     if (b){
-      if (m.type && m.type!==b.type){
-        b.type = m.type;
-        const col = skinColor(BALL_TYPES[m.type].color);
-        b.mesh.material.color = col; b.mesh.material.emissive = col;
+      if (m.smash){
+        removeBall(b);
+      } else {
+        if (m.type && m.type!==b.type){
+          b.type = m.type;
+          const col = skinColor(BALL_TYPES[m.type].color);
+          b.mesh.material.color = col; b.mesh.material.emissive = col;
+        }
+        if (m.lv) b.level = m.lv;
+        if (m.dis){ b.disabledUntil = elapsed + 4; b.mesh.material.transparent = true; b.mesh.material.opacity = 0.3; }
+        updateBallLabel(b); refreshAuras();
       }
-      if (m.lv) b.level = m.lv;
-      if (m.dis){ b.disabledUntil = elapsed + 4; b.mesh.material.transparent = true; b.mesh.material.opacity = 0.3; }
-      updateBallLabel(b); refreshAuras();
     }
     showHint(m.text||'');
   }
@@ -1468,4 +1532,4 @@ setInterval(()=>{
 }, 20000);
 
 /* 调试出口（自动化测试用） */
-window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, killEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive, myDeck, upCost, UP_MAX, validDeck, showResult, GRID_X, GRID_Z, refreshAuras, ballDmg };
+window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, killEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, ENEMY_TYPES, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive, myDeck, upCost, UP_MAX, validDeck, showResult, GRID_X, GRID_Z, refreshAuras, ballDmg, bossAct };
