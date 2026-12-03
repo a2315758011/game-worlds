@@ -1147,7 +1147,7 @@ console.log('套件29：统一物体定义与空间交互系统');
   ok(html.includes("let shopLabel='',shopGoods=null;"),'商店面板支持自定义标题与商品清单');
   ok(html.includes('const goods=(shopGoods&&shopGoods.length)?shopGoods:null;'),'商店按配置商品过滤（空则全部）');
   ok(html.includes('if(groundPickCb){ // 统一交互编辑器：等待点击地面设置目标点'),'编辑器支持点地面设目标点');
-  ok(html.includes('ieBtn.onclick='),'管理员工具有交互编辑入口');
+  ok(html.includes("ieBtn.className='slot'")&&html.includes("window.__ieBtn=ieBtn; renderHotbar();"),'物体编辑入口常驻物品栏');
   ok(html.includes('openEditor(mesh=>{ if(mesh)interactApi.editObject(mesh); })'),'编辑入口串起选物体→改配置');
   // 墙体模块：门切换与视线遮挡物
   const bw=await import(new URL('../dlc/building/walls.js',import.meta.url));

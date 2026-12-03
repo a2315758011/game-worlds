@@ -671,6 +671,8 @@ function renderHotbar(){
   b.className='slot'; b.innerHTML='🎒'; b.title='背包 / 商店 / 皮肤';
   b.onclick=(e)=>{e.stopPropagation();const opening=!panel.classList.contains('open'); if(opening)closeOtherPanels('panel'); panel.classList.toggle('open');renderPanel();};
   hotbarEl.appendChild(b);
+  // 物体编辑入口：常驻物品栏（编辑器内部有管理员校验，非管理员点击会提示）
+  if(window.__ieBtn)hotbarEl.appendChild(window.__ieBtn);
   // 背包资源槽位（迷你世界式：最多 3 格，第 12 格是背包，其余进背包翻页）
   if(AssetStore)AssetStore.renderHotbarExtras(hotbarEl,placeKind,(k,name)=>{
     placeKind=(placeKind===k?null:k);
@@ -2499,10 +2501,10 @@ if(interactApi){
     mapKey:SANDBOX?('sb'+SB_MAP_ID):'world',
     isAdmin:()=>isAdmin(),
   });
-  const ieBtn=document.createElement('button');
-  ieBtn.id='ieBtn'; ieBtn.type='button'; ieBtn.textContent='🧩物体编辑';
+  const ieBtn=document.createElement('div');
+  ieBtn.id='ieBtn'; ieBtn.className='slot'; ieBtn.innerHTML='🧩'; ieBtn.title='物体编辑：点一个物体改它的交互（管理员）';
   ieBtn.onclick=()=>{ interactApi.openEditor(mesh=>{ if(mesh)interactApi.editObject(mesh); }); };
-  document.getElementById('admTools').appendChild(ieBtn);
+  window.__ieBtn=ieBtn; renderHotbar();
 }
 if(SANDBOX){
   // 单人沙盒：不连网，进入地图管理或加载指定地图
