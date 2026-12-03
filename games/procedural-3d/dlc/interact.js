@@ -26,7 +26,10 @@ export const DEF_MODES = [
 export function effectiveDef(defId, override) {
   const base = DEFAULT_DEFS.find(d => d.id === defId) || DEFAULT_DEFS[0];
   if (!override) return { ...base };
-  return { ...base, ...override, id: base.id, name: override.name || base.name };
+  const merged = { ...base };
+  for (const k in override) if (override[k] !== undefined) merged[k] = override[k]; // undefined 不砸穿默认值（旧档缺 distance 时 range 不许变 undefined）
+  merged.id = base.id; merged.name = override.name || base.name;
+  return merged;
 }
 // 纯逻辑：大型建筑交互点=碰撞盒上离玩家最近的点（不是模型中心）
 export function boxNearestPoint(box, px, pz) {
@@ -145,7 +148,7 @@ export function tryInteract(e) {
 }
 function runComponent(e, comp) {
   const cfg = (e.def.cfg) || {};
-  if (comp === 'shop') { C.openShop(e.def.name, cfg.goods); busy = true; e.state.open = true; }
+  if (comp === 'shop') { C.openShop(e.def.name, cfg.goods); e.state.open = true; } // 商店是既有侧面板，可随时关——不置 busy（面板关闭路径不经过 closeModal，置了就永久卡死交互）
   else if (comp === 'npc') { openDialog(e.def.icon + ' ' + e.def.name, cfg.lines || ['……']); busy = true; e.state.open = true; }
   else if (comp === 'storage') { openStorage(e, cfg); busy = true; e.state.open = true; }
   else if (comp === 'crafting') { openCrafting(e, cfg); busy = true; e.state.open = true; }
@@ -156,7 +159,7 @@ function runComponent(e, comp) {
   } else if (comp === 'door') {
     if (!C.toggleDoor(e.x, e.z) && C.toast) C.toast('附近没有墙，先砌一面墙再装门');
   } else if (comp === 'resource') {
-    if (cfg.yield && cfg.yield !== 'none') { C.giveItem(cfg.yield); if (C.toast) C.toast('采集到了' + cfg.yieldName || ''); }
+    if (cfg.yield && cfg.yield !== 'none') { C.giveItem(cfg.yield); if (C.toast) C.toast('采集到了' + (cfg.yieldName || cfg.yield || '')); }
   }
 }
 function closeModal() { busy = false; const m = document.getElementById('interactModal'); if (m) m.remove(); }
@@ -222,7 +225,7 @@ export function tick() {
     losT = 0.5;
     losOk = C.checkLos(px, pz, e.box ? boxNearestPoint(e.box, px, pz) : { x: e.x, z: e.z });
   }
-  if (!losOk) { hideTip(); return; }
+  if (!losOk) { if (tip) tip.style.display = 'none'; return; } // 只藏提示，不清 cur（hideTip 会置空导致每 100ms 状态抖动）
   const label = e.def.icon + ' ' + e.def.name;
   if (e.def.mode === 'proximity') {
     showTip(e, label);
@@ -296,7 +299,7 @@ export function editObject(mesh) {
   m.innerHTML = `<div style="font-weight:800;margin-bottom:6px">🧩 物体编辑：${mesh.userData.kind}</div>
     <div style="margin:4px 0">类型 <select id="ieType">${DEFAULT_DEFS.map(d => `<option value="${d.id}" ${ovr.type === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}<option value="" ${!ovr.type ? 'selected' : ''}>（无定义）</option></select></div>
     <div style="margin:4px 0">距离 <input id="ieDist" type="number" step="0.5" min="0.5" value="${ovr.distance != null ? ovr.distance : (DEFAULT_DEFS.find(d => d.id === (ovr.type || 'shop')) || {}).distance || 3}" style="width:60px"> 米</div>
-    <div style="margin:4px 0">方式 <select id="ieMode">${DEF_MODES.map(md => `<option value="${md.id}" ${ovr.mode === md.id ? 'selected' : ''}>${md.name}</option>`).join('')}</select></div>
+    <div style="margin:4px 0">方式 <select id="ieMode">${DEF_MODES.map(md => `<option value="${md.id}" ${(ovr.mode || (DEFAULT_DEFS.find(d => d.id === (ovr.type || 'shop')) || {}).mode) === md.id ? 'selected' : ''}>${md.name}</option>`).join('')}</select></div>
     <div style="margin:4px 0">NPC台词 <input id="ieLines" placeholder="你好，旅行者" value="${((ovr.cfg && ovr.cfg.lines) || []).join('/')}"></div>
     <div style="margin:4px 0">采集产物 <input id="ieYield" placeholder="tree" value="${(ovr.cfg && ovr.cfg.yield) || ''}"></div>
     <div style="margin:4px 0"><button id="ieDest" style="padding:3px 8px;border-radius:8px;border:1px solid #cbd5dd;cursor:pointer">传送目标：点此设置</button></div>
@@ -304,6 +307,11 @@ export function editObject(mesh) {
     <button id="ieDel" style="padding:4px 10px;border-radius:9px;border:1px solid #cbd5dd;cursor:pointer">删除定义</button>
     <button id="ieX" style="padding:4px 10px;border-radius:9px;border:1px solid #cbd5dd;cursor:pointer">✕</button></div>`;
   document.body.appendChild(m);
+  // 换类型时，距离/方式跟着切到该类型的默认值（否则商店会被存成"靠近自动"之类）
+  m.querySelector('#ieType').addEventListener('change', () => {
+    const t = DEFAULT_DEFS.find(d => d.id === m.querySelector('#ieType').value);
+    if (t) { m.querySelector('#ieDist').value = t.distance; m.querySelector('#ieMode').value = t.mode; }
+  });
   m.querySelector('#ieDest').onclick = () => {
     m.style.display = 'none';
     C.pickGround((gx, gz) => {

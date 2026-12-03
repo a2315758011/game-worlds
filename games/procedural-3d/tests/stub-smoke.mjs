@@ -1104,6 +1104,34 @@ console.log('套件29：统一物体定义与空间交互系统');
   ok(Array.isArray(bw.getOccluders())&&bw.getOccluders().length===0,'墙体模块导出视线遮挡物清单（未初始化为空）');
   ok(html.includes('checkLos:'),'交互系统接入视线遮挡检测');
   ok(html.includes('toggleDoor:'),'门组件接入墙体开关');
+  // 套件30：交互系统第22轮审计修复（busy卡死/覆盖砸穿/编辑器默认值/提示拼接/LOS抖动）
+  const iSrc=readFileSync(new URL('../dlc/interact.js',import.meta.url),'utf8');
+  const shopLine=iSrc.split('\n').find(l=>l.includes("comp === 'shop'"));
+  ok(shopLine&&!shopLine.includes('busy = true'),'商店组件不再置 busy（侧面板关闭路径不经过 closeModal，置了永久卡死交互）');
+  ok(iSrc.includes("'采集到了' + (cfg.yieldName || cfg.yield || '')"),'采集提示不再拼出 undefined');
+  ok(iSrc.includes("ieType').addEventListener('change'"),'编辑器换类型同步默认距离与方式');
+  ok(iSrc.includes('(ovr.mode || (DEFAULT_DEFS.find'), '方式默认值跟随物体类型（不再恒落靠近自动）');
+  ok(iSrc.includes("if (!losOk) { if (tip) tip.style.display = 'none'; return; }"),'视线遮挡只藏提示不清目标（消除每100ms状态抖动）');
+  // 行为：覆盖合并 undefined 不砸穿默认值
+  const od1=it.effectiveDef('shop',{distance:undefined,mode:'click',cfg:undefined});
+  ok(od1.distance===3&&od1.mode==='click'&&od1.components[0]==='shop','override 缺 distance 时保留默认距离，其余字段照常覆盖');
+  const od2=it.effectiveDef('npc',{distance:5,mode:'hold'});
+  ok(od2.distance===5&&od2.mode==='hold'&&od2.id==='npc'&&od2.components[0]==='npc','显式覆盖生效且身份字段不被篡改');
+  const od3=it.effectiveDef('shop',null);
+  ok(od3.distance===3&&od3.mode==='press'&&od3!==it.DEFAULT_DEFS[0],'无覆盖返回默认表副本');
+  // 行为：大范围物体的空间哈希覆盖（range 10 > 格 4）
+  const sph=new it.SpatialHash(4);
+  const sphItem={range:10};
+  sph.insert(sphItem,0,0);
+  ok(sph.query(9.5,0.5).includes(sphItem),'大范围物体跨格仍能被近邻查询命中');
+  sph.remove(sphItem);
+  ok(!sph.query(9.5,0.5).includes(sphItem)&&sph.query(0,0).length===0,'移除后不再命中且空桶回收');
+  // 行为：大型建筑按碰撞盒最近点判定
+  const tbox={min:{x:0,z:0},max:{x:4,z:2}};
+  ok(Math.abs(it.boxNearestPoint(tbox,6,1).d-2)<1e-9,'盒外最近点距离正确（玩家在盒右侧2米）');
+  const te1={x:3,z:1,range:3},te2b={box:tbox,range:3};
+  ok(it.pickTarget([te1,te2b],5.5,1).entry===te2b,'两个目标取距离最近者（盒最近点1.5 < 点目标2.5）');
+  ok(it.pickTarget([te2b],10,1)===null,'超出交互距离不选中');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
