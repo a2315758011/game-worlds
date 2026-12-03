@@ -1605,5 +1605,113 @@ console.log('套件44：画质档位与阴影开关修复');
   ok(fb&&fb.label==='低'&&r4.shadowMap.enabled===false,'渲染器异常时安全降级最低档');
 }
 
+// ---------- 套件45：个人试炼（GAME2-PLAY-LOOP-001）——经验/货币/阶段/强化/上限/防重复结算 ----------
+console.log('套件45：个人试炼系统（经验·试炼币·阶段·强化·防重复结算）');
+{
+  // DOM/localStorage 桩：trial.js 模块级无副作用，运行时函数需要最小 DOM 桩
+  const ls={_m:{}};
+  globalThis.localStorage={getItem:k=>ls._m[k]??null,setItem:(k,v)=>{ls._m[k]=String(v);},removeItem:k=>{delete ls._m[k];}};
+  const mkEl=()=>({style:{},innerHTML:'',title:'',onclick:null,querySelector:()=>mkEl(),querySelectorAll:()=>[],appendChild(){}});
+  globalThis.document={createElement:()=>mkEl(),body:{appendChild(){}},querySelectorAll:()=>[]};
+
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  const combatMod=await import('file://'+join(root,'dlc/tower-defense/combat.js'));
+
+  // 纯函数：升级阈值曲线可解释（60/100/140…）
+  ok(trial.xpNeed(1)===60&&trial.xpNeed(2)===100&&trial.xpNeed(3)===140,'升级阈值线性递增：60/100/140');
+  // 纯函数：击杀收益随怪物强度
+  ok(trial.killReward(60).xp===10&&trial.killReward(60).coins===8,'史莱姆(60血)击杀=10经验8币');
+  ok(trial.killReward(240).xp===40&&trial.killReward(240).coins===17,'狼人(240血)击杀=40经验17币');
+  // 纯函数：阶段难度封顶 1.7，不无限叠加
+  ok(trial.stageDiff(0)===1&&trial.stageDiff(4)===1.7&&trial.stageDiff(9)===1.7,'阶段难度封顶1.7：越界不再叠加');
+  ok(trial.stageOf(4)===0&&trial.stageOf(5)===1&&trial.stageOf(80)===5&&trial.stageOf(999)===5,'阶段目标按累计击杀判定且封顶5阶段');
+
+  // 发奖与升级
+  let st=trial.newTrialState();
+  const r1=trial.grantKill(st,60);
+  ok(r1.xp===10&&st.xp===10&&st.coins===8&&st.level===1,'击杀入账：经验与试炼币增加');
+  trial.grantKill(st,240); trial.grantKill(st,240); trial.grantKill(st,240); // +40*3=120 → 130
+  ok(st.level===2&&st.xp===70,'经验满60升Lv2并扣除，剩余70');
+  // 等级上限：灌满经验也停在 20 级
+  for(let i=0;i<400;i++)trial.grantKill(st,240);
+  ok(st.level===trial.MAX_LEVEL&&st.xp<trial.xpNeed(trial.MAX_LEVEL),'等级封顶20级，满级后经验不再积累');
+
+  // 阶段奖励防重复
+  let st2=trial.newTrialState();
+  ok(trial.grantStages(st2,5)===50&&st2.stageDone===1,'累计5杀完成阶段1：奖励50币');
+  ok(trial.grantStages(st2,5)===0&&st2.stageDone===1,'重复对账同击杀数：阶段奖励不再发');
+  ok(trial.grantStages(st2,999)===st2.coins-50&&st2.stageDone===5,'补发剩余阶段后封顶5阶段');
+
+  // 强化纯数值与上限
+  let st3=trial.newTrialState();
+  ok(trial.dmgMult(st3)===1&&trial.hpMax(st3)===100&&trial.cdMult(st3)===1,'零强化时数值与原版一致');
+  st3.upg={dmg:5,hp:5,cd:5};
+  ok(trial.dmgMult(st3)===1.5&&trial.hpMax(st3)===200&&trial.cdMult(st3)===0.6,'满级强化：伤害×1.5/生命200/冷却-40%封顶');
+  // 购买：扣币、上限拒绝
+  let st4=trial.newTrialState(); st4.coins=100;
+  ok(trial.applyUpgrade(st4,'dmg')===true&&st4.coins===40&&st4.upg.dmg===1,'试炼币足够：购买强化并扣币');
+  ok(trial.applyUpgrade(st4,'dmg')===false&&st4.upg.dmg===1,'币不够：拒绝购买不扣账');
+  let st5=trial.newTrialState(); st5.coins=9999; st5.upg.dmg=5;
+  ok(trial.applyUpgrade(st5,'dmg')===false&&st5.upg.dmg===5&&st5.coins===9999,'已满级：拒绝购买');
+
+  // 运行时对账：只有 combatStats().kills 前进才发奖（无怪无击杀=零虚假进度）
+  let killsCount=0,liveDmgMult=1,liveMaxHp=100; const toasts=[];
+  const combatStub={combatStats:()=>({hp:liveMaxHp,maxhp:liveMaxHp,kills:killsCount}),
+    setDamageMult:m=>{liveDmgMult=m;},setMaxHp:n=>{liveMaxHp=n;}};
+  trial.trialTestReset();
+  trial.initTrial({combat:combatStub,toast:t=>toasts.push(t)});
+  trial.trialTick(0.6); trial.trialTick(0.6);
+  let d=trial.trialDebug();
+  ok(d.coins===0&&d.xp===0&&d.totalKills===0,'无击杀推进：反复对账零进度（无虚假奖励）');
+  // 本地击杀：onKill 挂起 → 计数前进 → 对账发奖（仅一次）
+  trial.onKill(60); killsCount=1; trial.trialTick(0.6);
+  d=trial.trialDebug();
+  ok(d.totalKills===1&&d.coins===8&&d.xp===10,'击杀计入 combatStats 后对账：经验币入账');
+  trial.trialTick(0.6); trial.trialTick(0.6);
+  d=trial.trialDebug();
+  ok(d.coins===8&&d.totalKills===1,'同一击杀重复对账：货币只发一次');
+  // 死亡复活不重复结算：击杀数不动，怎么对账都不发奖
+  killsCount=1; trial.trialTick(0.6);
+  d=trial.trialDebug();
+  ok(d.coins===8&&d.level===1,'死亡复活（击杀数不变）：不重复结算不掉级');
+  // 挂起队列与计数不一致时（回调丢失）：按默认强度补发，不吞真实击杀
+  killsCount=2; trial.trialTick(0.6);
+  d=trial.trialDebug();
+  ok(d.totalKills===2&&d.coins>8,'回调丢失时按默认强度补发真实击杀，不吞账');
+
+  // 强化真实作用于战斗：购买后对账把倍率写进 combat 模块
+  trial.trialTestReset();
+  let kills2=0; const stub2={combatStats:()=>({hp:100,maxhp:100,kills:kills2}),setDamageMult:m=>{liveDmgMult=m;},setMaxHp:n=>{liveMaxHp=n;}};
+  trial.initTrial({combat:stub2,toast:()=>{}});
+  trial.onKill(60); kills2=8; trial.trialTick(0.6); // 8杀：阶段1完成(50)+8次击杀币≈64+50 → 足够买
+  d=trial.trialDebug();
+  ok(d.coins>=60,'启动资金到位：可购买一级强化');
+  // combat.js 真实模块：setMaxHp 提升上限并回复差额，200 封顶
+  combatMod.setMaxHp(140);
+  ok(combatMod.combatStats().maxhp===140&&combatMod.combatStats().hp===140,'combat.setMaxHp：上限提升且立即回复差额');
+  combatMod.setMaxHp(999);
+  ok(combatMod.combatStats().maxhp===200,'combat.setMaxHp：200 封顶');
+  combatMod.setMaxHp(100);
+  // combat.js 真实模块：技能伤害倍率只作用于出生点怪（combatSkill），不影响峡谷 skillDmgInfo
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  const csFn=csrc.match(/export function combatSkill\(i,px,pz,ry,buffed\)\{[\s\S]*?\n\}/)[0].replace('export ','');
+  const sdFn=csrc.match(/export function setDamageMult\(m\)\{[^\n]*\}/)[0].replace('export ','');
+  const hits=[];
+  const mkCS=()=>{
+    return new Function('SKILL_DMG','findTarget','C','applyAreaDamage',
+      'let dmgMult=1;\n'+sdFn+'\n'+csFn+'\nreturn {cs:combatSkill,setM:setDamageMult};')(
+      combatMod.SKILL_DMG,()=>null,{pub(){}},(x,z,r,dmg)=>hits.push(dmg));
+  };
+  const h1=mkCS(); h1.cs(0,0,0,0,false); ok(hits[0]===30,'未强化：普攻伤害30（原值）');
+  const h2=mkCS(); h2.setM(1.5); h2.cs(0,0,0,0,false); ok(hits[1]===45,'技能强化满级：普攻伤害45（×1.5 真实生效）');
+  ok(combatMod.skillDmgInfo(0,false).dmg===30,'峡谷复用的 skillDmgInfo 不受强化影响（模式隔离）');
+  // 死亡路径静态核验：damagePlayer 复活分支不触碰击杀计数、不发 onKill
+  const dpSrc=csrc.match(/export function damagePlayer[\s\S]*?\n\}/)[0];
+  ok(!dpSrc.includes('kills')&&!dpSrc.includes('onKill'),'damagePlayer 复活分支不碰击杀计数与发奖');
+  // 存档：进度写独立键，重启后恢复（等级/币/阶段/强化）
+  const saved=JSON.parse(globalThis.localStorage.getItem('gw3d_trial_v1'));
+  ok(saved&&typeof saved.level==='number'&&saved.upg&&typeof saved.coins==='number','试炼进度落盘独立键（不改既有存档格式）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -393,6 +393,7 @@ const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
 let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,ezApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷；ezApi=统一橡皮擦
+let trialApi=null; // 个人试炼：经验/试炼币/强化（GAME2-PLAY-LOOP-001）
 let interactApi=null; // 统一物体定义与空间交互系统（商店/NPC/宝箱/工作台/仓库/传送门/门/采集点）
 let groundPickCb=null; // 交互编辑器：点击地面设置目标点回调
 let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界式建造系统：模块句柄与共享状态
@@ -1139,7 +1140,7 @@ function castPoint(f,src){
 function playSkill(i){
   if(cds[i]>0) return;
   const cm=buffT>0? .55:1;
-  cds[i]=cdMax[i]*cm;
+  cds[i]=cdMax[i]*cm*(trialApi?trialApi.cdMultLive():1); // 试炼「冷却强化」：-8%/级，封顶-40%
   // 目标锁定在战斗模块里做：有怪锁最近的（有距离限制），没怪打正前方；返回落点给特效用
   const cast=combat?combat.combatSkill(i,playerX,playerZ,playerVisual.rotation.y,buffT>0):null;
   if(mbApi&&cast){ const sdi=combat.skillDmgInfo(i,buffT>0); if(sdi)mbApi.onSkill(cast.x,cast.z,sdi.r,sdi.dmg); }
@@ -1505,6 +1506,7 @@ function animate(){
   }
   updateRemoteActs(dt);
   if(combat)combat.combatTick(dt,t);
+  if(trialApi)trialApi.trialTick(dt); // 试炼对账：击杀计数前进才发经验/试炼币
   if(mbApi)mbApi.tick(dt);
   let py;
   if(CastleMod)CastleMod.tick(dt,t); // 城堡动画/传送阵/音乐每帧照常走，管理员飞行时也不停摆
@@ -2333,6 +2335,7 @@ function renderSelfPanel(){ // 自己的角色资料（魔兽角色面板式，�
     `<div class="vrow"><span style="flex:1">称号</span><b>${role==='super'?'超级管理员':isAdmin()?'管理员':'普通玩家'}</b></div>`+
     hpBarHtml(st.hp,st.maxhp)+
     `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills}</b></div>`+
+    (trialApi?(()=>{const ti=trialApi.trialInfo();return `<div class="vrow"><span style="flex:1">🏆 试炼</span><b>Lv.${ti.level} · 💰${ti.coins}</b></div>`;})():'')+
     `<div class="vrow"><span style="flex:1">职业</span><b>${selChar?'自定义角色':'默认剑客'}</b></div>`+
     `<div class="vrow"><span style="flex:1">皮肤</span><b>${(SKINS.find(s=>s.id===curSkin)||{name:curSkin}).name}</b></div>`+
     `<div class="vrow"><span style="flex:1">性别</span><b>${mySex?chatEsc(mySex):'未设置'}</b></div>`+
@@ -2731,12 +2734,12 @@ const sbBtn=document.getElementById('sbBtn');
 if(sbBtn)sbBtn.addEventListener('click',()=>{ toast('进入单人沙盒…'); setTimeout(()=>{location.href='?mode=sandbox';},300); });
 updateNetBtn();
 if(combat){
-  combat.initCombat({
-    scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
+  const combatCtx={ scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
     placedObjs,playerPos:()=>({x:playerX,z:playerZ}),
     respawn:()=>{ playerX=0; playerZ=5.4; if(flyMode)flyY=groundY(0,5.4)+.1; },
-    openProfile:openSelfPanel
-  });
+    openProfile:openSelfPanel };
+  combat.initCombat(combatCtx);
+  window.__gw3d_combatCtx=combatCtx; // 试炼模块加载后回填 onKill/trialDiff 挂钩
 }
 __bootStage('联机连接中…',92);
 // 统一物体定义与空间交互系统：商店/NPC/宝箱/工作台/仓库/传送门/门/采集点，键鼠+触屏
@@ -2766,6 +2769,13 @@ if(interactApi){
   ieBtn.id='ieBtn'; ieBtn.className='slot'; ieBtn.innerHTML='🧩'; ieBtn.title='物体编辑：点一个物体改它的交互（管理员）';
   ieBtn.onclick=()=>{ interactApi.openEditor(mesh=>{ if(mesh)interactApi.editObject(mesh); }); };
   window.__ieBtn=ieBtn; renderHotbar();
+}
+// 个人试炼（大厅+沙盒通用）：击杀得经验/试炼币，升级三系强化（只认本客户端 combatStats 计入的击杀）
+try{ trialApi=await import('./dlc/trial.js'); }catch(e){ console.warn('trial module load failed',e); }
+if(trialApi&&combat){
+  const cctx=window.__gw3d_combatCtx;
+  if(cctx){ cctx.onKill=hp=>trialApi.onKill(hp); cctx.trialDiff=()=>trialApi.trialDiff(); }
+  trialApi.initTrial({combat,toast});
 }
 if(SANDBOX){
   // 单人沙盒：不连网，进入地图管理或加载指定地图

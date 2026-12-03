@@ -7,7 +7,8 @@ import { GLTFLoader } from './GLTFLoader.js';
 const LS_PUB='gw3d_td_pub';
 const MANIFEST_URL='./dlc/tower-defense/manifest.json';
 const CACHE_NAME='gw3d-td-v1';
-const SPAWN_INTERVAL=6, ALIVE_CAP=6, MONSTER_HIT_CD=1.5, PLAYER_MAXHP=100;
+const SPAWN_INTERVAL=6, ALIVE_CAP=6, MONSTER_HIT_CD=1.5;
+let PLAYER_MAXHP=100; // 试炼「体魄强化」可通过 setMaxHp 提升（100-200 封顶）
 // 仇恨与脱战：怪物只对仇恨范围内的玩家起意；追出拴绳距离就放弃、走回出生点
 const AGGRO=7, LEASH=12;
 
@@ -149,7 +150,7 @@ function spawnFromBlock(b,forceMon){
     let mixer=null, actions={};
     if(gltf.animations.length){
       mixer=new THREE.AnimationMixer(root);
-      const find=n=>gltf.animations.find(a=>a.name===n)||gltf.animations.find(a=>a.name&&a.name.toLowerCase().includes(n.toLowerCase()));
+      const find=n=>gltf.animations.find(a=>a.name===n)||gltf.animations.find(a=>a.name&&n&&a.name.toLowerCase().includes(n.toLowerCase()));
       const idle=find(mon.anim&&mon.anim.map.Idle)||gltf.animations[0];
       const walk=find(mon.anim&&mon.anim.map.Walk);
       const atk=find(mon.anim&&mon.anim.map.Attack);
@@ -157,16 +158,23 @@ function spawnFromBlock(b,forceMon){
       if(walk)actions.walk=mixer.clipAction(walk);
       if(atk)actions.atk=mixer.clipAction(atk);
     }
-    const maxhp=(mon.attrs&&mon.attrs.hp)||100;
+    // 试炼阶段难度：生命/攻击按阶段倍率放大（1-1.7 封顶，由 trial.js 提供，无试炼模块时为 1）
+    const diff=(C.trialDiff&&C.trialDiff())||1;
+    const maxhp=Math.round(((mon.attrs&&mon.attrs.hp)||100)*diff);
     const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
-      atk:(mon.attrs&&mon.attrs.atk)||10, spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
+      atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0};
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
 
 // ---------- 玩家受伤 ----------
+export function setMaxHp(n){ // 试炼体魄强化：提升上限并立即回复差额（200 封顶）
+  const nm=Math.max(100,Math.min(200,Math.round(n)));
+  if(nm>PLAYER_MAXHP&&playerHp>0)playerHp=Math.min(playerHp+(nm-PLAYER_MAXHP),nm);
+  PLAYER_MAXHP=nm;
+}
 export function damagePlayer(dmg,fromName){
   if(playerHp<=0)return;
   playerHp=Math.max(0,playerHp-dmg); playerHurtT=0;
@@ -181,6 +189,8 @@ export function damagePlayer(dmg,fromName){
 
 // ---------- 技能伤害（玩家放技能时调用） ----------
 export const SKILL_DMG=[{d:30,r:2.6,f:1.2},{d:18,r:3.4,f:0},{d:25,r:2.4,f:1.0},{d:45,r:3.8,f:.8},{d:60,r:4.4,f:1.5},{d:0,r:0,f:0}];
+let dmgMult=1; // 试炼「技能强化」倍率（1-1.5 封顶），只作用于出生点怪物，不影响峡谷 skillDmgInfo
+export function setDamageMult(m){ dmgMult=Math.max(1,Math.min(1.5,Math.round(m*100)/100)); }
 // 技能伤害参数（供王者峡谷等模块复用同一套数值）
 export function skillDmgInfo(i,buffed){
   const s=SKILL_DMG[i]; if(!s||!s.d)return null;
@@ -196,7 +206,7 @@ function findTarget(px,pz,reach){
 }
 export function combatSkill(i,px,pz,ry,buffed){
   const s=SKILL_DMG[i]; if(!s||!s.d)return null;
-  const dmg=Math.round(s.d*(buffed?1.5:1));
+  const dmg=Math.round(s.d*(buffed?1.5:1)*dmgMult);
   const reach=s.f+s.r;
   const tgt=findTarget(px,pz,reach);
   let x,z,locked=false;
@@ -223,7 +233,9 @@ function killMonster(m,byLocal){
   myMonsters.delete(m.id);
   C.scene.remove(m.root);
   C.pub({t:'tkill',id:m.id});
-  if(byLocal){ kills++; killLbl.textContent='击杀 '+kills; dmgText(m.root.position.x,m.root.position.z,'击杀!','#7ab648'); }
+  if(byLocal){ kills++; killLbl.textContent='击杀 '+kills; dmgText(m.root.position.x,m.root.position.z,'击杀!','#7ab648');
+    if(C.onKill)C.onKill(m.maxhp); // 试炼系统：只有计入 combatStats() 的本地击杀才通知发奖
+  }
 }
 
 // 统一橡皮擦：清掉指针附近我模拟的怪物（不记击杀分），返回是否有清除
@@ -264,7 +276,7 @@ function updateRemoteMonster(s){
       C.scene.add(root);
       let mixer=null,actions={};
       if(gltf.animations.length){ mixer=new THREE.AnimationMixer(root);
-        const find=n=>gltf.animations.find(a=>a.name===n)||gltf.animations.find(a=>a.name&&a.name.toLowerCase().includes(n.toLowerCase()));
+        const find=n=>gltf.animations.find(a=>a.name===n)||gltf.animations.find(a=>a.name&&n&&a.name.toLowerCase().includes(n.toLowerCase()));
         const idle=find(mon.anim&&mon.anim.map.Idle)||gltf.animations[0];
         if(idle){const a=mixer.clipAction(idle);a.play();actions.idle=a;}
         if(find(mon.anim&&mon.anim.map.Walk))actions.walk=mixer.clipAction(find(mon.anim&&mon.anim.map.Walk));

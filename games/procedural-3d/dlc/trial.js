@@ -1,0 +1,186 @@
+// 个人试炼系统（GAME2-PLAY-LOOP-001）：探索/准备 → 放置怪物出生点挑战 → 战斗 →
+// 经验与试炼币 → 升级强化 → 更高阶段。奖励只基于当前客户端 combatStats() 可核验的击杀计数，
+// 不涉及跨玩家归属，不改网络协议与存档格式（进度存独立 localStorage 键，仅本机有效）。
+const LS_KEY='gw3d_trial_v1';
+
+// ---------- 可解释的数值表（纯函数，供测试提取） ----------
+// 5 个递进阶段：目标为累计击杀数（本客户端可核验口径），奖励为阶段一次性试炼币
+export const TRIAL_STAGES=[
+  {n:'初出茅庐',kills:5, coins:50},
+  {n:'小有所成',kills:15,coins:120},
+  {n:'声名鹊起',kills:30,coins:250},
+  {n:'身经百战',kills:50,coins:450},
+  {n:'一代宗师',kills:80,coins:800},
+];
+export const MAX_LEVEL=20;                 // 等级上限
+export const DIFFS=[1,1.15,1.3,1.5,1.7];   // 阶段难度倍率（怪物生命/攻击），封顶 1.7 不再叠加
+export const UPGRADES={
+  dmg:{name:'技能强化',icon:'⚔️',desc:'技能伤害 +10%/级',max:5,cost:[60,110,180,270,380]},
+  hp: {name:'体魄强化',icon:'❤️',desc:'生命上限 +20/级（立即回复差额）',max:5,cost:[50,100,160,240,340]},
+  cd: {name:'冷却强化',icon:'💨',desc:'技能冷却 -8%/级',max:5,cost:[55,105,170,250,360]},
+};
+// 升到 level+1 级所需经验（线性递增：60/100/140/180…，可解释）
+export function xpNeed(level){ return 20+40*level; }
+// 阶段难度：stageIdx 为已完成阶段数（0-5），越界封顶最后一档
+export function stageDiff(stageIdx){ return DIFFS[Math.max(0,Math.min(stageIdx,DIFFS.length-1))]; }
+// 累计击杀对应的已完成阶段数
+export function stageOf(kills){ let n=0; for(const s of TRIAL_STAGES) if(kills>=s.kills)n++; return n; }
+// 单次有效击杀的收益：怪物越强收益越高（maxhp 为含难度倍率的实际值）
+export function killReward(maxhp){
+  return {xp:Math.max(8,Math.round((maxhp||100)/6)), coins:5+Math.round((maxhp||100)/20)};
+}
+export function newTrialState(){
+  return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},onboarded:false};
+}
+// 发放一次击杀奖励：经验入级（逐级扣除），返回本次明细
+export function grantKill(st,maxhp){
+  const r=killReward(maxhp);
+  st.xp+=r.xp; st.coins+=r.coins;
+  let levels=0;
+  while(st.level<MAX_LEVEL&&st.xp>=xpNeed(st.level)){ st.xp-=xpNeed(st.level); st.level++; levels++; }
+  if(st.level>=MAX_LEVEL) st.xp=Math.min(st.xp,xpNeed(MAX_LEVEL)-1); // 满级后经验不再积累
+  return {xp:r.xp,coins:r.coins,levels};
+}
+// 阶段奖励：按累计击杀补发未结算的阶段，stageDone 防重复触发
+export function grantStages(st,killsNow){
+  const done=stageOf(killsNow); let bonus=0;
+  while(st.stageDone<done&&st.stageDone<TRIAL_STAGES.length){ bonus+=TRIAL_STAGES[st.stageDone].coins; st.stageDone++; }
+  st.coins+=bonus; return bonus;
+}
+export function upgradeCost(key,curLv){
+  const u=UPGRADES[key]; if(!u||curLv>=u.max)return null;
+  return u.cost[curLv];
+}
+export function applyUpgrade(st,key){
+  const c=upgradeCost(key,st.upg[key]);
+  if(c==null||st.coins<c)return false;
+  st.coins-=c; st.upg[key]++; return true;
+}
+// 强化真实数值（均有上限）：伤害×1.5 封顶、生命 200 封顶、冷却 -40% 封顶
+export function dmgMult(st){ return Math.min(1.5,1+0.1*st.upg.dmg); }
+export function hpMax(st){ return Math.min(200,100+20*st.upg.hp); }
+export function cdMult(st){ return Math.max(0.6,1-0.08*st.upg.cd); }
+
+// ---------- 运行时 ----------
+let C=null;            // {combat,toast}
+let st=newTrialState();
+let chip=null,panel=null;
+let uiT=0,showIntro=false;
+
+export function initTrial(ctx){
+  C=ctx; C._pending=C._pending||[];
+  try{ const saved=JSON.parse(localStorage.getItem(LS_KEY));
+    if(saved&&typeof saved==='object'){ st={...newTrialState(),...saved,upg:{...newTrialState().upg,...(saved.upg||{})}}; }
+  }catch(e){}
+  // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
+  st.seenKills=C.combat?C.combat.combatStats().kills:0;
+  applyUpgrades();
+  buildChip();
+  if(!st.onboarded){ st.onboarded=true; showIntro=true; save(); setTimeout(openPanel,1200); }
+}
+export function onKill(maxhp){ // combat.js 本地击杀回调：先挂起，等对账确认计数前进后才发奖
+  if(C&&C._pending)C._pending.push(maxhp||100);
+}
+export function trialDiff(){ return stageDiff(st.stageDone); } // 提供给 combat.js 的刷怪难度
+export function cdMultLive(){ return cdMult(st); }             // 提供给主脚本 playSkill
+export function trialInfo(){ return {level:st.level,xp:st.xp,next:xpNeed(st.level),coins:st.coins,
+  totalKills:st.totalKills,stage:st.stageDone,stageName:st.stageDone>=TRIAL_STAGES.length?'已通关':TRIAL_STAGES[st.stageDone].n}; }
+
+function applyUpgrades(){
+  if(!C||!C.combat)return;
+  try{ C.combat.setDamageMult(dmgMult(st)); C.combat.setMaxHp(hpMax(st)); }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
+    seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,onboarded:st.onboarded})); }catch(e){}
+}
+// 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
+// 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
+function reconcile(){
+  if(!C||!C.combat)return;
+  const pend=C._pending||[];
+  const k=C.combat.combatStats().kills;
+  if(k<=st.seenKills){ if(pend.length>8)pend.length=0; return; }
+  const delta=k-st.seenKills;
+  st.seenKills=k; st.totalKills+=delta;
+  let xp=0,coins=0,levels=0;
+  for(let i=0;i<delta;i++){ const r=grantKill(st,pend.length?pend.shift():120); xp+=r.xp; coins+=r.coins; levels+=r.levels; }
+  pend.length=0;
+  const bonus=grantStages(st,st.totalKills);
+  applyUpgrades(); save(); refreshChip();
+  if(levels>0)C.toast('⬆️ 升到 Lv.'+st.level+'！打开 🏆 试炼面板用试炼币强化自己');
+  if(bonus>0)C.toast('🏆 阶段完成：'+(TRIAL_STAGES[st.stageDone-1]||{}).n+' 奖励 '+bonus+' 试炼币');
+}
+export function trialTick(dt){ // 主循环驱动：对账 + 界面节流刷新
+  reconcile();
+  uiT+=dt; if(uiT>0.5){ uiT=0; refreshChip(); if(panel&&panel.style.display==='flex')renderPanel(); }
+}
+
+// ---------- 界面（轻量：徽章 + 面板，不重做全局 UI） ----------
+function buildChip(){
+  chip=document.createElement('div');
+  chip.id='trialChip';
+  chip.style.cssText='position:fixed;left:12px;top:118px;z-index:29;background:rgba(255,255,255,.85);border-radius:10px;padding:5px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:auto;cursor:pointer;color:#5b7fa6;white-space:nowrap';
+  chip.onclick=openPanel;
+  document.body.appendChild(chip);
+  refreshChip();
+}
+function refreshChip(){
+  if(!chip)return;
+  const nextSt=st.stageDone<TRIAL_STAGES.length?TRIAL_STAGES[st.stageDone]:null;
+  chip.innerHTML='🏆 Lv.'+st.level+' · 💰'+st.coins+(nextSt?' · '+nextSt.n+' '+Math.min(st.totalKills,nextSt.kills)+'/'+nextSt.kills:' · 已通关');
+  chip.title='个人试炼：点开看目标、奖励与强化';
+}
+function openPanel(){ if(!panel)buildPanel(); panel.style.display='flex'; renderPanel(); }
+function closePanel(){ if(panel)panel.style.display='none'; showIntro=false; }
+function buildPanel(){
+  panel=document.createElement('div');
+  panel.id='trialPanel';
+  panel.style.cssText='position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)';
+  panel.onclick=e=>{ if(e.target===panel)closePanel(); };
+  document.body.appendChild(panel);
+}
+function renderPanel(){
+  if(!panel)return;
+  const rows=TRIAL_STAGES.map((s,i)=>{
+    const done=i<st.stageDone, cur=i===st.stageDone;
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;margin:3px 0;'+
+      (done?'background:#eef7e6;color:#4c7a2e':cur?'background:#fff7e0;color:#8a6d1a':'background:#f4f6f9;color:#8a93a3')+'">'+
+      '<span>'+(done?'✅':cur?'🎯':'🔒')+' 试炼'+(i+1)+'·'+s.n+'</span>'+
+      '<span style="font-size:12px">'+(done?('已完成 +'+s.coins+'💰'):(s.kills+' 击杀 · 奖 '+s.coins+'💰'))+'</span></div>';
+  }).join('');
+  const ups=Object.keys(UPGRADES).map(k=>{
+    const u=UPGRADES[k],lv=st.upg[k],cost=upgradeCost(k,lv);
+    const pips='●'.repeat(lv)+'○'.repeat(u.max-lv);
+    const afford=cost!=null&&st.coins>=cost;
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e3e8ee;border-radius:8px;margin:4px 0">'+
+      '<div><div>'+u.icon+' <b>'+u.name+'</b> <span style="color:#8a93a3;font-size:11px">'+pips+'</span></div>'+
+      '<div style="font-size:11px;color:#8a93a3">'+u.desc+'（上限 '+u.max+' 级）</div></div>'+
+      (cost==null?'<span style="color:#4c7a2e;font-size:12px">已满级</span>':
+        '<button type="button" data-upg="'+k+'" '+(afford?'':'disabled style="opacity:.45"')+
+        ' style="border:0;border-radius:8px;padding:6px 12px;background:'+(afford?'#7ab648':'#c8d2dd')+';color:#fff;cursor:'+(afford?'pointer':'default')+'">'+cost+' 💰</button>')+
+      '</div>';
+  }).join('');
+  panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:#fff;border-radius:14px;padding:14px;font-size:13px;color:#40536a">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
+    '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
+    (!showIntro?'<div style="background:#eef4ff;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px;color:#2b6cb0">'+
+      '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币 → 攒币在下面强化自己 → 完成阶段目标拿大奖。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。</div>':'')+
+    '<div style="display:flex;gap:8px;margin:8px 0">'+
+    '<div style="flex:1;background:#f4f6f9;border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:#e3e8ee;border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#7ab648"></div></div>'+
+    '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?'已满级':('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
+    '<div style="flex:1;background:#f4f6f9;border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
+    '<div style="margin:6px 0;font-size:12px;color:#40536a"><b>阶段目标</b></div>'+rows+
+    '<div style="margin:10px 0 4px;font-size:12px;color:#40536a"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
+    '</div>';
+  panel.querySelector('#trialClose').onclick=closePanel;
+  panel.querySelectorAll('[data-upg]').forEach(b=>{
+    b.onclick=()=>{
+      const key=b.getAttribute('data-upg');
+      if(applyUpgrade(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(UPGRADES[key].name+'生效：'+UPGRADES[key].desc); }
+    };
+  });
+}
+// 供测试与调试
+export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg}}; }
+export function trialTestReset(){ st=newTrialState(); if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
