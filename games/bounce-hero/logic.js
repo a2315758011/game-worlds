@@ -209,3 +209,72 @@ export function fireBlock(block, monsters) {
   }
   return ev;
 }
+
+// ---------- 自定义地图（编辑器产出，用户 2026-12-04 定的工作流） ----------
+// 地图JSON：{"v":1,"name":"图名","cols":5,"rows":6,"path":[[c,r],...],"towerCells":[[c,r],...]}
+// path 第1点=出怪点，最后1点=终止点（漏怪扣血），中间为途经点；towerCells 为可摆塔格子（空=全场可摆）
+export function validateMap(data) {
+  if (!data || typeof data !== 'object') return '地图数据不是对象';
+  if (data.v !== 1) return '地图版本不支持';
+  if (typeof data.name !== 'string' || !data.name.trim()) return '地图缺少名字';
+  if (!Number.isInteger(data.cols) || data.cols < 4 || data.cols > 10) return '列数须在4–10之间';
+  if (!Number.isInteger(data.rows) || data.rows < 4 || data.rows > 12) return '行数须在4–12之间';
+  if (!Array.isArray(data.path) || data.path.length < 2) return '路径至少2个点';
+  for (const p of data.path) {
+    if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+      || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '路径点超出场地范围';
+  }
+  const [sc, sr] = data.path[0], [ec, er] = data.path[data.path.length - 1];
+  if (sc === ec && sr === er) return '起点和终点不能是同一格';
+  if (data.towerCells !== undefined) {
+    if (!Array.isArray(data.towerCells)) return '塔区数据格式不对';
+    for (const p of data.towerCells) {
+      if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+        || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '塔区格子超出场地范围';
+    }
+  }
+  return null; // 合法
+}
+
+// 路径总长（格）
+export function pathLength(path) {
+  let len = 0;
+  for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+  return len;
+}
+
+// 路径行走推进：m.dist 前进 speed*slowF*dt，匀速分段；返回是否到达终点（漏怪）
+export function stepPathMonster(m, dt, path) {
+  m.dist += m.speed * (m.slowF ?? 1) * dt;
+  const total = pathLength(path);
+  if (m.dist >= total) {
+    m.dist = total;
+    const end = path[path.length - 1];
+    m.col = end[0]; m.y = end[1];
+    return true;
+  }
+  // 按距离定位：先找所在段，再算坐标
+  let remain = m.dist;
+  for (let i = 1; i < path.length; i++) {
+    const segLen = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    if (remain <= segLen || i === path.length - 1) {
+      const t = segLen ? remain / segLen : 0;
+      m.col = path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t;
+      m.y = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t;
+      return false;
+    }
+    remain -= segLen;
+  }
+  return false;
+}
+
+// 路径出怪：从起点出发，dist 负值表示还没进图
+export function pathSpawnList(w, rng, path) {
+  const list = waveSpawnList(w, rng);
+  for (const m of list) {
+    m.col = path[0][0];
+    m.y = path[0][1];
+    m.dist = -m.delay * m.speed - 0.6; // 沿路反推出生位置，保持原有错峰
+  }
+  return list;
+}

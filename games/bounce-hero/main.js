@@ -4,6 +4,7 @@ import {
   MAX_STAR, BLOCK_COOLDOWN, WAVES_TOTAL, BLOCK_TYPES, RARITY_NAMES, RARITY_COLORS,
   createRng, isBossWave, waveMonsterHp, waveSpawnList, killGold, waveClearBonus, sellValue,
   rollGacha, stepBall, launchBall, canMerge, tickMonsterEffects, fireBlock,
+  validateMap, stepPathMonster, pathSpawnList,
 } from './logic.js';
 
 // ---------- 常量 ----------
@@ -29,6 +30,7 @@ const G = {
   rng: createRng(Date.now() & 0xffffffff),
   mp: { on: false, room: '', isHost: false, oppLife: null, client: null, over: false },
   time: 0,
+  cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
 };
 
 // ---------- 画布尺寸 ----------
@@ -36,8 +38,9 @@ let cell = 40, ox = 0, oy = 0;
 function resize() {
   const wrap = $('gameWrap');
   const availW = wrap.clientWidth, availH = wrap.clientHeight;
-  cell = Math.floor(Math.min(availW / COLS, availH / ROWS));
-  const w = cell * COLS, h = cell * ROWS;
+  const MC = G.cmap ? G.cmap.cols : COLS, MR = G.cmap ? G.cmap.rows : ROWS;
+  cell = Math.floor(Math.min(availW / MC, availH / MR));
+  const w = cell * MC, h = cell * MR;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = w * dpr; canvas.height = h * dpr;
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
@@ -86,8 +89,17 @@ function updateHud() {
   hud.wave.textContent = G.wave === 0 ? '-' : `${G.wave}/${WAVES_TOTAL}`;
   hud.balls.textContent = G.balls.length;
   hud.opp.textContent = G.mp.on ? (G.mp.oppLife === null ? '?' : G.mp.oppLife) : '-';
-  $('gachaBtn').disabled = G.gold < GACHA_COST || (G.blocks.length >= COLS * ROWS && G.pending.length >= PENDING_MAX);
+  $('gachaBtn').disabled = G.gold < GACHA_COST || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX);
   renderPending();
+}
+
+// 当前模式的行列（自定义地图用地图的，经典模式用常量）
+function MC() { return G.cmap ? G.cmap.cols : COLS; }
+function MR() { return G.cmap ? G.cmap.rows : ROWS; }
+// 该格是否允许摆塔：自定义地图限 towerCells（空=全场），经典模式全场
+function canPlaceAt(col, row) {
+  if (!G.cmap || !G.cmap.towerCells || !G.cmap.towerCells.length) return true;
+  return G.cmap.towerCells.some(p => p[0] === col && p[1] === row);
 }
 
 // ---------- 待选栏 ----------
@@ -121,16 +133,16 @@ pendingBar.addEventListener('click', e => {
 // ---------- 抽卡 ----------
 function doGacha() {
   if (G.gold < GACHA_COST) return;
-  if (G.blocks.length >= COLS * ROWS && G.pending.length >= PENDING_MAX) return;
+  if (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX) return;
   G.gold -= GACHA_COST;
   const r = rollGacha(G.rng);
   SFX.gacha();
   const card = { type: r.type, rarity: r.rarity, star: 1 };
-  if (G.blocks.length < COLS * ROWS) {
-    // 有空格：自动放到随机空格
+  if (G.blocks.length < MC() * MR()) {
+    // 有空格：自动放到随机空格（自定义地图限塔区）
     const empty = [];
-    for (let c = 0; c < COLS; c++) for (let rw = 0; rw < ROWS; rw++) {
-      if (!G.blocks.some(b => b.col === c && b.row === rw)) empty.push({ col: c, row: rw });
+    for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
+      if (!G.blocks.some(b => b.col === c && b.row === rw) && canPlaceAt(c, rw)) empty.push({ col: c, row: rw });
     }
     const spot = empty[Math.floor(G.rng() * empty.length)];
     G.blocks.push({ ...spot, ...card, cd: 0 });
@@ -163,9 +175,10 @@ canvas.addEventListener('pointerdown', e => {
   if (G.screen !== 'playing') return;
   const r = canvas.getBoundingClientRect();
   const col = Math.floor((e.clientX - r.left) / cell), row = Math.floor((e.clientY - r.top) / cell);
-  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+  if (col < 0 || col >= MC() || row < 0 || row >= MR()) return;
   const hit = G.blocks.find(b => b.col === col && b.row === row);
   if (G.sel && G.sel.kind === 'pending' && !hit) {
+    if (!canPlaceAt(col, row)) { toast('这里不能摆塔，只能摆在亮起的格子里', 1600); return; }
     // 放置待选方块
     const p = G.pending[G.sel.idx];
     G.blocks.push({ col, row, type: p.type, rarity: p.rarity, star: p.star, cd: 0 });
@@ -189,7 +202,7 @@ canvas.addEventListener('pointerdown', e => {
 // ---------- 波次 ----------
 function startWave(w) {
   G.wave = w;
-  G.waveQueue = waveSpawnList(w, G.rng);
+  G.waveQueue = G.cmap ? pathSpawnList(w, G.rng, G.cmap.path) : waveSpawnList(w, G.rng);
   G.spawnT = 0; G.waveActive = true;
   // 单球设定（用户 2026-12-04 定）：每波只重置球的位置与方向，不补球；将来广告加球接在 MAX_BALLS 上
   for (const b of G.balls) { const nb = launchBall(G.rng); b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy; }
@@ -219,7 +232,25 @@ function updateMonsters(dt) {
     const m = G.monsters[i];
     const dot = tickMonsterEffects(m, dt);
     if (dot > 0) m.hp -= dot;
-    m.y += m.speed * (m.slowF ?? 1) * dt;
+    if (G.cmap) {
+      // 自定义地图：沿路径行走
+      if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * dt >= 0) {
+        const arrived = stepPathMonster(m, dt, G.cmap.path);
+        if (arrived) {
+          G.monsters.splice(i, 1);
+          G.life--;
+          SFX.leak();
+          flashRed();
+          if (G.mp.on) mpSend({ t: 'life', v: G.life });
+          if (G.life <= 0) { finish(false); return; }
+          continue;
+        }
+      } else {
+        m.dist += m.speed * (m.slowF ?? 1) * dt; // 还没进图，只推进距离
+      }
+    } else {
+      m.y += m.speed * (m.slowF ?? 1) * dt;
+    }
     if (m.hp <= 0) {
       G.monsters.splice(i, 1);
       G.kills++; G.save.kills++;
@@ -228,7 +259,7 @@ function updateMonsters(dt) {
       SFX.gold();
       continue;
     }
-    if (m.y >= ROWS + 0.3) {
+    if (!G.cmap && m.y >= ROWS + 0.3) {
       G.monsters.splice(i, 1);
       G.life--;
       SFX.leak();
@@ -325,7 +356,7 @@ function flashRed() {
 
 // ---------- 渲染 ----------
 function draw() {
-  const w = cell * COLS, h = cell * ROWS;
+  const w = cell * MC(), h = cell * MR();
   ctx.clearRect(0, 0, w, h);
   if (G.screen === 'menu') return;
 
@@ -336,8 +367,30 @@ function draw() {
 
   // 网格
   ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
-  for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(c * cell, 0); ctx.lineTo(c * cell, h); ctx.stroke(); }
-  for (let r = 1; r < ROWS; r++) { ctx.beginPath(); ctx.moveTo(0, r * cell); ctx.lineTo(w, r * cell); ctx.stroke(); }
+  for (let c = 1; c < MC(); c++) { ctx.beginPath(); ctx.moveTo(c * cell, 0); ctx.lineTo(c * cell, h); ctx.stroke(); }
+  for (let r = 1; r < MR(); r++) { ctx.beginPath(); ctx.moveTo(0, r * cell); ctx.lineTo(w, r * cell); ctx.stroke(); }
+
+  // 自定义地图：塔区高亮 + 路径线
+  if (G.cmap) {
+    if (G.cmap.towerCells && G.cmap.towerCells.length) {
+      ctx.fillStyle = 'rgba(74,222,128,0.10)';
+      ctx.strokeStyle = 'rgba(74,222,128,0.35)'; ctx.lineWidth = 1;
+      for (const [c, r] of G.cmap.towerCells) {
+        ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+        ctx.strokeRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+      }
+    }
+    const P = G.cmap.path;
+    ctx.strokeStyle = 'rgba(251,191,36,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo((P[0][0] + 0.5) * cell, (P[0][1] + 0.5) * cell);
+    for (let i = 1; i < P.length; i++) ctx.lineTo((P[i][0] + 0.5) * cell, (P[i][1] + 0.5) * cell);
+    ctx.stroke(); ctx.setLineDash([]);
+    // 起点（绿）与终点（红）
+    ctx.font = `${cell * 0.4}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🚪', (P[0][0] + 0.5) * cell, (P[0][1] + 0.5) * cell);
+    ctx.fillText('🏠', (P[P.length - 1][0] + 0.5) * cell, (P[P.length - 1][1] + 0.5) * cell);
+  }
 
   // 底线（漏怪线）
   ctx.strokeStyle = 'rgba(244,63,94,0.5)'; ctx.lineWidth = 2;
@@ -470,8 +523,11 @@ function resetGame() {
   G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = [];
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
   G.mp.over = false; G.mp.oppLife = null;
-  // 开局送一个弓手在底行中间，保证第一波有输出
-  G.blocks.push({ col: 2, row: 5, type: 'archer', rarity: 0, star: 1, cd: 0 });
+  // 开局送一个弓手：经典模式放底行中间；自定义地图放第一个可用塔区格
+  const spot = G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
+    ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
+    : { col: 2, row: 5 };
+  G.blocks.push({ ...spot, type: 'archer', rarity: 0, star: 1, cd: 0 });
   updateHud();
 }
 function startGame() {
@@ -485,8 +541,15 @@ function startGame() {
 }
 function finish(win) {
   G.screen = 'result';
-  G.save.bestWave = Math.max(G.save.bestWave, G.wave);
-  if (win) G.save.wins++;
+  if (G.cmap) {
+    // 自定义图成绩单独存，不污染经典模式纪录
+    G.save.custom = G.save.custom || { wins: 0, kills: 0 };
+    if (win) G.save.custom.wins++;
+    G.save.custom.kills += G.kills;
+  } else {
+    G.save.bestWave = Math.max(G.save.bestWave, G.wave);
+    if (win) G.save.wins++;
+  }
   writeSave();
   if (G.mp.on && !G.mp.over) {
     G.mp.over = true;
@@ -498,6 +561,7 @@ function finish(win) {
     : null;
   $('resTitle').textContent = win ? '🏆 通关胜利！' : '💀 基地失守';
   $('resTitle').style.color = win ? '#fbbf24' : '#f43f5e';
+  $('resSub').textContent = G.cmap ? `自定义地图「${G.cmap.name}」` : '经典 15 波';
   $('resStats').innerHTML = `
     <div>到达波次：<b>${G.wave}/${WAVES_TOTAL}</b></div>
     <div>击杀数：<b>${G.kills}</b></div>
@@ -505,15 +569,31 @@ function finish(win) {
     ${G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
   resultEl.classList.remove('hide');
 }
-$('startBtn').onclick = () => { SFX.click(); G.mp.on = false; startGame(); };
+$('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; startGame(); };
+// 自定义关卡：从 localStorage 读编辑器传来的地图
+$('customBtn').onclick = () => {
+  SFX.click();
+  try {
+    const raw = localStorage.getItem('bhero_custom_map');
+    if (!raw) { toast('还没有地图数据，请先在地图编辑器里画一张并点「试玩」', 2600); return; }
+    const data = JSON.parse(raw);
+    const err = validateMap(data);
+    if (err) { toast('地图数据有问题：' + err, 2600); return; }
+    G.mp.on = false;
+    G.cmap = data;
+    startGame();
+    toast(`🗺 自定义「${data.name}」：怪物沿黄线走，绿格才能摆塔`, 3200);
+  } catch (e) { toast('地图数据读取失败', 2000); }
+};
 $('restartBtn').onclick = () => {
   SFX.click();
   if (G.mp.on) { mpLeave(); }
-  startGame();
+  startGame(); // cmap 保留：自定义图再来一局还是同一张图
 };
 $('menuBtn').onclick = () => {
   SFX.click();
   if (G.mp.on) mpLeave();
+  G.cmap = null;
   G.screen = 'menu';
   resultEl.classList.add('hide');
   menuEl.classList.remove('hide');
@@ -596,3 +676,13 @@ $('muteBtn').textContent = G.muted ? '🔇' : '🔊';
 $('menuBest').textContent = `最高波次 ${G.save.bestWave} · 通关 ${G.save.wins} 次 · 累计击杀 ${G.save.kills}`;
 resize();
 updateHud();
+// 编辑器「试玩」：URL 带 ?map=1 时自动载入编辑器传来的地图
+if (new URLSearchParams(location.search).get('map') === '1') {
+  try {
+    const raw = localStorage.getItem('bhero_custom_map');
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (!validateMap(data)) { G.cmap = data; G.mp.on = false; startGame(); toast(`🗺 试玩「${data.name}」`, 2200); }
+    }
+  } catch (e) { /* 数据坏了就正常进菜单 */ }
+}

@@ -133,7 +133,7 @@
     <div class="item life">❤️<b id="hudLife">15</b></div>
     <div class="item">💰<b id="hudGold">25</b></div>
     <div class="item">🌊<b id="hudWave">-</b></div>
-    <div class="item">⚪<b id="hudBalls">2</b></div>
+    <div class="item">⚪<b id="hudBalls">1</b></div>
     <div class="item opp">🆚<b id="hudOpp">-</b></div>
   </div>
   <div id="gameWrap"><canvas id="field"></canvas></div>
@@ -147,6 +147,8 @@
     <h1>弹球英雄</h1>
     <p class="sub">球撞方块 → 方块攻击路上的怪物<br>抽卡合成升级，守住 15 波进攻！</p>
     <button class="big" id="startBtn">开始游戏</button>
+    <button class="ghost" id="customBtn">🗺 自定义关卡</button>
+    <div class="stats"><a href="editor.html" style="color:#38bdf8;text-decoration:none;">🎨 打开地图编辑器</a></div>
     <div id="mpBox">
       <div class="row">
         <button id="mpCreateBtn">创建房间</button>
@@ -160,6 +162,7 @@
 
   <div id="result" class="overlay hide">
     <h1 id="resTitle">通关胜利！</h1>
+    <div class="sub" id="resSub"></div>
     <div id="resStats"></div>
     <button class="big" id="restartBtn">再来一局</button>
     <button class="ghost" id="menuBtn">回主菜单</button>

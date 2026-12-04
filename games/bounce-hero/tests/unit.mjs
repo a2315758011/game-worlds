@@ -6,6 +6,7 @@ import {
   killGold, waveClearBonus, sellValue, blockDamage,
   rollGacha, rollRarity, reflect, stepBall, launchBall, canMerge,
   applySlow, applyPoison, tickMonsterEffects, fireBlock,
+  validateMap, pathLength, stepPathMonster, pathSpawnList,
 } from '../logic.js';
 
 let pass = 0, fail = 0;
@@ -188,6 +189,47 @@ eq(MAX_STAR, 3, '最高3星');
 eq(MAX_BALLS, 1, '单球设定：球上限1（用户2026-12-04定）');
 eq(PENDING_MAX, 3, '待选栏上限3');
 ok(BOSS_WAVES[BOSS_WAVES.length - 1] === WAVES_TOTAL, '最后一波是Boss波');
+
+console.log('== 自定义地图 ==');
+{
+  const good = { v: 1, name: '测试图', cols: 5, rows: 6, path: [[0, 0], [2, 2], [4, 5]], towerCells: [[1, 1], [3, 3]] };
+  eq(validateMap(good), null, '合法地图通过校验');
+  eq(validateMap({ ...good, v: 2 }), '地图版本不支持', '版本不对被拒');
+  eq(validateMap({ ...good, name: ' ' }), '地图缺少名字', '空名字被拒');
+  eq(validateMap({ ...good, cols: 3 }), '列数须在4–10之间', '列数过小被拒');
+  eq(validateMap({ ...good, cols: 11 }), '列数须在4–10之间', '列数过大被拒');
+  eq(validateMap({ ...good, rows: 13 }), '行数须在4–12之间', '行数过大被拒');
+  eq(validateMap({ ...good, path: [[0, 0]] }), '路径至少2个点', '路径过短被拒');
+  eq(validateMap({ ...good, path: [[0, 0], [5, 1]] }), '路径点超出场地范围', '路径越界被拒');
+  eq(validateMap({ ...good, path: [[2, 2], [2, 2]] }), '起点和终点不能是同一格', '起终点重合被拒');
+  eq(validateMap({ ...good, towerCells: [[9, 9]] }), '塔区格子超出场地范围', '塔区越界被拒');
+  eq(validateMap({ ...good, towerCells: 'x' }), '塔区数据格式不对', '塔区类型错被拒');
+  eq(validateMap({ ...good, towerCells: undefined }), null, '塔区可省略');
+  eq(pathLength([[0, 0], [0, 3], [4, 3]]), 7, '路径总长=分段和');
+  // 路径行走：匀速分段
+  const P = [[0, 0], [0, 3], [4, 3]];
+  const m = { dist: 0, speed: 1, slowF: 1, col: 0, y: 0 };
+  stepPathMonster(m, 1, P); // 走1格
+  ok(Math.abs(m.col - 0) < 1e-9 && Math.abs(m.y - 1) < 1e-9, '走1格后位于(0,1)');
+  stepPathMonster(m, 2, P); // 再走2格，共3格=第1段末
+  ok(Math.abs(m.col - 0) < 1e-9 && Math.abs(m.y - 3) < 1e-9, '走满第1段后位于(0,3)');
+  stepPathMonster(m, 2, P); // 再走2格，进入第2段
+  ok(Math.abs(m.col - 2) < 1e-9 && Math.abs(m.y - 3) < 1e-9, '第2段中途位于(2,3)');
+  const arrived = stepPathMonster(m, 10, P); // 冲过终点
+  eq(arrived, true, '到达终点返回true');
+  ok(Math.abs(m.col - 4) < 1e-9 && Math.abs(m.y - 3) < 1e-9, '终点坐标钳制在(4,3)');
+  // 减速生效
+  const s = { dist: 0, speed: 2, slowF: 0.5, col: 0, y: 0 };
+  stepPathMonster(s, 1, [[0, 0], [0, 10]]);
+  eq(s.dist, 1, '减速50%时1秒只走1格');
+  // 出怪：错峰沿路反推
+  const rng = createRng(5);
+  const list = pathSpawnList(1, rng, P);
+  ok(list.length === waveMonsterCount(1), '路径出怪数量与经典一致');
+  ok(list.every(x => x.col === P[0][0] && x.y === P[0][1]), '出怪位置在起点');
+  ok(list[0].dist < 0, '首怪从图外进场');
+  ok(list[list.length - 1].dist < list[0].dist, '后续怪更晚进图（错峰）');
+}
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
