@@ -53,7 +53,7 @@ function startWave(){
   wave++;
   var n=Math.min(4+wave,14),hp=1+Math.floor(wave/3);
   for(var i=0;i<n;i++){
-    spawnQueue.push({delay:i*26,x:(i+1)/(n+1),hp:hp,type:wave%4===0&&i===n-1?'tank':(Math.random()<.25?'shooter':'grunt')});
+    spawnQueue.push({delay:i*26,x:(i+1)/(n+1),hp:hp,type:wave%4===0&&i===n-1?'tank':(Math.random()<.32?'shooter':'grunt')});
   }
 }
 function spawn(e){
@@ -104,8 +104,11 @@ function update(){
   // enemies
   for(i=enemies.length-1;i>=0;i--){var e=enemies[i];e.t++;e.sw+=.03;
     e.y+=e.vy;e.x+=Math.sin(e.sw)*1.1;
-    if(e.type==='shooter'&&--e.fire<=0){e.fire=110+Math.random()*80;var dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1;eBullets.push({x:e.x,y:e.y+10,vx:dx/d*3.4,vy:dy/d*3.4,c:'#f472b6'});}
-    if(e.type==='tank'&&--e.fire<=0){e.fire=140;for(var k=-1;k<=1;k++)eBullets.push({x:e.x,y:e.y+12,vx:k*1.6,vy:3.2,c:'#fb923c'});}
+    var bs=Math.min(3.2+wave*.14,5.2);
+    if(e.type==='shooter'&&--e.fire<=0){e.fire=Math.max(45,80-wave*3)+Math.random()*45;var dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1;
+      eBullets.push({x:e.x,y:e.y+10,vx:dx/d*bs,vy:dy/d*bs,c:'#f472b6'});
+      if(wave>=3)eBullets.push({x:e.x,y:e.y+10,vx:(dx/d+.28)*bs,vy:dy/d*bs,c:'#f472b6'}),eBullets.push({x:e.x,y:e.y+10,vx:(dx/d-.28)*bs,vy:dy/d*bs,c:'#f472b6'});}
+    if(e.type==='tank'&&--e.fire<=0){e.fire=Math.max(70,120-wave*4);for(var k=-2;k<=2;k++)eBullets.push({x:e.x,y:e.y+12,vx:k*.9,vy:bs*.95,c:'#fb923c'});}
     if(e.y>H+40){enemies.splice(i,1);continue;}
     if(Math.hypot(e.x-player.x,e.y-player.y)<e.r+player.r-2){hitPlayer();boom(e.x,e.y,'#f87171');enemies.splice(i,1);continue;}
     for(var j=bullets.length-1;j>=0;j--){var pb=bullets[j];if(pb.boom)continue;
