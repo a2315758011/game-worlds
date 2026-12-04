@@ -1686,11 +1686,11 @@ console.log('套件45：个人试炼系统（经验·试炼币·阶段·强化·
   trial.onKill(60); kills2=8; trial.trialTick(0.6); // 8杀：阶段1完成(50)+8次击杀币≈64+50 → 足够买
   d=trial.trialDebug();
   ok(d.coins>=60,'启动资金到位：可购买一级强化');
-  // combat.js 真实模块：setMaxHp 提升上限并回复差额，200 封顶
+  // combat.js 真实模块：setMaxHp 提升上限并回复差额，300 封顶（玩法冲刺R4放宽容纳坚韧天赋）
   combatMod.setMaxHp(140);
   ok(combatMod.combatStats().maxhp===140&&combatMod.combatStats().hp===140,'combat.setMaxHp：上限提升且立即回复差额');
   combatMod.setMaxHp(999);
-  ok(combatMod.combatStats().maxhp===200,'combat.setMaxHp：200 封顶');
+  ok(combatMod.combatStats().maxhp===300,'combat.setMaxHp：300 封顶');
   combatMod.setMaxHp(100);
   // combat.js 真实模块：技能伤害倍率只作用于出生点怪（combatSkill），不影响峡谷 skillDmgInfo
   const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
@@ -2526,6 +2526,46 @@ console.log('套件64：交互冲刺R5触屏交互');
   ok(isrc.includes('holdT = 0; tipHold = false; hideRing();'),'换目标/隐藏提示复位长按状态');
   ok(isrc.includes("(TOUCH ? '点击 ' : '[E] 交互 ') + label"),'触屏提示不显示E键（点击文案）');
   ok(isrc.includes("(TOUCH ? '点开 ' : '[E] 菜单 ') + label"),'触屏菜单提示不显示E键');
+}
+
+// ---------- 套件65：玩法冲刺R4升级三选一（天赋池+发牌+生效） ----------
+console.log('套件65：玩法冲刺R4升级三选一');
+{
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  // 1) 源码断言：天赋池、牌面UI与上限放宽在位
+  ok(tsrc.includes("coin:{name:'贪婪',icon:'💰',desc:'试炼币收益 +15%'}"),'天赋池含贪婪（共5种）');
+  ok(tsrc.includes('st.pendingChoices+=levels; if(!st.offer&&st.pendingChoices>0)st.offer=sample3();'),'升级发三选一券并即時发牌');
+  ok(tsrc.includes("panel.querySelectorAll('[data-perk]')"),'面板渲染三选一牌面按钮');
+  ok(tsrc.includes("(st.pendingChoices>0?' · 🎁'+st.pendingChoices:'')"),'待选券在徽章上提示');
+  ok(csrc.includes('Math.min(2.5,Math.round(m*100)/100)'),'伤害上限放宽至×2.5容纳天赋乘算');
+  ok(csrc.includes('Math.min(300,Math.round(n))'),'生命上限放宽至300容纳天赋叠加');
+  // 2) 行为：直接导入真实试炼模块验证发牌与数值
+  {
+    const T=await import('file://'+join(root,'dlc/trial.js'));
+    const keys=Object.keys(T.PERKS);
+    ok(keys.length===5,'天赋池共5种');
+    const offer=T.sample3();
+    ok(offer.length===3&&new Set(offer).size===3&&offer.every(k=>keys.includes(k)),'发牌3张不重复且都在池内');
+    const st=T.newTrialState();
+    st.pendingChoices=2; st.offer=T.sample3();
+    const inOffer=st.offer[0], notInOffer=keys.find(k=>!st.offer.includes(k));
+    ok(T.applyPerkChoice(st,'nope')===false,'无效天赋名拒绝');
+    ok(T.applyPerkChoice(st,notInOffer)===false,'不在牌面的天赋拒绝');
+    ok(T.applyPerkChoice(st,inOffer)===true&&st.perks[inOffer]===1&&st.pendingChoices===1,'选中天赋立即生效并消耗券');
+    ok(T.applyPerkChoice(st,st.offer[0])===true&&st.pendingChoices===0&&st.offer===null,'最后一张选完牌面清空');
+    // 天赋数值：贪婪/悟性加成收益
+    const st2=T.newTrialState(); st2.perks.coin=2; st2.perks.xp=2;
+    const r=T.grantKill(st2,100); // 基础 xp17 coins10
+    ok(r.coins===13&&r.xp===22,'贪婪+悟性各2层：收益×1.3（10→13币，17→22经验）');
+    // 凶猛/坚韧/轻盈与商店乘算叠加及封顶
+    const st3=T.newTrialState(); st3.upg.dmg=5; st3.perks.dmg=5;
+    ok(Math.abs(T.dmgMult(st3)-2.1)<1e-9,'伤害商店满级×天赋满层乘算=×2.1（1.5×1.4，封顶2.5未触）');
+    const st4=T.newTrialState(); st4.upg.hp=5; st4.perks.hp=5;
+    ok(T.hpMax(st4)===300,'生命商店满级+天赋满层封顶300');
+    const st5=T.newTrialState(); st5.upg.cd=5; st5.perks.cd=5;
+    ok(Math.abs(T.cdMult(st5)-0.5)<1e-9,'冷却商店满级×天赋满层乘算后封底0.5');
+  }
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

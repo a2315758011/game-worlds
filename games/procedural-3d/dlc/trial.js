@@ -14,6 +14,14 @@ export const TRIAL_STAGES=[
 ];
 export const MAX_LEVEL=20;                 // 等级上限
 export const DIFFS=[1,1.15,1.3,1.5,1.7];   // 阶段难度倍率（怪物生命/攻击），封顶 1.7 不再叠加
+// 玩法冲刺R4升级三选一天赋池：每次升级得1张强化券，从池中随机3选1（可叠加，随存档保留）
+export const PERKS={
+  dmg: {name:'凶猛',icon:'⚔️',desc:'技能伤害 +8%'},
+  hp:  {name:'坚韧',icon:'❤️',desc:'生命上限 +20'},
+  cd:  {name:'轻盈',icon:'💨',desc:'技能冷却 -6%'},
+  coin:{name:'贪婪',icon:'💰',desc:'试炼币收益 +15%'},
+  xp:  {name:'悟性',icon:'⭐',desc:'经验收益 +15%'},
+};
 export const UPGRADES={
   dmg:{name:'技能强化',icon:'⚔️',desc:'技能伤害 +10%/级',max:5,cost:[60,110,180,270,380]},
   hp: {name:'体魄强化',icon:'❤️',desc:'生命上限 +20/级（立即回复差额）',max:5,cost:[50,100,160,240,340]},
@@ -30,16 +38,32 @@ export function killReward(maxhp){
   return {xp:Math.max(8,Math.round((maxhp||100)/6)), coins:5+Math.round((maxhp||100)/20)};
 }
 export function newTrialState(){
-  return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},onboarded:false};
+  return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
+    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false};
 }
-// 发放一次击杀奖励：经验入级（逐级扣除），返回本次明细
+// 三选一发牌：从天赋池随机抽3个不重复的
+export function sample3(){
+  const ks=Object.keys(PERKS), out=[];
+  while(out.length<3){ const k=ks[Math.floor(Math.random()*ks.length)]; if(!out.includes(k))out.push(k); }
+  return out;
+}
+// 应用一次三选一选择：券有效且选中的天赋在本轮牌面里才生效
+export function applyPerkChoice(st,key){
+  if(!st.pendingChoices||!st.offer||!st.offer.includes(key)||!PERKS[key])return false;
+  st.perks[key]=(st.perks[key]||0)+1; st.pendingChoices--;
+  st.offer=st.pendingChoices>0?sample3():null;
+  return true;
+}
+// 发放一次击杀奖励：经验入级（逐级扣除），贪婪/悟性天赋加成收益，返回本次明细
 export function grantKill(st,maxhp){
   const r=killReward(maxhp);
-  st.xp+=r.xp; st.coins+=r.coins;
+  const cm=1+0.15*(st.perks&&st.perks.coin||0), xm=1+0.15*(st.perks&&st.perks.xp||0);
+  const xp=Math.round(r.xp*xm), coins=Math.round(r.coins*cm);
+  st.xp+=xp; st.coins+=coins;
   let levels=0;
   while(st.level<MAX_LEVEL&&st.xp>=xpNeed(st.level)){ st.xp-=xpNeed(st.level); st.level++; levels++; }
   if(st.level>=MAX_LEVEL) st.xp=Math.min(st.xp,xpNeed(MAX_LEVEL)-1); // 满级后经验不再积累
-  return {xp:r.xp,coins:r.coins,levels};
+  return {xp,coins,levels};
 }
 // 阶段奖励：按累计击杀补发未结算的阶段，stageDone 防重复触发
 export function grantStages(st,killsNow){
@@ -56,10 +80,10 @@ export function applyUpgrade(st,key){
   if(c==null||st.coins<c)return false;
   st.coins-=c; st.upg[key]++; return true;
 }
-// 强化真实数值（均有上限）：伤害×1.5 封顶、生命 200 封顶、冷却 -40% 封顶
-export function dmgMult(st){ return Math.min(1.5,1+0.1*st.upg.dmg); }
-export function hpMax(st){ return Math.min(200,100+20*st.upg.hp); }
-export function cdMult(st){ return Math.max(0.6,1-0.08*st.upg.cd); }
+// 强化真实数值（均有上限）：伤害×2.5 封顶、生命 300 封顶、冷却 -52% 封顶；天赋与商店乘算/叠加
+export function dmgMult(st){ return Math.min(2.5,(1+0.1*st.upg.dmg)*(1+0.08*(st.perks&&st.perks.dmg||0))); }
+export function hpMax(st){ return Math.min(300,100+20*st.upg.hp+20*(st.perks&&st.perks.hp||0)); }
+export function cdMult(st){ return Math.max(0.5,(1-0.08*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))); }
 
 // ---------- 运行时 ----------
 let C=null;            // {combat,toast}
@@ -70,7 +94,9 @@ let uiT=0,showIntro=false;
 export function initTrial(ctx){
   C=ctx; C._pending=C._pending||[];
   try{ const saved=JSON.parse(localStorage.getItem(LS_KEY));
-    if(saved&&typeof saved==='object'){ st={...newTrialState(),...saved,upg:{...newTrialState().upg,...(saved.upg||{})}}; }
+    if(saved&&typeof saved==='object'){ st={...newTrialState(),...saved,
+      upg:{...newTrialState().upg,...(saved.upg||{})},
+      perks:{...newTrialState().perks,...(saved.perks||{})}}; }
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
@@ -94,7 +120,8 @@ function applyUpgrades(){
 }
 function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
-    seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,onboarded:st.onboarded})); }catch(e){}
+    seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
+    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -115,8 +142,9 @@ function reconcile(){
   }
   pend.length=0;
   const bonus=grantStages(st,st.totalKills);
+  if(levels>0){ st.pendingChoices+=levels; if(!st.offer&&st.pendingChoices>0)st.offer=sample3(); } // 玩法冲刺R4：升级发三选一券
   applyUpgrades(); save(); refreshChip();
-  if(levels>0)C.toast('⬆️ 升到 Lv.'+st.level+'！打开 🏆 试炼面板用试炼币强化自己');
+  if(levels>0)C.toast('⬆️ 升到 Lv.'+st.level+'！打开 🏆 试炼面板选强化');
   if(cbBonus>0)C.toast('🔥 连击加成 +'+cbBonus+' 试炼币');
   if(bonus>0){ C.toast('🏆 阶段完成：'+(TRIAL_STAGES[st.stageDone-1]||{}).n+' 奖励 '+bonus+' 试炼币');
     // 玩法冲刺R2：阶段完成刷出精英怪（高潮时刻），击倒拿大额经验与试炼币
@@ -139,7 +167,7 @@ function buildChip(){
 function refreshChip(){
   if(!chip)return;
   const nextSt=st.stageDone<TRIAL_STAGES.length?TRIAL_STAGES[st.stageDone]:null;
-  chip.innerHTML='🏆 Lv.'+st.level+' · 💰'+st.coins+(nextSt?' · '+nextSt.n+' '+Math.min(st.totalKills,nextSt.kills)+'/'+nextSt.kills:' · 已通关');
+  chip.innerHTML='🏆 Lv.'+st.level+' · 💰'+st.coins+(st.pendingChoices>0?' · 🎁'+st.pendingChoices:'')+(nextSt?' · '+nextSt.n+' '+Math.min(st.totalKills,nextSt.kills)+'/'+nextSt.kills:' · 已通关');
   chip.title='个人试炼：点开看目标、奖励与强化';
 }
 function openPanel(){ if(!panel)buildPanel(); panel.style.display='flex'; renderPanel(); }
@@ -172,6 +200,20 @@ function renderPanel(){
         ' style="border:0;border-radius:8px;padding:6px 12px;background:'+(afford?'#6fb648':'rgba(255,255,255,.14)')+';color:#fff;cursor:'+(afford?'pointer':'default')+'">'+cost+' 💰</button>')+
       '</div>';
   }).join('');
+  // 玩法冲刺R4：升级三选一（有待选券时显示牌面，点选立即生效）
+  let perkHtml='';
+  if(st.pendingChoices>0){
+    if(!st.offer)st.offer=sample3();
+    const cards=st.offer.map(k=>{
+      const p=PERKS[k],n=st.perks[k]||0;
+      return '<button type="button" data-perk="'+k+'" style="flex:1;border:1px solid rgba(255,215,100,.45);border-radius:10px;padding:10px 6px;background:rgba(255,200,80,.12);color:#e8eef6;cursor:pointer;text-align:center">'+
+        '<div style="font-size:22px">'+p.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+p.name+'</b></div>'+
+        '<div style="font-size:11px;color:#a8c4e2">'+p.desc+'</div>'+
+        (n>0?'<div style="font-size:10px;color:#9fd48a;margin-top:2px">已有 '+n+' 层</div>':'')+'</button>';
+    }).join('');
+    perkHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>🎁 升级强化（'+st.pendingChoices+' 张待选，点一张立即生效）</b></div>'+
+      '<div style="display:flex;gap:8px">'+cards+'</div>';
+  }
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
     '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
@@ -182,9 +224,16 @@ function renderPanel(){
     '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?'已满级':('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
     '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
+    perkHtml+
     '<div style="margin:10px 0 4px;font-size:12px;color:#a8c4e2"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
     '</div>';
   panel.querySelector('#trialClose').onclick=closePanel;
+  panel.querySelectorAll('[data-perk]').forEach(b=>{
+    b.onclick=()=>{
+      const key=b.getAttribute('data-perk');
+      if(applyPerkChoice(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(PERKS[key].icon+' '+PERKS[key].name+'生效：'+PERKS[key].desc); }
+    };
+  });
   panel.querySelectorAll('[data-upg]').forEach(b=>{
     b.onclick=()=>{
       const key=b.getAttribute('data-upg');

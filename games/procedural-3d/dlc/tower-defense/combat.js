@@ -197,8 +197,8 @@ export function combatSpawnBoss(){
 }
 
 // ---------- 玩家受伤 ----------
-export function setMaxHp(n){ // 试炼体魄强化：提升上限并立即回复差额（200 封顶）
-  const nm=Math.max(100,Math.min(200,Math.round(n)));
+export function setMaxHp(n){ // 试炼体魄强化+坚韧天赋：提升上限并立即回复差额（300 封顶）
+  const nm=Math.max(100,Math.min(300,Math.round(n)));
   if(nm>PLAYER_MAXHP&&playerHp>0)playerHp=Math.min(playerHp+(nm-PLAYER_MAXHP),nm);
   PLAYER_MAXHP=nm;
 }
@@ -262,8 +262,8 @@ function dashHitPlayers(m){
 
 // ---------- 技能伤害（玩家放技能时调用） ----------
 export const SKILL_DMG=[{d:30,r:2.6,f:1.2},{d:18,r:3.4,f:0},{d:25,r:2.4,f:1.0},{d:45,r:3.8,f:.8},{d:60,r:4.4,f:1.5},{d:0,r:0,f:0}];
-let dmgMult=1; // 试炼「技能强化」倍率（1-1.5 封顶），只作用于出生点怪物，不影响峡谷 skillDmgInfo
-export function setDamageMult(m){ dmgMult=Math.max(1,Math.min(1.5,Math.round(m*100)/100)); }
+let dmgMult=1; // 试炼「技能强化」商店+「凶猛」天赋乘算（×2.5 封顶），只作用于出生点怪物，不影响峡谷 skillDmgInfo
+export function setDamageMult(m){ dmgMult=Math.max(1,Math.min(2.5,Math.round(m*100)/100)); }
 // 技能伤害参数（供王者峡谷等模块复用同一套数值）
 export function skillDmgInfo(i,buffed){
   const s=SKILL_DMG[i]; if(!s||!s.d)return null;
