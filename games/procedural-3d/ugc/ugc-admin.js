@@ -25,6 +25,10 @@ function toggleFav(id) {
   ctx.lsSet('gw3d_ugc_favs', JSON.stringify(f));
   return f.includes(id);
 }
+function removeFav(id) { // 删除资源包时同步清理收藏，避免收藏页残留死条目
+  if (!favs().includes(id)) return;
+  ctx.lsSet('gw3d_ugc_favs', JSON.stringify(favs().filter(x => x !== id)));
+}
 function dlRecs() { return ctx.lsGet(LS_DLREC, []) || []; }
 function addDlRec(rec) {
   const r = dlRecs(); r.unshift(rec);
@@ -149,7 +153,7 @@ async function renderLib(el) {
   el.querySelectorAll('[data-pv]').forEach(b => b.onclick = () => previewPack(b.dataset.pv));
   el.querySelectorAll('[data-fav]').forEach(b => b.onclick = async () => { toggleFav(b.dataset.fav); renderLib(el); });
   el.querySelectorAll('[data-dlx]').forEach(b => b.onclick = async () => { const p = await store.get(b.dataset.dlx); if (p) downloadPack(p, '手动'); });
-  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (!confirm('删除该资源包？')) return; await store.delete(b.dataset.rm); renderLib(el); });
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (!confirm('删除该资源包？')) return; await store.delete(b.dataset.rm); removeFav(b.dataset.rm); renderLib(el); });
   el.querySelectorAll('[data-pub]').forEach(b => b.onclick = async () => {
     const p = await store.get(b.dataset.pub); if (!p) return;
     // GW-UGC 2.0 发布闸门：体检有不兼容项的包禁止发布，不给玩家跑不起来的资源
@@ -243,14 +247,21 @@ async function previewPack(id) {
   pv = makeUgcPreview({ container: ov.querySelector('#ugcPvC'), THREE, GLTFLoader }, p.files.get(glbEntry));
 }
 
-function renderFav(el) {
-  const f = favs();
+async function renderFav(el) {
+  let f = favs();
+  // 渲染时清理死条目：收藏里已不存在的包（如旧版本遗留）直接移除，不再静默跳过
+  const dead = [];
+  for (const id of f) { if (!(await store.get(id))) dead.push(id); }
+  if (dead.length) {
+    f = f.filter(x => !dead.includes(x));
+    ctx.lsSet('gw3d_ugc_favs', JSON.stringify(f));
+  }
   let h = '<div class="panelTip">收藏后可随时回来查看、提取完整设计或下载。</div>';
   if (!f.length) h += '<div class="panelTip">还没有收藏。</div>';
   el.innerHTML = h + '<div id="favList"></div>';
   const list = el.querySelector('#favList');
-  f.forEach(async id => {
-    const p = await store.get(id); if (!p) return;
+  for (const id of f) {
+    const p = await store.get(id); if (!p) continue;
     list.insertAdjacentHTML('beforeend', `<div class="skinrow">
       <div class="sw" style="background:#f0e6c8;display:flex;align-items:center;justify-content:center">⭐</div>
       <div class="info"><b>${esc(p.name)}</b><div>${esc(p.type)} · v${p.version} · ${esc(p.author || '')}</div></div>
@@ -262,7 +273,7 @@ function renderFav(el) {
     };
     list.querySelectorAll(`[data-dlx="${id}"]`)[0].onclick = () => downloadPack(p, '收藏下载');
     list.querySelectorAll(`[data-unf="${id}"]`)[0].onclick = () => { toggleFav(id); renderFav(el); };
-  });
+  }
 }
 
 function renderDl(el) {
@@ -273,7 +284,7 @@ function renderDl(el) {
   else {
     h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px"><tr style="background:#eef2f5"><th style="padding:4px">时间</th><th>资源</th><th>版本</th><th>大小</th><th>保存位置</th><th>状态</th><th>SHA-256</th></tr>';
     recs.forEach(r => {
-      h += `<tr border-bottom:1px solid #eee><td style="padding:4px">${new Date(r.time).toLocaleString('zh-CN')}</td><td>${esc(r.name)}<div style="color:#999">${esc(r.who)}${r.missing ? ' · 缺依赖:' + esc(r.missing) : ''}</div></td><td>v${r.version}</td><td>${fmtSize(r.size)}</td><td>${esc(r.save)}</td><td>${esc(r.status)}</td><td style="font-family:monospace">${esc(r.sha)}</td></tr>`;
+      h += `<tr style="border-bottom:1px solid #eee"><td style="padding:4px">${new Date(r.time).toLocaleString('zh-CN')}</td><td>${esc(r.name)}<div style="color:#999">${esc(r.who)}${r.missing ? ' · 缺依赖:' + esc(r.missing) : ''}</div></td><td>v${esc(r.version)}</td><td>${fmtSize(r.size)}</td><td>${esc(r.save)}</td><td>${esc(r.status)}</td><td style="font-family:monospace">${esc(r.sha)}</td></tr>`;
     });
     h += '</table></div>';
     h += '<div style="margin:8px 0"><button id="dlExp">导出记录 JSON</button> <button id="dlClr">清空记录</button></div>';

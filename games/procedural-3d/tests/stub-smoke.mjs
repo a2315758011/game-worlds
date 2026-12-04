@@ -2760,5 +2760,46 @@ console.log('套件68：房间识别与蓝图');
   }
 }
 
+// ---------- 套件69：UGC模块（ugc-core.js + ugc-admin.js，删包收藏死条目+下载记录表行样式） ----------
+console.log('套件69：UGC模块');
+{
+  const asrc = readFileSync(join(root,'ugc/ugc-admin.js'),'utf-8');
+  // 源码断言：本轮三处修复
+  ok(asrc.includes('function removeFav(id)'), '新增removeFav：删包同步清理收藏');
+  ok(/await store\.delete\(b\.dataset\.rm\); removeFav\(b\.dataset\.rm\)/.test(asrc), '删除资源包后调用removeFav清理收藏（原实现只删store，收藏页残留死条目）');
+  ok(asrc.includes('<tr style="border-bottom:1px solid #eee">'), '下载记录表行样式补全style=（原写法属性名非法被浏览器整段丢弃）');
+  ok(!asrc.includes('<tr border-bottom:'), '下载记录表行不再有非法属性名');
+  ok(asrc.includes('v${esc(r.version)}'), '下载记录版本号转义（该字段可来自联机广播，未经manifest正则校验）');
+  ok(/const dead = \[\];/.test(asrc) && asrc.includes('渲染时清理死条目'), '收藏页渲染时清理已删除包的死条目（原实现静默跳过无法取消）');
+  // 行为测试：从真实源码提取收藏三函数，桩ctx驱动
+  {
+    const favSrc = asrc.slice(asrc.indexOf('function favs()'), asrc.indexOf('function dlRecs()'));
+    const runFavs = new Function('ctx', favSrc + '\nreturn {favs,toggleFav,removeFav};');
+    const mem = {};
+    const ctx = { lsGet:(k,d)=>(k in mem?JSON.parse(mem[k]):d), lsSet:(k,v)=>{mem[k]=typeof v==='string'?v:JSON.stringify(v);} };
+    const f = runFavs(ctx);
+    f.toggleFav('pack-a'); f.toggleFav('pack-b');
+    ok(f.favs().length===2, '收藏两个资源包');
+    f.removeFav('pack-a');
+    ok(JSON.stringify(f.favs())==='["pack-b"]', '删包后收藏同步清理（原实现永久残留死条目）');
+    f.removeFav('pack-not-in');
+    ok(JSON.stringify(f.favs())==='["pack-b"]', '移除未收藏id无副作用');
+  }
+  // 行为测试：ugc-core 真实模块（无模块级副作用，去export直启；manifest校验+路径穿越防护）
+  {
+    const csrc = readFileSync(join(root,'ugc/ugc-core.js'),'utf-8').replace(/export\s*\{[\s\S]*?\};?/,'');
+    const core = new Function(csrc + '\nreturn {validateManifest,safePath};')();
+    const good = { spec:'gw-ugc', specVersion:1, type:'model', id:'demo-pack', name:'演示包', version:'1.0.0', author:'某人', license:'CC0',
+      models:[{file:'m/model.glb'}], animations:[{file:'a/walk.glb',action:'walk'}], effects:[{file:'fx/e.json'}], audio:[{file:'s/s.ogg'}], preview:'p.png' };
+    ok(core.validateManifest(good).errors.length===0, '合规manifest零错误');
+    ok(core.validateManifest({...good, id:'Demo_Pack'}).errors.some(e=>e.includes('id')), 'id含大写/下划线被拒');
+    ok(core.validateManifest({...good, version:'1.0'}).errors.some(e=>e.includes('version')), 'version非x.y.z被拒');
+    ok(core.validateManifest({...good, animations:[{file:'a/walk.glb',action:'fly'}]}).errors.some(e=>e.includes('action')), '动画action不在枚举被拒');
+    ok(core.validateManifest({...good, models:[{file:'m/model.fbx'}]}).errors.some(e=>e.includes('.glb')), '模型文件非glb被拒');
+    ok(core.safePath('../../etc/passwd')===null && core.safePath('/abs/x.glb')===null && core.safePath('C:\\x.glb')===null, '路径穿越/绝对路径/盘符全拒');
+    ok(core.safePath('a/./b.glb')==='a/b.glb' && core.safePath('a/../../b.glb')===null, '路径规范化保留、越级弹出拒收');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
