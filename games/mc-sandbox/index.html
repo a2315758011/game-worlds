@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>我的世界（MC）· 12号世界</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#87CEEB;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#cross{position:absolute;left:50%;top:50%;width:20px;height:20px;transform:translate(-50%,-50%);opacity:.85}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#cross:before{left:9px;top:0;width:2px;height:20px}
+#cross:after{left:0;top:9px;width:20px;height:2px}
+#info{position:absolute;left:10px;top:10px;color:#fff;font-size:12px;text-shadow:1px 1px 0 #000a}
+#hotbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.6);border-radius:8px}
+.slot{width:44px;height:44px;border:2px solid rgba(255,255,255,.35);border-radius:6px;background:rgba(0,0,0,.25);background-repeat:no-repeat;image-rendering:pixelated;position:relative}
+.slot.sel{border-color:#fff;box-shadow:0 0 8px #fff8}
+.slot span{position:absolute;right:2px;bottom:0;font-size:10px;color:#fff;text-shadow:1px 1px 0 #000}
+#overlay{position:fixed;inset:0;background:rgba(20,30,50,.78);display:flex;align-items:center;justify-content:center;z-index:10}
+#overlay.hidden{display:none}
+.panel{background:rgba(30,40,60,.95);border:2px solid #6b6b6b;border-radius:10px;padding:26px 34px;color:#eee;text-align:center;max-width:420px}
+.panel h1{font-size:24px;margin-bottom:8px;color:#7ec850;text-shadow:2px 2px 0 #2a4d12}
+.panel p{font-size:13px;line-height:1.9;color:#ccc}
+.panel .keys{margin:12px 0;font-size:14px;color:#fff;line-height:2}
+.btn{margin:6px 4px 0;padding:9px 26px;border:none;border-radius:6px;font-size:15px;cursor:pointer;color:#fff;background:#5a7a3a;box-shadow:inset 0 -3px 0 #3c5526}
+.btn:hover{background:#6b8f46}
+.btn.gray{background:#666;box-shadow:inset 0 -3px 0 #444}
+#touchUI{position:fixed;inset:0;pointer-events:none;z-index:6;display:none}
+#joy{position:absolute;left:24px;bottom:80px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4);pointer-events:auto}
+#joyKnob{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.5)}
+.tbtn{position:absolute;width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.5);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;pointer-events:auto;user-select:none;-webkit-user-select:none}
+#btnJump{right:30px;bottom:150px}
+#btnMine{right:104px;bottom:80px}
+#btnPlace{right:30px;bottom:80px}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="cross"></div>
+  <div id="info"></div>
+  <div id="hotbar"></div>
+</div>
+<div id="touchUI">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="tbtn" id="btnJump">跳</div>
+  <div class="tbtn" id="btnMine">挖</div>
+  <div class="tbtn" id="btnPlace">放</div>
+</div>
+<div id="overlay">
+  <div class="panel">
+    <h1>我的世界（MC）</h1>
+    <p id="genStatus">正在生成世界……</p>
+    <div class="keys" id="helpText" style="display:none">
+      WASD 移动 · 空格 跳跃/游泳 · Shift 疾跑<br>
+      鼠标左键 挖方块 · 右键 放方块<br>
+      数字键 1-9 / 滚轮 切换方块 · ESC 暂停
+    </div>
+    <div id="btnRow" style="display:none">
+      <button class="btn" id="playBtn">进入世界</button>
+      <button class="btn gray" id="resetBtn">重置世界</button>
+    </div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
+
+/* ---------- 基础参数 ---------- */
+const WX=96, WZ=96, WY=48, CS=16, WATER=9;
+const SEED_KEY='mc12-seed', EDIT_KEY='mc12-edits';
+let SEED = parseInt(localStorage.getItem(SEED_KEY)||'0',10);
+if(!SEED){ SEED=(Math.random()*1e9)|0; localStorage.setItem(SEED_KEY,SEED); }
+
+/* ---------- 方块与贴图 ---------- */
+const NT=12;
+const T_GRASS_TOP=0,T_GRASS_SIDE=1,T_DIRT=2,T_STONE=3,T_LOG=4,T_LOG_TOP=5,T_LEAF=6,T_PLANK=7,T_SAND=8,T_WATER=9,T_GLASS=10,T_BRICK=11;
+const BLOCKS={
+  1:{name:'草方块',tiles:[T_GRASS_SIDE,T_GRASS_SIDE,T_DIRT,T_GRASS_TOP,T_GRASS_SIDE,T_GRASS_SIDE],icon:T_GRASS_TOP},
+  2:{name:'泥土',tiles:[T_DIRT,T_DIRT,T_DIRT,T_DIRT,T_DIRT,T_DIRT],icon:T_DIRT},
+  3:{name:'石头',tiles:[T_STONE,T_STONE,T_STONE,T_STONE,T_STONE,T_STONE],icon:T_STONE},
+  4:{name:'原木',tiles:[T_LOG,T_LOG,T_LOG_TOP,T_LOG_TOP,T_LOG,T_LOG],icon:T_LOG},
+  5:{name:'树叶',tiles:[T_LEAF,T_LEAF,T_LEAF,T_LEAF,T_LEAF,T_LEAF],icon:T_LEAF},
+  6:{name:'木板',tiles:[T_PLANK,T_PLANK,T_PLANK,T_PLANK,T_PLANK,T_PLANK],icon:T_PLANK},
+  7:{name:'沙子',tiles:[T_SAND,T_SAND,T_SAND,T_SAND,T_SAND,T_SAND],icon:T_SAND},
+  8:{name:'水',tiles:[T_WATER,T_WATER,T_WATER,T_WATER,T_WATER,T_WATER],icon:T_WATER,liquid:true},
+  9:{name:'玻璃',tiles:[T_GLASS,T_GLASS,T_GLASS,T_GLASS,T_GLASS,T_GLASS],icon:T_GLASS,transparent:true},
+  10:{name:'砖块',tiles:[T_BRICK,T_BRICK,T_BRICK,T_BRICK,T_BRICK,T_BRICK],icon:T_BRICK},
+};
+const HOTBAR=[1,2,3,4,5,6,7,10,9];
+
+const atlas=document.createElement('canvas'); atlas.width=NT*16; atlas.height=16;
+const actx=atlas.getContext('2d');
+function pick(a){return a[(Math.random()*a.length)|0];}
+function paint(t,fn){for(let y=0;y<16;y++)for(let x=0;x<16;x++){const c=fn(x,y);if(c){actx.fillStyle=c;actx.fillRect(t*16+x,y,1,1);}}}
+paint(T_GRASS_TOP,()=>pick(['#58a83e','#4f9c38','#63b547','#549e3f']));
+paint(T_GRASS_SIDE,(x,y)=> y<3||(y===3&&Math.random()<0.5) ? pick(['#58a83e','#4f9c38','#63b547']) : pick(['#8a5a34','#7d5230','#93613a','#6f4829']));
+paint(T_DIRT,()=>pick(['#8a5a34','#7d5230','#93613a','#6f4829']));
+paint(T_STONE,()=>pick(['#8a8a8a','#7d7d7d','#969696','#828282']));
+paint(T_LOG,(x)=> x%4===0 ? pick(['#4e3418','#5a3c20']) : pick(['#6b4a2b','#755233']));
+paint(T_LOG_TOP,(x,y)=>{const d=Math.max(Math.abs(x-7.5),Math.abs(y-7.5));return (d|0)%2? '#6b4a2b':'#a07840';});
+paint(T_LEAF,()=> Math.random()<0.16?'#1c3f12':pick(['#2e6b1e','#3a7d28','#27591a']));
+paint(T_PLANK,(x,y)=> y%4===0 ? '#8a6a3c' : pick(['#b8945f','#b08c58','#c09c66']));
+paint(T_SAND,()=>pick(['#e7d8a8','#dfd09c','#efe0b2']));
+paint(T_WATER,(x,y)=> (y+((x/4)|0))%5===0 ? 'rgba(100,160,245,0.55)' : 'rgba(45,95,215,0.55)');
+paint(T_GLASS,(x,y)=> (x===0||x===15||y===0||y===15)?'rgba(255,255,255,0.55)':((x+y)%9===0?'rgba(255,255,255,0.4)':'rgba(220,240,255,0.12)'));
+paint(T_BRICK,(x,y)=>{const row=(y/4)|0,off=row%2?2:0;if(y%4===3)return '#c9c1b4';if((x+off)%8===7)return '#c9c1b4';return pick(['#9c4a3a','#a0523f','#8f4234']);});
+
+const atlasTex=new THREE.CanvasTexture(atlas);
+atlasTex.magFilter=THREE.NearestFilter; atlasTex.minFilter=THREE.NearestFilter;
+atlasTex.colorSpace=THREE.SRGBColorSpace;
+const matOpaque=new THREE.MeshLambertMaterial({map:atlasTex});
+const matTrans=new THREE.MeshLambertMaterial({map:atlasTex,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+
+/* ---------- 世界数据 ---------- */
+const world=new Uint8Array(WX*WY*WZ);
+const bi=(x,y,z)=>(x*WZ+z)*WY+y;
+function getB(x,y,z){ if(y<0)return 3; if(x<0||x>=WX||z<0||z>=WZ||y>=WY)return 0; return world[bi(x,y,z)]; }
+function setB(x,y,z,v){ if(x<0||x>=WX||z<0||z>=WZ||y<0||y>=WY)return; world[bi(x,y,z)]=v; }
+const isSolid=(x,y,z)=>{const b=getB(x,y,z);return b!==0&&b!==8;};
+
+function hash2(x,z){let h=(x*374761393+z*668265263+SEED*974711)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;}
+function sm(t){return t*t*(3-2*t);}
+function noise2(x,z){const xi=Math.floor(x),zi=Math.floor(z),u=sm(x-xi),v=sm(z-zi);
+  const a=hash2(xi,zi),b=hash2(xi+1,zi),c=hash2(xi,zi+1),d=hash2(xi+1,zi+1);
+  return a*(1-u)*(1-v)+b*u*(1-v)+c*(1-u)*v+d*u*v;}
+function terrainH(x,z){return Math.floor(4+noise2(x/26,z/26)*11+noise2(x/9,z/9)*4);}
+
+function generate(){
+  world.fill(0);
+  for(let x=0;x<WX;x++)for(let z=0;z<WZ;z++){
+    const h=terrainH(x,z), beach=h-1<=WATER+1;
+    for(let y=0;y<h;y++){
+      let b;
+      if(y<h-4)b=3; else if(beach)b=7; else b=2;
+      if(y===h-1)b=beach?7:1;
+      setB(x,y,z,b);
+    }
+    for(let y=h;y<WATER;y++)setB(x,y,z,8);
+  }
+  for(let x=3;x<WX-3;x++)for(let z=3;z<WZ-3;z++){
+    const h=terrainH(x,z);
+    if(h-1<=WATER+1)continue;
+    if(hash2(x*7+13,z*11+57)>=0.985){
+      const th=4+(hash2(x,z)>0.5?1:0);
+      for(let i=0;i<th;i++)setB(x,h+i,z,4);
+      for(let dy=th-2;dy<=th;dy++){const r=dy===th?1:2;
+        for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+          if(dx===0&&dz===0&&dy<th)continue;
+          if(Math.abs(dx)===r&&Math.abs(dz)===r&&hash2(x+dx*3,z+dz*5)<0.6)continue;
+          if(getB(x+dx,h+dy,z+dz)===0)setB(x+dx,h+dy,z+dz,5);
+        }}
+      setB(x,h+th+1,z,5);
+    }
+  }
+  try{
+    const edits=JSON.parse(localStorage.getItem(EDIT_KEY)||'{}');
+    for(const k in edits){const [x,y,z]=k.split(',').map(Number);setB(x,y,z,edits[k]);}
+  }catch(e){}
+}
+
+/* ---------- 网格生成 ---------- */
+const FACES=[
+ {dir:[-1,0,0],ti:0,corners:[[0,1,0,0,1],[0,0,0,0,0],[0,1,1,1,1],[0,0,1,1,0]]},
+ {dir:[1,0,0],ti:1,corners:[[1,1,1,0,1],[1,0,1,0,0],[1,1,0,1,1],[1,0,0,1,0]]},
+ {dir:[0,-1,0],ti:2,corners:[[1,0,1,1,0],[0,0,1,0,0],[1,0,0,1,1],[0,0,0,0,1]]},
+ {dir:[0,1,0],ti:3,corners:[[0,1,1,1,1],[1,1,1,0,1],[0,1,0,1,0],[1,1,0,0,0]]},
+ {dir:[0,0,-1],ti:4,corners:[[1,0,0,0,0],[0,0,0,1,0],[1,1,0,0,1],[0,1,0,1,1]]},
+ {dir:[0,0,1],ti:5,corners:[[0,0,1,0,0],[1,0,1,1,0],[0,1,1,0,1],[1,1,1,1,1]]},
+];
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87CEEB);
+scene.fog=new THREE.Fog(0x87CEEB,50,130);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,300);
+camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x99aabb,1.05));
+const sun=new THREE.DirectionalLight(0xfff4e0,1.3); sun.position.set(60,120,40); scene.add(sun);
+
+const chunkMeshes={};
+function faceVisible(cur,nb){
+  if(nb===0)return true;
+  const nDef=BLOCKS[nb];
+  if(!(nDef&&(nDef.liquid||nDef.transparent)))return false;
+  return nb!==cur;
+}
+function buildChunk(cx,cz){
+  const key=cx+','+cz;
+  const old=chunkMeshes[key];
+  if(old){for(const m of old){scene.remove(m);m.geometry.dispose();}}
+  const buf={o:{p:[],n:[],u:[],i:[]},t:{p:[],n:[],u:[],i:[]}};
+  const x0=cx*CS,z0=cz*CS;
+  for(let x=x0;x<x0+CS;x++)for(let z=z0;z<z0+CS;z++)for(let y=0;y<WY;y++){
+    const cur=world[bi(x,y,z)];
+    if(!cur)continue;
+    const def=BLOCKS[cur], trans=def.liquid||def.transparent;
+    const tgt=trans?buf.t:buf.o;
+    for(const f of FACES){
+      const nb=getB(x+f.dir[0],y+f.dir[1],z+f.dir[2]);
+      if(!faceVisible(cur,nb))continue;
+      const tile=def.tiles[f.ti];
+      const ndx=tgt.p.length/3;
+      for(const c of f.corners){
+        tgt.p.push(x+c[0],y+c[1],z+c[2]);
+        tgt.n.push(f.dir[0],f.dir[1],f.dir[2]);
+        tgt.u.push((tile+0.02+c[3]*0.96)/NT,c[4]);
+      }
+      tgt.i.push(ndx,ndx+1,ndx+2,ndx+2,ndx+1,ndx+3);
+    }
+  }
+  const meshes=[];
+  for(const [k,mat] of [['o',matOpaque],['t',matTrans]]){
+    const b=buf[k];
+    if(!b.i.length)continue;
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2));
+    g.setIndex(b.i);
+    const m=new THREE.Mesh(g,mat);
+    scene.add(m); meshes.push(m);
+  }
+  chunkMeshes[key]=meshes;
+}
+function rebuildAt(x,z){
+  const cx=Math.floor(x/CS),cz=Math.floor(z/CS);
+  buildChunk(cx,cz);
+  if(x%CS===0&&cx>0)buildChunk(cx-1,cz);
+  if(x%CS===CS-1&&cx<WX/CS-1)buildChunk(cx+1,cz);
+  if(z%CS===0&&cz>0)buildChunk(cx,cz-1);
+  if(z%CS===CS-1&&cz<WZ/CS-1)buildChunk(cx,cz+1);
+}
+
+/* ---------- 玩家 ---------- */
+const PW=0.3,PH=1.8,EYE=1.62;
+const player={pos:new THREE.Vector3(),vel:new THREE.Vector3(),onGround:false,yaw:0,pitch:0};
+function spawn(){
+  let sx=WX>>1,sz=WZ>>1;
+  outer: for(let r=0;r<30;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+    const x=(WX>>1)+dx,z=(WZ>>1)+dz,h=terrainH(x,z);
+    if(h-1>WATER+1){sx=x;sz=z;break outer;}
+  }
+  const h=terrainH(sx,sz);
+  player.pos.set(sx+0.5,Math.max(h,WATER+1)+0.5,sz+0.5);
+  player.vel.set(0,0,0);
+}
+function resolveAxis(axis){
+  const p=player.pos;
+  const x0=Math.floor(p.x-PW),x1=Math.floor(p.x+PW);
+  const y0=Math.floor(p.y),y1=Math.floor(p.y+PH);
+  const z0=Math.floor(p.z-PW),z1=Math.floor(p.z+PW);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){
+    if(!isSolid(x,y,z))continue;
+    if(axis===0){ if(player.vel.x>0)p.x=x-PW-0.001;else if(player.vel.x<0)p.x=x+1+PW+0.001; player.vel.x=0; }
+    else if(axis===1){ if(player.vel.y>0)p.y=y-PH-0.001; else{p.y=y+1;player.onGround=true;} player.vel.y=0; }
+    else { if(player.vel.z>0)p.z=z-PW-0.001;else if(player.vel.z<0)p.z=z+1+PW+0.001; player.vel.z=0; }
+    return;
+  }
+}
+function inWater(){
+  const p=player.pos;
+  return getB(Math.floor(p.x),Math.floor(p.y+0.4),Math.floor(p.z))===8;
+}
+
+/* ---------- 射线取方块 ---------- */
+function raycast(){
+  const o=camera.position, d=new THREE.Vector3();camera.getWorldDirection(d);
+  let x=Math.floor(o.x),y=Math.floor(o.y),z=Math.floor(o.z);
+  const stX=d.x>0?1:-1,stY=d.y>0?1:-1,stZ=d.z>0?1:-1;
+  const tdX=d.x!==0?Math.abs(1/d.x):Infinity,tdY=d.y!==0?Math.abs(1/d.y):Infinity,tdZ=d.z!==0?Math.abs(1/d.z):Infinity;
+  let tX=d.x!==0?((stX>0?x+1-o.x:o.x-x))*tdX:Infinity;
+  let tY=d.y!==0?((stY>0?y+1-o.y:o.y-y))*tdY:Infinity;
+  let tZ=d.z!==0?((stZ>0?z+1-o.z:o.z-z))*tdZ:Infinity;
+  let nx=0,ny=0,nz=0,t=0;
+  while(t<=6){
+    if(isSolid(x,y,z))return{x,y,z,nx,ny,nz};
+    if(tX<tY&&tX<tZ){x+=stX;t=tX;tX+=tdX;nx=-stX;ny=0;nz=0;}
+    else if(tY<tZ){y+=stY;t=tY;tY+=tdY;nx=0;ny=-stY;nz=0;}
+    else{z+=stZ;t=tZ;tZ+=tdZ;nx=0;ny=0;nz=-stZ;}
+  }
+  return null;
+}
+const hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002,1.002,1.002)),new THREE.LineBasicMaterial({color:0x000000}));
+hl.visible=false; scene.add(hl);
+
+/* ---------- 改动与保存 ---------- */
+let edits=JSON.parse(localStorage.getItem(EDIT_KEY)||'{}');
+function userSet(x,y,z,v){
+  setB(x,y,z,v);
+  edits[x+','+y+','+z]=v;
+  try{localStorage.setItem(EDIT_KEY,JSON.stringify(edits));}catch(e){}
+  rebuildAt(x,z);
+}
+function breakBlock(){
+  const hit=raycast(); if(!hit)return;
+  if(hit.y===0)return;
+  userSet(hit.x,hit.y,hit.z,0);
+}
+function placeBlock(){
+  const hit=raycast(); if(!hit)return;
+  const x=hit.x+hit.nx,y=hit.y+hit.ny,z=hit.z+hit.nz;
+  if(x<0||x>=WX||z<0||z>=WZ||y<0||y>=WY)return;
+  const cur=getB(x,y,z);
+  if(cur!==0&&cur!==8)return;
+  const p=player.pos;
+  if(x+1>p.x-PW&&x<p.x+PW&&z+1>p.z-PW&&z<p.z+PW&&y+1>p.y&&y<p.y+PH)return;
+  userSet(x,y,z,HOTBAR[sel]);
+}
+
+/* ---------- 输入 ---------- */
+const keys={};
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code.startsWith('Digit')){const n=+e.code.slice(5);if(n>=1&&n<=9)selectSlot(n-1);}
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('wheel',e=>{selectSlot((sel+(e.deltaY>0?1:8))%9);});
+const cv=renderer.domElement;
+let locked=false;
+cv.addEventListener('click',()=>{ if(!isTouch&&G.state==='play'&&!locked)cv.requestPointerLock(); });
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===cv; if(!locked&&G.state==='play')showPause(); });
+addEventListener('mousemove',e=>{ if(!locked)return;
+  player.yaw-=e.movementX*0.0024; player.pitch-=e.movementY*0.0024;
+  player.pitch=Math.max(-1.55,Math.min(1.55,player.pitch));
+});
+addEventListener('mousedown',e=>{ if(!locked)return; if(e.button===0)breakBlock(); if(e.button===2)placeBlock(); });
+addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- 触屏 ---------- */
+const isTouch='ontouchstart' in window;
+let joyVec={x:0,y:0};
+if(isTouch){
+  document.getElementById('touchUI').style.display='block';
+  const joy=document.getElementById('joy'),knob=document.getElementById('joyKnob');
+  let jid=null,cx0=0,cy0=0;
+  joy.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];jid=t.identifier;const r=joy.getBoundingClientRect();cx0=r.left+55;cy0=r.top+55;});
+  joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier!==jid)continue;
+    let dx=t.clientX-cx0,dy=t.clientY-cy0;const m=Math.hypot(dx,dy);if(m>40){dx*=40/m;dy*=40/m;}
+    knob.style.left=(33+dx)+'px';knob.style.top=(33+dy)+'px';
+    joyVec.x=dx/40;joyVec.y=dy/40;}});
+  const joyEnd=e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;joyVec={x:0,y:0};knob.style.left='33px';knob.style.top='33px';}}};
+  joy.addEventListener('touchend',joyEnd);joy.addEventListener('touchcancel',joyEnd);
+  let lid=null,lx=0,ly=0;
+  cv.addEventListener('touchstart',e=>{const t=e.changedTouches[0];lid=t.identifier;lx=t.clientX;ly=t.clientY;});
+  cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier!==lid)continue;
+    player.yaw-=(t.clientX-lx)*0.005;player.pitch-=(t.clientY-ly)*0.005;
+    player.pitch=Math.max(-1.55,Math.min(1.55,player.pitch));lx=t.clientX;ly=t.clientY;}});
+  const lookEnd=e=>{for(const t of e.changedTouches)if(t.identifier===lid)lid=null;};
+  cv.addEventListener('touchend',lookEnd);cv.addEventListener('touchcancel',lookEnd);
+  document.getElementById('btnJump').addEventListener('touchstart',e=>{e.preventDefault();keys.Space=true;setTimeout(()=>keys.Space=false,120);});
+  document.getElementById('btnMine').addEventListener('touchstart',e=>{e.preventDefault();breakBlock();});
+  document.getElementById('btnPlace').addEventListener('touchstart',e=>{e.preventDefault();placeBlock();});
+}
+
+/* ---------- 快捷栏 ---------- */
+let sel=0;
+const hotbarEl=document.getElementById('hotbar');
+const atlasURL=atlas.toDataURL();
+HOTBAR.forEach((id,i)=>{
+  const d=document.createElement('div');d.className='slot'+(i===0?' sel':'');
+  const tile=BLOCKS[id].icon;
+  d.style.backgroundImage=`url(${atlasURL})`;
+  d.style.backgroundSize=`${NT*44}px 44px`;
+  d.style.backgroundPosition=`-${tile*44}px 0`;
+  d.innerHTML=`<span>${i+1}</span>`;
+  d.addEventListener('click',()=>selectSlot(i));
+  hotbarEl.appendChild(d);
+});
+function selectSlot(i){sel=i;[...hotbarEl.children].forEach((c,j)=>c.classList.toggle('sel',j===i));}
+
+/* ---------- 界面状态 ---------- */
+const G={state:'gen'};
+const overlay=document.getElementById('overlay');
+const genStatus=document.getElementById('genStatus');
+const helpText=document.getElementById('helpText');
+const btnRow=document.getElementById('btnRow');
+function showPause(){
+  G.state='pause';
+  genStatus.textContent='游戏暂停';
+  helpText.style.display='block';btnRow.style.display='block';
+  overlay.classList.remove('hidden');
+  document.getElementById('playBtn').textContent='继续游戏';
+}
+document.getElementById('playBtn').addEventListener('click',()=>{
+  overlay.classList.add('hidden');G.state='play';
+  if(!isTouch)cv.requestPointerLock();
+});
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  localStorage.removeItem(EDIT_KEY);localStorage.removeItem(SEED_KEY);location.reload();
+});
+
+/* ---------- 主循环 ---------- */
+const clock=new THREE.Clock();
+function tick(){
+  requestAnimationFrame(tick);
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(G.state==='play'){
+    const fwd=(keys.KeyW?1:0)-(keys.KeyS?1:0)+(isTouch?-joyVec.y:0);
+    const str=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(isTouch?joyVec.x:0);
+    const sprint=keys.ShiftLeft||keys.ShiftRight;
+    const water=inWater();
+    const sp=(sprint?7.2:4.3)*(water?0.6:1);
+    const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+    player.vel.x=(fwd*-sy+str*cy)*sp;
+    player.vel.z=(fwd*-cy+str*-sy)*sp;
+    if(water){
+      player.vel.y-=8*dt;
+      if(keys.Space)player.vel.y=4;
+      player.vel.y=Math.max(player.vel.y,-3.5);
+    }else{
+      player.vel.y-=28*dt;
+      if(keys.Space&&player.onGround){player.vel.y=8.8;player.onGround=false;}
+    }
+    player.onGround=false;
+    player.pos.x+=player.vel.x*dt;resolveAxis(0);
+    player.pos.y+=player.vel.y*dt;resolveAxis(1);
+    player.pos.z+=player.vel.z*dt;resolveAxis(2);
+    if(player.pos.y<-10)spawn();
+    camera.position.set(player.pos.x,player.pos.y+EYE,player.pos.z);
+    camera.rotation.set(player.pitch,player.yaw,0);
+    const hit=raycast();
+    if(hit){hl.visible=true;hl.position.set(hit.x+0.5,hit.y+0.5,hit.z+0.5);}else hl.visible=false;
+    document.getElementById('info').textContent=`${BLOCKS[HOTBAR[sel]].name} · ${Math.floor(player.pos.x)},${Math.floor(player.pos.y)},${Math.floor(player.pos.z)}`;
+  }
+  renderer.render(scene,camera);
+}
+
+/* ---------- 启动 ---------- */
+generate();
+spawn();
+for(let cx=0;cx<WX/CS;cx++)for(let cz=0;cz<WZ/CS;cz++)buildChunk(cx,cz);
+genStatus.textContent='世界生成完毕！';
+helpText.style.display=isTouch?'none':'block';
+if(isTouch)helpText.innerHTML='左下摇杆移动 · 拖动屏幕转视角<br>右下按钮：跳 / 挖 / 放';
+btnRow.style.display='block';
+G.state='menu';
+tick();
+</script>
+</body>
+</html>
