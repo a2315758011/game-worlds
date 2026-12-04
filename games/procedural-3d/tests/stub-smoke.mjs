@@ -1024,7 +1024,7 @@ console.log('套件26：统一橡皮擦');
   ok(html.includes("furn:(wx,wz)=>bdFurn?bdFurn.eraseCell(wx,wz):false"),'橡皮擦可擦家具');
   ok(html.includes("rooms:(wx,wz)=>bdRooms?bdRooms.eraseCell(wx,wz):false"),'橡皮擦可擦房间区域');
   ok(html.includes('} else if(ezApi&&ezApi.isEnabled()){'),'按下地面即开始擦（指针路由）');
-  ok(html.includes('else if(ezApi&&ezApi.isEnabled())ezApi.dragPaint(gh[0].point.x,gh[0].point.z);'),'拖动连续擦除');
+  ok(html.includes('ezApi.dragPaint(pt.x,pt.z);'),'拖动连续擦除（含物件落点修正）');
   ok(html.includes('if(ezApi)ezApi.endPaint(); return; }'),'收笔橡皮擦复位');
   ok(html.includes("if(n!=='eraser'&&ezApi)ezApi.setOn(false);"),'橡皮擦并入画笔互斥');
   // 各系统补了按格擦除接口（不检查开关，供橡皮擦调用）
@@ -1823,6 +1823,26 @@ console.log('套件50：规划蓝图beginPaint守卫');
   let painted=0;
   const r2=runBP({CELL:1},0,()=>{painted++;});
   ok(painted===1&&r2.stroke instanceof Map&&r2.rectStart===null,'自由画模式正常进入 paintBrush 并开新笔画');
+}
+
+// ---------- 套件51：橡皮擦拖擦物件命中修正 + 同格去重（修用户反馈「拖擦擦不掉大物件」） ----------
+console.log('套件51：橡皮擦拖擦修正与去重');
+{
+  const isrc=readFileSync(join(root,'index.html'),'utf-8');
+  ok(/else if\(ezApi&&ezApi\.isEnabled\(\)\)\{\s*\/\/ 拖擦与按下同款物件命中修正/.test(isrc)&&isrc.includes('while(n&&!(n.userData&&n.userData.kind))n=n.parent;\n          if(n)pt=n.position;\n          ezApi.dragPaint(pt.x,pt.z);'),'拖擦分支与按下同款：射线含pickables并按物件落点擦');
+  const esrc=readFileSync(join(root,'dlc/eraser.js'),'utf-8');
+  ok(esrc.includes('let lastCell = null')&&esrc.match(/export function dragPaint\(wx, wz\) \{[\s\S]*?lastCell = k;/)&&esrc.includes('export function endPaint() { lastCell = null; }'),'拖擦同格去重，起笔/收笔重置');
+  // 行为：提取真实 eraseAt+dragPaint，桩环境验证同格只扫一轮钩子、换格再扫
+  const eaSrc=esrc.match(/function eraseAt\(wx, wz\) \{[\s\S]*?\n\}/)[0];
+  const dpSrc=esrc.match(/export function dragPaint\(wx, wz\) \{[\s\S]*?\n\}/)[0];
+  const hits={placed:0,terrain:0};
+  const hooks={placed:(x,z)=>{hits.placed++;return false;},terrain:(x,z)=>{hits.terrain++;return false;}};
+  new Function('hooks',
+    'let on=true,brush=1,lastCell=null;let changed=false;\n'+
+    'const C={CELL:1,onChange(){},hooks};\n'+eaSrc+'\n'+dpSrc.replace(/^export /,'')+
+    '\ndragPaint(0.5,0.5);dragPaint(0.9,0.9);dragPaint(3.5,0.5);')(
+    hooks);
+  ok(hits.placed===2&&hits.terrain===2,'同格拖擦只扫一轮钩子（去重生效），换格再扫');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

@@ -6,6 +6,7 @@
 
 let C = null; // {THREE, scene, CELL, toast, onChange, onEnable, hooks:{placed,terrain,block,zone,plan,walls,furn,rooms}}
 let brush = 1, on = false;
+let lastCell = null; // 拖擦同格去重：拖动每帧触发，同格不必重复扫全部钩子
 let uiBar = null, uiBtn = null;
 
 function eraseAt(wx, wz) {
@@ -44,9 +45,17 @@ function setEnabled(v) {
 }
 export function setOn(v) { setEnabled(!!v); }
 export function isEnabled() { return on; }
-export function beginPaint(wx, wz) { if (on) eraseAt(wx, wz); }
-export function dragPaint(wx, wz) { if (on) eraseAt(wx, wz); }
-export function endPaint() {}
+export function beginPaint(wx, wz) { lastCell = null; if (on) eraseAt(wx, wz); }
+export function dragPaint(wx, wz) {
+  if (!on) return;
+  if (C) {
+    const k = Math.round(wx / C.CELL) + '|' + Math.round(wz / C.CELL);
+    if (k === lastCell) return;
+    lastCell = k;
+  }
+  eraseAt(wx, wz);
+}
+export function endPaint() { lastCell = null; }
 
 function buildUI() {
   uiBtn = document.createElement('button');

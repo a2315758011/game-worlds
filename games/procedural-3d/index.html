@@ -1331,7 +1331,17 @@ renderer.domElement.addEventListener('pointermove',e=>{
       else if(bdWalls&&bdWalls.isEnabled())bdWalls.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(bdFurn&&bdFurn.isEnabled())bdFurn.dragPaint(gh[0].point.x,gh[0].point.z);
       else if(bdRooms&&bdRooms.isEnabled())bdRooms.dragPaint(gh[0].point.x,gh[0].point.z);
-      else if(ezApi&&ezApi.isEnabled())ezApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(ezApi&&ezApi.isEnabled()){
+        // 拖擦与按下同款物件命中修正：射线只测地面时会穿过大物件落到远处，超出最近邻阈值就擦不掉
+        raycaster.setFromCamera(pointer,camera);
+        const eh=raycaster.intersectObjects([...groundMeshes,...pickables],true);
+        if(eh.length){
+          let pt=eh[0].point, n=eh[0].object;
+          while(n&&!(n.userData&&n.userData.kind))n=n.parent;
+          if(n)pt=n.position;
+          ezApi.dragPaint(pt.x,pt.z);
+        }
+      }
     }
     return;
   }
