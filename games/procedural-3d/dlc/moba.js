@@ -5,7 +5,8 @@
 // 小兵模型复用塔防资源库（CC0），血条/玩家受伤复用战斗模块。
 // 由 index.html 在沙盒模式调用：initMoba → toggle 建造/拆除 → tick 每帧驱动 → onSkill 接玩家技能。
 import * as THREE from '../three.module.min.js';
-import { loadModel, applySize, makeBar, damagePlayer, skillDmgInfo } from './tower-defense/combat.js';
+import { loadModel, applySize, makeBar, damagePlayer, skillDmgInfo, spawnDmgText } from './tower-defense/combat.js';
+import { combatVfxSpawn } from '../vfx/combat-bridge.mjs';
 
 const WAVE_INTERVAL=25, FIRST_WAVE=4;
 const CREEP={
@@ -223,6 +224,11 @@ function spawnCreep(side,lane,pts,dir,base,i){
 }
 
 // ---------- 索敌与伤害 ----------
+// 打击反馈：伤害飘字+命中火花（与试炼模式同一套观感；任何异常不影响结算）
+function hitFeedback(x,z,dmg){
+  try{ if(spawnDmgText)spawnDmgText(x,z,'-'+dmg); }catch(e){}
+  try{ combatVfxSpawn('hit-impact',x,1.2,z); }catch(e){}
+}
 // 敌方实体：小兵 / 防御塔 / 基地 /（红方眼中的）玩家
 function enemiesOf(side){
   const out=[];
@@ -243,6 +249,7 @@ function nearestEnemy(side,x,z,range){
 }
 function hurtCreep(m,dmg){
   m.hp-=dmg;
+  hitFeedback(m.root.position.x,m.root.position.z,dmg);
   m.bar.userData.draw(Math.max(0,m.hp)/m.maxhp);
   if(m.hp<=0){
     creeps.delete(m.id);
@@ -252,12 +259,14 @@ function hurtCreep(m,dmg){
 }
 function hurtTurret(t,dmg){
   t.hp-=dmg;
+  hitFeedback(t.pos.x,t.pos.z,dmg);
   t.bar.userData.draw(Math.max(0,t.hp)/t.maxhp);
   if(t.hp<=0){ t.root.visible=false; t.bar.visible=false; }
 }
 function hurtBase(side,dmg){
   const b=bases[side]; if(!b||over)return;
   b.hp-=dmg;
+  hitFeedback(b.pos.x,b.pos.z,dmg);
   b.bar.userData.draw(Math.max(0,b.hp)/b.maxhp);
   if(b.hp<=0){
     over=true; resetTimer=5;

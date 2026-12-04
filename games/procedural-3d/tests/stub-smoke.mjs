@@ -808,6 +808,11 @@ console.log('套件23：王者峡谷');
     // 拆除
     moba.toggle();
     ok(moba.isBuilt()===false,'峡谷拆除干净');
+
+    // 打击反馈接线：三类受伤都出飘字+火花（原版峡谷零反馈，看起来像没伤害）
+    const mobaSrc=readFileSync(new URL('../dlc/moba.js',import.meta.url),'utf8');
+    ok(mobaSrc.includes('function hitFeedback')&&mobaSrc.split('hitFeedback(').length-1>=4,'hitFeedback 定义且三类受伤均调用');
+    ok(mobaSrc.includes("spawnDmgText(x,z,'-'+dmg)")&&mobaSrc.includes("combatVfxSpawn('hit-impact'"),'飘字与火花均已接入');
   }finally{
     if(realDoc!==undefined)globalThis.document=realDoc;
   }
@@ -904,7 +909,7 @@ console.log('套件24：MOBA峡谷审计');
   }
   const mk=(over)=>{ const bases={blue:{hp:2000,maxhp:2000,pos:{x:0,z:0},bar:{userData:{draw(){}}}},red:{hp:2000,maxhp:2000,pos:{x:9,z:-9},bar:{userData:{draw(){}}}}};
     const creeps=new Map(), turrets=[], C={playerPos:()=>({x:0,z:0})};
-    const api=new Function('creeps','turrets','bases','C','over',`${grab('enemiesOf')}\n${grab('dealCreepDamage')}\n${grab('hurtBase')}\nreturn {enemiesOf,dealCreepDamage};`)(creeps,turrets,bases,C,over);
+    const api=new Function('creeps','turrets','bases','C','over','hitFeedback',`${grab('enemiesOf')}\n${grab('dealCreepDamage')}\n${grab('hurtBase')}\nreturn {enemiesOf,dealCreepDamage};`)(creeps,turrets,bases,C,over,()=>{});
     return {bases,api};
   };
   const g1=mk(false);

@@ -122,6 +122,8 @@ function dmgText(x,z,text,color){
   let t=0; projectiles.push({tick(dt){ t+=dt; sp.position.y=1.6+t*1.6; sp.material.opacity=1-t/.9;
     if(t>.9){ C.scene.remove(sp); sp.material.map.dispose(); return false; } return true; }});
 }
+// 供王者峡谷等模块复用伤害飘字（走战斗模块同一套画布与每帧推进）
+export function spawnDmgText(x,z,text,color){ dmgText(x,z,text,color); }
 
 // ---------- 刷怪 ----------
 // 内置默认怪物：没发布过配置也能直接刷（模型来自塔防资源库，全部 CC0）。
