@@ -95,7 +95,7 @@
       "id": "procedural-3d-6",
       "name": "星光小岛",
       "creator": "cw",
-      "description": "十号世界：Q版黑衣小侠登上低多边形小岛，捡起发光的斧头（弯腰拾取动作），把藏星星的树砍倒（抡臂挥砍，每棵三下），集齐 10 颗地上星 + 5 颗树中星；WASD 或摇杆走动、空格跳、E 或按钮砍树。",
+      "description": "十号世界：低多边形小岛上捡起发光的斧头，把藏星星的树砍倒（每棵砍三下），集齐 10 颗地上星 + 5 颗树中星；WASD 或摇杆走动、空格跳、E 或按钮砍树。",
       "url": "games/procedural-3d-6/index.html",
       "cover": "forest",
       "status": "open"
@@ -121,6 +121,16 @@
       "status": "open"
     },
     {
+      "num": 13,
+      "id": "mouse-resistance",
+      "name": "鼠鼠抗日·保卫粮仓",
+      "creator": "jiaming",
+      "description": "十三号世界：卡通抗战风射击，鼠鼠英雄镇守村口粮仓，拖动移动、花生弹连发，迎击一波波卡通敌兵，看你能守到第几波！",
+      "url": "games/mouse-resistance/index.html",
+      "cover": "grass",
+      "status": "open"
+    },
+    {
       "num": 20,
       "id": "world-20",
       "name": "20号世界",
@@ -128,16 +138,6 @@
       "description": "二十号世界：星光贪吃蛇，方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
       "url": "games/world-20/index.html",
       "cover": "ice",
-      "status": "open"
-    },
-    {
-      "num": 30,
-      "id": "world-30",
-      "name": "30号世界 · 江卫要塞",
-      "creator": "jiaming",
-      "description": "三十号世界：生存建造塔防——白天砍树采石、修墙架塔，夜晚怪物攻城；点击兵营「江」出兵迎敌，守住你的城堡！",
-      "url": "games/world-30/index.html",
-      "cover": "forest",
       "status": "open"
     }
   ]
