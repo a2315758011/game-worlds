@@ -1,0 +1,211 @@
+// logic.js — 弹球英雄纯逻辑层（无 DOM，可被 node 导入测试）
+// 场地坐标：格子单位，col∈[0,COLS)，row∈[0,ROWS)，y 向下增长
+
+export const COLS = 5, ROWS = 6;
+export const START_LIFE = 15;
+export const START_GOLD = 25;
+export const START_BALLS = 2, MAX_BALLS = 6;
+export const GACHA_COST = 25, PENDING_MAX = 3;
+export const MAX_STAR = 3, STAR_MULT = 1.8;
+export const BLOCK_COOLDOWN = 0.5;
+export const WAVES_TOTAL = 15;
+export const BOSS_WAVES = [5, 10, 15];
+export const MONSTER_BASE_HP = 20, MONSTER_HP_GROWTH = 1.35;
+export const MONSTER_BASE_SPEED = 0.32; // 格/秒
+export const BOSS_HP_MULT = 8, BOSS_SPEED = 0.16;
+export const BALL_SPEED = 6; // 格/秒
+export const BALL_R = 0.18;
+export const KILL_GOLD_BASE = 2;
+
+// ---------- 方块定义（配置化，新增类型只改这里） ----------
+export const BLOCK_TYPES = {
+  archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, color: '#4ade80', desc: '射击本列最近的怪物' },
+  bag:    { id: 'bag',    name: '钱袋', icon: '💰', rarity: 0, gold: 4, color: '#facc15', desc: '被球撞到产出金币' },
+  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, color: '#fb923c', desc: '范围溅射伤害' },
+  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, color: '#38bdf8', desc: '命中减速40%持续2秒' },
+  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, color: '#a3e635', desc: '附加3秒持续中毒' },
+  thor:   { id: 'thor',   name: '雷神', icon: '⚡', rarity: 2, dmg: 9, chain: 2, color: '#c084fc', desc: '雷击血量最高的怪并连锁2个' },
+};
+
+// ---------- 稀有度与抽卡 ----------
+export const RARITY_WEIGHTS = [0.60, 0.32, 0.08];
+export const RARITY_NAMES = ['普通', '稀有', '史诗'];
+export const RARITY_COLORS = ['#94a3b8', '#38bdf8', '#fbbf24'];
+export const RARITY_TIERS = [
+  ['archer', 'bag'],
+  ['cannon', 'ice', 'poison'],
+  ['thor'],
+];
+
+// ---------- 可播种随机数（mulberry32，联机同种子同波次） ----------
+export function createRng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- 波次曲线 ----------
+export function isBossWave(w) { return BOSS_WAVES.includes(w); }
+export function waveMonsterHp(w) {
+  const hp = Math.round(MONSTER_BASE_HP * Math.pow(MONSTER_HP_GROWTH, w - 1));
+  return isBossWave(w) ? hp * BOSS_HP_MULT : hp;
+}
+export function waveMonsterCount(w) {
+  return isBossWave(w) ? 1 : Math.min(3 + Math.floor((w - 1) * 0.7), 8);
+}
+export function monsterSpeed(w) {
+  return isBossWave(w) ? BOSS_SPEED : MONSTER_BASE_SPEED * (1 + (w - 1) * 0.03);
+}
+export function waveSpawnList(w, rng) {
+  const hp = waveMonsterHp(w), sp = monsterSpeed(w);
+  const list = [];
+  if (isBossWave(w)) {
+    list.push({ col: Math.floor(rng() * COLS), y: -0.6, hp, maxHp: hp, speed: sp, boss: true, delay: 0 });
+  } else {
+    const n = waveMonsterCount(w);
+    for (let i = 0; i < n; i++) {
+      list.push({ col: Math.floor(rng() * COLS), y: -0.6 - i * 0.4, hp, maxHp: hp, speed: sp, boss: false, delay: i * 0.9 });
+    }
+  }
+  return list;
+}
+
+// ---------- 经济 ----------
+export function killGold(w) { return KILL_GOLD_BASE + Math.floor(w / 2); }
+export function waveClearBonus(w) { return 8 + 2 * w; }
+export function sellValue(star) { return Math.floor(GACHA_COST / 2) * star; }
+export function blockDamage(type, star) {
+  const b = BLOCK_TYPES[type];
+  return Math.round(b.dmg * Math.pow(STAR_MULT, star - 1));
+}
+
+// ---------- 抽卡 ----------
+export function rollRarity(rng) {
+  let r = rng(), acc = 0;
+  for (let i = 0; i < RARITY_WEIGHTS.length; i++) {
+    acc += RARITY_WEIGHTS[i];
+    if (r < acc) return i;
+  }
+  return RARITY_WEIGHTS.length - 1;
+}
+export function rollGacha(rng) {
+  const rar = rollRarity(rng);
+  const tier = RARITY_TIERS[rar];
+  const type = tier[Math.floor(rng() * tier.length)];
+  return { type, rarity: rar };
+}
+
+// ---------- 物理 ----------
+export function reflect(b, nx, ny) {
+  const d = b.vx * nx + b.vy * ny;
+  b.vx -= 2 * d * nx;
+  b.vy -= 2 * d * ny;
+}
+
+// 单球步进：墙壁反弹 + 方块碰撞（返回事件数组）
+export function stepBall(b, dt, blocks) {
+  const ev = [];
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+  const R = BALL_R;
+  if (b.x < R) { b.x = R; if (b.vx < 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
+  if (b.x > COLS - R) { b.x = COLS - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
+  if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
+  if (b.y > ROWS - R) { b.y = ROWS - R; if (b.vy > 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
+  for (const bl of blocks) {
+    const cx = Math.max(bl.col, Math.min(b.x, bl.col + 1));
+    const cy = Math.max(bl.row, Math.min(b.y, bl.row + 1));
+    const dx = b.x - cx, dy = b.y - cy;
+    if (dx * dx + dy * dy <= R * R) {
+      let nx, ny;
+      if (dx === 0 && dy === 0) { ny = b.vy > 0 ? -1 : 1; nx = 0; }
+      else { const l = Math.hypot(dx, dy) || 1; nx = dx / l; ny = dy / l; }
+      reflect(b, nx, ny);
+      b.x = cx + nx * (R + 0.02);
+      b.y = cy + ny * (R + 0.02);
+      ev.push({ kind: 'blockHit', block: bl });
+    }
+  }
+  return ev;
+}
+
+// 发射一球：从底部中间向上随机角度
+export function launchBall(rng) {
+  const a = (rng() - 0.5) * 0.9; // ±约26°
+  return { x: COLS / 2, y: ROWS - 0.35, vx: Math.sin(a) * BALL_SPEED, vy: -Math.cos(a) * BALL_SPEED };
+}
+
+// ---------- 合成与方块 ----------
+export function canMerge(a, b) {
+  return !!a && !!b && a.type === b.type && a.star === b.star && a.star < MAX_STAR;
+}
+
+// ---------- 怪物状态效果 ----------
+export function applySlow(m, f, dur) {
+  m.slowF = Math.min(m.slowF ?? 1, f);
+  m.slowT = Math.max(m.slowT || 0, dur);
+}
+export function applyPoison(m, dps, dur) {
+  m.poisonDps = Math.max(m.poisonDps || 0, dps);
+  m.poisonT = Math.max(m.poisonT || 0, dur);
+}
+export function tickMonsterEffects(m, dt) {
+  let dot = 0;
+  if (m.poisonT > 0) { m.poisonT -= dt; dot = (m.poisonDps || 0) * dt; }
+  if (m.slowT > 0) { m.slowT -= dt; if (m.slowT <= 0) m.slowF = 1; }
+  return dot;
+}
+
+// ---------- 方块攻击（纯函数：改怪物血量，返回表现事件） ----------
+function nearestInColumn(blocks, monsters, col) {
+  let best = null;
+  for (const m of monsters) {
+    if (m.hp <= 0 || m.col !== col) continue;
+    if (!best || m.y > best.y) best = m; // 最靠下 = 最近威胁
+  }
+  return best;
+}
+
+export function fireBlock(block, monsters) {
+  const t = BLOCK_TYPES[block.type];
+  const ev = [];
+  if (block.type === 'bag') {
+    ev.push({ kind: 'gold', gold: t.gold * block.star, cell: block });
+    return ev;
+  }
+  const dmg = blockDamage(block.type, block.star);
+  const alive = monsters.filter(m => m.hp > 0);
+  if (!alive.length) return ev;
+
+  if (block.type === 'archer' || block.type === 'ice' || block.type === 'poison') {
+    const m = nearestInColumn(block, alive, block.col);
+    if (!m) return ev;
+    m.hp -= dmg;
+    if (block.type === 'ice') applySlow(m, t.slowF, t.slowDur);
+    if (block.type === 'poison') applyPoison(m, t.dotDps * block.star, t.dotDur);
+    ev.push({ kind: 'hit', target: m, dmg, fx: block.type });
+  } else if (block.type === 'cannon') {
+    const m = nearestInColumn(block, alive, block.col);
+    if (!m) return ev;
+    for (const o of alive) {
+      const d = Math.hypot(o.col - m.col, o.y - m.y);
+      if (d <= t.splashR) { o.hp -= dmg; ev.push({ kind: 'hit', target: o, dmg, fx: 'cannon' }); }
+    }
+  } else if (block.type === 'thor') {
+    let top = null;
+    for (const m of alive) if (!top || m.hp > top.hp) top = m;
+    top.hp -= dmg;
+    ev.push({ kind: 'hit', target: top, dmg, fx: 'thor' });
+    const others = alive.filter(m => m !== top)
+      .sort((a, b) => Math.hypot(a.col - top.col, a.y - top.y) - Math.hypot(b.col - top.col, b.y - top.y))
+      .slice(0, t.chain);
+    const cd = Math.round(dmg * 0.6);
+    for (const m of others) { m.hp -= cd; ev.push({ kind: 'hit', target: m, dmg: cd, fx: 'thor-chain' }); }
+  }
+  return ev;
+}

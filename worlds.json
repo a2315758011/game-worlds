@@ -149,6 +149,16 @@
       "url": "games/world-30/index.html",
       "cover": "forest",
       "status": "open"
+    },
+    {
+      "num": 31,
+      "id": "bounce-hero",
+      "name": "弹球英雄",
+      "creator": "jiaming",
+      "description": "弹球反弹×抽卡守卫的缝合怪：小球在场内乱弹，撞到你的方块就开火打怪，抽卡合成拼阵容，15波怪物守住就赢，还能1V1约战！",
+      "url": "games/bounce-hero/index.html",
+      "cover": "candy",
+      "status": "open"
     }
   ]
 }
