@@ -2,36 +2,16 @@
   "worlds": [
     {
       "num": 1,
-      "id": "demo",
-      "name": "示例世界",
+      "id": "bounce-hero",
+      "name": "弹球英雄",
       "creator": "jiaming",
-      "description": "一个用来演示大厅用法的迷你世界：点方块把它挖掉，感受一下“进入世界”的流程。以后你的游戏也这样上架。",
-      "url": "games/demo/index.html",
-      "cover": "grass",
+      "description": "弹球反弹×抽卡守卫的缝合怪：小球在场内乱弹，撞到你的方块就开火打怪，抽卡合成拼阵容，15波怪物守住就赢，还能1V1约战！",
+      "url": "games/bounce-hero/index.html",
+      "cover": "candy",
       "status": "open"
     },
     {
       "num": 2,
-      "id": "procedural-3d",
-      "name": "玩法测试游戏demo世界",
-      "creator": "jiaming",
-      "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
-      "url": "games/procedural-3d/index.html",
-      "cover": "forest",
-      "status": "open"
-    },
-    {
-      "num": 3,
-      "id": "procedural-3d-3",
-      "name": "轻量程序化 3D 世界 II",
-      "creator": "jiaming",
-      "description": "2号世界的副本：同样的程序化小岛、摇杆与技能，用来放心折腾新玩法。",
-      "url": "games/procedural-3d-3/index.html",
-      "cover": "forest",
-      "status": "open"
-    },
-    {
-      "num": 4,
       "id": "procedural-3d-4",
       "name": "球球塔防",
       "creator": "jiaming",
@@ -41,7 +21,7 @@
       "status": "open"
     },
     {
-      "num": 5,
+      "num": 3,
       "id": "procedural-3d-5",
       "name": "生存建造",
       "creator": "jiaming",
@@ -51,7 +31,7 @@
       "status": "open"
     },
     {
-      "num": 6,
+      "num": 4,
       "id": "brick-breaker",
       "name": "鼠鼠大大",
       "creator": "jiaming",
@@ -61,17 +41,7 @@
       "status": "open"
     },
     {
-      "num": 7,
-      "id": "cw",
-      "name": "cw",
-      "creator": "jiaming",
-      "description": "七号世界：霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
-      "url": "games/cw/index.html",
-      "cover": "forest",
-      "status": "open"
-    },
-    {
-      "num": 8,
+      "num": 5,
       "id": "neon-runner",
       "name": "霓虹跑酷",
       "creator": "jiaming",
@@ -81,27 +51,17 @@
       "status": "open"
     },
     {
-      "num": 9,
-      "id": "star-raider",
-      "name": "星海突袭",
+      "num": 6,
+      "id": "cw",
+      "name": "cw",
       "creator": "jiaming",
-      "description": "九号世界：星海深处舰队来袭，左右移动迎击一波波敌舰，拾取火力、护盾与补给，敌舰越打越硬，看你能撑到第几波！",
-      "url": "games/star-raider/index.html",
-      "cover": "end",
-      "status": "open"
-    },
-    {
-      "num": 10,
-      "id": "procedural-3d-6",
-      "name": "星光小岛",
-      "creator": "cw",
-      "description": "十号世界：草坪覆盖的星光小岛，Q版黑衣小侠捡斧砍树；树木更高大，倒下后平躺地面，砍倒十棵树岛上会长出一朵花；集齐 10 颗地上星 + 5 颗树中星。",
-      "url": "games/procedural-3d-6/index.html",
+      "description": "七号世界：霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
+      "url": "games/cw/index.html",
       "cover": "forest",
       "status": "open"
     },
     {
-      "num": 11,
+      "num": 7,
       "id": "snake",
       "name": "贪吃蛇大冒险",
       "creator": "jiaming",
@@ -111,17 +71,17 @@
       "status": "open"
     },
     {
-      "num": 12,
-      "id": "mc-sandbox",
-      "name": "我的世界（MC）",
-      "creator": "CJL",
-      "description": "像MC一样的沙盒开放世界：WASD走动、鼠标转视角，挖方块、搭方块，草地树林湖泊随心改造，改动自动保存，手机电脑都能玩。",
-      "url": "games/mc-sandbox/index.html",
-      "cover": "grass",
+      "num": 8,
+      "id": "star-raider",
+      "name": "星海突袭",
+      "creator": "jiaming",
+      "description": "九号世界：星海深处舰队来袭，左右移动迎击一波波敌舰，拾取火力、护盾与补给，敌舰越打越硬，看你能撑到第几波！",
+      "url": "games/star-raider/index.html",
+      "cover": "end",
       "status": "open"
     },
     {
-      "num": 13,
+      "num": 9,
       "id": "mouse-resistance",
       "name": "鼠鼠抗日·保卫粮仓",
       "creator": "jiaming",
@@ -131,9 +91,59 @@
       "status": "open"
     },
     {
-      "num": 20,
+      "num": 10,
+      "id": "mc-sandbox",
+      "name": "我的世界（MC）",
+      "creator": "CJL",
+      "description": "像MC一样的沙盒开放世界：WASD走动、鼠标转视角，挖方块、搭方块，草地树林湖泊随心改造，改动自动保存，手机电脑都能玩。",
+      "url": "games/mc-sandbox/index.html",
+      "cover": "grass",
+      "status": "open"
+    },
+    {
+      "num": 11,
+      "id": "procedural-3d-6",
+      "name": "星光小岛",
+      "creator": "cw",
+      "description": "十号世界：草坪覆盖的星光小岛，Q版黑衣小侠捡斧砍树；树木更高大，倒下后平躺地面，砍倒十棵树岛上会长出一朵花；集齐 10 颗地上星 + 5 颗树中星。",
+      "url": "games/procedural-3d-6/index.html",
+      "cover": "forest",
+      "status": "open"
+    },
+    {
+      "num": 12,
+      "id": "procedural-3d",
+      "name": "玩法测试游戏demo世界",
+      "creator": "jiaming",
+      "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
+      "url": "games/procedural-3d/index.html",
+      "cover": "forest",
+      "status": "open"
+    },
+    {
+      "num": 13,
+      "id": "procedural-3d-3",
+      "name": "轻量程序化 3D 世界 II",
+      "creator": "jiaming",
+      "description": "2号世界的副本：同样的程序化小岛、摇杆与技能，用来放心折腾新玩法。",
+      "url": "games/procedural-3d-3/index.html",
+      "cover": "forest",
+      "status": "open"
+    },
+    {
+      "num": 14,
+      "id": "demo",
+      "name": "示例世界",
+      "creator": "jiaming",
+      "description": "一个用来演示大厅用法的迷你世界：点方块把它挖掉，感受一下“进入世界”的流程。以后你的游戏也这样上架。",
+      "url": "games/demo/index.html",
+      "cover": "grass",
+      "status": "open"
+    },
+    {
+      "num": 15,
       "id": "world-20",
-      "name": "20号世界",
+      "name": "16号世界",
       "creator": "jiaming",
       "description": "二十号世界：星光贪吃蛇，方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
       "url": "games/world-20/index.html",
@@ -141,23 +151,13 @@
       "status": "open"
     },
     {
-      "num": 30,
+      "num": 16,
       "id": "world-30",
-      "name": "30号世界 · 江卫要塞",
+      "name": "17号世界 · 江卫要塞",
       "creator": "jiaming",
       "description": "三十号世界：生存建造塔防——白天砍树采石、合成建材修墙架塔、合成兵营「江」出兵迎敌，夜晚怪物攻城，守住你的城堡！",
       "url": "games/world-30/index.html",
       "cover": "forest",
-      "status": "open"
-    },
-    {
-      "num": 31,
-      "id": "bounce-hero",
-      "name": "弹球英雄",
-      "creator": "jiaming",
-      "description": "弹球反弹×抽卡守卫的缝合怪：小球在场内乱弹，撞到你的方块就开火打怪，抽卡合成拼阵容，15波怪物守住就赢，还能1V1约战！",
-      "url": "games/bounce-hero/index.html",
-      "cover": "candy",
       "status": "open"
     }
   ]
