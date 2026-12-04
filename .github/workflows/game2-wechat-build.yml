@@ -28,8 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: games/procedural-3d/wechat-minigame/package-lock.json
       - name: Configure MiniSheep registry
         run: npm config set @minisheep:registry https://npm.minisheep.cn
       - name: Install dependencies
