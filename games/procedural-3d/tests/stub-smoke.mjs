@@ -2806,5 +2806,44 @@ console.log('套件69：UGC模块');
   }
 }
 
+// ---------- 套件70：资源体检（ugc/ugc-inspect.js，修_probe污染导出manifest） ----------
+console.log('套件70：资源体检');
+{
+  const isrc = readFileSync(join(root,'ugc/ugc-inspect.js'),'utf-8');
+  ok(!isrc.includes('._probe'), '体检不再回写_probe（原死写入会经发布流程混进分发包的manifest.json）');
+  const insp = new Function(isrc.replace(/export /g, '') + '\nreturn {probeGlb,inspectPack,reportHtml};')();
+  // 最小合法GLB：12字节头 + JSON块（空格补齐4字节对齐）
+  const mkGlb = json => {
+    const jb = new TextEncoder().encode(JSON.stringify(json));
+    const pad = (4 - jb.length % 4) % 4;
+    const total = 20 + jb.length + pad;
+    const buf = new Uint8Array(total);
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jb.length + pad, true); dv.setUint32(16, 0x4e4f534a, true);
+    buf.set(jb, 20);
+    if (pad) buf.fill(0x20, 20 + jb.length);
+    return buf;
+  };
+  const glb = mkGlb({ meshes:[{}], materials:[{},{}], animations:[{name:'walk'},{name:'idle'}], nodes:[{name:'mixamorig:Hips'}], skins:[{joints:[0]}] });
+  const p = insp.probeGlb(glb);
+  ok(p.ok && p.meshes===1 && p.materials===2, 'GLB解剖：网格/材质计数正确');
+  ok(JSON.stringify(p.animations)==='["walk","idle"]' && p.hasSkin, 'GLB解剖：动画清单与蒙皮识别正确');
+  ok(insp.probeGlb(new Uint8Array([1,2,3])).ok===false, '非GLB文件拒绝并报错不抛异常');
+  const base = { spec:'gw-ugc', specVersion:1, type:'model', id:'demo', name:'演示', version:'1.0.0', author:'某', license:'CC0' };
+  const clean = insp.inspectPack({...base, models:[{file:'m/model.glb'}]}, new Map([['m/model.glb', glb]]));
+  ok(clean.plan.incompatible.length===0, '健康包体检零不兼容');
+  const bad = insp.inspectPack({...base, models:[{file:'m/broken.glb'}]}, new Map([['m/broken.glb', new Uint8Array([1,2,3])]]));
+  ok(bad.plan.incompatible.length===1 && bad.issues[0].level==='error', '损坏模型判不兼容禁止发布');
+  const unref = insp.inspectPack({...base, models:[{file:'m/model.glb'}]}, new Map([['m/model.glb', glb],['junk.png', new Uint8Array(1)]]));
+  ok(unref.inventory.unreferenced.length===1 && unref.inventory.unreferenced[0]==='junk.png', '未被manifest引用的文件被盘点出来');
+  const au = insp.inspectPack({...base, audio:[{file:'s/s.ogg'}]}, new Map());
+  ok(au.plan.needConfig.some(s=>s.includes('s.ogg')), '音频未绑定触发时机进needConfig清单');
+  const cp = insp.inspectPack({...base, type:'character-pack', models:[{file:'m/model.glb'}]}, new Map([['m/model.glb', glb]]));
+  ok(cp.plan.autoGen.some(s=>s.includes('idle')), '角色包缺idle动画给出自动生成计划');
+  const html = insp.reportHtml({ plan:{incompatible:[],autoGen:[],needConfig:[],autoFix:[]}, issues:[{level:'warn', msg:'<img src=x onerror=alert(1)>'}] }, s=>s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  ok(!html.includes('<img') && html.includes('&lt;img'), '报告渲染对问题文案做转义（注入不生效）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -62,7 +62,8 @@ export function inspectPack(manifest, files) {
     if (!data) return;
     const p = probeGlb(data);
     if (!p.ok) { issues.push({ level: 'error', msg: `模型损坏或无法解析: ${m.file}（${p.error}）` }); plan.incompatible.push(`修复或替换模型 ${m.file}`); return; }
-    m._probe = p;
+    // 不回写 _probe：全仓库无读取点，且发布流程会先把 manifest 交给本函数体检、再原样导出 manifest.json，
+    // 回写会把骨骼清单等解剖垃圾带进分发包（extractFullDesign 直接 JSON.stringify manifest）
     totalClips = totalClips.concat(p.animations);
     if (p.hasSkin && !looksHumanoid(p.bones)) issues.push({ level: 'warn', msg: `模型 ${m.file} 有蒙皮骨骼但未识别出常见人形骨骼命名，动作重定向可能需要手动映射` });
     if (!p.hasSkin && (manifest.type === 'character-pack')) issues.push({ level: 'warn', msg: `角色模型 ${m.file} 没有骨骼蒙皮，只能整体播放内嵌动画` });
