@@ -1172,7 +1172,7 @@ console.log('套件29：统一物体定义与空间交互系统');
   ok(iSrc.includes("'采集到了' + (cfg.yieldName || cfg.yield || '')"),'采集提示不再拼出 undefined');
   ok(iSrc.includes("ieType').addEventListener('change'"),'编辑器换类型同步默认距离与方式');
   ok(iSrc.includes('(ovr.mode || (DEFAULT_DEFS.find'), '方式默认值跟随物体类型（不再恒落靠近自动）');
-  ok(iSrc.includes("if (!losOk) { if (tip) tip.style.display = 'none'; return; }"),'视线遮挡只藏提示不清目标（消除每100ms状态抖动）');
+  ok(iSrc.includes("if (!losOk) { if (tip) tip.style.display = 'none'; hideRing(); return; }"),'视线遮挡只藏提示不清目标（消除每100ms状态抖动）');
   // 行为：覆盖合并 undefined 不砸穿默认值
   const od1=it.effectiveDef('shop',{distance:undefined,mode:'click',cfg:undefined});
   ok(od1.distance===3&&od1.mode==='click'&&od1.components[0]==='shop','override 缺 distance 时保留默认距离，其余字段照常覆盖');
@@ -2410,6 +2410,42 @@ console.log('套件61：交互冲刺R2相机手感');
       const body='let yaw=0,pitch=0.82,yawT=1,pitchT=0.82;'+seg[0].replace(/dt/g,'0.016')+'; return [yaw,yawT];';
       const [y,yt]=new Function(body)();
       ok(y>0&&y<yt,'拖动后相机角度向目标趋近（非瞬时跳变）');
+    }
+  }
+}
+
+// ---------- 套件62：交互冲刺R3交互高亮（目标脚底光圈脉冲） ----------
+console.log('套件62：交互冲刺R3交互高亮');
+{
+  const isrc=readFileSync(join(root,'dlc/interact.js'),'utf-8');
+  ok(isrc.includes('function ensureRing()')&&isrc.includes('function showRing(e, time)')&&isrc.includes('function hideRing()'),'光圈三函数在位');
+  ok(isrc.includes('showRing(e, performance.now() / 1000);'),'tick 末尾驱动光圈脉冲');
+  ok(isrc.includes('holdT = 0; hideRing();'),'hideTip 同步隐藏光圈');
+  ok(isrc.includes('losOk = true; hideRing(); return; }'),'无目标时隐藏光圈');
+  ok(isrc.includes('if (!C.THREE.RingGeometry || !C.THREE.Mesh) return null;'),'极简环境无环几何体时静默跳过');
+  // 行为：提取真实光圈函数，桩 THREE 驱动
+  {
+    const m=isrc.match(/function ensureRing\(\) \{[\s\S]*?function hideRing\(\) \{ if \(ring\) ring\.visible = false; \}/);
+    ok(!!m,'光圈函数块可提取');
+    if(m){
+      class RingGeometry{constructor(){}}
+      class MeshBasicMaterial{constructor(){this.opacity=0;}}
+      class Mesh{constructor(g,mat){this.geometry=g;this.material=mat;this.position={set(x,y,z){this._p=[x,y,z];}};this.scale={set(){}};
+        this.rotation={};this.visible=false;this.renderOrder=0;}}
+      const sceneAdds=[];
+      const C={THREE:{RingGeometry,Mesh,MeshBasicMaterial},scene:{add(o){sceneAdds.push(o);}}};
+      const api=new Function('C','let ring=null;'+m[0]+'\nreturn {ensureRing,showRing,hideRing,get ring(){return ring;}};')(C);
+      const e1={x:1,z:2,box:null,mesh:{position:{y:0}}};
+      api.showRing(e1,1.0);
+      ok(api.ring&&api.ring.visible===true,'有目标时光圈显示');
+      ok(api.ring.position._p[0]===1&&api.ring.position._p[2]===2,'光圈落在目标脚底');
+      api.hideRing();
+      ok(api.ring.visible===false,'隐藏后光圈不可见');
+      const e2={x:0,z:0,box:{min:{x:-3,z:-1,y:0.5},max:{x:3,z:1,y:2}},mesh:{position:{y:0}}};
+      api.showRing(e2,1.0);
+      ok(api.ring.visible===true&&api.ring.position._p[1]===0.56,'大型建筑光圈贴包围盒底并居中');
+      const api2=new Function('C','let ring=null;'+m[0].replace(/\bring\b/g,'ring')+'\nreturn {ensureRing};')({THREE:{},scene:{add(){}}});
+      ok(api2.ensureRing()===null,'桩环境无 RingGeometry 时不建光圈不抛错');
     }
   }
 }

@@ -76,6 +76,31 @@ export function pickTarget(entries, px, pz) {
 let C = null; // {THREE, scene, camera, toast, playerPos, setPlayer, openShop, toggleDoor, occluders, mapKey, isAdmin}
 let hash = null, entries = [], tip = null, tipTxt = null, tipBar = null;
 let cur = null, inRangeId = null, triggered = false, busy = false, holdT = 0, losOk = true, losT = 0;
+let ring = null; // 交互冲刺R3：当前可交互目标脚底光圈（单例，脉冲提示）
+function ensureRing() {
+  if (ring || !C) return ring;
+  if (!C.THREE.RingGeometry || !C.THREE.Mesh) return null; // 极简环境（桩测试）无环几何体时静默跳过
+  const g = new C.THREE.RingGeometry(0.46, 0.6, 36);
+  ring = new C.THREE.Mesh(g, new C.THREE.MeshBasicMaterial({ color: 0xffd77a, transparent: true, opacity: 0.7, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 5;
+  C.scene.add(ring);
+  return ring;
+}
+function showRing(e, time) {
+  const r = ensureRing(); if (!r) return;
+  let x = e.x, z = e.z, y = null, rad = 0.6;
+  if (e.box && isFinite(e.box.min.x)) { // 大型建筑：光圈贴地并按包围盒放大
+    x = (e.box.min.x + e.box.max.x) / 2; z = (e.box.min.z + e.box.max.z) / 2; y = e.box.min.y;
+    rad = Math.max(0.6, Math.min(2.4, Math.max(e.box.max.x - e.box.min.x, e.box.max.z - e.box.min.z) * 0.55));
+  } else if (e.mesh && e.mesh.position) { y = e.mesh.position.y; }
+  if (y == null || !isFinite(y)) y = 0;
+  r.position.set(x, y + 0.06, z);
+  const k = rad / 0.6, pulse = 1 + 0.07 * Math.sin(time * 4.5);
+  r.scale.set(k * pulse, k * pulse, 1);
+  r.material.opacity = 0.5 + 0.22 * Math.sin(time * 4.5);
+  r.visible = true;
+}
+function hideRing() { if (ring) ring.visible = false; }
 let overrides = {}, pickMode = false, pickCb = null;
 
 const LS_KEY = () => 'gw3d_idefs_' + (C ? C.mapKey : 'world');
@@ -138,7 +163,7 @@ function showTip(e, txt) {
   tip.style.display = 'flex';
   tipBar.style.display = e.def.mode === 'hold' ? 'block' : 'none';
 }
-function hideTip() { if (tip) tip.style.display = 'none'; if (cur) { cur.state.inRange = false; } cur = null; inRangeId = null; holdT = 0; }
+function hideTip() { if (tip) tip.style.display = 'none'; if (cur) { cur.state.inRange = false; } cur = null; inRangeId = null; holdT = 0; hideRing(); }
 
 // ---------- 交互触发 ----------
 export function tryInteract(e) {
@@ -213,7 +238,7 @@ export function tick() {
   const [px, pz] = C.playerPos();
   const near = hash.query(px, pz);
   const t = pickTarget(near, px, pz);
-  if (!t) { if (cur) hideTip(); losOk = true; return; }
+  if (!t) { if (cur) hideTip(); losOk = true; hideRing(); return; }
   const e = t.entry;
   if (cur !== e) { // 换目标：出范围事件
     if (cur) { cur.state.inRange = false; }
@@ -225,7 +250,7 @@ export function tick() {
     losT = 0.5;
     losOk = C.checkLos(px, pz, e.box ? boxNearestPoint(e.box, px, pz) : { x: e.x, z: e.z });
   }
-  if (!losOk) { if (tip) tip.style.display = 'none'; return; } // 只藏提示，不清 cur（hideTip 会置空导致每 100ms 状态抖动）
+  if (!losOk) { if (tip) tip.style.display = 'none'; hideRing(); return; } // 只藏提示，不清 cur（hideTip 会置空导致每 100ms 状态抖动）
   const label = e.def.icon + ' ' + e.def.name;
   if (e.def.mode === 'proximity') {
     showTip(e, label);
@@ -245,6 +270,7 @@ export function tick() {
   } else if (e.def.mode === 'menu') {
     showTip(e, '[E] 菜单 ' + label);
   }
+  showRing(e, performance.now() / 1000); // 交互冲刺R3：目标脚底光圈脉冲
 }
 // 按键/长按推进（主循环调用 dt 秒）
 export function keyTick(dt, eDown) {
