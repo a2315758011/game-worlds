@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>星光小岛 · 斧头与星星</title>
+<title>星光小岛 · 黑衣小侠</title>
 <style>
 :root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8ecfe0;color:#3f5568;overscroll-behavior:none}
@@ -29,7 +29,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div id="joy"><div id="knob"></div></div>
 <button id="jump">跳</button>
 <button id="chop">砍</button>
-<div id="win"><div class="card"><h2>🌟 集齐所有星星！</h2><p id="winTime"></p><p>六号世界欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
+<div id="win"><div class="card"><h2>🌟 集齐所有星星！</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
 window.__gameErrors = [];
 window.onerror = (m, s, l, c, e) => { window.__gameErrors.push(String(m)); };
@@ -68,15 +68,12 @@ lake.position.set(14, 0.32, 16); scene.add(lake);
 let seed = 20261204;
 const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const rocks = [];
-scatter_rocks();
-function scatter_rocks(){
-  for (let i = 0; i < 14; i++) {
-    const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
-    const x = Math.cos(a)*r, z = Math.sin(a)*r;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 0), mat(0x9aa3a8));
-    rock.position.set(x, 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
-    scene.add(rock); rocks.push({x, z, r: 1.3});
-  }
+for (let i = 0; i < 14; i++) {
+  const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
+  const x = Math.cos(a)*r, z = Math.sin(a)*r;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 0), mat(0x9aa3a8));
+  rock.position.set(x, 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
+  scene.add(rock); rocks.push({x, z, r: 1.3});
 }
 
 // ---------- 树（其中 5 棵藏着星星） ----------
@@ -94,36 +91,85 @@ for (let i = 0; i < 26; i++) {
   scene.add(g);
   trees.push({group:g, x, z, r:1.1*s, starTree:false, chops:0, falling:0, shake:0});
 }
-// 挑 5 棵离得足够开的树藏星星
 {
   const picked = [];
   for (const t of trees) {
     if (picked.length >= STAR_TREE_COUNT) break;
     if (picked.every(p => Math.hypot(p.x-t.x, p.z-t.z) > 14)) { t.starTree = true; picked.push(t); }
   }
-  let k = 0;
-  for (const t of trees) { if (t.starTree) { t.idx = k++; } }
   for (let i = 0; picked.length < STAR_TREE_COUNT && i < trees.length; i++) {
-    if (!trees[i].starTree) { trees[i].starTree = true; trees[i].idx = picked.length; picked.push(trees[i]); }
+    if (!trees[i].starTree) { trees[i].starTree = true; picked.push(trees[i]); }
   }
 }
 
-// ---------- 玩家 ----------
-const player = new THREE.Group();
-const body = box(1,1.2,0.7,0xff8c42); body.position.y = 1.1; player.add(body);
-const head = box(0.8,0.8,0.8,0xffd9b3); head.position.y = 2.1; player.add(head);
-const hat = box(1,0.25,1,0x2e86ab); hat.position.y = 2.62; player.add(hat);
-const legL = box(0.32,0.55,0.32,0x4a4a68); legL.position.set(-0.28,0.28,0); player.add(legL);
-const legR = legL.clone(); legR.position.x = 0.28; player.add(legR);
-// 手上的斧头（捡到后才显示）
+// ---------- 玩家：黑衣小侠（Q版） ----------
+const player = new THREE.Group();     // 根：随 pos 移动、转向
+const bodyG = new THREE.Group();      // 躯干组：可前倾/下蹲
+player.add(bodyG);
+const SKIN = 0xffe3c4, CLOTH = 0x1d1d24, CLOTH_D = 0x141419, GOLD = 0xc9a24b, HAIR = 0x33231a;
+
+// 腿（裤腿 + 靴子），髋部枢轴用于走路摆动
+function makeLeg(x){
+  const pivot = new THREE.Group(); pivot.position.set(x, 0.95, 0); bodyG.add(pivot);
+  const pant = box(0.44, 0.78, 0.5, CLOTH_D); pant.position.y = -0.4; pivot.add(pant);
+  const cuff = box(0.4, 0.14, 0.46, GOLD); cuff.position.y = -0.74; cuff.material = mat(GOLD); pivot.add(cuff);
+  const boot = box(0.42, 0.3, 0.6, 0x141418); boot.position.set(0, -0.92, 0.08); pivot.add(boot);
+  return pivot;
+}
+const legLP = makeLeg(-0.27), legRP = makeLeg(0.27);
+
+// 上衣：立领黑衫 + 金色盘扣衣纹 + 腰带
+const torso = box(0.95, 0.95, 0.62, CLOTH); torso.position.y = 1.42; bodyG.add(torso);
+const collar = box(0.62, 0.14, 0.66, CLOTH_D); collar.position.y = 1.88; bodyG.add(collar);
+const placket = box(0.09, 0.66, 0.03, GOLD); placket.position.set(0, 1.42, 0.32); bodyG.add(placket);
+for (const ky of [1.62, 1.46, 1.3]) {
+  const knot = box(0.12, 0.07, 0.05, GOLD); knot.position.set(0, ky, 0.34); bodyG.add(knot);
+}
+const belt = box(1.0, 0.15, 0.66, 0x0f0f14); belt.position.y = 0.98; bodyG.add(belt);
+const tassel = box(0.06, 0.4, 0.06, GOLD); tassel.position.set(0.3, 0.72, 0.3); tassel.rotation.z = 0.15; bodyG.add(tassel);
+
+// 手臂：肩部枢轴，右臂持斧
+function makeArm(x){
+  const pivot = new THREE.Group(); pivot.position.set(x, 1.8, 0); bodyG.add(pivot);
+  const sleeve = box(0.32, 0.74, 0.32, CLOTH); sleeve.position.y = -0.37; pivot.add(sleeve);
+  const cuff = box(0.28, 0.1, 0.28, GOLD); cuff.position.y = -0.72; pivot.add(cuff);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), mat(SKIN)); hand.position.y = -0.86; pivot.add(hand);
+  return pivot;
+}
+const armLP = makeArm(-0.64), armRP = makeArm(0.64);
+
+// 头：大脸 + 蓬松深棕头发 + 眼睛 + 腮红
+const headG = new THREE.Group(); headG.position.y = 2.0; bodyG.add(headG);
+const face = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 18), mat(SKIN));
+face.position.y = 0.5; face.scale.set(1, 0.96, 0.9); headG.add(face);
+const hairC = mat(HAIR);
+const hairPuffs = [[0,0.98,0,0.6],[0,0.86,0.32,0.48],[-0.42,0.78,0.12,0.44],[0.42,0.78,0.12,0.44],
+  [0,0.74,-0.34,0.54],[-0.32,0.9,-0.22,0.44],[0.32,0.9,-0.22,0.44],[-0.5,0.6,0,0.3],[0.5,0.6,0,0.3]];
+for (const [hx,hy,hz,s] of hairPuffs) {
+  const h = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 10), hairC);
+  h.position.set(hx, hy, hz); headG.add(h);
+}
+const bang = box(0.92, 0.3, 0.22, HAIR); bang.position.set(0, 0.84, 0.4); bang.rotation.x = 0.3; headG.add(bang);
+for (const ex of [-0.22, 0.22]) {
+  const eye = box(0.13, 0.17, 0.06, 0x2a1c14); eye.position.set(ex, 0.5, 0.55); headG.add(eye);
+  const shine = box(0.05, 0.05, 0.03, 0xffffff); shine.position.set(ex + 0.03, 0.55, 0.58); headG.add(shine);
+}
+for (const bx of [-0.42, 0.42]) {
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({color:0xf2a69b}));
+  blush.position.set(bx, 0.34, 0.48); blush.scale.set(1, 0.6, 0.4); headG.add(blush);
+}
+
+// 手中斧头（挂在右臂上，捡到后显示）
 const axeInHand = new THREE.Group();
-const hHandle = box(0.12,0.9,0.12,0x8a5a33); hHandle.position.y = 0.45; axeInHand.add(hHandle);
-const hHead = box(0.4,0.3,0.1,0xb8c0c8); hHead.position.set(0.2,0.85,0); axeInHand.add(hHead);
-axeInHand.position.set(0.65,1.2,0.2); axeInHand.rotation.z = -0.5;
-axeInHand.visible = false; player.add(axeInHand);
+const ihHandle = box(0.12, 0.95, 0.12, 0x8a5a33); ihHandle.position.y = 0.2; axeInHand.add(ihHandle);
+const ihHead = box(0.44, 0.32, 0.12, 0xb8c0c8); ihHead.position.set(0.2, 0.62, 0); axeInHand.add(ihHead);
+axeInHand.position.set(0, -0.86, 0.1); axeInHand.rotation.x = 0.4;
+axeInHand.visible = false; armRP.add(axeInHand);
+
 scene.add(player);
 const pos = new THREE.Vector3(0, 0, 26);
 let vy = 0, onGround = true, walkT = 0;
+let chopT = 0, pickupT = 0;   // 砍树 / 捡斧头动画计时
 
 // ---------- 地上的斧头 ----------
 const axePickup = new THREE.Group();
@@ -202,7 +248,7 @@ function updateHud(){
   hud.textContent = `⭐ ${got} / ${TOTAL} · ⏱ ${Math.round((performance.now() - t0)/1000)}秒` + (hasAxe ? ' · 🪓' : '');
 }
 function chop(){
-  if (over || !hasAxe) return;
+  if (over || !hasAxe || chopT > 0 || pickupT > 0) return;
   let best = null, bd = 2.6;
   for (const t of trees) {
     if (t.falling) continue;
@@ -210,6 +256,7 @@ function chop(){
     if (d < bd) { bd = d; best = t; }
   }
   if (!best) { say('附近没有树，走近一点'); return; }
+  chopT = 0.45;   // 挥臂动画
   best.chops++; best.shake = 0.25;
   if (best.chops >= 3) {
     best.falling = 0.001;
@@ -237,7 +284,8 @@ function loop(){
     if (keys['d'] || keys['arrowright']) mx += 1;
     mx += joy.x; mz += joy.y;
     const mag = Math.hypot(mx, mz);
-    if (mag > 0.12) {
+    const moving = mag > 0.12;
+    if (moving) {
       const sp = 8.5 * Math.min(1, mag);
       const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
       const rx = -fz, rz = fx;
@@ -252,22 +300,48 @@ function loop(){
       if (!blocked) { pos.x = nx; pos.z = nz; }
       player.rotation.y = Math.atan2(dx, dz);
       walkT += dt * 12;
-      legL.rotation.x = Math.sin(walkT) * 0.7; legR.rotation.x = -Math.sin(walkT) * 0.7;
-    } else { legL.rotation.x = legR.rotation.x = 0; }
+    }
     // 跳跃与落地
     vy -= 26 * dt; pos.y += vy * dt;
     if (pos.y <= 0) { pos.y = 0; vy = 0; onGround = true; }
     player.position.copy(pos);
-    // 捡斧头
+
+    // ---- 角色动画 ----
+    const swing = moving ? Math.sin(walkT) : 0;
+    legLP.rotation.x = swing * 0.7; legRP.rotation.x = -swing * 0.7;
+    // 捡斧头：弯腰蹲下再站起
+    if (pickupT > 0) {
+      pickupT = Math.max(0, pickupT - dt);
+      const p = 1 - pickupT / 0.7;
+      const bow = Math.sin(p * Math.PI);
+      bodyG.rotation.x = bow * 0.85;
+      bodyG.position.y = -bow * 0.42;
+      if (pickupT === 0) { axeInHand.visible = true; say('斧头到手！去找发亮的树砍一砍 🪓'); }
+    } else if (chopT > 0) {
+      // 砍树：右臂抡圆下劈，身体前倾
+      chopT = Math.max(0, chopT - dt);
+      const p = 1 - chopT / 0.45;
+      armRP.rotation.x = -2.2 + Math.sin(p * Math.PI) * 2.9;
+      bodyG.rotation.x = Math.sin(p * Math.PI) * 0.18;
+      if (chopT === 0) armRP.rotation.x = 0;
+    } else {
+      bodyG.rotation.x = moving ? 0.06 : 0;
+      bodyG.position.y = moving ? Math.abs(Math.sin(walkT)) * 0.05 : Math.sin(performance.now()/600) * 0.02;
+      armLP.rotation.x = -swing * 0.5;
+      armRP.rotation.x = hasAxe ? -0.15 + swing * 0.3 : swing * 0.5;
+    }
+
+    // 捡斧头判定
     if (!hasAxe) {
       axePickup.rotation.y += dt * 1.5;
       axePickup.position.y = Math.sin(performance.now()/500) * 0.12;
       glow.material.opacity = 0.35 + Math.sin(performance.now()/300) * 0.2;
-      if (axePickup.position.distanceTo(new THREE.Vector3(pos.x, 0.5, pos.z)) < 1.8) {
-        hasAxe = true; axeInHand.visible = true;
+      if (axePickup.position.distanceTo(new THREE.Vector3(pos.x, 0.5, pos.z)) < 1.8 && pickupT === 0) {
+        hasAxe = true;
         scene.remove(axePickup);
         chopBtn.style.display = 'block';
-        say('捡到斧头！去找发亮的树砍一砍 🪓');
+        pickupT = 0.7;   // 播放弯腰捡起动画
+        say('哈！捡到一把斧头！');
       }
     }
     // 砍树摇晃与倒下
