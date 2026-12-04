@@ -39,7 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <div id="hud"></div>
-<div id="tip">白天：砍树采石 → 🧰合成建材 → 修墙架塔造兵营<br>夜晚：守住城堡！按 E 采集 / 开宝箱</div>
+<div id="tip">空手开局：捡树枝石块 → 🧰合成斧子镐子 → 砍树采石造兵营<br>走近地上的树枝/石块自动拾取，按 E 砍树采石开宝箱</div>
 <div id="toast"></div>
 <button id="atk">攻击</button>
 <div id="btns">
@@ -92,9 +92,43 @@ function labelSprite(text, bg='#e2574c'){
   s.scale.set(6,6,1);return s;
 }
 
-/* ---------- 地面与风景 ---------- */
-const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48), mat(0x7fae62));
+/* ---------- 地面与风景（魔兽争霸3 通用地图风格） ---------- */
+const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=256;
+{
+  const g=grassCanvas.getContext('2d');
+  const T=64;
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    g.fillStyle=(i+j)%2?'#6fae4e':'#67a647';
+    g.fillRect(i*T,j*T,T,T);
+  }
+  g.fillStyle='rgba(255,255,255,.05)';
+  for(let k=0;k<300;k++)g.fillRect(Math.random()*256,Math.random()*256,2,2);
+}
+const grassTex=new THREE.CanvasTexture(grassCanvas);
+grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(10,10);
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48),
+  new THREE.MeshStandardMaterial({map:grassTex,flatShading:true,roughness:.8}));
 ground.position.y=-1; scene.add(ground);
+
+/* ---------- 地面拾取物：树枝与石块 ---------- */
+const pickups=[];
+function spawnPickup(type){
+  const g=new THREE.Group();
+  if(type==='stick'){
+    const s1=box(.12,.12,1.6,0x8a6a3a);s1.rotation.z=Math.PI/2;s1.rotation.y=Math.random()*3;g.add(s1);
+    const s2=box(.1,.1,.9,0x8a6a3a);s2.rotation.z=Math.PI/2;s2.rotation.y=Math.random()*3;s2.position.y=.08;g.add(s2);
+  }else{
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.55,0),mat(0x9aa0a6));r.position.y=.4;r.scale.y=.7;g.add(r);
+    const r2=new THREE.Mesh(new THREE.DodecahedronGeometry(.3,0),mat(0x8a9298));r2.position.set(.5,.25,.3);g.add(r2);
+  }
+  const a=Math.random()*6.28,r=10+Math.random()*(ARENA-16);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.hypot(x-26,z+24)<11){g.position.set(x*0.5,0,z*0.5);}else{g.position.set(x,0,z);}
+  scene.add(g);
+  pickups.push({g,type});
+}
+for(let i=0;i<16;i++)spawnPickup('stick');
+for(let i=0;i<12;i++)spawnPickup('rock');
 
 // 远山
 for(let i=0;i<16;i++){
@@ -135,8 +169,10 @@ const nodes=[];
 function addNode(type,x,z){
   const g=new THREE.Group();
   if(type==='wood'){
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.6,3,7),mat(0x8a5a3a));trunk.position.y=1.5;g.add(trunk);
-    const leaf=new THREE.Mesh(new THREE.ConeGeometry(2.2,4,8),mat(0x4e8f4e));leaf.position.y=4.6;g.add(leaf);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.6,2.6,7),mat(0x6a4a2e));trunk.position.y=1.3;g.add(trunk);
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(2.4,2.6,8),mat(0x2e6b34));c1.position.y=3.4;g.add(c1);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(1.9,2.4,8),mat(0x37793c));c2.position.y=5.2;g.add(c2);
+    const c3=new THREE.Mesh(new THREE.ConeGeometry(1.3,2.2,8),mat(0x418a44));c3.position.y=6.9;g.add(c3);
   }else{
     const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),mat(0x9aa0a6));r.position.y=.9;r.scale.y=.75;g.add(r);
   }
@@ -170,12 +206,37 @@ const base=new THREE.Group();
 }
 scene.add(base);
 
-/* ---------- 玩家 ---------- */
+/* ---------- 玩家（剑圣风格：兽人剑客，双刀顶髻） ---------- */
 const player=new THREE.Group();
 {
-  const body=box(1.2,1.6,.9,0x4a7fb5);body.position.y=1.5;player.add(body);
-  const head=box(.9,.9,.9,0xf2c9a0);head.position.y=2.8;player.add(head);
-  const sword=box(.18,1.8,.18,0xd8dde2);sword.position.set(1,1.6,.4);sword.rotation.x=-.5;player.add(sword);
+  const skin=mat(0xc4633a);       // 兽人橙红皮肤
+  const armor=mat(0x5a3a22);      // 深棕护甲
+  const cloth=mat(0x8a2f2f);      // 红布
+  const metal=mat(0xd8dde2);      // 刀刃
+  const gold=mat(0xd8a83a);       // 金饰
+  // 腿
+  const legL=box(.42,1.1,.45,armor);legL.position.set(-.32,.55,0);player.add(legL);
+  const legR=box(.42,1.1,.45,armor);legR.position.set(.32,.55,0);player.add(legR);
+  // 腰布与躯干
+  const skirt=box(1.15,.55,.8,cloth);skirt.position.y=1.25;player.add(skirt);
+  const torso=box(1.1,1.15,.75,skin);torso.position.y=2.05;player.add(torso);
+  const chest=box(1.18,.5,.82,armor);chest.position.y=2.35;player.add(chest);
+  const belt=box(1.2,.22,.85,gold);belt.position.y=1.55;player.add(belt);
+  // 肩甲
+  const padL=new THREE.Mesh(new THREE.SphereGeometry(.42,7,6),armor);padL.position.set(-.75,2.6,0);player.add(padL);
+  const padR=new THREE.Mesh(new THREE.SphereGeometry(.42,7,6),armor);padR.position.set(.75,2.6,0);player.add(padR);
+  const spikeL=new THREE.Mesh(new THREE.ConeGeometry(.14,.5,5),gold);spikeL.position.set(-.75,3,0);player.add(spikeL);
+  const spikeR=new THREE.Mesh(new THREE.ConeGeometry(.14,.5,5),gold);spikeR.position.set(.75,3,0);player.add(spikeR);
+  // 头部：面罩+顶髻
+  const head=box(.8,.8,.8,skin);head.position.y=3.1;player.add(head);
+  const mask=box(.84,.34,.5,mat(0x3a2a1e));mask.position.set(0,2.95,.22);player.add(mask);
+  const eyes=box(.6,.1,.06,mat(0xffe08a));eyes.position.set(0,3.05,.48);player.add(eyes);
+  const topknot=new THREE.Mesh(new THREE.ConeGeometry(.22,.7,6),mat(0x2a1c12));topknot.position.set(0,3.7,0);player.add(topknot);
+  // 双刀（背后交叉）
+  const bladeL=box(.14,2.2,.06,metal);bladeL.position.set(-.5,2.2,-.55);bladeL.rotation.z=.5;bladeL.rotation.x=-.3;player.add(bladeL);
+  const hiltL=box(.5,.12,.12,gold);hiltL.position.set(-.78,1.35,-.42);hiltL.rotation.z=.5;player.add(hiltL);
+  const bladeR=box(.14,2.2,.06,metal);bladeR.position.set(.5,2.2,-.55);bladeR.rotation.z=-.5;bladeR.rotation.x=-.3;player.add(bladeR);
+  const hiltR=box(.5,.12,.12,gold);hiltR.position.set(.78,1.35,-.42);hiltR.rotation.z=-.5;player.add(hiltR);
 }
 player.position.set(-8,0,10);scene.add(player);
 const playerState={hp:100,maxHp:100,atkCd:0};
@@ -214,22 +275,28 @@ let joystickId=null,joyStart=null,joyPos={x:0,y:0};
 
 /* ---------- 合成 ---------- */
 const RECIPES=[
+  {id:'axe',icon:'🪓',name:'斧子',cost:{rock:2,stick:2},desc:'装备后才能砍树获得木头'},
+  {id:'pick',icon:'⛏️',name:'镐子',cost:{rock:4,stick:2},desc:'装备后才能采石获得石头'},
   {id:'plank',icon:'🪵',name:'木板',cost:{wood:2},desc:'最常用的建材'},
   {id:'brick',icon:'🧱',name:'石砖',cost:{stone:2},desc:'更坚固的建材'},
   {id:'wallItem',icon:'🛡️',name:'城墙',cost:{plank:2,brick:1},desc:'挡住怪物的墙，耐久 60'},
   {id:'towerItem',icon:'🏹',name:'箭塔',cost:{plank:2,brick:2},desc:'自动射箭的防御塔'},
   {id:'barracksItem',icon:'🏯',name:'兵营「江」',cost:{plank:4,brick:3},desc:'放置后才能出兵，场上限 1 座'},
 ];
-const COST_NAME={wood:'木',stone:'石',plank:'木板',brick:'石砖'};
-let res, inv, wave, dayNum, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, arrows, spawnQueue, spawnTimer, barracksPlaced, BARRACKS_POS;
+const COST_NAME={wood:'木',stone:'石',stick:'树枝',rock:'石块',plank:'木板',brick:'石砖'};
+let res, inv, tools, wave, dayNum, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, arrows, spawnQueue, spawnTimer, barracksPlaced, BARRACKS_POS;
 let buildMode=null, ghost=null;
 
 function canCraft(cost){
-  return Object.entries(cost).every(([k,v])=>(k==='wood'||k==='stone')?res[k]>=v:inv[k]>=v);
+  return Object.entries(cost).every(([k,v])=>{
+    if(k==='wood'||k==='stone')return res[k]>=v;
+    if(k==='stick'||k==='rock')return res[k]>=v;
+    return inv[k]>=v;
+  });
 }
 function payCost(cost){
   for(const [k,v] of Object.entries(cost)){
-    if(k==='wood'||k==='stone')res[k]-=v;else inv[k]-=v;
+    if(k==='wood'||k==='stone'||k==='stick'||k==='rock')res[k]-=v;else inv[k]-=v;
   }
 }
 function costText(cost){return Object.entries(cost).map(([k,v])=>`${COST_NAME[k]}×${v}`).join(' + ');}
@@ -248,8 +315,11 @@ function renderRecipes(){
     btn.onclick=()=>{
       if(!canCraft(r.cost))return;
       if(r.id==='barracksItem'&&barracksPlaced){toast('场上已经有兵营「江」了');return;}
-      payCost(r.cost);inv[r.id]++;
-      toast(`合成成功：${r.name} ×1`);
+      payCost(r.cost);
+      if(r.id==='axe'){tools.axe=true;toast('🪓 斧子到手！现在可以砍树了');}
+      else if(r.id==='pick'){tools.pick=true;toast('⛏️ 镐子到手！现在可以采石了');}
+      else inv[r.id]++;
+      if(r.id!=='axe'&&r.id!=='pick')toast(`合成成功：${r.name} ×1`);
       renderRecipes();updateHUD();
       if(r.id==='wallItem'||r.id==='towerItem'||r.id==='barracksItem'){
         toggleCraft();
@@ -336,6 +406,8 @@ function interact(){
   let best=null,bd=5;
   for(const n of nodes){if(!n.alive)continue;const d=dist2(n.g.position,player.position);if(d<bd){bd=d;best=n;}}
   if(best){
+    if(best.type==='wood'&&!tools.axe){toast('砍树需要斧子：树枝×2 + 石块×2（🧰合成）');return;}
+    if(best.type==='stone'&&!tools.pick){toast('采石需要镐子：树枝×2 + 石块×4（🧰合成）');return;}
     best.hp--;
     best.g.rotation.z+=(Math.random()-.5)*.2;
     if(best.type==='wood'){res.wood+=4;toast('+4 木头');}else{res.stone+=4;toast('+4 石头');}
@@ -431,7 +503,8 @@ function killEnemy(e){
 const hud=document.getElementById('hud');
 function updateHUD(){
   const hp=Math.max(0,Math.ceil(baseHP));
-  hud.innerHTML=`🪵木 <b>${res.wood}</b> 🪨石 <b>${res.stone}</b> ｜ 🪵板 <b>${inv.plank}</b> 🧱砖 <b>${inv.brick}</b><br>`+
+  hud.innerHTML=`🪓${tools.axe?'✔':'✘'} ⛏️${tools.pick?'✔':'✘'} ｜ 🌿树枝 <b>${res.stick}</b> 🪨石块 <b>${res.rock}</b><br>`+
+  `🪵木 <b>${res.wood}</b> 🪨石 <b>${res.stone}</b> ｜ 🪵板 <b>${inv.plank}</b> 🧱砖 <b>${inv.brick}</b><br>`+
   `🌊 第${dayNum}天·${phase==='day'?'白天':'黑夜第'+wave+'波'} ｜ 🏰 城堡 ${hp}/100 ｜ 🛡️ 江·士兵 ${soldiers.length}/8`+
   `<div id="hpbar"><div id="hpfill" style="width:${hp}%"></div></div>`;
   syncBtns();
@@ -468,7 +541,7 @@ function tick(){
       scene.fog.color.copy(scene.background);
       if(spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy(spawnQueue.shift());spawnTimer=.9;}}
       if(!spawnQueue.length&&!enemies.length){
-        phase='day';dayNum++;dayTimer=45;
+        phase='day';dayNum++;dayTimer=60;
         baseHP=Math.min(100,baseHP+10);
         for(const c of chests){c.alive=true;c.g.visible=true;}
         toast(`第 ${wave} 波守住了！城堡修复 +10，宝箱刷新了`);
@@ -505,6 +578,19 @@ function tick(){
     /* 资源与宝箱重生 */
     for(const n of nodes){if(!n.alive){n.respawn-=dt;if(n.respawn<=0){n.alive=true;n.hp=3;n.g.visible=true;n.g.position.copy(n.home);n.g.rotation.z=0;}}}
     for(const c of chests){if(!c.alive){c.respawn-=dt;if(c.respawn<=0){c.alive=true;c.g.visible=true;}}}
+
+    /* 地面拾取：走近自动捡，随机补充新的树枝和石块 */
+    for(const p of [...pickups]){
+      if(dist2(p.g.position,player.position)<2.2){
+        scene.remove(p.g);pickups.splice(pickups.indexOf(p),1);
+        if(p.type==='stick'){res.stick++;toast('🌿 捡到一根树枝');}
+        else{res.rock++;toast('🪨 捡到一块石头');}
+      }
+    }
+    const stickCount=pickups.filter(p=>p.type==='stick').length;
+    const rockCount=pickups.filter(p=>p.type==='rock').length;
+    if(stickCount<14&&Math.random()<dt*.4)spawnPickup('stick');
+    if(rockCount<10&&Math.random()<dt*.4)spawnPickup('rock');
 
     /* 敌人 AI */
     for(const e of [...enemies]){
@@ -593,8 +679,9 @@ function reset(){
   if(towers)for(const t of towers)scene.remove(t.g);
   if(walls)for(const w of walls)scene.remove(w.g);
   if(ghost){scene.remove(ghost);ghost=null;}
-  res={wood:20,stone:10};inv={plank:0,brick:0,wallItem:0,towerItem:0,barracksItem:0};
-  wave=0;dayNum=1;phase='day';dayTimer=45;baseHP=100;over=false;
+  res={wood:0,stone:0,stick:0,rock:0};inv={plank:0,brick:0,wallItem:0,towerItem:0,barracksItem:0};
+  tools={axe:false,pick:false};
+  wave=0;dayNum=1;phase='day';dayTimer=60;baseHP=100;over=false;
   enemies=[];soldiers=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
   barracksPlaced=false;BARRACKS_POS=V3(10,0,6);buildMode=null;
   player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;
@@ -603,7 +690,7 @@ function reset(){
   document.getElementById('over').style.display='none';
   document.getElementById('craft').style.display='none';
   document.getElementById('tip').style.display='block';
-  toast('欢迎来到 30 号世界！先砍树采石，再打开 🧰合成');
+  toast('空手开局！先捡树枝和石块，合成斧子和镐子');
 }
 
 reset();
