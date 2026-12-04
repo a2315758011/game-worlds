@@ -13,6 +13,12 @@ const SPAWN_INTERVAL=6, ALIVE_CAP=6, MONSTER_HIT_CD=1.5;
 let PLAYER_MAXHP=100; // 试炼「体魄强化」可通过 setMaxHp 提升（100-200 封顶）
 // 仇恨与脱战：怪物只对仇恨范围内的玩家起意；追出拴绳距离就放弃、走回出生点
 const AGGRO=7, LEASH=12;
+// 玩法冲刺R1行为原型：远程怪保持距离吐弹（可走位躲），冲锋怪有前摇（0.7s站定蓄力，方向锁定后可躲）
+export const BEH_CONSTS={
+  RANGED_STOP:5.2, RANGED_FLEE:3.2, RANGED_CAST_CD:2.5,
+  PROJ_SPEED:6, PROJ_LIFE:3, PROJ_HIT_R:0.55, PROJ_CAP:24,
+  CHARGE_WINDUP:0.7, CHARGE_DUR:0.45, CHARGE_SPEED:9, CHARGE_CD:4, CHARGE_HIT_R:1.0, CHARGE_MIN:2.2, CHARGE_MAX:8,
+};
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
 let manifest=null, published=null;
@@ -121,8 +127,8 @@ function dmgText(x,z,text,color){
 // 管理后台发布过的配置始终优先；w 为出现权重，越小越稀有。
 const DEFAULT_MONSTERS=[
   {id:'d-slime', name:'史莱姆', cur:'slime',          attrs:{hp:60, atk:8,  spd:1.2}, size:{bw:1.1,bh:1.2,bd:1.15,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:4},
-  {id:'d-rat',   name:'巨鼠',   cur:'giant-rat',      attrs:{hp:90, atk:12, spd:2.0}, size:{bw:0.9,bh:1.0,bd:1.5,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:3},
-  {id:'d-forest',name:'森林怪', cur:'forest-monster', attrs:{hp:160,atk:18, spd:1.4}, size:{bw:1.0,bh:1.8,bd:0.8,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:2},
+  {id:'d-rat',   name:'巨鼠',   cur:'giant-rat',      attrs:{hp:90, atk:12, spd:2.0}, size:{bw:0.9,bh:1.0,bd:1.5,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:3, beh:'charge'},
+  {id:'d-forest',name:'森林怪', cur:'forest-monster', attrs:{hp:160,atk:18, spd:1.4}, size:{bw:1.0,bh:1.8,bd:0.8,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:2, beh:'ranged'},
   {id:'d-wolf',  name:'狼人',   cur:'werewolf',       attrs:{hp:240,atk:26, spd:1.8}, size:{bw:1.3,bh:2.0,bd:0.7,s:1,mx:1,my:1,mz:1}, anim:{map:{}}, w:1},
 ];
 function allMonsters(){
@@ -169,7 +175,8 @@ function spawnFromBlock(b,forceMon){
     const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
       atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
-      atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0};
+      atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
+      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false};
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -192,6 +199,50 @@ export function damagePlayer(dmg,fromName){
     C.toast('你被'+(fromName||'怪物')+'击倒了，3 秒后复活');
     setTimeout(()=>{ playerHp=PLAYER_MAXHP; C.respawn(); C.toast('已复活，回出生点啦'); },3000);
   }
+}
+
+// ---------- 怪物弹道（远程怪吐弹，走位可躲） ----------
+const mProj=[];
+let projGeo=null, projMat=null;
+function fireProj(x,z,tx,tz,dmg,name){
+  if(mProj.length>=BEH_CONSTS.PROJ_CAP)return;
+  const dx=tx-x, dz=tz-z, l=Math.hypot(dx,dz)||1;
+  if(!projGeo)projGeo=new THREE.SphereGeometry(.16,8,8);
+  if(!projMat)projMat=new THREE.MeshBasicMaterial({color:0x9fe06a});
+  const mesh=new THREE.Mesh(projGeo,projMat);
+  mesh.position.set(x,C.groundY(x,z)+1.0,z);
+  C.scene.add(mesh);
+  mProj.push({mesh,x,z,vx:dx/l*BEH_CONSTS.PROJ_SPEED,vz:dz/l*BEH_CONSTS.PROJ_SPEED,dmg,name,life:BEH_CONSTS.PROJ_LIFE});
+}
+export function tickProjs(dt){
+  const R2=BEH_CONSTS.PROJ_HIT_R*BEH_CONSTS.PROJ_HIT_R;
+  for(let i=mProj.length-1;i>=0;i--){
+    const p=mProj[i];
+    p.x+=p.vx*dt; p.z+=p.vz*dt; p.life-=dt;
+    p.mesh.position.x=p.x; p.mesh.position.z=p.z; p.mesh.position.y=C.groundY(p.x,p.z)+1.0;
+    let dead=p.life<=0;
+    if(!dead){
+      const P=C.playerPos(); const dx=P.x-p.x, dz=P.z-p.z;
+      if(dx*dx+dz*dz<R2){ dead=true; damagePlayer(p.dmg,p.name);
+        combatVfxSpawn('hit-impact',p.x,C.groundY(p.x,p.z)+1.0,p.z); }
+      if(!dead) C.remotes.forEach((g,pid)=>{ if(dead)return;
+        const dx2=g.position.x-p.x, dz2=g.position.z-p.z;
+        if(dx2*dx2+dz2*dz2<R2){ dead=true; C.pub({t:'thit',to:pid,dmg:p.dmg,fromName:p.name});
+          combatVfxSpawn('hit-impact',p.x,C.groundY(p.x,p.z)+1.0,p.z); } });
+    }
+    if(dead){ C.scene.remove(p.mesh); mProj.splice(i,1); }
+  }
+}
+// 冲锋命中判定：撞到本地或远程玩家各结算一次（伤害=普攻1.4倍）
+function dashHitPlayers(m){
+  const R2=BEH_CONSTS.CHARGE_HIT_R*BEH_CONSTS.CHARGE_HIT_R;
+  const P=C.playerPos(); const dx=P.x-m.root.position.x, dz=P.z-m.root.position.z;
+  if(dx*dx+dz*dz<R2){ damagePlayer(Math.round(m.atk*1.4),m.cfg.name); return true; }
+  let hit=false;
+  C.remotes.forEach((g,pid)=>{ if(hit)return;
+    const dx2=g.position.x-m.root.position.x, dz2=g.position.z-m.root.position.z;
+    if(dx2*dx2+dz2*dz2<R2){ hit=true; C.pub({t:'thit',to:pid,dmg:Math.round(m.atk*1.4),fromName:m.cfg.name}); } });
+  return hit;
 }
 
 // ---------- 技能伤害（玩家放技能时调用） ----------
@@ -327,6 +378,28 @@ export function combatTick(dt,t){
     }
   }
   for(const m of myMonsters.values()){
+    const beh=m.cfg.beh||'melee';
+    // 冲锋状态机优先于索敌：蓄力与冲刺期间不重新索敌（方向已锁定，走位可躲）
+    if(beh==='charge'&&m.state!=='idle'){
+      if(m.state==='windup'){
+        m.stateT-=dt;
+        m.ry=Math.atan2(m.dashDx,m.dashDz); m.root.rotation.y=m.ry;
+        if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
+        if(m.stateT<=0){ m.state='dash'; m.stateT=BEH_CONSTS.CHARGE_DUR; }
+      }else if(m.state==='dash'){
+        m.stateT-=dt;
+        const step=BEH_CONSTS.CHARGE_SPEED*dt;
+        const nx=m.root.position.x+m.dashDx*step, nz=m.root.position.z+m.dashDz*step;
+        if(!C.isWalkable(nx,nz)){ m.state='idle'; m.dashCd=BEH_CONSTS.CHARGE_CD; }
+        else{
+          m.root.position.set(nx,C.groundY(nx,nz),nz);
+          if(!m.dashHit&&dashHitPlayers(m))m.dashHit=true;
+          if(m.stateT<=0){ m.state='idle'; m.dashCd=BEH_CONSTS.CHARGE_CD; }
+        }
+      }
+      if(m.mixer)m.mixer.update(dt);
+      continue;
+    }
     // 目标：仇恨范围内的最近玩家（自己+远程）；超出仇恨范围视而不见
     let tx=null,tz=null,best=1e9,tgt=null;
     const aggro2=AGGRO*AGGRO;
@@ -339,6 +412,7 @@ export function combatTick(dt,t){
     if(tgt&&homeD>LEASH){ tgt=null; tx=null; tz=null; }
     if(tgt==null&&homeD>1.2){ tx=m.tx; tz=m.tz; tgt='home'; } // 没目标且离开出生点，走回去
     m.atkCd-=dt;
+    if(m.dashCd>0)m.dashCd-=dt;
     if(tx!=null&&tgt==='home'){
       const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
       const step=Math.min(m.spd*dt,l);
@@ -353,7 +427,26 @@ export function combatTick(dt,t){
       if(m.actions.atk&&m.actions.atk.isRunning())m.actions.atk.stop();
     }else if(tx!=null){
       const dist=Math.sqrt(best);
-      if(dist>1.4){
+      if(beh==='charge'&&m.dashCd<=0&&dist>=BEH_CONSTS.CHARGE_MIN&&dist<=BEH_CONSTS.CHARGE_MAX){
+        // 蓄力冲锋：站定0.7s，方向此刻锁定——期间横向走位即可躲开
+        const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
+        m.dashDx=dx/l; m.dashDz=dz/l;
+        m.state='windup'; m.stateT=BEH_CONSTS.CHARGE_WINDUP;
+        m.ry=Math.atan2(dx,dz); m.root.rotation.y=m.ry;
+        if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
+      }else if(beh==='ranged'&&dist<BEH_CONSTS.RANGED_FLEE){
+        // 远程怪被贴近：后撤拉开距离（面向目标倒退走）
+        const dx=m.root.position.x-tx, dz=m.root.position.z-tz, l=Math.hypot(dx,dz)||1;
+        const step=Math.min(m.spd*dt,BEH_CONSTS.RANGED_FLEE-dist);
+        let nx=m.root.position.x+dx/l*step, nz=m.root.position.z+dz/l*step;
+        if(!C.isWalkable(nx,nz)){ if(C.isWalkable(nx,m.root.position.z))nz=m.root.position.z;
+          else if(C.isWalkable(m.root.position.x,nz))nx=m.root.position.x;
+          else{nx=m.root.position.x;nz=m.root.position.z;} }
+        m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
+        m.root.position.set(nx,C.groundY(nx,nz),nz);
+        m.root.rotation.y=m.ry;
+        if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
+      }else if(dist>(beh==='ranged'?BEH_CONSTS.RANGED_STOP:1.4)){
         // 追击：朝目标走
         const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
         const step=Math.min(m.spd*dt,l);
@@ -366,6 +459,15 @@ export function combatTick(dt,t){
         m.root.rotation.y=m.ry;
         if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
         if(m.actions.atk&&m.actions.atk.isRunning())m.actions.atk.stop();
+      }else if(beh==='ranged'){
+        // 远程施法：站定吐弹，弹道飞向目标当前位置——横向走位即可躲
+        m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
+        m.root.rotation.y=m.ry;
+        if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
+        m.castCd-=dt;
+        if(m.castCd<=0){ m.castCd=BEH_CONSTS.RANGED_CAST_CD;
+          if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
+          fireProj(m.root.position.x,m.root.position.z,tx,tz,m.atk,m.cfg.name); }
       }else{
         // 进入攻击距离：停下动手
         m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
@@ -393,6 +495,7 @@ export function combatTick(dt,t){
   }
   // 飘字/投射物
   projectiles=projectiles.filter(p=>p.tick(dt));
+  tickProjs(dt); // 玩法冲刺R1：远程怪弹道推进
   combatVfxTick(dt); // 美术冲刺：战斗特效每帧推进
   // 玩家回血与血条
   if(playerHp>0&&playerHp<PLAYER_MAXHP){ playerHurtT+=dt; if(playerHurtT>4)playerHp=Math.min(PLAYER_MAXHP,playerHp+3*dt); }

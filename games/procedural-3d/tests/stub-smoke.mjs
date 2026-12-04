@@ -2316,5 +2316,84 @@ console.log('套件60：交互冲刺R1移动手感');
   }
 }
 
+// ---------- 套件61：玩法冲刺R1怪物行为原型（远程吐弹+蓄力冲锋） ----------
+console.log('套件61：玩法冲刺R1怪物行为原型');
+{
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  // 1) 源码断言：行为字段、常量与状态机在位
+  ok(/id:'d-rat'[\s\S]*?beh:'charge'/.test(src),'巨鼠=冲锋怪（beh:charge）');
+  ok(/id:'d-forest'[\s\S]*?beh:'ranged'/.test(src),'森林怪=远程怪（beh:ranged）');
+  ok(src.includes('tickProjs(dt); // 玩法冲刺R1：远程怪弹道推进'),'弹道推进接入主循环');
+  ok(src.includes("m.state='windup'; m.stateT=BEH_CONSTS.CHARGE_WINDUP;"),'冲锋有蓄力前摇（0.7s站定）');
+  ok(src.includes('if(!m.dashHit&&dashHitPlayers(m))m.dashHit=true;'),'冲锋命中每次冲刺只结算一次');
+  ok(src.includes("beh==='ranged'&&dist<BEH_CONSTS.RANGED_FLEE"),'远程怪被贴近会后撤拉开距离');
+  // 2) 行为：提取真实弹道系统，桩环境验证命中/躲闪/上限
+  const cdef=src.match(/export const BEH_CONSTS=(\{[^;]+\});/);
+  const fireM=src.match(/function fireProj\(x,z,tx,tz,dmg,name\)\{[\s\S]*?\n\}/);
+  const tickM=src.match(/export function tickProjs\(dt\)\{[\s\S]*?\n\}/);
+  ok(!!cdef&&!!fireM&&!!tickM,'弹道系统与常量表可提取');
+  if(cdef&&fireM&&tickM){
+    const mkSys=(px,pz,remotes)=>{
+      const dmgCalls=[],pubs=[];
+      const C={scene:{add(){},remove(){}},playerPos:()=>({x:px,z:pz}),remotes,
+        pub:d=>pubs.push(d),groundY:()=>0};
+      const api=new Function('THREE','BEH_CONSTS','damagePlayer','combatVfxSpawn','C',
+        'let projGeo=null,projMat=null;\nconst mProj=[];\n'+fireM[0]+'\n'+tickM[0].replace('export function','function')+
+        '\nreturn {mProj,fireProj,tickProjs};')(THREE,eval('('+cdef[1]+')'),
+        (d,n)=>dmgCalls.push({d,n}),()=>{},C);
+      return {api,dmgCalls,pubs};
+    };
+    // 命中：直线弹道飞到玩家位置
+    {
+      const {api,dmgCalls}=mkSys(6,0,new Map());
+      api.fireProj(0,0,6,0,18,'森林怪');
+      ok(api.mProj.length===1,'吐弹入列');
+      api.tickProjs(0.5); api.tickProjs(0.5);
+      ok(dmgCalls.length===1&&dmgCalls[0].d===18&&dmgCalls[0].n==='森林怪','弹道命中本地玩家并按怪物攻击力结算');
+      ok(api.mProj.length===0,'命中后弹道移除');
+    }
+    // 躲闪：玩家横向让开，弹道飞过并自然消失
+    {
+      const {api,dmgCalls}=mkSys(6,3,new Map());
+      api.fireProj(0,0,6,0,18,'森林怪');
+      api.tickProjs(1); api.tickProjs(1); api.tickProjs(1);
+      ok(dmgCalls.length===0&&api.mProj.length===0,'横向走位可躲开弹道，超时自然消失');
+    }
+    // 远程玩家被弹道命中走 thit 消息
+    {
+      const {api,pubs}=mkSys(0,-10,new Map([['p1',{position:{x:6,z:0}}]]));
+      api.fireProj(0,0,6,0,18,'森林怪');
+      api.tickProjs(0.5); api.tickProjs(0.5);
+      ok(pubs.length===1&&pubs[0].t==='thit'&&pubs[0].to==='p1'&&pubs[0].dmg===18,'弹道命中远程玩家走 thit 消息');
+    }
+    // 上限：弹道数量封顶，防性能失控
+    {
+      const {api}=mkSys(100,100,new Map());
+      for(let i=0;i<30;i++)api.fireProj(0,0,1,0,5,'x');
+      ok(api.mProj.length===24,'弹道数量封顶24发');
+    }
+  }
+  // 3) 行为：提取真实冲锋命中判定
+  {
+    const dashM=src.match(/function dashHitPlayers\(m\)\{[\s\S]*?\n\}/);
+    ok(!!dashM,'冲锋命中函数可提取');
+    if(dashM){
+      const mk=(px,pz,remotes)=>{
+        const dmgCalls=[],pubs=[];
+        const C={playerPos:()=>({x:px,z:pz}),remotes,pub:d=>pubs.push(d)};
+        const fn=new Function('BEH_CONSTS','damagePlayer','C',dashM[0]+'\nreturn dashHitPlayers;')(eval('('+cdef[1]+')'),(d,n)=>dmgCalls.push({d,n}),C);
+        return {fn,dmgCalls,pubs};
+      };
+      const m={root:{position:{x:0,z:0}},atk:12,cfg:{name:'巨鼠'}};
+      const a=mk(0.5,0,new Map());
+      ok(a.fn(m)===true&&a.dmgCalls.length===1&&a.dmgCalls[0].d===17,'冲锋撞到本地玩家按1.4倍攻击结算');
+      const b=mk(50,50,new Map([['p1',{position:{x:0.5,z:0}}]]));
+      ok(b.fn(m)===true&&b.pubs.length===1&&b.pubs[0].to==='p1'&&b.pubs[0].dmg===17,'冲锋撞到远程玩家走 thit 消息');
+      const c=mk(50,50,new Map());
+      ok(c.fn(m)===false&&c.dmgCalls.length===0&&c.pubs.length===0,'都没撞到不结算');
+    }
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
