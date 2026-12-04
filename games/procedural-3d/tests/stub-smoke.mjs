@@ -2982,5 +2982,17 @@ console.log('套件73：表情fx尺寸钳制');
   }
 }
 
+// ---------- 套件74：出生广场美术试点守卫（第57轮核查：广场白色小方块=传送阵宝石，非广场引入） ----------
+console.log('套件74：出生广场守卫');
+{
+  const html = readFileSync(join(root,'index.html'),'utf-8');
+  const i0 = html.indexOf('美术试点：出生广场（2026-12-05 美术验收标准V1.0）');
+  const i1 = html.indexOf('// ----------', i0 + 10);
+  const block = i0 >= 0 && i1 > i0 ? html.slice(i0, i1) : '';
+  ok(block.length > 500, '广场美术试点代码块可定位（守卫断言有作用域）');
+  ok(!/0xffffff|0xfff[^0-9a-f]/.test(block), '广场试点零纯白材质（广场上的白色小方块系传送阵悬浮宝石0xfff6fb，castle.js既有部件，非广场引入）');
+  ok(block.includes('0xd8d0bd') && block.includes('0x6fae5c'), '广场用色为石板米灰与草绿（与第56轮提交一致）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
