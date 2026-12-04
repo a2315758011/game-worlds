@@ -11,9 +11,9 @@ export default defineConfig({
       input: 'src/game.js',
       output: {
         entryFileNames: 'game.js',
-        chunkFileNames: 'chunks/[name]-[hash].js',
-        assetFileNames: 'assets/[name]-[hash][extname]',
-        format: 'es'
+        format: 'iife',
+        name: 'Game2Wechat',
+        inlineDynamicImports: true
       }
     }
   }
