@@ -486,134 +486,128 @@ function makeTowerSprite(id) {
   return c;
 }
 
-// 怪物精灵：有角、獠牙、小手小脚的圆润团子怪；BOSS 更大更凶（侧刺 + 黄瞳）
+// 怪物精灵：高斯泼溅风格的蝙蝠怪——软光斑叠出绒毛身体 + 半透明翼膜 + 发光眼；BOSS 更大更凶
 const MONSTER_PALETTES = [
-  { light: '#fda4af', mid: '#f43f5e', dark: '#be123c', line: '#4c0519' }, // 绯红
-  { light: '#d8b4fe', mid: '#a855f7', dark: '#7e22ce', line: '#3b0764' }, // 紫皮
-  { light: '#5eead4', mid: '#14b8a6', dark: '#0f766e', line: '#134e4a' }, // 青皮
+  { glow: '#a78bfa', light: '#ddd6fe', mid: '#8b5cf6', dark: '#4c1d95', line: '#2e1065' }, // 暗夜紫
+  { glow: '#5eead4', light: '#ccfbf1', mid: '#2dd4bf', dark: '#0f766e', line: '#134e4a' }, // 幽潭青
+  { glow: '#93c5fd', light: '#dbeafe', mid: '#3b82f6', dark: '#1e3a8a', line: '#172554' }, // 深渊蓝
 ];
-const BOSS_PALETTE = { light: '#fda4af', mid: '#f43f5e', dark: '#9f1239', line: '#4c0519' };
+const BOSS_PALETTE = { glow: '#fb7185', light: '#fecdd3', mid: '#f43f5e', dark: '#881337', line: '#4c0519' };
 function makeMonsterSprite(boss, variant) {
   const size = Math.ceil(cell * (boss ? 0.9 : 0.78));
   const { c, g } = spriteCtx(size);
-  const cx = size / 2, cy = size * 0.56, R = size * 0.34;
+  const cx = size / 2, cy = size * 0.52, R = size * 0.30;
   const P = boss ? BOSS_PALETTE : MONSTER_PALETTES[variant % MONSTER_PALETTES.length];
-  const lw = Math.max(1.5, size * 0.045);
-  g.lineJoin = 'round';
+  const lw = Math.max(1.2, size * 0.035);
+  const hexA = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+  // 高斯泼溅：中心实、边缘散的软光斑
+  const splat = (x, y, r, col, a) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, hexA(col, a));
+    gr.addColorStop(0.6, hexA(col, a * 0.45));
+    gr.addColorStop(1, hexA(col, 0));
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  };
 
-  // 角（画在身体后面）：左右各一只向外弯，BOSS 头顶再加一根
-  g.fillStyle = P.dark; g.strokeStyle = P.line; g.lineWidth = lw;
+  // 环境辉光
+  splat(cx, cy, R * 2.1, P.glow, boss ? 0.4 : 0.3);
+
+  // 翼膜（画在身体后面）：肩点 → 翼尖，下缘两段内凹扇贝
+  const wingPts = (dir) => ({
+    ax: cx + dir * R * 0.45, ay: cy - R * 0.15,
+    tipX: cx + dir * R * (boss ? 1.6 : 1.5), tipY: cy - R * 0.85,
+    p1X: cx + dir * R * 1.05, p1Y: cy + R * 0.28,
+    p2X: cx + dir * R * 0.62, p2Y: cy + R * 0.42,
+  });
   for (const dir of [-1, 1]) {
+    const w = wingPts(dir);
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.30, cy - R * 0.62);
-    g.quadraticCurveTo(cx + dir * R * 0.85, cy - R * 0.95, cx + dir * R * 0.62, cy - R * 1.28);
-    g.quadraticCurveTo(cx + dir * R * 0.42, cy - R * 0.92, cx + dir * R * 0.05, cy - R * 0.70);
-    g.closePath(); g.fill(); g.stroke();
-  }
-  if (boss) {
-    g.beginPath();
-    g.moveTo(cx - R * 0.14, cy - R * 0.70);
-    g.quadraticCurveTo(cx, cy - R * 1.05, cx + R * 0.05, cy - R * 1.35);
-    g.quadraticCurveTo(cx + R * 0.18, cy - R * 1.0, cx + R * 0.14, cy - R * 0.68);
-    g.closePath(); g.fill(); g.stroke();
-  }
-
-  // 身体：上窄下宽的团子
-  const grad = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.2, cx, cy + R * 0.1, R * 1.15);
-  grad.addColorStop(0, P.light); grad.addColorStop(0.55, P.mid); grad.addColorStop(1, P.dark);
-  g.fillStyle = grad;
-  g.beginPath();
-  g.moveTo(cx, cy - R * 0.78);
-  g.bezierCurveTo(cx + R * 0.55, cy - R * 0.76, cx + R * 0.95, cy - R * 0.25, cx + R * 0.88, cy + R * 0.22);
-  g.bezierCurveTo(cx + R * 0.82, cy + R * 0.66, cx + R * 0.42, cy + R * 0.92, cx, cy + R * 0.92);
-  g.bezierCurveTo(cx - R * 0.42, cy + R * 0.92, cx - R * 0.82, cy + R * 0.66, cx - R * 0.88, cy + R * 0.22);
-  g.bezierCurveTo(cx - R * 0.95, cy - R * 0.25, cx - R * 0.55, cy - R * 0.76, cx, cy - R * 0.78);
-  g.closePath(); g.fill();
-  g.strokeStyle = P.line; g.stroke();
-
-  // BOSS 侧刺
-  if (boss) {
-    g.fillStyle = P.dark; g.strokeStyle = P.line; g.lineWidth = lw * 0.8;
-    for (const dir of [-1, 1]) {
-      for (const t of [0.0, 0.3]) {
-        const sy = cy + R * t, sx = cx + dir * R * 0.86;
-        g.beginPath();
-        g.moveTo(sx - dir * R * 0.14, sy - R * 0.1);
-        g.lineTo(sx + dir * R * 0.34, sy + R * 0.06);
-        g.lineTo(sx - dir * R * 0.14, sy + R * 0.2);
-        g.closePath(); g.fill(); g.stroke();
-      }
-    }
-    g.lineWidth = lw;
-  }
-
-  // 肚皮浅色块
-  g.fillStyle = 'rgba(255,255,255,0.28)';
-  g.beginPath(); g.ellipse(cx, cy + R * 0.42, R * 0.5, R * 0.36, 0, 0, Math.PI * 2); g.fill();
-
-  // 小手：两侧小短手 + 白色爪尖
-  for (const dir of [-1, 1]) {
-    g.fillStyle = P.mid; g.strokeStyle = P.line;
-    g.beginPath();
-    g.ellipse(cx + dir * R * 0.95, cy + R * 0.18, R * 0.22, R * 0.3, dir * 0.5, 0, Math.PI * 2);
-    g.fill(); g.stroke();
-    g.fillStyle = '#fff';
-    for (let k = 0; k < 2; k++) {
-      g.beginPath();
-      g.moveTo(cx + dir * R * 1.05, cy + R * (0.0 + k * 0.17));
-      g.lineTo(cx + dir * R * 1.22, cy + R * (0.05 + k * 0.17));
-      g.lineTo(cx + dir * R * 1.05, cy + R * (0.11 + k * 0.17));
-      g.closePath(); g.fill();
+    g.moveTo(w.ax, w.ay);
+    g.bezierCurveTo(cx + dir * R * 1.0, cy - R * 1.05, w.tipX, w.tipY - R * 0.35, w.tipX, w.tipY);
+    g.quadraticCurveTo(cx + dir * R * 1.3, cy - R * 0.05, w.p1X, w.p1Y);
+    g.quadraticCurveTo(cx + dir * R * 0.78, cy + R * 0.15, w.p2X, w.p2Y);
+    g.quadraticCurveTo(cx + dir * R * 0.42, cy + R * 0.2, w.ax, w.ay + R * 0.35);
+    g.closePath();
+    const wg = g.createLinearGradient(cx, cy - R, cx, cy + R * 0.6);
+    wg.addColorStop(0, hexA(P.mid, 0.55));
+    wg.addColorStop(1, hexA(P.dark, 0.4));
+    g.fillStyle = wg; g.fill();
+    g.strokeStyle = hexA(P.line, 0.9); g.lineWidth = lw; g.lineJoin = 'round'; g.stroke();
+    // 翼骨
+    g.strokeStyle = hexA(P.dark, 0.85); g.lineWidth = lw * 0.8; g.lineCap = 'round';
+    for (const pt of [[w.tipX, w.tipY], [w.p1X, w.p1Y], [w.p2X, w.p2Y]]) {
+      g.beginPath(); g.moveTo(w.ax, w.ay); g.lineTo(pt[0], pt[1]); g.stroke();
     }
   }
 
-  // 小脚
-  g.fillStyle = P.dark; g.strokeStyle = P.line;
-  for (const dir of [-1, 1]) {
-    g.beginPath();
-    g.ellipse(cx + dir * R * 0.38, cy + R * 0.95, R * 0.2, R * 0.12, 0, 0, Math.PI * 2);
-    g.fill(); g.stroke();
+  // 身体：多枚软光斑叠出绒毛团子
+  splat(cx, cy + R * 0.05, R * 1.15, P.mid, 0.95);
+  splat(cx - R * 0.3, cy - R * 0.35, R * 0.7, P.light, 0.5);
+  splat(cx + R * 0.25, cy + R * 0.55, R * 0.6, P.dark, 0.5);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.4;
+    const fx = cx + Math.cos(a) * R * 0.92, fy = cy + R * 0.05 + Math.sin(a) * R * 0.88;
+    splat(fx, fy, R * 0.35, i % 2 ? P.dark : P.mid, 0.35);
+  }
+  // 绒毛笔触
+  g.strokeStyle = hexA(P.light, 0.22); g.lineWidth = 1; g.lineCap = 'round';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i / 9) * Math.PI;
+    const bx = cx + Math.cos(a) * R * 0.75, by = cy - R * 0.1 + Math.sin(a) * R * 0.75;
+    g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a) * R * 0.14, by + Math.sin(a) * R * 0.14); g.stroke();
   }
 
-  // 眼睛 + 怒眉（BOSS 黄瞳红芯）
-  const er = R * 0.24, ey = cy - R * 0.18;
-  g.fillStyle = '#fff'; g.strokeStyle = P.line; g.lineWidth = lw * 0.7;
-  for (const dir of [-1, 1]) {
-    g.beginPath(); g.ellipse(cx + dir * R * 0.36, ey, er, er * 1.1, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-  }
-  for (const dir of [-1, 1]) {
-    g.fillStyle = boss ? '#facc15' : '#1e1006';
-    g.beginPath(); g.arc(cx + dir * R * 0.36, ey + er * 0.3, er * 0.48, 0, Math.PI * 2); g.fill();
-    if (boss) {
-      g.fillStyle = '#7f1d1d';
-      g.beginPath(); g.arc(cx + dir * R * 0.36, ey + er * 0.3, er * 0.2, 0, Math.PI * 2); g.fill();
-    }
-  }
-  g.strokeStyle = P.line; g.lineWidth = lw * 1.4; g.lineCap = 'round';
+  // 耳朵：尖耳 + 内耳
   for (const dir of [-1, 1]) {
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.14, ey - er * 0.55);
-    g.lineTo(cx + dir * R * 0.62, ey - er * 1.15);
+    g.moveTo(cx + dir * R * 0.15, cy - R * 0.72);
+    g.lineTo(cx + dir * R * 0.62, cy - R * 1.32);
+    g.lineTo(cx + dir * R * 0.58, cy - R * 0.55);
+    g.closePath();
+    g.fillStyle = P.mid; g.fill();
+    g.strokeStyle = P.line; g.lineWidth = lw; g.stroke();
+    g.beginPath();
+    g.moveTo(cx + dir * R * 0.26, cy - R * 0.72);
+    g.lineTo(cx + dir * R * 0.53, cy - R * 1.1);
+    g.lineTo(cx + dir * R * 0.5, cy - R * 0.62);
+    g.closePath();
+    g.fillStyle = hexA(P.light, 0.5); g.fill();
+  }
+
+  // 发光眼 + 怒眉
+  const ey = cy - R * 0.15, eyeCol = boss ? '#f87171' : '#fde047';
+  for (const dir of [-1, 1]) {
+    splat(cx + dir * R * 0.34, ey, R * 0.3, eyeCol, 0.85);
+    g.fillStyle = boss ? '#450a0a' : '#1c1917';
+    g.beginPath(); g.arc(cx + dir * R * 0.34, ey, R * 0.12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath(); g.arc(cx + dir * R * 0.34 - R * 0.04, ey - R * 0.04, R * 0.04, 0, Math.PI * 2); g.fill();
+  }
+  g.strokeStyle = P.line; g.lineWidth = lw * 1.3; g.lineCap = 'round';
+  for (const dir of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + dir * R * 0.14, ey - R * 0.14);
+    g.lineTo(cx + dir * R * 0.56, ey - R * 0.34);
     g.stroke();
   }
 
-  // 嘴：咧开的嘴 + 上下獠牙
-  const my = cy + R * 0.38;
-  g.fillStyle = '#3d0a14'; g.strokeStyle = P.line; g.lineWidth = lw * 0.7;
-  g.beginPath();
-  g.moveTo(cx - R * 0.42, my - R * 0.08);
-  g.quadraticCurveTo(cx, my + R * 0.34, cx + R * 0.42, my - R * 0.08);
-  g.quadraticCurveTo(cx, my + R * 0.06, cx - R * 0.42, my - R * 0.08);
-  g.closePath(); g.fill(); g.stroke();
+  // 嘴 + 獠牙
+  const my = cy + R * 0.42;
+  g.fillStyle = '#2e0a12';
+  g.beginPath(); g.ellipse(cx, my, R * 0.26, R * 0.16, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = P.line; g.lineWidth = lw * 0.7; g.stroke();
   g.fillStyle = '#fff';
-  const fang = (fx, top) => {
+  for (const dir of [-1, 1]) {
     g.beginPath();
-    if (top) { g.moveTo(fx - R * 0.07, my - R * 0.05); g.lineTo(fx, my + R * 0.16); g.lineTo(fx + R * 0.07, my - R * 0.05); }
-    else { g.moveTo(fx - R * 0.06, my + R * 0.24); g.lineTo(fx, my + R * 0.08); g.lineTo(fx + R * 0.06, my + R * 0.24); }
+    g.moveTo(cx + dir * R * 0.16 - R * 0.05, my - R * 0.1);
+    g.lineTo(cx + dir * R * 0.16, my + R * 0.08);
+    g.lineTo(cx + dir * R * 0.16 + R * 0.05, my - R * 0.1);
     g.closePath(); g.fill();
-  };
-  fang(cx - R * 0.26, true); fang(cx + R * 0.26, true);
-  fang(cx - R * 0.02, false); fang(cx + R * 0.22, false);
+  }
   return c;
 }
 
