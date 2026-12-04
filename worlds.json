@@ -51,10 +51,10 @@
       "status": "open"
     },
     {
-      "num": 8,
+      "num": 6,
       "id": "neon-runner",
       "name": "霓虹跑酷",
-      "creator": "jiaming",
+      "creator": "CJL",
       "description": "霓虹夜色里的无尽跑酷：跳跃、二段跳躲开障碍，越跑越快，看你能冲多远。",
       "url": "games/neon-runner/index.html",
       "cover": "candy",
