@@ -217,8 +217,8 @@ export function validateMap(data) {
   if (!data || typeof data !== 'object') return '地图数据不是对象';
   if (data.v !== 1) return '地图版本不支持';
   if (typeof data.name !== 'string' || !data.name.trim()) return '地图缺少名字';
-  if (!Number.isInteger(data.cols) || data.cols < 4 || data.cols > 10) return '列数须在4–10之间';
-  if (!Number.isInteger(data.rows) || data.rows < 4 || data.rows > 12) return '行数须在4–12之间';
+  if (!Number.isInteger(data.cols) || data.cols < 4) return '列数不能少于4';
+  if (!Number.isInteger(data.rows) || data.rows < 4) return '行数不能少于4';
   if (!Array.isArray(data.path) || data.path.length < 2) return '路径至少2个点';
   for (const p of data.path) {
     if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])

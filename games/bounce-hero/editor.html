@@ -163,7 +163,7 @@ function draw() {
   $('sizeLabel').textContent = `${state.cols} × ${state.rows}`;
   // 提示
   const hints = {
-    path: state.path.length ? `路线已画 ${state.path.length} 点：第1点出怪、最后1点到家。点已有末点可撤销` : '点格子画怪物路线：第1个点是出怪口，最后1个是终点',
+    path: state.path.length ? `路线已画 ${state.path.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，点已有末点可撤销` : '拖动或点格子画怪物路线：第1个点是出怪口，最后1个是终点',
     tower: '在格子上拖动涂绿，绿格才能摆防御塔；再点一次可擦除',
     erase: '点或拖动擦掉路径点和塔区',
   };
@@ -175,15 +175,25 @@ function cellAt(e) {
   const c = Math.floor((e.clientX - r.left) / cell), rw = Math.floor((e.clientY - r.top) / cell);
   return (c >= 0 && c < state.cols && rw >= 0 && rw < state.rows) ? [c, rw] : null;
 }
+// 从路线末尾逐格走到目标格（先横后纵），拖动画路线时补齐中间格
+function addPathWalk(pos) {
+  if (!state.path.length) { state.path.push(pos); return; }
+  let c = state.path[state.path.length - 1][0], r = state.path[state.path.length - 1][1];
+  while (c !== pos[0] || r !== pos[1]) {
+    if (c !== pos[0]) c += Math.sign(pos[0] - c);
+    else r += Math.sign(pos[1] - r);
+    state.path.push([c, r]);
+  }
+}
 function applyTool(pos) {
   if (!pos) return;
   const key = pos[0] + ',' + pos[1];
   if (state.tool === 'path') {
-    // 点已有末点=撤销末点；点已有中间点=截断到该点
+    // 点已有末点=撤销末点；点已有中间点=截断到该点；拖动时逐格补点
     const idx = state.path.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
     if (idx === state.path.length - 1 && state.path.length > 1) state.path.pop();
     else if (idx >= 0 && idx < state.path.length - 1) state.path.splice(idx + 1);
-    else if (idx < 0) state.path.push(pos);
+    else if (idx < 0) addPathWalk(pos);
   } else if (state.tool === 'tower') {
     state.tower.has(key) && !state.painting ? state.tower.delete(key) : state.tower.add(key);
   } else if (state.tool === 'erase') {
@@ -199,7 +209,7 @@ cv.addEventListener('pointerdown', e => {
   applyTool(cellAt(e));
 });
 cv.addEventListener('pointermove', e => {
-  if (!state.painting || state.tool === 'path') return;
+  if (!state.painting) return;
   applyTool(cellAt(e));
 });
 cv.addEventListener('pointerup', () => { state.painting = false; saveDraft(); });
@@ -220,8 +230,8 @@ $('clearBtn').onclick = () => {
 };
 
 // 尺寸调整（保留已画内容）
-function chgCol(d) { const v = Math.max(4, Math.min(10, state.cols + d)); if (v !== state.cols) { state.cols = v; resize(); saveDraft(); } }
-function chgRow(d) { const v = Math.max(4, Math.min(12, state.rows + d)); if (v !== state.rows) { state.rows = v; resize(); saveDraft(); } }
+function chgCol(d) { const v = Math.max(4, state.cols + d); if (v !== state.cols) { state.cols = v; resize(); saveDraft(); } }
+function chgRow(d) { const v = Math.max(4, state.rows + d); if (v !== state.rows) { state.rows = v; resize(); saveDraft(); } }
 $('colMinus').onclick = () => chgCol(-1);
 $('colPlus').onclick = () => chgCol(1);
 $('rowMinus').onclick = () => chgRow(-1);
@@ -259,8 +269,8 @@ function validateMap(d) {
   if (!d || typeof d !== 'object') return '地图数据不是对象';
   if (d.v !== 1) return '地图版本不支持';
   if (typeof d.name !== 'string' || !d.name.trim()) return '地图缺少名字';
-  if (!Number.isInteger(d.cols) || d.cols < 4 || d.cols > 10) return '列数须在4–10之间';
-  if (!Number.isInteger(d.rows) || d.rows < 4 || d.rows > 12) return '行数须在4–12之间';
+  if (!Number.isInteger(d.cols) || d.cols < 4) return '列数不能少于4';
+  if (!Number.isInteger(d.rows) || d.rows < 4) return '行数不能少于4';
   if (!Array.isArray(d.path) || d.path.length < 2) return '路径至少2个点';
   for (const p of d.path) {
     if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
