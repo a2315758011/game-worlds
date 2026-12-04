@@ -1,0 +1,29 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "libVersion": "3.8.8",
+  "projectname": "游戏2-微信小游戏适配实验",
+  "description": "游戏2 Three.js 微信小游戏兼容性验证",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": false,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false
+  },
+  "condition": {
+    "game": {
+      "current": 0,
+      "list": []
+    }
+  }
+}
