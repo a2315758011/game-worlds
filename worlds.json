@@ -95,7 +95,7 @@
       "id": "procedural-3d-6",
       "name": "星光小岛",
       "creator": "jiaming",
-      "description": "十号世界：在低多边形小岛上收集 15 颗星星，WASD 或摇杆走动、空格跳跃、拖动转视角，越快集齐越厉害。",
+      "description": "十号世界：低多边形小岛上捡起发光的斧头，把藏星星的树砍倒（每棵砍三下），集齐 10 颗地上星 + 5 颗树中星；WASD 或摇杆走动、空格跳、E 或按钮砍树。",
       "url": "games/procedural-3d-6/index.html",
       "cover": "forest",
       "status": "open"

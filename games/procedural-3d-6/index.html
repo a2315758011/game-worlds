@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>六号世界 · 星光小岛</title>
+<title>星光小岛 · 斧头与星星</title>
 <style>
 :root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8ecfe0;color:#3f5568;overscroll-behavior:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #hud{position:fixed;left:14px;top:14px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px)}
-#tip{position:fixed;right:14px;top:14px;z-index:2;padding:8px 12px;border:2px solid #fff;border-radius:999px;background:#fffdf0c8;font-size:11px;font-weight:700;color:#7a8ba0;backdrop-filter:blur(8px)}
+#tip{position:fixed;right:14px;top:14px;z-index:2;padding:8px 12px;border:2px solid #fff;border-radius:999px;background:#fffdf0c8;font-size:11px;font-weight:700;color:#7a8ba0;backdrop-filter:blur(8px);text-align:right}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3}
 #joy{position:fixed;left:22px;bottom:26px;width:112px;height:112px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;z-index:3;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#fffdf0ee;border:2px solid #fff;box-shadow:0 3px 0 #6eacb7}
 #jump{position:fixed;right:26px;bottom:44px;width:74px;height:74px;border-radius:50%;border:2px solid #fff;background:#ffe08ae8;color:#7a5b16;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer}
+#chop{position:fixed;right:112px;bottom:44px;width:74px;height:74px;border-radius:50%;border:2px solid #fff;background:#c8a2ffE8;color:#4a2f7a;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0e2233cc;z-index:5}
 #win .card{padding:26px 34px;border-radius:20px;background:#fffdf0;border:3px solid #ffd76e;text-align:center;color:#5a4a1e}
 #win h2{margin:0 0 8px;font-size:22px}#win p{margin:6px 0;font-size:13px}
@@ -23,10 +24,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <div id="hud">⭐ 0 / 15 · ⏱ 0秒</div>
-<div id="tip">电脑：WASD/方向键移动 · 空格跳 · 鼠标拖动转视角<br>手机：左边摇杆移动 · 右边按钮跳 · 拖动屏幕转视角</div>
+<div id="tip">电脑：WASD/方向键移动 · 空格跳 · E 砍树 · 鼠标拖动转视角<br>手机：左边摇杆移动 · 右边按钮跳 / 砍 · 拖动屏幕转视角</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
 <button id="jump">跳</button>
+<button id="chop">砍</button>
 <div id="win"><div class="card"><h2>🌟 集齐所有星星！</h2><p id="winTime"></p><p>六号世界欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
 window.__gameErrors = [];
@@ -56,32 +58,55 @@ const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92
 ground.position.y = -3; scene.add(ground);
 const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 36), mat(0xe8d8a0));
 sand.position.y = -0.4; scene.add(sand);
-// 小山与湖
 const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 8), mat(0x6a9955));
 hill.position.set(-16, 4.5, -18); scene.add(hill);
 const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 7), mat(0x74a35e));
 hill2.position.set(20, 3, -22); scene.add(hill2);
 const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 24), new THREE.MeshStandardMaterial({color:0x5fb7d4, roughness:0.3}));
 lake.position.set(14, 0.32, 16); scene.add(lake);
-// 树与石头（伪随机，避开出生点）
+
 let seed = 20261204;
 const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const trees = [], rocks = [];
-function scatter(n, fn){ for(let i=0;i<n;i++){ const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14); fn(Math.cos(a)*r, Math.sin(a)*r); } }
-scatter(26, (x,z) => {
+const rocks = [];
+scatter_rocks();
+function scatter_rocks(){
+  for (let i = 0; i < 14; i++) {
+    const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
+    const x = Math.cos(a)*r, z = Math.sin(a)*r;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 0), mat(0x9aa3a8));
+    rock.position.set(x, 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
+    scene.add(rock); rocks.push({x, z, r: 1.3});
+  }
+}
+
+// ---------- 树（其中 5 棵藏着星星） ----------
+const trees = [];
+const STAR_TREE_COUNT = 5;
+for (let i = 0; i < 26; i++) {
+  const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
+  const x = Math.cos(a)*r, z = Math.sin(a)*r;
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.5,2.2,6), mat(0x8a5a33));
   trunk.position.y = 1.1; g.add(trunk);
   const leaf = new THREE.Mesh(new THREE.ConeGeometry(1.6,3,7), mat(rnd()>0.5?0x3f7d3a:0x548c46));
   leaf.position.y = 3.4; g.add(leaf);
   g.position.set(x,0,z); const s = 0.8 + rnd()*0.8; g.scale.setScalar(s);
-  scene.add(g); trees.push({x, z, r: 1.1*s});
-});
-scatter(14, (x,z) => {
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 0), mat(0x9aa3a8));
-  rock.position.set(x, 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
-  scene.add(rock); rocks.push({x, z, r: 1.3});
-});
+  scene.add(g);
+  trees.push({group:g, x, z, r:1.1*s, starTree:false, chops:0, falling:0, shake:0});
+}
+// 挑 5 棵离得足够开的树藏星星
+{
+  const picked = [];
+  for (const t of trees) {
+    if (picked.length >= STAR_TREE_COUNT) break;
+    if (picked.every(p => Math.hypot(p.x-t.x, p.z-t.z) > 14)) { t.starTree = true; picked.push(t); }
+  }
+  let k = 0;
+  for (const t of trees) { if (t.starTree) { t.idx = k++; } }
+  for (let i = 0; picked.length < STAR_TREE_COUNT && i < trees.length; i++) {
+    if (!trees[i].starTree) { trees[i].starTree = true; trees[i].idx = picked.length; picked.push(trees[i]); }
+  }
+}
 
 // ---------- 玩家 ----------
 const player = new THREE.Group();
@@ -90,21 +115,44 @@ const head = box(0.8,0.8,0.8,0xffd9b3); head.position.y = 2.1; player.add(head);
 const hat = box(1,0.25,1,0x2e86ab); hat.position.y = 2.62; player.add(hat);
 const legL = box(0.32,0.55,0.32,0x4a4a68); legL.position.set(-0.28,0.28,0); player.add(legL);
 const legR = legL.clone(); legR.position.x = 0.28; player.add(legR);
+// 手上的斧头（捡到后才显示）
+const axeInHand = new THREE.Group();
+const hHandle = box(0.12,0.9,0.12,0x8a5a33); hHandle.position.y = 0.45; axeInHand.add(hHandle);
+const hHead = box(0.4,0.3,0.1,0xb8c0c8); hHead.position.set(0.2,0.85,0); axeInHand.add(hHead);
+axeInHand.position.set(0.65,1.2,0.2); axeInHand.rotation.z = -0.5;
+axeInHand.visible = false; player.add(axeInHand);
 scene.add(player);
 const pos = new THREE.Vector3(0, 0, 26);
 let vy = 0, onGround = true, walkT = 0;
 
-// ---------- 星星 ----------
+// ---------- 地上的斧头 ----------
+const axePickup = new THREE.Group();
+const pHandle = box(0.14,1.1,0.14,0x8a5a33); pHandle.position.y = 0.55; axePickup.add(pHandle);
+const pHead = box(0.5,0.36,0.12,0xb8c0c8); pHead.position.set(0.24,1.02,0); axePickup.add(pHead);
+const glow = new THREE.Mesh(new THREE.RingGeometry(0.9,1.2,24), new THREE.MeshBasicMaterial({color:0xffd23f, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
+glow.rotation.x = -Math.PI/2; glow.position.y = 0.06; axePickup.add(glow);
+axePickup.position.set(4, 0, 21);
+scene.add(axePickup);
+let hasAxe = false;
+
+// ---------- 星星：10 颗在地上，5 颗藏在树里 ----------
 const TOTAL = 15;
 const stars = [];
 const starGeo = new THREE.OctahedronGeometry(0.55, 0);
 const starMat = new THREE.MeshStandardMaterial({color:0xffd23f, emissive:0xffb703, emissiveIntensity:0.55, flatShading:true});
-for (let i = 0; i < TOTAL; i++) {
-  const a = (i / TOTAL) * Math.PI * 2 + rnd()*0.6;
-  const r = 8 + (i / TOTAL) * (ISLAND_R - 16);
+for (let i = 0; i < 10; i++) {
+  const a = (i / 10) * Math.PI * 2 + rnd()*0.6;
+  const r = 8 + (i / 10) * (ISLAND_R - 16);
   const s = new THREE.Mesh(starGeo, starMat);
   s.position.set(Math.cos(a)*r, 1.4 + rnd()*1.4, Math.sin(a)*r);
   scene.add(s); stars.push(s);
+}
+for (const t of trees) {
+  if (!t.starTree) continue;
+  const s = new THREE.Mesh(starGeo, starMat);
+  s.position.set(t.x, 1.2, t.z);
+  s.visible = false;
+  scene.add(s); stars.push(s); t.hiddenStar = s;
 }
 let got = 0, t0 = performance.now(), over = false;
 
@@ -148,8 +196,34 @@ const toast = document.getElementById('toast');
 let toastTimer;
 function say(msg){ toast.textContent = msg; toast.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.style.opacity = 0, 1600); }
 
-// ---------- 主循环 ----------
+// ---------- 砍树 ----------
 const hud = document.getElementById('hud');
+function updateHud(){
+  hud.textContent = `⭐ ${got} / ${TOTAL} · ⏱ ${Math.round((performance.now() - t0)/1000)}秒` + (hasAxe ? ' · 🪓' : '');
+}
+function chop(){
+  if (over || !hasAxe) return;
+  let best = null, bd = 2.6;
+  for (const t of trees) {
+    if (t.falling) continue;
+    const d = Math.hypot(t.x - pos.x, t.z - pos.z);
+    if (d < bd) { bd = d; best = t; }
+  }
+  if (!best) { say('附近没有树，走近一点'); return; }
+  best.chops++; best.shake = 0.25;
+  if (best.chops >= 3) {
+    best.falling = 0.001;
+    if (best.hiddenStar) { best.hiddenStar.visible = true; say('树倒啦！星星掉出来了！'); }
+    else say('这棵树里没有星星');
+  } else {
+    say(`砍中！再砍 ${3 - best.chops} 下`);
+  }
+}
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e') chop(); });
+const chopBtn = document.getElementById('chop');
+chopBtn.addEventListener('pointerdown', e => { e.preventDefault(); chop(); });
+
+// ---------- 主循环 ----------
 const clock = new THREE.Clock();
 function loop(){
   requestAnimationFrame(loop);
@@ -165,7 +239,6 @@ function loop(){
     const mag = Math.hypot(mx, mz);
     if (mag > 0.12) {
       const sp = 8.5 * Math.min(1, mag);
-      // 以相机朝向为前进方向
       const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
       const rx = -fz, rz = fx;
       const dx = (fx * -mz + rx * mx) / Math.max(1, mag) * sp * dt;
@@ -174,7 +247,7 @@ function loop(){
       const d = Math.hypot(nx, nz);
       let blocked = false;
       if (d > ISLAND_R - 1.5) blocked = true;
-      for (const t of trees) if (Math.hypot(nx - t.x, nz - t.z) < t.r + 0.6) blocked = true;
+      for (const t of trees) if (!t.falling && Math.hypot(nx - t.x, nz - t.z) < t.r + 0.6) blocked = true;
       for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5 && pos.y < 1.6) blocked = true;
       if (!blocked) { pos.x = nx; pos.z = nz; }
       player.rotation.y = Math.atan2(dx, dz);
@@ -185,6 +258,31 @@ function loop(){
     vy -= 26 * dt; pos.y += vy * dt;
     if (pos.y <= 0) { pos.y = 0; vy = 0; onGround = true; }
     player.position.copy(pos);
+    // 捡斧头
+    if (!hasAxe) {
+      axePickup.rotation.y += dt * 1.5;
+      axePickup.position.y = Math.sin(performance.now()/500) * 0.12;
+      glow.material.opacity = 0.35 + Math.sin(performance.now()/300) * 0.2;
+      if (axePickup.position.distanceTo(new THREE.Vector3(pos.x, 0.5, pos.z)) < 1.8) {
+        hasAxe = true; axeInHand.visible = true;
+        scene.remove(axePickup);
+        chopBtn.style.display = 'block';
+        say('捡到斧头！去找发亮的树砍一砍 🪓');
+      }
+    }
+    // 砍树摇晃与倒下
+    for (const t of trees) {
+      if (t.shake > 0) {
+        t.shake -= dt;
+        t.group.rotation.z = Math.sin(performance.now()/30) * 0.08 * (t.shake/0.25);
+        if (t.shake <= 0) t.group.rotation.z = 0;
+      }
+      if (t.falling > 0 && t.falling < 1) {
+        t.falling = Math.min(1, t.falling + dt*1.4);
+        t.group.rotation.z = t.falling * 1.5;
+        t.group.position.y = -t.falling * 1.2;
+      }
+    }
     // 收星星
     for (const s of stars) {
       if (!s.visible) continue;
@@ -192,6 +290,7 @@ function loop(){
       s.position.y += Math.sin(performance.now()/400 + s.position.x) * 0.004;
       if (s.position.distanceTo(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z)) < 1.7) {
         s.visible = false; got++;
+        updateHud();
         say(got === TOTAL ? '最后一颗！' : `捡到星星 ${got}/${TOTAL}！`);
         if (got === TOTAL) {
           over = true;
@@ -201,7 +300,7 @@ function loop(){
         }
       }
     }
-    hud.textContent = `⭐ ${got} / ${TOTAL} · ⏱ ${Math.round((performance.now() - t0)/1000)}秒`;
+    updateHud();
   }
   // 相机跟随
   const cd = 11;
