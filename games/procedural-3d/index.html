@@ -835,7 +835,7 @@ function ensureCastle(){
   return import('./dlc/castle.js').then(m=>{
     CastleMod=m.initCastle({THREE,scene,toast,flash:flashEl,getEmotes:()=>emotesApi,
       getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;},
-      getCF:()=>myCF,setCF:v=>{myCF=v;}});
+      getCF:()=>myCF,setCF:v=>{myCF=v;if(ambienceApi)ambienceApi.setDance(v===2);}});
     return CastleMod;
   }).catch(e=>{ CastleMod=null; console.warn('castle module load failed',e); });
 }

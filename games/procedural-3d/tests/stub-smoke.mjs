@@ -1882,5 +1882,38 @@ console.log('套件52：氛围特效初始化同步与舞池彩屑');
   ok(nAfter===nEmitted,'关舞后不再发射新彩屑（存活粒子自然消亡）');
 }
 
+// ---------- 套件53：浮空城堡审计 + 修「传送阵上2楼彩屑失效」 ----------
+console.log('套件53：城堡传送阵换层同步与传送行为');
+{
+  const isrc=readFileSync(join(root,'index.html'),'utf-8');
+  ok(/setCF:v=>\{myCF=v;if\(ambienceApi\)ambienceApi\.setDance\(v===2\);\}/.test(isrc),'setCF 换层时同步舞池彩屑状态（修传送阵上2楼彩屑失效）');
+  // 行为：加载真实 initCastle（桩 THREE），驱动 tick 验证传送阵停留触发/未停留不触发
+  const csrc=readFileSync(join(root,'dlc/castle.js'),'utf-8');
+  class GeoStub{}
+  const stubTHREE={
+    Group:class{constructor(){this.children=[];this.position={set(){},x:0,y:0,z:0};}add(o){this.children.push(o);}},
+    Mesh:class{constructor(g,m){this.geometry=g;this.material=m;this.position={set(){},x:0,y:0,z:0};this.rotation={};this.scale={y:1};}},
+    MeshStandardMaterial:class{constructor(o){Object.assign(this,o||{});this.emissive={setHSL(){},set(){}};}},
+    RingGeometry:GeoStub,CylinderGeometry:GeoStub,BoxGeometry:GeoStub,TorusGeometry:GeoStub,
+    OctahedronGeometry:GeoStub,SphereGeometry:GeoStub,ConeGeometry:GeoStub,
+    PointLight:class{constructor(){this.position={set(){},x:0,y:0,z:0};}},
+    DoubleSide:2};
+  let cf=1,px=0,pz=0,toastMsg='';
+  const mod=new Function('THREE',csrc.replace('export function initCastle','function initCastle')+'\nreturn initCastle;')(stubTHREE);
+  const castle=mod({THREE:stubTHREE,scene:{add(){}},toast:m=>{toastMsg=m;},flash:{style:{}},
+    getEmotes:()=>null,getPlayer:()=>[px,pz],setPlayer:(x,z)=>{px=x;pz=z;},
+    getCF:()=>cf,setCF:v=>{cf=v;}});
+  ok(typeof castle.playerHeight==='function'&&typeof castle.floorYStatic==='function'&&typeof castle.tick==='function','initCastle 暴露 playerHeight/floorYStatic/tick 三接口');
+  px=-6;pz=-2; // 站上 1F 传送阵（世界坐标 -6,-2）
+  castle.tick(.3,1000);
+  ok(cf===1&&px===-6,'停留不足 0.55 秒不触发传送');
+  castle.tick(.3,1030); castle.tick(.3,1060); // 首帧登记踏板，后续两帧累计停留 0.6s
+  ok(cf===2&&px===3.5&&pz===0.5,'站上传送阵满 0.55 秒传送至 2F 落点并换层');
+  ok(toastMsg.includes('2层'),'传送后给出目标楼层提示');
+  px=0;pz=0;castle.tick(.3,1060);
+  ok(cf===2&&px===0,'未站上传送阵不触发传送');
+  ok(castle.floorYStatic(2,0,3)===24.2&&castle.floorYStatic(0,0,0)===null&&castle.floorYStatic(2,0,-2.2)>24.2,'远程楼层高度：普通楼层取层高、地面为 null、楼梯区按螺旋升高');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
