@@ -22,6 +22,9 @@ let saveTimer = null;
 
 function getSchemeData(sid) {
   const key = sid || state.scheme;
+  // 危险键守卫：导入的布局 JSON 若含 __proto__/constructor 等键，方括号访问会命中原型链，
+  // 后续 cs[id]=s 会把属性写到 Object.prototype 上（原型污染）。一律拒绝并返回隔离对象。
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype') return {};
   if (!state.schemes[key]) state.schemes[key] = {};
   return state.schemes[key];
 }
@@ -45,9 +48,12 @@ function applyOne(id) {
   // （否则会覆盖样式表里的 translateX(-50%) 居中，物品栏会整体右移出屏）
   rec.el.style.translate = `${dx}px ${dy}px`;
   rec.el.style.scale = (scale && scale !== 1) ? String(scale) : '';
-  rec.el.style.opacity = (s.opacity == null ? 1 : s.opacity);
+  // 无自定义值时恢复注册时记录的基础内联值（通常为空=交还 CSS 控制），
+  // 否则编辑模式强设的 zIndex 91000 在退出后永久残留、opacity 被强制 1 盖掉样式表原值
+  rec.el.style.opacity = (s.opacity == null ? rec.base.opacity : s.opacity);
   rec.el.style.visibility = s.hidden ? 'hidden' : rec.base.visibility;
   if (s.z != null) rec.el.style.zIndex = s.z;
+  else rec.el.style.zIndex = rec.base.zIndex;
   rec.el.classList.toggle('hud-locked', !!s.locked);
 }
 function applyAll() { registry.forEach((_, id) => applyOne(id)); }

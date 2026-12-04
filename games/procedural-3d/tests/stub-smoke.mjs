@@ -2137,5 +2137,53 @@ console.log('套件57：塔防管理后台');
   }
 }
 
+// ---------- 套件58：HUD布局系统（dlc/hud-layout.js，zIndex残留恢复+原型污染防御） ----------
+console.log('套件58：HUD布局系统');
+{
+  const isrc=readFileSync(join(root,'dlc/hud-layout.js'),'utf-8');
+  ok(isrc.includes('else rec.el.style.zIndex = rec.base.zIndex'),'无自定义图层时恢复基础zIndex（编辑模式91000不残留）');
+  ok(isrc.includes("s.opacity == null ? rec.base.opacity : s.opacity"),'无自定义透明度时恢复基础值（不强设1盖掉CSS）');
+  ok(isrc.includes("key === '__proto__' || key === 'constructor' || key === 'prototype'"),'方案数据危险键守卫');
+  // 行为：桩 localStorage/document/window，驱动真实模块（无 import，整体加载）
+  const mkEl=()=>({style:{},classList:{toggle(){}},addEventListener(){},removeEventListener(){},
+    appendChild(){},remove(){},querySelector:()=>mkEl(),querySelectorAll:()=>[],dataset:{},
+    getBoundingClientRect:()=>({left:0,top:0,width:10,height:10})});
+  const docStub={createElement:()=>mkEl(),getElementById:()=>null,body:{appendChild(){}}};
+  const mkMod=(storeStr)=>{
+    const store=storeStr?{'gw3d_hud_v1':storeStr}:{};
+    const body=isrc.replace(/export (function|const|class)/g,'$1');
+    return {mod:new Function('localStorage','document','getComputedStyle','window','innerWidth','confirm',
+      body+'\nreturn HUDLayout;')(
+        {getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}},
+        docStub,()=>({visibility:'visible',transform:'none'}),{},1000,()=>true)};
+  };
+  // 1) 注册后不强设 opacity（交还 CSS 控制）；编辑进出后 zIndex 不残留 91000
+  {
+    const {mod}=mkMod();
+    const el=mkEl();
+    ok(mod.register('hotbar',el,{name:'物品栏'}),'元素注册成功');
+    ok(el.style.opacity==='','注册后不强设opacity=1（原行为覆盖样式表原值）');
+    mod.enterEditor();
+    ok(String(el.style.zIndex)==='91000','编辑模式元素浮到顶层可拖');
+    mod.exitEditor();
+    ok(!el.style.zIndex,'退出编辑后zIndex恢复不残留91000（原行为永久压住CSS图层）');
+  }
+  // 2) 自定义图层经编辑进出后保留
+  {
+    const {mod}=mkMod();
+    const el=mkEl();
+    mod.register('skills',el,{name:'技能区',layer:5});
+    mod.enterEditor(); mod.exitEditor();
+    ok(String(el.style.zIndex)==='5','自定义图层经编辑进出后保留');
+  }
+  // 3) 含 __proto__ 键的存档加载不崩且不污染原型
+  {
+    const {mod}=mkMod('{"scheme":1,"schemes":{"__proto__":{"polluted":true},"1":{}}}');
+    const el=mkEl();
+    ok(mod.register('joy',el,{name:'摇杆'}),'含__proto__键的存档加载不崩且注册正常');
+    ok(!({}).polluted,'Object.prototype未被写入污染属性');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
