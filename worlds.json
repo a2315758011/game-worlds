@@ -121,16 +121,6 @@
       "status": "open"
     },
     {
-      "num": 12,
-      "id": "mouse-resistance",
-      "name": "鼠鼠抗日·保卫粮仓",
-      "creator": "jiaming",
-      "description": "十二号世界：卡通抗战风射击，鼠鼠英雄镇守村口粮仓，拖动移动、花生弹连发，迎击一波波卡通敌兵，看你能守到第几波！",
-      "url": "games/mouse-resistance/index.html",
-      "cover": "grass",
-      "status": "open"
-    },
-    {
       "num": 20,
       "id": "world-20",
       "name": "20号世界",
