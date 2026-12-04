@@ -1915,5 +1915,70 @@ console.log('套件53：城堡传送阵换层同步与传送行为');
   ok(castle.floorYStatic(2,0,3)===24.2&&castle.floorYStatic(0,0,0)===null&&castle.floorYStatic(2,0,-2.2)>24.2,'远程楼层高度：普通楼层取层高、地面为 null、楼梯区按螺旋升高');
 }
 
+// ---------- 套件54：MOBA 模块审计 + 修「目标位置快照隔空打击/重置残留弹道」 ----------
+console.log('套件54：MOBA 目标实时刷新与重置清弹道');
+{
+  const msrc=readFileSync(join(root,'dlc/moba.js'),'utf-8');
+  ok(msrc.includes("if(tgt.kind==='player'){ const p=C.playerPos(); tgt.x=p.x; tgt.z=p.z; }"),'小兵交战中实时刷新玩家目标坐标（修跑开后隔空持续掉血/小兵卡死快照点）');
+  ok(msrc.includes("else if(tgt.kind==='creep'){ tgt.x=tgt.ref.root.position.x; tgt.z=tgt.ref.root.position.z; }"),'小兵交战中实时刷新小兵目标坐标');
+  ok(msrc.includes("if(t.tgt.kind==='player'){ const p=C.playerPos(); t.tgt.x=p.x; t.tgt.z=p.z; }"),'防御塔锁定中实时刷新玩家目标坐标（修塔锁定后全图隔空打击）');
+  ok(/function resetArena\(\)\{\s*\n\s*for\(const p of projectiles\)\{ C\.scene\.remove\(p\.mesh\); p\.mesh\.geometry\.dispose\(\); p\.mesh\.material\.dispose\(\); \}\s*\n\s*projectiles\.length=0;/.test(msrc),'重置对局时清空飞行中的塔弹并释放资源（修重置后旧弹误伤新局）');
+
+  // 行为测试：桩 THREE + 桩 combat + 桩 fetch/document，驱动真实 initMoba/tick/onSkill
+  class GeoStub{dispose(){}}
+  const mkPos=()=>({set(){},x:0,y:0,z:0});
+  const stubTHREE={
+    Group:class{constructor(){this.children=[];this.position=mkPos();this.visible=true;}add(o){this.children.push(o);}traverse(fn){const walk=o=>{fn(o);(o.children||[]).forEach(walk);};walk(this);}},
+    Mesh:class{constructor(g,m){this.geometry=g||{dispose(){}};this.material=m||{dispose(){}};this.position=mkPos();this.rotation={};this.scale={set(){},x:1,y:1,z:1};this.castShadow=false;this.receiveShadow=false;}},
+    MeshStandardMaterial:class{constructor(o){Object.assign(this,o||{});this.color={lerp(){}};this.emissive={};this.dispose=()=>{};}},
+    MeshBasicMaterial:class{constructor(o){Object.assign(this,o||{});this.dispose=()=>{};}},
+    BoxGeometry:GeoStub,CylinderGeometry:GeoStub,SphereGeometry:GeoStub,OctahedronGeometry:GeoStub,
+    Color:class{constructor(){}},
+  };
+  let adds=0,removes=0;
+  const scene={add(){adds++;},remove(){removes++;}};
+  let px=0,pz=0; const toasts=[];
+  const ctx={THREE:stubTHREE,scene,SB_LIMIT:30,SB_SIZE:30,toast:m=>toasts.push(m),
+    playerPos:()=>({x:px,z:pz}),groundY:()=>0};
+  const combatStub={
+    loadModel:()=>Promise.resolve({scene:new stubTHREE.Mesh(),animations:[]}),
+    applySize:()=>{}, makeBar:()=>({scale:{set(){}},position:mkPos(),userData:{draw(){}}}),
+    damagePlayer:()=>{}, skillDmgInfo:()=>({})};
+  const mmod=new Function('THREE','__combat','fetch','document',
+    'const {loadModel,applySize,makeBar,damagePlayer,skillDmgInfo}=__combat;\n'+
+    msrc.replace(/^import[^\n]*\n/gm,'').replace(/export function/g,'function')+
+    '\nreturn {initMoba,isBuilt,toggle,tick,onSkill,mobaDebug,laneWaypoints,pointAt};')(
+    stubTHREE,combatStub,()=>Promise.reject(new Error('no fetch')),
+    {createElement:()=>({style:{},appendChild(){}}),body:{appendChild(){}}});
+  mmod.initMoba(ctx);
+  ok(mmod.isBuilt()===false,'初始未建造');
+  mmod.toggle();
+  ok(mmod.isBuilt()===true&&adds>0,'toggle 建造峡谷：路面/基地/防御塔入场景');
+  // 红塔锁定玩家：A=20，mid 线红塔在 65% 处
+  const lanes=mmod.laneWaypoints(20);
+  const rtx=lanes.mid[0].x+(lanes.mid[2].x-lanes.mid[0].x)*0.65;
+  const rtz=lanes.mid[0].z+(lanes.mid[2].z-lanes.mid[0].z)*0.65;
+  px=rtx+0.5;pz=rtz+0.5;
+  const addsBefore=adds;
+  mmod.tick(0.016);
+  ok(adds>addsBefore,'红塔锁定范围内玩家并开火（生成塔弹）');
+  // 玩家瞬移出塔射程（>7.5）：修复后塔应脱锁不再开火
+  px=rtx+40;pz=rtz+40;
+  const addsFar=adds;
+  for(let i=0;i<20;i++) mmod.tick(1.2); // 累计 24s，跨多个攻击周期
+  ok(adds===addsFar,'玩家跑出射程后红塔脱锁，不再隔空开火');
+  // 玩家回到塔范围内让红塔再开一弹（弹道飞行中），立即拆红方水晶触发 over，弹道冻结悬停
+  px=rtx+0.5;pz=rtz+0.5;
+  mmod.tick(0.016); // 塔重新锁定并开火，弹在飞（航程约 0.25s）
+  px=lanes.mid[2].x;pz=lanes.mid[2].z;
+  mmod.onSkill(lanes.mid[2].x,lanes.mid[2].z,6,99999);
+  mmod.tick(0.1); // over 冻结，弹悬停（未达航程）
+  const removesBefore=removes;
+  mmod.tick(6); // resetTimer 5 秒到，触发 resetArena
+  ok(removes>removesBefore,'对局重置时清空飞行中的塔弹（移除并释放）');
+  mmod.toggle();
+  ok(mmod.isBuilt()===false,'再次 toggle 拆除峡谷');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

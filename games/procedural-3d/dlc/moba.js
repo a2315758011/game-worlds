@@ -266,6 +266,8 @@ function hurtBase(side,dmg){
   }
 }
 function resetArena(){
+  for(const p of projectiles){ C.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); }
+  projectiles.length=0;
   for(const m of creeps.values()) { C.scene.remove(m.root); disposeTree(m.root); }
   creeps.clear();
   for(const t of turrets){ t.hp=t.maxhp; t.root.visible=true; t.bar.visible=true; t.bar.userData.draw(1); t.tgt=null; }
@@ -309,6 +311,8 @@ export function tick(dt){
     // 索敌：先看现有目标是否还在脱战范围内，否则找最近敌人
     let tgt=m.tgt;
     if(tgt){
+      if(tgt.kind==='player'){ const p=C.playerPos(); tgt.x=p.x; tgt.z=p.z; }
+      else if(tgt.kind==='creep'){ tgt.x=tgt.ref.root.position.x; tgt.z=tgt.ref.root.position.z; }
       const d=Math.hypot(tgt.x-m.root.position.x,tgt.z-m.root.position.z);
       if(d>DROP||!enemyAlive(tgt)) { m.tgt=null; tgt=null; }
     }
@@ -356,6 +360,8 @@ export function tick(dt){
     t.atkCd-=dt;
     let tgt=null;
     if(t.tgt&&enemyAlive(t.tgt)){
+      if(t.tgt.kind==='player'){ const p=C.playerPos(); t.tgt.x=p.x; t.tgt.z=p.z; }
+      else if(t.tgt.kind==='creep'){ t.tgt.x=t.tgt.ref.root.position.x; t.tgt.z=t.tgt.ref.root.position.z; }
       const d=Math.hypot(t.tgt.x-t.pos.x,t.tgt.z-t.pos.z);
       if(d<=TURRET.range)tgt=t.tgt; else t.tgt=null;
     }
