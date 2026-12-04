@@ -74,8 +74,10 @@ export function pickTarget(entries, px, pz) {
 
 // ---------- 运行时 ----------
 let C = null; // {THREE, scene, camera, toast, playerPos, setPlayer, openShop, toggleDoor, occluders, mapKey, isAdmin}
+const TOUCH = (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) || (typeof window !== 'undefined' && 'ontouchstart' in window); // 交互冲刺R5：触屏设备提示文案与长按通道
 let hash = null, entries = [], tip = null, tipTxt = null, tipBar = null;
 let cur = null, inRangeId = null, triggered = false, busy = false, holdT = 0, losOk = true, losT = 0;
+let tipHold = false; // 交互冲刺R5：触屏按住提示条进行长按采集
 let ring = null; // 交互冲刺R3：当前可交互目标脚底光圈（单例，脉冲提示）
 function ensureRing() {
   if (ring || !C) return ring;
@@ -154,7 +156,12 @@ function buildTip() {
   fill.style.cssText = 'height:100%;width:0;background:#79d887'; fill.id = 'interactBarFill';
   tipBar.appendChild(fill);
   tip.appendChild(tipTxt); tip.appendChild(tipBar);
-  tip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (cur && (cur.def.mode === 'press' || cur.def.mode === 'click' || cur.def.mode === 'menu' || cur.def.mode === 'target')) tryInteract(cur); });
+  tip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation();
+    if (!cur) return;
+    if (cur.def.mode === 'hold') { tipHold = true; return; } // 交互冲刺R5：触屏长按采集
+    if (cur.def.mode === 'press' || cur.def.mode === 'click' || cur.def.mode === 'menu' || cur.def.mode === 'target') tryInteract(cur);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => tip.addEventListener(ev, () => { tipHold = false; }));
   document.body.appendChild(tip);
 }
 function showTip(e, txt) {
@@ -163,7 +170,7 @@ function showTip(e, txt) {
   tip.style.display = 'flex';
   tipBar.style.display = e.def.mode === 'hold' ? 'block' : 'none';
 }
-function hideTip() { if (tip) tip.style.display = 'none'; if (cur) { cur.state.inRange = false; } cur = null; inRangeId = null; holdT = 0; hideRing(); }
+function hideTip() { if (tip) tip.style.display = 'none'; if (cur) { cur.state.inRange = false; } cur = null; inRangeId = null; holdT = 0; tipHold = false; hideRing(); }
 
 // ---------- 交互触发 ----------
 export function tryInteract(e) {
@@ -251,6 +258,13 @@ export function tick() {
     losOk = C.checkLos(px, pz, e.box ? boxNearestPoint(e.box, px, pz) : { x: e.x, z: e.z });
   }
   if (!losOk) { if (tip) tip.style.display = 'none'; hideRing(); return; } // 只藏提示，不清 cur（hideTip 会置空导致每 100ms 状态抖动）
+  if (tipHold && e.def.mode === 'hold') { // 交互冲刺R5：触屏长按推进蓄力（tick 间隔 0.1s）
+    holdT += 0.1;
+    const need = (e.def.cfg && e.def.cfg.holdTime) || 1.5;
+    const fill = document.getElementById('interactBarFill');
+    if (fill) fill.style.width = Math.min(100, holdT / need * 100) + '%';
+    if (holdT >= need) { holdT = 0; if (fill) fill.style.width = '0'; tipHold = false; tryInteract(e); }
+  }
   const label = e.def.icon + ' ' + e.def.name;
   if (e.def.mode === 'proximity') {
     showTip(e, label);
@@ -260,7 +274,7 @@ export function tick() {
     const now = Date.now();
     if (!e.state.lastAuto || now - e.state.lastAuto > 2000) { e.state.lastAuto = now; tryInteract(e); }
   } else if (e.def.mode === 'press') {
-    showTip(e, '[E] 交互 ' + label);
+    showTip(e, (TOUCH ? '点击 ' : '[E] 交互 ') + label);
   } else if (e.def.mode === 'click') {
     showTip(e, '点击 ' + label);
   } else if (e.def.mode === 'hold') {
@@ -268,7 +282,7 @@ export function tick() {
   } else if (e.def.mode === 'target') {
     showTip(e, '点击选中 ' + label);
   } else if (e.def.mode === 'menu') {
-    showTip(e, '[E] 菜单 ' + label);
+    showTip(e, (TOUCH ? '点开 ' : '[E] 菜单 ') + label);
   }
   showRing(e, performance.now() / 1000); // 交互冲刺R3：目标脚底光圈脉冲
 }

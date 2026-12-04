@@ -2420,7 +2420,7 @@ console.log('套件62：交互冲刺R3交互高亮');
   const isrc=readFileSync(join(root,'dlc/interact.js'),'utf-8');
   ok(isrc.includes('function ensureRing()')&&isrc.includes('function showRing(e, time)')&&isrc.includes('function hideRing()'),'光圈三函数在位');
   ok(isrc.includes('showRing(e, performance.now() / 1000);'),'tick 末尾驱动光圈脉冲');
-  ok(isrc.includes('holdT = 0; hideRing();'),'hideTip 同步隐藏光圈');
+  ok(isrc.includes('holdT = 0; tipHold = false; hideRing();'),'hideTip 同步隐藏光圈并复位长按');
   ok(isrc.includes('losOk = true; hideRing(); return; }'),'无目标时隐藏光圈');
   ok(isrc.includes('if (!C.THREE.RingGeometry || !C.THREE.Mesh) return null;'),'极简环境无环几何体时静默跳过');
   // 行为：提取真实光圈函数，桩 THREE 驱动
@@ -2514,6 +2514,18 @@ console.log('套件64：玩法冲刺R3连击系统');
       ok(f(0)===0&&f(-1)===0,'异常输入安全归零');
     }
   }
+}
+
+// ---------- 套件64：交互冲刺R5触屏交互（长按采集通道+文案适配） ----------
+console.log('套件64：交互冲刺R5触屏交互');
+{
+  const isrc=readFileSync(join(root,'dlc/interact.js'),'utf-8');
+  ok(isrc.includes("if (cur.def.mode === 'hold') { tipHold = true; return; }"),'触屏按住提示条进入长按蓄力');
+  ok(isrc.includes("['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => tip.addEventListener(ev, () => { tipHold = false; }));"),'松手/移出取消长按');
+  ok(isrc.includes("if (tipHold && e.def.mode === 'hold') {"),'tick 推进触屏长按蓄力');
+  ok(isrc.includes('holdT = 0; tipHold = false; hideRing();'),'换目标/隐藏提示复位长按状态');
+  ok(isrc.includes("(TOUCH ? '点击 ' : '[E] 交互 ') + label"),'触屏提示不显示E键（点击文案）');
+  ok(isrc.includes("(TOUCH ? '点开 ' : '[E] 菜单 ') + label"),'触屏菜单提示不显示E键');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
