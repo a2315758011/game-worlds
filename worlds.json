@@ -119,6 +119,16 @@
       "url": "games/bell-world/index.html",
       "cover": "candy",
       "status": "open"
+    },
+    {
+      "num": 8,
+      "id": "wasteland-3d",
+      "name": "末世废土：建造求生",
+      "creator": "jiaming",
+      "description": "第一人称3D末世生存：像我的世界一样挖掘方块、建造庇护所，收集罐头补充体力；废墟间藏着供给箱，夜幕降临后怪物会成群袭来，看你能活过多少个黎明！自动存档断点续玩。",
+      "url": "games/wasteland-3d/index.html",
+      "cover": "end",
+      "status": "open"
     }
   ]
 }
