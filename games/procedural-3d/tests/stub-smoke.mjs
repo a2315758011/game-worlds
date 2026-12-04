@@ -2482,5 +2482,14 @@ console.log('套件63：玩法冲刺R2精英Boss战');
   }
 }
 
+// ---------- 套件63：交互冲刺R4交互闭环（ESC与点外关闭统一取消路径） ----------
+console.log('套件63：交互冲刺R4交互闭环');
+{
+  const isrc=readFileSync(join(root,'dlc/interact.js'),'utf-8');
+  ok(isrc.includes("else if (e.key === 'Escape' && busy && document.getElementById('interactModal')) closeModal();"),'ESC 可关闭交互弹窗');
+  ok(isrc.includes("if (m && !m.contains(e.target)) closeModal();"),'点弹窗外空白处关闭');
+  ok(isrc.includes('if (!busy || pickMode) return;'),'选点模式不误关（点地面是选传送目标）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

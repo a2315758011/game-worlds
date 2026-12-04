@@ -380,7 +380,15 @@ export function initInteract(ctx) {
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === 'Escape' && pickMode) { pickMode = false; if (pickCb) pickCb(null); }
+    // 交互冲刺R4：ESC 统一关闭交互弹窗（对话/仓库/工作台/菜单/编辑器）
+    else if (e.key === 'Escape' && busy && document.getElementById('interactModal')) closeModal();
     if ((e.key === 'e' || e.key === 'E') && cur && !busy) keyTick(0, true);
+  });
+  // 交互冲刺R4：点弹窗外空白处关闭（选点模式除外——点地面是选传送目标）
+  addEventListener('pointerdown', e => {
+    if (!busy || pickMode) return;
+    const m = document.getElementById('interactModal');
+    if (m && !m.contains(e.target)) closeModal();
   });
   addEventListener('keyup', e => { if (e.key === 'e' || e.key === 'E') keyTick(0, false); });
   setInterval(tick, 100);
