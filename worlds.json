@@ -52,22 +52,12 @@
     },
     {
       "num": 6,
-      "id": "neon-runner",
-      "name": "霓虹跑酷",
-      "creator": "CJL",
-      "description": "霓虹夜色里的无尽跑酷：跳跃、二段跳躲开障碍，越跑越快，看你能冲多远。",
-      "url": "games/neon-runner/index.html",
-      "cover": "candy",
-      "status": "open"
-    },
-    {
-      "num": 10,
-      "id": "procedural-3d-6",
-      "name": "星光小岛",
+      "id": "brick-breaker",
+      "name": "霓虹打砖块",
       "creator": "jiaming",
-      "description": "十号世界：在低多边形小岛上收集 15 颗星星，WASD 或摇杆走动、空格跳跃、拖动转视角，越快集齐越厉害。",
-      "url": "games/procedural-3d-6/index.html",
-      "cover": "forest",
+      "description": "六号世界：拖动挡板弹球撞碎霓虹砖块，顶排硬砖要敲两下，三关打穿看你能拿多少分！",
+      "url": "games/brick-breaker/index.html",
+      "cover": "candy",
       "status": "open"
     },
     {
@@ -81,6 +71,16 @@
       "status": "open"
     },
     {
+      "num": 8,
+      "id": "neon-runner",
+      "name": "霓虹跑酷",
+      "creator": "jiaming",
+      "description": "霓虹夜色里的无尽跑酷：跳跃、二段跳躲开障碍，越跑越快，看你能冲多远。",
+      "url": "games/neon-runner/index.html",
+      "cover": "candy",
+      "status": "open"
+    },
+    {
       "num": 9,
       "id": "star-raider",
       "name": "星海突袭",
@@ -91,13 +91,13 @@
       "status": "open"
     },
     {
-      "num": 20,
-      "id": "world-20",
-      "name": "20号世界",
+      "num": 10,
+      "id": "procedural-3d-6",
+      "name": "星光小岛",
       "creator": "jiaming",
-      "description": "二十号世界：星光贪吃蛇，方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
-      "url": "games/world-20/index.html",
-      "cover": "ice",
+      "description": "十号世界：在低多边形小岛上收集 15 颗星星，WASD 或摇杆走动、空格跳跃、拖动转视角，越快集齐越厉害。",
+      "url": "games/procedural-3d-6/index.html",
+      "cover": "forest",
       "status": "open"
     },
     {
@@ -111,23 +111,13 @@
       "status": "open"
     },
     {
-      "num": 12,
-      "id": "bell-world",
-      "name": "小铃铛世界",
+      "num": 20,
+      "id": "world-20",
+      "name": "20号世界",
       "creator": "jiaming",
-      "description": "十二号世界：糖果色天空草原上挂满小铃铛，点一点就叮咚作响、飞出音符，收集 25 只铃铛点亮彩虹，偶尔还有风把满屏铃铛吹得一起摇。",
-      "url": "games/bell-world/index.html",
-      "cover": "candy",
-      "status": "open"
-    },
-    {
-      "num": 8,
-      "id": "wasteland-3d",
-      "name": "末世废土：建造求生",
-      "creator": "jiaming",
-      "description": "第一人称3D末世生存：像我的世界一样挖掘方块、建造庇护所，收集罐头补充体力；废墟间藏着供给箱，夜幕降临后怪物会成群袭来，看你能活过多少个黎明！自动存档断点续玩。",
-      "url": "games/wasteland-3d/index.html",
-      "cover": "end",
+      "description": "二十号世界：星光贪吃蛇，方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
+      "url": "games/world-20/index.html",
+      "cover": "ice",
       "status": "open"
     }
   ]
