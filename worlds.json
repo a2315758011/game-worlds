@@ -89,6 +89,16 @@
       "url": "games/star-raider/index.html",
       "cover": "end",
       "status": "open"
+    },
+    {
+      "num": 20,
+      "id": "world-20",
+      "name": "20号世界",
+      "creator": "jiaming",
+      "description": "二十号世界：星光贪吃蛇，方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
+      "url": "games/world-20/index.html",
+      "cover": "ice",
+      "status": "open"
     }
   ]
 }
