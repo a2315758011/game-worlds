@@ -58,11 +58,11 @@ export function wallPieces(opening, cell) {
     { o: cell - side, w: side, y0: 0, y1: WALL_H },
     { o: side, w: DOOR_W, y0: DOOR_H, y1: WALL_H },
   ];
-  return [ // window：窗台 + 两侧 + 窗楣
+  return [ // window：窗台 + 两侧 + 窗顶整条（窗顶到墙顶必须全宽，否则窗口两角缺墙皮）
     { o: 0, w: cell, y0: 0, y1: WIN_BOT },
     { o: 0, w: side, y0: WIN_BOT, y1: WIN_TOP },
     { o: cell - side, w: side, y0: WIN_BOT, y1: WIN_TOP },
-    { o: side, w: DOOR_W, y0: WIN_TOP, y1: WALL_H },
+    { o: 0, w: cell, y0: WIN_TOP, y1: WALL_H },
   ];
 }
 
@@ -108,7 +108,9 @@ export function fillFloors(state, sx, sz, mat, lim) {
   const startVal = state.floors.get(`${sx},${sz}`) ?? 0;
   if (startVal === mat) return [];
   const seen = new Set([`${sx},${sz}`]); const stack = [[sx, sz]]; const out = [];
-  while (stack.length && out.length < BUILD_LIMITS.floors) {
+  // 空地填充会让 floors 增长，配额须扣掉现有量（与 paintFloorCell 单格守卫同口径）；换材质不增长，用全量上限
+  const cap = startVal ? BUILD_LIMITS.floors : Math.max(0, BUILD_LIMITS.floors - state.floors.size);
+  while (stack.length && out.length < cap) {
     const [x, z] = stack.pop();
     out.push({ coll: 'floors', key: `${x},${z}`, before: startVal || null, after: mat });
     for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {

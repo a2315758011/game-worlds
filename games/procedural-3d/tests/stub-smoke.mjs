@@ -2185,5 +2185,101 @@ console.log('套件58：HUD布局系统');
   }
 }
 
+// ---------- 套件59：墙体与地板（dlc/building/walls.js，窗墙缺角修补+空地填充配额） ----------
+console.log('套件59：墙体与地板');
+{
+  const csrc=readFileSync(join(root,'dlc/building/core.js'),'utf-8').replace(/export (function|const|class)/g,'$1');
+  const isrc=readFileSync(join(root,'dlc/building/walls.js'),'utf-8')
+    .replace(/^import[\s\S]*?from\s*'\.\/core\.js';/m,'')
+    .replace(/export (function|const|class)/g,'$1');
+  ok(isrc.includes('{ o: 0, w: cell, y0: WIN_TOP, y1: WALL_H }'),'窗顶整条铺满（原实现窗顶两侧缺两块墙皮）');
+  ok(isrc.includes('BUILD_LIMITS.floors - state.floors.size'),'空地填充配额扣除现有地板数');
+  const mkMod=()=>new Function('requestAnimationFrame',csrc+'\n'+isrc+
+    '\nreturn {WALL_N,WALL_E,WALL_S,WALL_W,WALL_H,DOOR_W,DOOR_H,WIN_BOT,WIN_TOP,BUILD_LIMITS,createState,createHistory,applyChanges,wallKey,pickEdge,pathEdges,wallPieces,edgeGeom,placeEdge,toggleOpening,eraseEdge,fillFloors,initWalls,dispose,setOn,isEnabled,setTool,setFloorMode,beginPaint,dragPaint,endPaint};')(()=>{});
+  // 1) 纯逻辑：门/窗洞切块除洞口外全覆盖（网格采样，原实现窗顶两角缺墙皮）
+  {
+    const m=mkMod(),cell=2,side=(cell-m.DOOR_W)/2,step=0.05;
+    const cover=(pieces,x,y)=>pieces.some(p=>x>=p.o-1e-9&&x<=p.o+p.w+1e-9&&y>=p.y0-1e-9&&y<=p.y1+1e-9);
+    const scan=(pieces,holes,label)=>{
+      let bad=0;
+      for(let x=step/2;x<cell;x+=step)for(let y=step/2;y<m.WALL_H;y+=step){
+        const inHole=holes.some(h=>x>h[0]&&x<h[1]&&y>h[2]&&y<h[3]);
+        if(cover(pieces,x,y)===inHole)bad++;
+      }
+      ok(bad===0,label);
+    };
+    scan(m.wallPieces({kind:'door'},cell),[[side,side+m.DOOR_W,0,m.DOOR_H]],'门洞切块除门洞外全覆盖');
+    scan(m.wallPieces({kind:'window'},cell),[[side,side+m.DOOR_W,m.WIN_BOT,m.WIN_TOP]],'窗洞切块除窗口外全覆盖（原实现窗顶两角缺墙皮）');
+    scan(m.wallPieces(null,cell),[],'整墙切块全覆盖');
+  }
+  // 2) 变更单语义：placeEdge/toggleOpening/eraseEdge
+  {
+    const m=mkMod(); const st=m.createState();
+    ok(m.placeEdge(st,0,0,m.WALL_N,1,0).length===0,'出界墙边拒收');
+    ok(m.toggleOpening(m.createState(),'0,0,0','door').length===0,'无墙不挂门窗');
+    const ch=m.placeEdge(st,0,0,m.WALL_N,1,5);
+    ok(ch.length===1&&ch[0].before===null&&ch[0].after===1,'新墙变更单 before=null after=材质');
+    m.applyChanges(st,ch);
+    ok(m.placeEdge(st,0,0,m.WALL_N,1,5).length===0,'同材质重复放=无操作');
+    const d=m.toggleOpening(st,'0,0,0','door');
+    ok(d.length===1&&d[0].after.kind==='door','有墙可装门');
+    m.applyChanges(st,d);
+    const d2=m.toggleOpening(st,'0,0,0','door');
+    ok(d2.length===1&&d2[0].after===null,'同种再点=拆掉恢复整墙');
+    m.applyChanges(st,d2);
+    m.applyChanges(st,m.toggleOpening(st,'0,0,0','window'));
+    const w3=m.toggleOpening(st,'0,0,0','door');
+    ok(w3.length===1&&w3[0].before.kind==='window'&&w3[0].after.kind==='door','异种=替换');
+    m.applyChanges(st,w3);
+    const e=m.eraseEdge(st,'0,0,0');
+    ok(e.length===2&&e[0].coll==='openings'&&e[1].coll==='walls','擦墙先拆门窗再拆墙');
+  }
+  // 3) fillFloors：连通同值、异值不跨、空地配额扣现有量
+  {
+    const m=mkMod();
+    const st=m.createState();
+    st.floors.set('0,0',1); st.floors.set('1,0',2);
+    const ch=m.fillFloors(st,0,0,3,5);
+    ok(ch.length===1&&ch[0].key==='0,0'&&ch[0].before===1,'填充只换连通同值区域，不跨异值');
+    const st2=m.createState();
+    for(let i=0;i<m.BUILD_LIMITS.floors-2;i++) st2.floors.set(`${-100-i},0`,1);
+    const ch2=m.fillFloors(st2,0,0,3,5);
+    ok(ch2.length===2,'空地填充配额=上限减现有量（原实现可冲到双倍上限）');
+  }
+  // 4) 运行时：桩 THREE 驱动真实交互（画墙/装拆门/擦除/矩形铺地/整体撤销/区域填充）
+  {
+    const toasts=[];
+    const inst=()=>({instanceMatrix:{setUsage(){},needsUpdate:false},instanceColor:null,setMatrixAt(){},setColorAt(){},count:0});
+    class InstancedMesh{constructor(){Object.assign(this,inst());}}
+    class Mesh{constructor(){this.position={set(){}};this.scale={set(){return this;},multiplyScalar(){}};this.rotation={};this.visible=false;this.renderOrder=0;this.material={color:{setHex(){}}};}}
+    const THREE={BoxGeometry:class{},PlaneGeometry:class{},MeshLambertMaterial:class{},MeshBasicMaterial:class{},DynamicDrawUsage:1,InstancedMesh,Mesh,
+      Object3D:class{constructor(){this.position={set(){}};this.scale={set(){}};}updateMatrix(){}},Color:class{setHex(){}}};
+    const m=mkMod();
+    const ctx={THREE,scene:{add(){}},SB_SIZE:20,CELL:1,history:m.createHistory(),state:m.createState(),toast:t=>toasts.push(t),onChange(){}};
+    m.initWalls(ctx);
+    m.setOn(true);
+    ok(m.isEnabled(),'建造开启');
+    m.setTool('wall');
+    m.beginPaint(0.5,0.5); m.endPaint();
+    ok(ctx.state.walls.has('1,0,0')&&ctx.history.canUndo,'单击画墙入档可撤销');
+    m.setTool('door');
+    m.beginPaint(0.5,0.5);
+    ok(ctx.state.openings.get('1,0,0')?.kind==='door','点墙装门');
+    m.beginPaint(0.5,0.5);
+    ok(!ctx.state.openings.has('1,0,0'),'再点拆门恢复整墙');
+    m.setTool('erase');
+    m.beginPaint(0.5,0.5);
+    ok(!ctx.state.walls.has('1,0,0'),'擦除工具拆墙');
+    m.setTool('floor'); m.setFloorMode(1);
+    m.beginPaint(0.5,0.5); m.dragPaint(2.5,2.5); m.endPaint();
+    ok(ctx.state.floors.size===9,'矩形铺地板 3×3 落格');
+    const undone=ctx.history.undo(ctx.state);
+    ok(undone&&ctx.state.floors.size===0,'一笔矩形地板整体撤销');
+    m.setFloorMode(2);
+    m.beginPaint(0.5,0.5);
+    ok(ctx.state.floors.size>0&&toasts.some(t=>String(t).startsWith('填充了')),'区域填充一笔完成并提示');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
