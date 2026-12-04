@@ -217,7 +217,7 @@ export function tick() {
   const e = t.entry;
   if (cur !== e) { // 换目标：出范围事件
     if (cur) { cur.state.inRange = false; }
-    cur = e; e.state.inRange = true; triggered = false; holdT = 0; losT = 0;
+    cur = e; e.state.inRange = true; triggered = false; holdT = 0; losT = 0; losOk = true; // 新目标先放行（los 物标本帧立即复检；los=false 物体不被上一目标的遮挡残留误挡）
   }
   // 视线遮挡：射线从玩家胸口到交互点，被墙挡住则不可交互（每0.5s复检一次）
   losT -= 0.1;
@@ -249,11 +249,12 @@ export function tick() {
 // 按键/长按推进（主循环调用 dt 秒）
 export function keyTick(dt, eDown) {
   if (!cur || busy) return;
+  const canAct = !cur.def.los || losOk; // 视线被挡时不只藏提示，触发也要挡（隔墙按E/长按采集此前可穿透）
   if (cur.def.mode === 'press' || cur.def.mode === 'menu') {
-    if (eDown && !cur.state.eLatch) { cur.state.eLatch = true; tryInteract(cur); }
+    if (eDown && !cur.state.eLatch && canAct) { cur.state.eLatch = true; tryInteract(cur); }
     if (!eDown) cur.state.eLatch = false;
   } else if (cur.def.mode === 'hold') {
-    if (eDown) {
+    if (eDown && canAct) {
       holdT += dt;
       const need = (cur.def.cfg && cur.def.cfg.holdTime) || 1.5;
       const fill = document.getElementById('interactBarFill');

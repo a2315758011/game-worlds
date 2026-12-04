@@ -2028,5 +2028,67 @@ console.log('套件55：自动错误上报限流与落档');
   ok(toasts.length===1,'toast 只提示一次');
 }
 
+// ---------- 套件56：统一交互系统（dlc/interact.js，视线遮挡须挡触发） ----------
+console.log('套件56：统一交互系统');
+{
+  const isrc=readFileSync(join(root,'dlc/interact.js'),'utf-8');
+  ok(/cur = e; e\.state\.inRange = true; triggered = false; holdT = 0; losT = 0; losOk = true;/.test(isrc),'换目标时重置视线状态（防上一目标遮挡残留误挡los=false物体）');
+  ok(isrc.includes('const canAct = !cur.def.los || losOk;'),'按键触发路径含视线检查');
+  ok(isrc.includes('if (eDown && !cur.state.eLatch && canAct)'),'press/menu 触发被视线挡住');
+  ok(isrc.includes('if (eDown && canAct) {'),'hold 蓄力被视线挡住');
+  // 行为：桩 document/localStorage/addEventListener/setInterval，驱动真实模块
+  const el=()=>({style:{},appendChild(){},addEventListener(){},querySelector:()=>({}),querySelectorAll:()=>[]});
+  const docStub={createElement:el,getElementById:()=>null,body:{appendChild(){}}};
+  const lsStub={getItem:()=>null,setItem:()=>{}};
+  const mod=new Function('document','addEventListener','setInterval','localStorage',
+    isrc.replace(/export (function|class|const)/g,'$1')+
+    '\nreturn {register,unregister,initInteract,tick,keyTick,isBusy};')(
+    docStub, ()=>{}, ()=>{}, lsStub);
+  let px=2,pz=0,losResult=false;
+  const shopOpens=[],doorToggles=[],items=[];
+  const C={
+    THREE:{Box3:THREE.Box3},scene:{},
+    playerPos:()=>[px,pz],
+    toast:()=>{},
+    openShop:n=>shopOpens.push(n),
+    toggleDoor:()=>{doorToggles.push(1);return 1;},
+    giveItem:k=>items.push(k),
+    checkLos:()=>losResult,
+    setPlayer(){},mapKey:'t',
+  };
+  mod.initInteract(C);
+  const mk=()=>({userData:{},updateWorldMatrix(){},traverse(){}});
+  const shop=mk(); ok(mod.register(shop,'shop',3,0),'商店注册成功');
+  // 玩家(2,0)：商店在范围，视线被挡 → 按E不得触发（修复点）
+  mod.tick();
+  mod.keyTick(0,true);
+  ok(shopOpens.length===0,'视线被挡时按E不开商店');
+  mod.keyTick(0,false);
+  // 视线恢复（0.5s复检周期，tick 6次后复检）
+  losResult=true;
+  for(let i=0;i<6;i++)mod.tick();
+  mod.keyTick(0,true);
+  ok(shopOpens.length===1,'视线恢复后按E正常交互');
+  mod.keyTick(0,false);
+  // 换目标重置：门(los=false)不被上一目标的遮挡残留误挡
+  const door=mk(); ok(mod.register(door,'door',0,0.5),'门注册成功');
+  losResult=false; px=0; pz=0;
+  mod.tick(); // 换目标到门，losOk 重置 true，门 los=false 不复检
+  mod.keyTick(0,true);
+  ok(doorToggles.length===1,'换目标到无需视线的门，按E不被残留遮挡误挡');
+  mod.keyTick(0,false);
+  // 长按采集：视线被挡不蓄力，恢复后蓄满触发
+  const node=mk(); const e3=mod.register(node,'resource_node',0,0);
+  ok(e3&&e3.def.mode==='hold','采集点注册为长按交互');
+  e3.def.cfg={yield:'wood',yieldName:'木头'};
+  mod.tick(); // 采集点最近(0) vs 门(0.5)，换目标后 losT=0 立即复检=false
+  for(let i=0;i<10;i++)mod.keyTick(0.1,true);
+  ok(items.length===0,'视线被挡时长按不蓄力不产出');
+  losResult=true;
+  for(let i=0;i<6;i++)mod.tick();
+  mod.keyTick(1.6,true);
+  ok(items.length===1&&items[0]==='wood','视线恢复后蓄满1.5秒产出采集物');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
