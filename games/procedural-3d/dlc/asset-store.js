@@ -137,7 +137,7 @@ export function renderHotbarExtras(hotbarEl, placeKind, onPick, maxSlots = 3) {
       const k = 'u:' + rec.id;
       const d = document.createElement('div');
       d.className = 'slot' + (placeKind === k ? ' sel' : '');
-      d.innerHTML = `${rec.icon || '📦'}<span class="cnt">∞</span>`;
+      d.innerHTML = `${esc(rec.icon) || '📦'}<span class="cnt">∞</span>`;
       d.title = rec.name + '（背包资源）';
       d.onclick = () => onPick(k, rec.name);
       bagBtn ? hotbarEl.insertBefore(d, bagBtn) : hotbarEl.appendChild(d);
@@ -274,7 +274,7 @@ export async function renderStoreTab(body, ui) {
     } catch (e) { ui.toast('下载失败：' + (e && e.message)); }
   });
   body.querySelectorAll('[data-ugcdl]').forEach(el => el.onclick = async () => {
-    const [packId, file] = el.dataset.ugcdl.split('|');
+    const v = el.dataset.ugcdl, sep = v.indexOf('|'), packId = v.slice(0, sep), file = v.slice(sep + 1);
     try {
       const { UgcStore } = await import('../ugc/ugc-core.js');
       const rec = await new UgcStore().get(packId); if (!rec) throw new Error('找不到上传包');

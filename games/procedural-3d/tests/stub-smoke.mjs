@@ -2845,5 +2845,29 @@ console.log('套件70：资源体检');
   ok(!html.includes('<img') && html.includes('&lt;img'), '报告渲染对问题文案做转义（注入不生效）');
 }
 
+// ---------- 套件71：资源商店+背包（dlc/asset-store.js，修背包图标未转义+ugcdl竖线错切） ----------
+console.log('套件71：资源商店+背包');
+{
+  const src = readFileSync(join(root,'dlc/asset-store.js'),'utf-8');
+  ok(src.includes("esc(rec.icon) || '📦'"), '背包槽位图标经esc转义（官方manifest被污染也不注入，与全文件口径一致）');
+  ok(src.includes("v.indexOf('|')"), 'ugcdl改用首个竖线定位切分');
+  // 提取纯函数做行为测试
+  const fns = new Function(src.replace(/export /g, '') + '\nreturn {esc,fmtB,fmtSize};')();
+  ok(fns.esc('<img src=x onerror=alert(1)>') === '&lt;img src=x onerror=alert(1)&gt;', 'esc：尖括号注入被转义');
+  ok(fns.esc('"') === '&quot;' && fns.esc("'") === '&#39;' && fns.esc('&') === '&amp;', 'esc：引号与&转义正确');
+  ok(fns.esc(null) === '' && fns.esc(undefined) === '', 'esc：空值归空串（背包图标兜底📦仍生效）');
+  ok(fns.fmtB(1048576) === '1.0 MB' && fns.fmtB(1536) === '2 KB', 'fmtB：MB/KB换算正确');
+  ok(fns.fmtSize(1048576) === '1.0MB' && fns.fmtSize(2048) === '2KB', 'fmtSize：资源列表尺寸换算正确');
+  // 提取ugcdl解析行，验证含竖线的文件名不再错切
+  const line = src.split('\n').find(l => l.includes('el.dataset.ugcdl'));
+  const parse = new Function('ds', line.replace('el.dataset.ugcdl', 'ds') + '\nreturn [packId, file];');
+  const [p1, f1] = parse('p1|m/model.glb');
+  ok(p1 === 'p1' && f1 === 'm/model.glb', 'ugcdl解析：常规包ID与文件路径正确');
+  const [p2, f2] = parse('p1|m/mo|del.glb');
+  ok(p2 === 'p1' && f2 === 'm/mo|del.glb', 'ugcdl解析：文件名含竖线只切第一段（旧split会错切成3段）');
+  const [p3, f3] = parse('p1|');
+  ok(p3 === 'p1' && f3 === '', 'ugcdl解析：空文件路径不抛异常');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
