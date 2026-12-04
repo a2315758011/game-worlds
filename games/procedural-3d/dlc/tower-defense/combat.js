@@ -176,9 +176,23 @@ function spawnFromBlock(b,forceMon){
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
       atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
-      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false};
+      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false};
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
+}
+
+// ---------- 精英Boss（玩法冲刺R2：阶段完成的高潮时刻） ----------
+// 精英=随机怪物放大：生命×5、攻击×1.5、体型×1.6，血量低于30%狂暴（速度+50%、攻击+30%）
+export function makeBossCfg(mon){
+  const a=mon.attrs||{};
+  return {...mon, name:'精英·'+(mon.name||'怪物'), boss:true,
+    attrs:{...a, hp:Math.round((a.hp||100)*5), atk:Math.round((a.atk||10)*1.5)},
+    size:{...(mon.size||{}), s:(mon.size&&mon.size.s||1)*1.6}};
+}
+export function combatSpawnBoss(){
+  if(!C)return false;
+  const mon=pickMonster(); if(!mon)return false;
+  return combatSpawnOne(makeBossCfg(mon));
 }
 
 // ---------- 玩家受伤 ----------
@@ -379,6 +393,11 @@ export function combatTick(dt,t){
   }
   for(const m of myMonsters.values()){
     const beh=m.cfg.beh||'melee';
+    // 精英狂暴：血量低于30%一次性触发（速度+50%、攻击+30%）
+    if(m.boss&&!m.enraged&&m.hp<m.maxhp*0.3){
+      m.enraged=true; m.spd*=1.5; m.atk=Math.round(m.atk*1.3);
+      C.toast('⚠️ '+(m.cfg.name||'精英')+' 狂暴了！');
+    }
     // 冲锋状态机优先于索敌：蓄力与冲刺期间不重新索敌（方向已锁定，走位可躲）
     if(beh==='charge'&&m.state!=='idle'){
       if(m.state==='windup'){

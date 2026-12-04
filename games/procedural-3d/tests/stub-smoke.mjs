@@ -2450,5 +2450,37 @@ console.log('套件62：交互冲刺R3交互高亮');
   }
 }
 
+// ---------- 套件63：玩法冲刺R2精英Boss战（阶段完成高潮时刻+狂暴机制） ----------
+console.log('套件63：玩法冲刺R2精英Boss战');
+{
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  // 1) 源码断言：精英配置与狂暴在位
+  ok(csrc.includes("name:'精英·'+(mon.name||'怪物'), boss:true"),'精英名前缀与boss标记');
+  ok(csrc.includes('hp:Math.round((a.hp||100)*5), atk:Math.round((a.atk||10)*1.5)'),'精英生命×5攻击×1.5');
+  ok(csrc.includes('s:(mon.size&&mon.size.s||1)*1.6'),'精英体型×1.6');
+  ok(csrc.includes('if(m.boss&&!m.enraged&&m.hp<m.maxhp*0.3)'),'狂暴门闩：血量低于30%一次性触发');
+  ok(csrc.includes('m.enraged=true; m.spd*=1.5; m.atk=Math.round(m.atk*1.3);'),'狂暴加成：速度+50%攻击+30%');
+  ok(csrc.includes('return combatSpawnOne(makeBossCfg(mon));'),'精英走实战刷怪通道（追人可打有血条）');
+  ok(tsrc.includes('C.combat.combatSpawnBoss(); C.toast'), '阶段完成触发精英来袭');
+  // 2) 行为：提取真实 makeBossCfg 验证缩放数学
+  {
+    const bm=csrc.match(/export function makeBossCfg\(mon\)\{[\s\S]*?\n\}/);
+    ok(!!bm,'精英配置函数可提取');
+    if(bm){
+      const makeBossCfg=new Function(bm[0].replace('export function','function')+'\nreturn makeBossCfg;')();
+      const mon={id:'d-wolf',name:'狼人',cur:'werewolf',attrs:{hp:240,atk:26,spd:1.8},
+        size:{bw:1.3,bh:2.0,bd:0.7,s:1,mx:1,my:1,mz:1},anim:{map:{}},w:1,beh:'charge'};
+      const b=makeBossCfg(mon);
+      ok(b.name==='精英·狼人'&&b.boss===true,'精英命名与标记正确');
+      ok(b.attrs.hp===1200&&b.attrs.atk===39&&b.attrs.spd===1.8,'生命×5(1200)攻击×1.5(39)速度不变');
+      ok(b.size.s===1.6&&b.size.bw===1.3,'体型倍率×1.6且基础尺寸保留');
+      ok(b.beh==='charge'&&b.w===1,'行为字段与权重原样保留（冲锋精英会冲锋）');
+      const e=makeBossCfg({name:'x'});
+      ok(e.attrs.hp===500&&e.attrs.atk===15&&e.size.s===1.6,'缺省属性兜底不崩');
+    }
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

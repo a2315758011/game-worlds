@@ -109,7 +109,9 @@ function reconcile(){
   const bonus=grantStages(st,st.totalKills);
   applyUpgrades(); save(); refreshChip();
   if(levels>0)C.toast('⬆️ 升到 Lv.'+st.level+'！打开 🏆 试炼面板用试炼币强化自己');
-  if(bonus>0)C.toast('🏆 阶段完成：'+(TRIAL_STAGES[st.stageDone-1]||{}).n+' 奖励 '+bonus+' 试炼币');
+  if(bonus>0){ C.toast('🏆 阶段完成：'+(TRIAL_STAGES[st.stageDone-1]||{}).n+' 奖励 '+bonus+' 试炼币');
+    // 玩法冲刺R2：阶段完成刷出精英怪（高潮时刻），击倒拿大额经验与试炼币
+    try{ if(C.combat&&C.combat.combatSpawnBoss){ C.combat.combatSpawnBoss(); C.toast('⚠️ 精英来袭！击倒它拿大奖'); } }catch(e){} }
 }
 export function trialTick(dt){ // 主循环驱动：对账 + 界面节流刷新
   reconcile();
