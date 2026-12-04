@@ -1459,23 +1459,27 @@ console.log('套件38：统一HUD布局系统与设置中心');
 // ---------- 套件39：首屏下载速度显示（流式下载+9秒提示不误报） ----------
 console.log('套件39：首屏下载速度显示');
 {
-  ok(html.includes('function __bootSpeed')&&html.includes('async function __bootFetch'),'首屏具备流式下载与速度显示函数');
-  ok(/THREE=await import\(await __bootFetch\('\.\/three\.module\.min\.js',__bootSpeed\)\)/.test(html),'引擎文件走流式下载并显示速度');
+  ok(html.includes('function __bootSpeed')&&html.includes('async function __bootBuf'),'首屏具备流式下载与速度显示函数');
+  ok(/THREE=await import\(URL\.createObjectURL\(new Blob\(\[modSrc\]/.test(html),'引擎文件走流式下载并显示速度');
   ok(html.split('},9000);').length-1===1,'9秒定时器只保留一份');
   ok(/if\(window\.__gw3d_downloading\)\{[\s\S]*?return;[\s\S]*?\}\s*showStuck\(''\);/.test(html),'下载中不弹卡住框，仅其他阶段提示');
   const storeSrc=readFileSync(join(root,'dlc/asset-store.js'),'utf-8');
   ok(storeSrc.includes('async function fetchWithSpeed')&&storeSrc.includes('buf = await fetchWithSpeed(path);'),'资源包下载走带速度的流式获取');
   ok(storeSrc.includes("dlPillShow('下载中… ")&&storeSrc.includes('dlPillHide()'),'下载浮条显示速度并在完成后隐藏');
-  // 行为测试：流式读取累计字节并返回本地地址
-  const bootSrc=html.slice(html.indexOf('async function __bootFetch'),html.indexOf('window.__gw3d_downloading=true;'));
+  // 行为测试：流式读取累计字节并返回二进制内容（引擎依赖改写导入见第56轮）
+  const bootSrc=html.slice(html.indexOf('async function __bootBuf'),html.indexOf('window.__gw3d_downloading=true;'));
   const rs=new ReadableStream({start(c){c.enqueue(new Uint8Array(1024).fill(65));c.enqueue(new Uint8Array(512).fill(66));c.close();}});
   const prog=[];
-  const fn=new Function('fetch','performance','URL','Blob','window',bootSrc+';return __bootFetch;');
-  const bootFetch=fn(async()=>new Response(rs,{headers:{'content-length':'1536'}}),performance,URL,Blob,{ReadableStream});
-  const url=await bootFetch('./x.js',(got,total)=>prog.push([got,total]));
-  ok(typeof url==='string'&&url.startsWith('blob:'),'流式下载返回本地地址');
+  const fn=new Function('fetch','performance','URL','Blob','window',bootSrc+';return __bootBuf;');
+  const bootBuf=fn(async()=>new Response(rs,{headers:{'content-length':'1536'}}),performance,URL,Blob,{ReadableStream});
+  const buf=await bootBuf('./x.js',(got,total)=>prog.push([got,total]));
+  ok(buf instanceof Uint8Array&&buf.length===1536,'流式下载返回累计二进制内容');
+  ok(buf[0]===65&&buf[1535]===66,'分块内容完整拼接');
   ok(prog.length===2&&prog[0][0]===1024&&prog[1][0]===1536,'进度回调按块累计字节数');
   ok(prog[1][1]===1536,'总大小取自响应头');
+  // 第56轮：引擎导入前把内部依赖 './three.core.min.js' 改写为 blob 地址（修复 blob 模块相对依赖无法解析、永远走国外备用源的 bug）
+  ok(html.includes("const coreURL=URL.createObjectURL(new Blob([await __bootBuf('./three.core.min.js',__bootSpeed)]"),'引擎依赖先流式下载为本地地址');
+  ok(html.includes(".split('./three.core.min.js').join(coreURL)")&&html.includes("decode(await __bootBuf('./three.module.min.js'"),'引擎源码依赖指向改写后导入');
 }
 
 // ---------- 套件40：第25轮——报错弹窗门控+气泡计时器竞态+下载浮条失败收起 ----------
