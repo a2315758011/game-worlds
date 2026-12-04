@@ -2568,5 +2568,29 @@ console.log('套件65：玩法冲刺R4升级三选一');
   }
 }
 
+// ---------- 套件66：玩法冲刺R5数值曲线仿真（成长节奏可解释） ----------
+console.log('套件66：玩法冲刺R5数值曲线仿真');
+{
+  const T=await import('file://'+join(root,'dlc/trial.js'));
+  // 怪物权重期望：史莱姆4/巨鼠3/森林怪2/狼人1 → 期望生命107
+  const expHp=(4*60+3*90+2*160+1*240)/10;
+  ok(expHp===107,'怪物权重期望生命=107（数值表口径）');
+  // 击杀收益：期望怪 xp18 币10
+  const r0=T.killReward(expHp);
+  ok(r0.xp===18&&r0.coins===10,'期望怪单杀收益：18经验+10币');
+  // 阶段节奏：80杀（全阶段）用时按每杀4.5秒≈6分钟；等级应到8级上下（不封顶不虚高）
+  const st=T.newTrialState();
+  for(let i=0;i<80;i++)T.grantKill(st,expHp);
+  ok(st.level>=7&&st.level<=9,'通关五阶段（80杀）等级落在7-9级（长线成长空间足）');
+  // 经济：80杀基础币+阶段奖1670 ≈ 2470，商店总盘2830 → 约1.5个通关周期买满，长线有目标
+  const shopTotal=[60,110,180,270,380].reduce((a,b)=>a+b,0)+[50,100,160,240,340].reduce((a,b)=>a+b,0)+[55,105,170,250,360].reduce((a,b)=>a+b,0);
+  ok(shopTotal===2830,'商店总盘2830币');
+  ok(st.coins+1670<shopTotal,'单次通关（80杀+阶段奖）买不满商店——留长线目标');
+  ok(st.coins+1670>shopTotal*0.6,'单次通关可买过六成商店——单局反馈足够');
+  // 精英奖励：期望怪精英生命535 → 单杀333经验+32币（高潮时刻值得打）
+  const bossR=T.killReward(Math.round(expHp*5));
+  ok(bossR.xp===89&&bossR.coins===32,'精英单杀收益：89经验+32币（约5倍普通怪）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
