@@ -129,6 +129,16 @@
       "url": "games/world-20/index.html",
       "cover": "ice",
       "status": "open"
+    },
+    {
+      "num": 30,
+      "id": "world-30",
+      "name": "30号世界 · 江卫要塞",
+      "creator": "jiaming",
+      "description": "三十号世界：生存建造塔防——白天砍树采石、修墙架塔，夜晚怪物攻城；点击兵营「江」出兵迎敌，守住你的城堡！",
+      "url": "games/world-30/index.html",
+      "cover": "forest",
+      "status": "open"
     }
   ]
 }

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>30号世界 · 江卫要塞</title>
+<style>
+:root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;left:12px;top:12px;z-index:3;padding:8px 14px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);line-height:1.7}
+#hud b{color:#3d6b52}
+#hpbar{width:150px;height:8px;border-radius:99px;background:#e8d8c8;overflow:hidden;margin-top:2px}
+#hpfill{height:100%;width:100%;background:#e2574c;border-radius:99px;transition:width .2s}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4}
+#btns{position:fixed;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#btns button{border:2px solid #fff;background:#edf8f4e0;color:#52706e;padding:10px 14px;border-radius:14px;font-size:13px;font-weight:850;cursor:pointer;backdrop-filter:blur(6px)}
+#btns button:active{transform:scale(.95)}
+#btns button.on{background:#ffe9a8;color:#8a6a1f}
+#btns button:disabled{opacity:.45}
+#atk{position:fixed;left:16px;bottom:16px;z-index:3;width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:#ffd9a0d8;color:#8a5a2a;font-size:15px;font-weight:900;cursor:pointer;backdrop-filter:blur(6px)}
+#over{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#1c2b3acc}
+#over .card{background:#fffdf0;border:3px solid #fff;border-radius:22px;padding:28px 34px;text-align:center;color:#52718a}
+#over h2{margin:0 0 8px;font-size:24px}
+#over p{margin:6px 0;font-size:14px;font-weight:700}
+#over button{margin-top:12px;border:0;background:#5aa469;color:#fff;padding:12px 26px;border-radius:14px;font-size:15px;font-weight:900;cursor:pointer}
+#tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 14px;border-radius:999px;background:#fffdf0d8;border:2px solid #fff;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud"></div>
+<div id="tip">白天囤物资修防线，夜晚守住城堡！</div>
+<div id="toast"></div>
+<button id="atk">攻击</button>
+<div id="btns">
+  <button id="bWall">🪵 建墙（木10）</button>
+  <button id="bTower">🏹 建箭塔（木20+石10）</button>
+  <button id="bSoldier">🏯 江·出兵（木15）</button>
+</div>
+<div id="over"><div class="card"><h2>🏰 城堡陷落了…</h2><p id="ovText"></p><button id="restart">再来一局</button></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- 基础 ---------- */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bc9d1);
+scene.fog = new THREE.Fog(0x9bc9d1, 60, 140);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 400);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(40,60,25); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a9a6a, .7));
+addEventListener('resize', ()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+const ARENA = 72, GRID = 4;
+const mat = (c,e=0.55)=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:e});
+const box = (w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+const V3 = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const dist2 = (a,b)=>{const dx=a.x-b.x,dz=a.z-b.z;return Math.sqrt(dx*dx+dz*dz);};
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast._t);toast._t=setTimeout(()=>t.opacity=0,0);clearTimeout(toast._tt);toast._tt=setTimeout(()=>t.style.opacity=0,1600);}
+
+function labelSprite(text, bg='#e2574c'){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle=bg;g.beginPath();g.arc(128,128,110,0,7);g.fill();
+  g.lineWidth=10;g.strokeStyle='#fff';g.stroke();
+  g.fillStyle='#fff';g.font='900 130px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign='center';g.textBaseline='middle';g.fillText(text,128,138);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+  s.scale.set(6,6,1);return s;
+}
+
+/* ---------- 地面与资源点 ---------- */
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48), mat(0x7fae62));
+ground.position.y=-1; scene.add(ground);
+
+const nodes=[]; // 资源点 {mesh, type, hp, alive, respawn}
+function addNode(type,x,z){
+  const g=new THREE.Group();
+  if(type==='wood'){
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.6,3,7),mat(0x8a5a3a));trunk.position.y=1.5;g.add(trunk);
+    const leaf=new THREE.Mesh(new THREE.ConeGeometry(2.2,4,8),mat(0x4e8f4e));leaf.position.y=4.6;g.add(leaf);
+  }else{
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),mat(0x9aa0a6));r.position.y=.9;r.scale.y=.75;g.add(r);
+  }
+  g.position.set(x,0,z);scene.add(g);
+  nodes.push({g,type,hp:3,alive:true,respawn:0,home:V3(x,0,z)});
+}
+for(let i=0;i<26;i++){const a=Math.random()*6.28,r=18+Math.random()*(ARENA-24);addNode('wood',Math.cos(a)*r,Math.sin(a)*r);}
+for(let i=0;i<18;i++){const a=Math.random()*6.28,r=18+Math.random()*(ARENA-24);addNode('stone',Math.cos(a)*r,Math.sin(a)*r);}
+
+/* ---------- 城堡与兵营「江」 ---------- */
+const base=new THREE.Group();
+{
+  const keep=box(6,7,6,0xcfc4b0);keep.position.y=3.5;base.add(keep);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(5,3.4,4),mat(0xc0504a));roof.position.y=8.6;roof.rotation.y=Math.PI/4;base.add(roof);
+  for(const [x,z] of [[-4.5,-4.5],[4.5,-4.5],[-4.5,4.5],[4.5,4.5]]){
+    const t=box(2,5,2,0xbfb49e);t.position.set(x,2.5,z);base.add(t);
+    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.7,2.2,4),mat(0xc0504a));tr.position.set(x,6.1,z);tr.rotation.y=Math.PI/4;base.add(tr);
+  }
+}
+scene.add(base);
+
+const barracks=new THREE.Group();
+{
+  const body=box(5,3.4,4,0xd8a24e);body.position.y=1.7;barracks.add(body);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),mat(0x8a5a3a));roof.position.y=4.4;roof.rotation.y=Math.PI/4;barracks.add(roof);
+  const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3),mat(0x666));flagPole.position.set(2,5.5,0);barracks.add(flagPole);
+  const flag=box(1.4,.9,.06,0xe2574c);flag.position.set(2.8,6.4,0);barracks.add(flag);
+  const lb=labelSprite('江');lb.position.set(0,7.6,0);barracks.add(lb);
+}
+barracks.position.set(10,0,6);scene.add(barracks);
+const BARRACKS_POS=V3(10,0,6);
+
+/* ---------- 玩家 ---------- */
+const player=new THREE.Group();
+{
+  const body=box(1.2,1.6,.9,0x4a7fb5);body.position.y=1.5;player.add(body);
+  const head=box(.9,.9,.9,0xf2c9a0);head.position.y=2.8;player.add(head);
+  const sword=box(.18,1.8,.18,0xd8dde2);sword.position.set(1,1.6,.4);sword.rotation.x=-.5;player.add(sword);
+}
+player.position.set(-8,0,10);scene.add(player);
+const playerState={hp:100,maxHp:100,atkCd:0};
+
+/* ---------- 相机控制 ---------- */
+let camYaw=0,camPitch=.55,camDist=16;
+let dragId=null,lastX=0,lastY=0;
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')gather();});
+addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.clientX<innerWidth*.45){joystickId=e.pointerId;joyStart={x:e.clientX,y:e.clientY};joyPos={x:0,y:0};return;}
+  dragId=e.pointerId;lastX=e.clientX;lastY=e.clientY;
+  if(buildMode)placeBuild();
+  else if(e.pointerType!=='touch')playerAttack();
+});
+addEventListener('pointermove',e=>{
+  if(e.pointerId===joystickId){
+    const dx=e.clientX-joyStart.x,dy=e.clientY-joyStart.y,l=Math.hypot(dx,dy);
+    joyPos=l>8?{x:dx/l,y:dy/l}:{x:0,y:0};return;
+  }
+  if(e.pointerId!==dragId)return;
+  camYaw-=(e.clientX-lastX)*.006;camPitch=Math.min(1.2,Math.max(.15,camPitch+(e.clientY-lastY)*.004));
+  lastX=e.clientX;lastY=e.clientY;
+});
+addEventListener('pointerup',e=>{
+  if(e.pointerId===joystickId){joystickId=null;joyPos={x:0,y:0};}
+  if(e.pointerId===dragId)dragId=null;
+});
+let joystickId=null,joyStart=null,joyPos={x:0,y:0};
+
+/* ---------- 游戏状态 ---------- */
+let res, wave, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, arrows, spawnQueue, spawnTimer;
+let buildMode=null, ghost=null;
+
+function reset(){
+  res={wood:60,stone:30};wave=0;phase='day';dayTimer=40;baseHP=100;over=false;
+  enemies=[];soldiers=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
+  player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;
+  for(const t of [...towers,...walls])scene.remove(t.g);
+  for(const n of nodes){n.alive=true;n.hp=3;n.g.visible=true;n.respawn=0;}
+  document.getElementById('over').style.display='none';
+  document.getElementById('tip').style.display='block';
+  toast('欢迎来到 30 号世界！先去砍树采石吧');
+}
+
+/* ---------- 建造 ---------- */
+function setBuildMode(kind){
+  if(buildMode===kind){buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}return;}
+  if(kind==='wall'&&res.wood<10){toast('木头不够，需要 10 木');return;}
+  if(kind==='tower'&&(res.wood<20||res.stone<10)){toast('材料不够，需要 20 木 + 10 石');return;}
+  buildMode=kind;
+  if(ghost)scene.remove(ghost);
+  ghost = kind==='wall'? box(3.6,3,1.2,0xc9b28a) : new THREE.Group();
+  if(kind==='tower'){
+    const t=box(2.4,4.4,2.4,0xbfb49e);t.position.y=2.2;ghost.add(t);
+    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.8,4),mat(0xc0504a));tr.position.y=5.2;tr.rotation.y=Math.PI/4;ghost.add(tr);
+  }
+  ghost.material&&(ghost.material=new THREE.MeshStandardMaterial({color:0xc9b28a,transparent:true,opacity:.6,flatShading:true}));
+  scene.add(ghost);
+  document.getElementById('bWall').classList.toggle('on',kind==='wall');
+  document.getElementById('bTower').classList.toggle('on',kind==='tower');
+}
+function buildSpot(){
+  const p=player.position.clone().add(new THREE.Vector3(Math.sin(camYaw),0,Math.cos(camYaw)).multiplyScalar(6));
+  p.x=Math.round(p.x/GRID)*GRID;p.z=Math.round(p.z/GRID)*GRID;
+  const d=Math.hypot(p.x,p.z);
+  if(d>ARENA-4){p.multiplyScalar((ARENA-4)/d);}
+  return p;
+}
+function placeBuild(){
+  if(!buildMode||!ghost)return;
+  const p=buildSpot();
+  if(dist2(p,base.position)<8){toast('离城堡太近了，往外一点');return;}
+  if(buildMode==='wall'){
+    if(res.wood<10){toast('木头不够');return;}
+    res.wood-=10;
+    const g=box(3.6,3,1.2,0xc9b28a);g.position.set(p.x,1.5,p.z);g.rotation.y=camYaw;scene.add(g);
+    walls.push({g,hp:60,maxHp:60});
+  }else{
+    if(res.wood<20||res.stone<10){toast('材料不够');return;}
+    res.wood-=20;res.stone-=10;
+    const g=new THREE.Group();
+    const t=box(2.4,4.4,2.4,0xbfb49e);t.position.y=2.2;g.add(t);
+    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.8,4),mat(0xc0504a));tr.position.y=5.2;tr.rotation.y=Math.PI/4;g.add(tr);
+    g.position.set(p.x,0,p.z);scene.add(g);
+    towers.push({g,cd:0,range:20});
+  }
+  toast(buildMode==='wall'?'墙修好了！':'箭塔架起来了！');
+  buildMode=null;scene.remove(ghost);ghost=null;
+  document.getElementById('bWall').classList.remove('on');
+  document.getElementById('bTower').classList.remove('on');
+}
+
+/* ---------- 采集 ---------- */
+function gather(){
+  if(over)return;
+  let best=null,bd=5;
+  for(const n of nodes){if(!n.alive)continue;const d=dist2(n.g.position,player.position);if(d<bd){bd=d;best=n;}}
+  if(!best){toast('附近没有可采集的资源');return;}
+  best.hp--;
+  best.g.rotation.z+=(Math.random()-.5)*.2;
+  if(best.type==='wood'){res.wood+=4;toast('+4 木头');}else{res.stone+=4;toast('+4 石头');}
+  if(best.hp<=0){best.alive=false;best.g.visible=false;best.respawn=45;}
+}
+
+/* ---------- 兵营「江」出兵 ---------- */
+function spawnSoldier(){
+  if(over)return;
+  if(res.wood<15){toast('木头不够，需要 15 木');return;}
+  if(soldiers.length>=8){toast('「江」的兵力已满（8 人）');return;}
+  res.wood-=15;
+  const g=new THREE.Group();
+  const body=box(1.1,1.5,.8,0x5a9e6f);body.position.y=1.4;g.add(body);
+  const head=box(.85,.85,.85,0xf2c9a0);head.position.y=2.6;g.add(head);
+  const spear=box(.14,2.2,.14,0x8a6a3a);spear.position.set(.9,1.6,.2);spear.rotation.x=-.4;g.add(spear);
+  g.position.copy(BARRACKS_POS).add(V3((Math.random()-.5)*4,0,(Math.random()-.5)*4));
+  scene.add(g);
+  soldiers.push({g,hp:50,maxHp:50,atkCd:0});
+  toast('兵营「江」派出一名士兵！');
+}
+
+/* ---------- 敌人 ---------- */
+function makeEnemy(kind){
+  const g=new THREE.Group();
+  let hp,speed,atk,scale;
+  if(kind==='big'){hp=140;speed=2.2;atk=14;scale=1.6;}
+  else if(kind==='boss'){hp=420;speed=1.8;atk=26;scale=2.4;}
+  else{hp=60;speed=3.4;atk=7;scale=1;}
+  const body=box(1.3*scale,1.7*scale,1*scale,0x7a4a8a);body.position.y=1.5*scale;g.add(body);
+  const head=box(.95*scale,.95*scale,.95*scale,0x4e7a3f);head.position.y=2.9*scale;g.add(head);
+  const a=Math.random()*6.28;
+  g.position.set(Math.cos(a)*(ARENA-4),0,Math.sin(a)*(ARENA-4));
+  scene.add(g);
+  enemies.push({g,hp,maxHp:hp,speed,atk,kind,cd:0,target:null});
+}
+function startNight(){
+  phase='night';wave++;
+  const n=3+wave*2;
+  for(let i=0;i<n;i++)spawnQueue.push('normal');
+  if(wave%3===0)for(let i=0;i<Math.ceil(wave/3);i++)spawnQueue.push('big');
+  if(wave%5===0)spawnQueue.push('boss');
+  spawnTimer=0;
+  toast(`第 ${wave} 波怪物来袭！守住城堡！`);
+  document.getElementById('tip').style.display='none';
+}
+
+/* ---------- 战斗 ---------- */
+function shootArrow(from,to,dmg){
+  const g=new THREE.Mesh(new THREE.BoxGeometry(.15,.15,1),mat(0x6a4a2a));
+  g.position.copy(from);scene.add(g);
+  const dir=to.clone().sub(from).normalize();
+  arrows.push({g,dir,dmg,life:2,speed:36});
+}
+function playerAttack(){
+  if(over||playerState.atkCd>0)return;
+  playerState.atkCd=.5;
+  let hit=false;
+  for(const e of enemies){
+    if(dist2(e.g.position,player.position)<3.2){
+      e.hp-=18;hit=true;
+      e.g.position.add(e.g.position.clone().sub(player.position).setY(0).normalize().multiplyScalar(.8));
+      if(e.hp<=0)killEnemy(e);
+      break;
+    }
+  }
+  if(!hit)toast('挥了个空…走近怪物再攻击');
+}
+function killEnemy(e){
+  scene.remove(e.g);
+  enemies.splice(enemies.indexOf(e),1);
+  const gain=e.kind==='boss'?30:e.kind==='big'?15:8;
+  res.wood+=gain;res.stone+=Math.ceil(gain/2);
+  toast(`击败怪物！+${gain}木 +${Math.ceil(gain/2)}石`);
+}
+
+/* ---------- HUD ---------- */
+const hud=document.getElementById('hud');
+function updateHUD(){
+  const hp=Math.max(0,Math.ceil(baseHP));
+  hud.innerHTML=`🪵 木头 <b>${res.wood}</b> ｜ 🪨 石头 <b>${res.stone}</b> ｜ 🌊 ${phase==='day'?'白天·备战':'黑夜·第'+wave+'波'}<br>`+
+  `🏰 城堡 ${hp}/100 ｜ 🗡️ 你 ${Math.max(0,Math.ceil(playerState.hp))}/100 ｜ 🛡️ 江·士兵 ${soldiers.length}/8`+
+  `<div id="hpbar"><div id="hpfill" style="width:${hp}%"></div></div>`;
+  document.getElementById('bSoldier').disabled=res.wood<15;
+  document.getElementById('bWall').disabled=res.wood<10&&buildMode!=='wall';
+  document.getElementById('bTower').disabled=(res.wood<20||res.stone<10)&&buildMode!=='tower';
+}
+
+/* ---------- 主循环 ---------- */
+const clock=new THREE.Clock();
+function tick(){
+  const dt=Math.min(clock.getDelta(),.05);
+  if(!over){
+    /* 昼夜 */
+    if(phase==='day'){
+      dayTimer-=dt;
+      if(dayTimer<=0)startNight();
+      sun.intensity=Math.min(1.2,sun.intensity+dt);
+      scene.background.lerp(new THREE.Color(0x9bc9d1),dt);
+      scene.fog.color.copy(scene.background);
+    }else{
+      sun.intensity=Math.max(.25,sun.intensity-dt*.8);
+      scene.background.lerp(new THREE.Color(0x2a3550),dt);
+      scene.fog.color.copy(scene.background);
+      if(spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy(spawnQueue.shift());spawnTimer=.9;}}
+      if(!spawnQueue.length&&!enemies.length){
+        phase='day';dayTimer=40;
+        baseHP=Math.min(100,baseHP+10);
+        toast(`第 ${wave} 波守住了！城堡修复 +10，白天快囤物资`);
+        document.getElementById('tip').style.display='block';
+      }
+    }
+
+    /* 玩家移动 */
+    let mx=0,mz=0;
+    if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;
+    mx+=joyPos.x;mz+=joyPos.y;
+    const ml=Math.hypot(mx,mz);
+    if(ml>0){
+      mx/=Math.max(1,ml);mz/=Math.max(1,ml);
+      const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
+      player.position.x+=(mx*cos-mz*sin)*9*dt;
+      player.position.z+=(-mx*sin-mz*cos)*9*dt;
+      player.rotation.y=camYaw+Math.atan2(mx,-mz);
+    }
+    const pr=Math.hypot(player.position.x,player.position.z);
+    if(pr>ARENA)player.position.multiplyScalar(ARENA/pr);
+    playerState.atkCd=Math.max(0,playerState.atkCd-dt);
+
+    /* 相机跟随 */
+    const camOff=V3(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch)).multiplyScalar(camDist);
+    camera.position.copy(player.position).add(camOff).add(V3(0,6,0));
+    camera.lookAt(player.position.x,2,player.position.z);
+
+    /* 幽灵建造 */
+    if(ghost)ghost.position.copy(buildSpot());
+
+    /* 资源重生 */
+    for(const n of nodes){if(!n.alive){n.respawn-=dt;if(n.respawn<=0){n.alive=true;n.hp=3;n.g.visible=true;n.g.position.copy(n.home);}}}
+
+    /* 敌人 AI */
+    for(const e of [...enemies]){
+      e.cd=Math.max(0,e.cd-dt);
+      // 优先打近处的士兵/玩家
+      let tgt=null,td=4;
+      for(const s of soldiers){const d=dist2(s.g.position,e.g.position);if(d<td){td=d;tgt={kind:'soldier',s};}}
+      if(!tgt&&dist2(player.position,e.g.position)<3.5)tgt={kind:'player'};
+      if(tgt){
+        if(e.cd<=0){
+          e.cd=1;
+          if(tgt.kind==='soldier'){tgt.s.hp-=e.atk;if(tgt.s.hp<=0){scene.remove(tgt.s.g);soldiers.splice(soldiers.indexOf(tgt.s),1);toast('「江」的一名士兵倒下了…');}}
+          else{playerState.hp-=e.atk*.6;if(playerState.hp<=0){playerState.hp=0;toast('你受伤撤退了，休息一下再战！');player.position.set(-8,0,10);playerState.hp=100;}}
+        }
+        continue;
+      }
+      // 挡路的墙
+      let wallHit=null;
+      for(const w of walls){if(dist2(w.g.position,e.g.position)<3){wallHit=w;break;}}
+      if(wallHit){
+        if(e.cd<=0){e.cd=1;wallHit.hp-=e.atk;wallHit.g.scale.y=Math.max(.2,wallHit.hp/wallHit.maxHp);
+          if(wallHit.hp<=0){scene.remove(wallHit.g);walls.splice(walls.indexOf(wallHit),1);toast('一段城墙被拆了！');}}
+        continue;
+      }
+      const dir=base.position.clone().sub(e.g.position).setY(0);
+      const d=dir.length();
+      if(d>4){dir.normalize();e.g.position.add(dir.multiplyScalar(e.speed*dt));e.g.rotation.y=Math.atan2(dir.x,dir.z);}
+      else if(e.cd<=0){e.cd=1;baseHP-=e.atk*.5;}
+    }
+
+    /* 士兵 AI */
+    for(const s of soldiers){
+      s.atkCd=Math.max(0,s.atkCd-dt);
+      let tgt=null,td=45;
+      for(const e of enemies){const d=dist2(e.g.position,s.g.position);if(d<td){td=d;tgt=e;}}
+      if(tgt){
+        if(td>2){const dir=tgt.g.position.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(5.5*dt));s.g.rotation.y=Math.atan2(dir.x,dir.z);}
+        else if(s.atkCd<=0){s.atkCd=.9;tgt.hp-=12;if(tgt.hp<=0)killEnemy(tgt);}
+      }else{
+        const home=BARRACKS_POS;
+        if(dist2(s.g.position,home)>8){const dir=home.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(4*dt));}
+      }
+    }
+
+    /* 箭塔 */
+    for(const t of towers){
+      t.cd=Math.max(0,t.cd-dt);
+      if(t.cd<=0){
+        let tgt=null,td=t.range;
+        for(const e of enemies){const d=dist2(e.g.position,t.g.position);if(d<td){td=d;tgt=e;}}
+        if(tgt){t.cd=1;shootArrow(t.g.position.clone().add(V3(0,5,0)),tgt.g.position.clone().add(V3(0,2,0)),14);}
+      }
+    }
+
+    /* 箭矢 */
+    for(const a of [...arrows]){
+      a.life-=dt;
+      a.g.position.add(a.dir.clone().multiplyScalar(a.speed*dt));
+      a.g.lookAt(a.g.position.clone().add(a.dir));
+      let done=a.life<=0;
+      if(!done)for(const e of enemies){if(dist2(a.g.position,e.g.position)<2){e.hp-=a.dmg;if(e.hp<=0)killEnemy(e);done=true;break;}}
+      if(done){scene.remove(a.g);arrows.splice(arrows.indexOf(a),1);}
+    }
+
+    if(baseHP<=0){
+      over=true;
+      document.getElementById('ovText').textContent=`你坚守到了第 ${wave} 波，「江」的士兵们会记住这座要塞。`;
+      document.getElementById('over').style.display='flex';
+    }
+    updateHUD();
+  }
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+
+/* ---------- 按钮 ---------- */
+document.getElementById('bWall').onclick=()=>setBuildMode('wall');
+document.getElementById('bTower').onclick=()=>setBuildMode('tower');
+document.getElementById('bSoldier').onclick=spawnSoldier;
+document.getElementById('atk').onclick=playerAttack;
+document.getElementById('restart').onclick=reset;
+
+reset();
+updateHUD();
+tick();
+</script>
+</body>
+</html>
