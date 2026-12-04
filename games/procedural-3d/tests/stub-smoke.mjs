@@ -222,8 +222,8 @@ console.log('套件6：管理后台状态防御与分类同步');
 {
   const src=readFileSync(join(root,'dlc/tower-defense/admin.js'),'utf-8');
   const DEFAULT_LEVELS=()=>[{id:'l1',name:'普通小怪',color:'#8bc34a',icon:'🐛',order:1}];
-  const s1=src.indexOf('function loadState(){'),e1=src.indexOf('function savePub()');
-  ok(s1>=0&&e1>s1,'loadState 代码块可提取');
+  const s1=src.indexOf('const validPub='),e1=src.indexOf('function savePub()');
+  ok(s1>=0&&e1>s1,'validPub+loadState 代码块可提取');
   const seg1=src.slice(s1,e1);
   const s2=src.indexOf('function addCat('),e2=src.indexOf('// ---------- UI 渲染');
   ok(s2>=0&&e2>s2,'分类增删函数可提取');
@@ -247,7 +247,7 @@ console.log('套件6：管理后台状态防御与分类同步');
   ok(Array.isArray(r.draft.levels)&&r.draft.levels.length===1&&Array.isArray(r.draft.monsters)&&r.draft.monsters.length===0,'损坏草稿字段被补全不崩溃');
   r=runLoad({levels:[],cats:[],monsters:[],versions:[]},{at:1});
   ok(r.published===null,'缺 monsters 的已发布数据被拒用');
-  r=runLoad(null,{at:2,monsters:[],levels:[]},{at:3,monsters:[{id:'x'}],levels:[]});
+  r=runLoad(null,{at:2,monsters:[],levels:[]},{at:3,monsters:[{id:'x'}],levels:[],cats:[]});
   ok(r.published&&r.published.at===3,'__tdPub 覆盖通道仍生效');
 
   // addCat/removeCat：查重与悬空引用清理
@@ -2088,6 +2088,53 @@ console.log('套件56：统一交互系统');
   for(let i=0;i<6;i++)mod.tick();
   mod.keyTick(1.6,true);
   ok(items.length===1&&items[0]==='wood','视线恢复后蓄满1.5秒产出采集物');
+}
+
+// ---------- 套件57：塔防管理后台（dlc/tower-defense/admin.js，发布配置结构校验与转义） ----------
+console.log('套件57：塔防管理后台');
+{
+  const isrc=readFileSync(join(root,'dlc/tower-defense/admin.js'),'utf-8');
+  ok(isrc.includes('function onNet(c){ if(validPub(c))'),'网络接收路径过结构校验');
+  ok(isrc.includes('if(window.__tdPub&&validPub(window.__tdPub))'),'__tdPub覆盖路径过结构校验（防残缺配置顶掉合法发布）');
+  ok(isrc.includes('Array.isArray(c.monsters)&&Array.isArray(c.levels)&&Array.isArray(c.cats)'),'校验覆盖monsters/levels/cats三个数组');
+  ok(!/\$\{l\.color\}/.test(isrc)&&isrc.includes('${esc(l.color)}'),'等级颜色插入HTML前过转义');
+  // 行为：桩 window/fetch/ctx，驱动真实模块（import 行替换为注入参数）
+  const body=isrc
+    .replace(/^import[^\n]*\n/gm,'')
+    .replace(/export (function|const|class)/g,'$1');
+  const mkMod=(win)=>new Function('THREE','GLTFLoader','MeshoptDecoder','window','fetch',
+    body+'\nreturn {initTD,onNet};')( {Box3:THREE.Box3}, null, null, win, ()=>new Promise(()=>{}) );
+  const good={monsters:[{id:'m1',name:'怪'}],levels:[{id:'l1',name:'普通'}],cats:['地面'],at:42};
+  // 1) onNet：残缺结构不接收不落盘，完整结构正常落盘
+  {
+    const store={},writes=[];
+    const mod=mkMod({});
+    mod.initTD({scene:{},pub:()=>{},isAdmin:()=>true,toast:()=>{},
+      lsGet:k=>store[k]??null,lsSet:(k,v)=>{writes.push(k);store[k]=v;}});
+    mod.onNet({monsters:[]});
+    mod.onNet(null);
+    mod.onNet({monsters:[],levels:[],at:1});
+    ok(!writes.includes('gw3d_td_pub'),'缺levels/cats的发布配置不被接收也不写localStorage');
+    mod.onNet(good);
+    ok(writes.includes('gw3d_td_pub')&&store['gw3d_td_pub']===good,'完整结构的发布配置正常接收并落盘');
+  }
+  // 2) loadState：残缺 __tdPub 不得覆盖 localStorage 里的合法发布配置
+  {
+    const store={'gw3d_td_pub':good};
+    const mod=mkMod({__tdPub:{monsters:[]}});
+    mod.initTD({scene:{},pub:()=>{},isAdmin:()=>true,toast:()=>{},
+      lsGet:k=>store[k]??null,lsSet:(k,v)=>{store[k]=v;}});
+    ok(store['gw3d_td_pub']===good,'残缺__tdPub不覆盖已发布配置（旧行为会写坏存档）');
+  }
+  // 3) loadState：完整 __tdPub 正常接管并落盘
+  {
+    const store={};
+    const fresh={monsters:[],levels:[],cats:[],at:7};
+    const mod=mkMod({__tdPub:fresh});
+    mod.initTD({scene:{},pub:()=>{},isAdmin:()=>true,toast:()=>{},
+      lsGet:k=>store[k]??null,lsSet:(k,v)=>{store[k]=v;}});
+    ok(store['gw3d_td_pub']===fresh,'完整__tdPub正常接管并写回localStorage');
+  }
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

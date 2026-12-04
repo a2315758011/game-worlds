@@ -32,6 +32,8 @@ const newMonster=(id,name)=>({id,name,levelId:'l1',cats:['地面'],
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>'m'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 已发布配置的结构校验：网络接收（onNet）与 window.__tdPub 覆盖路径共用，残缺结构会让图鉴/发布页渲染崩溃
+const validPub=c=>!!c&&typeof c==='object'&&Array.isArray(c.monsters)&&Array.isArray(c.levels)&&Array.isArray(c.cats);
 
 function loadState(){
   draft=ctx.lsGet(LS_DRAFT,null);
@@ -43,7 +45,7 @@ function loadState(){
   saveDraft();
   published=ctx.lsGet(LS_PUB,null);
   if(published&&(!Array.isArray(published.monsters)||!Array.isArray(published.levels)))published=null;
-  if(window.__tdPub){ published=window.__tdPub; ctx.lsSet(LS_PUB,published); }
+  if(window.__tdPub&&validPub(window.__tdPub)){ published=window.__tdPub; ctx.lsSet(LS_PUB,published); }
 }
 function saveDraft(){ ctx.lsSet(LS_DRAFT,draft); }
 function savePub(){ if(published)ctx.lsSet(LS_PUB,published); }
@@ -284,7 +286,7 @@ function rollback(idx){
   draft.levels=clone(v.data.levels); draft.cats=[...v.data.cats]; draft.monsters=clone(v.data.monsters);
   saveDraft(); ctx.toast('已回滚到 '+new Date(v.ts).toLocaleString('zh-CN')+'（需重新发布才生效）');
 }
-function onNet(c){ if(c&&c.monsters){ published=c; savePub(); } }
+function onNet(c){ if(validPub(c)){ published=c; savePub(); } }
 function addCat(name){ // 新增分类：去空白、查重
   const c=String(name==null?'':name).trim();
   if(!c||draft.cats.includes(c))return false;
@@ -363,7 +365,7 @@ function renderLevels(el){
   h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:13px">等级</b><button id="lvAdd">+ 新增等级</button></div>';
   [...draft.levels].sort((a,b)=>a.order-b.order).forEach(l=>{
     h+=`<div class="skinrow" data-lv="${l.id}">
-      <input type="color" value="${l.color}" data-lvc="${l.id}" style="width:32px;height:32px;border:none;border-radius:8px">
+      <input type="color" value="${esc(l.color)}" data-lvc="${l.id}" style="width:32px;height:32px;border:none;border-radius:8px">
       <div class="info"><input value="${esc(l.name)}" data-lvn="${l.id}" style="width:110px;padding:3px 6px"><div>排序 ${l.order}</div></div>
       <div><input value="${esc(l.icon)}" data-lvi="${l.id}" style="width:36px;text-align:center;padding:3px">
       <button data-lvu="${l.id}">↑</button><button data-lvd="${l.id}">↓</button>${l.id.startsWith('l')&&draft.levels.find(x=>x.id===l.id)&&l.custom!==false?'':''}<button data-lvx="${l.id}">删</button></div></div>`;
@@ -549,9 +551,9 @@ function renderDex(body,adminWaiting){
     p.levels.slice().sort((a,b)=>a.order-b.order).forEach(l=>{
       const mons=p.monsters.filter(m=>m.levelId===l.id);
       if(!mons.length)return;
-      h+=`<div style="margin:8px 0 4px;font-size:13px"><span style="display:inline-block;padding:1px 8px;border-radius:8px;background:${l.color};color:#fff">${esc(l.icon)} ${esc(l.name)}</span></div>`;
+      h+=`<div style="margin:8px 0 4px;font-size:13px"><span style="display:inline-block;padding:1px 8px;border-radius:8px;background:${esc(l.color)};color:#fff">${esc(l.icon)} ${esc(l.name)}</span></div>`;
       mons.forEach(m=>{
-        h+=`<div class="skinrow"><div class="sw" style="background:${l.color}"></div>
+        h+=`<div class="skinrow"><div class="sw" style="background:${esc(l.color)}"></div>
           <div class="info"><b>${esc(m.name)}</b><div>${(m.cats||[]).map(esc).join(' · ')}${m.attrs?` · 生命${m.attrs.hp} 攻击${m.attrs.atk}`:''}</div></div></div>`;
       });
     });
