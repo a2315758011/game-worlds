@@ -2994,5 +2994,45 @@ console.log('套件74：出生广场守卫');
   ok(block.includes('0xd8d0bd') && block.includes('0x6fae5c'), '广场用色为石板米灰与草绿（与第56轮提交一致）');
 }
 
+// ---------- 套件75：自动错误上报（dlc/feedback.js 首次审计，行为固化） ----------
+console.log('套件75：自动错误上报');
+{
+  const src = readFileSync(join(root,'dlc/feedback.js'),'utf-8');
+  const html = readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('${chatEsc(m.txt)}'), '聊天档案渲染对上报文本走chatEsc转义（错误消息含<>不注入）');
+  const listeners = {};
+  const gWindow = { addEventListener: (t, fn) => { listeners[t] = fn; } };
+  const stored = [], published = [], toasts = [];
+  let now = 1000000000000;
+  const realNow = Date.now, realWindow = global.window;
+  Date.now = () => now; global.window = gWindow;
+  try {
+    const mod = new Function(src.replace(/export /g, '') + '\nreturn initFeedback;')();
+    const fb = mod({ archStore: r => stored.push(r), archPublish: (m, t) => published.push(t), toast: t => toasts.push(t), getMyName: () => '测试员' });
+    ok(fb && typeof fb.report === 'function', 'initFeedback接线成功（store/publish齐备）');
+    ok(mod({ archStore: null, archPublish: null }) === null, '缺store/publish时安全退出不挂监听');
+    fb.report('  <img src=x onerror=alert(1)>  \n second line  ');
+    ok(stored.length === 1 && stored[0].txt.includes('<img src=x onerror=alert(1)>') && !stored[0].txt.includes('\n'), '上报文本trim+压平空白+原样保存（转义交给渲染层）');
+    ok(stored[0].sug === 1 && stored[0].name === '测试员·自动', '上报进💡建议通道并带身份标记');
+    for (let i = 0; i < 5; i++) fb.report('burst ' + i);
+    ok(stored.length === 1, '30秒限流生效（错误风暴只记首条）');
+    listeners.error({ target: { tagName: 'IMG' } });
+    listeners.error({ target: { tagName: 'SCRIPT' } });
+    ok(stored.length === 1, '资源加载错误（img/script）不记（噪音过滤）');
+    now += 31000;
+    listeners.error({ target: gWindow, message: 'boom @game.js:42', filename: 'https://x/game.js', lineno: 42 });
+    ok(stored.length === 2 && stored[1].txt.includes('boom') && stored[1].txt.includes('game.js:42'), '真实运行时错误带文件行号入档');
+    now += 31000;
+    listeners.unhandledrejection({ reason: 'P'.repeat(300) });
+    ok(stored.length === 3 && stored[2].txt.length === '⚠️自动上报：'.length + 160, '未处理promise拒绝入档且超长截断到160字符');
+    now += 31000; fb.report('fourth beyond cap');
+    ok(stored.length === 3, '每会话上限3条（第4条被拒）');
+    ok(toasts.length === 1, '提示toast只弹一次不打扰');
+    ok(published.length === 3 && published[0].startsWith('⚠️自动上报：'), '同步广播带⚠️前缀进聊天档案');
+  } finally {
+    Date.now = realNow; global.window = realWindow;
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
