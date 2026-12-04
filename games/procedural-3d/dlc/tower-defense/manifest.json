@@ -11,7 +11,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-round-build-a.glb",
    "size": 50572,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -24,7 +26,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-square-build-a.glb",
    "size": 75984,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -37,7 +41,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-round-build-b.glb",
    "size": 62516,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -50,7 +56,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-square-build-b.glb",
    "size": 79436,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -63,7 +71,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-round-build-c.glb",
    "size": 74448,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -76,7 +86,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-square-build-c.glb",
    "size": 69052,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -89,7 +101,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-round-build-d.glb",
    "size": 78888,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -102,7 +116,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-square-build-d.glb",
    "size": 85384,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -115,7 +131,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-round-build-e.glb",
    "size": 88524,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -128,7 +146,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-square-build-e.glb",
    "size": 89244,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -141,7 +161,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-round-build-f.glb",
    "size": 102764,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -154,7 +176,9 @@
    "file": "dlc/tower-defense/assets/turrets/tower-square-build-f.glb",
    "size": 78452,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -167,7 +191,9 @@
    "file": "dlc/tower-defense/assets/turrets/weapon-ballista.glb",
    "size": 58676,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -180,7 +206,9 @@
    "file": "dlc/tower-defense/assets/turrets/weapon-cannon.glb",
    "size": 58876,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -193,7 +221,9 @@
    "file": "dlc/tower-defense/assets/turrets/weapon-catapult.glb",
    "size": 57896,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -206,7 +236,9 @@
    "file": "dlc/tower-defense/assets/turrets/weapon-turret.glb",
    "size": 59996,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -219,7 +251,9 @@
    "file": "dlc/tower-defense/assets/projectiles/ammo-arrow.glb",
    "size": 9040,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -232,7 +266,9 @@
    "file": "dlc/tower-defense/assets/projectiles/ammo-boulder.glb",
    "size": 10192,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -245,7 +281,9 @@
    "file": "dlc/tower-defense/assets/projectiles/ammo-bullet.glb",
    "size": 16640,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -258,7 +296,9 @@
    "file": "dlc/tower-defense/assets/projectiles/ammo-cannonball.glb",
    "size": 19688,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -271,7 +311,9 @@
    "file": "dlc/tower-defense/assets/enemies/ufo-a.glb",
    "size": 42688,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -284,7 +326,9 @@
    "file": "dlc/tower-defense/assets/enemies/ufo-b.glb",
    "size": 37736,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -297,7 +341,9 @@
    "file": "dlc/tower-defense/assets/enemies/ufo-c.glb",
    "size": 35240,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -310,7 +356,9 @@
    "file": "dlc/tower-defense/assets/enemies/ufo-d.glb",
    "size": 45320,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -557,7 +605,9 @@
    "file": "dlc/tower-defense/assets/environment/detail-tree.glb",
    "size": 18980,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -570,7 +620,9 @@
    "file": "dlc/tower-defense/assets/environment/detail-rocks.glb",
    "size": 18552,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -583,7 +635,9 @@
    "file": "dlc/tower-defense/assets/environment/detail-crystal.glb",
    "size": 8996,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -596,7 +650,9 @@
    "file": "dlc/tower-defense/assets/environment/spawn-round.glb",
    "size": 18988,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   },
   {
@@ -609,7 +665,9 @@
    "file": "dlc/tower-defense/assets/environment/selection-a.glb",
    "size": 19056,
    "animations": [],
-   "deps": [],
+   "deps": [
+    "Textures/colormap.png"
+   ],
    "version": 1
   }
  ]

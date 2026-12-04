@@ -8,6 +8,7 @@
 |---|---|---|---|
 | Kenney Tower Defense Kit（kenney.nl） | CC0（可商用、可修改、可再分发） | 29 | 炮塔12、武器4、弹药4、UFO敌人4、装饰5；从镜像仓库 marcwess/tiny-tower-defense 获取其转好的 GLB 版（原版为 OBJ/FBX） |
 | oosawak/cc0-monsters 镜像 | CC0（收录 OpenGameArt / Grab3D / Quaternius 转档） | 18 | 带动画怪物，逐个解析 GLB 动画片段 |
+| Kenney Tower Defense Kit 贴图 Textures/colormap.png | CC0 | 1 | 2026-12-04 美术冲刺补入：512×512 官方调色板（11KB），29 个引用该贴图的 GLB 由白模恢复原色；同镜像仓库获取，sha256 前16位 1ce81aab65734b29 |
 
 - itch.io 两个来源（GOBA Games 塔防包、Shuriken 238 GLB）：沙箱直连不通（curl 000），本轮未获取，标注待定；可用 Kenney 包替代覆盖炮塔/敌人需求。
 - Quaternius 官方 Drive 直链：接口 504，未直接获取；其转档资源已通过 cc0-monsters 镜像入库（slime 等）。
