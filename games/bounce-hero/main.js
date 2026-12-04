@@ -380,8 +380,8 @@ function buildSprites() {
   SPR.cell = cell;
   SPR.towers = {}; SPR.monsters = {};
   for (const id of Object.keys(BLOCK_TYPES)) SPR.towers[id] = makeTowerSprite(id);
-  SPR.monsters.normal = makeMonsterSprite(false);
-  SPR.monsters.boss = makeMonsterSprite(true);
+  SPR.monsters.normal = [0, 1, 2].map(v => makeMonsterSprite(false, v));
+  SPR.monsters.boss = makeMonsterSprite(true, 0);
   SPR.ball = makeBallSprite();
   SPR.glow = makeGlowSprite();
   SPR.wall = makeWallSprite();
@@ -486,39 +486,134 @@ function makeTowerSprite(id) {
   return c;
 }
 
-// 怪物精灵：渐变身体 + 深色描边 + 朝下的眼睛 + 嘴；BOSS 加棘刺
-function makeMonsterSprite(boss) {
-  const size = Math.ceil(cell * (boss ? 0.9 : 0.75));
+// 怪物精灵：有角、獠牙、小手小脚的圆润团子怪；BOSS 更大更凶（侧刺 + 黄瞳）
+const MONSTER_PALETTES = [
+  { light: '#fda4af', mid: '#f43f5e', dark: '#be123c', line: '#4c0519' }, // 绯红
+  { light: '#d8b4fe', mid: '#a855f7', dark: '#7e22ce', line: '#3b0764' }, // 紫皮
+  { light: '#5eead4', mid: '#14b8a6', dark: '#0f766e', line: '#134e4a' }, // 青皮
+];
+const BOSS_PALETTE = { light: '#fda4af', mid: '#f43f5e', dark: '#9f1239', line: '#4c0519' };
+function makeMonsterSprite(boss, variant) {
+  const size = Math.ceil(cell * (boss ? 0.9 : 0.78));
   const { c, g } = spriteCtx(size);
-  const cx = size / 2, cy = size / 2, r = size / 2 - 2;
-  const grad = g.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.2, cx, cy, r);
-  if (boss) { grad.addColorStop(0, '#fb7185'); grad.addColorStop(1, '#be123c'); }
-  else { grad.addColorStop(0, '#fda4af'); grad.addColorStop(1, '#e11d48'); }
-  g.fillStyle = grad;
-  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(76,5,25,0.9)'; g.lineWidth = Math.max(1.5, size * 0.05);
-  g.stroke();
+  const cx = size / 2, cy = size * 0.56, R = size * 0.34;
+  const P = boss ? BOSS_PALETTE : MONSTER_PALETTES[variant % MONSTER_PALETTES.length];
+  const lw = Math.max(1.5, size * 0.045);
+  g.lineJoin = 'round';
+
+  // 角（画在身体后面）：左右各一只向外弯，BOSS 头顶再加一根
+  g.fillStyle = P.dark; g.strokeStyle = P.line; g.lineWidth = lw;
+  for (const dir of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + dir * R * 0.30, cy - R * 0.62);
+    g.quadraticCurveTo(cx + dir * R * 0.85, cy - R * 0.95, cx + dir * R * 0.62, cy - R * 1.28);
+    g.quadraticCurveTo(cx + dir * R * 0.42, cy - R * 0.92, cx + dir * R * 0.05, cy - R * 0.70);
+    g.closePath(); g.fill(); g.stroke();
+  }
   if (boss) {
-    g.fillStyle = '#be123c';
-    for (let i = -1; i <= 1; i++) {
-      const a = -Math.PI / 2 + i * 0.5;
-      const bx = cx + Math.cos(a) * r * 0.85, by = cy + Math.sin(a) * r * 0.85;
+    g.beginPath();
+    g.moveTo(cx - R * 0.14, cy - R * 0.70);
+    g.quadraticCurveTo(cx, cy - R * 1.05, cx + R * 0.05, cy - R * 1.35);
+    g.quadraticCurveTo(cx + R * 0.18, cy - R * 1.0, cx + R * 0.14, cy - R * 0.68);
+    g.closePath(); g.fill(); g.stroke();
+  }
+
+  // 身体：上窄下宽的团子
+  const grad = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.2, cx, cy + R * 0.1, R * 1.15);
+  grad.addColorStop(0, P.light); grad.addColorStop(0.55, P.mid); grad.addColorStop(1, P.dark);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(cx, cy - R * 0.78);
+  g.bezierCurveTo(cx + R * 0.55, cy - R * 0.76, cx + R * 0.95, cy - R * 0.25, cx + R * 0.88, cy + R * 0.22);
+  g.bezierCurveTo(cx + R * 0.82, cy + R * 0.66, cx + R * 0.42, cy + R * 0.92, cx, cy + R * 0.92);
+  g.bezierCurveTo(cx - R * 0.42, cy + R * 0.92, cx - R * 0.82, cy + R * 0.66, cx - R * 0.88, cy + R * 0.22);
+  g.bezierCurveTo(cx - R * 0.95, cy - R * 0.25, cx - R * 0.55, cy - R * 0.76, cx, cy - R * 0.78);
+  g.closePath(); g.fill();
+  g.strokeStyle = P.line; g.stroke();
+
+  // BOSS 侧刺
+  if (boss) {
+    g.fillStyle = P.dark; g.strokeStyle = P.line; g.lineWidth = lw * 0.8;
+    for (const dir of [-1, 1]) {
+      for (const t of [0.0, 0.3]) {
+        const sy = cy + R * t, sx = cx + dir * R * 0.86;
+        g.beginPath();
+        g.moveTo(sx - dir * R * 0.14, sy - R * 0.1);
+        g.lineTo(sx + dir * R * 0.34, sy + R * 0.06);
+        g.lineTo(sx - dir * R * 0.14, sy + R * 0.2);
+        g.closePath(); g.fill(); g.stroke();
+      }
+    }
+    g.lineWidth = lw;
+  }
+
+  // 肚皮浅色块
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  g.beginPath(); g.ellipse(cx, cy + R * 0.42, R * 0.5, R * 0.36, 0, 0, Math.PI * 2); g.fill();
+
+  // 小手：两侧小短手 + 白色爪尖
+  for (const dir of [-1, 1]) {
+    g.fillStyle = P.mid; g.strokeStyle = P.line;
+    g.beginPath();
+    g.ellipse(cx + dir * R * 0.95, cy + R * 0.18, R * 0.22, R * 0.3, dir * 0.5, 0, Math.PI * 2);
+    g.fill(); g.stroke();
+    g.fillStyle = '#fff';
+    for (let k = 0; k < 2; k++) {
       g.beginPath();
-      g.moveTo(bx + Math.cos(a + Math.PI / 2) * r * 0.16, by + Math.sin(a + Math.PI / 2) * r * 0.16);
-      g.lineTo(cx + Math.cos(a) * (r + size * 0.14), cy + Math.sin(a) * (r + size * 0.14));
-      g.lineTo(bx + Math.cos(a - Math.PI / 2) * r * 0.16, by + Math.sin(a - Math.PI / 2) * r * 0.16);
+      g.moveTo(cx + dir * R * 1.05, cy + R * (0.0 + k * 0.17));
+      g.lineTo(cx + dir * R * 1.22, cy + R * (0.05 + k * 0.17));
+      g.lineTo(cx + dir * R * 1.05, cy + R * (0.11 + k * 0.17));
       g.closePath(); g.fill();
     }
   }
-  const er = r * 0.22;
+
+  // 小脚
+  g.fillStyle = P.dark; g.strokeStyle = P.line;
+  for (const dir of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(cx + dir * R * 0.38, cy + R * 0.95, R * 0.2, R * 0.12, 0, 0, Math.PI * 2);
+    g.fill(); g.stroke();
+  }
+
+  // 眼睛 + 怒眉（BOSS 黄瞳红芯）
+  const er = R * 0.24, ey = cy - R * 0.18;
+  g.fillStyle = '#fff'; g.strokeStyle = P.line; g.lineWidth = lw * 0.7;
+  for (const dir of [-1, 1]) {
+    g.beginPath(); g.ellipse(cx + dir * R * 0.36, ey, er, er * 1.1, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+  for (const dir of [-1, 1]) {
+    g.fillStyle = boss ? '#facc15' : '#1e1006';
+    g.beginPath(); g.arc(cx + dir * R * 0.36, ey + er * 0.3, er * 0.48, 0, Math.PI * 2); g.fill();
+    if (boss) {
+      g.fillStyle = '#7f1d1d';
+      g.beginPath(); g.arc(cx + dir * R * 0.36, ey + er * 0.3, er * 0.2, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.strokeStyle = P.line; g.lineWidth = lw * 1.4; g.lineCap = 'round';
+  for (const dir of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + dir * R * 0.14, ey - er * 0.55);
+    g.lineTo(cx + dir * R * 0.62, ey - er * 1.15);
+    g.stroke();
+  }
+
+  // 嘴：咧开的嘴 + 上下獠牙
+  const my = cy + R * 0.38;
+  g.fillStyle = '#3d0a14'; g.strokeStyle = P.line; g.lineWidth = lw * 0.7;
+  g.beginPath();
+  g.moveTo(cx - R * 0.42, my - R * 0.08);
+  g.quadraticCurveTo(cx, my + R * 0.34, cx + R * 0.42, my - R * 0.08);
+  g.quadraticCurveTo(cx, my + R * 0.06, cx - R * 0.42, my - R * 0.08);
+  g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#fff';
-  g.beginPath(); g.arc(cx - r * 0.38, cy - r * 0.05, er, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.arc(cx + r * 0.38, cy - r * 0.05, er, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#1e1006';
-  g.beginPath(); g.arc(cx - r * 0.38, cy - r * 0.05 + er * 0.45, er * 0.5, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.arc(cx + r * 0.38, cy - r * 0.05 + er * 0.45, er * 0.5, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#1e1006'; g.lineWidth = Math.max(1.2, size * 0.04); g.lineCap = 'round';
-  g.beginPath(); g.arc(cx, cy + r * 0.3, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  const fang = (fx, top) => {
+    g.beginPath();
+    if (top) { g.moveTo(fx - R * 0.07, my - R * 0.05); g.lineTo(fx, my + R * 0.16); g.lineTo(fx + R * 0.07, my - R * 0.05); }
+    else { g.moveTo(fx - R * 0.06, my + R * 0.24); g.lineTo(fx, my + R * 0.08); g.lineTo(fx + R * 0.06, my + R * 0.24); }
+    g.closePath(); g.fill();
+  };
+  fang(cx - R * 0.26, true); fang(cx + R * 0.26, true);
+  fang(cx - R * 0.02, false); fang(cx + R * 0.22, false);
   return c;
 }
 
@@ -718,10 +813,11 @@ function draw() {
     const x = m.col * cell + cell / 2, y = m.y * cell;
     const r = cell * (m.boss ? 0.38 : 0.3);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.ellipse(x, y + r * 0.95, r * 0.75, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y + r * 1.05, r * 0.75, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
     const wob = 1 + 0.05 * Math.sin(G.time * 10 + (m.seed || 0));
-    const spr = m.boss ? SPR.monsters.boss : SPR.monsters.normal;
-    const dsz = cell * (m.boss ? 0.9 : 0.75);
+    const vlist = m.boss ? [SPR.monsters.boss] : SPR.monsters.normal;
+    const spr = vlist[Math.floor(((m.seed || 0) / (Math.PI * 2)) * vlist.length) % vlist.length];
+    const dsz = cell * (m.boss ? 0.9 : 0.78);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1 / wob, wob);
