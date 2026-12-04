@@ -1845,5 +1845,42 @@ console.log('套件51：橡皮擦拖擦修正与去重');
   ok(hits.placed===2&&hits.terrain===2,'同格拖擦只扫一轮钩子（去重生效），换格再扫');
 }
 
+// ---------- 套件52：氛围特效审计 + 修「2楼存档重进彩屑永久失效」 ----------
+console.log('套件52：氛围特效初始化同步与舞池彩屑');
+{
+  const isrc=readFileSync(join(root,'index.html'),'utf-8');
+  ok(/import\('\.\/dlc\/ambience\.js'\)\.then\(m=>\{ ambienceApi=m\.initAmbience\(\{THREE,scene,isTouch\}\); ambienceApi\.setDance\(myCF===2\); \}\)/.test(isrc),'init 完成后立即同步楼层舞池状态（修存档2楼重进彩屑失效）');
+  const asrc=readFileSync(join(root,'dlc/ambience.js'),'utf-8');
+  ok(asrc.includes('export function initAmbience(ctx)')&&asrc.includes('return { setDance:v=>{danceOn=!!v;} };'),'模块暴露 setDance 且自持 rAF');
+  // 行为：加载真实 initAmbience（桩 THREE + 手动驱动 rAF），验证萤火虫更新与舞池彩屑发射/停止
+  const geos=[];
+  class Geo{constructor(){this.attributes={};geos.push(this);}setAttribute(n,a){this.attributes[n]=a;}}
+  class Attr{constructor(a,i){this.array=a;this.itemSize=i;}}
+  class PtsMat{constructor(o){Object.assign(this,o||{});}}
+  class Pts{constructor(g,m){this.geometry=g;this.material=m;this.frustumCulled=false;}}
+  const stubTHREE={BufferGeometry:Geo,BufferAttribute:Attr,PointsMaterial:PtsMat,Points:Pts,AdditiveBlending:1};
+  const scene={added:[],add(o){this.added.push(o);}};
+  const rafCBs=[];
+  const initSrc=asrc.replace('export function initAmbience','function initAmbience');
+  const initAmbience=new Function('THREE','requestAnimationFrame',initSrc+'\nreturn initAmbience;')(stubTHREE,cb=>{rafCBs.push(cb);});
+  const api=initAmbience({THREE:stubTHREE,scene,isTouch:false});
+  ok(rafCBs.length===1&&scene.added.length===2,'initAmbience 启动自持 rAF 并加入萤火虫/彩屑两组粒子');
+  const ffArr=geos[0].attributes.position.array, ffBefore=Array.from(ffArr);
+  const sPos=geos[1].attributes.position.array;
+  ok(Array.from(sPos).every(v=>v===9999),'彩屑初始全部藏于场外（y=9999 不渲染）');
+  const t0=(typeof performance!=='undefined'?performance.now():Date.now());
+  rafCBs[0](t0); rafCBs[0](t0+100); rafCBs[0](t0+300);
+  ok(ffArr.some((v,i)=>v!==ffBefore[i]),'萤火虫随 tick 更新位置');
+  api.setDance(true);
+  rafCBs[0](t0+500); rafCBs[0](t0+700);
+  let nEmitted=0,yOK=true;
+  for(let i=1;i<sPos.length;i+=3){ if(sPos[i]<9000){ nEmitted++; if(sPos[i]<24||sPos[i]>25.5)yOK=false; } }
+  ok(nEmitted>=2&&yOK,'开舞后彩屑从2楼舞池高度（y≈24.3）持续升起');
+  api.setDance(false);
+  rafCBs[0](t0+900);
+  let nAfter=0; for(let i=1;i<sPos.length;i+=3){ if(sPos[i]<9000)nAfter++; }
+  ok(nAfter===nEmitted,'关舞后不再发射新彩屑（存活粒子自然消亡）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
