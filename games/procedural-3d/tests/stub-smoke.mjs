@@ -2592,5 +2592,81 @@ console.log('套件66：玩法冲刺R5数值曲线仿真');
   ok(bossR.xp===89&&bossR.coins===32,'精英单杀收益：89经验+32币（约5倍普通怪）');
 }
 
+// ---------- 套件67：建造家具系统（dlc/building/furniture.js，R键输入框误触+读档清撤销栈） ----------
+console.log('套件67：建造家具系统');
+{
+  const csrc=readFileSync(join(root,'dlc/building/core.js'),'utf-8').replace(/export (function|const|class)/g,'$1');
+  const isrc=readFileSync(join(root,'dlc/building/furniture.js'),'utf-8')
+    .replace(/^import[\s\S]*?from\s*'\.\/core\.js';/m,'')
+    .replace(/export (function|const|class)/g,'$1');
+  ok(isrc.includes("e.target.tagName === 'INPUT'"),'R键旋转跳过输入框（聊天框打字含r不误转家具）');
+  ok(isrc.includes('history.clear()'),'读档清空撤销栈（防跨档撤销把旧图家具还原进新图）');
+  const mkEl=()=>({style:{},dataset:{},textContent:'',innerHTML:'',onclick:null,querySelectorAll:()=>[],querySelector:()=>mkEl(),appendChild(){}});
+  const mkMod=(handlers)=>new Function('addEventListener','document',csrc+'\n'+isrc+
+    '\nreturn {FURN_DEFS,BUILD_LIMITS,makeItemId,createState,createHistory,placeFurniture,moveFurniture,copyFurniture,rotateFurniture,deleteFurniture,pickFurnitureAt,sanitizeFurniture,initFurniture,isEnabled,setOn,setTool,rotateSel,beginPaint,dragPaint,endPaint,furnitureCount,applyFurnitureData,getFurnitureData,eraseCell};')(
+      handlers?(ev,h)=>{if(ev==='keydown')handlers.push(h);}:()=>{},
+      {createElement:()=>mkEl(),body:{appendChild(){}}});
+  // 1) 纯逻辑：放置/重叠/旋转/复制/拾取/清洗
+  {
+    const m=mkMod(); const st=m.createState(); const lim=8;
+    const bed=m.placeFurniture(st,{type:1,x:0,z:0,rot:0},m.FURN_DEFS,lim);
+    ok(bed.ok&&bed.item.x===0&&bed.item.rot===0,'放置床成功（占 x:0, z:-1..0）');
+    ok(m.placeFurniture(st,{type:9,x:5,z:5},m.FURN_DEFS,lim).ok===false,'未知家具类型拒收');
+    const chair=m.placeFurniture(st,{type:3,x:0,z:2,rot:0},m.FURN_DEFS,lim);
+    ok(chair.ok,'放置椅子成功');
+    ok(m.moveFurniture(st,chair.item.id,0,0,m.FURN_DEFS,lim).reason==='与家具重叠','移到床占位被拒');
+    ok(m.moveFurniture(st,chair.item.id,0,2,m.FURN_DEFS,lim).reason==='位置未变','原地移动=无操作');
+    const table=m.placeFurniture(st,{type:2,x:3,z:3,rot:0},m.FURN_DEFS,lim);
+    ok(table.ok,'放置桌子成功（占 x:2..3, z:3）');
+    const chair2=m.placeFurniture(st,{type:3,x:3,z:2,rot:0},m.FURN_DEFS,lim);
+    ok(chair2.ok,'桌旁放椅子成功');
+    ok(m.rotateFurniture(st,table.item.id,m.FURN_DEFS,lim).reason==='与家具重叠','旋转桌子压到椅子被拒');
+    ok(m.deleteFurniture(st,chair2.item.id).ok,'删除椅子');
+    const rot=m.rotateFurniture(st,table.item.id,m.FURN_DEFS,lim);
+    ok(rot.ok&&rot.item.rot===1,'腾位后旋转成功 rot=1');
+    const cp=m.copyFurniture(st,table.item.id,-3,-3,m.FURN_DEFS,lim);
+    ok(cp.ok&&cp.item.id!==table.item.id,'复制家具生成新id');
+    ok(m.pickFurnitureAt(st,0,0,1,m.FURN_DEFS)===bed.item.id,'点选命中床');
+    ok(m.pickFurnitureAt(st,10,10,1,m.FURN_DEFS)===null,'空地拾取为null');
+    const bad=m.sanitizeFurniture({a:{type:9,x:0,z:0},b:{type:3,x:0.5,z:0},c:{type:3,x:99,z:0},d:{type:3,x:0,z:0,rot:7}},lim);
+    ok(Object.keys(bad).length===1&&bad.d.rot===3,'清洗：未知类型/非整数/越界丢弃，rot收进0-3');
+    const many={}; for(let i=0;i<505;i++) many['k'+i]={type:3,x:((i%15)-7),z:((i%13)-6)};
+    ok(Object.keys(m.sanitizeFurniture(many,lim)).length===m.BUILD_LIMITS.furniture,'超量存档截断到500');
+    ok(m.makeItemId()!==m.makeItemId(),'id生成不重复');
+  }
+  // 2) 运行时：桩THREE驱动真实模块（放置/输入框R键防护/读档清撤销栈）
+  {
+    const handlers=[];
+    const inst=()=>({instanceMatrix:{setUsage(){},needsUpdate:false},instanceColor:null,setMatrixAt(){},setColorAt(){},count:0});
+    class InstancedMesh{constructor(){Object.assign(this,inst());}}
+    class Mesh{constructor(){this.position={set(){}};this.scale={set(){}};this.visible=false;this.renderOrder=0;this.material={color:{setHex(){}}};}}
+    const THREE={BoxGeometry:class{},MeshLambertMaterial:class{},MeshBasicMaterial:class{},DynamicDrawUsage:1,InstancedMesh,Mesh,
+      Object3D:class{constructor(){this.position={set(){}};this.scale={set(){}};}updateMatrix(){}},Color:class{setHex(){}}};
+    const m=mkMod(handlers);
+    const ctx={THREE,scene:{add(){}},SB_SIZE:20,CELL:1,history:m.createHistory(),state:m.createState(),toast(){},onChange(){}};
+    m.initFurniture(ctx);
+    m.setOn(true);
+    ok(m.isEnabled(),'家具系统开启');
+    m.setTool('place');
+    m.beginPaint(0.5,0.5);
+    ok(m.furnitureCount()===1&&ctx.history.canUndo,'放置床入档可撤销');
+    m.setTool('move');
+    m.beginPaint(0.5,0.5);
+    ok(handlers.length===1,'R键监听已注册');
+    handlers[0]({key:'r',target:{tagName:'INPUT'}});
+    ok([...ctx.state.furniture.values()][0].rot===0,'聊天框打字按R不误转家具（原实现直接改存档入撤销栈）');
+    handlers[0]({key:'r',target:{tagName:'DIV'}});
+    ok([...ctx.state.furniture.values()][0].rot===1,'非输入状态按R正常旋转');
+    m.endPaint();
+    ok(m.furnitureCount()===1,'拖动结束位置未变=静默无操作');
+    m.setTool('place');
+    m.beginPaint(2.5,0.5);
+    ok(m.furnitureCount()===2&&ctx.history.canUndo,'第二件家具入档');
+    m.applyFurnitureData({k:{type:3,x:8,z:8,rot:0}});
+    ok(m.furnitureCount()===1&&[...ctx.state.furniture.values()][0].x===8,'读档替换为清洗后存档');
+    ok(!ctx.history.canUndo,'读档后撤销栈已清空（防跨档撤销还原旧图家具）');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

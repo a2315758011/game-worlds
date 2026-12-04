@@ -271,7 +271,7 @@ export function initFurniture(ctx) {
   ctx.scene.add(preview);
   dummy = new ctx.THREE.Object3D(); col = new ctx.THREE.Color();
   buildUI();
-  addEventListener('keydown', e => { if (on && (e.key === 'r' || e.key === 'R')) rotateSel(); });
+  addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; if (on && (e.key === 'r' || e.key === 'R')) rotateSel(); }); // 输入框打字不触发（与 interact/总装热键同口径）
 }
 export function isEnabled() { return on; }
 export function setOn(v) { setEnabled(!!v); }
@@ -296,6 +296,8 @@ export function eraseCell(wx, wz) {
 export function applyFurnitureData(raw) {
   if (!state) return;
   state.furniture = new Map(Object.entries(sanitizeFurniture(raw, LIM)));
+  if (history) history.clear(); // 读档=新起点，防跨档撤销把旧图家具还原进新图（与 walls.applyBuildingData 同口径）
   rebuild();
+  if (C && C.onChange) C.onChange();
 }
 export function furnitureCount() { return state ? state.furniture.size : 0; }
