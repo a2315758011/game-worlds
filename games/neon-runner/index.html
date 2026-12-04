@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>霓虹跑酷 · 6号世界</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0e1a; font-family:"PingFang SC","Microsoft YaHei",sans-serif; }
+  #wrap { position:relative; width:100%; height:100%; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  .ui { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#eaf6ff; text-align:center; pointer-events:none; }
+  .ui.hidden { display:none; }
+  .panel { background:rgba(10,14,30,.82); border:1px solid rgba(0,255,230,.35); border-radius:18px; padding:28px 36px; box-shadow:0 0 40px rgba(0,255,230,.15); pointer-events:auto; }
+  h1 { font-size:26px; letter-spacing:4px; margin-bottom:10px; background:linear-gradient(90deg,#00ffe1,#ff4dd8); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .panel p { font-size:14px; line-height:1.8; color:#9fb3c8; }
+  .panel .keys { margin:14px 0; font-size:15px; color:#eaf6ff; }
+  .btn { margin-top:16px; display:inline-block; padding:10px 34px; border:none; border-radius:999px; font-size:16px; letter-spacing:2px; color:#04121a; font-weight:bold; cursor:pointer; background:linear-gradient(90deg,#00ffe1,#00b3ff); box-shadow:0 0 18px rgba(0,255,225,.5); }
+  .btn:active { transform:scale(.96); }
+  #hud { position:absolute; top:14px; left:0; right:0; display:flex; justify-content:space-between; padding:0 20px; color:#cfefff; font-size:16px; text-shadow:0 0 8px rgba(0,255,230,.6); pointer-events:none; }
+  #best { color:#ffd166; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="hud"><span id="score">0 m</span><span id="best">最佳 0 m</span></div>
+  <div class="ui" id="startUI">
+    <div class="panel">
+      <h1>霓虹跑酷</h1>
+      <p>6号世界 · 无尽霓虹赛道</p>
+      <div class="keys">空格 / 点击屏幕：跳跃（可二段跳）</div>
+      <button class="btn" id="startBtn">开始奔跑</button>
+    </div>
+  </div>
+  <div class="ui hidden" id="overUI">
+    <div class="panel">
+      <h1>摔倒了！</h1>
+      <p id="overMsg">本次跑了 0 m</p>
+      <button class="btn" id="retryBtn">再来一次</button>
+    </div>
+  </div>
+</div>
+<script>
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W, H, groundY, dpr;
+function resize(){
+  dpr = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W*dpr; cv.height = H*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  groundY = H*0.78;
+}
+window.addEventListener('resize', resize); resize();
+
+const G = { state:'menu', t:0, speed:6, dist:0, score:0, best:+(localStorage.getItem('neon-best')||0) };
+const player = { x:0, y:0, vy:0, w:34, h:44, jumps:0, onGround:true };
+let obstacles = [], stars = [], buildings = [], particles = [];
+const NEON = ['#00ffe1','#ff4dd8','#7b5bff','#ffd166','#4dff88'];
+
+function initBg(){
+  stars = []; buildings = [];
+  for(let i=0;i<90;i++) stars.push({x:Math.random()*W, y:Math.random()*groundY*0.9, r:Math.random()*1.6+0.4, tw:Math.random()*6.28});
+  for(let i=0;i<26;i++) buildings.push({x:Math.random()*W, w:40+Math.random()*90, h:60+Math.random()*220, c:NEON[i%NEON.length], off:Math.random()*40});
+}
+initBg();
+
+function spawnObstacle(){
+  const type = Math.random()<0.28 ? 'fly' : 'block';
+  if(type==='fly'){
+    obstacles.push({type, x:W+40, y:groundY-70-Math.random()*60, w:44, h:26, c:NEON[(Math.random()*NEON.length)|0], passed:false});
+  } else {
+    const h = 30+Math.random()*36;
+    obstacles.push({type, x:W+40, y:groundY-h, w:26+Math.random()*26, h, c:NEON[(Math.random()*NEON.length)|0], passed:false});
+  }
+}
+
+function jump(){
+  if(G.state!=='play') return;
+  if(player.onGround){ player.vy=-13.5; player.onGround=false; player.jumps=1; }
+  else if(player.jumps<2){ player.vy=-11.5; player.jumps=2; burst(player.x+player.w/2, player.y+player.h, '#00ffe1', 10); }
+}
+
+function burst(x,y,c,n){
+  for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()-0.5)*6,vy:-Math.random()*5,c,life:1});
+}
+
+function reset(){
+  G.speed=6; G.dist=0; G.score=0; obstacles=[]; particles=[];
+  player.x=Math.max(60,W*0.12); player.y=groundY-player.h; player.vy=0; player.onGround=true; player.jumps=0;
+}
+
+function update(){
+  if(G.state!=='play') return;
+  G.t++;
+  G.speed = Math.min(6 + G.dist*0.004, 16);
+  G.dist += G.speed*0.1;
+  G.score = Math.floor(G.dist);
+  // player physics
+  player.vy += 0.72; player.y += player.vy;
+  if(player.y >= groundY-player.h){ player.y=groundY-player.h; player.vy=0; if(!player.onGround) burst(player.x+player.w/2, groundY, '#ff4dd8', 6); player.onGround=true; player.jumps=0; }
+  // obstacles
+  if(obstacles.length===0 || obstacles[obstacles.length-1].x < W-Math.max(220, 420-G.speed*14)) spawnObstacle();
+  for(let i=obstacles.length-1;i>=0;i--){
+    const o=obstacles[i]; o.x -= G.speed;
+    if(o.x+o.w<0){ obstacles.splice(i,1); continue; }
+    if(!o.passed && o.x+o.w < player.x){ o.passed=true; G.score+=5; }
+    // collision
+    if(player.x < o.x+o.w-6 && player.x+player.w-6 > o.x && player.y+player.h > o.y+4 && player.y < o.y+o.h-4){
+      G.state='over';
+      if(G.score>G.best){ G.best=G.score; localStorage.setItem('neon-best', G.best); }
+      document.getElementById('overMsg').textContent = '本次跑了 '+G.score+' m，历史最佳 '+G.best+' m';
+      document.getElementById('overUI').classList.remove('hidden');
+    }
+  }
+  // particles
+  for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.x+=p.vx-G.speed*0.3; p.y+=p.vy; p.vy+=0.25; p.life-=0.04; if(p.life<=0) particles.splice(i,1); }
+  // parallax
+  for(const s of stars){ s.x -= G.speed*0.12; if(s.x<0){ s.x=W; s.y=Math.random()*groundY*0.9; } }
+  for(const b of buildings){ b.x -= G.speed*0.35; if(b.x+b.w<0){ b.x=W+Math.random()*80; b.h=60+Math.random()*220; b.w=40+Math.random()*90; b.c=NEON[(Math.random()*NEON.length)|0]; } }
+  document.getElementById('score').textContent = G.score+' m';
+  document.getElementById('best').textContent = '最佳 '+G.best+' m';
+}
+
+function draw(){
+  // sky
+  const sky = ctx.createLinearGradient(0,0,0,groundY);
+  sky.addColorStop(0,'#0b0e1a'); sky.addColorStop(1,'#1a1040');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,groundY);
+  // stars
+  for(const s of stars){ ctx.globalAlpha = 0.4+0.6*Math.abs(Math.sin(G.t*0.02+s.tw)); ctx.fillStyle='#9fd8ff'; ctx.fillRect(s.x,s.y,s.r,s.r); }
+  ctx.globalAlpha=1;
+  // skyline
+  for(const b of buildings){
+    ctx.fillStyle='#141a33'; ctx.fillRect(b.x, groundY-b.h, b.w, b.h);
+    ctx.strokeStyle=b.c; ctx.lineWidth=1.5; ctx.globalAlpha=0.7;
+    ctx.strokeRect(b.x, groundY-b.h, b.w, b.h);
+    ctx.globalAlpha=0.25; ctx.fillStyle=b.c;
+    for(let wy=groundY-b.h+10; wy<groundY-12; wy+=18) for(let wx=b.x+6; wx<b.x+b.w-8; wx+=14) if((wx*wy)%7<2) ctx.fillRect(wx,wy,5,8);
+    ctx.globalAlpha=1;
+  }
+  // ground
+  const gr = ctx.createLinearGradient(0,groundY,0,H);
+  gr.addColorStop(0,'#101528'); gr.addColorStop(1,'#070a14');
+  ctx.fillStyle=gr; ctx.fillRect(0,groundY,W,H-groundY);
+  ctx.strokeStyle='#00ffe1'; ctx.lineWidth=2; ctx.shadowColor='#00ffe1'; ctx.shadowBlur=12;
+  ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(W,groundY); ctx.stroke();
+  // ground grid lines
+  ctx.shadowBlur=0; ctx.strokeStyle='rgba(0,255,225,0.18)'; ctx.lineWidth=1;
+  for(let i=0;i<14;i++){ const gx=((i*90 - (G.dist*10)%90)+W)% (W+90) - 45; ctx.beginPath(); ctx.moveTo(gx,groundY); ctx.lineTo(gx-60,H); ctx.stroke(); }
+  // obstacles
+  for(const o of obstacles){
+    ctx.shadowColor=o.c; ctx.shadowBlur=14; ctx.fillStyle=o.c; ctx.globalAlpha=0.9;
+    if(o.type==='fly'){ ctx.fillRect(o.x,o.y,o.w,o.h); ctx.fillStyle='#0b0e1a'; ctx.fillRect(o.x+8,o.y+6,o.w-16,o.h-12); }
+    else ctx.fillRect(o.x,o.y,o.w,o.h);
+    ctx.globalAlpha=1; ctx.shadowBlur=0;
+  }
+  // particles
+  for(const p of particles){ ctx.globalAlpha=p.life; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,4,4); }
+  ctx.globalAlpha=1;
+  // player (neon runner)
+  const px=player.x, py=player.y;
+  ctx.shadowColor='#ff4dd8'; ctx.shadowBlur=18;
+  ctx.fillStyle='#ff4dd8'; ctx.fillRect(px,py,player.w,player.h);
+  ctx.shadowBlur=0;
+  ctx.fillStyle='#0b0e1a'; ctx.fillRect(px+6,py+8,player.w-12,10); // visor
+  ctx.fillStyle='#00ffe1'; ctx.fillRect(px+9,py+11,8,4);
+  // legs animation
+  if(player.onGround){ const ph=Math.sin(G.t*0.4)*6; ctx.fillStyle='#ff4dd8'; ctx.fillRect(px+4,py+player.h,6,8+ph); ctx.fillRect(px+player.w-10,py+player.h,6,8-ph); }
+  else { ctx.fillStyle='#ff4dd8'; ctx.fillRect(px+4,py+player.h,6,10); ctx.fillRect(px+player.w-10,py+player.h,6,10); }
+  // speed lines
+  if(G.state==='play'){ ctx.strokeStyle='rgba(255,255,255,0.12)'; for(let i=0;i<5;i++){ const ly=(G.t*13+i*97)%groundY; ctx.beginPath(); ctx.moveTo(W-(G.t*20+i*173)%W, ly); ctx.lineTo(W-(G.t*20+i*173)%W+40, ly); ctx.stroke(); } }
+}
+
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+loop();
+
+document.getElementById('startBtn').addEventListener('click', e=>{ e.stopPropagation(); reset(); G.state='play'; document.getElementById('startUI').classList.add('hidden'); });
+document.getElementById('retryBtn').addEventListener('click', e=>{ e.stopPropagation(); reset(); G.state='play'; document.getElementById('overUI').classList.add('hidden'); });
+window.addEventListener('keydown', e=>{ if(e.code==='Space'||e.code==='ArrowUp'){ e.preventDefault(); if(G.state==='menu'){ reset(); G.state='play'; document.getElementById('startUI').classList.add('hidden'); } else if(G.state==='over'){ reset(); G.state='play'; document.getElementById('overUI').classList.add('hidden'); } else jump(); } });
+window.addEventListener('pointerdown', ()=>{ if(G.state==='play') jump(); });
+</script>
+</body>
+</html>
