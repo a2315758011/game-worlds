@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>七号世界 · cw</title>
+<style>
+:root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1b2a4a;color:#dfe8ff;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;left:14px;top:14px;z-index:2;padding:8px 14px;border:2px solid #ffffff88;border-radius:999px;background:#0e1a33cc;font-size:13px;font-weight:850;color:#ffe08a;backdrop-filter:blur(8px)}
+#tip{position:fixed;right:14px;top:14px;z-index:2;padding:8px 12px;border:2px solid #ffffff55;border-radius:999px;background:#0e1a33aa;font-size:11px;font-weight:700;color:#9fb4dd;backdrop-filter:blur(8px)}
+#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050b18dd;z-index:5}
+#over .card{padding:26px 34px;border-radius:20px;background:#101d38;border:3px solid #3d5aa8;text-align:center;color:#dfe8ff}
+#over h2{margin:0 0 8px;font-size:22px;color:#ff8c8c}#over p{margin:6px 0;font-size:13px}
+#over button{margin-top:12px;padding:10px 22px;border:0;border-radius:999px;background:#ffb703;color:#4a3a10;font-size:14px;font-weight:900;cursor:pointer}
+#ctl{position:fixed;left:0;right:0;bottom:0;height:34%;display:flex;z-index:3}
+#ctl .half{flex:1;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#ffffff2e;user-select:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">🏆 0 米</div>
+<div id="tip">电脑：←→ 或 A/D 切换跑道 · 手机：点屏幕左右半边</div>
+<div id="ctl"><div class="half">◀</div><div class="half">▶</div></div>
+<div id="over"><div class="card"><h2>撞到了！</h2><p id="score"></p><p>再跑一次，看能冲多远～</p><button onclick="location.reload()">重新开始</button></div></div>
+<script type="module">
+window.__gameErrors = [];
+window.onerror = (m) => { window.__gameErrors.push(String(m)); };
+const THREE = await import('three');
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2a4a);
+scene.fog = new THREE.Fog(0x1b2a4a, 30, 90);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0x8fb0ff, 0x223355, 0.9));
+const moon = new THREE.DirectionalLight(0xfff0c0, 1.1); moon.position.set(10, 30, 8); scene.add(moon);
+// 星空
+const starGeo = new THREE.BufferGeometry();
+const sp = [];
+for (let i = 0; i < 300; i++) sp.push((Math.random()-0.5)*200, 20+Math.random()*60, -Math.random()*180);
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({color:0xbfd4ff, size:0.5})));
+
+const mat = c => new THREE.MeshStandardMaterial({color:c, flatShading:true, roughness:0.85});
+const LANES = [-3.2, 0, 3.2];
+// 跑道
+const road = new THREE.Mesh(new THREE.BoxGeometry(11, 0.4, 400), mat(0x2c3f66));
+road.position.set(0, -0.2, -180); scene.add(road);
+const lineMat = mat(0x8fa8d8);
+for (let i = 0; i < 40; i++) {
+  for (const lx of [-1.6, 1.6]) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 3), lineMat);
+    dash.position.set(lx, 0.05, -i*10); scene.add(dash);
+  }
+}
+// 路边装饰：霓虹柱
+const pillars = [];
+for (let i = 0; i < 24; i++) {
+  const h = 2 + Math.random()*4;
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, h, 0.8), mat(i%2 ? 0x7b5cff : 0x00c2a8));
+  p.position.set((i%2 ? 7.5 : -7.5), h/2, -i*12 - Math.random()*6);
+  scene.add(p); pillars.push(p);
+}
+// 玩家
+const player = new THREE.Group();
+const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.1, 1), mat(0xffb703)); body.position.y = 0.85; player.add(body);
+const visor = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.15), mat(0x101d38)); visor.position.set(0, 1.0, 0.5); player.add(visor);
+scene.add(player);
+let lane = 1, targetX = 0, dist = 0, speed = 14, over = false, t0 = performance.now();
+
+// 障碍
+const obstacles = [];
+const obGeo = new THREE.BoxGeometry(2.2, 2.2, 1.2);
+function spawn(z){
+  const laneIdx = Math.floor(Math.random()*3);
+  const o = new THREE.Mesh(obGeo, mat(0xff5d73));
+  o.position.set(LANES[laneIdx], 1.1, z);
+  scene.add(o); obstacles.push(o);
+}
+for (let i = 6; i < 60; i += 5) spawn(-i*4);
+
+// 操作
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+document.getElementById('ctl').addEventListener('pointerdown', e => {
+  if (over) return;
+  const half = e.clientX > innerWidth/2 ? 1 : -1;
+  lane = Math.min(2, Math.max(0, lane + half));
+});
+function move(dir){ if (!over) lane = Math.min(2, Math.max(0, lane + dir)); }
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') move(-1);
+  if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') move(1);
+});
+
+const hud = document.getElementById('hud');
+const clock = new THREE.Clock();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!over) {
+    dist += speed * dt;
+    speed = Math.min(34, 14 + dist/60);
+    // 玩家换道
+    targetX = LANES[lane];
+    player.position.x += (targetX - player.position.x) * Math.min(1, dt*14);
+    player.rotation.z = (targetX - player.position.x) * -0.25;
+    player.position.y = Math.abs(Math.sin(dist*1.6)) * 0.08;
+    // 障碍前进与回收
+    for (let i = obstacles.length-1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.position.z += speed * dt;
+      o.rotation.y += dt;
+      if (o.position.z > 8) { scene.remove(o); obstacles.splice(i,1); continue; }
+      if (Math.abs(o.position.z - player.position.z) < 1.1 &&
+          Math.abs(o.position.x - player.position.x) < 1.7 &&
+          o.position.y - 1.1 < 1.6) {
+        over = true;
+        document.getElementById('score').textContent = `本局跑了 ${Math.round(dist)} 米`;
+        document.getElementById('over').style.display = 'flex';
+      }
+    }
+    // 持续生成
+    const lastZ = obstacles.length ? obstacles[obstacles.length-1].position.z : -999;
+    if (lastZ > -110) spawn(lastZ - 12 - Math.random()*14);
+    // 装饰循环
+    for (const p of pillars) { p.position.z += speed*dt; if (p.position.z > 10) p.position.z -= 288; }
+    hud.textContent = `🏆 ${Math.round(dist)} 米 · 🚀 ${Math.round(speed*3.6)} km/h`;
+  }
+  camera.position.set(player.position.x*0.5, 4.6, 7.5);
+  camera.lookAt(player.position.x*0.6, 1.2, -8);
+  renderer.render(scene, camera);
+}
+loop();
+window.__gameReady = true;
+</script>
+</body>
+</html>

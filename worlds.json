@@ -59,6 +59,26 @@
       "url": "games/neon-runner/index.html",
       "cover": "candy",
       "status": "open"
+    },
+    {
+      "num": 6,
+      "id": "procedural-3d-6",
+      "name": "星光小岛",
+      "creator": "jiaming",
+      "description": "六号世界：在低多边形小岛上收集 15 颗星星，WASD 或摇杆走动、空格跳跃、拖动转视角，越快集齐越厉害。",
+      "url": "games/procedural-3d-6/index.html",
+      "cover": "forest",
+      "status": "open"
+    },
+    {
+      "num": 7,
+      "id": "cw",
+      "name": "cw",
+      "creator": "jiaming",
+      "description": "七号世界：霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
+      "url": "games/cw/index.html",
+      "cover": "forest",
+      "status": "open"
     }
   ]
 }
