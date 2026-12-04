@@ -8,36 +8,48 @@
 :root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a;overscroll-behavior:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;left:12px;top:12px;z-index:3;padding:8px 14px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);line-height:1.7}
+#hud{position:fixed;left:12px;top:12px;z-index:3;padding:8px 14px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);line-height:1.8}
 #hud b{color:#3d6b52}
-#hpbar{width:150px;height:8px;border-radius:99px;background:#e8d8c8;overflow:hidden;margin-top:2px}
+#hpbar{width:170px;height:8px;border-radius:99px;background:#e8d8c8;overflow:hidden;margin-top:2px}
 #hpfill{height:100%;width:100%;background:#e2574c;border-radius:99px;transition:width .2s}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4}
 #btns{position:fixed;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
-#btns button{border:2px solid #fff;background:#edf8f4e0;color:#52706e;padding:10px 14px;border-radius:14px;font-size:13px;font-weight:850;cursor:pointer;backdrop-filter:blur(6px)}
+#btns button{border:2px solid #fff;background:#edf8f4e0;color:#52706e;padding:10px 14px;border-radius:14px;font-size:13px;font-weight:800;cursor:pointer;backdrop-filter:blur(6px)}
 #btns button:active{transform:scale(.95)}
 #btns button.on{background:#ffe9a8;color:#8a6a1f}
 #btns button:disabled{opacity:.45}
+#craft{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#1c2b3a66}
+#craft .panel{background:#fffdf0;border:3px solid #fff;border-radius:20px;padding:18px 20px;width:min(92vw,420px);max-height:80vh;overflow:auto}
+#craft h3{margin:0 0 10px;color:#52718a}
+.recipe{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:#f4f9f4;margin-bottom:8px}
+.recipe .info{flex:1;font-size:12px;font-weight:800;color:#52718a;line-height:1.5}
+.recipe .cost{color:#8a6a3a;font-size:11px}
+.recipe button{border:0;background:#5aa469;color:#fff;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:900;cursor:pointer}
+.recipe button:disabled{background:#b9c9bd}
+#closeCraft{margin-top:4px;width:100%;border:0;background:#e8dfd0;color:#7a6a50;padding:10px;border-radius:12px;font-weight:900;cursor:pointer}
 #atk{position:fixed;left:16px;bottom:16px;z-index:3;width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:#ffd9a0d8;color:#8a5a2a;font-size:15px;font-weight:900;cursor:pointer;backdrop-filter:blur(6px)}
 #over{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#1c2b3acc}
 #over .card{background:#fffdf0;border:3px solid #fff;border-radius:22px;padding:28px 34px;text-align:center;color:#52718a}
 #over h2{margin:0 0 8px;font-size:24px}
 #over p{margin:6px 0;font-size:14px;font-weight:700}
 #over button{margin-top:12px;border:0;background:#5aa469;color:#fff;padding:12px 26px;border-radius:14px;font-size:15px;font-weight:900;cursor:pointer}
-#tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 14px;border-radius:999px;background:#fffdf0d8;border:2px solid #fff;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px)}
+#tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 14px;border-radius:999px;background:#fffdf0d8;border:2px solid #fff;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);text-align:center}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="hud"></div>
-<div id="tip">白天囤物资修防线，夜晚守住城堡！</div>
+<div id="tip">白天：砍树采石 → 🧰合成建材 → 修墙架塔造兵营<br>夜晚：守住城堡！按 E 采集 / 开宝箱</div>
 <div id="toast"></div>
 <button id="atk">攻击</button>
 <div id="btns">
-  <button id="bWall">🪵 建墙（木10）</button>
-  <button id="bTower">🏹 建箭塔（木20+石10）</button>
-  <button id="bSoldier">🏯 江·出兵（木15）</button>
+  <button id="bCraft">🧰 合成（C）</button>
+  <button id="bWall">🪵 建墙 ×0</button>
+  <button id="bTower">🏹 建箭塔 ×0</button>
+  <button id="bBarracks">🏯 放兵营「江」×0</button>
+  <button id="bSoldier">⚔️ 江·出兵（需兵营）</button>
 </div>
+<div id="craft"><div class="panel"><h3>🧰 合成公式</h3><div id="recipes"></div><button id="closeCraft">关闭</button></div></div>
 <div id="over"><div class="card"><h2>🏰 城堡陷落了…</h2><p id="ovText"></p><button id="restart">再来一局</button></div></div>
 
 <script type="module">
@@ -56,7 +68,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
-scene.fog = new THREE.Fog(0x9bc9d1, 60, 140);
+scene.fog = new THREE.Fog(0x9bc9d1, 60, 160);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 400);
 const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(40,60,25); scene.add(sun);
 scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a9a6a, .7));
@@ -80,11 +92,46 @@ function labelSprite(text, bg='#e2574c'){
   s.scale.set(6,6,1);return s;
 }
 
-/* ---------- 地面与资源点 ---------- */
+/* ---------- 地面与风景 ---------- */
 const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48), mat(0x7fae62));
 ground.position.y=-1; scene.add(ground);
 
-const nodes=[]; // 资源点 {mesh, type, hp, alive, respawn}
+// 远山
+for(let i=0;i<16;i++){
+  const a=i/16*Math.PI*2+Math.random()*.3;
+  const r=ARENA+10+Math.random()*14;
+  const h=12+Math.random()*16;
+  const m=new THREE.Mesh(new THREE.ConeGeometry(8+Math.random()*7,h,6),mat(i%2?0x8fa58a:0x7e9a86));
+  m.position.set(Math.cos(a)*r,h/2-1,Math.sin(a)*r);scene.add(m);
+}
+// 云
+const clouds=[];
+for(let i=0;i<8;i++){
+  const g=new THREE.Group();
+  for(let j=0;j<3;j++){
+    const s=new THREE.Mesh(new THREE.SphereGeometry(2.5+Math.random()*2,7,6),new THREE.MeshStandardMaterial({color:0xffffff,flatShading:true,transparent:true,opacity:.9}));
+    s.position.set(j*3-3+Math.random(),Math.random(),Math.random()*2);s.scale.y=.55;g.add(s);
+  }
+  g.position.set((Math.random()-.5)*160,26+Math.random()*10,(Math.random()-.5)*160);
+  scene.add(g);clouds.push({g,v:.3+Math.random()*.4});
+}
+// 小湖
+const pond=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.4,24),new THREE.MeshStandardMaterial({color:0x5fa8d8,flatShading:true,roughness:.2,transparent:true,opacity:.9}));
+pond.position.set(26,.05,-24);scene.add(pond);
+// 花草
+const FLOWER_COLORS=[0xf2d14e,0xe2708a,0xd8703a,0xb07ad8,0xffffff];
+for(let i=0;i<60;i++){
+  const a=Math.random()*6.28,r=8+Math.random()*(ARENA-12);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.hypot(x-26,z+24)<11)continue;
+  const g=new THREE.Group();
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.9,4),mat(0x5a9e4a));stem.position.y=.45;g.add(stem);
+  const petal=new THREE.Mesh(new THREE.SphereGeometry(.32,6,5),mat(FLOWER_COLORS[i%FLOWER_COLORS.length]));petal.position.y=1;g.add(petal);
+  g.position.set(x,0,z);scene.add(g);
+}
+
+/* ---------- 资源点 ---------- */
+const nodes=[];
 function addNode(type,x,z){
   const g=new THREE.Group();
   if(type==='wood'){
@@ -96,10 +143,22 @@ function addNode(type,x,z){
   g.position.set(x,0,z);scene.add(g);
   nodes.push({g,type,hp:3,alive:true,respawn:0,home:V3(x,0,z)});
 }
-for(let i=0;i<26;i++){const a=Math.random()*6.28,r=18+Math.random()*(ARENA-24);addNode('wood',Math.cos(a)*r,Math.sin(a)*r);}
-for(let i=0;i<18;i++){const a=Math.random()*6.28,r=18+Math.random()*(ARENA-24);addNode('stone',Math.cos(a)*r,Math.sin(a)*r);}
+for(let i=0;i<42;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;addNode('wood',x,z);}
+for(let i=0;i<30;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;addNode('stone',x,z);}
 
-/* ---------- 城堡与兵营「江」 ---------- */
+/* ---------- 宝箱 ---------- */
+const chests=[];
+function addChest(x,z){
+  const g=new THREE.Group();
+  const body=box(1.6,.9,1.1,0xb8863a);body.position.y=.45;g.add(body);
+  const lid=box(1.6,.4,1.1,0x9a6c2a);lid.position.y=1.05;g.add(lid);
+  const lock=box(.3,.3,.1,0xf2d14e);lock.position.set(0,.8,.58);g.add(lock);
+  g.position.set(x,0,z);scene.add(g);
+  chests.push({g,alive:true,respawn:0});
+}
+addChest(-24,18);addChest(30,10);addChest(-6,-32);
+
+/* ---------- 城堡 ---------- */
 const base=new THREE.Group();
 {
   const keep=box(6,7,6,0xcfc4b0);keep.position.y=3.5;base.add(keep);
@@ -110,17 +169,6 @@ const base=new THREE.Group();
   }
 }
 scene.add(base);
-
-const barracks=new THREE.Group();
-{
-  const body=box(5,3.4,4,0xd8a24e);body.position.y=1.7;barracks.add(body);
-  const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),mat(0x8a5a3a));roof.position.y=4.4;roof.rotation.y=Math.PI/4;barracks.add(roof);
-  const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3),mat(0x666));flagPole.position.set(2,5.5,0);barracks.add(flagPole);
-  const flag=box(1.4,.9,.06,0xe2574c);flag.position.set(2.8,6.4,0);barracks.add(flag);
-  const lb=labelSprite('江');lb.position.set(0,7.6,0);barracks.add(lb);
-}
-barracks.position.set(10,0,6);scene.add(barracks);
-const BARRACKS_POS=V3(10,0,6);
 
 /* ---------- 玩家 ---------- */
 const player=new THREE.Group();
@@ -136,7 +184,12 @@ const playerState={hp:100,maxHp:100,atkCd:0};
 let camYaw=0,camPitch=.55,camDist=16;
 let dragId=null,lastX=0,lastY=0;
 const keys={};
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')gather();});
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Space')e.preventDefault();
+  if(e.code==='KeyE')interact();
+  if(e.code==='KeyC')toggleCraft();
+});
 addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'&&e.clientX<innerWidth*.45){joystickId=e.pointerId;joyStart={x:e.clientX,y:e.clientY};joyPos={x:0,y:0};return;}
@@ -159,44 +212,80 @@ addEventListener('pointerup',e=>{
 });
 let joystickId=null,joyStart=null,joyPos={x:0,y:0};
 
-/* ---------- 游戏状态 ---------- */
-let res, wave, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, arrows, spawnQueue, spawnTimer;
+/* ---------- 合成 ---------- */
+const RECIPES=[
+  {id:'plank',icon:'🪵',name:'木板',cost:{wood:2},desc:'最常用的建材'},
+  {id:'brick',icon:'🧱',name:'石砖',cost:{stone:2},desc:'更坚固的建材'},
+  {id:'wallItem',icon:'🛡️',name:'城墙',cost:{plank:2,brick:1},desc:'挡住怪物的墙，耐久 60'},
+  {id:'towerItem',icon:'🏹',name:'箭塔',cost:{plank:2,brick:2},desc:'自动射箭的防御塔'},
+  {id:'barracksItem',icon:'🏯',name:'兵营「江」',cost:{plank:4,brick:3},desc:'放置后才能出兵，场上限 1 座'},
+];
+const COST_NAME={wood:'木',stone:'石',plank:'木板',brick:'石砖'};
+let res, inv, wave, dayNum, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, arrows, spawnQueue, spawnTimer, barracksPlaced, BARRACKS_POS;
 let buildMode=null, ghost=null;
 
-function reset(){
-  if(enemies)for(const e of enemies)scene.remove(e.g);
-  if(soldiers)for(const s of soldiers)scene.remove(s.g);
-  if(arrows)for(const a of arrows)scene.remove(a.g);
-  if(towers)for(const t of towers)scene.remove(t.g);
-  if(walls)for(const w of walls)scene.remove(w.g);
-  res={wood:60,stone:30};wave=0;phase='day';dayTimer=40;baseHP=100;over=false;
-  enemies=[];soldiers=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
-  player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;
-  if(ghost){scene.remove(ghost);ghost=null;buildMode=null;
-    document.getElementById('bWall').classList.remove('on');
-    document.getElementById('bTower').classList.remove('on');}
-  for(const n of nodes){n.alive=true;n.hp=3;n.g.visible=true;n.respawn=0;n.g.position.copy(n.home);n.g.rotation.z=0;}
-  document.getElementById('over').style.display='none';
-  document.getElementById('tip').style.display='block';
-  toast('欢迎来到 30 号世界！先去砍树采石吧');
+function canCraft(cost){
+  return Object.entries(cost).every(([k,v])=>(k==='wood'||k==='stone')?res[k]>=v:inv[k]>=v);
 }
+function payCost(cost){
+  for(const [k,v] of Object.entries(cost)){
+    if(k==='wood'||k==='stone')res[k]-=v;else inv[k]-=v;
+  }
+}
+function costText(cost){return Object.entries(cost).map(([k,v])=>`${COST_NAME[k]}×${v}`).join(' + ');}
+
+function renderRecipes(){
+  const boxEl=document.getElementById('recipes');
+  boxEl.innerHTML='';
+  for(const r of RECIPES){
+    const row=document.createElement('div');row.className='recipe';
+    const ok=canCraft(r.cost)&&(r.id!=='barracksItem'||!barracksPlaced);
+    row.innerHTML=`<div style="font-size:26px">${r.icon}</div>
+      <div class="info">${r.name}<br><span class="cost">${costText(r.cost)} ｜ ${r.desc}</span></div>`;
+    const btn=document.createElement('button');
+    btn.textContent=ok?'合成':'材料不够';
+    btn.disabled=!ok;
+    btn.onclick=()=>{
+      if(!canCraft(r.cost))return;
+      if(r.id==='barracksItem'&&barracksPlaced){toast('场上已经有兵营「江」了');return;}
+      payCost(r.cost);inv[r.id]++;
+      toast(`合成成功：${r.name} ×1`);
+      renderRecipes();updateHUD();
+      if(r.id==='wallItem'||r.id==='towerItem'||r.id==='barracksItem'){
+        toggleCraft();
+        setBuildMode(r.id);
+      }
+    };
+    row.appendChild(btn);boxEl.appendChild(row);
+  }
+}
+function toggleCraft(){
+  const c=document.getElementById('craft');
+  if(c.style.display==='flex'){c.style.display='none';return;}
+  renderRecipes();c.style.display='flex';
+}
+document.getElementById('closeCraft').onclick=toggleCraft;
 
 /* ---------- 建造 ---------- */
 function setBuildMode(kind){
-  if(buildMode===kind){buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}return;}
-  if(kind==='wall'&&res.wood<10){toast('木头不够，需要 10 木');return;}
-  if(kind==='tower'&&(res.wood<20||res.stone<10)){toast('材料不够，需要 20 木 + 10 石');return;}
+  if(buildMode===kind){buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}syncBtns();return;}
+  if(kind==='wallItem'&&inv.wallItem<1){toast('先在合成里造一段城墙');return;}
+  if(kind==='towerItem'&&inv.towerItem<1){toast('先在合成里造一座箭塔');return;}
+  if(kind==='barracksItem'&&(inv.barracksItem<1||barracksPlaced)){toast(barracksPlaced?'兵营「江」已经建好了':'先在合成里造兵营「江」');return;}
   buildMode=kind;
   if(ghost)scene.remove(ghost);
-  ghost = kind==='wall'? box(3.6,3,1.2,0xc9b28a) : new THREE.Group();
-  if(kind==='tower'){
+  ghost = kind==='wallItem'? box(3.6,3,1.2,0xc9b28a) : new THREE.Group();
+  if(kind==='towerItem'){
     const t=box(2.4,4.4,2.4,0xbfb49e);t.position.y=2.2;ghost.add(t);
     const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.8,4),mat(0xc0504a));tr.position.y=5.2;tr.rotation.y=Math.PI/4;ghost.add(tr);
   }
-  ghost.material&&(ghost.material=new THREE.MeshStandardMaterial({color:0xc9b28a,transparent:true,opacity:.6,flatShading:true}));
+  if(kind==='barracksItem'){
+    const body=box(5,3.4,4,0xd8a24e);body.position.y=1.7;ghost.add(body);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),mat(0x8a5a3a));roof.position.y=4.4;roof.rotation.y=Math.PI/4;ghost.add(roof);
+  }
+  if(ghost.material)ghost.material=new THREE.MeshStandardMaterial({color:0xc9b28a,transparent:true,opacity:.6,flatShading:true});
   scene.add(ghost);
-  document.getElementById('bWall').classList.toggle('on',kind==='wall');
-  document.getElementById('bTower').classList.toggle('on',kind==='tower');
+  syncBtns();
 }
 function buildSpot(){
   const p=player.position.clone().add(new THREE.Vector3(Math.sin(camYaw),0,Math.cos(camYaw)).multiplyScalar(6));
@@ -209,44 +298,71 @@ function placeBuild(){
   if(!buildMode||!ghost)return;
   const p=buildSpot();
   if(dist2(p,base.position)<8){toast('离城堡太近了，往外一点');return;}
-  if(buildMode==='wall'){
-    if(res.wood<10){toast('木头不够');return;}
-    res.wood-=10;
+  if(buildMode==='wallItem'){
+    inv.wallItem--;
     const g=box(3.6,3,1.2,0xc9b28a);g.position.set(p.x,1.5,p.z);g.rotation.y=camYaw;scene.add(g);
     walls.push({g,hp:60,maxHp:60});
-  }else{
-    if(res.wood<20||res.stone<10){toast('材料不够');return;}
-    res.wood-=20;res.stone-=10;
+    toast('墙修好了！');
+  }else if(buildMode==='towerItem'){
+    inv.towerItem--;
     const g=new THREE.Group();
     const t=box(2.4,4.4,2.4,0xbfb49e);t.position.y=2.2;g.add(t);
     const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.8,4),mat(0xc0504a));tr.position.y=5.2;tr.rotation.y=Math.PI/4;g.add(tr);
     g.position.set(p.x,0,p.z);scene.add(g);
     towers.push({g,cd:0,range:20});
+    toast('箭塔架起来了！');
+  }else if(buildMode==='barracksItem'){
+    inv.barracksItem--;
+    buildBarracks(p);
+    toast('兵营「江」建好了！现在可以出兵了');
   }
-  toast(buildMode==='wall'?'墙修好了！':'箭塔架起来了！');
-  buildMode=null;scene.remove(ghost);ghost=null;
-  document.getElementById('bWall').classList.remove('on');
-  document.getElementById('bTower').classList.remove('on');
+  buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}
+  syncBtns();
+}
+function buildBarracks(p){
+  const g=new THREE.Group();
+  const body=box(5,3.4,4,0xd8a24e);body.position.y=1.7;g.add(body);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),mat(0x8a5a3a));roof.position.y=4.4;roof.rotation.y=Math.PI/4;g.add(roof);
+  const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3),mat(0x666));flagPole.position.set(2,5.5,0);g.add(flagPole);
+  const flag=box(1.4,.9,.06,0xe2574c);flag.position.set(2.8,6.4,0);g.add(flag);
+  const lb=labelSprite('江');lb.position.set(0,7.6,0);g.add(lb);
+  g.position.copy(p);scene.add(g);
+  barracksPlaced=true;BARRACKS_POS=p.clone();
 }
 
-/* ---------- 采集 ---------- */
-function gather(){
+/* ---------- 采集与宝箱 ---------- */
+function interact(){
   if(over)return;
   let best=null,bd=5;
   for(const n of nodes){if(!n.alive)continue;const d=dist2(n.g.position,player.position);if(d<bd){bd=d;best=n;}}
-  if(!best){toast('附近没有可采集的资源');return;}
-  best.hp--;
-  best.g.rotation.z+=(Math.random()-.5)*.2;
-  if(best.type==='wood'){res.wood+=4;toast('+4 木头');}else{res.stone+=4;toast('+4 石头');}
-  if(best.hp<=0){best.alive=false;best.g.visible=false;best.respawn=45;}
+  if(best){
+    best.hp--;
+    best.g.rotation.z+=(Math.random()-.5)*.2;
+    if(best.type==='wood'){res.wood+=4;toast('+4 木头');}else{res.stone+=4;toast('+4 石头');}
+    if(best.hp<=0){best.alive=false;best.g.visible=false;best.respawn=45;}
+    return;
+  }
+  for(const c of chests){
+    if(!c.alive)continue;
+    if(dist2(c.g.position,player.position)<4){
+      c.alive=false;c.g.visible=false;c.respawn=40;
+      const roll=Math.random();
+      if(roll<.4){res.wood+=15;toast('🎁 宝箱：+15 木头！');}
+      else if(roll<.8){res.stone+=12;toast('🎁 宝箱：+12 石头！');}
+      else{inv.plank+=2;inv.brick+=1;toast('🎁 宝箱：+2 木板 +1 石砖！');}
+      return;
+    }
+  }
+  toast('附近没有可采集的东西');
 }
 
-/* ---------- 兵营「江」出兵 ---------- */
+/* ---------- 出兵 ---------- */
 function spawnSoldier(){
   if(over)return;
-  if(res.wood<15){toast('木头不够，需要 15 木');return;}
+  if(!barracksPlaced){toast('先合成并放置兵营「江」');return;}
   if(soldiers.length>=8){toast('「江」的兵力已满（8 人）');return;}
-  res.wood-=15;
+  if(inv.plank<2||inv.brick<1){toast('出兵需要 木板×2 + 石砖×1');return;}
+  inv.plank-=2;inv.brick-=1;
   const g=new THREE.Group();
   const body=box(1.1,1.5,.8,0x5a9e6f);body.position.y=1.4;g.add(body);
   const head=box(.85,.85,.85,0xf2c9a0);head.position.y=2.6;g.add(head);
@@ -269,7 +385,7 @@ function makeEnemy(kind){
   const a=Math.random()*6.28;
   g.position.set(Math.cos(a)*(ARENA-4),0,Math.sin(a)*(ARENA-4));
   scene.add(g);
-  enemies.push({g,hp,maxHp:hp,speed,atk,kind,cd:0,target:null});
+  enemies.push({g,hp,maxHp:hp,speed,atk,kind,cd:0});
 }
 function startNight(){
   phase='night';wave++;
@@ -315,12 +431,20 @@ function killEnemy(e){
 const hud=document.getElementById('hud');
 function updateHUD(){
   const hp=Math.max(0,Math.ceil(baseHP));
-  hud.innerHTML=`🪵 木头 <b>${res.wood}</b> ｜ 🪨 石头 <b>${res.stone}</b> ｜ 🌊 ${phase==='day'?'白天·备战':'黑夜·第'+wave+'波'}<br>`+
-  `🏰 城堡 ${hp}/100 ｜ 🗡️ 你 ${Math.max(0,Math.ceil(playerState.hp))}/100 ｜ 🛡️ 江·士兵 ${soldiers.length}/8`+
+  hud.innerHTML=`🪵木 <b>${res.wood}</b> 🪨石 <b>${res.stone}</b> ｜ 🪵板 <b>${inv.plank}</b> 🧱砖 <b>${inv.brick}</b><br>`+
+  `🌊 第${dayNum}天·${phase==='day'?'白天':'黑夜第'+wave+'波'} ｜ 🏰 城堡 ${hp}/100 ｜ 🛡️ 江·士兵 ${soldiers.length}/8`+
   `<div id="hpbar"><div id="hpfill" style="width:${hp}%"></div></div>`;
-  document.getElementById('bSoldier').disabled=res.wood<15;
-  document.getElementById('bWall').disabled=res.wood<10&&buildMode!=='wall';
-  document.getElementById('bTower').disabled=(res.wood<20||res.stone<10)&&buildMode!=='tower';
+  syncBtns();
+}
+function syncBtns(){
+  document.getElementById('bWall').textContent=`🪵 建墙 ×${inv.wallItem}`;
+  document.getElementById('bTower').textContent=`🏹 建箭塔 ×${inv.towerItem}`;
+  document.getElementById('bBarracks').textContent=barracksPlaced?'🏯 兵营「江」✔':'🏯 放兵营「江」×'+inv.barracksItem;
+  document.getElementById('bSoldier').textContent=barracksPlaced?`⚔️ 江·出兵（板2砖1）×${8-soldiers.length}`:'⚔️ 江·出兵（需兵营）';
+  document.getElementById('bWall').disabled=inv.wallItem<1&&buildMode!=='wallItem';
+  document.getElementById('bTower').disabled=inv.towerItem<1&&buildMode!=='towerItem';
+  document.getElementById('bBarracks').disabled=(inv.barracksItem<1||barracksPlaced)&&buildMode!=='barracksItem';
+  document.getElementById('bSoldier').disabled=!barracksPlaced||inv.plank<2||inv.brick<1||soldiers.length>=8;
 }
 
 /* ---------- 主循环 ---------- */
@@ -328,6 +452,9 @@ const clock=new THREE.Clock();
 function tick(){
   const dt=Math.min(clock.getDelta(),.05);
   if(!over){
+    /* 云飘动 */
+    for(const c of clouds){c.g.position.x+=c.v*dt;if(c.g.position.x>90)c.g.position.x=-90;}
+
     /* 昼夜 */
     if(phase==='day'){
       dayTimer-=dt;
@@ -341,14 +468,15 @@ function tick(){
       scene.fog.color.copy(scene.background);
       if(spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy(spawnQueue.shift());spawnTimer=.9;}}
       if(!spawnQueue.length&&!enemies.length){
-        phase='day';dayTimer=40;
+        phase='day';dayNum++;dayTimer=45;
         baseHP=Math.min(100,baseHP+10);
-        toast(`第 ${wave} 波守住了！城堡修复 +10，白天快囤物资`);
+        for(const c of chests){c.alive=true;c.g.visible=true;}
+        toast(`第 ${wave} 波守住了！城堡修复 +10，宝箱刷新了`);
         document.getElementById('tip').style.display='block';
       }
     }
 
-    /* 玩家移动 */
+    /* 玩家移动：W 前进（远离相机），S 后退 */
     let mx=0,mz=0;
     if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;
     mx+=joyPos.x;mz+=joyPos.y;
@@ -356,9 +484,11 @@ function tick(){
     if(ml>0){
       mx/=Math.max(1,ml);mz/=Math.max(1,ml);
       const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
-      player.position.x+=(mx*cos-mz*sin)*9*dt;
-      player.position.z+=(-mx*sin-mz*cos)*9*dt;
-      player.rotation.y=camYaw+Math.atan2(mx,-mz);
+      const dx=-sin*(-mz)+cos*mx;
+      const dz=-cos*(-mz)-sin*mx;
+      player.position.x+=dx*9*dt;
+      player.position.z+=dz*9*dt;
+      player.rotation.y=Math.atan2(dx,dz);
     }
     const pr=Math.hypot(player.position.x,player.position.z);
     if(pr>ARENA)player.position.multiplyScalar(ARENA/pr);
@@ -372,13 +502,13 @@ function tick(){
     /* 幽灵建造 */
     if(ghost)ghost.position.copy(buildSpot());
 
-    /* 资源重生 */
-    for(const n of nodes){if(!n.alive){n.respawn-=dt;if(n.respawn<=0){n.alive=true;n.hp=3;n.g.visible=true;n.g.position.copy(n.home);}}}
+    /* 资源与宝箱重生 */
+    for(const n of nodes){if(!n.alive){n.respawn-=dt;if(n.respawn<=0){n.alive=true;n.hp=3;n.g.visible=true;n.g.position.copy(n.home);n.g.rotation.z=0;}}}
+    for(const c of chests){if(!c.alive){c.respawn-=dt;if(c.respawn<=0){c.alive=true;c.g.visible=true;}}}
 
     /* 敌人 AI */
     for(const e of [...enemies]){
       e.cd=Math.max(0,e.cd-dt);
-      // 优先打近处的士兵/玩家
       let tgt=null,td=4;
       for(const s of soldiers){const d=dist2(s.g.position,e.g.position);if(d<td){td=d;tgt={kind:'soldier',s};}}
       if(!tgt&&dist2(player.position,e.g.position)<3.5)tgt={kind:'player'};
@@ -390,7 +520,6 @@ function tick(){
         }
         continue;
       }
-      // 挡路的墙
       let wallHit=null;
       for(const w of walls){if(dist2(w.g.position,e.g.position)<3){wallHit=w;break;}}
       if(wallHit){
@@ -412,9 +541,8 @@ function tick(){
       if(tgt){
         if(td>2){const dir=tgt.g.position.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(5.5*dt));s.g.rotation.y=Math.atan2(dir.x,dir.z);}
         else if(s.atkCd<=0){s.atkCd=.9;tgt.hp-=12;if(tgt.hp<=0)killEnemy(tgt);}
-      }else{
-        const home=BARRACKS_POS;
-        if(dist2(s.g.position,home)>8){const dir=home.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(4*dt));}
+      }else if(barracksPlaced){
+        if(dist2(s.g.position,BARRACKS_POS)>8){const dir=BARRACKS_POS.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(4*dt));}
       }
     }
 
@@ -450,11 +578,33 @@ function tick(){
 }
 
 /* ---------- 按钮 ---------- */
-document.getElementById('bWall').onclick=()=>setBuildMode('wall');
-document.getElementById('bTower').onclick=()=>setBuildMode('tower');
+document.getElementById('bCraft').onclick=toggleCraft;
+document.getElementById('bWall').onclick=()=>setBuildMode('wallItem');
+document.getElementById('bTower').onclick=()=>setBuildMode('towerItem');
+document.getElementById('bBarracks').onclick=()=>setBuildMode('barracksItem');
 document.getElementById('bSoldier').onclick=spawnSoldier;
 document.getElementById('atk').onclick=playerAttack;
 document.getElementById('restart').onclick=reset;
+
+function reset(){
+  if(enemies)for(const e of enemies)scene.remove(e.g);
+  if(soldiers)for(const s of soldiers)scene.remove(s.g);
+  if(arrows)for(const a of arrows)scene.remove(a.g);
+  if(towers)for(const t of towers)scene.remove(t.g);
+  if(walls)for(const w of walls)scene.remove(w.g);
+  if(ghost){scene.remove(ghost);ghost=null;}
+  res={wood:20,stone:10};inv={plank:0,brick:0,wallItem:0,towerItem:0,barracksItem:0};
+  wave=0;dayNum=1;phase='day';dayTimer=45;baseHP=100;over=false;
+  enemies=[];soldiers=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
+  barracksPlaced=false;BARRACKS_POS=V3(10,0,6);buildMode=null;
+  player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;
+  for(const n of nodes){n.alive=true;n.hp=3;n.g.visible=true;n.respawn=0;n.g.position.copy(n.home);n.g.rotation.z=0;}
+  for(const c of chests){c.alive=true;c.g.visible=true;}
+  document.getElementById('over').style.display='none';
+  document.getElementById('craft').style.display='none';
+  document.getElementById('tip').style.display='block';
+  toast('欢迎来到 30 号世界！先砍树采石，再打开 🧰合成');
+}
 
 reset();
 updateHUD();
