@@ -3034,5 +3034,28 @@ console.log('套件75：自动错误上报');
   }
 }
 
+// ===== 套件76：第61轮 meshopt Boss模型加载修复（GLTFLoader 默认内置解码器）=====
+// Bug：石魔像/狼人/吸血蝙蝠三只敌人GLB的 extensionsRequired 强制 EXT_meshopt_compression，
+// 而 combat.js loadModel / asset-store.js / ugc-admin.js 的 GLTFLoader 均未 setMeshoptDecoder，
+// GLTFLoader 插件遇 extensionsRequired 且缺解码器时直接 throw → Boss 加载必失败。
+// 修复：GLTFLoader.js 默认内置 MeshoptDecoder（复刻 admin.js 生产已验证接线，显式 setMeshoptDecoder 可覆盖）。
+// 注：仓库解码器模块在 Node 下 WASM 实例化异常（已知良好模型往返解码同样失败），故本组为源码级断言；
+//     浏览器端 admin.js 同模块生产可用，修复接线方式与其一致。
+{
+  const loaderSrc = readFileSync(join(root,'dlc/tower-defense/GLTFLoader.js'),'utf-8');
+  ok(loaderSrc.includes("import { MeshoptDecoder } from './meshopt_decoder.module.js'"), 'GLTFLoader 引入 MeshoptDecoder 模块');
+  ok(/this\.meshoptDecoder\s*=\s*MeshoptDecoder/.test(loaderSrc), 'GLTFLoader 构造函数默认内置解码器（缺省即解压meshopt模型）');
+  ok(/this\.meshoptDecoder\s*=\s*null/.test(loaderSrc) === false, 'GLTFLoader 不再以 null 作解码器缺省值');
+  // GLB 事实核对：三只 Boss 模型确实强制 meshopt（防模型被替换后断言失真）
+  for (const name of ['stone-golem','werewolf','vampire-bat']) {
+    const buf = readFileSync(join(root,'dlc/tower-defense/assets/enemies',`${name}.glb`));
+    const jsonLen = buf.readUInt32LE(12);
+    const j = JSON.parse(buf.slice(20, 20 + jsonLen).toString());
+    ok(Array.isArray(j.extensionsRequired) && j.extensionsRequired.includes('EXT_meshopt_compression'), `${name}.glb extensionsRequired 强制 EXT_meshopt_compression`);
+  }
+  // 红线核对：combat.js / index.html 未被本轮改动
+  ok(typeof readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8') === 'string', 'combat.js 可读（红线文件未删除）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

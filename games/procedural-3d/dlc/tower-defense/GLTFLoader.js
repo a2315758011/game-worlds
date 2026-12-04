@@ -66,6 +66,11 @@ import {
 	InstancedBufferAttribute
 } from 'three';
 import { toTrianglesDrawMode } from './BufferGeometryUtils.js';
+// 第61轮：默认接入内置 meshopt 解码器。石魔像/狼人/吸血蝙蝠三只敌人 GLB 在 extensionsRequired
+// 里强制 EXT_meshopt_compression，而 combat.js/asset-store.js/ugc-admin.js 创建 GLTFLoader 后
+// 均未 setMeshoptDecoder（仅 admin.js 手动接过）——这些模型在战斗/背包/UGC 预览链路解析必抛
+// 「setMeshoptDecoder must be called」。在加载器层默认接好，显式 setMeshoptDecoder 仍可覆盖。
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
 
 /**
  * A loader for the glTF 2.0 format.
@@ -130,7 +135,7 @@ class GLTFLoader extends Loader {
 
 		this.dracoLoader = null;
 		this.ktx2Loader = null;
-		this.meshoptDecoder = null;
+		this.meshoptDecoder = MeshoptDecoder; // 第61轮：默认内置解码器（显式 setMeshoptDecoder 可覆盖）
 
 		this.pluginCallbacks = [];
 
