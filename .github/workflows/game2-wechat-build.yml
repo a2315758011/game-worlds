@@ -1,0 +1,50 @@
+name: Game2 WeChat Mini-game Build
+
+on:
+  push:
+    branches:
+      - "wechat/**"
+    paths:
+      - "games/procedural-3d/wechat-minigame/**"
+      - ".github/workflows/game2-wechat-build.yml"
+  pull_request:
+    paths:
+      - "games/procedural-3d/wechat-minigame/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/procedural-3d/wechat-minigame
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/procedural-3d/wechat-minigame/package-lock.json
+      - name: Configure MiniSheep registry
+        run: npm config set @minisheep:registry https://npm.minisheep.cn
+      - name: Install dependencies
+        run: npm install
+      - name: Build mini-game bundle
+        run: npm run build
+      - name: Verify expected output
+        run: test -s dist/game.js
+      - name: Upload WeChat DevTools project
+        uses: actions/upload-artifact@v4
+        with:
+          name: game2-wechat-minigame-dist
+          path: |
+            games/procedural-3d/wechat-minigame/dist/
+            games/procedural-3d/wechat-minigame/game.json
+            games/procedural-3d/wechat-minigame/project.config.json
+          if-no-files-found: error
+          retention-days: 14
