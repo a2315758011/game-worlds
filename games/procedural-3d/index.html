@@ -118,7 +118,7 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 .sk:active{transform:scale(.93)}
 .sk .cd{position:absolute;inset:-2px;border-radius:50%;pointer-events:none}
 .sk b{position:absolute;top:-6px;right:-6px;background:#fff;border:1px solid #e9d5a8;color:#9a7b4a;border-radius:8px;font-size:10px;padding:1px 5px;font-weight:900}
-.sk span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;text-shadow:0 1px 3px #526d79;font-weight:800;white-space:nowrap}
+.sk .nm{font-weight:900;color:#7a5b16;text-align:center;line-height:1.15;padding:0 4px}
 .sk.on{border-color:#fff;background:linear-gradient(145deg,#e8fff0,#9ee8ae);box-shadow:0 5px 0 #71be82,0 0 14px #c8ffcf}
 .sk.buff{border-color:#fff;background:linear-gradient(145deg,#fff5a8,#ffd46e);box-shadow:0 5px 0 #d9ac52,0 0 16px #fff0a0}
 @media(max-height:520px){#skills{transform:scale(.8);transform-origin:100% 100%}}
@@ -1176,12 +1176,12 @@ const flashEl=document.getElementById('flash');
 
 // ---------- 技能按钮：右下拇指弧区（王者布局） ----------
 const SKILLS=[
-  {n:'普攻',    i:0, icon:'⚔️', r:22,  b:26,  s:78, big:true},
-  {n:'疾影突',  i:2, icon:'💨', r:118, b:38,  s:56},
-  {n:'剑刃风暴',i:1, icon:'🌀', r:36,  b:122, s:56},
-  {n:'裂地斩',  i:3, icon:'🌋', r:214, b:32,  s:46},
-  {n:'天雷灭世',i:4, icon:'⚡', r:126, b:126, s:64},
-  {n:'战意',    i:5, icon:'✦',  r:214, b:126, s:46},
+  {n:'普攻',    i:0, r:22,  b:26,  s:78, big:true},
+  {n:'疾影突',  i:2, r:118, b:38,  s:56},
+  {n:'剑刃风暴',i:1, r:36,  b:122, s:56},
+  {n:'裂地斩',  i:3, r:214, b:32,  s:46},
+  {n:'天雷灭世',i:4, r:126, b:126, s:64},
+  {n:'战意',    i:5, r:214, b:126, s:46},
 ];
 const skillsEl=document.createElement('div');
 skillsEl.id='skills';
@@ -1190,8 +1190,8 @@ const btns=[];
 SKILLS.forEach(cfg=>{
   const d=document.createElement('div');
   d.className='sk'+(cfg.big?' big':'');
-  d.style.cssText=`right:${cfg.r}px;bottom:${cfg.b}px;width:${cfg.s}px;height:${cfg.s}px;font-size:${Math.round(cfg.s*.38)}px`;
-  d.innerHTML=`<div>${cfg.icon}</div><div class="cd"></div><b>${cfg.i+1}</b><span>${cfg.n}</span>`;
+  d.style.cssText=`right:${cfg.r}px;bottom:${cfg.b}px;width:${cfg.s}px;height:${cfg.s}px`;
+  d.innerHTML=`<div class="nm" style="font-size:${Math.max(11,Math.round(cfg.s*.22))}px">${cfg.n}</div><div class="cd"></div><b>${cfg.i+1}</b>`;
   d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ac(); playSkill(cfg.i); });
   skillsEl.appendChild(d); btns[cfg.i]=d;
 });
@@ -2280,7 +2280,7 @@ function skillsHtml(){ // 技能及伤害（魔兽角色面板的技能页签）
   const dmg=combat.SKILL_DMG||[];
   return '<div style="margin-top:6px;font-size:12px;color:#40536a"><b>技能</b></div>'+SKILLS.map((s,i)=>{
     const d=dmg[i]?dmg[i].d:0;
-    return `<div class="vrow"><span style="flex:1">${s.icon} ${s.n}</span><b>${d>0?('伤害 '+d):(i===5?'增益':'—')}</b></div>`;
+    return `<div class="vrow"><span style="flex:1">${s.n}</span><b>${d>0?('伤害 '+d):(i===5?'增益':'—')}</b></div>`;
   }).join('');
 }
 function renderPeerPanel(){
