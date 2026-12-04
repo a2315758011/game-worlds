@@ -98,10 +98,11 @@ function updateHud() {
 function MC() { return G.cmap ? G.cmap.cols : COLS; }
 function MR() { return G.cmap ? G.cmap.rows : ROWS; }
 // 自定义地图：墙格集合与玩家区域（载入地图时刷新）
-let cmapWalls = new Set(), cmapZones = [];
+let cmapWalls = new Set(), cmapZones = [], cmapZoneSets = [];
 function refreshCmapZones() {
   cmapWalls = new Set(((G.cmap && G.cmap.walls) || []).map(p => p.join(',')));
-  cmapZones = G.cmap && G.cmap.players && G.cmap.players.length ? playerZones(G.cmap) : [];
+  cmapZones = G.cmap ? playerZones(G.cmap).filter(z => z.length) : [];
+  cmapZoneSets = cmapZones.map(z => new Set(z.map(p => p.join(','))));
 }
 // 该格是否允许摆塔：自定义地图限 towerCells（空=全场），经典模式全场
 function canPlaceAt(col, row) {
@@ -300,9 +301,9 @@ function loop(now) {
     if (G.interT <= 0) startWave(G.wave + 1);
   }
 
-  // 球物理
+  // 球物理：画了玩家区域的地图，每颗球只在主人区域内弹（区域边界当墙反弹）
   for (const b of G.balls) {
-    const evs = stepBall(b, dt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls });
+    const evs = stepBall(b, dt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
     for (const ev of evs) {
       if (ev.kind === 'bounce') { SFX.bounce(); }
       else if (ev.kind === 'blockHit') {
@@ -486,126 +487,119 @@ function makeTowerSprite(id) {
   return c;
 }
 
-// 怪物精灵：高斯泼溅风格的蝙蝠怪——软光斑叠出绒毛身体 + 半透明翼膜 + 发光眼；BOSS 更大更凶
+// 怪物精灵：Q版卡通纸片分格风蝙蝠——粗描边 + 平涂色块 + 硬边阴影分格，大头小身；BOSS 猩红
 const MONSTER_PALETTES = [
-  { glow: '#a78bfa', light: '#ddd6fe', mid: '#8b5cf6', dark: '#4c1d95', line: '#2e1065' }, // 暗夜紫
-  { glow: '#5eead4', light: '#ccfbf1', mid: '#2dd4bf', dark: '#0f766e', line: '#134e4a' }, // 幽潭青
-  { glow: '#93c5fd', light: '#dbeafe', mid: '#3b82f6', dark: '#1e3a8a', line: '#172554' }, // 深渊蓝
+  { base: '#c4b5fd', shade: '#8b5cf6', deep: '#5b21b6', line: '#2e1065' }, // 暗夜紫
+  { base: '#5eead4', shade: '#14b8a6', deep: '#0f766e', line: '#134e4a' }, // 幽潭青
+  { base: '#93c5fd', shade: '#3b82f6', deep: '#1d4ed8', line: '#1e3a8a' }, // 深渊蓝
 ];
-const BOSS_PALETTE = { glow: '#fb7185', light: '#fecdd3', mid: '#f43f5e', dark: '#881337', line: '#4c0519' };
+const BOSS_PALETTE = { base: '#fda4af', shade: '#f43f5e', deep: '#be123c', line: '#4c0519' };
 function makeMonsterSprite(boss, variant) {
   const size = Math.ceil(cell * (boss ? 0.9 : 0.78));
   const { c, g } = spriteCtx(size);
-  const cx = size / 2, cy = size * 0.52, R = size * 0.30;
+  const cx = size / 2, cy = size * 0.54, R = size * 0.30;
   const P = boss ? BOSS_PALETTE : MONSTER_PALETTES[variant % MONSTER_PALETTES.length];
-  const lw = Math.max(1.2, size * 0.035);
-  const hexA = (hex, a) => {
-    const n = parseInt(hex.slice(1), 16);
-    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-  };
-  // 高斯泼溅：中心实、边缘散的软光斑
-  const splat = (x, y, r, col, a) => {
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, hexA(col, a));
-    gr.addColorStop(0.6, hexA(col, a * 0.45));
-    gr.addColorStop(1, hexA(col, 0));
-    g.fillStyle = gr;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  };
+  const lw = Math.max(2, size * 0.055); // 纸片感粗描边
+  g.lineJoin = 'round'; g.lineCap = 'round';
 
-  // 环境辉光
-  splat(cx, cy, R * 2.1, P.glow, boss ? 0.4 : 0.3);
-
-  // 翼膜（画在身体后面）：肩点 → 翼尖，下缘两段内凹扇贝
+  // 翼膜（画在身体后面）：平涂深色块 + 翼骨 + 粗描边
   const wingPts = (dir) => ({
-    ax: cx + dir * R * 0.45, ay: cy - R * 0.15,
-    tipX: cx + dir * R * (boss ? 1.6 : 1.5), tipY: cy - R * 0.85,
-    p1X: cx + dir * R * 1.05, p1Y: cy + R * 0.28,
-    p2X: cx + dir * R * 0.62, p2Y: cy + R * 0.42,
+    ax: cx + dir * R * 0.5, ay: cy - R * 0.1,
+    tipX: cx + dir * R * (boss ? 1.55 : 1.45), tipY: cy - R * 0.8,
+    p1X: cx + dir * R * 1.0, p1Y: cy + R * 0.3,
+    p2X: cx + dir * R * 0.6, p2Y: cy + R * 0.45,
   });
   for (const dir of [-1, 1]) {
     const w = wingPts(dir);
     g.beginPath();
     g.moveTo(w.ax, w.ay);
-    g.bezierCurveTo(cx + dir * R * 1.0, cy - R * 1.05, w.tipX, w.tipY - R * 0.35, w.tipX, w.tipY);
-    g.quadraticCurveTo(cx + dir * R * 1.3, cy - R * 0.05, w.p1X, w.p1Y);
-    g.quadraticCurveTo(cx + dir * R * 0.78, cy + R * 0.15, w.p2X, w.p2Y);
-    g.quadraticCurveTo(cx + dir * R * 0.42, cy + R * 0.2, w.ax, w.ay + R * 0.35);
+    g.bezierCurveTo(cx + dir * R * 0.95, cy - R * 1.0, w.tipX, w.tipY - R * 0.3, w.tipX, w.tipY);
+    g.quadraticCurveTo(cx + dir * R * 1.25, cy - R * 0.05, w.p1X, w.p1Y);
+    g.quadraticCurveTo(cx + dir * R * 0.75, cy + R * 0.18, w.p2X, w.p2Y);
+    g.quadraticCurveTo(cx + dir * R * 0.45, cy + R * 0.22, w.ax, w.ay + R * 0.3);
     g.closePath();
-    const wg = g.createLinearGradient(cx, cy - R, cx, cy + R * 0.6);
-    wg.addColorStop(0, hexA(P.mid, 0.55));
-    wg.addColorStop(1, hexA(P.dark, 0.4));
-    g.fillStyle = wg; g.fill();
-    g.strokeStyle = hexA(P.line, 0.9); g.lineWidth = lw; g.lineJoin = 'round'; g.stroke();
+    g.fillStyle = P.shade; g.fill();
+    g.strokeStyle = P.line; g.lineWidth = lw * 0.8; g.stroke();
     // 翼骨
-    g.strokeStyle = hexA(P.dark, 0.85); g.lineWidth = lw * 0.8; g.lineCap = 'round';
+    g.strokeStyle = P.deep; g.lineWidth = lw * 0.7;
     for (const pt of [[w.tipX, w.tipY], [w.p1X, w.p1Y], [w.p2X, w.p2Y]]) {
       g.beginPath(); g.moveTo(w.ax, w.ay); g.lineTo(pt[0], pt[1]); g.stroke();
     }
   }
 
-  // 身体：多枚软光斑叠出绒毛团子
-  splat(cx, cy + R * 0.05, R * 1.15, P.mid, 0.95);
-  splat(cx - R * 0.3, cy - R * 0.35, R * 0.7, P.light, 0.5);
-  splat(cx + R * 0.25, cy + R * 0.55, R * 0.6, P.dark, 0.5);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.4;
-    const fx = cx + Math.cos(a) * R * 0.92, fy = cy + R * 0.05 + Math.sin(a) * R * 0.88;
-    splat(fx, fy, R * 0.35, i % 2 ? P.dark : P.mid, 0.35);
-  }
-  // 绒毛笔触
-  g.strokeStyle = hexA(P.light, 0.22); g.lineWidth = 1; g.lineCap = 'round';
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i / 9) * Math.PI;
-    const bx = cx + Math.cos(a) * R * 0.75, by = cy - R * 0.1 + Math.sin(a) * R * 0.75;
-    g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a) * R * 0.14, by + Math.sin(a) * R * 0.14); g.stroke();
+  // 身体：大头团子，平涂 + 硬边阴影分格
+  const bodyPath = () => {
+    g.beginPath();
+    g.moveTo(cx, cy - R * 0.95);
+    g.bezierCurveTo(cx + R * 0.75, cy - R * 0.92, cx + R * 1.0, cy - R * 0.2, cx + R * 0.95, cy + R * 0.25);
+    g.bezierCurveTo(cx + R * 0.9, cy + R * 0.72, cx + R * 0.45, cy + R * 0.98, cx, cy + R * 0.98);
+    g.bezierCurveTo(cx - R * 0.45, cy + R * 0.98, cx - R * 0.9, cy + R * 0.72, cx - R * 0.95, cy + R * 0.25);
+    g.bezierCurveTo(cx - R * 1.0, cy - R * 0.2, cx - R * 0.75, cy - R * 0.92, cx, cy - R * 0.95);
+    g.closePath();
+  };
+  bodyPath();
+  g.fillStyle = P.base; g.fill();
+  // 分格阴影：裁进身体轮廓，右下一大块 + 底部一条深色
+  g.save(); bodyPath(); g.clip();
+  g.fillStyle = P.shade;
+  g.beginPath(); g.ellipse(cx + R * 0.55, cy + R * 0.75, R * 1.15, R * 0.85, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = P.deep;
+  g.beginPath(); g.ellipse(cx, cy + R * 1.25, R * 1.1, R * 0.45, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+  bodyPath();
+  g.strokeStyle = P.line; g.lineWidth = lw; g.stroke();
+  // 肚皮浅色块（纸片高光）
+  g.fillStyle = 'rgba(255,255,255,0.4)';
+  g.beginPath(); g.ellipse(cx, cy + R * 0.45, R * 0.42, R * 0.3, 0, 0, Math.PI * 2); g.fill();
+
+  // 耳朵：尖耳平涂 + 内耳分格
+  for (const dir of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + dir * R * 0.18, cy - R * 0.8);
+    g.lineTo(cx + dir * R * 0.62, cy - R * 1.38);
+    g.lineTo(cx + dir * R * 0.6, cy - R * 0.55);
+    g.closePath();
+    g.fillStyle = P.base; g.fill();
+    g.strokeStyle = P.line; g.lineWidth = lw * 0.8; g.stroke();
+    g.beginPath();
+    g.moveTo(cx + dir * R * 0.3, cy - R * 0.78);
+    g.lineTo(cx + dir * R * 0.54, cy - R * 1.14);
+    g.lineTo(cx + dir * R * 0.52, cy - R * 0.66);
+    g.closePath();
+    g.fillStyle = P.shade; g.fill();
   }
 
-  // 耳朵：尖耳 + 内耳
+  // Q版大眼：白底 + 大瞳孔 + 双高光，短怒眉
+  const ey = cy - R * 0.08;
   for (const dir of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(cx + dir * R * 0.15, cy - R * 0.72);
-    g.lineTo(cx + dir * R * 0.62, cy - R * 1.32);
-    g.lineTo(cx + dir * R * 0.58, cy - R * 0.55);
-    g.closePath();
-    g.fillStyle = P.mid; g.fill();
-    g.strokeStyle = P.line; g.lineWidth = lw; g.stroke();
-    g.beginPath();
-    g.moveTo(cx + dir * R * 0.26, cy - R * 0.72);
-    g.lineTo(cx + dir * R * 0.53, cy - R * 1.1);
-    g.lineTo(cx + dir * R * 0.5, cy - R * 0.62);
-    g.closePath();
-    g.fillStyle = hexA(P.light, 0.5); g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.ellipse(cx + dir * R * 0.36, ey, R * 0.26, R * 0.3, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = P.line; g.lineWidth = lw * 0.6; g.stroke();
+    g.fillStyle = '#1c1917';
+    g.beginPath(); g.arc(cx + dir * R * 0.36, ey + R * 0.04, R * 0.15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath(); g.arc(cx + dir * R * 0.3, ey - R * 0.06, R * 0.055, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + dir * R * 0.42, ey + R * 0.12, R * 0.03, 0, Math.PI * 2); g.fill();
   }
-
-  // 发光眼 + 怒眉
-  const ey = cy - R * 0.15, eyeCol = boss ? '#f87171' : '#fde047';
-  for (const dir of [-1, 1]) {
-    splat(cx + dir * R * 0.34, ey, R * 0.3, eyeCol, 0.85);
-    g.fillStyle = boss ? '#450a0a' : '#1c1917';
-    g.beginPath(); g.arc(cx + dir * R * 0.34, ey, R * 0.12, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.9)';
-    g.beginPath(); g.arc(cx + dir * R * 0.34 - R * 0.04, ey - R * 0.04, R * 0.04, 0, Math.PI * 2); g.fill();
-  }
-  g.strokeStyle = P.line; g.lineWidth = lw * 1.3; g.lineCap = 'round';
+  g.strokeStyle = P.line; g.lineWidth = lw * 0.9;
   for (const dir of [-1, 1]) {
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.14, ey - R * 0.14);
-    g.lineTo(cx + dir * R * 0.56, ey - R * 0.34);
+    g.moveTo(cx + dir * R * 0.14, ey - R * 0.38);
+    g.lineTo(cx + dir * R * 0.56, ey - R * 0.52);
     g.stroke();
   }
 
-  // 嘴 + 獠牙
-  const my = cy + R * 0.42;
+  // 嘴 + 小獠牙
+  const my = cy + R * 0.4;
   g.fillStyle = '#2e0a12';
-  g.beginPath(); g.ellipse(cx, my, R * 0.26, R * 0.16, 0, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = P.line; g.lineWidth = lw * 0.7; g.stroke();
+  g.beginPath(); g.ellipse(cx, my, R * 0.22, R * 0.14, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = P.line; g.lineWidth = lw * 0.6; g.stroke();
   g.fillStyle = '#fff';
   for (const dir of [-1, 1]) {
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.16 - R * 0.05, my - R * 0.1);
-    g.lineTo(cx + dir * R * 0.16, my + R * 0.08);
-    g.lineTo(cx + dir * R * 0.16 + R * 0.05, my - R * 0.1);
+    g.moveTo(cx + dir * R * 0.13 - R * 0.045, my - R * 0.09);
+    g.lineTo(cx + dir * R * 0.13, my + R * 0.07);
+    g.lineTo(cx + dir * R * 0.13 + R * 0.045, my - R * 0.09);
     g.closePath(); g.fill();
   }
   return c;
@@ -738,7 +732,24 @@ function draw() {
     if (G.cmap.walls && G.cmap.walls.length) {
       for (const [c, r2] of G.cmap.walls) ctx.drawImage(SPR.wall, c * cell, r2 * cell, cell, cell);
     }
-    if (G.cmap.players && G.cmap.players.length) {
+    if (G.cmap.playerAreas && G.cmap.playerAreas.length) {
+      // 玩家区域：每人一种颜色的半透明底 + 编号，球只在自己颜色的区域里弹
+      const PCOLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#4ade80', '#facc15', '#f43f5e', '#2dd4bf'];
+      ctx.font = `bold ${cell * 0.26}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      G.cmap.playerAreas.forEach((area, i) => {
+        if (!Array.isArray(area) || !area.length) return;
+        const col = PCOLORS[i % PCOLORS.length];
+        ctx.fillStyle = col + '30'; ctx.strokeStyle = col + '88'; ctx.lineWidth = 1.5;
+        let first = null;
+        for (const [c, r2] of area) {
+          if (!first || r2 < first[1] || (r2 === first[1] && c < first[0])) first = [c, r2];
+          ctx.fillRect(c * cell + 1, r2 * cell + 1, cell - 2, cell - 2);
+          ctx.strokeRect(c * cell + 1, r2 * cell + 1, cell - 2, cell - 2);
+        }
+        ctx.fillStyle = col;
+        ctx.fillText('P' + (i + 1), (first[0] + 0.5) * cell, (first[1] + 0.5) * cell);
+      });
+    } else if (G.cmap.players && G.cmap.players.length) {
       const PCOLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#4ade80', '#facc15', '#f43f5e', '#2dd4bf'];
       ctx.font = `bold ${cell * 0.26}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       G.cmap.players.forEach(([c, r2], i) => {
