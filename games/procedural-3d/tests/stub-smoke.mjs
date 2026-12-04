@@ -2668,5 +2668,97 @@ console.log('套件67：建造家具系统');
   }
 }
 
+// ---------- 套件68：房间识别与蓝图（dlc/building/rooms.js，读档清撤销栈+蓝图家具真覆盖） ----------
+console.log('套件68：房间识别与蓝图');
+{
+  const csrc=readFileSync(join(root,'dlc/building/core.js'),'utf-8').replace(/export (function|const|class)/g,'$1');
+  const fsrc=readFileSync(join(root,'dlc/building/furniture.js'),'utf-8')
+    .replace(/^import[\s\S]*?from\s*'\.\/core\.js';/m,'')
+    .replace(/export (function|const|class)/g,'$1');
+  const isrc=readFileSync(join(root,'dlc/building/rooms.js'),'utf-8')
+    .replace(/^import[\s\S]*?from\s*'\.\/core\.js';/m,'')
+    .replace(/^import[\s\S]*?from\s*'\.\/furniture\.js';/m,'')
+    .replace(/export (function|const|class)/g,'$1');
+  ok(isrc.includes('if (C.history) C.history.clear()'),'读档清空撤销栈（防跨档撤销还原旧图区域）');
+  ok(isrc.includes('if (C.onChange) C.onChange()'),'读档触发自动存档脏标记');
+  ok(isrc.includes('furnitureFootprint(FURN_DEFS[f.type]'),'蓝图家具冲突按占位footprint判定（原实现只比锚点格）');
+  ok(isrc.includes("before: it, after: null }), // replace 真覆盖")||isrc.includes('replace 真覆盖'),'replace模式先删被压家具（原实现直接叠加新旧同格共存）');
+  const mkEl=()=>({style:{},dataset:{},textContent:'',innerHTML:'',value:'',onclick:null,querySelectorAll:()=>[],querySelector:()=>mkEl(),appendChild(){},parentNode:{removeChild(){}}});
+  // rooms模块私有let/const与furniture同名（C/LIM/on/tool等），用IIFE隔离作用域后再取导出
+  const mkMod=()=>new Function('document',csrc+'\n'+fsrc+'\nconst __rooms=(function(){\n'+isrc+
+    '\nreturn {detectRooms,paintZones,clearZones,packBlueprint,loadBlueprint,initRooms,isEnabled,setOn,setTool,pointerHover,beginPaint,dragPaint,endPaint,getRoomsData,eraseCell,applyRoomsData,recalcRooms,dispose};\n})();'+
+    '\nreturn Object.assign({ZONE_TYPES,BUILD_LIMITS,FURN_DEFS,createState,createHistory,makeItemId},__rooms);')(
+      {createElement:()=>mkEl(),body:{appendChild(){}}});
+  // 1) 纯逻辑：房间识别（封闭算房、缺口泄漏不算、门窗当边界）
+  {
+    const m=mkMod(); const st=m.createState(); const lim=8;
+    for(let x=0;x<=2;x++)for(let z=0;z<=2;z++) st.floors.set(`${x},${z}`,1);
+    const ring=[['0,-1','N'],['1,-1','N'],['2,-1','N'],['0,2','N'],['1,2','N'],['2,2','N'],['-1,0','E'],['-1,1','E'],['-1,2','E'],['2,0','E'],['2,1','E'],['2,2','E']];
+    for(const [k,s] of ring) st.walls.set(`${k},${s==='N'?0:1}`,1);
+    const rooms=m.detectRooms(st,lim);
+    ok(rooms.length===1&&rooms[0].area===9,'围墙铺地的3×3识别为1个房间');
+    st.walls.delete('0,-1,0');
+    ok(m.detectRooms(st,lim).length===0,'缺一口墙泄漏到地图边界，不再算房间');
+    st.walls.set('0,-1,0',1); st.openings.set('0,-1,0',{kind:'door'});
+    ok(m.detectRooms(st,lim).length===1,'门洞也算房间边界（环世界语义，门内仍是独立房间）');
+  }
+  // 2) 纯逻辑：区域刷写配额与同值跳过
+  {
+    const m=mkMod(); const st=m.createState(); const lim=8;
+    const ch=m.paintZones(st,[[0,0],[1,0]],1,lim);
+    ok(ch.length===2&&st.zones.size===2,'刷两格区域入变更单');
+    ok(m.paintZones(st,[[0,0]],1,lim).length===0,'同值重刷=无操作');
+    ok(m.paintZones(st,[[9,9]],1,lim).length===0,'出界拒收');
+    for(let i=0;st.zones.size<m.BUILD_LIMITS.zones-2;i++) st.zones.set(`${-100-i},0`,1);
+    const ch2=m.paintZones(st,[[0,5],[1,5],[2,5]],2,lim);
+    ok(ch2.length===2&&st.zones.size===m.BUILD_LIMITS.zones,'区域配额到顶后只进剩余额度');
+  }
+  // 3) 纯逻辑：蓝图加载（replace真覆盖+reject拒绝+撤销完整还原）
+  {
+    const m=mkMod(); const st=m.createState(); const lim=8;
+    st.furniture.set('old1',{id:'old1',type:3,x:0,z:0,rot:0}); // 椅在(0,0)
+    const bp=m.packBlueprint(st,'测试');
+    bp.furniture={bp1:{id:'bp1',type:1,x:0,z:1,rot:0}}; // 蓝图床占 x:0, z:0..1，压住椅
+    const r1=m.loadBlueprint(st,bp,'reject',lim,()=>('n'+Math.random()).slice(0,8));
+    ok(r1.ok===false&&r1.conflicts.some(c=>c.startsWith('家具重叠')),'reject模式：footprint重叠整包拒绝（原实现锚点不重叠则漏检）');
+    const r2=m.loadBlueprint(st,bp,'replace',lim,()=>('n'+Math.random()).slice(0,8));
+    ok(r2.ok===true,'replace模式加载成功');
+    ok(!st.furniture.has('old1')&&[...st.furniture.values()].some(f=>f.type===1),'被压椅子真被覆盖删除（原实现新旧同格共存）');
+    const del=r2.changes.find(c=>c.coll==='furniture'&&c.before&&c.after===null);
+    ok(!!del&&del.key==='old1','删除进变更单可撤销');
+    // 用独立history验证撤销还原
+    const st2=m.createState(); const hist=m.createHistory();
+    st2.furniture.set('old1',{id:'old1',type:3,x:0,z:0,rot:0});
+    const r3=m.loadBlueprint(st2,bp,'replace',lim,()=>('n'+Math.random()).slice(0,8));
+    hist.push(r3.changes);
+    ok(hist.undo(st2)&&st2.furniture.has('old1')&&![...st2.furniture.values()].some(f=>f.type===1),'撤销完整还原：旧椅回来、新床消失');
+    const bp2=m.packBlueprint(st2,'名字'.padEnd(25,'字'));
+    ok(bp2.name.length===20&&bp2.name!=='未命名','蓝图名截断到20字');
+  }
+  // 4) 运行时：桩THREE驱动真实模块（刷区域/读档清撤销栈/触发脏标记）
+  {
+    let onChangeCount=0;
+    const inst=()=>({instanceMatrix:{setUsage(){},needsUpdate:false},instanceColor:null,setMatrixAt(){},setColorAt(){},count:0});
+    class InstancedMesh{constructor(){Object.assign(this,inst());}}
+    class Mesh{constructor(){this.position={set(){}};this.scale={set(){}};this.rotation={};this.visible=false;this.renderOrder=0;this.material={color:{setHex(){}}};}}
+    const THREE={PlaneGeometry:class{},MeshBasicMaterial:class{},InstancedMesh,Mesh,
+      Object3D:class{constructor(){this.position={set(){}};this.scale={set(){}};this.rotation={set(){}};}updateMatrix(){}},Color:class{setHex(){}}};
+    const m=mkMod();
+    const mem={}; const storage={setItem:(k,v)=>{mem[k]=String(v);},getItem:k=>(k in mem?mem[k]:null),removeItem:k=>{delete mem[k];},key:i=>Object.keys(mem)[i]??null,get length(){return Object.keys(mem).length;}};
+    const ctx={THREE,scene:{add(){}},SB_SIZE:20,SB_LIMIT:20,CELL:1,history:m.createHistory(),state:m.createState(),toast(){},onChange(){onChangeCount++;},storage};
+    m.initRooms(ctx);
+    m.setOn(true);
+    ok(m.isEnabled(),'房间面板开启');
+    m.setTool('zone');
+    m.beginPaint(0.5,0.5);
+    ok(ctx.state.zones.get('1,1')===1&&ctx.history.canUndo,'刷区域入档可撤销');
+    m.applyRoomsData({'2,2':2});
+    ok(ctx.state.zones.get('2,2')===2&&ctx.state.zones.size===1,'读档替换为清洗后区域');
+    ok(!ctx.history.canUndo,'读档后撤销栈已清空（防跨档撤销还原旧图区域）');
+    ok(onChangeCount>=2,'读档触发自动存档脏标记（原实现漏触发）');
+    ok(m.eraseCell(2,2)===true&&ctx.state.zones.size===0,'统一橡皮擦擦除区域');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

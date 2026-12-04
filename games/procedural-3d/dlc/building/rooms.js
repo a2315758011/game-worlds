@@ -5,8 +5,9 @@
 
 import {
   ZONE_TYPES, BUILD_LIMITS, floodRoom, inBounds, applyChanges,
-  serializeBuilding, sanitizeBuilding, rectCells,
+  serializeBuilding, sanitizeBuilding, rectCells, furnitureFootprint,
 } from './core.js';
+import { FURN_DEFS } from './furniture.js';
 
 // ---------- 纯逻辑：房间识别 ----------
 // 返回 [{cells:[[x,z]...], area, color}] —— 不含地图边界环的封闭组件才算房间
@@ -60,13 +61,26 @@ export function loadBlueprint(state, bp, mode, lim, newId) {
   const conflicts = [];
   for (const [k, v] of clean.walls) { const cur = state.walls.get(k) ?? null; if (cur !== null && cur !== v) conflicts.push(`墙 ${k}`); }
   for (const [k, v] of clean.floors) { const cur = state.floors.get(k) ?? null; if (cur !== null && cur !== v) conflicts.push(`地板 ${k}`); }
+  // 家具冲突按占位 footprint 判定（原实现只比锚点格，桌角压住椅子检不出来）
+  const hitFurn = new Map(); // 被蓝图压住的现有家具（replace 模式下先删，保证真覆盖）
   for (const [, f] of clean.furniture) {
-    for (const [, other] of state.furniture) {
-      if (other.x === f.x && other.z === f.z) { conflicts.push(`家具重叠 (${f.x},${f.z})`); break; }
+    const fp = furnitureFootprint(FURN_DEFS[f.type] || { w: 1, d: 1 }, f.rot);
+    const half = Math.floor(fp.w / 2), halfD = Math.floor(fp.d / 2);
+    let hit = false;
+    for (const [oid, other] of state.furniture) {
+      if (hitFurn.has(oid)) continue;
+      const ofp = furnitureFootprint(FURN_DEFS[other.type] || { w: 1, d: 1 }, other.rot);
+      const oh = Math.floor(ofp.w / 2), ohD = Math.floor(ofp.d / 2);
+      if (f.x - half <= other.x + (ofp.w - 1 - oh) && f.x + (fp.w - 1 - half) >= other.x - oh &&
+          f.z - halfD <= other.z + (ofp.d - 1 - ohD) && f.z + (fp.d - 1 - halfD) >= other.z - ohD) {
+        hit = true; hitFurn.set(oid, other);
+      }
     }
+    if (hit) conflicts.push(`家具重叠 (${f.x},${f.z})`);
   }
   if (conflicts.length && mode === 'reject') return { ok: false, conflicts };
   const changes = [];
+  for (const [oid, it] of hitFurn) changes.push({ coll: 'furniture', key: oid, before: it, after: null }); // replace 真覆盖：先删被压家具（原实现直接叠加，新旧同格共存）
   for (const [k, v] of clean.walls) { const cur = state.walls.get(k) ?? null; if (cur !== v) changes.push({ coll: 'walls', key: k, before: cur, after: v }); }
   for (const [k, v] of clean.openings) { const cur = state.openings.get(k) ?? null; const after = state.walls.get(k) !== null ? v : null; if (cur !== after && (after === null || state.walls.get(k) !== null)) changes.push({ coll: 'openings', key: k, before: cur, after }); }
   for (const [k, v] of clean.floors) { const cur = state.floors.get(k) ?? null; if (cur !== v) changes.push({ coll: 'floors', key: k, before: cur, after: v }); }
@@ -74,7 +88,7 @@ export function loadBlueprint(state, bp, mode, lim, newId) {
     const item = { ...f, id: newId ? newId() : f.id };
     changes.push({ coll: 'furniture', key: item.id, before: null, after: item });
   }
-  // 与家具模块同口径：直接落状态，返回变更单供撤销
+  // 与家具模块同口径：直接落状态，返回变更单供撤销（删除在前添加在后，撤销逆放可完整还原）
   for (const c of changes) { if (c.after === null) state[c.coll].delete(c.key); else state[c.coll].set(c.key, c.after); }
   return { ok: true, changes, conflicts };
 }
@@ -322,7 +336,9 @@ export function applyRoomsData(raw) {
   if (!C || !C.state) return;
   const clean = sanitizeBuilding({ zones: raw }, LIM());
   C.state.zones = clean.zones;
+  if (C.history) C.history.clear(); // 读档=新起点，防跨档撤销把旧图区域还原进新图（与 walls/furniture 同口径）
   rebuild();
+  if (C.onChange) C.onChange(); // 触发自动存档脏标记（与 walls/furniture 同口径）
 }
 export function dispose() {
   const scene = C && C.scene;
