@@ -185,7 +185,7 @@ eq(COLS, 5, '场地5列');
 eq(ROWS, 6, '场地6行');
 eq(WAVES_TOTAL, 15, '共15波');
 eq(MAX_STAR, 3, '最高3星');
-eq(MAX_BALLS, 6, '球上限6');
+eq(MAX_BALLS, 1, '单球设定：球上限1（用户2026-12-04定）');
 eq(PENDING_MAX, 3, '待选栏上限3');
 ok(BOSS_WAVES[BOSS_WAVES.length - 1] === WAVES_TOTAL, '最后一波是Boss波');
 

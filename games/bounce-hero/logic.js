@@ -4,7 +4,7 @@
 export const COLS = 5, ROWS = 6;
 export const START_LIFE = 15;
 export const START_GOLD = 25;
-export const START_BALLS = 2, MAX_BALLS = 6;
+export const START_BALLS = 1, MAX_BALLS = 1; // 用户 2026-12-04 定：只能一个球；MAX_BALLS 留作将来看广告加球的口子
 export const GACHA_COST = 25, PENDING_MAX = 3;
 export const MAX_STAR = 3, STAR_MULT = 1.8;
 export const BLOCK_COOLDOWN = 0.5;

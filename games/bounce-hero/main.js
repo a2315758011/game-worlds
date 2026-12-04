@@ -8,7 +8,6 @@ import {
 
 // ---------- 常量 ----------
 const SAVE_KEY = 'bhero_save_v1';
-const BALLS_PER_WAVE = 1;
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
@@ -192,8 +191,7 @@ function startWave(w) {
   G.wave = w;
   G.waveQueue = waveSpawnList(w, G.rng);
   G.spawnT = 0; G.waveActive = true;
-  // 补球并重新发射
-  if (G.balls.length < MAX_BALLS) G.balls.push(launchBall(G.rng));
+  // 单球设定（用户 2026-12-04 定）：每波只重置球的位置与方向，不补球；将来广告加球接在 MAX_BALLS 上
   for (const b of G.balls) { const nb = launchBall(G.rng); b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy; }
   SFX.wave();
   toast(isBossWave(w) ? `⚠️ 第 ${w} 波 · BOSS 来了！` : `第 ${w} 波开始`, 1400);
