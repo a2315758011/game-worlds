@@ -35,10 +35,14 @@ window.__gameErrors = [];
 window.onerror = (m, s, l, c, e) => { window.__gameErrors.push(String(m)); };
 const THREE = await import('three');
 
-// ---------- 基础 ----------
+// ---------- 渲染器：软阴影 + 电影色调 ----------
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ecfe0);
@@ -46,23 +50,33 @@ scene.fog = new THREE.Fog(0x8ecfe0, 60, 160);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 400);
 addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-const sun = new THREE.DirectionalLight(0xfff4d6, 1.15); sun.position.set(40, 60, 25); scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xcdefff, 0x7d9a5f, 0.75));
+const sun = new THREE.DirectionalLight(0xfff4d6, 1.3);
+sun.position.set(40, 60, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
+sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+sun.shadow.camera.far = 200;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xcdefff, 0x7d9a5f, 0.7));
+// 补光：让人物暗面更柔和
+const fill = new THREE.DirectionalLight(0xbfd9ff, 0.35); fill.position.set(-30, 25, -20); scene.add(fill);
 
-const mat = (c, f=true) => new THREE.MeshStandardMaterial({color:c, flatShading:f, roughness:0.9});
-const box = (w,h,d,c) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c));
+const mat = (c, f=false, extra={}) => new THREE.MeshStandardMaterial({color:c, flatShading:f, roughness:0.85, ...extra});
+const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c,f));
 
 // ---------- 小岛 ----------
 const ISLAND_R = 46;
-const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 36), mat(0x7fb069));
-ground.position.y = -3; scene.add(ground);
-const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 36), mat(0xe8d8a0));
-sand.position.y = -0.4; scene.add(sand);
-const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 8), mat(0x6a9955));
-hill.position.set(-16, 4.5, -18); scene.add(hill);
-const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 7), mat(0x74a35e));
-hill2.position.set(20, 3, -22); scene.add(hill2);
-const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 24), new THREE.MeshStandardMaterial({color:0x5fb7d4, roughness:0.3}));
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 48), mat(0x7fb069, true));
+ground.position.y = -3; ground.receiveShadow = true; scene.add(ground);
+const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0xe8d8a0, true));
+sand.position.y = -0.4; sand.receiveShadow = true; scene.add(sand);
+const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 10), mat(0x6a9955));
+hill.position.set(-16, 4.5, -18); hill.castShadow = true; hill.receiveShadow = true; scene.add(hill);
+const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 9), mat(0x74a35e));
+hill2.position.set(20, 3, -22); hill2.castShadow = true; scene.add(hill2);
+const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32), new THREE.MeshStandardMaterial({color:0x5fb7d4, roughness:0.15, metalness:0.1}));
 lake.position.set(14, 0.32, 16); scene.add(lake);
 
 let seed = 20261204;
@@ -71,25 +85,38 @@ const rocks = [];
 for (let i = 0; i < 14; i++) {
   const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 0), mat(0x9aa3a8));
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 1), mat(0x9aa3a8));
   rock.position.set(x, 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
+  rock.castShadow = true; rock.receiveShadow = true;
   scene.add(rock); rocks.push({x, z, r: 1.3});
 }
 
-// ---------- 树（其中 5 棵藏着星星） ----------
+// ---------- 树：分层树冠 + 锥形树干，随风轻摇 ----------
 const trees = [];
 const STAR_TREE_COUNT = 5;
+const GREENS = [0x3f7d3a, 0x548c46, 0x6a9a4e, 0x4a8a44];
 for (let i = 0; i < 26; i++) {
   const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.5,2.2,6), mat(0x8a5a33));
-  trunk.position.y = 1.1; g.add(trunk);
-  const leaf = new THREE.Mesh(new THREE.ConeGeometry(1.6,3,7), mat(rnd()>0.5?0x3f7d3a:0x548c46));
-  leaf.position.y = 3.4; g.add(leaf);
-  g.position.set(x,0,z); const s = 0.8 + rnd()*0.8; g.scale.setScalar(s);
+  // 锥形树干 + 一根侧枝
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 2.4, 12), mat(0x7a4b28, false, {roughness:0.95}));
+  trunk.position.y = 1.2; trunk.castShadow = true; g.add(trunk);
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.1, 8), mat(0x7a4b28, false, {roughness:0.95}));
+  branch.position.set(0.42, 1.7, 0); branch.rotation.z = -0.7; branch.castShadow = true; g.add(branch);
+  // 分层树冠：3 层球簇，越往上越小
+  const crown = new THREE.Group(); crown.position.y = 2.6; g.add(crown);
+  const c1 = rnd() > 0.5 ? 0x3f7d3a : 0x548c46;
+  const layers = [[0, 0.9, 0, 1.5], [0.75, 0.45, 0.2, 1.05], [-0.7, 0.4, -0.15, 1.0], [0.1, 0.5, -0.7, 0.95], [0, 1.5, 0, 1.0]];
+  layers.forEach(([lx, ly, lz, s], li) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(s, 14, 12), mat(li === layers.length-1 ? 0x6a9a4e : c1, false, {roughness:0.9}));
+    b.position.set(lx, ly, lz); b.castShadow = true; b.receiveShadow = true; crown.add(b);
+  });
+  g.position.set(x, 0, z);
+  const s = 0.8 + rnd()*0.8; g.scale.setScalar(s);
+  g.rotation.y = rnd()*Math.PI*2;
   scene.add(g);
-  trees.push({group:g, x, z, r:1.1*s, starTree:false, chops:0, falling:0, shake:0});
+  trees.push({group:g, crown, sway: rnd()*Math.PI*2, x, z, r:1.1*s, starTree:false, chops:0, falling:0, shake:0});
 }
 {
   const picked = [];
@@ -102,86 +129,120 @@ for (let i = 0; i < 26; i++) {
   }
 }
 
-// ---------- 玩家：黑衣小侠（Q版） ----------
-const player = new THREE.Group();     // 根：随 pos 移动、转向
-const bodyG = new THREE.Group();      // 躯干组：可前倾/下蹲
+// ---------- 玩家：黑衣小侠（Q版 · 圆滑建模） ----------
+const player = new THREE.Group();
+const bodyG = new THREE.Group();
 player.add(bodyG);
-const SKIN = 0xffe3c4, CLOTH = 0x1d1d24, CLOTH_D = 0x141419, GOLD = 0xc9a24b, HAIR = 0x33231a;
+const SKIN = 0xffe0c0, CLOTH = 0x22222b, CLOTH_D = 0x17171d, GOLD = 0xc9a24b, HAIR = 0x362518;
+const skinM = mat(SKIN, false, {roughness:0.6});
+const clothM = mat(CLOTH, false, {roughness:0.7});
+const clothDM = mat(CLOTH_D, false, {roughness:0.75});
+const goldM = mat(GOLD, false, {roughness:0.35, metalness:0.55});
+const hairM = mat(HAIR, false, {roughness:0.85});
+const shadow = m => { m.castShadow = true; return m; };
 
-// 腿（裤腿 + 靴子），髋部枢轴用于走路摆动
+// 腿：灯笼裤腿 + 靴子（髋部枢轴）
 function makeLeg(x){
-  const pivot = new THREE.Group(); pivot.position.set(x, 0.95, 0); bodyG.add(pivot);
-  const pant = box(0.44, 0.78, 0.5, CLOTH_D); pant.position.y = -0.4; pivot.add(pant);
-  const cuff = box(0.4, 0.14, 0.46, GOLD); cuff.position.y = -0.74; cuff.material = mat(GOLD); pivot.add(cuff);
-  const boot = box(0.42, 0.3, 0.6, 0x141418); boot.position.set(0, -0.92, 0.08); pivot.add(boot);
+  const pivot = new THREE.Group(); pivot.position.set(x, 0.98, 0); bodyG.add(pivot);
+  const thigh = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.34, 6, 12), clothDM)); thigh.position.y = -0.32; pivot.add(thigh);
+  const shin = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.26, 6, 12), clothDM)); shin.position.y = -0.68; pivot.add(shin);
+  const cuff = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.045, 8, 16), goldM)); cuff.position.y = -0.84; cuff.rotation.x = Math.PI/2; pivot.add(cuff);
+  const boot = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.16, 6, 12), mat(0x141418, false, {roughness:0.5})));
+  boot.position.set(0, -1.0, 0.05); boot.scale.set(1, 0.85, 1.25); pivot.add(boot);
   return pivot;
 }
 const legLP = makeLeg(-0.27), legRP = makeLeg(0.27);
 
-// 上衣：立领黑衫 + 金色盘扣衣纹 + 腰带
-const torso = box(0.95, 0.95, 0.62, CLOTH); torso.position.y = 1.42; bodyG.add(torso);
-const collar = box(0.62, 0.14, 0.66, CLOTH_D); collar.position.y = 1.88; bodyG.add(collar);
-const placket = box(0.09, 0.66, 0.03, GOLD); placket.position.set(0, 1.42, 0.32); bodyG.add(placket);
-for (const ky of [1.62, 1.46, 1.3]) {
-  const knot = box(0.12, 0.07, 0.05, GOLD); knot.position.set(0, ky, 0.34); bodyG.add(knot);
+// 上衣：圆肩黑衫 + 金扣 + 腰带
+const torso = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.55, 8, 16), clothM));
+torso.position.y = 1.42; torso.scale.set(1, 1, 0.78); bodyG.add(torso);
+const shoulderL = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), clothM)); shoulderL.position.set(-0.5, 1.78, 0); bodyG.add(shoulderL);
+const shoulderR = shoulderL.clone(); shoulderR.position.x = 0.5; bodyG.add(shoulderR);
+const collar = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.14, 14), clothDM)); collar.position.y = 1.9; bodyG.add(collar);
+const placket = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.6, 0.03), goldM)); placket.position.set(0, 1.42, 0.4); bodyG.add(placket);
+for (const ky of [1.6, 1.44, 1.28]) {
+  const knot = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), goldM)); knot.position.set(0, ky, 0.42); bodyG.add(knot);
 }
-const belt = box(1.0, 0.15, 0.66, 0x0f0f14); belt.position.y = 0.98; bodyG.add(belt);
-const tassel = box(0.06, 0.4, 0.06, GOLD); tassel.position.set(0.3, 0.72, 0.3); tassel.rotation.z = 0.15; bodyG.add(tassel);
+const belt = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.13, 16), mat(0x0f0f14, false, {roughness:0.5})));
+belt.position.y = 1.0; belt.scale.z = 0.8; bodyG.add(belt);
+const buckle = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 8, 14), goldM)); buckle.position.set(0, 1.0, 0.4); bodyG.add(buckle);
+const tassel = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.36, 4, 8), goldM)); tassel.position.set(0.3, 0.74, 0.28); tassel.rotation.z = 0.12; bodyG.add(tassel);
 
 // 手臂：肩部枢轴，右臂持斧
 function makeArm(x){
   const pivot = new THREE.Group(); pivot.position.set(x, 1.8, 0); bodyG.add(pivot);
-  const sleeve = box(0.32, 0.74, 0.32, CLOTH); sleeve.position.y = -0.37; pivot.add(sleeve);
-  const cuff = box(0.28, 0.1, 0.28, GOLD); cuff.position.y = -0.72; pivot.add(cuff);
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), mat(SKIN)); hand.position.y = -0.86; pivot.add(hand);
+  const upper = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.36, 6, 12), clothM)); upper.position.y = -0.28; pivot.add(upper);
+  const fore = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.3, 6, 12), clothDM)); fore.position.y = -0.66; pivot.add(fore);
+  const hand = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), skinM)); hand.position.y = -0.9; pivot.add(hand);
   return pivot;
 }
 const armLP = makeArm(-0.64), armRP = makeArm(0.64);
 
-// 头：大脸 + 蓬松深棕头发 + 眼睛 + 腮红
-const headG = new THREE.Group(); headG.position.y = 2.0; bodyG.add(headG);
-const face = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 18), mat(SKIN));
-face.position.y = 0.5; face.scale.set(1, 0.96, 0.9); headG.add(face);
-const hairC = mat(HAIR);
-const hairPuffs = [[0,0.98,0,0.6],[0,0.86,0.32,0.48],[-0.42,0.78,0.12,0.44],[0.42,0.78,0.12,0.44],
-  [0,0.74,-0.34,0.54],[-0.32,0.9,-0.22,0.44],[0.32,0.9,-0.22,0.44],[-0.5,0.6,0,0.3],[0.5,0.6,0,0.3]];
+// 头：圆润大脸 + 蓬松头发 + 眉眼腮红
+const headG = new THREE.Group(); headG.position.y = 2.02; bodyG.add(headG);
+const face = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 20), skinM));
+face.position.y = 0.5; face.scale.set(1, 0.97, 0.9); headG.add(face);
+// 耳朵
+for (const ex of [-0.6, 0.6]) {
+  const ear = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), skinM)); ear.position.set(ex, 0.45, 0); headG.add(ear);
+}
+// 头发：球簇 + 发丝锥
+const hairPuffs = [[0,1.0,0,0.6],[0,0.88,0.3,0.46],[-0.44,0.8,0.1,0.42],[0.44,0.8,0.1,0.42],
+  [0,0.76,-0.32,0.52],[-0.34,0.94,-0.2,0.42],[0.34,0.94,-0.2,0.42],[-0.52,0.62,0,0.28],[0.52,0.62,0,0.28]];
 for (const [hx,hy,hz,s] of hairPuffs) {
-  const h = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 10), hairC);
+  const h = shadow(new THREE.Mesh(new THREE.SphereGeometry(s, 14, 12), hairM));
   h.position.set(hx, hy, hz); headG.add(h);
 }
-const bang = box(0.92, 0.3, 0.22, HAIR); bang.position.set(0, 0.84, 0.4); bang.rotation.x = 0.3; headG.add(bang);
-for (const ex of [-0.22, 0.22]) {
-  const eye = box(0.13, 0.17, 0.06, 0x2a1c14); eye.position.set(ex, 0.5, 0.55); headG.add(eye);
-  const shine = box(0.05, 0.05, 0.03, 0xffffff); shine.position.set(ex + 0.03, 0.55, 0.58); headG.add(shine);
+for (let i = 0; i < 5; i++) {  // 顶上的发丝
+  const strand = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 8), hairM));
+  const a = (i/5)*Math.PI*2;
+  strand.position.set(Math.cos(a)*0.3, 1.42, Math.sin(a)*0.28 - 0.05);
+  strand.rotation.set(Math.sin(a)*0.5, 0, -Math.cos(a)*0.5);
+  headG.add(strand);
 }
-for (const bx of [-0.42, 0.42]) {
-  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({color:0xf2a69b}));
-  blush.position.set(bx, 0.34, 0.48); blush.scale.set(1, 0.6, 0.4); headG.add(blush);
+const bang = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12, 0, Math.PI*2, 0, Math.PI/2), hairM));
+bang.position.set(0, 0.62, 0.12); bang.scale.set(1.05, 0.75, 0.9); bang.rotation.x = -0.35; headG.add(bang);
+// 眉毛、眼睛、腮红、嘴巴
+for (const s of [-1, 1]) {
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.04), mat(0x2a1c10, false, {roughness:0.8}));
+  brow.position.set(s*0.24, 0.68, 0.53); brow.rotation.z = s*0.12; headG.add(brow);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), mat(0x3a2416, false, {roughness:0.25}));
+  eye.position.set(s*0.23, 0.5, 0.52); eye.scale.set(0.85, 1.15, 0.5); headG.add(eye);
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({color:0xffffff}));
+  shine.position.set(s*0.26, 0.55, 0.57); headG.add(shine);
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), new THREE.MeshBasicMaterial({color:0xf0a08e, transparent:true, opacity:0.75}));
+  blush.position.set(s*0.42, 0.34, 0.44); blush.scale.set(1, 0.55, 0.3); headG.add(blush);
 }
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.018, 6, 12, Math.PI), mat(0x8a4a3a, false, {roughness:0.6}));
+mouth.position.set(0, 0.28, 0.55); mouth.rotation.x = 0.2; headG.add(mouth);
 
-// 手中斧头（挂在右臂上，捡到后显示）
+// 手中斧头（挂在右臂上）
 const axeInHand = new THREE.Group();
-const ihHandle = box(0.12, 0.95, 0.12, 0x8a5a33); ihHandle.position.y = 0.2; axeInHand.add(ihHandle);
-const ihHead = box(0.44, 0.32, 0.12, 0xb8c0c8); ihHead.position.set(0.2, 0.62, 0); axeInHand.add(ihHead);
-axeInHand.position.set(0, -0.86, 0.1); axeInHand.rotation.x = 0.4;
+const ihHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.0, 10), mat(0x8a5a33, false, {roughness:0.9}));
+ihHandle.position.y = 0.2; axeInHand.add(ihHandle);
+const ihHead = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.12, 0.14, 10, 1, false, 0, Math.PI), mat(0xb8c2cc, false, {roughness:0.35, metalness:0.5}));
+ihHead.position.set(0.14, 0.66, 0); ihHead.rotation.z = Math.PI/2; ihHead.rotation.y = Math.PI/2; axeInHand.add(ihHead);
+axeInHand.position.set(0, -0.9, 0.12); axeInHand.rotation.x = 0.4;
 axeInHand.visible = false; armRP.add(axeInHand);
 
 scene.add(player);
 const pos = new THREE.Vector3(0, 0, 26);
 let vy = 0, onGround = true, walkT = 0;
-let chopT = 0, pickupT = 0;   // 砍树 / 捡斧头动画计时
+let chopT = 0, pickupT = 0;
 
 // ---------- 地上的斧头 ----------
 const axePickup = new THREE.Group();
-const pHandle = box(0.14,1.1,0.14,0x8a5a33); pHandle.position.y = 0.55; axePickup.add(pHandle);
-const pHead = box(0.5,0.36,0.12,0xb8c0c8); pHead.position.set(0.24,1.02,0); axePickup.add(pHead);
+const pHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.1, 10), mat(0x8a5a33, false, {roughness:0.9}));
+pHandle.position.y = 0.55; pHandle.castShadow = true; axePickup.add(pHandle);
+const pHead = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.14, 0.16, 10, 1, false, 0, Math.PI), mat(0xb8c2cc, false, {roughness:0.35, metalness:0.5}));
+pHead.position.set(0.16, 1.02, 0); pHead.rotation.z = Math.PI/2; pHead.rotation.y = Math.PI/2; pHead.castShadow = true; axePickup.add(pHead);
 const glow = new THREE.Mesh(new THREE.RingGeometry(0.9,1.2,24), new THREE.MeshBasicMaterial({color:0xffd23f, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
 glow.rotation.x = -Math.PI/2; glow.position.y = 0.06; axePickup.add(glow);
 axePickup.position.set(4, 0, 21);
 scene.add(axePickup);
 let hasAxe = false;
 
-// ---------- 星星：10 颗在地上，5 颗藏在树里 ----------
+// ---------- 星星 ----------
 const TOTAL = 15;
 const stars = [];
 const starGeo = new THREE.OctahedronGeometry(0.55, 0);
@@ -256,7 +317,7 @@ function chop(){
     if (d < bd) { bd = d; best = t; }
   }
   if (!best) { say('附近没有树，走近一点'); return; }
-  chopT = 0.45;   // 挥臂动画
+  chopT = 0.45;
   best.chops++; best.shake = 0.25;
   if (best.chops >= 3) {
     best.falling = 0.001;
@@ -275,6 +336,7 @@ const clock = new THREE.Clock();
 function loop(){
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
   if (!over) {
     // 移动
     let mx = 0, mz = 0;
@@ -309,7 +371,7 @@ function loop(){
     // ---- 角色动画 ----
     const swing = moving ? Math.sin(walkT) : 0;
     legLP.rotation.x = swing * 0.7; legRP.rotation.x = -swing * 0.7;
-    // 捡斧头：弯腰蹲下再站起
+    headG.rotation.z = moving ? Math.sin(walkT*2)*0.03 : Math.sin(now/900)*0.02;
     if (pickupT > 0) {
       pickupT = Math.max(0, pickupT - dt);
       const p = 1 - pickupT / 0.7;
@@ -318,7 +380,6 @@ function loop(){
       bodyG.position.y = -bow * 0.42;
       if (pickupT === 0) { axeInHand.visible = true; say('斧头到手！去找发亮的树砍一砍 🪓'); }
     } else if (chopT > 0) {
-      // 砍树：右臂抡圆下劈，身体前倾
       chopT = Math.max(0, chopT - dt);
       const p = 1 - chopT / 0.45;
       armRP.rotation.x = -2.2 + Math.sin(p * Math.PI) * 2.9;
@@ -326,7 +387,7 @@ function loop(){
       if (chopT === 0) armRP.rotation.x = 0;
     } else {
       bodyG.rotation.x = moving ? 0.06 : 0;
-      bodyG.position.y = moving ? Math.abs(Math.sin(walkT)) * 0.05 : Math.sin(performance.now()/600) * 0.02;
+      bodyG.position.y = moving ? Math.abs(Math.sin(walkT)) * 0.05 : Math.sin(now/600) * 0.02;
       armLP.rotation.x = -swing * 0.5;
       armRP.rotation.x = hasAxe ? -0.15 + swing * 0.3 : swing * 0.5;
     }
@@ -334,21 +395,22 @@ function loop(){
     // 捡斧头判定
     if (!hasAxe) {
       axePickup.rotation.y += dt * 1.5;
-      axePickup.position.y = Math.sin(performance.now()/500) * 0.12;
-      glow.material.opacity = 0.35 + Math.sin(performance.now()/300) * 0.2;
+      axePickup.position.y = Math.sin(now/500) * 0.12;
+      glow.material.opacity = 0.35 + Math.sin(now/300) * 0.2;
       if (axePickup.position.distanceTo(new THREE.Vector3(pos.x, 0.5, pos.z)) < 1.8 && pickupT === 0) {
         hasAxe = true;
         scene.remove(axePickup);
         chopBtn.style.display = 'block';
-        pickupT = 0.7;   // 播放弯腰捡起动画
+        pickupT = 0.7;
         say('哈！捡到一把斧头！');
       }
     }
-    // 砍树摇晃与倒下
+    // 树：摇曳 + 砍树摇晃与倒下
     for (const t of trees) {
+      if (t.falling < 1) t.crown.rotation.z = Math.sin(now/700 + t.sway) * 0.025;
       if (t.shake > 0) {
         t.shake -= dt;
-        t.group.rotation.z = Math.sin(performance.now()/30) * 0.08 * (t.shake/0.25);
+        t.group.rotation.z = Math.sin(now/30) * 0.08 * (t.shake/0.25);
         if (t.shake <= 0) t.group.rotation.z = 0;
       }
       if (t.falling > 0 && t.falling < 1) {
@@ -361,7 +423,7 @@ function loop(){
     for (const s of stars) {
       if (!s.visible) continue;
       s.rotation.y += dt * 2.2;
-      s.position.y += Math.sin(performance.now()/400 + s.position.x) * 0.004;
+      s.position.y += Math.sin(now/400 + s.position.x) * 0.004;
       if (s.position.distanceTo(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z)) < 1.7) {
         s.visible = false; got++;
         updateHud();

@@ -95,7 +95,7 @@
       "id": "procedural-3d-6",
       "name": "星光小岛",
       "creator": "cw",
-      "description": "十号世界：低多边形小岛上捡起发光的斧头，把藏星星的树砍倒（每棵砍三下），集齐 10 颗地上星 + 5 颗树中星；WASD 或摇杆走动、空格跳、E 或按钮砍树。",
+      "description": "十号世界：3D 渲染升级版——Q版黑衣小侠（圆滑建模、软阴影、发丝与金扣细节）登上星光小岛，树木换成分层树冠随风摇曳；捡斧头弯腰拾取、抡臂砍树，集齐 10 颗地上星 + 5 颗树中星。",
       "url": "games/procedural-3d-6/index.html",
       "cover": "forest",
       "status": "open"
