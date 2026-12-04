@@ -122,6 +122,7 @@ const DRAFT_KEY = 'bhero_map_draft';
 const state = {
   cols: 5, rows: 6, tool: 'path',
   path: [], tower: new Set(), walls: new Set(), players: [],
+  areas: [],  // 每个玩家一块涂出来的区域（Set of 'c,r'），areas[i] = 玩家(i+1)的区域
   activePlayer: 0,  // 当前选中的玩家编号（0=玩家一）
   painting: false, name: '我的地图',
 };
@@ -137,6 +138,7 @@ function resize() {
   state.tower = new Set([...state.tower].filter(inRange));
   state.walls = new Set([...state.walls].filter(inRange));
   state.players = state.players.filter(p => p[0] < state.cols && p[1] < state.rows);
+  state.areas.forEach(a => { if (a) for (const k of [...a]) { const [c, r] = k.split(',').map(Number); if (c >= state.cols || r >= state.rows) a.delete(k); } });
   const maxW = Math.min(window.innerWidth - 24, 480);
   const maxH = window.innerHeight - 300;
   cell = Math.max(28, Math.floor(Math.min(maxW / state.cols, maxH / state.rows)));
@@ -174,7 +176,23 @@ function draw() {
     ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
     ctx.strokeRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
   }
-  // 玩家位置
+  // 玩家区域：每人一种颜色，半透明填充 + 描边 + 编号
+  state.areas.forEach((area, i) => {
+    if (!area || !area.size) return;
+    const col = PCOLORS[i % PCOLORS.length];
+    ctx.fillStyle = col + '38'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+    let first = null;
+    for (const k of area) {
+      const [c, r] = k.split(',').map(Number);
+      if (!first || r < first[1] || (r === first[1] && c < first[0])) first = [c, r];
+      ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+      ctx.strokeRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+    }
+    ctx.font = `bold ${cell * 0.3}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = col;
+    ctx.fillText('P' + (i + 1), (first[0] + 0.5) * cell, (first[1] + 0.5) * cell);
+  });
+  // 旧版玩家位置点（兼容老地图）
   ctx.font = `bold ${cell * 0.3}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   state.players.forEach(([c, r], i) => {
     ctx.fillStyle = PCOLORS[i % PCOLORS.length];
@@ -205,7 +223,7 @@ function draw() {
     path: state.path.length ? `路线已画 ${state.path.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，点已有末点可撤销` : '拖动或点格子画怪物路线：第1个点是出怪口，最后1个是终点',
     tower: '在格子上拖动涂绿，绿格才能摆防御塔；再点一次可擦除',
     wall: '拖动砌墙：弹珠撞墙会反弹，墙把场地隔开，每个玩家只在自己区域活动；再点一次可拆',
-    player: '先在上方选「玩家一/二/三」，再点格子放位置；点已放的玩家可选中换位，再点一次移除。每人一颗弹珠在自己被墙隔开的区域内随机出现',
+    player: '先在上方选「玩家一/二/三」，再拖动涂出他自己的区域；球只在这块区域里弹。再点一次可擦掉，涂到别人区域会改判给当前玩家',
     erase: '点或拖动擦掉路径点、塔区、墙壁和玩家位置',
   };
   $('hint').textContent = hints[state.tool];
@@ -217,7 +235,8 @@ function renderPicker() {
   const pp = $('playerPicker');
   if (state.tool !== 'player') { pp.style.display = 'none'; return; }
   pp.style.display = 'flex';
-  const n = Math.min(PCOLORS.length, Math.max(3, state.players.length + 1));
+  const used = state.areas.filter(a => a && a.size).length;
+  const n = Math.min(PCOLORS.length, Math.max(3, used + 1));
   if (+pp.dataset.n !== n) {
     pp.dataset.n = n;
     pp.innerHTML = '<span>放哪个玩家：</span>' +
@@ -264,27 +283,28 @@ function applyTool(pos, viaDrag = false) {
     if (state.walls.has(key) && !state.painting) state.walls.delete(key);
     else if (!state.walls.has(key)) {
       state.walls.add(key);
-      // 墙压在玩家位置上时移除该玩家，避免冲突
+      // 墙压在玩家位置/区域上时移除，避免冲突
       const pi = state.players.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
       if (pi >= 0) state.players.splice(pi, 1);
+      state.areas.forEach(a => { if (a) a.delete(key); });
     }
   } else if (state.tool === 'player') {
-    const pi = state.players.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
-    if (pi >= 0 && pi !== state.activePlayer) {
-      state.activePlayer = pi; // 点到别的玩家=选中它，便于换位
-    } else if (pi === state.activePlayer) {
-      state.players.splice(pi, 1); // 再点一次移除该玩家
-      state.activePlayer = Math.min(state.activePlayer, Math.max(0, state.players.length - 1));
-    } else {
+    // 选中的玩家涂自己的区域：拖动涂格，点已涂格擦除，涂到别人的格子改判给当前玩家
+    if (!state.areas[state.activePlayer]) state.areas[state.activePlayer] = new Set();
+    const mine = state.areas[state.activePlayer];
+    if (mine.has(key) && !state.painting) {
+      mine.delete(key); // 再点一次擦掉
+    } else if (!mine.has(key)) {
       state.walls.delete(key);
-      if (state.activePlayer < state.players.length) state.players[state.activePlayer] = pos; // 移到新位置
-      else if (state.players.length < PCOLORS.length) state.players.push(pos); // 放置新玩家
+      state.areas.forEach((a, i) => { if (i !== state.activePlayer && a) a.delete(key); });
+      mine.add(key);
     }
   } else if (state.tool === 'erase') {
     const idx = state.path.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
     if (idx >= 0) state.path.splice(idx, 1);
     state.tower.delete(key);
     state.walls.delete(key);
+    state.areas.forEach(a => { if (a) a.delete(key); });
     const pi = state.players.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
     if (pi >= 0) state.players.splice(pi, 1);
   }
@@ -315,9 +335,9 @@ $('toolPlayer').onclick = () => setTool('player');
 $('toolErase').onclick = () => setTool('erase');
 $('undoBtn').onclick = () => { if (state.path.length) { state.path.pop(); draw(); saveDraft(); } };
 $('clearBtn').onclick = () => {
-  if (state.path.length || state.tower.size || state.walls.size || state.players.length) {
+  if (state.path.length || state.tower.size || state.walls.size || state.players.length || state.areas.some(a => a && a.size)) {
     state.path = []; state.tower.clear(); state.walls.clear(); state.players = [];
-    state.activePlayer = 0;
+    state.areas = []; state.activePlayer = 0;
     draw(); saveDraft(); toast('已清空');
   }
 };
@@ -332,22 +352,34 @@ $('rowPlus').onclick = () => chgRow(1);
 
 // 地图数据
 function mapData() {
-  return {
+  // 涂了玩家区域时导出 playerAreas（空区域剔除、编号前移）；没涂则保持旧版点位
+  const areas = state.areas
+    .map(a => a ? [...a].map(k => k.split(',').map(Number)) : [])
+    .filter(a => a.length);
+  const d = {
     v: 1,
     name: $('nameInput').value.trim() || '未命名地图',
     cols: state.cols, rows: state.rows,
     path: state.path.map(p => [...p]),
     towerCells: [...state.tower].map(k => k.split(',').map(Number)),
     walls: [...state.walls].map(k => k.split(',').map(Number)),
-    players: state.players.map(p => [...p]),
+    players: areas.length ? [] : state.players.map(p => [...p]),
   };
+  if (areas.length) d.playerAreas = areas;
+  return d;
 }
 function loadMap(d) {
   state.cols = d.cols; state.rows = d.rows;
   state.path = d.path.map(p => [...p]);
   state.tower = new Set((d.towerCells || []).map(p => p.join(',')));
   state.walls = new Set((d.walls || []).map(p => p.join(',')));
-  state.players = (d.players || []).map(p => [...p]);
+  if (Array.isArray(d.playerAreas) && d.playerAreas.length) {
+    state.areas = d.playerAreas.map(a => new Set((a || []).map(p => p.join(','))));
+    state.players = [];
+  } else {
+    state.areas = [];
+    state.players = (d.players || []).map(p => [...p]);
+  }
   state.activePlayer = 0;
   $('nameInput').value = d.name || '未命名地图';
   resize();
@@ -388,6 +420,23 @@ function validateMap(d) {
     for (const p of d.walls) {
       if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
         || p[0] < 0 || p[0] >= d.cols || p[1] < 0 || p[1] >= d.rows) return '墙格子超出场地范围';
+    }
+  }
+  // 玩家区域（新版）：格子不重叠、不压墙
+  if (d.playerAreas !== undefined && d.playerAreas.length) {
+    if (!Array.isArray(d.playerAreas)) return '玩家区域数据格式不对';
+    const wallSetA = new Set((d.walls || []).map(p => p.join(',')));
+    const seenA = new Set();
+    for (const area of d.playerAreas) {
+      if (!Array.isArray(area)) return '玩家区域数据格式不对';
+      for (const p of area) {
+        if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+          || p[0] < 0 || p[0] >= d.cols || p[1] < 0 || p[1] >= d.rows) return '玩家区域格子超出场地范围';
+        const k = p.join(',');
+        if (seenA.has(k)) return '玩家区域不能重叠，每个格子只属于一个玩家';
+        if (wallSetA.has(k)) return '玩家区域不能画在墙上';
+        seenA.add(k);
+      }
     }
   }
   if (d.players !== undefined && d.players.length) {

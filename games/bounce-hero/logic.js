@@ -117,15 +117,18 @@ export function stepBall(b, dt, blocks, opts = {}) {
   b.x += b.vx * dt;
   b.y += b.vy * dt;
   const R = BALL_R;
+  // 玩家区域边界：传入 region（允许活动的格子集合）时，区域外的格子一律当墙反弹
+  const region = opts.region instanceof Set ? opts.region : null;
+  const isWall = (c, r) => walls.has(c + ',' + r) || (region !== null && !region.has(c + ',' + r));
   if (b.x < R) { b.x = R; if (b.vx < 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
   if (b.x > cols - R) { b.x = cols - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
   if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
   if (b.y > rows - R) { b.y = rows - R; if (b.vy > 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
-  // 墙格：与方块同样反弹，但不触发攻击
-  if (walls.size) {
+  // 墙格 / 区域边界：与方块同样反弹，但不触发攻击
+  if (walls.size || region) {
     const bc = Math.floor(b.x), br = Math.floor(b.y);
     for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
-      if (!walls.has((bc + dc) + ',' + (br + dr))) continue;
+      if (!isWall(bc + dc, br + dr)) continue;
       const wc = bc + dc, wr = br + dr;
       const cx = Math.max(wc, Math.min(b.x, wc + 1));
       const cy = Math.max(wr, Math.min(b.y, wr + 1));
@@ -169,8 +172,12 @@ export function launchBall(rng, zone) {
 }
 
 // ---------- 玩家区域（自定义地图） ----------
-// 从每个玩家位置出发，沿非墙格洪泛填充，得到各玩家独立区域；墙把场地隔开，弹珠只在主人区域内活动
+// 新版：地图直接带 playerAreas（每个玩家一块涂出来的区域），原样返回
+// 旧版兼容：从每个玩家位置出发，沿非墙格洪泛填充，得到各玩家独立区域
 export function playerZones(map) {
+  if (Array.isArray(map.playerAreas) && map.playerAreas.length) {
+    return map.playerAreas.map(a => Array.isArray(a) ? a.map(p => [...p]) : []);
+  }
   const walls = new Set((map.walls || []).map(p => p.join(',')));
   const key = (c, r) => c + ',' + r;
   const inB = (c, r) => c >= 0 && c < map.cols && r >= 0 && r < map.rows;
@@ -290,6 +297,23 @@ export function validateMap(data) {
     for (const p of data.walls) {
       if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
         || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '墙格子超出场地范围';
+    }
+  }
+  // 玩家区域（新版）：每个玩家一块涂出来的区域，格子不能重叠、不能压墙
+  if (data.playerAreas !== undefined && data.playerAreas.length) {
+    if (!Array.isArray(data.playerAreas)) return '玩家区域数据格式不对';
+    const wallSet2 = new Set((data.walls || []).map(p => p.join(',')));
+    const seen = new Set();
+    for (const area of data.playerAreas) {
+      if (!Array.isArray(area)) return '玩家区域数据格式不对';
+      for (const p of area) {
+        if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+          || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '玩家区域格子超出场地范围';
+        const k = p.join(',');
+        if (seen.has(k)) return '玩家区域不能重叠，每个格子只属于一个玩家';
+        if (wallSet2.has(k)) return '玩家区域不能画在墙上';
+        seen.add(k);
+      }
     }
   }
   if (data.players !== undefined && data.players.length) {

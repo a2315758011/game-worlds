@@ -266,5 +266,44 @@ console.log('== 自定义地图 ==');
   ok(big.x <= 8 && big.vx < 0, '自定义列数下边界反弹正确');
 }
 
+// == 玩家区域（新版：直接涂区域） ==
+{
+  console.log('\n== 玩家区域 playerAreas ==');
+  const map = {
+    v: 1, name: '分区图', cols: 6, rows: 6,
+    path: [[2, 0], [2, 5]],
+    playerAreas: [
+      [[0, 3], [0, 4], [0, 5], [1, 4], [1, 5]],
+      [[4, 3], [4, 4], [4, 5], [5, 4], [5, 5]],
+    ],
+  };
+  eq(validateMap(map), null, 'playerAreas 地图通过校验');
+  const zones = playerZones(map);
+  eq(zones.length, 2, 'playerAreas 原样作为区域');
+  ok(zones[0].some(c => c[0] === 0 && c[1] === 5), 'P1 区域含左下格');
+  // 重叠 / 压墙被拒
+  eq(validateMap({ ...map, playerAreas: [[[0, 5]], [[0, 5], [4, 5]]] }), '玩家区域不能重叠，每个格子只属于一个玩家', '区域重叠被拒');
+  eq(validateMap({ ...map, walls: [[0, 5]], playerAreas: [[[0, 5]], [[4, 5]]] }), '玩家区域不能画在墙上', '区域压墙被拒');
+  eq(validateMap({ ...map, playerAreas: [[[9, 9]]] }), '玩家区域格子超出场地范围', '区域越界被拒');
+  // 球在区域内随机出现且被区域边界挡住
+  const rng = createRng(11);
+  const region = new Set(map.playerAreas[0].map(p => p.join(',')));
+  for (let i = 0; i < 30; i++) {
+    const b = launchBall(rng, zones[0]);
+    ok(region.has(Math.floor(b.x) + ',' + Math.floor(b.y)), `球出生在P1区域（第${i + 1}次）`);
+  }
+  let escaped = false;
+  for (let trial = 0; trial < 50; trial++) {
+    const b = launchBall(rng, zones[0]);
+    for (let t = 0; t < 3600; t++) { // 60秒
+      stepBall(b, 1 / 60, [], { cols: 6, rows: 6, region });
+      const k = Math.floor(b.x) + ',' + Math.floor(b.y);
+      if (!region.has(k)) { escaped = true; break; }
+    }
+    if (escaped) break;
+  }
+  ok(!escaped, '60秒×50次模拟：球始终在P1区域内弹，不越界');
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
