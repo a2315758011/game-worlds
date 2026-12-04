@@ -12,6 +12,7 @@
     "three": "0.180.0"
   },
   "devDependencies": {
+    "debug": "^4.4.0",
     "@rollup/pluginutils": "^5.1.4",
     "vite": "latest"
   }
