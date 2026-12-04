@@ -720,6 +720,7 @@ const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infi
 if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast});
 function makeAny(kind,x,z){
   if(kind&&kind.slice(0,2)==='u:'){ if(AssetStore)return AssetStore.makePlaced(kind,x,z); const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; }
+  if(!ITEMS[kind]){ const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; } // 第62轮：未知类型占位兜底（可选中拆除），防地图同步/存档恢复整链中断
   return ITEMS[kind].make(x,z);
 }
 let placeKind=null;

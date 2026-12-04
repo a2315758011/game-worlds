@@ -3057,5 +3057,32 @@ console.log('套件75：自动错误上报');
   ok(typeof readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8') === 'string', 'combat.js 可读（红线文件未删除）');
 }
 
+// ===== 套件77：第62轮 未知放置类型占位兜底（修「reading 'make'」崩溃——真机自动上报9设备15次）=====
+// 真机证据：MQTT LOG 留存 15 条「Cannot read properties of undefined (reading 'make')」，
+// 2026-12-04 14:00~21:00 共 9 个不同客户端 id；唯一 .make 访问点=index.html makeAny 的 ITEMS[kind].make，
+// 地图快照/存档/远端同步中任一未知 kind 会让 adoptMap/netPlace 整链 throw，新玩家进房即反复崩。
+// 修复：makeAny 对不在 ITEMS 的 kind 返回可选中拆除的占位组（与 'u:' 无 AssetStore 兜底同构），不再抛错。
+{
+  const html = readFileSync(join(root,'index.html'),'utf-8');
+  ok(/if\(!ITEMS\[kind\]\)\{ const g=new THREE\.Group\(\); g\.position\.set\(x,groundY\(x,z\),z\); g\.userData\.kind=kind; g\.userData\.dynamic=true; world\.add\(g\); pickables\.push\(g\); return g; \}/.test(html), 'makeAny 对未知 kind 返回占位组不再抛错（reading make 崩溃修复）');
+  ok(/return ITEMS\[kind\]\.make\(x,z\);/.test(html), '已知类型仍走原 make 工厂（行为不变）');
+  // 行为验证：桩最小环境直启 makeAny，未知 kind 不抛错且进 pickables 可被橡皮擦选中
+  {
+    const m = html.match(/function makeAny\(kind,x,z\)\{[\s\S]*?\n\}/)[0];
+    const pickables = [];
+    const world = { add(){} };
+    const made = new Function('ITEMS','pickables','world','groundY','THREE','AssetStore', m + '\nreturn makeAny;')(
+      { tree: { make: () => 'TREE' } },
+      pickables, world, () => 0,
+      { Group: class { constructor(){ this.position = { set(){} }; this.userData = {}; } } },
+      null
+    );
+    ok(made('tree', 1, 2) === 'TREE', '已知 kind 走原工厂');
+    const ph = made('ghost-legacy-kind', 1, 2);
+    ok(ph && ph.userData.kind === 'ghost-legacy-kind' && pickables.length === 1, '未知 kind 返回占位组且进 pickables（可选中拆除）');
+    ok(made('u:abc', 1, 2) && pickables.length === 2, 'u: 无 AssetStore 仍走占位兜底');
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
