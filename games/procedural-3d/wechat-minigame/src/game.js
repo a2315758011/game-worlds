@@ -86,14 +86,14 @@ function updateCamera() {
 }
 updateCamera();
 
-canvas.onTouchStart = (event) => {
+wx.onTouchStart((event) => {
   const touch = event.touches?.[0];
   if (!touch) return;
   dragging = true;
   lastX = touch.clientX;
   lastY = touch.clientY;
-};
-canvas.onTouchMove = (event) => {
+});
+wx.onTouchMove((event) => {
   const touch = event.touches?.[0];
   if (!dragging || !touch) return;
   yaw -= (touch.clientX - lastX) * 0.008;
@@ -101,9 +101,9 @@ canvas.onTouchMove = (event) => {
   lastX = touch.clientX;
   lastY = touch.clientY;
   updateCamera();
-};
-canvas.onTouchEnd = () => { dragging = false; };
-canvas.onTouchCancel = () => { dragging = false; };
+});
+wx.onTouchEnd(() => { dragging = false; });
+wx.onTouchCancel(() => { dragging = false; });
 
 function frame() {
   requestAnimationFrame(frame);
