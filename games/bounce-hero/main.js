@@ -523,6 +523,8 @@ function resetGame() {
   G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = [];
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
   G.mp.over = false; G.mp.oppLife = null;
+  // 开局按 START_BALLS 发球（2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
+  for (let i = 0; i < START_BALLS; i++) G.balls.push(launchBall(G.rng));
   // 开局送一个弓手：经典模式放底行中间；自定义地图放第一个可用塔区格
   const spot = G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
     ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
