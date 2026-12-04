@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>小铃铛世界</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#ffeef5;
+    font-family:"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent;}
+  #cv{display:block;width:100vw;height:100vh;touch-action:manipulation;}
+  #hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5;
+    background:rgba(255,255,255,.75);backdrop-filter:blur(6px);
+    border-radius:999px;padding:8px 20px;font-size:16px;color:#a05a7a;
+    box-shadow:0 2px 10px rgba(200,120,160,.25);pointer-events:none;white-space:nowrap;}
+  #mute{position:fixed;top:12px;right:12px;z-index:6;width:42px;height:42px;border:none;border-radius:50%;
+    background:rgba(255,255,255,.8);font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(200,120,160,.3);}
+  #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#ffe3ef 0%,#fff7e0 100%);transition:opacity .6s;}
+  #start h1{font-size:min(11vw,52px);color:#c2558a;margin:0 0 10px;letter-spacing:.08em;
+    text-shadow:0 3px 0 #fff,0 6px 14px rgba(220,120,170,.35);}
+  #start p{color:#a06a86;font-size:16px;margin:4px 0;}
+  #start button{margin-top:26px;padding:14px 44px;font-size:20px;border:none;border-radius:999px;
+    background:linear-gradient(180deg,#ffb0cf,#f97bab);color:#fff;cursor:pointer;
+    box-shadow:0 6px 0 #d96a97,0 10px 20px rgba(230,120,170,.4);letter-spacing:.2em;}
+  #start button:active{transform:translateY(4px);box-shadow:0 2px 0 #d96a97;}
+  .bell-ico{display:inline-block;animation:swing 1.6s ease-in-out infinite;transform-origin:top center;}
+  @keyframes swing{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">🔔 <span id="cnt">0</span> / 25</div>
+<button id="mute" aria-label="声音开关">🔊</button>
+<div id="start">
+  <h1><span class="bell-ico">🔔</span> 小铃铛世界</h1>
+  <p>糖果色的天空草原上，挂满了小铃铛</p>
+  <p>点一点它们，听叮叮咚咚的声音</p>
+  <p>收集 25 个铃铛，把彩虹点亮吧！</p>
+  <button id="go">进 入 世 界</button>
+</div>
+<script>
+(function(){
+"use strict";
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);}
+window.addEventListener('resize',resize);resize();
+
+/* ---------- 音频 ---------- */
+let AC=null,muted=false;
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC;}
+function chime(freq,vol){if(muted)return;const a=ac(),t=a.currentTime;
+  const g=a.createGain();g.connect(a.destination);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);
+  [1,2.76,5.4].forEach((m,i)=>{const o=a.createOscillator(),og=a.createGain();
+    o.type='sine';o.frequency.value=freq*m;
+    og.gain.setValueAtTime(vol/(i*2+1),t);og.gain.exponentialRampToValueAtTime(.0001,t+1.6/(i+1));
+    o.connect(og);og.connect(g);o.start(t);o.stop(t+1.7);});}
+const SCALE=[523.25,587.33,659.25,783.99,880.00,1046.5,1174.7,1318.5];
+
+/* ---------- 世界状态 ---------- */
+const TOTAL=25;
+let count=0,started=false,won=false,t0=0;
+const bells=[];      // 挂着的铃铛
+const flyers=[];     // 被收集飞走的铃铛
+const sparks=[];     // 粒子
+const notes=[];      // 音符
+const clouds=[];
+const flowers=[];
+const confetti=[];
+let wind=Math.PI*.5;
+
+function rnd(a,b){return a+Math.random()*(b-a);}
+
+function makeBell(x,depth){
+  const len=rnd(60,150)*(depth?1:.7);
+  return {x, y:0, len, depth:depth||0, // depth 0近 1远
+    phase:rnd(0,Math.PI*2), speed:rnd(.7,1.2), amp:rnd(.12,.3),
+    note:SCALE[Math.floor(rnd(0,SCALE.length))], r:(depth?18:26)*rnd(.85,1.15),
+    hue:Math.random()<.25?rnd(320,345):rnd(38,50), // 偶尔粉色铃铛
+    glow:0};
+}
+function spawnBell(){
+  const depth=Math.random()<.35?1:0;
+  const b=makeBell(rnd(40,W-40),depth);
+  b.y=-b.len-60;b.drop=0;
+  bells.push(b);
+}
+function init(){
+  bells.length=0;clouds.length=0;flowers.length=0;
+  for(let i=0;i<7;i++)bells.push(makeBell(rnd(40,W-40),i<3?1:0));
+  for(let i=0;i<6;i++)clouds.push({x:rnd(0,W),y:rnd(H*.05,H*.4),s:rnd(.6,1.5),v:rnd(4,12)});
+  for(let i=0;i<26;i++)flowers.push({x:rnd(0,W),y:H*.86+rnd(0,H*.12),s:rnd(.5,1.1),
+    c:['#ff9db8','#ffd166','#b8a6ff','#8fe3c9','#ffa8e0'][i%5],ph:rnd(0,6)});
+}
+
+/* ---------- 绘制 ---------- */
+function sky(t){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#ffe9f2');g.addColorStop(.55,'#fff3e2');g.addColorStop(1,'#e8fbef');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // 太阳
+  ctx.save();ctx.translate(W*.82,H*.14);
+  const sg=ctx.createRadialGradient(0,0,4,0,0,60);
+  sg.addColorStop(0,'rgba(255,220,140,.95)');sg.addColorStop(1,'rgba(255,220,140,0)');
+  ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,60,0,7);ctx.fill();
+  ctx.fillStyle='#ffd97a';ctx.beginPath();ctx.arc(0,0,22,0,7);ctx.fill();ctx.restore();
+}
+function cloud(x,y,s){
+  ctx.fillStyle='rgba(255,255,255,.9)';
+  ctx.beginPath();
+  ctx.arc(x,y,22*s,0,7);ctx.arc(x+24*s,y+6*s,17*s,0,7);
+  ctx.arc(x-24*s,y+7*s,15*s,0,7);ctx.arc(x+6*s,y-12*s,16*s,0,7);
+  ctx.fill();
+}
+function hills(){
+  ctx.fillStyle='#bfe8c8';
+  ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=20)ctx.lineTo(x,H*.8+Math.sin(x*.004+2)*H*.05);
+  ctx.lineTo(W,H);ctx.fill();
+  ctx.fillStyle='#a5ddB4';
+  ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=20)ctx.lineTo(x,H*.88+Math.sin(x*.006+9)*H*.04);
+  ctx.lineTo(W,H);ctx.fill();
+}
+function drawFlower(f,t){
+  const sway=Math.sin(t*1.5+f.ph)*3;
+  ctx.save();ctx.translate(f.x,f.y+sway*.3);ctx.scale(f.s,f.s);
+  ctx.strokeStyle='#7cc98f';ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(sway,-12,sway,-22);ctx.stroke();
+  ctx.translate(sway,-24);
+  for(let i=0;i<5;i++){ctx.fillStyle=f.c;
+    ctx.beginPath();ctx.ellipse(Math.cos(i/5*6.283)*5,Math.sin(i/5*6.283)*5,4.6,4.6,0,0,7);ctx.fill();}
+  ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(0,0,3.4,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawBell(b,t){
+  const ang=Math.sin(t*b.speed*2+b.phase)*b.amp + Math.sin(t*.6+b.phase)*.05 + wind*Math.sin(t*3+b.phase)*.06;
+  const topX=b.x, topY=b.y;
+  const bx=topX+Math.sin(ang)*b.len, by=topY+Math.cos(ang)*b.len;
+  // 绳子
+  ctx.strokeStyle='rgba(160,110,80,.55)';ctx.lineWidth=b.depth?1.4:2;
+  ctx.beginPath();ctx.moveTo(topX,topY);ctx.lineTo(bx,by);ctx.stroke();
+  ctx.save();ctx.translate(bx,by);ctx.rotate(ang);ctx.scale(b.r/26,b.r/26);
+  if(b.glow>0){ctx.shadowColor='rgba(255,220,120,'+b.glow+')';ctx.shadowBlur=30;}
+  // 铃身
+  const grad=ctx.createLinearGradient(-14,0,14,0);
+  grad.addColorStop(0,'hsl('+b.hue+',85%,72%)');
+  grad.addColorStop(.5,'hsl('+b.hue+',90%,58%)');
+  grad.addColorStop(1,'hsl('+b.hue+',80%,44%)');
+  ctx.fillStyle=grad;
+  ctx.beginPath();
+  ctx.moveTo(-13,10);
+  ctx.bezierCurveTo(-14,-4,-8,-14,0,-14);
+  ctx.bezierCurveTo(8,-14,14,-4,13,10);
+  ctx.lineTo(13,12);ctx.lineTo(-13,12);ctx.closePath();ctx.fill();
+  // 顶环
+  ctx.strokeStyle='hsl('+b.hue+',70%,45%)';ctx.lineWidth=2.6;
+  ctx.beginPath();ctx.arc(0,-15,3.4,0,7);ctx.stroke();
+  // 高光
+  ctx.fillStyle='rgba(255,255,255,.55)';
+  ctx.beginPath();ctx.ellipse(-5,-4,2.6,6,-.3,0,7);ctx.fill();
+  // 铃口与铃舌
+  ctx.fillStyle='hsl('+b.hue+',75%,40%)';
+  ctx.fillRect(-13,12,26,3);
+  ctx.beginPath();ctx.arc(0,17,3.6,0,7);ctx.fill();
+  ctx.restore();
+  b._bx=bx;b._by=by;b._ang=ang;
+}
+function drawNote(n){
+  ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.r);
+  ctx.globalAlpha=n.a;ctx.fillStyle=n.c;ctx.font=n.s+'px serif';
+  ctx.fillText(n.ch,0,0);ctx.restore();
+}
+function drawSpark(s){
+  ctx.globalAlpha=s.a;ctx.fillStyle=s.c;
+  ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();ctx.globalAlpha=1;
+}
+function rainbow(t){
+  if(!won)return;
+  const cx=W*.5, cy=H*.92, R=Math.min(W,H)*.62;
+  const cols=['#ff8f8f','#ffc46b','#ffe97a','#8fe08f','#7cc4ff','#c39bff'];
+  ctx.save();ctx.globalAlpha=.55+Math.sin(t*2)*.08;
+  cols.forEach((c,i)=>{ctx.strokeStyle=c;ctx.lineWidth=10;
+    ctx.beginPath();ctx.arc(cx,cy,R-i*11,Math.PI,Math.PI*2);ctx.stroke();});
+  ctx.restore();
+}
+function banner(t){
+  if(!won)return;
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,(t-winT)/1);
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  const bw=Math.min(W*.86,460);
+  ctx.fillRect(W/2-bw/2,H*.3,bw,86);
+  ctx.fillStyle='#c2558a';ctx.textAlign='center';
+  ctx.font='bold 26px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('🌈 小铃铛世界点亮啦！',W/2,H*.3+40);
+  ctx.font='15px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle='#a06a86';
+  ctx.fillText('25 只铃铛一起唱歌给你听',W/2,H*.3+68);
+  ctx.restore();
+}
+
+/* ---------- 交互 ---------- */
+function collect(b){
+  chime(b.note,.22);
+  count++;document.getElementById('cnt').textContent=count;
+  flyers.push({x:b._bx,y:b._by,vy:-rnd(2,3.4),vx:rnd(-.6,.6),r:b.r,hue:b.hue,a:1,rot:0});
+  for(let i=0;i<14;i++){const a=rnd(0,6.28);
+    sparks.push({x:b._bx,y:b._by,vx:Math.cos(a)*rnd(1,3.5),vy:Math.sin(a)*rnd(1,3.5)-1,
+      r:rnd(1.5,3.5),a:1,c:['#ffd166','#ff9db8','#fff','#b8a6ff'][i%4]});}
+  notes.push({x:b._bx,y:b._by-10,vy:-rnd(.8,1.4),vx:rnd(-.4,.4),a:1,r:rnd(-.4,.4),
+    s:rnd(16,26),ch:['♪','♫','♩'][Math.floor(rnd(0,3))],
+    c:['#e86fa4','#8a6fe8','#f0a03c'][Math.floor(rnd(0,3))]});
+  b.glow=1;
+  if(count>=TOTAL&&!won){won=true;winT=perf();burstConfetti();}
+}
+let winT=0;
+function burstConfetti(){for(let i=0;i<80;i++)
+  confetti.push({x:rnd(0,W),y:rnd(-H*.4,0),vy:rnd(1.5,4),vx:rnd(-.8,.8),
+    r:rnd(3,6),rot:rnd(0,6),vr:rnd(-.1,.1),
+    c:['#ff8f8f','#ffc46b','#8fe08f','#7cc4ff','#c39bff','#ff9db8'][i%6]});}
+function perf(){return performance.now()/1000;}
+
+function pick(x,y){
+  let best=null,bd=1e9;
+  for(const b of bells){
+    if(b.drop!==undefined)continue;
+    const dx=x-b._bx,dy=y-b._by,d=dx*dx+dy*dy;
+    if(d<bd&&d<(b.r+18)*(b.r+18)){bd=d;best=b;}
+  }
+  if(best){
+    const i=bells.indexOf(best);
+    bells.splice(i,1);
+    collect(best);
+    setTimeout(()=>{if(started&&!won)spawnBell();},600);
+  }
+}
+cv.addEventListener('pointerdown',e=>{if(started)pick(e.clientX,e.clientY);});
+
+document.getElementById('go').addEventListener('click',()=>{
+  document.getElementById('start').style.opacity=0;
+  setTimeout(()=>document.getElementById('start').style.display='none',650);
+  started=true;t0=perf();ac();
+  chime(659.25,.15);
+});
+document.getElementById('mute').addEventListener('click',function(){
+  muted=!muted;this.textContent=muted?'🔇':'🔊';
+});
+
+/* ---------- 主循环 ---------- */
+let last=0,nextSpawn=0;
+function loop(){
+  const t=perf();
+  const dt=Math.min(.05,t-last);last=t;
+  // 偶尔来一阵风
+  if(Math.random()<.004)wind=rnd(-1,1);
+  wind*=.985;
+
+  sky(t);
+  for(const c of clouds){c.x+=c.v*dt;if(c.x>W+80)c.x=-80;cloud(c.x,c.y,c.s);}
+  rainbow(t);
+  hills();
+  for(const f of flowers)drawFlower(f,t);
+
+  // 铃铛下落入场
+  for(const b of bells){
+    if(b.drop!==undefined){
+      b.drop+=dt*3;b.y=-b.len-60+Math.min(b.drop,1)*(b.len+60+b.len*0);
+      if(b.drop>=1){b.y=0;delete b.drop;}
+    }
+    drawBell(b,t);
+    if(b.glow>0)b.glow=Math.max(0,b.glow-dt*2);
+  }
+  // 飞走的铃铛
+  for(let i=flyers.length-1;i>=0;i--){const f=flyers[i];
+    f.y+=f.vy;f.x+=f.vx;f.vy-=.06;f.rot+=.08;f.a-=dt*1.2;
+    if(f.a<=0){flyers.splice(i,1);continue;}
+    ctx.save();ctx.globalAlpha=f.a;ctx.translate(f.x,f.y);ctx.rotate(f.rot);
+    const g2=ctx.createLinearGradient(-10,0,10,0);
+    g2.addColorStop(0,'hsl('+f.hue+',85%,72%)');g2.addColorStop(1,'hsl('+f.hue+',80%,50%)');
+    ctx.fillStyle=g2;ctx.beginPath();
+    ctx.moveTo(-9,6);ctx.bezierCurveTo(-10,-3,-5,-10,0,-10);
+    ctx.bezierCurveTo(5,-10,10,-3,9,6);ctx.lineTo(9,8);ctx.lineTo(-9,8);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];
+    s.x+=s.vx;s.y+=s.vy;s.vy+=.05;s.a-=dt*2;
+    if(s.a<=0){sparks.splice(i,1);continue;}drawSpark(s);}
+  for(let i=notes.length-1;i>=0;i--){const n=notes[i];
+    n.y+=n.vy;n.x+=n.vx+Math.sin(t*4+n.y*.05)*.6;n.r+=.02;n.a-=dt*.7;
+    if(n.a<=0){notes.splice(i,1);continue;}drawNote(n);}
+  for(let i=confetti.length-1;i>=0;i--){const c=confetti[i];
+    c.x+=c.vx+Math.sin(t*3+c.y*.02);c.y+=c.vy;c.rot+=c.vr;
+    if(c.y>H+20){confetti.splice(i,1);continue;}
+    ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);
+    ctx.fillStyle=c.c;ctx.fillRect(-c.r/2,-c.r/2,c.r,c.r*1.6);ctx.restore();}
+
+  // 保持场上铃铛数量
+  if(started&&t>nextSpawn&&bells.length<6&&!won){spawnBell();nextSpawn=t+2.5;}
+  requestAnimationFrame(loop);
+}
+init();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
