@@ -51,7 +51,7 @@
       "status": "open"
     },
     {
-      "num": 6,
+      "num": 8,
       "id": "neon-runner",
       "name": "霓虹跑酷",
       "creator": "jiaming",
@@ -78,6 +78,16 @@
       "description": "七号世界：霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
       "url": "games/cw/index.html",
       "cover": "forest",
+      "status": "open"
+    },
+    {
+      "num": 9,
+      "id": "star-raider",
+      "name": "星海突袭",
+      "creator": "jiaming",
+      "description": "九号世界：星海深处舰队来袭，左右移动迎击一波波敌舰，拾取火力、护盾与补给，敌舰越打越硬，看你能撑到第几波！",
+      "url": "games/star-raider/index.html",
+      "cover": "end",
       "status": "open"
     }
   ]
