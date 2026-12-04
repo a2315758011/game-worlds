@@ -109,6 +109,16 @@
       "url": "games/snake/index.html",
       "cover": "candy",
       "status": "open"
+    },
+    {
+      "num": 12,
+      "id": "bell-world",
+      "name": "小铃铛世界",
+      "creator": "jiaming",
+      "description": "十二号世界：糖果色天空草原上挂满小铃铛，点一点就叮咚作响、飞出音符，收集 25 只铃铛点亮彩虹，偶尔还有风把满屏铃铛吹得一起摇。",
+      "url": "games/bell-world/index.html",
+      "cover": "candy",
+      "status": "open"
     }
   ]
 }
