@@ -27,6 +27,7 @@ const myMonsters=new Map();    // id -> monster（我模拟的）
 const remoteMonsters=new Map();// id -> {root,mixer,actions,hp,maxhp,tx,tz,ry,atkT}
 let projectiles=[];
 let playerHp=PLAYER_MAXHP, playerHurtT=0, kills=0;
+let lastKillT=0, comboN=0; // 玩法冲刺R3：5秒内连续击杀累积连击
 let hud=null, hpFill=null, killLbl=null;
 let lastPub=0;
 
@@ -310,7 +311,11 @@ function killMonster(m,byLocal){
   C.scene.remove(m.root);
   C.pub({t:'tkill',id:m.id});
   if(byLocal){ kills++; killLbl.textContent='击杀 '+kills; dmgText(m.root.position.x,m.root.position.z,'击杀!','#7ab648');
-    if(C.onKill)C.onKill(m.maxhp); // 试炼系统：只有计入 combatStats() 的本地击杀才通知发奖
+    // 玩法冲刺R3：连击——5秒内连续击杀累积，2连起飘字，连击数传给试炼算加成
+    const now=performance.now();
+    comboN=(now-lastKillT<5000)?comboN+1:1; lastKillT=now;
+    if(comboN>=2)dmgText(m.root.position.x,m.root.position.z,'连击 x'+comboN+'!','#ffd83d');
+    if(C.onKill)C.onKill(m.maxhp,comboN); // 试炼系统：只有计入 combatStats() 的本地击杀才通知发奖
   }
 }
 

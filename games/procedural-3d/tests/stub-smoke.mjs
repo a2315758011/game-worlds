@@ -2491,5 +2491,30 @@ console.log('套件63：交互冲刺R4交互闭环');
   ok(isrc.includes('if (!busy || pickMode) return;'),'选点模式不误关（点地面是选传送目标）');
 }
 
+// ---------- 套件64：玩法冲刺R3连击系统（5秒连杀窗口+连击加成） ----------
+console.log('套件64：玩法冲刺R3连击系统');
+{
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  // 1) 源码断言：连击累积与飘字在位
+  ok(csrc.includes('comboN=(now-lastKillT<5000)?comboN+1:1; lastKillT=now;'),'5秒窗口内连击累积');
+  ok(csrc.includes("dmgText(m.root.position.x,m.root.position.z,'连击 x'+comboN+'!','#ffd83d')"),'2连起飘连击字');
+  ok(csrc.includes('C.onKill(m.maxhp,comboN);'),'连击数随击杀回调传给试炼');
+  ok(tsrc.includes('export function comboBonusCoins(combo){ return combo>=3?combo:0; }'),'连击加成纯函数（≥3生效）');
+  ok(tsrc.includes("C.toast('🔥 连击加成 +'+cbBonus+' 试炼币');"),'连击加成结算有提示');
+  ok(tsrc.includes("const cb=(p&&typeof p==='object')?(p.combo||1):1;"),'挂起队列兼容旧数字格式');
+  // 2) 行为：提取真实 comboBonusCoins 验证加成数学
+  {
+    const cm=tsrc.match(/export function comboBonusCoins\(combo\)\{[^\n]*\}/);
+    ok(!!cm,'连击加成函数可提取');
+    if(cm){
+      const f=new Function(cm[0].replace('export function','function')+'\nreturn comboBonusCoins;')();
+      ok(f(1)===0&&f(2)===0,'1-2连无加成');
+      ok(f(3)===3&&f(5)===5&&f(10)===10,'3连起按连击数等额加试炼币');
+      ok(f(0)===0&&f(-1)===0,'异常输入安全归零');
+    }
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

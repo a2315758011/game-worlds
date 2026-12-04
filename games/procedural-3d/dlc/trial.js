@@ -78,8 +78,10 @@ export function initTrial(ctx){
   buildChip();
   if(!st.onboarded){ st.onboarded=true; showIntro=true; save(); setTimeout(openPanel,1200); }
 }
-export function onKill(maxhp){ // combat.js 本地击杀回调：先挂起，等对账确认计数前进后才发奖
-  if(C&&C._pending)C._pending.push(maxhp||100);
+// 连击加成（玩法冲刺R3）：连击数≥3时，每杀额外获得「连击数」枚试炼币（可解释：越连贯越赚）
+export function comboBonusCoins(combo){ return combo>=3?combo:0; }
+export function onKill(maxhp,combo){ // combat.js 本地击杀回调：先挂起，等对账确认计数前进后才发奖
+  if(C&&C._pending)C._pending.push({hp:maxhp||100,combo:combo||1});
 }
 export function trialDiff(){ return stageDiff(st.stageDone); } // 提供给 combat.js 的刷怪难度
 export function cdMultLive(){ return cdMult(st); }             // 提供给主脚本 playSkill
@@ -103,12 +105,19 @@ function reconcile(){
   if(k<=st.seenKills){ if(pend.length>8)pend.length=0; return; }
   const delta=k-st.seenKills;
   st.seenKills=k; st.totalKills+=delta;
-  let xp=0,coins=0,levels=0;
-  for(let i=0;i<delta;i++){ const r=grantKill(st,pend.length?pend.shift():120); xp+=r.xp; coins+=r.coins; levels+=r.levels; }
+  let xp=0,coins=0,levels=0,cbBonus=0;
+  for(let i=0;i<delta;i++){
+    const p=pend.length?pend.shift():null;
+    const hp=(p&&typeof p==='object')?(p.hp||120):(p||120);
+    const cb=(p&&typeof p==='object')?(p.combo||1):1;
+    const r=grantKill(st,hp); xp+=r.xp; coins+=r.coins; levels+=r.levels;
+    const cb2=comboBonusCoins(cb); coins+=cb2; cbBonus+=cb2; // 连击加成
+  }
   pend.length=0;
   const bonus=grantStages(st,st.totalKills);
   applyUpgrades(); save(); refreshChip();
   if(levels>0)C.toast('⬆️ 升到 Lv.'+st.level+'！打开 🏆 试炼面板用试炼币强化自己');
+  if(cbBonus>0)C.toast('🔥 连击加成 +'+cbBonus+' 试炼币');
   if(bonus>0){ C.toast('🏆 阶段完成：'+(TRIAL_STAGES[st.stageDone-1]||{}).n+' 奖励 '+bonus+' 试炼币');
     // 玩法冲刺R2：阶段完成刷出精英怪（高潮时刻），击倒拿大额经验与试炼币
     try{ if(C.combat&&C.combat.combatSpawnBoss){ C.combat.combatSpawnBoss(); C.toast('⚠️ 精英来袭！击倒它拿大奖'); } }catch(e){} }
@@ -167,7 +176,7 @@ function renderPanel(){
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
     '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
     (!showIntro?'<div style="background:rgba(80,140,255,.12);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px;color:#8ab8ff">'+
-      '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币 → 攒币在下面强化自己 → 完成阶段目标拿大奖。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。</div>':'')+
+      '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币（5秒内连续击杀有连击加成）→ 攒币在下面强化自己 → 完成阶段目标拿大奖并迎战精英。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。</div>':'')+
     '<div style="display:flex;gap:8px;margin:8px 0">'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:rgba(255,255,255,.12);border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#6fb648;box-shadow:0 0 6px rgba(140,220,110,.55)"></div></div>'+
     '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?'已满级':('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
