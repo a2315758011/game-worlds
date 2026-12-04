@@ -1,0 +1,20 @@
+{
+  "name": "game2-wechat-minigame-spike",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@minisheep/mini-program-polyfill-core": "latest",
+    "@minisheep/three-platform-adapter": "latest",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "latest",
+    "vite": "latest",
+    "typescript": "latest"
+  }
+}
