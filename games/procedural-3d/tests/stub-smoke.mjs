@@ -2395,5 +2395,24 @@ console.log('套件61：玩法冲刺R1怪物行为原型');
   }
 }
 
+// ---------- 套件61：交互冲刺R2相机手感（拖动缓动+防入地） ----------
+console.log('套件61：交互冲刺R2相机手感');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('yawT-=dx*.006')&&html.includes('pitchT=Math.max(.12,Math.min(1.42,pitchT+dy*.005'),'拖动只改目标角（实际角缓动跟随）');
+  ok(html.includes('yaw+=(yawT-yaw)*ck; pitch+=(pitchT-pitch)*ck;'),'相机角度向目标缓动（微阻尼跟手）');
+  ok(html.includes('if(camera.position.y<gy+.5)camera.position.y=gy+.5;'),'相机防入地：低于地表抬到地表以上');
+  // 行为：提取真实缓动更新段验证趋近
+  {
+    const seg=html.match(/const ck=Math\.min\(1,\(dt\|\|0\.016\)\*22\);\s*\n\s*yaw\+=\(yawT-yaw\)\*ck; pitch\+=\(pitchT-pitch\)\*ck;/);
+    ok(!!seg,'相机缓动更新段在位');
+    if(seg){
+      const body='let yaw=0,pitch=0.82,yawT=1,pitchT=0.82;'+seg[0].replace(/dt/g,'0.016')+'; return [yaw,yawT];';
+      const [y,yt]=new Function(body)();
+      ok(y>0&&y<yt,'拖动后相机角度向目标趋近（非瞬时跳变）');
+    }
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

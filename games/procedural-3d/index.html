@@ -292,14 +292,19 @@ const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in wind
 const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 400);
 let yaw = 0.72, pitch = 0.82, distance = 25;
 if(isTouch){ pitch = 0.30; distance = 5.5; }
+let yawT=yaw, pitchT=pitch; // 交互冲刺R2：拖动目标角，实际角度向目标缓动（跟手带微阻尼）
 const target = new THREE.Vector3(0, 1.1, 0);
-function updateCamera(){
+function updateCamera(dt){
+  const ck=Math.min(1,(dt||0.016)*22);
+  yaw+=(yawT-yaw)*ck; pitch+=(pitchT-pitch)*ck;
   const cp = Math.cos(pitch);
   camera.position.set(
     target.x + distance * cp * Math.sin(yaw),
     target.y + distance * Math.sin(pitch),
     target.z + distance * cp * Math.cos(yaw)
   );
+  // 交互冲刺R2：相机防入地——位置低于地表时抬到地表以上（初始调用时 groundY 尚未定义，跳过）
+  try{ const gy=groundY(camera.position.x,camera.position.z); if(camera.position.y<gy+.5)camera.position.y=gy+.5; }catch(e){}
   camera.lookAt(target);
 }
 updateCamera();
@@ -1452,7 +1457,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   let dx=e.clientX-lastX,dy=e.clientY-lastY;
   if(fakeLS){const t=dx;dx=dy;dy=-t;}
   if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
-  yaw-=dx*.006*(__gw3d_camSens?__gw3d_camSens.v:1);pitch=Math.max(.12,Math.min(1.42,pitch+dy*.005*(__gw3d_camSens?__gw3d_camSens.v:1)));
+  yawT-=dx*.006*(__gw3d_camSens?__gw3d_camSens.v:1);pitchT=Math.max(.12,Math.min(1.42,pitchT+dy*.005*(__gw3d_camSens?__gw3d_camSens.v:1)));
   lastX=e.clientX;lastY=e.clientY;updateCamera();
 });
 renderer.domElement.addEventListener('pointerup',e=>{
