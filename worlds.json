@@ -99,6 +99,16 @@
       "url": "games/world-20/index.html",
       "cover": "ice",
       "status": "open"
+    },
+    {
+      "num": 11,
+      "id": "snake",
+      "name": "贪吃蛇大冒险",
+      "creator": "jiaming",
+      "description": "十号世界：经典贪吃蛇新装上阵，方向键、WASD、滑动屏幕或按钮都能控制，吃果实变长提速，撞墙或咬到自己就结束，看你能吃多少分！",
+      "url": "games/snake/index.html",
+      "cover": "candy",
+      "status": "open"
     }
   ]
 }
