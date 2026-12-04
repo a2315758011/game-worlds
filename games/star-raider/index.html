@@ -38,7 +38,7 @@ function resize(){W=window.innerWidth;H=window.innerHeight;cv.width=W*DPR;cv.hei
 window.addEventListener('resize',resize);resize();
 
 var state='menu',score=0,best=+(localStorage.getItem('sr9_best')||0),wave=0,waveTimer=0,spawnQueue=[],t=0;
-var player,bullets,eBullets,enemies,powers,stars,shake=0,fireCd=0;
+var player=null,bullets=[],eBullets=[],enemies=[],powers=[],stars,shake=0,fireCd=0;
 var keys={};var touchX=null;
 
 function initStars(){stars=[];for(var i=0;i<90;i++)stars.push({x:Math.random()*W,y:Math.random()*H,s:Math.random()*1.6+.4,v:Math.random()*40+20});}
