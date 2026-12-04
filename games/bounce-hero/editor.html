@@ -79,6 +79,8 @@
   <div id="toolbar">
     <button id="toolPath" class="on">🚪 怪物路线</button>
     <button id="toolTower">🟩 塔区涂格</button>
+    <button id="toolWall">🧱 墙壁</button>
+    <button id="toolPlayer">🧍 玩家位置</button>
     <button id="toolErase">🧽 擦除</button>
     <button id="undoBtn">↩ 撤销</button>
     <button id="clearBtn">🗑 清空</button>
@@ -108,12 +110,18 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 const DRAFT_KEY = 'bhero_map_draft';
 const state = {
   cols: 5, rows: 6, tool: 'path',
-  path: [], tower: new Set(),
+  path: [], tower: new Set(), walls: new Set(), players: [],
   painting: false, name: '我的地图',
 };
 let cell = 48;
 
 function resize() {
+  // 缩小场地时清掉界外内容
+  state.path = state.path.filter(p => p[0] < state.cols && p[1] < state.rows);
+  const inRange = k => { const [c, r] = k.split(',').map(Number); return c < state.cols && r < state.rows; };
+  state.tower = new Set([...state.tower].filter(inRange));
+  state.walls = new Set([...state.walls].filter(inRange));
+  state.players = state.players.filter(p => p[0] < state.cols && p[1] < state.rows);
   const maxW = Math.min(window.innerWidth - 24, 480);
   const maxH = window.innerHeight - 300;
   cell = Math.max(28, Math.floor(Math.min(maxW / state.cols, maxH / state.rows)));
@@ -143,6 +151,23 @@ function draw() {
     ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
     ctx.strokeRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
   }
+  // 墙壁
+  ctx.fillStyle = 'rgba(71,85,105,0.9)';
+  ctx.strokeStyle = 'rgba(226,232,240,0.45)'; ctx.lineWidth = 1;
+  for (const k of state.walls) {
+    const [c, r] = k.split(',').map(Number);
+    ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+    ctx.strokeRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+  }
+  // 玩家位置
+  const PCOLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#4ade80', '#facc15', '#f43f5e', '#2dd4bf'];
+  ctx.font = `bold ${cell * 0.3}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  state.players.forEach(([c, r], i) => {
+    ctx.fillStyle = PCOLORS[i % PCOLORS.length];
+    ctx.beginPath(); ctx.arc((c + 0.5) * cell, (r + 0.5) * cell, cell * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0b1026';
+    ctx.fillText('P' + (i + 1), (c + 0.5) * cell, (r + 0.5) * cell);
+  });
   // 路径
   if (state.path.length) {
     ctx.strokeStyle = 'rgba(251,191,36,0.7)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
@@ -165,7 +190,9 @@ function draw() {
   const hints = {
     path: state.path.length ? `路线已画 ${state.path.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，点已有末点可撤销` : '拖动或点格子画怪物路线：第1个点是出怪口，最后1个是终点',
     tower: '在格子上拖动涂绿，绿格才能摆防御塔；再点一次可擦除',
-    erase: '点或拖动擦掉路径点和塔区',
+    wall: '拖动砌墙：弹珠撞墙会反弹，墙把场地隔开，每个玩家只在自己区域活动；再点一次可拆',
+    player: '点格子放玩家位置（P1、P2…），每人一颗弹珠在自己区域内随机出现；再点一次可移除。玩家之间须有墙隔开',
+    erase: '点或拖动擦掉路径点、塔区、墙壁和玩家位置',
   };
   $('hint').textContent = hints[state.tool];
 }
@@ -185,48 +212,71 @@ function addPathWalk(pos) {
     state.path.push([c, r]);
   }
 }
-function applyTool(pos) {
+function applyTool(pos, viaDrag = false) {
   if (!pos) return;
   const key = pos[0] + ',' + pos[1];
   if (state.tool === 'path') {
-    // 点已有末点=撤销末点；点已有中间点=截断到该点；拖动时逐格补点
+    // 点已有末点=撤销末点；点已有中间点=截断到该点；拖动时逐格补点，点按跳格保持直线段
     const idx = state.path.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
     if (idx === state.path.length - 1 && state.path.length > 1) state.path.pop();
     else if (idx >= 0 && idx < state.path.length - 1) state.path.splice(idx + 1);
-    else if (idx < 0) addPathWalk(pos);
+    else if (idx < 0) viaDrag ? addPathWalk(pos) : state.path.push(pos);
   } else if (state.tool === 'tower') {
     state.tower.has(key) && !state.painting ? state.tower.delete(key) : state.tower.add(key);
+  } else if (state.tool === 'wall') {
+    if (state.walls.has(key) && !state.painting) state.walls.delete(key);
+    else if (!state.walls.has(key)) {
+      state.walls.add(key);
+      // 墙压在玩家位置上时移除该玩家，避免冲突
+      const pi = state.players.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
+      if (pi >= 0) state.players.splice(pi, 1);
+    }
+  } else if (state.tool === 'player') {
+    const pi = state.players.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
+    if (pi >= 0) state.players.splice(pi, 1);
+    else {
+      state.walls.delete(key);
+      state.players.push(pos);
+    }
   } else if (state.tool === 'erase') {
     const idx = state.path.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
     if (idx >= 0) state.path.splice(idx, 1);
     state.tower.delete(key);
+    state.walls.delete(key);
+    const pi = state.players.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
+    if (pi >= 0) state.players.splice(pi, 1);
   }
   draw();
 }
 cv.addEventListener('pointerdown', e => {
   state.painting = true;
   cv.setPointerCapture(e.pointerId);
-  applyTool(cellAt(e));
+  applyTool(cellAt(e), false);
 });
 cv.addEventListener('pointermove', e => {
   if (!state.painting) return;
-  applyTool(cellAt(e));
+  applyTool(cellAt(e), true);
 });
 cv.addEventListener('pointerup', () => { state.painting = false; saveDraft(); });
 
 // 工具切换
 function setTool(t) {
   state.tool = t;
-  for (const [id, key] of [['toolPath','path'],['toolTower','tower'],['toolErase','erase']])
+  for (const [id, key] of [['toolPath','path'],['toolTower','tower'],['toolWall','wall'],['toolPlayer','player'],['toolErase','erase']])
     $(id).classList.toggle('on', key === t);
   draw();
 }
 $('toolPath').onclick = () => setTool('path');
 $('toolTower').onclick = () => setTool('tower');
+$('toolWall').onclick = () => setTool('wall');
+$('toolPlayer').onclick = () => setTool('player');
 $('toolErase').onclick = () => setTool('erase');
 $('undoBtn').onclick = () => { if (state.path.length) { state.path.pop(); draw(); saveDraft(); } };
 $('clearBtn').onclick = () => {
-  if (state.path.length || state.tower.size) { state.path = []; state.tower.clear(); draw(); saveDraft(); toast('已清空'); }
+  if (state.path.length || state.tower.size || state.walls.size || state.players.length) {
+    state.path = []; state.tower.clear(); state.walls.clear(); state.players = [];
+    draw(); saveDraft(); toast('已清空');
+  }
 };
 
 // 尺寸调整（保留已画内容）
@@ -245,12 +295,16 @@ function mapData() {
     cols: state.cols, rows: state.rows,
     path: state.path.map(p => [...p]),
     towerCells: [...state.tower].map(k => k.split(',').map(Number)),
+    walls: [...state.walls].map(k => k.split(',').map(Number)),
+    players: state.players.map(p => [...p]),
   };
 }
 function loadMap(d) {
   state.cols = d.cols; state.rows = d.rows;
   state.path = d.path.map(p => [...p]);
   state.tower = new Set((d.towerCells || []).map(p => p.join(',')));
+  state.walls = new Set((d.walls || []).map(p => p.join(',')));
+  state.players = (d.players || []).map(p => [...p]);
   $('nameInput').value = d.name || '未命名地图';
   resize();
 }
@@ -284,6 +338,41 @@ function validateMap(d) {
       if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
         || p[0] < 0 || p[0] >= d.cols || p[1] < 0 || p[1] >= d.rows) return '塔区格子超出场地范围';
     }
+  }
+  if (d.walls !== undefined) {
+    if (!Array.isArray(d.walls)) return '墙数据格式不对';
+    for (const p of d.walls) {
+      if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+        || p[0] < 0 || p[0] >= d.cols || p[1] < 0 || p[1] >= d.rows) return '墙格子超出场地范围';
+    }
+  }
+  if (d.players !== undefined && d.players.length) {
+    if (!Array.isArray(d.players)) return '玩家位置数据格式不对';
+    const wallSet = new Set((d.walls || []).map(p => p.join(',')));
+    for (const p of d.players) {
+      if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+        || p[0] < 0 || p[0] >= d.cols || p[1] < 0 || p[1] >= d.rows) return '玩家位置超出场地范围';
+      if (wallSet.has(p.join(','))) return '玩家位置不能放在墙上';
+    }
+    // 每个玩家须在自己被墙隔开的独立区域里
+    const zones = d.players.map(([pc, pr]) => {
+      const seen = new Set([pc + ',' + pr]);
+      const queue = [[pc, pr]];
+      while (queue.length) {
+        const [c, r] = queue.pop();
+        for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nc = c + dc, nr = r + dr, k = nc + ',' + nr;
+          if (nc >= 0 && nc < d.cols && nr >= 0 && nr < d.rows && !wallSet.has(k) && !seen.has(k)) {
+            seen.add(k); queue.push([nc, nr]);
+          }
+        }
+      }
+      return seen;
+    });
+    for (let i = 0; i < d.players.length; i++)
+      for (let j = 0; j < d.players.length; j++)
+        if (i !== j && zones[i].has(d.players[j].join(',')))
+          return '玩家位置必须被墙隔开，各自独立区域';
   }
   return null;
 }

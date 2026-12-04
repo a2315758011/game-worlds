@@ -6,7 +6,7 @@ import {
   killGold, waveClearBonus, sellValue, blockDamage,
   rollGacha, rollRarity, reflect, stepBall, launchBall, canMerge,
   applySlow, applyPoison, tickMonsterEffects, fireBlock,
-  validateMap, pathLength, stepPathMonster, pathSpawnList,
+  validateMap, pathLength, stepPathMonster, pathSpawnList, playerZones,
 } from '../logic.js';
 
 let pass = 0, fail = 0;
@@ -229,6 +229,41 @@ console.log('== 自定义地图 ==');
   ok(list.every(x => x.col === P[0][0] && x.y === P[0][1]), '出怪位置在起点');
   ok(list[0].dist < 0, '首怪从图外进场');
   ok(list[list.length - 1].dist < list[0].dist, '后续怪更晚进图（错峰）');
+}
+
+// == 玩家位置与墙（自定义地图） ==
+{
+  console.log('\n== 玩家位置与墙 ==');
+  const map = {
+    v: 1, name: '双人图', cols: 5, rows: 6,
+    path: [[2, 0], [2, 5]],
+    walls: [[0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [2, 4], [2, 5]],
+    players: [[0, 5], [4, 5]],
+  };
+  eq(validateMap(map), null, '双玩家带墙地图通过校验');
+  const zones = playerZones(map);
+  eq(zones.length, 2, '玩家区域数量=2');
+  ok(zones[0].length > 0 && zones[1].length > 0, '两个区域都非空');
+  ok(!zones[0].some(c => c[0] === 4 && c[1] === 5) && !zones[1].some(c => c[0] === 0 && c[1] === 5), '两玩家被墙隔开');
+  eq(validateMap({ ...map, walls: [] }), '玩家位置必须被墙隔开，各自独立区域', '无墙隔开被拒');
+  eq(validateMap({ ...map, players: [[0, 5], [4, 3]] }), '玩家位置不能放在墙上', '玩家站墙被拒');
+  eq(validateMap({ ...map, players: [[0, 5], [9, 9]] }), '玩家位置超出场地范围', '玩家越界被拒');
+  // 弹珠在区域内随机出现
+  const rng = createRng(7);
+  for (let i = 0; i < 50; i++) {
+    const b = launchBall(rng, zones[0]);
+    ok(b.x >= 0 && b.x < 5 && b.y >= 0 && b.y < 6 && zones[0].some(c => c[0] === Math.floor(b.x) && c[1] === Math.floor(b.y)), `弹珠落在P1区域内（第${i + 1}次）`);
+  }
+  // 弹珠撞墙反弹
+  const wallMap = new Set(['2,2']);
+  const wb = { x: 2.5, y: 1.5, vx: 0, vy: 6 };
+  const evs = stepBall(wb, 0.2, [], { cols: 5, rows: 6, walls: wallMap });
+  ok(wb.vy < 0, '下落弹珠撞墙后向上反弹');
+  ok(evs.some(e => e.kind === 'bounce'), '撞墙产生反弹事件');
+  // 自定义尺寸边界
+  const big = { x: 7.5, y: 3, vx: 6, vy: 0 };
+  stepBall(big, 0.2, [], { cols: 8, rows: 10 });
+  ok(big.x <= 8 && big.vx < 0, '自定义列数下边界反弹正确');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

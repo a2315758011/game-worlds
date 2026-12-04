@@ -108,15 +108,39 @@ export function reflect(b, nx, ny) {
 }
 
 // 单球步进：墙壁反弹 + 方块碰撞（返回事件数组）
-export function stepBall(b, dt, blocks) {
+// opts 可选：{cols, rows, walls}——cols/rows 为场地尺寸（默认经典5×6），walls 为墙格集合（'c,r' 字符串或 [c,r] 数组）
+export function stepBall(b, dt, blocks, opts = {}) {
+  const cols = opts.cols || COLS, rows = opts.rows || ROWS;
+  const walls = opts.walls instanceof Set ? opts.walls
+    : new Set((opts.walls || []).map(p => Array.isArray(p) ? p.join(',') : p));
   const ev = [];
   b.x += b.vx * dt;
   b.y += b.vy * dt;
   const R = BALL_R;
   if (b.x < R) { b.x = R; if (b.vx < 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
-  if (b.x > COLS - R) { b.x = COLS - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
+  if (b.x > cols - R) { b.x = cols - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
   if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
-  if (b.y > ROWS - R) { b.y = ROWS - R; if (b.vy > 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
+  if (b.y > rows - R) { b.y = rows - R; if (b.vy > 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
+  // 墙格：与方块同样反弹，但不触发攻击
+  if (walls.size) {
+    const bc = Math.floor(b.x), br = Math.floor(b.y);
+    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+      if (!walls.has((bc + dc) + ',' + (br + dr))) continue;
+      const wc = bc + dc, wr = br + dr;
+      const cx = Math.max(wc, Math.min(b.x, wc + 1));
+      const cy = Math.max(wr, Math.min(b.y, wr + 1));
+      const dx = b.x - cx, dy = b.y - cy;
+      if (dx * dx + dy * dy <= R * R) {
+        let nx, ny;
+        if (dx === 0 && dy === 0) { ny = b.vy > 0 ? -1 : 1; nx = 0; }
+        else { const l = Math.hypot(dx, dy) || 1; nx = dx / l; ny = dy / l; }
+        reflect(b, nx, ny);
+        b.x = cx + nx * (R + 0.02);
+        b.y = cy + ny * (R + 0.02);
+        ev.push({ kind: 'bounce' });
+      }
+    }
+  }
   for (const bl of blocks) {
     const cx = Math.max(bl.col, Math.min(b.x, bl.col + 1));
     const cy = Math.max(bl.row, Math.min(b.y, bl.row + 1));
@@ -134,10 +158,37 @@ export function stepBall(b, dt, blocks) {
   return ev;
 }
 
-// 发射一球：从底部中间向上随机角度
-export function launchBall(rng) {
+// 发射一球：从底部中间向上随机角度；传入 zone（格子数组）时在该区域内随机位置出现
+export function launchBall(rng, zone) {
   const a = (rng() - 0.5) * 0.9; // ±约26°
+  if (zone && zone.length) {
+    const [c, r] = zone[Math.floor(rng() * zone.length)];
+    return { x: c + 0.5, y: r + 0.5, vx: Math.sin(a) * BALL_SPEED, vy: -Math.cos(a) * BALL_SPEED };
+  }
   return { x: COLS / 2, y: ROWS - 0.35, vx: Math.sin(a) * BALL_SPEED, vy: -Math.cos(a) * BALL_SPEED };
+}
+
+// ---------- 玩家区域（自定义地图） ----------
+// 从每个玩家位置出发，沿非墙格洪泛填充，得到各玩家独立区域；墙把场地隔开，弹珠只在主人区域内活动
+export function playerZones(map) {
+  const walls = new Set((map.walls || []).map(p => p.join(',')));
+  const key = (c, r) => c + ',' + r;
+  const inB = (c, r) => c >= 0 && c < map.cols && r >= 0 && r < map.rows;
+  return (map.players || []).map(([pc, pr]) => {
+    const seen = new Set([key(pc, pr)]);
+    const queue = [[pc, pr]];
+    while (queue.length) {
+      const [c, r] = queue.pop();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc, nr = r + dr;
+        if (inB(nc, nr) && !walls.has(key(nc, nr)) && !seen.has(key(nc, nr))) {
+          seen.add(key(nc, nr));
+          queue.push([nc, nr]);
+        }
+      }
+    }
+    return [...seen].map(k => k.split(',').map(Number));
+  });
 }
 
 // ---------- 合成与方块 ----------
@@ -231,6 +282,30 @@ export function validateMap(data) {
     for (const p of data.towerCells) {
       if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
         || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '塔区格子超出场地范围';
+    }
+  }
+  // 玩家位置与墙（可选）：玩家不能站墙上，且各自被墙隔成独立区域
+  if (data.walls !== undefined) {
+    if (!Array.isArray(data.walls)) return '墙数据格式不对';
+    for (const p of data.walls) {
+      if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+        || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '墙格子超出场地范围';
+    }
+  }
+  if (data.players !== undefined && data.players.length) {
+    if (!Array.isArray(data.players)) return '玩家位置数据格式不对';
+    const wallSet = new Set((data.walls || []).map(p => p.join(',')));
+    for (const p of data.players) {
+      if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+        || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '玩家位置超出场地范围';
+      if (wallSet.has(p.join(','))) return '玩家位置不能放在墙上';
+    }
+    const zones = playerZones(data);
+    for (let i = 0; i < data.players.length; i++) {
+      for (let j = 0; j < data.players.length; j++) {
+        if (i !== j && zones[i].some(c => c[0] === data.players[j][0] && c[1] === data.players[j][1]))
+          return '玩家位置必须被墙隔开，各自独立区域';
+      }
     }
   }
   return null; // 合法

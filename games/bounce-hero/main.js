@@ -4,7 +4,7 @@ import {
   MAX_STAR, BLOCK_COOLDOWN, WAVES_TOTAL, BLOCK_TYPES, RARITY_NAMES, RARITY_COLORS,
   createRng, isBossWave, waveMonsterHp, waveSpawnList, killGold, waveClearBonus, sellValue,
   rollGacha, stepBall, launchBall, canMerge, tickMonsterEffects, fireBlock,
-  validateMap, stepPathMonster, pathSpawnList,
+  validateMap, stepPathMonster, pathSpawnList, playerZones,
 } from './logic.js';
 
 // ---------- 常量 ----------
@@ -21,7 +21,7 @@ const menuEl = $('menu'), resultEl = $('result'), toastEl = $('toast');
 const G = {
   screen: 'menu',
   life: START_LIFE, gold: START_GOLD, wave: 0,
-  blocks: [], balls: [], monsters: [], parts: [], fx: [],
+  blocks: [], balls: [], monsters: [], parts: [], fx: [], trails: [],
   pending: [], sel: null, // sel: {kind:'block'|'pending', ref}
   waveQueue: [], spawnT: 0, waveActive: false, interT: 0,
   kills: 0, dmgDealt: {}, topBlock: null,
@@ -45,6 +45,7 @@ function resize() {
   canvas.width = w * dpr; canvas.height = h * dpr;
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  buildSprites();
 }
 window.addEventListener('resize', resize);
 
@@ -96,6 +97,12 @@ function updateHud() {
 // 当前模式的行列（自定义地图用地图的，经典模式用常量）
 function MC() { return G.cmap ? G.cmap.cols : COLS; }
 function MR() { return G.cmap ? G.cmap.rows : ROWS; }
+// 自定义地图：墙格集合与玩家区域（载入地图时刷新）
+let cmapWalls = new Set(), cmapZones = [];
+function refreshCmapZones() {
+  cmapWalls = new Set(((G.cmap && G.cmap.walls) || []).map(p => p.join(',')));
+  cmapZones = G.cmap && G.cmap.players && G.cmap.players.length ? playerZones(G.cmap) : [];
+}
 // 该格是否允许摆塔：自定义地图限 towerCells（空=全场），经典模式全场
 function canPlaceAt(col, row) {
   if (!G.cmap || !G.cmap.towerCells || !G.cmap.towerCells.length) return true;
@@ -204,8 +211,12 @@ function startWave(w) {
   G.wave = w;
   G.waveQueue = G.cmap ? pathSpawnList(w, G.rng, G.cmap.path) : waveSpawnList(w, G.rng);
   G.spawnT = 0; G.waveActive = true;
-  // 单球设定（用户 2026-12-04 定）：每波只重置球的位置与方向，不补球；将来广告加球接在 MAX_BALLS 上
-  for (const b of G.balls) { const nb = launchBall(G.rng); b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy; }
+  // 每波重置球的位置与方向：画了玩家位置的地图，弹珠在主人区域内随机出现；经典模式从底部出口发
+  for (const b of G.balls) {
+    const zone = cmapZones.length && b.owner != null ? cmapZones[b.owner] : null;
+    const nb = launchBall(G.rng, zone);
+    b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
+  }
   SFX.wave();
   toast(isBossWave(w) ? `⚠️ 第 ${w} 波 · BOSS 来了！` : `第 ${w} 波开始`, 1400);
   updateHud();
@@ -224,7 +235,7 @@ function spawnTick(dt) {
   G.spawnT += dt;
   while (G.waveQueue.length && G.waveQueue[0].delay <= G.spawnT) {
     const m = G.waveQueue.shift();
-    G.monsters.push({ ...m, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2) });
+    G.monsters.push({ ...m, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
   }
 }
 function updateMonsters(dt) {
@@ -291,7 +302,7 @@ function loop(now) {
 
   // 球物理
   for (const b of G.balls) {
-    const evs = stepBall(b, dt, G.blocks);
+    const evs = stepBall(b, dt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls });
     for (const ev of evs) {
       if (ev.kind === 'bounce') { SFX.bounce(); }
       else if (ev.kind === 'blockHit') {
@@ -308,6 +319,7 @@ function loop(now) {
             } else if (f.kind === 'hit') {
               SFX.hit();
               const m = f.target;
+              m.hitT = 0.12;
               if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);
               else if (f.fx === 'cannon') burst(m.col + 0.5, Math.max(0.2, m.y), '#fb923c', 12, 0.5);
               else beam(bl, m, f.fx === 'ice' ? '#38bdf8' : f.fx === 'poison' ? '#a3e635' : '#4ade80');
@@ -320,8 +332,15 @@ function loop(now) {
   }
   // 方块冷却
   for (const bl of G.blocks) if (bl.cd > 0) bl.cd -= dt;
+  // 受击白闪衰减
+  for (const m of G.monsters) if (m.hitT > 0) m.hitT -= dt;
 
-  // 粒子与特效
+  // 粒子、拖尾与特效
+  for (const b of G.balls) G.trails.push({ x: b.x, y: b.y, t: 0.22 });
+  for (let i = G.trails.length - 1; i >= 0; i--) {
+    G.trails[i].t -= dt;
+    if (G.trails[i].t <= 0) G.trails.splice(i, 1);
+  }
   for (let i = G.parts.length - 1; i >= 0; i--) {
     const p = G.parts[i];
     p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 3 * dt;
@@ -354,110 +373,391 @@ function flashRed() {
   G.fx.push({ kind: 'flash', color: 'rgba(244,63,94,0.35)', t: 0.3 });
 }
 
+// ---------- 精灵缓存（预渲染，替代每帧 shadowBlur，手机更流畅） ----------
+const SPR = { cell: 0, towers: {}, monsters: {}, ball: null, glow: null, bg: null, wall: null, stripePat: null };
+function buildSprites() {
+  if (SPR.cell === cell && SPR.bg) return;
+  SPR.cell = cell;
+  SPR.towers = {}; SPR.monsters = {};
+  for (const id of Object.keys(BLOCK_TYPES)) SPR.towers[id] = makeTowerSprite(id);
+  SPR.monsters.normal = makeMonsterSprite(false);
+  SPR.monsters.boss = makeMonsterSprite(true);
+  SPR.ball = makeBallSprite();
+  SPR.glow = makeGlowSprite();
+  SPR.wall = makeWallSprite();
+  const stripes = makeStripes();
+  SPR.stripePat = ctx.createPattern(stripes, 'repeat');
+  SPR.bg = makeBgSprite();
+}
+// 2x 超采样画布，drawImage 时缩回 1x，Retina 下依然锐利
+function spriteCtx(px) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(px * 2)); c.height = Math.max(2, Math.ceil(px * 2));
+  const g = c.getContext('2d');
+  g.scale(2, 2);
+  return { c, g };
+}
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function roundRect(x, y, w, h, r) { rr(ctx, x, y, w, h, r); }
+
+// 塔精灵：底板统一（深色圆角 + 类型色描边 + 顶缘高光），图形按类型给独立剪影
+function makeTowerSprite(id) {
+  const t = BLOCK_TYPES[id];
+  const { c, g } = spriteCtx(cell);
+  const pad = 3, w = cell - pad * 2, r = Math.max(4, cell * 0.16);
+  const bgGrad = g.createLinearGradient(0, pad, 0, pad + w);
+  bgGrad.addColorStop(0, '#1e293b'); bgGrad.addColorStop(1, '#0f172a');
+  g.fillStyle = bgGrad;
+  rr(g, pad, pad, w, w, r); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 1;
+  rr(g, pad + 1.5, pad + 1.5, w - 3, w - 3, Math.max(2, r - 1)); g.stroke();
+  g.strokeStyle = t.color; g.lineWidth = 2;
+  rr(g, pad, pad, w, w, r); g.stroke();
+  // 类型图形
+  g.save();
+  g.translate(cell / 2, cell / 2);
+  g.strokeStyle = t.color; g.fillStyle = t.color;
+  g.lineWidth = Math.max(1.6, cell * 0.055); g.lineCap = 'round'; g.lineJoin = 'round';
+  const s = cell * 0.26;
+  if (id === 'archer') { // 弓 + 弦 + 箭
+    g.beginPath(); g.arc(-s * 0.2, 0, s, -Math.PI / 2.6, Math.PI / 2.6); g.stroke();
+    const ax = -s * 0.2;
+    g.beginPath();
+    g.moveTo(ax + Math.cos(-Math.PI / 2.6) * s, Math.sin(-Math.PI / 2.6) * s);
+    g.lineTo(ax + Math.cos(Math.PI / 2.6) * s, Math.sin(Math.PI / 2.6) * s);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-s * 0.7, 0); g.lineTo(s * 0.9, 0);
+    g.moveTo(s * 0.9, 0); g.lineTo(s * 0.45, -s * 0.35);
+    g.moveTo(s * 0.9, 0); g.lineTo(s * 0.45, s * 0.35);
+    g.stroke();
+  } else if (id === 'bag') { // 钱袋 + 铜钱
+    g.beginPath(); g.arc(0, s * 0.15, s * 0.85, 0, Math.PI * 2); g.fill();
+    g.lineWidth = Math.max(1.4, cell * 0.05);
+    g.beginPath();
+    g.moveTo(-s * 0.35, -s * 0.5); g.lineTo(0, -s * 0.95); g.lineTo(s * 0.35, -s * 0.5);
+    g.stroke();
+    g.fillStyle = 'rgba(15,23,42,0.85)';
+    g.beginPath(); g.arc(0, s * 0.15, s * 0.42, 0, Math.PI * 2); g.fill();
+    g.fillStyle = t.color;
+    g.beginPath(); g.arc(0, s * 0.15, s * 0.22, 0, Math.PI * 2); g.fill();
+  } else if (id === 'cannon') { // 炮座 + 炮管
+    g.beginPath(); g.arc(0, s * 0.35, s * 0.75, 0, Math.PI * 2); g.fill();
+    rr(g, -s * 0.28, -s * 1.0, s * 0.56, s * 1.3, s * 0.2); g.fill();
+    g.fillStyle = 'rgba(15,23,42,0.7)';
+    g.beginPath(); g.arc(0, -s * 1.0, s * 0.2, 0, Math.PI * 2); g.fill();
+  } else if (id === 'ice') { // 六向雪花
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * s, Math.sin(a) * s); g.stroke();
+      g.beginPath();
+      g.moveTo(Math.cos(a) * s * 0.62, Math.sin(a) * s * 0.62);
+      g.lineTo(Math.cos(a) * s * 0.62 + Math.cos(a - 0.5) * s * 0.3, Math.sin(a) * s * 0.62 + Math.sin(a - 0.5) * s * 0.3);
+      g.stroke();
+    }
+    g.beginPath(); g.arc(0, 0, s * 0.18, 0, Math.PI * 2); g.fill();
+  } else if (id === 'poison') { // 锥形毒瓶
+    g.lineWidth = Math.max(1.4, cell * 0.05);
+    g.beginPath();
+    g.moveTo(-s * 0.26, -s * 0.95); g.lineTo(-s * 0.26, -s * 0.3);
+    g.lineTo(-s * 0.8, s * 0.85); g.lineTo(s * 0.8, s * 0.85);
+    g.lineTo(s * 0.26, -s * 0.3); g.lineTo(s * 0.26, -s * 0.95);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-s * 0.55, s * 0.35); g.lineTo(s * 0.55, s * 0.35);
+    g.lineTo(s * 0.8, s * 0.85); g.lineTo(-s * 0.8, s * 0.85);
+    g.closePath(); g.fill();
+    g.beginPath(); g.arc(0, s * 0.05, s * 0.12, 0, Math.PI * 2); g.fill();
+  } else if (id === 'thor') { // 闪电
+    g.beginPath();
+    g.moveTo(s * 0.25, -s * 1.0); g.lineTo(-s * 0.45, s * 0.1); g.lineTo(-s * 0.02, s * 0.1);
+    g.lineTo(-s * 0.3, s * 1.0); g.lineTo(s * 0.5, -s * 0.15); g.lineTo(s * 0.05, -s * 0.15);
+    g.closePath(); g.fill();
+  }
+  g.restore();
+  return c;
+}
+
+// 怪物精灵：渐变身体 + 深色描边 + 朝下的眼睛 + 嘴；BOSS 加棘刺
+function makeMonsterSprite(boss) {
+  const size = Math.ceil(cell * (boss ? 0.9 : 0.75));
+  const { c, g } = spriteCtx(size);
+  const cx = size / 2, cy = size / 2, r = size / 2 - 2;
+  const grad = g.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.2, cx, cy, r);
+  if (boss) { grad.addColorStop(0, '#fb7185'); grad.addColorStop(1, '#be123c'); }
+  else { grad.addColorStop(0, '#fda4af'); grad.addColorStop(1, '#e11d48'); }
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(76,5,25,0.9)'; g.lineWidth = Math.max(1.5, size * 0.05);
+  g.stroke();
+  if (boss) {
+    g.fillStyle = '#be123c';
+    for (let i = -1; i <= 1; i++) {
+      const a = -Math.PI / 2 + i * 0.5;
+      const bx = cx + Math.cos(a) * r * 0.85, by = cy + Math.sin(a) * r * 0.85;
+      g.beginPath();
+      g.moveTo(bx + Math.cos(a + Math.PI / 2) * r * 0.16, by + Math.sin(a + Math.PI / 2) * r * 0.16);
+      g.lineTo(cx + Math.cos(a) * (r + size * 0.14), cy + Math.sin(a) * (r + size * 0.14));
+      g.lineTo(bx + Math.cos(a - Math.PI / 2) * r * 0.16, by + Math.sin(a - Math.PI / 2) * r * 0.16);
+      g.closePath(); g.fill();
+    }
+  }
+  const er = r * 0.22;
+  g.fillStyle = '#fff';
+  g.beginPath(); g.arc(cx - r * 0.38, cy - r * 0.05, er, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(cx + r * 0.38, cy - r * 0.05, er, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1e1006';
+  g.beginPath(); g.arc(cx - r * 0.38, cy - r * 0.05 + er * 0.45, er * 0.5, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(cx + r * 0.38, cy - r * 0.05 + er * 0.45, er * 0.5, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#1e1006'; g.lineWidth = Math.max(1.2, size * 0.04); g.lineCap = 'round';
+  g.beginPath(); g.arc(cx, cy + r * 0.3, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  return c;
+}
+
+// 弹珠：暖金渐变 + 高光点
+function makeBallSprite() {
+  const d = Math.ceil(BALL_R() * cell * 2) + 4;
+  const { c, g } = spriteCtx(d);
+  const cx = d / 2, r = BALL_R() * cell;
+  const grad = g.createRadialGradient(cx - r * 0.35, cx - r * 0.4, r * 0.15, cx, cx, r);
+  grad.addColorStop(0, '#fffbeb'); grad.addColorStop(0.55, '#fcd34d'); grad.addColorStop(1, '#d97706');
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(cx, cx, r, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(120,53,15,0.8)'; g.lineWidth = 1;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath(); g.arc(cx - r * 0.35, cx - r * 0.45, r * 0.22, 0, Math.PI * 2); g.fill();
+  return c;
+}
+// 弹珠光晕（预渲染，替代每帧 shadowBlur）
+function makeGlowSprite() {
+  const d = Math.ceil(BALL_R() * cell * 6);
+  const { c, g } = spriteCtx(d);
+  const cx = d / 2;
+  const grad = g.createRadialGradient(cx, cx, 0, cx, cx, cx);
+  grad.addColorStop(0, 'rgba(251,191,36,0.5)');
+  grad.addColorStop(0.4, 'rgba(251,191,36,0.16)');
+  grad.addColorStop(1, 'rgba(251,191,36,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, d, d);
+  return c;
+}
+// 墙格：石砖 + 顶缘高光
+function makeWallSprite() {
+  const { c, g } = spriteCtx(cell);
+  g.fillStyle = '#334155';
+  g.fillRect(0, 0, cell, cell);
+  g.strokeStyle = 'rgba(15,23,42,0.9)'; g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(0, cell * 0.5); g.lineTo(cell, cell * 0.5);
+  g.moveTo(cell * 0.5, 0); g.lineTo(cell * 0.5, cell * 0.5);
+  g.moveTo(cell * 0.25, cell * 0.5); g.lineTo(cell * 0.25, cell);
+  g.moveTo(cell * 0.75, cell * 0.5); g.lineTo(cell * 0.75, cell);
+  g.stroke();
+  g.strokeStyle = 'rgba(226,232,240,0.35)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, 1); g.lineTo(cell, 1); g.stroke();
+  return c;
+}
+// 漏怪警戒条：红黑斜纹
+function makeStripes() {
+  const h = Math.max(5, Math.round(cell * 0.14));
+  const c = document.createElement('canvas');
+  c.width = 24; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(244,63,94,0.5)';
+  g.fillRect(0, 0, 24, h);
+  g.fillStyle = 'rgba(15,23,42,0.9)';
+  for (let x = -h * 2; x < 24 + h * 2; x += h * 2) {
+    g.beginPath();
+    g.moveTo(x, h); g.lineTo(x + h, 0); g.lineTo(x + h * 2, 0); g.lineTo(x + h, h);
+    g.closePath(); g.fill();
+  }
+  return c;
+}
+// 背景：渐变 + 星点 + 暗角（预渲染一次）
+function makeBgSprite() {
+  const w = cell * MC(), h = cell * MR();
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, w); c.height = Math.max(2, h);
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#0d1330'); bg.addColorStop(1, '#151d3d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = 'rgba(148,163,184,0.35)';
+  for (let i = 0; i < Math.round(w * h / 9000); i++) {
+    g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5);
+  }
+  const vg = g.createRadialGradient(w / 2, h * 0.42, Math.min(w, h) * 0.3, w / 2, h * 0.5, Math.max(w, h) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.4)');
+  g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  return c;
+}
+
+// 星级角标：小五角星
+function drawStar(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#fbbf24';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,53,15,0.9)'; ctx.lineWidth = 0.8; ctx.stroke();
+}
+
 // ---------- 渲染 ----------
 function draw() {
   const w = cell * MC(), h = cell * MR();
   ctx.clearRect(0, 0, w, h);
   if (G.screen === 'menu') return;
+  buildSprites();
 
-  // 背景
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#0b1026'); bg.addColorStop(1, '#141b34');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  // 背景（预渲染：渐变 + 星点 + 暗角）
+  ctx.drawImage(SPR.bg, 0, 0, w, h);
 
-  // 网格
-  ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
+  // 棋盘格 + 网格（低对比，不抢主体）
+  ctx.fillStyle = 'rgba(148,163,184,0.045)';
+  for (let c = 0; c < MC(); c++) for (let r2 = 0; r2 < MR(); r2++) {
+    if ((c + r2) % 2 === 0) ctx.fillRect(c * cell, r2 * cell, cell, cell);
+  }
+  ctx.strokeStyle = 'rgba(148,163,184,0.08)'; ctx.lineWidth = 1;
   for (let c = 1; c < MC(); c++) { ctx.beginPath(); ctx.moveTo(c * cell, 0); ctx.lineTo(c * cell, h); ctx.stroke(); }
-  for (let r = 1; r < MR(); r++) { ctx.beginPath(); ctx.moveTo(0, r * cell); ctx.lineTo(w, r * cell); ctx.stroke(); }
+  for (let r2 = 1; r2 < MR(); r2++) { ctx.beginPath(); ctx.moveTo(0, r2 * cell); ctx.lineTo(w, r2 * cell); ctx.stroke(); }
 
-  // 自定义地图：塔区高亮 + 路径线
+  // 自定义地图：塔区高亮 + 石砖墙 + 玩家位 + 带箭头的路径
   if (G.cmap) {
     if (G.cmap.towerCells && G.cmap.towerCells.length) {
-      ctx.fillStyle = 'rgba(74,222,128,0.10)';
-      ctx.strokeStyle = 'rgba(74,222,128,0.35)'; ctx.lineWidth = 1;
-      for (const [c, r] of G.cmap.towerCells) {
-        ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
-        ctx.strokeRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+      ctx.fillStyle = 'rgba(74,222,128,0.08)';
+      ctx.strokeStyle = 'rgba(74,222,128,0.3)'; ctx.lineWidth = 1;
+      for (const [c, r2] of G.cmap.towerCells) {
+        ctx.fillRect(c * cell + 2, r2 * cell + 2, cell - 4, cell - 4);
+        ctx.strokeRect(c * cell + 2, r2 * cell + 2, cell - 4, cell - 4);
       }
     }
+    if (G.cmap.walls && G.cmap.walls.length) {
+      for (const [c, r2] of G.cmap.walls) ctx.drawImage(SPR.wall, c * cell, r2 * cell, cell, cell);
+    }
+    if (G.cmap.players && G.cmap.players.length) {
+      const PCOLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#4ade80', '#facc15', '#f43f5e', '#2dd4bf'];
+      ctx.font = `bold ${cell * 0.26}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      G.cmap.players.forEach(([c, r2], i) => {
+        const px = (c + 0.5) * cell, py = (r2 + 0.5) * cell;
+        ctx.fillStyle = 'rgba(15,23,42,0.85)';
+        ctx.beginPath(); ctx.arc(px, py, cell * 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = PCOLORS[i % PCOLORS.length]; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = PCOLORS[i % PCOLORS.length];
+        ctx.fillText('P' + (i + 1), px, py);
+      });
+    }
     const P = G.cmap.path;
-    ctx.strokeStyle = 'rgba(251,191,36,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(251,191,36,0.5)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.moveTo((P[0][0] + 0.5) * cell, (P[0][1] + 0.5) * cell);
     for (let i = 1; i < P.length; i++) ctx.lineTo((P[i][0] + 0.5) * cell, (P[i][1] + 0.5) * cell);
     ctx.stroke(); ctx.setLineDash([]);
+    // 路径方向箭头
+    ctx.fillStyle = 'rgba(251,191,36,0.85)';
+    const as = Math.max(3.5, cell * 0.11);
+    for (let i = 0; i < P.length - 1; i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[i + 1];
+      const segLen = Math.max(0.001, Math.hypot(x2 - x1, y2 - y1));
+      const n = Math.max(1, Math.round(segLen));
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      for (let k = 0.5; k < n; k += 1) {
+        const t = k / segLen;
+        const px = (x1 + (x2 - x1) * t + 0.5) * cell, py = (y1 + (y2 - y1) * t + 0.5) * cell;
+        ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+        ctx.beginPath(); ctx.moveTo(as, 0); ctx.lineTo(-as * 0.75, -as * 0.9); ctx.lineTo(-as * 0.75, as * 0.9);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
     // 起点（绿）与终点（红）
     ctx.font = `${cell * 0.4}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('🚪', (P[0][0] + 0.5) * cell, (P[0][1] + 0.5) * cell);
     ctx.fillText('🏠', (P[P.length - 1][0] + 0.5) * cell, (P[P.length - 1][1] + 0.5) * cell);
   }
 
-  // 底线（漏怪线）
-  ctx.strokeStyle = 'rgba(244,63,94,0.5)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(0, h - 2); ctx.lineTo(w, h - 2); ctx.stroke();
+  // 底线：警戒斜纹
+  const stripeH = Math.max(5, Math.round(cell * 0.14));
+  ctx.fillStyle = SPR.stripePat;
+  ctx.fillRect(0, h - stripeH, w, stripeH);
 
-  // 方块
+  // 方块（预渲染精灵 + 星级 + 冷却）
   for (const bl of G.blocks) {
-    const t = BLOCK_TYPES[bl.type];
     const x = bl.col * cell, y = bl.row * cell;
     const sel = G.sel && G.sel.kind === 'block' && G.sel.ref === bl;
-    ctx.save();
-    ctx.shadowColor = t.color; ctx.shadowBlur = sel ? 18 : 8;
-    ctx.fillStyle = 'rgba(15,23,42,0.92)';
-    ctx.strokeStyle = sel ? '#fff' : t.color;
-    ctx.lineWidth = sel ? 3 : 2;
-    roundRect(x + 3, y + 3, cell - 6, cell - 6, 6);
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
-    ctx.font = `${cell * 0.42}px serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(t.icon, x + cell / 2, y + cell / 2 - cell * 0.08);
-    // 星级角标
-    for (let s = 0; s < bl.star; s++) {
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath(); ctx.arc(x + cell - 8 - s * 9, y + 9, 3.2, 0, Math.PI * 2); ctx.fill();
+    if (sel) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      rr(ctx, x + 1.5, y + 1.5, cell - 3, cell - 3, Math.max(4, cell * 0.16));
+      ctx.stroke();
     }
-    // 冷却遮罩
+    ctx.drawImage(SPR.towers[bl.type], x, y, cell, cell);
+    for (let s = 0; s < bl.star; s++) drawStar(x + cell - 9 - s * 9, y + 9, 3.4);
     if (bl.cd > 0) {
-      ctx.fillStyle = 'rgba(255,255,255,0.15)';
-      roundRect(x + 3, y + 3, cell - 6, (cell - 6) * (bl.cd / BLOCK_COOLDOWN), 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      rr(ctx, x + 3, y + 3, cell - 6, (cell - 6) * (bl.cd / BLOCK_COOLDOWN), 6);
       ctx.fill();
     }
   }
 
-  // 怪物
+  // 怪物：贴地阴影 + 呼吸挤压 + 受击白闪 + 血条
   for (const m of G.monsters) {
     const x = m.col * cell + cell / 2, y = m.y * cell;
     const r = cell * (m.boss ? 0.38 : 0.3);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.95, r * 0.75, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    const wob = 1 + 0.05 * Math.sin(G.time * 10 + (m.seed || 0));
+    const spr = m.boss ? SPR.monsters.boss : SPR.monsters.normal;
+    const dsz = cell * (m.boss ? 0.9 : 0.75);
     ctx.save();
-    ctx.shadowColor = m.boss ? '#f43f5e' : '#f97316'; ctx.shadowBlur = m.boss ? 16 : 6;
-    ctx.fillStyle = m.boss ? '#f43f5e' : '#fb7185';
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    // 眼睛
-    ctx.fillStyle = '#0b1026';
-    ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.15, r * 0.14, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x + r * 0.35, y - r * 0.15, r * 0.14, 0, Math.PI * 2); ctx.fill();
-    // 减速标记
-    if ((m.slowT || 0) > 0) {
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.translate(x, y);
+    ctx.scale(1 / wob, wob);
+    ctx.drawImage(spr, -dsz / 2, -dsz / 2, dsz, dsz);
+    if ((m.hitT || 0) > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${Math.min(0.75, m.hitT / 0.12 * 0.75)})`;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     }
-    // 血条
+    ctx.restore();
+    if ((m.slowT || 0) > 0) {
+      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const bw = cell * 0.7, ratio = Math.max(0, m.hp / m.maxHp);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x - bw / 2, y - r - 8, bw, 4);
+    rr(ctx, x - bw / 2, y - r - 9, bw, 4.5, 2); ctx.fill();
     ctx.fillStyle = ratio > 0.5 ? '#4ade80' : ratio > 0.25 ? '#facc15' : '#f43f5e';
-    ctx.fillRect(x - bw / 2, y - r - 8, bw * ratio, 4);
+    if (ratio > 0) { rr(ctx, x - bw / 2, y - r - 9, Math.max(2, bw * ratio), 4.5, 2); ctx.fill(); }
   }
 
-  // 球
+  // 弹珠拖尾
+  for (const p of G.trails) {
+    const k = p.t / 0.22;
+    ctx.globalAlpha = k * 0.3;
+    ctx.fillStyle = '#fcd34d';
+    ctx.beginPath(); ctx.arc(p.x * cell, p.y * cell, BALL_R() * cell * k * 0.8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 球（光晕 + 精灵）
   for (const b of G.balls) {
-    ctx.save();
-    ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 12;
-    ctx.fillStyle = '#fde68a';
-    ctx.beginPath(); ctx.arc(b.x * cell, b.y * cell, BALL_R() * cell, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    const bx = b.x * cell, by = b.y * cell;
+    const gs = SPR.glow.width / 2, bs = SPR.ball.width / 2;
+    ctx.drawImage(SPR.glow, bx - gs / 2, by - gs / 2, gs, gs);
+    ctx.drawImage(SPR.ball, bx - bs / 2, by - bs / 2, bs, bs);
   }
 
   // 粒子
@@ -471,11 +771,13 @@ function draw() {
   // 特效
   for (const f of G.fx) {
     if (f.kind === 'beam') {
-      ctx.strokeStyle = f.color; ctx.lineWidth = 2.5; ctx.globalAlpha = f.t / 0.15;
+      const a = f.t / 0.15;
+      ctx.globalAlpha = a * 0.35; ctx.strokeStyle = f.color; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(f.x1 * cell, f.y1 * cell); ctx.lineTo(f.x2 * cell, f.y2 * cell); ctx.stroke();
+      ctx.globalAlpha = a; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(f.x1 * cell, f.y1 * cell); ctx.lineTo(f.x2 * cell, f.y2 * cell); ctx.stroke();
     } else if (f.kind === 'bolt') {
       ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3; ctx.globalAlpha = f.t / 0.2;
-      ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 10;
       ctx.beginPath();
       const x1 = f.x1 * cell, y1 = f.y1 * cell, x2 = f.x2 * cell, y2 = f.y2 * cell;
       ctx.moveTo(x1, y1);
@@ -483,7 +785,7 @@ function draw() {
         const tt = i / 4;
         ctx.lineTo(x1 + (x2 - x1) * tt + (Math.random() - 0.5) * 10, y1 + (y2 - y1) * tt);
       }
-      ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.stroke();
     } else if (f.kind === 'text') {
       ctx.globalAlpha = Math.min(1, f.t * 2);
       ctx.fillStyle = f.color; ctx.font = `bold ${cell * 0.28}px sans-serif`;
@@ -496,17 +798,9 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 }
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
 // BALL_R 是常量，包一层函数避免与局部变量冲突
 function BALL_R() { return 0.18; }
+
 
 // ---------- 提示 ----------
 let toastTimer = null;
@@ -520,11 +814,16 @@ function toast(msg, dur = 1800) {
 // ---------- 开始 / 结束 ----------
 function resetGame() {
   G.life = START_LIFE; G.gold = START_GOLD; G.wave = 0;
-  G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = [];
+  G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = []; G.trails = [];
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
   G.mp.over = false; G.mp.oppLife = null;
-  // 开局按 START_BALLS 发球（2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
-  for (let i = 0; i < START_BALLS; i++) G.balls.push(launchBall(G.rng));
+  // 开局发球：自定义地图画了玩家位置时，每人一颗、只在各自区域内随机出现；经典模式按 START_BALLS
+  // （2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
+  if (cmapZones.length) {
+    G.balls = cmapZones.map((zone, i) => { const nb = launchBall(G.rng, zone); nb.owner = i; return nb; });
+  } else {
+    for (let i = 0; i < START_BALLS; i++) G.balls.push(launchBall(G.rng));
+  }
   // 开局送一个弓手：经典模式放底行中间；自定义地图放第一个可用塔区格
   const spot = G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
     ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
@@ -571,7 +870,7 @@ function finish(win) {
     ${G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
   resultEl.classList.remove('hide');
 }
-$('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; startGame(); };
+$('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; refreshCmapZones(); startGame(); };
 // 自定义关卡：从 localStorage 读编辑器传来的地图
 $('customBtn').onclick = () => {
   SFX.click();
@@ -583,6 +882,7 @@ $('customBtn').onclick = () => {
     if (err) { toast('地图数据有问题：' + err, 2600); return; }
     G.mp.on = false;
     G.cmap = data;
+    refreshCmapZones();
     startGame();
     toast(`🗺 自定义「${data.name}」：怪物沿黄线走，绿格才能摆塔`, 3200);
   } catch (e) { toast('地图数据读取失败', 2000); }
@@ -684,7 +984,7 @@ if (new URLSearchParams(location.search).get('map') === '1') {
     const raw = localStorage.getItem('bhero_custom_map');
     if (raw) {
       const data = JSON.parse(raw);
-      if (!validateMap(data)) { G.cmap = data; G.mp.on = false; startGame(); toast(`🗺 试玩「${data.name}」`, 2200); }
+      if (!validateMap(data)) { G.cmap = data; G.mp.on = false; refreshCmapZones(); startGame(); toast(`🗺 试玩「${data.name}」`, 2200); }
     }
   } catch (e) { /* 数据坏了就正常进菜单 */ }
 }
