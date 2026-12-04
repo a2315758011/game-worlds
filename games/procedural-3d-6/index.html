@@ -91,6 +91,32 @@ for (let i = 0; i < 14; i++) {
   scene.add(rock); rocks.push({x, z, r: 1.3});
 }
 
+// ---------- 草坪：浅草色地块 + 草丛 ----------
+for (let i = 0; i < 12; i++) {
+  const a = rnd()*Math.PI*2, r = rnd()*(ISLAND_R-8);
+  const patch = new THREE.Mesh(new THREE.CylinderGeometry(1.5+rnd()*2.5, 1.8+rnd()*2.5, 0.06, 20), mat(0x8fbf6a));
+  patch.position.set(Math.cos(a)*r, 0.03, Math.sin(a)*r);
+  patch.receiveShadow = true;
+  scene.add(patch);
+}
+const grassTufts = [];
+for (let i = 0; i < 80; i++) {
+  const a = rnd()*Math.PI*2, r = 6 + rnd()*(ISLAND_R-10);
+  const x = Math.cos(a)*r, z = Math.sin(a)*r;
+  if (Math.hypot(x-14, z-16) < 8.5) continue; // 湖里不长草
+  const tuft = new THREE.Group();
+  const blades = 3 + Math.floor(rnd()*3);
+  for (let b = 0; b < blades; b++) {
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.35 + rnd()*0.3, 5), mat(0x5da24e));
+    blade.position.set((rnd()-0.5)*0.3, 0.18, (rnd()-0.5)*0.3);
+    blade.rotation.set((rnd()-0.5)*0.3, rnd()*Math.PI, (rnd()-0.5)*0.3);
+    tuft.add(blade);
+  }
+  tuft.position.set(x, 0, z);
+  tuft.scale.setScalar(0.8 + rnd()*0.8);
+  scene.add(tuft); grassTufts.push(tuft);
+}
+
 // ---------- 树：分层树冠 + 锥形树干，随风轻摇 ----------
 const trees = [];
 const STAR_TREE_COUNT = 5;
@@ -99,15 +125,15 @@ for (let i = 0; i < 26; i++) {
   const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
   const g = new THREE.Group();
-  // 锥形树干 + 一根侧枝
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 2.4, 12), mat(0x7a4b28, false, {roughness:0.95}));
-  trunk.position.y = 1.2; trunk.castShadow = true; g.add(trunk);
-  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.1, 8), mat(0x7a4b28, false, {roughness:0.95}));
-  branch.position.set(0.42, 1.7, 0); branch.rotation.z = -0.7; branch.castShadow = true; g.add(branch);
+  // 锥形树干 + 一根侧枝（加高版）
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 3.4, 12), mat(0x7a4b28, false, {roughness:0.95}));
+  trunk.position.y = 1.7; trunk.castShadow = true; g.add(trunk);
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.2, 8), mat(0x7a4b28, false, {roughness:0.95}));
+  branch.position.set(0.42, 2.4, 0); branch.rotation.z = -0.7; branch.castShadow = true; g.add(branch);
   // 分层树冠：3 层球簇，越往上越小
-  const crown = new THREE.Group(); crown.position.y = 2.6; g.add(crown);
+  const crown = new THREE.Group(); crown.position.y = 3.5; g.add(crown);
   const c1 = rnd() > 0.5 ? 0x3f7d3a : 0x548c46;
-  const layers = [[0, 0.9, 0, 1.5], [0.75, 0.45, 0.2, 1.05], [-0.7, 0.4, -0.15, 1.0], [0.1, 0.5, -0.7, 0.95], [0, 1.5, 0, 1.0]];
+  const layers = [[0, 1.0, 0, 1.6], [0.85, 0.5, 0.2, 1.1], [-0.8, 0.45, -0.15, 1.05], [0.1, 0.55, -0.8, 1.0], [0, 1.75, 0, 1.05]];
   layers.forEach(([lx, ly, lz, s], li) => {
     const b = new THREE.Mesh(new THREE.SphereGeometry(s, 14, 12), mat(li === layers.length-1 ? 0x6a9a4e : c1, false, {roughness:0.9}));
     b.position.set(lx, ly, lz); b.castShadow = true; b.receiveShadow = true; crown.add(b);
@@ -298,6 +324,31 @@ const endDrag = e => { if (e.pointerId === dragId) dragId = null; };
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
 
+// ---------- 倒树计数与彩蛋花朵 ----------
+let fallenCount = 0, flower = null, flowerGrow = 0;
+function growFlower(){
+  flower = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.2, 8), mat(0x4a8a44));
+  stem.position.y = 0.6; stem.castShadow = true; flower.add(stem);
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), mat(0x5da24e));
+  leaf.position.set(0.2, 0.5, 0); leaf.scale.set(1, 0.3, 0.6); flower.add(leaf);
+  const center = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), mat(0xffb703, false, {roughness:0.4}));
+  center.position.y = 1.3; flower.add(center);
+  for (let p = 0; p < 6; p++) {
+    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), mat(0xff8fab));
+    const a = p/6*Math.PI*2;
+    petal.position.set(Math.cos(a)*0.27, 1.3, Math.sin(a)*0.27);
+    petal.scale.set(1, 0.5, 1);
+    flower.add(petal);
+  }
+  flower.position.set(0, 0, 12);   // 长在出生点附近的草坪上
+  flower.scale.setScalar(0.01);
+  flower.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  scene.add(flower);
+  flowerGrow = 0.001;
+  say('十棵树倒下，岛上开出一朵花！🌸');
+}
+
 // ---------- 提示 ----------
 const toast = document.getElementById('toast');
 let toastTimer;
@@ -415,9 +466,23 @@ function loop(){
       }
       if (t.falling > 0 && t.falling < 1) {
         t.falling = Math.min(1, t.falling + dt*1.4);
+        // 倒下后平躺在地上：转约 86°，树干贴地
         t.group.rotation.z = t.falling * 1.5;
-        t.group.position.y = -t.falling * 1.2;
+        t.group.position.y = -t.falling * 0.08;
+        if (t.falling === 1 && !t.counted) {
+          t.counted = true;
+          fallenCount++;
+          if (fallenCount === 10 && !flower) growFlower();
+          else if (fallenCount < 10) say(`已砍倒 ${fallenCount} 棵树`);
+        }
       }
+    }
+    // 花朵生长动画
+    if (flowerGrow > 0 && flowerGrow < 1) {
+      flowerGrow = Math.min(1, flowerGrow + dt * 0.6);
+      const p = flowerGrow;
+      flower.scale.setScalar(0.01 + p * (1 + Math.sin(p * Math.PI) * 0.12));
+      flower.rotation.y = p * 1.5;
     }
     // 收星星
     for (const s of stars) {
