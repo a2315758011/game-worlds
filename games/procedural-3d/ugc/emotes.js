@@ -63,7 +63,8 @@ export function initEmotes(ctx){
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
-    const mat = new THREE.PointsMaterial({ color:cfg.color||0xffd700, size:cfg.size||.12, transparent:true, opacity:1, blending:THREE.AdditiveBlending, depthWrite:false });
+    const sz = cfg.size > 0 ? Math.min(cfg.size, .5) : .12; // 尺寸钳制[~0,.5]：远程恶意size（超大/负/NaN）不再造成数秒视觉干扰
+    const mat = new THREE.PointsMaterial({ color:cfg.color||0xffd700, size:sz, transparent:true, opacity:1, blending:THREE.AdditiveBlending, depthWrite:false });
     const pts = new THREE.Points(geo, mat);
     pts.position.copy(src.position); pts.position.y += .2;
     scene.add(pts);

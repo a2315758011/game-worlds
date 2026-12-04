@@ -2943,5 +2943,40 @@ console.log('套件72：表情动作');
   }
 }
 
+// ---------- 套件73：表情fx尺寸钳制（ugc/emotes.js 轻微项清账，修远程size视觉干扰） ----------
+console.log('套件73：表情fx尺寸钳制');
+{
+  const src = readFileSync(join(root,'ugc/emotes.js'),'utf-8');
+  ok(src.includes('cfg.size > 0 ? Math.min(cfg.size, .5) : .12'), 'fx粒子尺寸钳制[~0,.5]（远程恶意size不再视觉干扰）');
+  const rafQ = [];
+  const oldRaf = global.requestAnimationFrame, oldDoc = global.document;
+  global.requestAnimationFrame = cb => { rafQ.push(cb); return 1; };
+  const mkEl = () => ({ style:{}, textContent:'', innerHTML:'', id:'', children:[], appendChild(c){ this.children.push(c); }, addEventListener(){} });
+  global.document = { createElement: mkEl, body: mkEl(), querySelector: () => null };
+  try {
+    const matArgs = [];
+    const scene = { add(){}, remove(){} };
+    const STUB_THREE = {
+      AdditiveBlending:1, LoopRepeat:1, LoopOnce:2,
+      BufferGeometry: class { constructor(){ this.attributes={}; } setAttribute(n,a){ this.attributes[n]=a; } dispose(){} },
+      BufferAttribute: class { constructor(arr,n){ this.array=arr; } },
+      PointsMaterial: class { constructor(o){ matArgs.push(o); this.opacity=1; } dispose(){} },
+      Points: class { constructor(g,m){ this.geometry=g; this.material=m; this.position={ y:0, copy(){} }; } },
+      AnimationMixer: class { clipAction(){ return { stop(){}, reset(){}, setLoop(){}, play(){} }; } update(){} },
+    };
+    const mod = new Function(src.replace(/export /g, '') + '\nreturn initEmotes;')();
+    const remotes = new Map();
+    const em = mod({ THREE:STUB_THREE, scene, playerVisual:{ rotation:{x:0,y:0,z:0}, scale:{ set(){} }, userData:{}, parent:{} }, remotes, pub(){}, myId:'me' });
+    remotes.set('r1', { rotation:{x:0,y:0,z:0}, scale:{ set(){} }, userData:{}, parent:{} });
+    em.onRemoteEmote({ id:'r1', e:'wave', fx:{ count:5, size:1e6 } });
+    em.onRemoteEmote({ id:'r1', e:'wave', fx:{ count:5, size:-3 } });
+    em.onRemoteEmote({ id:'r1', e:'wave', fx:{ count:5, size:.3 } });
+    ok(matArgs[0].size===.5 && matArgs[1].size===.12, '恶意size（超大/负数）被钳制到安全范围');
+    ok(matArgs[2].size===.3, '正常size原样通过（本地特效观感不受影响）');
+  } finally {
+    global.requestAnimationFrame = oldRaf; global.document = oldDoc;
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
