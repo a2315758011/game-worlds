@@ -285,8 +285,8 @@ __bootStage('场景生成中…',62);
 try{ var __sb=document.getElementById('stuckBox'); if(__sb && document.getElementById('stuckMsg').textContent.indexOf('加载出错')===-1) __sb.style.display='none'; }catch(e){}
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc9d1);
-scene.fog = new THREE.Fog(0x9bc9d1, 40, 140);
+scene.background = new THREE.Color(0xcfe4ea); // 与天穹地平线同色，穹外兜底
+scene.fog = new THREE.Fog(0xcfe4ea, 40, 140);
 
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 400);
@@ -323,6 +323,33 @@ sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-52; sun.shadow.camera
 sun.shadow.camera.top=52; sun.shadow.camera.bottom=-52;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; // 消阴影痤疮与悬浮（平面阴影常见伪影）
 scene.add(sun);
+
+// ---------- 天穹：渐变天空+太阳光晕（美术冲刺-环境光影第1轮B，待真机验收） ----------
+// 单球 BackSide + 无纹理 shader，一次绘制调用，全画质档位通用；颜色按显示效果直调（自定义 shader 不走色调映射）。
+const SKY_HOR = new THREE.Color(0xd8ecef), SKY_ZEN = new THREE.Color(0x4f8ecb);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{
+    topColor:{value:SKY_ZEN}, horizonColor:{value:SKY_HOR},
+    sunDir:{value:new THREE.Vector3(-12,22,10).normalize()},
+    sunColor:{value:new THREE.Color(0xfff2cf)}
+  },
+  vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:[
+    'uniform vec3 topColor,horizonColor,sunColor; uniform vec3 sunDir; varying vec3 vDir;',
+    'void main(){',
+    '  vec3 d=normalize(vDir);',
+    '  float h=clamp(d.y,0.0,1.0);',
+    '  vec3 col=mix(horizonColor,topColor,pow(h,0.62));',
+    '  float s=max(dot(d,sunDir),0.0);',
+    '  col+=sunColor*(pow(s,900.0)*1.2+pow(s,40.0)*0.28+pow(s,6.0)*0.10);', // 日轮+近晕+大范围散射
+    '  gl_FragColor=vec4(col,1.0);',
+    '}'
+  ].join('\n')
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), skyMat);
+skyDome.frustumCulled = false;
+scene.add(skyDome);
 
 // ---------- 画质档位（低/中/高/极高 + 自动）：设置中心调用，改档实时生效 ----------
 // 管理像素比上限、阴影开关/精度/柔度；移动端自动档最高只给中，绝不默认极高。
@@ -413,7 +440,7 @@ function makeSandboxGround(){
   // 格线画在格子边界（奇数坐标）：方块中心吸附偶数=格子中心，方块填满格子而不是骑在格线上
   const grid=new THREE.GridHelper(S-CELL,Math.max(2,Math.round((S-CELL)/CELL)),0x5f8a52,0x6f9a60);
   grid.position.y=0.02; grid.material.transparent=true; grid.material.opacity=.35; baseWorld.add(grid);
-  scene.fog=new THREE.Fog(0x9bc9d1,60,S*1.2+60);
+  scene.fog=new THREE.Fog(0xcfe4ea,60,S*1.2+60);
   const ext=S/2+12;
   sun.shadow.camera.left=-ext; sun.shadow.camera.right=ext;
   sun.shadow.camera.top=ext; sun.shadow.camera.bottom=-ext;
