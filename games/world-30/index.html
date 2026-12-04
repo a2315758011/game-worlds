@@ -44,7 +44,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 import * as THREE from 'three';
 
 /* ---------- 基础 ---------- */
-const renderer = new THREE.WebGLRenderer({antialias:true});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({antialias:true});
+} catch(e) {
+  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;font-weight:800;color:#52718a;text-align:center">这个设备暂时不支持 3D 画面（WebGL），换一台电脑或手机浏览器就能进入江卫要塞啦。</div>';
+  throw e;
+}
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(renderer.domElement);
@@ -62,7 +68,7 @@ const box = (w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
 const V3 = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const dist2 = (a,b)=>{const dx=a.x-b.x,dz=a.z-b.z;return Math.sqrt(dx*dx+dz*dz);};
 
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast._t);toast._t=setTimeout(()=>t.opacity=0,0);clearTimeout(toast._tt);toast._tt=setTimeout(()=>t.style.opacity=0,1600);}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast._tt);toast._tt=setTimeout(()=>t.style.opacity=0,1600);}
 
 function labelSprite(text, bg='#e2574c'){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
@@ -158,11 +164,18 @@ let res, wave, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, 
 let buildMode=null, ghost=null;
 
 function reset(){
+  if(enemies)for(const e of enemies)scene.remove(e.g);
+  if(soldiers)for(const s of soldiers)scene.remove(s.g);
+  if(arrows)for(const a of arrows)scene.remove(a.g);
+  if(towers)for(const t of towers)scene.remove(t.g);
+  if(walls)for(const w of walls)scene.remove(w.g);
   res={wood:60,stone:30};wave=0;phase='day';dayTimer=40;baseHP=100;over=false;
   enemies=[];soldiers=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
   player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;
-  for(const t of [...towers,...walls])scene.remove(t.g);
-  for(const n of nodes){n.alive=true;n.hp=3;n.g.visible=true;n.respawn=0;}
+  if(ghost){scene.remove(ghost);ghost=null;buildMode=null;
+    document.getElementById('bWall').classList.remove('on');
+    document.getElementById('bTower').classList.remove('on');}
+  for(const n of nodes){n.alive=true;n.hp=3;n.g.visible=true;n.respawn=0;n.g.position.copy(n.home);n.g.rotation.z=0;}
   document.getElementById('over').style.display='none';
   document.getElementById('tip').style.display='block';
   toast('欢迎来到 30 号世界！先去砍树采石吧');
