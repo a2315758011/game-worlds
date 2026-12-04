@@ -904,7 +904,7 @@ function ensureCastle(){
   if(CastleMod)return Promise.resolve(CastleMod);
   return import('./dlc/castle.js').then(m=>{
     CastleMod=m.initCastle({THREE,scene,toast,flash:flashEl,getEmotes:()=>emotesApi,
-      getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;},
+      getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},
       getCF:()=>myCF,setCF:v=>{myCF=v;if(ambienceApi)ambienceApi.setDance(v===2);}});
     return CastleMod;
   }).catch(e=>{ CastleMod=null; console.warn('castle module load failed',e); });
@@ -1298,6 +1298,7 @@ addEventListener('keydown',e=>{ if(e.target&&e.target.tagName==='INPUT')return; 
 document.addEventListener('pointerdown',()=>ac(),{once:true});
 
 let playerX=0, playerZ=5.4, walkPhase=0;
+let mvx=0, mvz=0; // 交互冲刺R1：平滑移动速度向量（单位/秒），向目标速度渐变
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
@@ -1319,7 +1320,10 @@ if(isTouch){
     const max=r.width/2-12, len=Math.hypot(dx,dy);
     if(len>max){dx*=max/len;dy*=max/len;}
     setKnob(dx,dy);
-    joyVec={x:dx/max,y:dy/max};
+    // 交互冲刺R1：摇杆死区——中心14%内不误触，超出后线性重标定到全行程
+    const m=Math.min(1,len/max), g=m<.14?0:(m-.14)/.86;
+    if(len>0&&g>0){const s=g/m; joyVec={x:dx/max*s,y:dy/max*s};}
+    else joyVec={x:0,y:0};
   };
   const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;joyVec={x:0,y:0};setKnob(0,0);}};
   joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(err){}moveJoy(e);});
@@ -1555,15 +1559,24 @@ function animate(){
   updateShadowCull(dt);
   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
   const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyVec.x;
+  // 交互冲刺R1：移动加减速——实际速度向目标速度平滑过渡，启停有重量；dash/击退等直接位移不经过此路径
+  let desX=0,desZ=0;
   if(Math.abs(forward)+Math.abs(strafe)>0){
     const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
-    const dx=-Math.sin(yaw)*f+Math.cos(yaw)*st, dz=-Math.cos(yaw)*f-Math.sin(yaw)*st;
     const spd=flyMode?7.5:4.2;
-    playerX+=dx*spd*dt; playerZ+=dz*spd*dt;
+    desX=(-Math.sin(yaw)*f+Math.cos(yaw)*st)*spd;
+    desZ=(-Math.cos(yaw)*f-Math.sin(yaw)*st)*spd;
+  }
+  const mvK=Math.min(1,dt*(flyMode?8:12));
+  mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;
+  const mspd=Math.hypot(mvx,mvz);
+  if(mspd>.02){
+    const dx=mvx/mspd, dz=mvz/mspd;
+    playerX+=mvx*dt; playerZ+=mvz*dt;
     if(!flyMode){const nx=playerX,nz=playerZ;
-     if(!isWalkable(nx,playerZ))playerX-=dx*4.2*dt;
-     if(!isWalkable(playerX,nz))playerZ-=dz*4.2*dt;}
-    playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10;
+     if(!isWalkable(nx,playerZ))playerX-=mvx*dt;
+     if(!isWalkable(playerX,nz))playerZ-=mvz*dt;}
+    playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10*Math.min(1,mspd/4.2);
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
   }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
@@ -2867,7 +2880,7 @@ try{ interactApi=await import('./dlc/interact.js'); }catch(e){ console.warn('int
 if(interactApi){
   const losRay=new THREE.Raycaster();
   interactApi.initInteract({THREE,scene,camera,toast,
-    playerPos:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;},
+    playerPos:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},
     openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); closeOtherPanels('panel'); panel.classList.add('open'); },
     toggleDoor:(x,z)=>bdWalls?bdWalls.toggleDoorAt(x,z):false,
     checkLos:(px,pz,pt)=>{ // 视线遮挡：从玩家胸口到交互点，被墙挡住则不可交互

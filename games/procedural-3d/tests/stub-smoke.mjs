@@ -2281,5 +2281,40 @@ console.log('套件59：墙体与地板');
   }
 }
 
+// ---------- 套件60：交互冲刺R1移动手感（加减速平滑+摇杆死区+传送清速） ----------
+console.log('套件60：交互冲刺R1移动手感');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  // 1) 源码断言：加减速平滑在位
+  ok(html.includes('mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;'),'移动速度向目标平滑（加减速）');
+  ok(html.includes('walkPhase+=dt*10*Math.min(1,mspd/4.2)'),'步频随实际速度变化');
+  ok((html.match(/mvx=0;mvz=0;/g)||[]).length===2,'两处传送落点清零移动速度');
+  // 2) 行为：从源码提取真实死区重标定表达式验证
+  {
+    const mz=html.match(/const m=Math\.min\(1,len\/max\), g=m<\.14\?0:\(m-\.14\)\/\.86;/);
+    ok(!!mz,'摇杆死区重标定表达式在位');
+    if(mz){
+      const f=new Function('len','max',mz[0]+' return {m,g};');
+      ok(f(0.5,5).g===0,'死区内（10%）输出为0');
+      ok(Math.abs(f(2.85,5).g-0.5)<1e-9,'死区上方（57%）重标定为半程');
+      ok(Math.abs(f(5,5).g-1)<1e-9,'满行程输出1');
+      ok(f(6,5).g<=1,'超出半径被钳制不超速');
+    }
+  }
+  // 3) 行为：提取真实加减速更新段，桩环境验证趋近与停止
+  {
+    const seg=html.match(/const mvK=Math\.min\(1,dt\*\(flyMode\?8:12\)\);\s*\n\s*mvx\+=\(desX-mvx\)\*mvK; mvz\+=\(desZ-mvz\)\*mvK;/);
+    ok(!!seg,'加减速更新段在位');
+    if(seg){
+      const body='let mvx=0,mvz=0,desX=4.2,desZ=0,flyMode=false;'+seg[0].replace(/dt/g,'0.03')+'; return [mvx,mvz];';
+      const [vx,vz]=new Function(body)();
+      ok(vx>0&&vx<4.2&&vz===0,'起步速度从0向目标趋近（有加速过程）');
+      const body2='let mvx=4.2,mvz=0,desX=0,desZ=0,flyMode=false;'+seg[0].replace(/dt/g,'0.03')+'; return [mvx,mvz];';
+      const [vx2]=new Function(body2)();
+      ok(vx2>0&&vx2<4.2,'松开方向后速度衰减（有减速过程，非急停）');
+    }
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
