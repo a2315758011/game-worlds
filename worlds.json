@@ -119,6 +119,16 @@
       "url": "games/world-20/index.html",
       "cover": "ice",
       "status": "open"
+    },
+    {
+      "num": 12,
+      "id": "mc-sandbox",
+      "name": "我的世界（MC）",
+      "creator": "CJL",
+      "description": "像MC一样的沙盒开放世界：WASD走动、鼠标转视角，挖方块、搭方块，草地树林湖泊随心改造，改动自动保存，手机电脑都能玩。",
+      "url": "games/mc-sandbox/index.html",
+      "cover": "grass",
+      "status": "open"
     }
   ]
 }
