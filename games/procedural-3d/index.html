@@ -1123,10 +1123,40 @@ function fxBolt(x,z,y0=0){
   }
 }
 
+// 美术冲刺-特效UI第1轮：升级庆祝——金色双环扩散+金屑喷泉+短暂金闪（程序化，无外部素材）
+function fxLevelUp(){
+  const P=player, y0=P.position.y;
+  const mk=(r0,r1,color,life,dy)=>{
+    const m=new THREE.Mesh(new THREE.RingGeometry(r0,r1,48),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.rotation.x=-Math.PI/2; m.position.set(P.position.x,y0+.08+dy,P.position.z);
+    addFx(m,life,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*6); f.obj.material.opacity=.95*(1-k*k); });
+  };
+  mk(.5,.85,0xffd83d,.6,0);
+  mk(.9,1,0xfff3c4,.45,.02);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffe28a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  gl.position.set(P.position.x,y0+1.1,P.position.z); gl.scale.setScalar(2.2);
+  addFx(gl,.5,f=>{ const k=f.t/f.life; f.obj.material.opacity=.9*(1-k); f.obj.scale.setScalar(2.2+k*3); });
+  for(let i=0;i<26;i++){
+    spawnP(new THREE.Vector3(P.position.x+(Math.random()-.5)*.8,y0+.2,P.position.z+(Math.random()-.5)*.8),
+      new THREE.Vector3((Math.random()-.5)*2.5,3+Math.random()*3.5,(Math.random()-.5)*2.5),
+      i%3?0xffd83d:0xfff3c4, .18+Math.random()*.16, .7+Math.random()*.5, 5);
+  }
+}
+
 // ---------- 技能逻辑（王者式六技能） ----------
 const cdMax=[.9,5,6,9,16,14];
 const cds=[0,0,0,0,0,0];
 let buffT=0, act=null, shakeT=0;
+// 美术冲刺-特效UI第1轮：创伤震屏+顿帧（trauma 平方衰减，正弦叠加替代逐帧随机抖动）
+let trauma=0, hitStopT=0;
+function juice(kind){
+  if(reduced)return;
+  if(kind==='kill'){ hitStopT=Math.max(hitStopT,.06); trauma=Math.min(1,trauma+.55); }
+  else if(kind==='hit'){ trauma=Math.min(1,trauma+.12); }
+  else if(kind==='hurt'){ trauma=Math.min(1,trauma+.3); }
+}
+window.__gw3d_juice=juice;
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 window.__gw3d_setFxLite=v=>{ reduced=v||matchMedia('(prefers-reduced-motion: reduce)').matches; };
 window.__gw3d_camSens={v:1};
@@ -1449,7 +1479,9 @@ function updateShadowCull(dt){
 }
 function animate(){
   requestAnimationFrame(animate);
-  const dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+  let dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+  // 美术冲刺：击杀顿帧——短暂时间减速（真实时间衰减，只影响画面节奏不影响输入）
+  if(hitStopT>0){ hitStopT-=dt; dt*=.15; }
   if(interactApi)interactApi.keyTick(dt,keys.has('KeyE'));
   updateShadowCull(dt);
   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
@@ -1517,7 +1549,10 @@ function animate(){
   }
   updateRemoteActs(dt);
   if(combat)combat.combatTick(dt,t);
-  if(trialApi)trialApi.trialTick(dt); // 试炼对账：击杀计数前进才发经验/试炼币
+  if(trialApi){trialApi.trialTick(dt); // 试炼对账：击杀计数前进才发经验/试炼币
+    const lv=trialApi.trialInfo().level; // 美术冲刺：升级瞬间触发庆祝特效
+    if(lv>__lastLv){ __lastLv=lv; fxLevelUp(); }
+  }
   if(mbApi)mbApi.tick(dt);
   let py;
   if(CastleMod)CastleMod.tick(dt,t); // 城堡动画/传送阵/音乐每帧照常走，管理员飞行时也不停摆
@@ -1534,11 +1569,14 @@ function animate(){
   }else py=groundY(playerX,playerZ);
   player.position.set(playerX,py,playerZ);
   target.lerp(new THREE.Vector3(playerX,py+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
-  if(shakeT>0){
-    shakeT-=dt;
-    camera.position.x+=(Math.random()-.5)*shakeT*.8;
-    camera.position.y+=(Math.random()-.5)*shakeT*.5;
-    camera.position.z+=(Math.random()-.5)*shakeT*.8;
+  // 美术冲刺：创伤震屏——trauma 平方衰减+正弦叠加（平滑不闪烁），旧 shakeT 触发点折算进 trauma
+  if(shakeT>0){ trauma=Math.min(1,Math.max(trauma,shakeT*1.8)); shakeT=0; }
+  if(trauma>0){
+    trauma=Math.max(0,trauma-dt*1.6);
+    const sh=trauma*trauma, st=t*30;
+    camera.position.x+=Math.sin(st*1.7)*sh*.35;
+    camera.position.y+=Math.sin(st*2.3)*sh*.22;
+    camera.position.z+=Math.sin(st*1.1)*sh*.35;
   }
   sun.position.x=-12+Math.sin(t*.12)*3;
   for(let i=0;i<6;i++) if(cds[i]>0) cds[i]=Math.max(0,cds[i]-dt);
@@ -2748,7 +2786,8 @@ if(combat){
   const combatCtx={ scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
     placedObjs,playerPos:()=>({x:playerX,z:playerZ}),
     respawn:()=>{ playerX=0; playerZ=5.4; if(flyMode)flyY=groundY(0,5.4)+.1; },
-    openProfile:openSelfPanel };
+    openProfile:openSelfPanel,
+    juice:(k)=>{ try{ window.__gw3d_juice&&window.__gw3d_juice(k); }catch(e){} } }; // 美术冲刺：打击感钩子
   combat.initCombat(combatCtx);
   window.__gw3d_combatCtx=combatCtx; // 试炼模块加载后回填 onKill/trialDiff 挂钩
 }
@@ -2787,6 +2826,7 @@ if(trialApi&&combat){
   const cctx=window.__gw3d_combatCtx;
   if(cctx){ cctx.onKill=hp=>trialApi.onKill(hp); cctx.trialDiff=()=>trialApi.trialDiff(); }
   trialApi.initTrial({combat,toast});
+  window.__lastLv=trialApi.trialInfo().level; // 美术冲刺：升级特效基线
 }
 if(SANDBOX){
   // 单人沙盒：不连网，进入地图管理或加载指定地图

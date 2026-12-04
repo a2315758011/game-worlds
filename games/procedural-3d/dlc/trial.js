@@ -120,7 +120,7 @@ export function trialTick(dt){ // 主循环驱动：对账 + 界面节流刷新
 function buildChip(){
   chip=document.createElement('div');
   chip.id='trialChip';
-  chip.style.cssText='position:fixed;left:12px;top:118px;z-index:29;background:rgba(255,255,255,.85);border-radius:10px;padding:5px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:auto;cursor:pointer;color:#5b7fa6;white-space:nowrap';
+  chip.style.cssText='position:fixed;left:12px;top:118px;z-index:29;background:rgba(15,22,34,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 11px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);pointer-events:auto;cursor:pointer;color:#e8eef6;white-space:nowrap';
   chip.onclick=openPanel;
   document.body.appendChild(chip);
   refreshChip();
@@ -136,7 +136,7 @@ function closePanel(){ if(panel)panel.style.display='none'; showIntro=false; }
 function buildPanel(){
   panel=document.createElement('div');
   panel.id='trialPanel';
-  panel.style.cssText='position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)';
+  panel.style.cssText='position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(4,8,16,.5)';
   panel.onclick=e=>{ if(e.target===panel)closePanel(); };
   document.body.appendChild(panel);
 }
@@ -145,7 +145,7 @@ function renderPanel(){
   const rows=TRIAL_STAGES.map((s,i)=>{
     const done=i<st.stageDone, cur=i===st.stageDone;
     return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;margin:3px 0;'+
-      (done?'background:#eef7e6;color:#4c7a2e':cur?'background:#fff7e0;color:#8a6d1a':'background:#f4f6f9;color:#8a93a3')+'">'+
+      (done?'background:rgba(110,200,90,.14);color:#9fd48a':cur?'background:rgba(255,200,80,.14);color:#ffd88a':'background:rgba(255,255,255,.06);color:#8a93a3')+'">'+
       '<span>'+(done?'✅':cur?'🎯':'🔒')+' 试炼'+(i+1)+'·'+s.n+'</span>'+
       '<span style="font-size:12px">'+(done?('已完成 +'+s.coins+'💰'):(s.kills+' 击杀 · 奖 '+s.coins+'💰'))+'</span></div>';
   }).join('');
@@ -153,25 +153,25 @@ function renderPanel(){
     const u=UPGRADES[k],lv=st.upg[k],cost=upgradeCost(k,lv);
     const pips='●'.repeat(lv)+'○'.repeat(u.max-lv);
     const afford=cost!=null&&st.coins>=cost;
-    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #e3e8ee;border-radius:8px;margin:4px 0">'+
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin:4px 0">'+
       '<div><div>'+u.icon+' <b>'+u.name+'</b> <span style="color:#8a93a3;font-size:11px">'+pips+'</span></div>'+
       '<div style="font-size:11px;color:#8a93a3">'+u.desc+'（上限 '+u.max+' 级）</div></div>'+
-      (cost==null?'<span style="color:#4c7a2e;font-size:12px">已满级</span>':
+      (cost==null?'<span style="color:#9fd48a;font-size:12px">已满级</span>':
         '<button type="button" data-upg="'+k+'" '+(afford?'':'disabled style="opacity:.45"')+
-        ' style="border:0;border-radius:8px;padding:6px 12px;background:'+(afford?'#7ab648':'#c8d2dd')+';color:#fff;cursor:'+(afford?'pointer':'default')+'">'+cost+' 💰</button>')+
+        ' style="border:0;border-radius:8px;padding:6px 12px;background:'+(afford?'#6fb648':'rgba(255,255,255,.14)')+';color:#fff;cursor:'+(afford?'pointer':'default')+'">'+cost+' 💰</button>')+
       '</div>';
   }).join('');
-  panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:#fff;border-radius:14px;padding:14px;font-size:13px;color:#40536a">'+
+  panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
     '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
-    (!showIntro?'<div style="background:#eef4ff;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px;color:#2b6cb0">'+
+    (!showIntro?'<div style="background:rgba(80,140,255,.12);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px;color:#8ab8ff">'+
       '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币 → 攒币在下面强化自己 → 完成阶段目标拿大奖。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。</div>':'')+
     '<div style="display:flex;gap:8px;margin:8px 0">'+
-    '<div style="flex:1;background:#f4f6f9;border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:#e3e8ee;border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#7ab648"></div></div>'+
+    '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:rgba(255,255,255,.12);border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#6fb648;box-shadow:0 0 6px rgba(140,220,110,.55)"></div></div>'+
     '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?'已满级':('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
-    '<div style="flex:1;background:#f4f6f9;border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
-    '<div style="margin:6px 0;font-size:12px;color:#40536a"><b>阶段目标</b></div>'+rows+
-    '<div style="margin:10px 0 4px;font-size:12px;color:#40536a"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
+    '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
+    '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
+    '<div style="margin:10px 0 4px;font-size:12px;color:#a8c4e2"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
     '</div>';
   panel.querySelector('#trialClose').onclick=closePanel;
   panel.querySelectorAll('[data-upg]').forEach(b=>{

@@ -3,6 +3,8 @@
 // 其他人通过网络消息看到怪物（与远程玩家同一套思路）。
 import * as THREE from '../../three.module.min.js';
 import { GLTFLoader } from './GLTFLoader.js';
+// 美术冲刺-特效UI第1轮：接入程序化战斗特效桥（命中/击杀/刷怪/受伤四事件；桥内全 try/catch，特效异常不影响战斗）
+import { combatVfxInit, combatVfxSpawn, combatVfxTick } from '../../vfx/combat-bridge.mjs';
 
 const LS_PUB='gw3d_td_pub';
 const MANIFEST_URL='./dlc/tower-defense/manifest.json';
@@ -27,6 +29,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 export function initCombat(ctx){
   C=ctx;
   buildHud();
+  combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
   fetch(MANIFEST_URL).then(r=>r.json()).then(m=>{ manifest=m; }).catch(()=>{});
@@ -38,8 +41,9 @@ export function combatCfg(c){ onCfg(c); }
 
 function buildHud(){
   hud=document.createElement('div');
-  hud.style.cssText='position:fixed;left:12px;top:64px;z-index:30;background:rgba(255,255,255,.85);border-radius:10px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:auto;cursor:pointer;min-width:150px';
-  hud.innerHTML='<div style="display:flex;align-items:center;gap:6px"><span>❤️</span><div style="flex:1;height:10px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div id="cbHp" style="height:100%;width:100%;background:linear-gradient(90deg,#7ab648,#a4d06a);border-radius:6px"></div></div></div><div id="cbKill" style="margin-top:3px;color:#5b7fa6">击杀 0</div>';
+  // 美术冲刺-特效UI第1轮：统一质感语言——半透明深色玻璃+细描边+微光晕
+  hud.style.cssText='position:fixed;left:12px;top:64px;z-index:30;background:rgba(15,22,34,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:7px 11px;font-size:12px;color:#e8eef6;box-shadow:0 4px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);pointer-events:auto;cursor:pointer;min-width:150px';
+  hud.innerHTML='<div style="display:flex;align-items:center;gap:6px"><span>❤️</span><div style="flex:1;height:10px;background:rgba(255,255,255,.12);border-radius:6px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)"><div id="cbHp" style="height:100%;width:100%;background:linear-gradient(90deg,#6fb648,#a4d06a);border-radius:6px;box-shadow:0 0 6px rgba(140,220,110,.55)"></div></div></div><div id="cbKill" style="margin-top:3px;color:#a8c4e2">击杀 0</div>';
   document.body.appendChild(hud);
   hpFill=hud.querySelector('#cbHp'); killLbl=hud.querySelector('#cbKill');
   hud.title='点开看角色资料';
@@ -147,6 +151,7 @@ function spawnFromBlock(b,forceMon){
     const sx=b.x+(Math.random()-.5)*1.6, sz=b.z+(Math.random()-.5)*1.6;
     root.position.set(sx,C.groundY(sx,sz),sz);
     C.scene.add(root);
+    combatVfxSpawn('monster-spawn',sx,root.position.y+.4,sz); // 美术冲刺：刷怪紫雾登场
     let mixer=null, actions={};
     if(gltf.animations.length){
       mixer=new THREE.AnimationMixer(root);
@@ -178,6 +183,8 @@ export function setMaxHp(n){ // 试炼体魄强化：提升上限并立即回复
 export function damagePlayer(dmg,fromName){
   if(playerHp<=0)return;
   playerHp=Math.max(0,playerHp-dmg); playerHurtT=0;
+  combatVfxSpawn('player-hurt',C.playerPos().x,C.groundY(C.playerPos().x,C.playerPos().z)+1.1,C.playerPos().z); // 美术冲刺：受伤红光
+  if(C.juice)try{ C.juice('hurt'); }catch(e){} // 美术冲刺：受击轻震
   if(C.flash){ C.flash.style.background='#e04b3c'; C.flash.style.opacity=.35;
     setTimeout(()=>{C.flash.style.opacity=0;},120); }
   if(playerHp<=0){
@@ -224,6 +231,8 @@ function applyAreaDamage(x,z,r,dmg,local){
       m.hp-=dmg; hit++;
       m.bar.userData.draw(m.hp/m.maxhp);
       dmgText(m.root.position.x,m.root.position.z,'-'+dmg);
+      combatVfxSpawn('hit-impact',m.root.position.x,m.root.position.y+1,m.root.position.z); // 美术冲刺：命中火花
+      if(C.juice)try{ C.juice('hit'); }catch(e){} // 美术冲刺：命中微震
       if(m.hp<=0) killMonster(m,local);
     }
   }
@@ -231,6 +240,8 @@ function applyAreaDamage(x,z,r,dmg,local){
 }
 function killMonster(m,byLocal){
   myMonsters.delete(m.id);
+  combatVfxSpawn('monster-death',m.root.position.x,m.root.position.y+.8,m.root.position.z); // 美术冲刺：击杀爆裂
+  if(C.juice)try{ C.juice('kill'); }catch(e){} // 美术冲刺：击杀顿帧+重震
   C.scene.remove(m.root);
   C.pub({t:'tkill',id:m.id});
   if(byLocal){ kills++; killLbl.textContent='击杀 '+kills; dmgText(m.root.position.x,m.root.position.z,'击杀!','#7ab648');
@@ -382,6 +393,7 @@ export function combatTick(dt,t){
   }
   // 飘字/投射物
   projectiles=projectiles.filter(p=>p.tick(dt));
+  combatVfxTick(dt); // 美术冲刺：战斗特效每帧推进
   // 玩家回血与血条
   if(playerHp>0&&playerHp<PLAYER_MAXHP){ playerHurtT+=dt; if(playerHurtT>4)playerHp=Math.min(PLAYER_MAXHP,playerHp+3*dt); }
   hpFill.style.width=(Math.max(0,playerHp)/PLAYER_MAXHP*100)+'%';
