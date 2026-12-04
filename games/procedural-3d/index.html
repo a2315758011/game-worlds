@@ -275,6 +275,7 @@ try{
 }
 window.__gw3d_downloading=false;
 window.__gw3d_ok = true;
+import('./dlc/feedback.js').then(m=>{ m.initFeedback({ archStore, archPublish, toast, getMyName: ()=>myName }); }).catch(e=>console.warn('feedback module load failed',e));
 __bootStage('下载资源中…',45);
 let combat=null;
 try{ combat = await import('./dlc/tower-defense/combat.js'); }catch(e){ console.warn('combat module load failed',e); }

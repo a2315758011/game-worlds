@@ -1980,5 +1980,53 @@ console.log('套件54：MOBA 目标实时刷新与重置清弹道');
   ok(mmod.isBuilt()===false,'再次 toggle 拆除峡谷');
 }
 
+// ---------- 套件55：自动错误上报（dlc/feedback.js，复用💡建议通道） ----------
+console.log('套件55：自动错误上报限流与落档');
+{
+  const fsrc=readFileSync(join(root,'dlc/feedback.js'),'utf-8');
+  ok(fsrc.includes('export function initFeedback(ctx)'),'模块暴露 initFeedback');
+  const isrc=readFileSync(join(root,'index.html'),'utf-8');
+  ok(/import\('\.\/dlc\/feedback\.js'\)\.then\(m=>\{ m\.initFeedback\(\{ archStore, archPublish, toast, getMyName: \(\)=>myName \}\); \}\)/.test(isrc),'主页在 __gw3d_ok 后接线 feedback 模块');
+  // 行为：桩 window/Date + 桩存档通道，驱动真实 initFeedback
+  const listeners={};
+  const windowStub={addEventListener:(t,fn)=>{ (listeners[t]=listeners[t]||[]).push(fn); }};
+  let clock=1000000;
+  const DateStub=class extends Date{ static now(){ return clock; } };
+  const stored=[],published=[],toasts=[];
+  const initFeedback=new Function('window','Date', fsrc.replace('export function initFeedback','function initFeedback')+'\nreturn initFeedback;')(
+    windowStub, DateStub);
+  const api=initFeedback({
+    archStore:m=>stored.push(m),
+    archPublish:(mid,txt,sug)=>published.push({mid,txt,sug}),
+    toast:t=>toasts.push(t),
+    getMyName:()=>'测试员'
+  });
+  ok(api&&typeof api.report==='function','initFeedback 返回 report 接口');
+  const errFns=listeners['error']||[], rejFns=listeners['unhandledrejection']||[];
+  ok(errFns.length===1&&rejFns.length===1,'安装 error 与 unhandledrejection 监听各一处');
+  // 资源加载错误（无 message、target 有 tagName）跳过
+  errFns[0]({target:{tagName:'IMG'}});
+  ok(stored.length===0,'资源加载错误不记录（噪音过滤）');
+  // 真实 JS 错误：落档 + 发布，带 sug 标记
+  errFns[0]({message:'TypeError: x is undefined',filename:'http://h/index.html',lineno:123,target:windowStub});
+  ok(stored.length===1&&stored[0].sug===1&&stored[0].txt.startsWith('⚠️自动上报：TypeError'),'真实错误落档并带💡建议标记');
+  ok(stored[0].name==='测试员·自动','上报条目署名为本机玩家·自动');
+  ok(published.length===1&&published[0].mid===stored[0].mid&&published[0].sug===1,'同条目经 LOG 主题发布同步到其他设备');
+  ok(toasts.length===1,'首次上报给一次 toast 提示');
+  // 30 秒内第二笔被限流
+  errFns[0]({message:'TypeError: y is undefined',target:windowStub});
+  ok(stored.length===1,'30秒内不重复记录（限流）');
+  // 超过 30 秒可再记，累计到上限 3 条
+  clock+=31000;
+  errFns[0]({message:'TypeError: z is undefined',target:windowStub});
+  clock+=31000;
+  rejFns[0]({reason:new Error('promise boom')});
+  ok(stored.length===3&&stored[2].txt.includes('promise boom'),'间隔30秒后继续记录（错误+Promise拒绝），累计3条');
+  clock+=31000;
+  errFns[0]({message:'TypeError: w is undefined',target:windowStub});
+  ok(stored.length===3,'超过每会话上限3条后不再记录');
+  ok(toasts.length===1,'toast 只提示一次');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
