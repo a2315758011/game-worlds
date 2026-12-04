@@ -2869,5 +2869,79 @@ console.log('套件71：资源商店+背包');
   ok(p3 === 'p1' && f3 === '', 'ugcdl解析：空文件路径不抛异常');
 }
 
+// ---------- 套件72：表情动作（ugc/emotes.js，修远程fx负数粒子崩溃+内置动作打断互斥） ----------
+console.log('套件72：表情动作');
+{
+  const src = readFileSync(join(root,'ugc/emotes.js'),'utf-8');
+  ok(src.includes('if(!(count > 0)) return'), 'fx粒子数负数/NaN拒收（负数会让Float32Array抛RangeError中断消息分发）');
+  ok(src.includes('lm && lm.action) lm.action.stop()'), '内置动作播放前停掉进行中的UGC动画（补齐Action级互斥）');
+  // 桩环境直启：document/rAF/THREE 全桩，rAF手动驱动
+  const rafQ = [];
+  const oldRaf = global.requestAnimationFrame, oldDoc = global.document;
+  global.requestAnimationFrame = cb => { rafQ.push(cb); return 1; };
+  const mkEl = () => ({ style:{}, textContent:'', innerHTML:'', id:'', children:[], appendChild(c){ this.children.push(c); }, addEventListener(){} });
+  global.document = { createElement: mkEl, body: mkEl(), querySelector: () => null };
+  try {
+    const actions = [];
+    const sceneKids = [];
+    const scene = { add(o){ sceneKids.push(o); }, remove(o){ const i=sceneKids.indexOf(o); if(i>=0) sceneKids.splice(i,1); } };
+    const mkGroup = () => ({ rotation:{x:0,y:0,z:0}, scale:{ _x:1,_y:1,_z:1, set(x,y,z){ this._x=x; this._y=y; this._z=z; } }, userData:{}, parent:{} });
+    const STUB_THREE = {
+      AdditiveBlending:1, LoopRepeat:1, LoopOnce:2,
+      BufferGeometry: class { constructor(){ this.attributes={}; } setAttribute(n,a){ this.attributes[n]=a; } dispose(){} },
+      BufferAttribute: class { constructor(arr,n){ this.array=arr; } },
+      PointsMaterial: class { constructor(o){ this.opacity=1; } dispose(){} },
+      Points: class { constructor(g,m){ this.geometry=g; this.material=m; this.position={ y:0, copy(){} }; } },
+      AnimationMixer: class { clipAction(){ const a={ stopCalled:false, stop(){ this.stopCalled=true; }, reset(){}, setLoop(){}, play(){} }; actions.push(a); return a; } update(){} },
+    };
+    const playerVisual = mkGroup();
+    const remotes = new Map();
+    const pubs = [];
+    const mod = new Function(src.replace(/export /g, '') + '\nreturn initEmotes;')();
+    const em = mod({ THREE:STUB_THREE, scene, playerVisual, remotes, pub:d=>pubs.push(d), myId:'me' });
+    let nowMs = 1000;
+    const drive = steps => { for(let i=0;i<steps;i++){ const cb = rafQ.shift(); nowMs += 100; if(cb) cb(nowMs); } }; // 每步dt=0.1s
+    ok(em.EMOTES.length===11 && new Set(em.EMOTES.map(e=>e.id)).size===11, '动作表11个且id唯一');
+    ok(em.EMOTES.every(e=>e.dur>0 && typeof e.fn==='function' && e.icon && e.name), '动作表时长/回调/图标/名称齐全');
+    em.playEmote('不存在');
+    ok(pubs.length===0, '未知动作id拒绝且不广播不抛异常');
+    em.playEmote('wave');
+    ok(pubs.length===1 && pubs[0].t==='emote' && pubs[0].e==='wave' && pubs[0].id==='me', '本地动作广播载荷正确');
+    drive(2);
+    ok(playerVisual.rotation.z !== 0, '本地动作tick驱动身体语言生效');
+    drive(20);
+    ok(playerVisual.rotation.z===0 && playerVisual.scale._y===1, '动作播完自动复位（1.6s后旋转/缩放归零）');
+    const g2 = mkGroup(); remotes.set('r1', g2);
+    em.onRemoteEmote({ id:'ghost', e:'wave' });
+    em.onRemoteEmote({ id:'r1', e:'zzz' });
+    ok(g2.userData.act===undefined && pubs.length===1, '远程消息：未知玩家/未知动作安全忽略');
+    em.onRemoteEmote({ id:'r1', e:'dance1' });
+    ok(g2.userData.act && g2.userData.act.name==='emote', '远程动作占位锁写入（防主循环重置scale）');
+    drive(2);
+    ok(g2.rotation.z !== 0, '远程动作tick驱动生效');
+    drive(30);
+    ok(g2.rotation.z===0 && g2.scale._y===1, '远程动作播完自动复位（2.5s后归零）');
+    em.onRemoteEmote({ id:'r1', e:'wave', fx:{ count:-5 } });
+    em.onRemoteEmote({ id:'r1', e:'wave', fx:{ count:'abc' } });
+    ok(sceneKids.length===0, '远程fx负数/非法粒子数拒收不抛异常（修复验证）');
+    em.onRemoteEmote({ id:'r1', e:'wave', fx:{ count:10 } });
+    ok(sceneKids.length===1, '正常fx生成粒子并加入场景');
+    for(let i=0;i<4;i++) em.playEmote('wave', { count:10 });
+    ok(sceneKids.length===5, '同屏特效预算5个封顶');
+    em.playEmote('happy', { count:10 });
+    ok(sceneKids.length===5, '预算满后第6个特效被拒');
+    drive(13);
+    ok(sceneKids.length===0, '特效寿命到期自动移出场景并释放（1.2s后清零）');
+    em.registerUgcAnimation('ugc:demo', { clip:{}, loop:false });
+    em.playUgcAnimation(playerVisual, 'ugc:demo');
+    em.playUgcAnimation(playerVisual, 'ugc:没有');
+    ok(actions.length===1, 'UGC动画注册后可播，未注册id仅告警不抛');
+    em.playEmote('wave');
+    ok(actions[0].stopCalled===true, '内置动作打断进行中的UGC动画（互斥修复验证）');
+  } finally {
+    global.requestAnimationFrame = oldRaf; global.document = oldDoc;
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

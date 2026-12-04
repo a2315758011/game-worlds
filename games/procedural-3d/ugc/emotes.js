@@ -50,6 +50,7 @@ export function initEmotes(ctx){
   function spawnFx(cfg, src){
     if(activeFx.length >= 5) return;
     const count = Math.min(cfg.count || 40, 200);
+    if(!(count > 0)) return; // 远程fx.count为负或NaN时拒收（负数会让Float32Array抛RangeError，中断消息分发）
     const pos = new Float32Array(count*3), vel = [];
     const type = cfg.type || 'ring';
     for(let i=0;i<count;i++){
@@ -82,6 +83,7 @@ export function initEmotes(ctx){
   // ---------- 播放入口 ----------
   function playEmote(id, fxCfg){
     const def = byId[id]; if(!def) return;
+    const lm = mixers.get(playerVisual); if(lm && lm.action) lm.action.stop(); // 打断互斥：内置动作替换进行中的UGC动画（与playUgcAnimation先stopEmote对称）
     startEmote(playerVisual, def, true);
     if(fxCfg) spawnFx(fxCfg, playerVisual);
     pub({ t:'emote', id:myId, e:id, fx:fxCfg||null });
