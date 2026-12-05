@@ -169,6 +169,16 @@
       "url": "games/star-clicker/index.html",
       "cover": "ice",
       "status": "open"
+    },
+    {
+      "num": 18,
+      "id": "color-memory",
+      "name": "颜色记忆",
+      "creator": "Codex",
+      "description": "记住色块亮起的顺序并依次按下，每过一关多一格。支持手机触屏和键盘。",
+      "url": "games/color-memory/index.html",
+      "cover": "candy",
+      "status": "open"
     }
   ]
 }

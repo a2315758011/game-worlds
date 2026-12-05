@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>颜色记忆</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #eef4ff; color: #182445; font: 1rem system-ui, sans-serif; }
+main { max-width: 28rem; margin: auto; padding: 1.5rem; }
+a { color: #324da3; }
+h1 { font-size: 2.5rem; margin-bottom: .4rem; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
+button { font: inherit; font-weight: bold; cursor: pointer; }
+.tile { min-height: 5rem; aspect-ratio: 1.45; border: 3px solid transparent; border-radius: 1rem;
+  color: #182445; touch-action: manipulation; }
+.tile:disabled { cursor: default; }
+.tile.lit { background: white; border-color: #182445; }
+.red { background: #ff9d9d; }
+.blue { background: #9bcaff; }
+.green { background: #9ee4ab; }
+.yellow { background: #ffe386; }
+#start { margin-top: 1rem; padding: .65rem 1.2rem; border: 0; border-radius: .65rem;
+  background: #334da3; color: white; }
+#status { min-height: 3em; }
+</style>
+<main>
+  <a href="../../index.html">← 返回大厅</a>
+  <h1>颜色记忆</h1>
+  <p>记住亮起的顺序，再依次按下对应色块。每过一关多一格。</p>
+  <p id="status" role="status">点击开始。也可以用键盘 1–4 作答。</p>
+  <div class="grid">
+    <button class="tile red" type="button" disabled>1 · 红</button>
+    <button class="tile blue" type="button" disabled>2 · 蓝</button>
+    <button class="tile green" type="button" disabled>3 · 绿</button>
+    <button class="tile yellow" type="button" disabled>4 · 黄</button>
+  </div>
+  <button id="start" type="button">开始</button>
+</main>
+<script>
+const tiles = [...document.querySelectorAll('.tile')];
+const status = document.querySelector('#status');
+const start = document.querySelector('#start');
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+let sequence = [];
+let position = 0;
+let accepting = false;
+
+function enableTiles(enabled) {
+  accepting = enabled;
+  for (const tile of tiles) tile.disabled = !enabled;
+}
+
+async function showRound() {
+  enableTiles(false);
+  sequence.push(Math.floor(Math.random() * tiles.length));
+  position = 0;
+  status.textContent = '第 ' + sequence.length + ' 关 · 观察顺序';
+  await pause(500);
+  for (const index of sequence) {
+    tiles[index].classList.add('lit');
+    await pause(420);
+    tiles[index].classList.remove('lit');
+    await pause(200);
+  }
+  status.textContent = '第 ' + sequence.length + ' 关 · 轮到你了';
+  enableTiles(true);
+}
+
+function pick(index) {
+  if (!accepting) return;
+  if (index !== sequence[position]) {
+    enableTiles(false);
+    status.textContent = '顺序错了！你通过了 ' + (sequence.length - 1) + ' 关。';
+    start.disabled = false;
+    start.textContent = '再玩一次';
+    start.focus();
+    return;
+  }
+  position += 1;
+  if (position === sequence.length) {
+    showRound();
+    return;
+  }
+  status.textContent = '已答对 ' + position + ' / ' + sequence.length + ' 格';
+}
+
+tiles.forEach((tile, index) => tile.addEventListener('click', () => pick(index)));
+document.addEventListener('keydown', event => {
+  if (!event.repeat && /^[1-4]$/.test(event.key)) pick(Number(event.key) - 1);
+});
+start.addEventListener('click', () => {
+  start.disabled = true;
+  sequence = [];
+  showRound();
+});
+</script>
+</html>
