@@ -897,17 +897,21 @@ function spawnRainbow(){
 
 // ---------- 传送阵：砍倒三棵树有几率出现，随机传送到新地图 ----------
 const portalThemes = [
-  {name:'翡翠岛', ground:0x3fc1c9, pa:0x8fe3e0, pb:0x7cd8d8, tuft:0x3aa8a8},
-  {name:'樱粉岛', ground:0xf0b4cf, pa:0xfad2e4, pb:0xf0c0da, tuft:0xd88ab0},
-  {name:'琥珀岛', ground:0xe0bd62, pa:0xf2dc9a, pb:0xeac878, tuft:0xc8a050},
-  {name:'紫晶岛', ground:0xb39ddb, pa:0xd1c4e9, pb:0xc5b3e0, tuft:0x8e7cc3},
-  {name:'薄荷岛', ground:0x8fd6b5, pa:0xbde8d2, pb:0xa8dfc4, tuft:0x5aab88},
+  {name:'翡翠岛', ground:0x3fc1c9, pa:0x8fe3e0, pb:0x7cd8d8, tuft:0x3aa8a8, hill:0x3f9a99, hill2:0x4aa8a5, sand:0xe8d8a0, lake:0x5fb7d4},
+  {name:'樱粉岛', ground:0xf0b4cf, pa:0xfad2e4, pb:0xf0c0da, tuft:0xd88ab0, hill:0xd89ab4, hill2:0xe2aec2, sand:0xf2e2d4, lake:0xe8b8d0},
+  {name:'琥珀岛', ground:0xe0bd62, pa:0xf2dc9a, pb:0xeac878, tuft:0xc8a050, hill:0xb8984e, hill2:0xc8a862, sand:0xeee0ac, lake:0x6cc0b4},
+  {name:'紫晶岛', ground:0xb39ddb, pa:0xd1c4e9, pb:0xc5b3e0, tuft:0x8e7cc3, hill:0x8a7ab8, hill2:0x9c8cc8, sand:0xdcd0ec, lake:0x9b8fd4},
+  {name:'薄荷岛', ground:0x8fd6b5, pa:0xbde8d2, pb:0xa8dfc4, tuft:0x5aab88, hill:0x64b48c, hill2:0x76c49c, sand:0xe2eed6, lake:0x66c6ae},
 ];
 let themeIdx = 0, portal = null;
 function applyTheme(t){
   ground.material.color.setHex(t.ground);
   patchMeshes.forEach((m, i) => m.material.color.setHex(i%2 ? t.pa : t.pb));
   tuftMat.color.setHex(t.tuft);
+  hill.material.color.setHex(t.hill);
+  hill2.material.color.setHex(t.hill2);
+  sand.material.color.setHex(t.sand);
+  lake.material.color.setHex(t.lake);
 }
 function spawnPortal(){
   portal = new THREE.Group();
