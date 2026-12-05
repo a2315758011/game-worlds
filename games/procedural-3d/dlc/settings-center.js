@@ -8,9 +8,11 @@ import { HUDLayout } from './hud-layout.js';
 const SET_KEY = 'gw3d_settings_v1';
 function loadSet() { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } }
 function saveSet(s) { try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch (e) {} }
-let settings = Object.assign({ camSens: 1, joyScale: 1, joyOpacity: 1, shadows: true, fxLite: false, gfxTier: 'auto' }, loadSet());
+let settings = Object.assign({ camSens: 1, joyScale: 1, joyOpacity: 1, shadows: true, fxLite: false, gfxTier: 'auto', moveSpeed: 1 }, loadSet());
 
 function applyCamSens() { if (window.__gw3d_camSens) window.__gw3d_camSens.v = settings.camSens; }
+// 玩法优化0036：可调移动速度——实时作用于主画面移动循环
+function applyMove() { if (window.__gw3d_moveSpeed) window.__gw3d_moveSpeed.v = settings.moveSpeed; }
 function applyJoy() {
   const joy = document.getElementById('joy');
   if (joy) { joy.style.transform = `scale(${settings.joyScale})`; joy.style.opacity = settings.joyOpacity; }
@@ -36,7 +38,7 @@ function applyGfx() {
   }
   return tier;
 }
-function applyAll() { applyGfx(); applyCamSens(); applyJoy(); applyShadows(); applyFx(); }
+function applyAll() { applyGfx(); applyCamSens(); applyJoy(); applyShadows(); applyFx(); applyMove(); }
 
 // ---------- 注册现有 HUD 元素 ----------
 const BUILTIN = [
@@ -75,7 +77,7 @@ function buildPanel() {
   return panel;
 }
 const TABS = [
-  ['layout', '🎛 界面布局'], ['joy', '🕹 摇杆'], ['gfx', '🖼 画面'], ['sens', '🎯 灵敏度'],
+  ['layout', '🎛 界面布局'], ['ctrl', '🏃 操作'], ['joy', '🕹 摇杆'], ['gfx', '🖼 画面'], ['sens', '🎯 灵敏度'],
 ];
 let curTab = 'layout';
 function renderTab(tab) {
@@ -94,6 +96,14 @@ function renderTab(tab) {
       <p style="margin:12px 0 4px;font-weight:800">已接入布局系统的元素（${list.length}）</p>
       <div style="color:#8aa0ae;font-size:12px">${list.map(x => x.name).join(' · ')}</div>
       <p style="margin:10px 0 0;color:#8aa0ae;font-size:12px">以后新增的功能按钮只要注册一次，就自动拥有全部布局能力。</p>`;
+  } else if (tab === 'ctrl') {
+    body.innerHTML = `
+      <p style="margin:4px 0 6px;font-weight:800">移动</p>
+      <label style="display:block;margin:6px 0">移动速度 <input id="setMoveSpeed" type="range" min="0.7" max="1.3" step="0.05" value="${settings.moveSpeed}"> <b id="moveSpeedVal">${settings.moveSpeed}x</b></label>
+      <p style="color:#8aa0ae;font-size:12px;margin:2px 0 10px">电脑按住 Shift 疾跑（消耗耐力，松开恢复）；手机摇杆推满即全速。</p>
+      <p style="margin:4px 0 6px;font-weight:800">跳跃</p>
+      <p style="color:#8aa0ae;font-size:12px;margin:2px 0">空格起跳。空中提前一点点按空格，落地瞬间也会自动起跳（输入缓冲，操作更跟手）。</p>`;
+    body.querySelector('#setMoveSpeed').oninput = (e) => { settings.moveSpeed = +e.target.value; body.querySelector('#moveSpeedVal').textContent = settings.moveSpeed + 'x'; saveSet(settings); applyMove(); };
   } else if (tab === 'joy') {
     body.innerHTML = `
       <label style="display:block;margin:6px 0">摇杆大小 <input id="setJoyScale" type="range" min="0.6" max="1.8" step="0.1" value="${settings.joyScale}"> <b id="joyScaleVal">${settings.joyScale}x</b></label>

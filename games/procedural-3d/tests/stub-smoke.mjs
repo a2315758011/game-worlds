@@ -1244,7 +1244,7 @@ console.log('套件33：管理员飞行');
   ok(html.includes('<button id="flyBtn" type="button">飞行:关</button>'),'帮助面板有飞行开关按钮');
   ok(html.includes("function toggleFly(){")&&html.includes("if(!isAdmin()){toast('只有管理员能开关飞行');return;}"),'飞行开关仅管理员可用');
   ok(html.includes("document.getElementById('flyBtn').addEventListener('click',toggleFly);"),'飞行按钮已接线');
-  ok(html.includes('const spd=flyMode?7.5:4.2;'),'飞行移动加速');
+  ok(html.includes('const spd=(flyMode?7.5:4.2)*(wantSprint?1.55:1)*(window.__gw3d_moveSpeed?window.__gw3d_moveSpeed.v:1);'),'飞行移动加速（含疾跑与可调移速）');
   ok(html.includes('if(!flyMode){const nx=playerX,nz=playerZ;'),'飞行时跳过空气墙和地形判定');
   ok(html.includes("if(keys.has('Space'))flyY+=6.5*dt;")&&html.includes("if(keys.has('ShiftLeft')||keys.has('ShiftRight'))flyY-=6.5*dt;"),'空格上升Shift下降');
   ok(html.includes('if(Math.hypot(cdx,cdz)<=7.6) flyY=Math.max(flyY,28.4+.6);'),'城堡范围内飞行不低于顶层，建筑仍阻挡');
@@ -2298,21 +2298,28 @@ console.log('套件60：交互冲刺R1移动手感');
   ok(html.includes('mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;'),'移动速度向目标平滑（加减速）');
   ok(html.includes('walkPhase+=dt*10*Math.min(1,mspd/4.2)'),'步频随实际速度变化');
   ok((html.match(/mvx=0;mvz=0;/g)||[]).length===2,'两处传送落点清零移动速度');
-  // 2) 行为：从源码提取真实死区重标定表达式验证
+  // 2) 行为：从源码提取真实死区重标定表达式验证（玩法优化0046：1.5次幂曲线，中心更细腻）
   {
-    const mz=html.match(/const m=Math\.min\(1,len\/max\), g=m<\.14\?0:\(m-\.14\)\/\.86;/);
-    ok(!!mz,'摇杆死区重标定表达式在位');
+    const mz=html.match(/const m=Math\.min\(1,len\/max\), g=m<\.14\?0:Math\.pow\(\(m-\.14\)\/\.86,1\.5\);/);
+    ok(!!mz,'摇杆死区重标定表达式在位（幂曲线）');
     if(mz){
       const f=new Function('len','max',mz[0]+' return {m,g};');
       ok(f(0.5,5).g===0,'死区内（10%）输出为0');
-      ok(Math.abs(f(2.85,5).g-0.5)<1e-9,'死区上方（57%）重标定为半程');
+      ok(Math.abs(f(2.85,5).g-Math.pow(0.5,1.5))<1e-9,'死区上方（57%）幂曲线输出约0.354（中心更细腻）');
       ok(Math.abs(f(5,5).g-1)<1e-9,'满行程输出1');
       ok(f(6,5).g<=1,'超出半径被钳制不超速');
     }
   }
+  // 2b) 玩法优化0001/0021/0026/0036：冲刺耐力、急停、跳跃缓冲、可调移速
+  ok(html.includes('const wantSprint=!flyMode&&(keys.has(\'ShiftLeft\')||keys.has(\'ShiftRight\'))&&stam>1;'),'Shift疾跑门控在位（飞行不冲突）');
+  ok(html.includes('if(wantSprint)stam=Math.max(0,stam-22*dt); else stam=Math.min(stamMax,stam+14*dt);'),'耐力消耗与恢复在位');
+  ok(html.includes("if(spaceNow&&!prevSpaceHeld)jumpBufT=.15;")&&html.includes('const wasGround=jumpY<=0&&jumpV<=0;'),'跳跃输入缓冲在位');
+  ok(html.includes('window.__gw3d_moveSpeed={v:1};')&&html.includes('(window.__gw3d_moveSpeed?window.__gw3d_moveSpeed.v:1)'),'可调移动速度接线在位');
+  ok(html.includes('id="stamWrap"')&&html.includes('stamFillEl.style.width'),'耐力条UI在位');
+  ok(html.includes('const mvK=Math.min(1,dt*((desX||desZ)?(flyMode?8:12):18));'),'松开方向后急停减速更快');
   // 3) 行为：提取真实加减速更新段，桩环境验证趋近与停止
   {
-    const seg=html.match(/const mvK=Math\.min\(1,dt\*\(flyMode\?8:12\)\);\s*\n\s*mvx\+=\(desX-mvx\)\*mvK; mvz\+=\(desZ-mvz\)\*mvK;/);
+    const seg=html.match(/const mvK=Math\.min\(1,dt\*\(\(desX\|\|desZ\)\?\(flyMode\?8:12\):18\)\);\s*\n\s*mvx\+=\(desX-mvx\)\*mvK; mvz\+=\(desZ-mvz\)\*mvK;/);
     ok(!!seg,'加减速更新段在位');
     if(seg){
       const body='let mvx=0,mvz=0,desX=4.2,desZ=0,flyMode=false;'+seg[0].replace(/dt/g,'0.03')+'; return [mvx,mvz];';
@@ -2320,7 +2327,8 @@ console.log('套件60：交互冲刺R1移动手感');
       ok(vx>0&&vx<4.2&&vz===0,'起步速度从0向目标趋近（有加速过程）');
       const body2='let mvx=4.2,mvz=0,desX=0,desZ=0,flyMode=false;'+seg[0].replace(/dt/g,'0.03')+'; return [mvx,mvz];';
       const [vx2]=new Function(body2)();
-      ok(vx2>0&&vx2<4.2,'松开方向后速度衰减（有减速过程，非急停）');
+      ok(vx2>0&&vx2<4.2,'松开方向后速度衰减（有减速过程，非瞬停）');
+      ok(vx2<4.2*(1-0.03*12),'玩法优化0021：松开后按18/s减速，比加速更快收敛');
     }
   }
 }

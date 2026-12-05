@@ -104,16 +104,18 @@ button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3
 @media(max-width:600px){#chatBtn{right:104px;top:8px}#chatBox{right:8px;width:calc(100vw - 16px)}}
 #stuckBox{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:99;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:14px 18px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 8px 20px #466b7340;text-align:center;display:none}
 #stuckBox button{margin-top:10px;font-size:15px;font-weight:900;padding:8px 24px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
-#mobilepad{display:none;position:fixed;left:16px;bottom:55px;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:6px;touch-action:none}
-#mobilepad button{padding:0;font-size:18px;background:#fffdf0df;border:2px solid #fff;color:#65aab6;box-shadow:0 4px 0 #75b8c2;touch-action:none}
+#mobilepad{display:none;position:fixed;left:16px;bottom:calc(55px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:8px;touch-action:none}
+#mobilepad button{padding:0;font-size:20px;min-width:56px;min-height:56px;background:#fffdf0df;border:2px solid #fff;color:#65aab6;box-shadow:0 4px 0 #75b8c2;touch-action:none}
 #mobilepad button[data-key="KeyW"]{grid-column:2;grid-row:1}
 #mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
 #mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
 #mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
 @media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
-#joy{display:none;position:fixed;left:22px;bottom:64px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none;z-index:30}
+#joy{display:none;position:fixed;left:22px;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none;z-index:30}
 #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fffdf0e6;border:2px solid #fff;box-shadow:0 3px 0 #75b8c2;pointer-events:none}
-#skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
+#skills{position:fixed;right:0;bottom:env(safe-area-inset-bottom,0px);width:300px;height:230px;pointer-events:none;z-index:2}
+#stamWrap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:130px;height:7px;border-radius:5px;background:#0003;border:1px solid #fff8;overflow:hidden;pointer-events:none;z-index:3;opacity:0;transition:opacity .3s}
+#stamFill{height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#8fe3a0,#4caf6e)}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
 .sk .cd{position:absolute;inset:-2px;border-radius:50%;pointer-events:none}
@@ -229,6 +231,7 @@ window.__gw3d_downloading=false;
 </style>
 <div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <div id="joy"><div id="joyKnob"></div></div>
+<div id="stamWrap"><div id="stamFill"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
 <div id="stuckBox"><span id="stuckMsg">还在下载游戏文件（首次约1-3分钟），稍等会自动进入；点重试也不会浪费已下载的部分</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
@@ -1369,6 +1372,10 @@ document.addEventListener('pointerdown',()=>ac(),{once:true});
 
 let playerX=0, playerZ=5.4, walkPhase=0;
 let mvx=0, mvz=0; // 交互冲刺R1：平滑移动速度向量（单位/秒），向目标速度渐变
+let stam=100, stamMax=100; // 玩法优化0001：冲刺耐力（Shift疾跑消耗，松手恢复）
+let jumpBufT=0, prevSpaceHeld=false; // 玩法优化0026：跳跃输入缓冲（落地前0.15秒按空格也起跳）
+window.__gw3d_moveSpeed={v:1}; // 玩法优化0036：可调移动速度（设置中心「操作」页）
+const stamFillEl=document.getElementById('stamFill'), stamWrapEl=document.getElementById('stamWrap');
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
@@ -1390,8 +1397,8 @@ if(isTouch){
     const max=r.width/2-12, len=Math.hypot(dx,dy);
     if(len>max){dx*=max/len;dy*=max/len;}
     setKnob(dx,dy);
-    // 交互冲刺R1：摇杆死区——中心14%内不误触，超出后线性重标定到全行程
-    const m=Math.min(1,len/max), g=m<.14?0:(m-.14)/.86;
+    // 交互冲刺R1：摇杆死区——中心14%内不误触，超出后1.5次幂曲线重标定（中心更细腻，推满仍是全速）
+    const m=Math.min(1,len/max), g=m<.14?0:Math.pow((m-.14)/.86,1.5);
     if(len>0&&g>0){const s=g/m; joyVec={x:dx/max*s,y:dy/max*s};}
     else joyVec={x:0,y:0};
   };
@@ -1633,11 +1640,15 @@ function animate(){
   let desX=0,desZ=0;
   if(Math.abs(forward)+Math.abs(strafe)>0){
     const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
-    const spd=flyMode?7.5:4.2;
+    // 玩法优化0001：地面按住Shift疾跑（1.55倍速，耗耐力）；飞行模式Shift仍是下降，不冲突
+    const wantSprint=!flyMode&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&stam>1;
+    const spd=(flyMode?7.5:4.2)*(wantSprint?1.55:1)*(window.__gw3d_moveSpeed?window.__gw3d_moveSpeed.v:1); // 玩法优化0036：可调移动速度
+    if(wantSprint)stam=Math.max(0,stam-22*dt); else stam=Math.min(stamMax,stam+14*dt);
     desX=(-Math.sin(yaw)*f+Math.cos(yaw)*st)*spd;
     desZ=(-Math.cos(yaw)*f-Math.sin(yaw)*st)*spd;
-  }
-  const mvK=Math.min(1,dt*(flyMode?8:12));
+  }else stam=Math.min(stamMax,stam+14*dt);
+  // 玩法优化0021：松开方向后减速更快（18/s），急停不飘；加速保持12/s手感不变
+  const mvK=Math.min(1,dt*((desX||desZ)?(flyMode?8:12):18));
   mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;
   const mspd=Math.hypot(mvx,mvz);
   if(mspd>.02){
@@ -1726,10 +1737,22 @@ function animate(){
     if(cr.cf!==myCF){ myCF=cr.cf; if(ambienceApi)ambienceApi.setDance(myCF===2); if(netUp)pub(posMsg()); }
   }else py=groundY(playerX,playerZ);
   if(quickFunJump&&!flyMode){ // 快乐包：行走跳跃（空格起跳，落地缓冲）
-    const j=quickFunJump(jumpY,jumpV,keys.has('Space'),dt);
+    // 玩法优化0026：输入缓冲——空中提前0.15秒按空格，落地瞬间自动起跳
+    const spaceNow=keys.has('Space');
+    if(spaceNow&&!prevSpaceHeld)jumpBufT=.15;
+    prevSpaceHeld=spaceNow;
+    if(jumpBufT>0)jumpBufT-=dt;
+    const wasGround=jumpY<=0&&jumpV<=0;
+    const j=quickFunJump(jumpY,jumpV,spaceNow||jumpBufT>0,dt);
+    if(wasGround&&(spaceNow||jumpBufT>0))jumpBufT=0; // 起跳成功即清缓冲，避免连跳
     jumpY=j[0]; jumpV=j[1]; py+=jumpY;
   }
   player.position.set(playerX,py,playerZ);
+  if(stamWrapEl){ // 玩法优化0001：耐力条——满时隐藏，疾跑消耗时显示
+    const sr=stam/stamMax;
+    stamFillEl.style.width=(sr*100).toFixed(1)+'%';
+    stamWrapEl.style.opacity=sr>=.999?'0':'1';
+  }
   target.lerp(new THREE.Vector3(playerX,py+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
   // 美术冲刺：创伤震屏——trauma 平方衰减+正弦叠加（平滑不闪烁），旧 shakeT 触发点折算进 trauma
   if(shakeT>0){ trauma=Math.min(1,Math.max(trauma,shakeT*1.8)); shakeT=0; }
