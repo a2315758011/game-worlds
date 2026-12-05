@@ -1663,16 +1663,15 @@ const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画
 }
 
 // ---------- 樱花林日式大木屋：推门可入，里面空荡荡 ----------
-const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 4.4, hd: 3.8}; // 进屋镜头状态 + 屋檐灯笼
+const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, hd: 6.5}; // 进屋镜头状态 + 屋檐灯笼
 {
   const jx = jpHouse.jx, jz = jpHouse.jz;
   const pillarM = mat(0x4a3222, false, {roughness:0.85});
   const jWallM = mat(0xf7f2e8, false, {roughness:0.9});
   const jFloorM = mat(0x9a6a3a, false, {roughness:0.9});
   const jRoofM = mat(0x37424d, false, {roughness:0.7, side:THREE.DoubleSide});
-  const HW2 = 7, HD2 = 6, HH2 = 3.2, DOOR2 = 2.6; // 门洞 2.6m，宽敞好进
+  const HW2 = 15, HD2 = 13, HH2 = 4.6, DOOR2 = 3.5; // 15×13m 大宅，墙高4.6，屋顶到8m
   const g = new THREE.Group();
-  const S = 1.26; g.scale.set(S, S, S); // 体积翻倍：长宽高各放大约1/4
   const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || jWallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); jpHouse.meshes.push(mesh); return mesh; };
   const jFloor = mk(HW2, 0.12, HD2, 0, 0.06, 0, jFloorM); // 木地板（与地面齐平，不绊脚）
   jpHouse.meshes.shift(); // 地板保持实心不淡出
@@ -1690,18 +1689,18 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 4.4, h
   }
   // 两侧障子窗：白纸窗格
   for (const side of [-1, 1]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 2.2), mat(0xfdf8ea, false, {roughness:1}));
-    win.position.set(side * (HW2/2 + 0.02), 1.9, 0); g.add(win); jpHouse.meshes.push(win);
-    for (const bz of [-0.55, 0, 0.55]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.34, 0.08), pillarM);
-      bar.position.set(side * (HW2/2 + 0.06), 1.9, bz); g.add(bar); jpHouse.meshes.push(bar);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 4.6), mat(0xfdf8ea, false, {roughness:1}));
+    win.position.set(side * (HW2/2 + 0.02), 2.5, 0); g.add(win); jpHouse.meshes.push(win);
+    for (const bz of [-1.5, 0, 1.5]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.04, 0.08), pillarM);
+      bar.position.set(side * (HW2/2 + 0.06), 2.5, bz); g.add(bar); jpHouse.meshes.push(bar);
     }
   }
-  // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶）
-  const roofLow = new THREE.Mesh(new THREE.ConeGeometry(7.8, 1.5, 4), jRoofM);
-  roofLow.position.y = HH2 + 0.75; roofLow.rotation.y = Math.PI/4; roofLow.castShadow = true; g.add(roofLow); jpHouse.meshes.push(roofLow);
-  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(5.4, 2.2, 4), jRoofM);
-  roofTop.position.y = HH2 + 2.2; roofTop.rotation.y = Math.PI/4; roofTop.castShadow = true; g.add(roofTop); jpHouse.meshes.push(roofTop);
+  // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶），总高到 8m
+  const roofLow = new THREE.Mesh(new THREE.ConeGeometry(16.7, 1.8, 4), jRoofM);
+  roofLow.position.y = HH2 + 0.9; roofLow.rotation.y = Math.PI/4; roofLow.castShadow = true; g.add(roofLow); jpHouse.meshes.push(roofLow);
+  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(11.6, 2.8, 4), jRoofM);
+  roofTop.position.y = HH2 + 2.0; roofTop.rotation.y = Math.PI/4; roofTop.castShadow = true; g.add(roofTop); jpHouse.meshes.push(roofTop);
   // 门口一对石灯笼
   for (const side of [-1, 1]) {
     const lan = new THREE.Group();
@@ -1716,24 +1715,26 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 4.4, h
   }
   g.position.set(jx, groundHeight(jx, jz), jz);
   scene.add(g);
-  // 屋内榻榻米：五张草席垫（深色包边）
+  // 屋内榻榻米：后侧两排草席垫（深色包边），前半留空走动
   const tatamiM = mat(0x94a65a, false, {roughness:1});
   const tatamiEdgeM = mat(0x2e2a24, false, {roughness:1});
-  for (const [tx, tz] of [[-2.1, -1.7], [0, -1.7], [2.1, -1.7], [-1.05, -0.55], [1.05, -0.55]]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.06, 1.05), tatamiEdgeM);
-    edge.position.set(tx, 0.15, tz); edge.receiveShadow = true; g.add(edge);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.06, 0.93), tatamiM);
-    pad.position.set(tx, 0.16, tz); pad.receiveShadow = true; g.add(pad);
+  for (const tz of [-5.3, -3.5]) {
+    for (const tx of [-5.2, -2.6, 0, 2.6, 5.2]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.6), tatamiEdgeM);
+      edge.position.set(tx, 0.15, tz); edge.receiveShadow = true; g.add(edge);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.06, 1.48), tatamiM);
+      pad.position.set(tx, 0.16, tz); pad.receiveShadow = true; g.add(pad);
+    }
   }
   // 屋内吊灯：挂在后侧角落，暖光点光源照亮榻榻米
-  const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), mat(0x4a3222, false, {roughness:1}));
-  lampCord.position.set(-1.8, 2.9, -1.2); g.add(lampCord);
+  const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), mat(0x4a3222, false, {roughness:1}));
+  lampCord.position.set(-3.5, HH2 - 0.33, -2.5); g.add(lampCord);
   const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 12, 1, true), mat(0x4a3222, false, {roughness:1, side:THREE.DoubleSide}));
-  lampShade.position.set(-1.8, 2.57, -1.2); g.add(lampShade);
+  lampShade.position.set(-3.5, HH2 - 0.7, -2.5); g.add(lampShade);
   const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat(0xffe6b0, false, {emissive:0xffc46b, emissiveIntensity:1}));
-  lampBulb.position.set(-1.8, 2.47, -1.2); g.add(lampBulb);
-  const lampLight = new THREE.PointLight(0xffd9a0, 12, 16, 1.6);
-  lampLight.position.set(-1.8, 2.37, -1.2); g.add(lampLight);
+  lampBulb.position.set(-3.5, HH2 - 0.8, -2.5); g.add(lampBulb);
+  const lampLight = new THREE.PointLight(0xffd9a0, 14, 20, 1.6);
+  lampLight.position.set(-3.5, HH2 - 0.9, -2.5); g.add(lampLight);
   // 屋前枯山水庭院：白砂耙纹 + 石组 + 木边框
   const kare = new THREE.Group();
   const gravel = new THREE.Mesh(new THREE.BoxGeometry(11, 0.06, 4.6), mat(0xdcd9cc, false, {roughness:1}));
@@ -1753,21 +1754,21 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 4.4, h
     const b = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.18, bd), borderM);
     b.position.set(bx, 0.09, bz); b.castShadow = true; kare.add(b);
   }
-  kare.position.set(jx, groundHeight(jx, jz), jz + 0.6); // 房子变大后庭院外移，不压前墙
+  kare.position.set(jx, groundHeight(jx, jz), jz + 3.4); // 房子变大后庭院外移，不压前墙
   scene.add(kare);
   // 屋檐灯笼：挂在檐下，晚上自动点亮
   const eLanM = mat(0xffe6b0, false, {emissive:0xffc46b, emissiveIntensity:0.15});
   const stringM = mat(0x4a3222, false, {roughness:1});
-  for (const [lx, lz] of [[-3.9, 5.42], [-1.3, 5.42], [1.3, 5.42], [3.9, 5.42], [-5.42, 0], [5.42, 0]]) {
+  for (const [lx, lz] of [[-8.3, 11.6], [-2.8, 11.6], [2.8, 11.6], [8.3, 11.6], [-11.6, 0], [11.6, 0]]) {
     const str = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 6), stringM);
-    str.position.set(lx, 3.03, lz); g.add(str);
+    str.position.set(lx, HH2 - 0.1, lz); g.add(str);
     const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 10), eLanM);
-    lan.position.set(lx, 2.72, lz); g.add(lan); jpHouse.lanterns.push(lan);
+    lan.position.set(lx, HH2 - 0.41, lz); g.add(lan); jpHouse.lanterns.push(lan);
   }
   // 沿墙布碰撞点（门洞留空），屋里空荡荡随便逛
   const seg2 = (x1, z1, x2, z2) => {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
-    for (let i = 0; i <= n; i++) houseCols.push({x: jx + (x1 + (x2 - x1) * i / n) * S, z: jz + (z1 + (z2 - z1) * i / n) * S, r: 0.3});
+    for (let i = 0; i <= n; i++) houseCols.push({x: jx + x1 + (x2 - x1) * i / n, z: jz + z1 + (z2 - z1) * i / n, r: 0.3});
   };
   seg2(-HW2/2, -HD2/2, HW2/2, -HD2/2);
   seg2(-HW2/2, -HD2/2, -HW2/2, HD2/2);
@@ -2667,7 +2668,7 @@ function loop(){
     for (const m of jpHouse.lanterns) m.material.emissiveIntensity = glow;
   }
   // 相机跟随
-  const cd = 11 - jpHouse.fade * 7.2;
+  const cd = 11 - jpHouse.fade * 6.5;
   const cx = pos.x + Math.sin(camYaw) * cd * Math.cos(camPitch);
   const cz = pos.z + Math.cos(camYaw) * cd * Math.cos(camPitch);
   const cy = pos.y + 3 + cd * Math.sin(camPitch) - jpHouse.fade * 1.5;
