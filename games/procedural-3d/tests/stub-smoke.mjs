@@ -3211,5 +3211,74 @@ console.log('套件76：战斗反馈批次3（受击分档·方向指示·落点
   ok(/const k=1\+rt\/\.4\*1\.6; ring\.scale\.set\(k,1,k\)/.test(cb),'0181 红圈0.4s扩大脉冲后清理');
 }
 
+
+// ---------- 套件77：波次挑战（玩法优化0281/0286/0291/0296/0301/0306/0311，trial.js 行为固化） ----------
+console.log('套件77：波次挑战（预告·精英波·词缀·准备期·剩余数·无伤奖）');
+{
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  // 纯函数：数值表可解释
+  ok(trial.waveCount(1)===5&&trial.waveCount(8)===12&&trial.waveCount(99)===12,'每波数量5,6,7…12封顶（可解释）');
+  ok(trial.isEliteWave(3)&&trial.isEliteWave(6)&&!trial.isEliteWave(2)&&!trial.isEliteWave(7),'每3波为精英波');
+  ok(trial.rollAffix(1)===null,'第1波无词缀');
+  ok(trial.AFFIXES[trial.rollAffix(2)],'第2波起词缀在词缀池内');
+  const tough=trial.buildWaveMon({name:'史莱姆',cur:'slime',attrs:{hp:60,atk:8,spd:1.2},size:{s:1}},'tough',false);
+  ok(tough.attrs.hp===84&&tough.attrs.atk===8,'坚韧词缀：生命×1.4（60→84）攻击不变');
+  const frenzy=trial.buildWaveMon({name:'史莱姆',cur:'slime',attrs:{hp:60,atk:8,spd:1.2},size:{s:1}},'frenzy',false);
+  ok(frenzy.attrs.atk===Math.round(8*1.3)&&frenzy.attrs.hp===60,'狂暴词缀：攻击×1.3生命不变');
+  const swift=trial.buildWaveMon({name:'史莱姆',cur:'slime',attrs:{hp:60,atk:8,spd:1.2},size:{s:1}},'swift',false);
+  ok(swift.attrs.spd===1.62&&swift.size.s===0.92,'迅捷词缀：移速×1.35体型略缩');
+  const elite=trial.buildWaveMon({name:'史莱姆',cur:'slime',attrs:{hp:60,atk:8,spd:1.2},size:{s:1}},null,true);
+  ok(elite.boss===true&&elite.name.indexOf('精英')===0&&elite.attrs.hp===300&&elite.attrs.atk===Math.round(8*1.5),'精英放大：hp×5/atk×1.5/boss标记（与makeBossCfg同构）');
+  const eliteTough=trial.buildWaveMon({name:'史莱姆',cur:'slime',attrs:{hp:60,atk:8,spd:1.2},size:{s:1}},'tough',true);
+  ok(eliteTough.attrs.hp===Math.round(60*1.4)*5,'词缀与精英叠加：先词缀后精英放大');
+  ok(trial.waveClearBonus(1,null)===15&&trial.waveClearBonus(1,'rich')===Math.round(15*1.5),'波通关奖=10+5×波数，丰饶×1.5');
+
+  // 状态机：桩 combat 接口，驱动 trialTick 走 prep→fight→结算→下一波
+  const ls2={_m:{}};
+  globalThis.localStorage={getItem:k=>ls2._m[k]??null,setItem:(k,v)=>{ls2._m[k]=String(v);},removeItem:k=>{delete ls2._m[k];}};
+  const mkEl2=()=>({style:{},innerHTML:'',title:'',onclick:null,querySelector:()=>mkEl2(),querySelectorAll:()=>[],appendChild(){}});
+  globalThis.document={createElement:()=>mkEl2(),body:{appendChild(){}},querySelectorAll:()=>[]};
+  const ctrl={hp:100,live:0};
+  const spawnedMons=[];
+  const combatStub2={
+    combatSpawnOne:mon=>{spawnedMons.push(mon);ctrl.live++;return true;},
+    combatStats:()=>({hp:ctrl.hp,maxhp:100,kills:0}),
+    combatDebug:()=>({myMonsters:ctrl.live}),
+  };
+  trial.trialTestReset();
+  trial.initTrial({combat:combatStub2,toast:()=>{}});
+  ok(trial.waveState()===null,'初始无波次');
+  ok(trial.startWaves()===true&&trial.waveState()&&trial.waveState().phase==='prep','开启波次挑战进入预告期');
+  ok(trial.startWaves()===false,'重复开启被拒绝');
+  ok(trial.waveState().n===1&&trial.waveState().quota===5,'首波预告：第1波5只（0281预告/0296准备期）');
+  for(let i=0;i<16;i++)trial.trialTick(0.6); // 9.6s > 8s 预备期 → 进入 fight
+  ok(trial.waveState().phase==='fight'&&trial.waveState().n===1,'预告期结束进入第1波战斗');
+  for(let i=0;i<25;i++)trial.trialTick(0.2); // 5s：按0.8s间隔刷满5只（首只0.2s，末只3.4s）
+  ok(spawnedMons.length===5&&trial.waveState().spawned===5,'第1波按间隔刷满5只');
+  ok(spawnedMons[0].cur==='slime'&&spawnedMons[0].boss!==true,'普通波刷普通配置（无词缀无精英）');
+  ctrl.live=0; // 全部清空 → 结算
+  const coinsBefore=trial.trialDebug().coins;
+  trial.trialTick(0.2);
+  ok(trial.waveState().n===2&&trial.waveState().phase==='prep','清波后进入第2波预告');
+  ok(trial.trialDebug().coins-coinsBefore===15+15+10,'结算=通关15+神速15+无伤10（第1波无词缀）');
+  ok(trial.waveState().quota===trial.waveCount(2),'第2波配额按公式');
+  // 死亡结束：推进入战斗后打空血
+  trial.trialTick(8.5); // prep 8s 过完进 fight
+  ok(trial.waveState().phase==='fight','第2波进入战斗');
+  ctrl.hp=0; ctrl.live=3;
+  trial.trialTick(0.2);
+  ok(trial.waveState()===null,'玩家死亡波次挑战立即结束');
+  // 手动停止
+  trial.startWaves(); trial.stopWaves('manual');
+  ok(trial.waveState()===null,'手动停止立即结束');
+  // 源码断言：面板入口与剩余数浮标接线
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf8');
+  ok(tsrc.includes('data-wave')&&tsrc.includes('波次挑战'),'试炼面板有波次挑战入口');
+  ok(tsrc.includes('refreshWaveChip')&&tsrc.includes('剩余'),'战斗中浮标显示剩余敌人数（0306）');
+  ok(tsrc.includes('WAVE_PREP=8'),'波间准备时间8秒（0296）');
+  ok(tsrc.includes('无伤')&&tsrc.includes('神速'),'无伤奖励与限时额外目标（0311/0291）');
+}
+
+console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

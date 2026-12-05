@@ -39,7 +39,7 @@ export function killReward(maxhp){
 }
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
-    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false};
+    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -85,6 +85,44 @@ export function dmgMult(st){ return Math.min(2.5,(1+0.1*st.upg.dmg)*(1+0.08*(st.
 export function hpMax(st){ return Math.min(300,100+20*st.upg.hp+20*(st.perks&&st.perks.hp||0)); }
 export function cdMult(st){ return Math.max(0.5,(1-0.08*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))); }
 
+// ---------- 波次挑战（玩法优化0281/0286/0291/0296/0301/0306/0311） ----------
+// 在试炼系统上叠加可选挑战节奏：预告→准备期→刷一波→清空结算→下一波，死亡或手动停止即结束。
+// 只用 combat 模块既有公开接口（combatSpawnOne/combatStats/combatDebug/makeBossCfg），不改刷怪内核。
+export const WAVE_PREP=8;        // 0296 波间准备时间（秒），预告下一波构成
+export const WAVE_LIMIT=90;      // 单波超时（秒）：防出生点方块怪干扰清空判定永不结束
+export const WAVE_FAST=45;       // 0291 额外目标：45 秒内清波算「神速」，额外奖励
+export const WAVE_SPAWN_GAP=0.8; // 波内刷怪间隔（秒），避免同帧全部落地
+export const AFFIXES={           // 0301 随机波次词缀：纯数值乘算，不改行为
+  swift:{name:'迅捷',icon:'💨',spd:1.35,desc:'怪物移速 +35%'},
+  tough:{name:'坚韧',icon:'🛡️',hp:1.4,desc:'怪物生命 +40%'},
+  frenzy:{name:'狂暴',icon:'💢',atk:1.3,desc:'怪物攻击 +30%'},
+  rich:{name:'丰饶',icon:'💰',reward:1.5,desc:'通关奖励 +50%'},
+};
+export function waveCount(w){ return Math.min(4+w,12); }        // 每波数量：5,6,7…12 封顶（可解释）
+export function isEliteWave(w){ return w%3===0; }               // 0286 每 3 波混入精英（与阶段精英同构）
+export function rollAffix(w){                                   // 第 2 波起每波随机 1 个词缀
+  if(w<2)return null;
+  const ks=Object.keys(AFFIXES); return ks[Math.floor(Math.random()*ks.length)];
+}
+// 合成本波怪物配置：词缀乘算 + 精英放大（与 combat.makeBossCfg 同构：hp×5/atk×1.5/体型×1.6）
+export function buildWaveMon(base,affixKey,elite){
+  const a=(affixKey&&AFFIXES[affixKey])||{};
+  const attrs={...(base.attrs||{})};
+  if(a.hp)attrs.hp=Math.round((attrs.hp||100)*a.hp);
+  if(a.atk)attrs.atk=Math.round((attrs.atk||10)*a.atk);
+  if(a.spd)attrs.spd=Math.round(((attrs.spd||1.5)*a.spd)*100)/100;
+  const size={...(base.size||{}),s:((base.size&&base.size.s)||1)*(a.spd?0.92:1)};
+  const cfg={...base,attrs,size};
+  if(!elite)return cfg;
+  return {...cfg,name:'精英·'+(cfg.name||'怪物'),boss:true,
+    attrs:{...attrs,hp:Math.round((attrs.hp||100)*5),atk:Math.round((attrs.atk||10)*1.5)},
+    size:{...size,s:(size.s||1)*1.6}};
+}
+export function waveClearBonus(w,affixKey){ // 波通关基础奖（0296/0311 之外的部分），丰饶词缀加成
+  const base=10+5*w;
+  return Math.round(base*((affixKey&&AFFIXES[affixKey]&&AFFIXES[affixKey].reward)||1));
+}
+
 // ---------- 运行时 ----------
 let C=null;            // {combat,toast}
 let st=newTrialState();
@@ -121,7 +159,7 @@ function applyUpgrades(){
 function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
-    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded})); }catch(e){}
+    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -150,9 +188,102 @@ function reconcile(){
     // 玩法冲刺R2：阶段完成刷出精英怪（高潮时刻），击倒拿大额经验与试炼币
     try{ if(C.combat&&C.combat.combatSpawnBoss){ C.combat.combatSpawnBoss(); C.toast('⚠️ 精英来袭！击倒它拿大奖'); } }catch(e){} }
 }
-export function trialTick(dt){ // 主循环驱动：对账 + 界面节流刷新
+export function trialTick(dt){ // 主循环驱动：对账 + 波次状态机 + 界面节流刷新
   reconcile();
+  waveTick(dt);
   uiT+=dt; if(uiT>0.5){ uiT=0; refreshChip(); if(panel&&panel.style.display==='flex')renderPanel(); }
+}
+
+// ---------- 波次挑战运行时 ----------
+let wave=null;        // {n,phase:'prep'|'fight',t,quota,spawned,spawnT,affix,elite,startHp,elapsed}
+let waveChip=null;
+export function waveState(){ // 供 UI 与测试读取
+  if(!wave)return null;
+  const remain=wave.phase==='fight'?(wave.quota-wave.spawned)+(wave.live||0):wave.quota;
+  return {n:wave.n,phase:wave.phase,t:Math.max(0,Math.ceil(wave.t)),quota:wave.quota,
+    spawned:wave.spawned,remain,affix:wave.affix,elite:wave.elite,elapsed:Math.round(wave.elapsed)};
+}
+export function startWaves(){
+  if(!C||!C.combat)return false;
+  if(wave)return false;
+  wave={n:0,phase:'prep',t:1,quota:0,spawned:0,spawnT:0,affix:null,elite:false,startHp:0,elapsed:0,base:null};
+  buildWaveChip();
+  nextWave(); // 直接进入第1波预告期（n=0 → n=1，配额/词缀/精英在 nextWave 统一判定）
+  C.toast('⚔️ 波次挑战开始！怪物会一波波来袭，坚持到死为止');
+  return true;
+}
+export function stopWaves(reason){
+  if(!wave)return false;
+  const n=wave.n>0?wave.n:(st.waveBest||0);
+  if(wave.n>0&&(reason==='down'||reason==='manual'))C.toast(reason==='down'
+    ?'⚔️ 波次挑战结束：倒在第 '+wave.n+' 波，最高纪录 '+(st.waveBest||0)+' 波'
+    :'⚔️ 波次挑战已停止：坚持到第 '+wave.n+' 波，最高纪录 '+(st.waveBest||0)+' 波');
+  wave=null; refreshWaveChip();
+  if(panel&&panel.style.display==='flex')renderPanel();
+  return true;
+}
+function nextWave(){ // 进入下一波的预告期
+  wave.n++;
+  wave.affix=rollAffix(wave.n);
+  wave.elite=isEliteWave(wave.n);
+  wave.quota=waveCount(wave.n)+(wave.elite?1:0); // 精英波多刷 1 只精英
+  wave.phase='prep'; wave.t=WAVE_PREP; wave.spawned=0; wave.spawnT=0; wave.elapsed=0;
+  const an=wave.affix?AFFIXES[wave.affix].icon+AFFIXES[wave.affix].name+'·':'';
+  C.toast('📢 第 '+wave.n+' 波预告：'+wave.quota+' 只怪'+(wave.elite?'（含精英）':'')+' '+(wave.affix?an+'词缀':'')+'，'+WAVE_PREP+' 秒后来袭');
+}
+function spawnOneWave(){ // 刷一只本波怪：基础配置套词缀与精英放大，走 combatSpawnOne 完整实战流程
+  if(!lastBaseMon)return false;
+  return !!C.combat.combatSpawnOne(buildWaveMon(lastBaseMon,wave.affix,wave.elite&&wave.spawned===wave.quota-1));
+}
+// 波次基础怪物配置：与 combat.js 默认史莱姆同源（combatSpawnOne 需要显式 cur 模型 ID；
+// 不从 combat 内部池取以免跨模块耦合，词缀/精英在 buildWaveMon 统一合成）
+let lastBaseMon={id:'w-slime',name:'史莱姆',cur:'slime',attrs:{hp:60,atk:8,spd:1.2},
+  size:{bw:1.1,bh:1.2,bd:1.15,s:1,mx:1,my:1,mz:1},anim:{map:{}}};
+function waveTick(dt){
+  if(!wave||!C||!C.combat)return;
+  if(wave.phase==='prep'){
+    wave.t-=dt;
+    if(wave.t<=0){ wave.phase='fight'; wave.startHp=C.combat.combatStats().hp; wave.elapsed=0;
+      C.toast('⚔️ 第 '+wave.n+' 波来袭！'); }
+  }else if(wave.phase==='fight'){
+    wave.elapsed+=dt; wave.spawnT-=dt;
+    if(wave.spawned<wave.quota&&wave.spawnT<=0){
+      if(spawnOneWave()){ wave.spawned++; wave.spawnT=WAVE_SPAWN_GAP; }
+    }
+    try{ wave.live=C.combat.combatDebug().myMonsters; }catch(e){ wave.live=0; }
+    const hpNow=C.combat.combatStats().hp;
+    if(hpNow<=0){ st.waveBest=Math.max(st.waveBest||0,wave.n-1); save(); stopWaves('down'); return; } // 死亡即结束
+    const cleared=wave.spawned>=wave.quota&&(wave.live||0)===0;
+    if(cleared||wave.elapsed>WAVE_LIMIT){
+      const fast=cleared&&wave.elapsed<=WAVE_FAST;
+      let bonus=waveClearBonus(wave.n,wave.affix);
+      let msg='✅ 第 '+wave.n+' 波通关 +'+bonus+'💰';
+      if(fast){ bonus+=15; msg+='（神速 +15💰）'; } // 0291 额外目标：限时清波
+      if(cleared&&hpNow>=wave.startHp){ bonus+=10; msg+='（无伤 +10💰）'; } // 0311 无伤通关奖励
+      st.coins+=bonus; st.waveBest=Math.max(st.waveBest||0,wave.n); save(); refreshChip();
+      C.toast(msg+' · 最高纪录 '+(st.waveBest||0)+' 波');
+      nextWave();
+    }
+  }
+  refreshWaveChip();
+}
+function buildWaveChip(){
+  if(waveChip||!C||!C.toast)return;
+  waveChip=document.createElement('div');
+  waveChip.id='waveChip';
+  waveChip.style.cssText='position:fixed;left:12px;top:152px;z-index:29;background:rgba(64,20,20,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,120,90,.4);border-radius:12px;padding:6px 11px;font-size:12px;color:#ffd9c8;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.35)';
+  document.body.appendChild(waveChip);
+  refreshWaveChip();
+}
+function refreshWaveChip(){ // 0306 战斗中可见的剩余敌人数
+  if(!waveChip)return;
+  if(!wave){ waveChip.style.display='none'; return; }
+  waveChip.style.display='block';
+  const s=waveState();
+  const an=s.affix?AFFIXES[s.affix].icon+AFFIXES[s.affix].name:'';
+  waveChip.innerHTML=s.phase==='prep'
+    ?('⚔️ 第 '+s.n+' 波 '+s.t+'s 后来袭 · '+s.quota+' 只'+(s.affix?' '+an:'')+(s.elite?' ⭐精英':''))
+    :('⚔️ 第 '+s.n+' 波 剩余 '+s.remain+' 只'+(s.affix?' '+an:'')+(s.elite?' ⭐精英':''));
 }
 
 // ---------- 界面（轻量：徽章 + 面板，不重做全局 UI） ----------
@@ -224,6 +355,13 @@ function renderPanel(){
     '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?'已满级':('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
     '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
+    // 波次挑战（玩法优化0281-0311）：可选挑战节奏，死亡即结束，纪录存本机
+    '<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,120,90,.1);border:1px solid rgba(255,120,90,.3);border-radius:8px;padding:8px 10px;margin:8px 0">'+
+      '<div><div>⚔️ <b>波次挑战</b>'+(st.waveBest>0?' <span style="font-size:11px;color:#ffb89e">最高纪录 '+(st.waveBest||0)+' 波</span>':'')+'</div>'+
+      '<div style="font-size:11px;color:#a8b8c8">怪物一波波来袭（每3波含精英、第2波起随机词缀），清波得试炼币，无伤/神速有额外奖</div></div>'+
+      (wave?'<button type="button" data-wave="stop" style="border:0;border-radius:8px;padding:6px 12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer">停止</button>'
+           :'<button type="button" data-wave="start" style="border:0;border-radius:8px;padding:6px 12px;background:#d96b4f;color:#fff;cursor:pointer">开始</button>')+
+    '</div>'+
     perkHtml+
     '<div style="margin:10px 0 4px;font-size:12px;color:#a8c4e2"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
     '</div>';
@@ -232,6 +370,12 @@ function renderPanel(){
     b.onclick=()=>{
       const key=b.getAttribute('data-perk');
       if(applyPerkChoice(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(PERKS[key].icon+' '+PERKS[key].name+'生效：'+PERKS[key].desc); }
+    };
+  });
+  panel.querySelectorAll('[data-wave]').forEach(b=>{
+    b.onclick=()=>{
+      const ok=b.getAttribute('data-wave')==='start'?startWaves():stopWaves('manual');
+      if(ok){ save(); refreshChip(); renderPanel(); }
     };
   });
   panel.querySelectorAll('[data-upg]').forEach(b=>{
@@ -243,4 +387,4 @@ function renderPanel(){
 }
 // 供测试与调试
 export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg}}; }
-export function trialTestReset(){ st=newTrialState(); if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
+export function trialTestReset(){ st=newTrialState(); wave=null; if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
