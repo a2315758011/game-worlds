@@ -142,6 +142,7 @@ export function initQuickFun(ctx){
       const a=document.createElement('a');
       a.href=url; a.download='3dtest-'+Date.now()+'.png'; a.click();
       toast('📸 截图已保存');
+      if(ctx.onShot)ctx.onShot(); // 任务包：截图计数
     }catch(e){ toast('截图失败：'+(e&&e.message||e)); }
     finally{ document.body.classList.remove('qf-hide-ui'); }
   }

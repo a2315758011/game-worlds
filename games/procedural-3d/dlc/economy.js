@@ -158,6 +158,7 @@ export function initEconomy(ctx){
     recordDex(id);
     toast(`${ITEMS[id].icon} 采到 ${ITEMS[id].name}（${bag[id]}）`);
     save();
+    if(ctx.onGather)ctx.onGather(); // 任务包：采集计数
   }
 
   // ---- 种植：浆果种下 → 30秒长成 → 结3颗可再采 ----

@@ -787,6 +787,7 @@ function placeAt(kind,x,z){
     if(Math.abs(x)>SB_LIMIT||Math.abs(z)>SB_LIMIT){toast('到地图边缘了');return;}
     if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
     netPlace(kind,x,z,myId);
+    if(questApi)questApi.onEvent('place',1); // 任务包：放置计数（沙盒）
     return;
   }
   if(!buildAllowed()){toast('创造模式未开启：点「?」面板里的「创造模式」按钮（管理员以上可开）');return;}
@@ -809,6 +810,7 @@ function placeAt(kind,x,z){
   touchMap();
   if(combat)combat.combatOnPlace(kind,x,z,myId);
   pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role,id:myId});
+  if(questApi)questApi.onEvent('place',1); // 任务包：放置计数
 }
 function removePlacedAt(kind,px,pz){
   const key=keyOf(kind,px,pz);
@@ -836,6 +838,7 @@ function sellSelected(){
     selected=null;
     pub({t:'remove',kind,x:+px.toFixed(2),z:+pz.toFixed(2),id:myId});
     toast(`已拆除${ITEMS[kind]?ITEMS[kind].name:kind}`);
+    if(kind==='tree'&&questApi)questApi.onEvent('chop',1); // 任务包：砍树计数
   }
 }
 __bootStage('场景生成中…',72);
@@ -1664,6 +1667,7 @@ function animate(){
     if(soundApi&&Math.sin(walkPhase)*Math.sin(walkPhase-dt*10*Math.min(1,mspd/4.2))<0)soundApi.playFootstep('grass'); // 声音包：迈步脚步声（暂统一草地音色）
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
+    if(questApi)questApi.onEvent('walk',mspd*dt); // 任务包：行走里程
   }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
   if(act){
     act.t+=dt; const p=Math.min(act.t/act.dur,1);
@@ -1724,6 +1728,7 @@ function animate(){
   if(quickFunApi)quickFunApi.tick(dt,t); // 快乐包：昼夜/雨/小地图
   if(weatherPlusApi)weatherPlusApi.tick(dt,t); // 天气加强包：雪/雾/雷暴/流星
   if(ecoApi)ecoApi.tick(dt);
+  if(questApi)questApi.tick(); // 任务包：跨天检测
   if(creaturesApi)creaturesApi.tick(dt); // 可爱生物包
   if(soundApi)soundApi.tick(dt); // 声音环境包
   let py;
@@ -1746,8 +1751,10 @@ function animate(){
     prevSpaceHeld=spaceNow;
     if(jumpBufT>0)jumpBufT-=dt;
     const wasGround=jumpY<=0&&jumpV<=0;
+    const jumpStart=wasGround&&(spaceNow||jumpBufT>0);
     const j=quickFunJump(jumpY,jumpV,spaceNow||jumpBufT>0,dt);
-    if(wasGround&&(spaceNow||jumpBufT>0))jumpBufT=0; // 起跳成功即清缓冲，避免连跳
+    if(jumpStart)jumpBufT=0; // 起跳成功即清缓冲，避免连跳
+    if(jumpStart&&questApi)questApi.onEvent('jump',1); // 任务包：起跳计数
     jumpY=j[0]; jumpV=j[1]; py+=jumpY;
   }
   player.position.set(playerX,py,playerZ);
@@ -1820,7 +1827,7 @@ import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,is
 // 快乐包第1批：昼夜循环+星空 / 小地图 / F2截图 / 行走跳跃 / 下雨（dlc/quick-fun.js）
 let quickFunApi=null, quickFunJump=null;
 import('./dlc/quick-fun.js').then(m=>{
-  quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch});
+  quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch,onShot:()=>{if(questApi)questApi.onEvent('shot',1);}});
   quickFunJump=m.jumpStep;
 }).catch(e=>console.warn('quick-fun module load failed',e));
 // 天气加强包：下雪/起雾/雷暴/流星雨（dlc/weather-plus.js）
@@ -1831,8 +1838,13 @@ import('./dlc/weather-plus.js').then(m=>{
 // 收集与经济包：金币/采集/种植/商店/图鉴（dlc/economy.js）
 let ecoApi=null;
 import('./dlc/economy.js').then(m=>{
-  ecoApi=m.initEconomy({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch});
+  ecoApi=m.initEconomy({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,onGather:()=>{if(questApi)questApi.onEvent('gather',1);}});
 }).catch(e=>console.warn('economy module load failed',e));
+// 每日任务与成就包：每日3任务/累计成就/📋面板（dlc/quests.js）
+let questApi=null;
+import('./dlc/quests.js').then(m=>{
+  questApi=m.initQuests({toast});
+}).catch(e=>console.warn('quests module load failed',e));
 // 可爱生物包：兔子/小鹿/狐狸/小鸡/蝴蝶（dlc/creatures.js）
 let creaturesApi=null;
 import('./dlc/creatures.js').then(m=>{
