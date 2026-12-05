@@ -136,6 +136,17 @@ function renderTab(tab) {
       <label style="display:block;margin:6px 0">镜头灵敏度 <input id="setSens" type="range" min="0.4" max="2" step="0.1" value="${settings.camSens}"> <b id="sensVal">${settings.camSens}x</b></label>
       <p style="color:#8aa0ae;font-size:12px">按武器/按视角的独立灵敏度等战斗数值接入后开放。</p>`;
     body.querySelector('#setSens').oninput = (e) => { settings.camSens = +e.target.value; body.querySelector('#sensVal').textContent = settings.camSens + 'x'; saveSet(settings); applyCamSens(); };
+    // 玩法优化0056：镜头距离档位；0076：一键复位
+    const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+    const dist = window.__gw3d_setCamDist ? `
+      <p style="margin:10px 0 6px;font-weight:800">镜头距离</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap" id="distBtns">
+        ${[['近', touch ? 4 : 14], ['中', touch ? 5.5 : 25], ['远', touch ? 7.5 : 38]].map(([n, d]) => `<button data-dist="${d}" type="button" style="border:0;border-radius:10px;padding:7px 16px;font-weight:800;cursor:pointer;font-size:13px;background:#efe8d6;color:#5a6b7a">${n}</button>`).join('')}
+      </div>
+      <button id="camResetBtn" type="button" style="margin-top:10px;border:1px solid #e0b7a8;border-radius:12px;padding:8px 16px;background:#ffefe8;color:#a05a3a;font-weight:800;cursor:pointer">镜头一键复位</button>` : '';
+    body.insertAdjacentHTML('beforeend', dist);
+    body.querySelector('#distBtns')?.addEventListener('click', (e) => { const b = e.target.closest('[data-dist]'); if (b) window.__gw3d_setCamDist(+b.dataset.dist); });
+    body.querySelector('#camResetBtn')?.addEventListener('click', () => window.__gw3d_camReset && window.__gw3d_camReset());
   }
 }
 function openPanel() { buildPanel(); panel.style.display = 'flex'; renderTab(curTab); }

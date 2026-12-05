@@ -1419,6 +1419,11 @@ console.log('套件38：统一HUD布局系统与设置中心');
   const setSrc=readFileSync(join(root,'dlc/settings-center.js'),'utf-8');
   // 存储与多方案
   ok(hudSrc.includes("STORE_KEY = 'gw3d_hud_v1'"),'布局数据持久化到本机');
+  // 玩法优化0056/0076：镜头距离档位与一键复位
+  ok(html.includes('window.__gw3d_setCamDist=d=>{ distance=Math.max(3.5,Math.min(42,d)); updateCamera(); };'),'镜头距离档位接口在位（带边界钳制）');
+  ok(html.includes('window.__gw3d_camReset=()=>{ yawT=.72; pitchT=isTouch?.30:.82; distance=isTouch?5.5:25; updateCamera(); };'),'镜头一键复位接口在位');
+  ok(setSrc.includes("id=\"distBtns\"")&&setSrc.includes('data-dist'),'设置中心提供近/中/远距离档位');
+  ok(setSrc.includes('camResetBtn')&&setSrc.includes('__gw3d_camReset'),'设置中心提供一键复位按钮');
   ok(hudSrc.includes('SCHEMES = [1, 2, 3, 4, 5]'),'支持5套布局方案');
   ok(hudSrc.includes('schemes: {}'),'方案数据结构按方案独立保存');
   // 注册即接管：新元素注册后自动拥有位置/大小/透明度/显隐/锁定

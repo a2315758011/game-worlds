@@ -317,6 +317,9 @@ function updateCamera(dt){
   try{ const gy=groundY(camera.position.x,camera.position.z); if(camera.position.y<gy+.5)camera.position.y=gy+.5; }catch(e){}
   camera.lookAt(target);
 }
+// 玩法优化0056/0076：镜头距离档位与一键复位（设置中心「灵敏度」页调用）
+window.__gw3d_setCamDist=d=>{ distance=Math.max(3.5,Math.min(42,d)); updateCamera(); };
+window.__gw3d_camReset=()=>{ yawT=.72; pitchT=isTouch?.30:.82; distance=isTouch?5.5:25; updateCamera(); };
 updateCamera();
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
