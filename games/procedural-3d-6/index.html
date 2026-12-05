@@ -42,6 +42,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #full{position:fixed;right:112px;bottom:154px;width:56px;height:56px;border-radius:12px;border:3px solid #120a05;background:#4a3a2ae8;color:#e8d5a3;font-size:20px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #mpBtn{position:fixed;left:14px;top:224px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #craftBtn{position:fixed;left:14px;top:296px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#c86a8ae8;font-size:12px;font-weight:900;color:#fff4f8;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
+#healBtn{position:fixed;left:14px;top:340px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#4a9a6ae8;font-size:12px;font-weight:900;color:#f0fff4;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
+#bars{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.hpbar{position:absolute;width:46px;height:6px;background:#120a05d0;border:1px solid #120a05;border-radius:3px;overflow:hidden;transform:translateX(-50%);display:none}
+.hpbar .fill{height:100%;width:100%;border-radius:2px}
 #mpTag{position:fixed;left:14px;top:260px;z-index:2;padding:4px 10px;border:2px solid #120a05;border-radius:8px;background:#8a6a3ae8;font-size:11px;font-weight:850;color:#f4e6c0;display:none}
 #mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805e0}
 #mpPanel .card{width:min(88vw,340px);background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:16px;color:#e8d5a3;box-shadow:0 4px 16px #000}
@@ -65,6 +69,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 </div>
 <div id="inv"></div>
 <button id="craftBtn" style="display:none">🍰 合成樱花饼</button>
+<button id="healBtn" style="display:none">🩹 合成止血粘液</button>
+<div id="bars"></div>
 <div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
@@ -700,7 +706,7 @@ function spawnMonsters(){
     const eL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), monEyeMat); eL.position.set(-0.18, 0.2, 0.6); g.add(eL);
     const eR = eL.clone(); eR.position.x = 0.18; g.add(eR);
     g.position.set(x, groundHeight(x, z) + 0.7, z);
-    g.hp = 1000; g.hitCd = 0; g.atkCd = 0; g.flashT = 0;
+    g.hp = 50; g.hitCd = 0; g.atkCd = 0; g.flashT = 0;
     scene.add(g); monsters.push(g);
   }
 }
@@ -796,9 +802,13 @@ function invRemove(icon, n){
 function invCount(icon){ return inv.reduce((a, it) => a + (it.icon === icon ? it.count : 0), 0); }
 renderInv();
 
-// ---------- 樱花饼：3×🌸 合成，点击背包里的 🍰 吃掉（饱腹 +20%） ----------
+// ---------- 合成：3×🌸 樱花饼（饱腹+20）；🟢+🪵 止血粘液（回血35%） ----------
 const craftBtn = document.getElementById('craftBtn');
-function updateCraftBtn(){ craftBtn.style.display = invCount('🌸') >= 3 ? 'block' : 'none'; }
+const healBtn = document.getElementById('healBtn');
+function updateCraftBtn(){
+  craftBtn.style.display = invCount('🌸') >= 3 ? 'block' : 'none';
+  healBtn.style.display = (invCount('🟢') >= 1 && invCount('🪵') >= 1) ? 'block' : 'none';
+}
 window.__updateCraftBtn = updateCraftBtn; updateCraftBtn();
 craftBtn.addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -806,6 +816,14 @@ craftBtn.addEventListener('pointerdown', e => {
   invRemove('🌸', 3);
   if (invAdd('🍰')) say('樱花饼做好了！点背包里的 🍰 吃掉它');
   else { invAdd('🌸', 3); say('背包满啦，腾个格子再做 🎒'); }
+  updateCraftBtn();
+});
+healBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (invCount('🟢') < 1 || invCount('🪵') < 1) return;
+  invRemove('🟢', 1); invRemove('🪵', 1);
+  if (invAdd('🩹')) say('止血粘液调好了！受伤时点背包里的 🩹');
+  else { invAdd('🟢', 1); invAdd('🪵', 1); say('背包满啦，腾个格子再做 🎒'); }
   updateCraftBtn();
 });
 invEl.addEventListener('pointerdown', e => {
@@ -819,6 +837,16 @@ invEl.addEventListener('pointerdown', e => {
     hunger = Math.min(100, hunger + 20);
     updateMeters();
     say('吃下樱花饼，饱腹感 +20% 🍰');
+  } else if (it.icon === '🍎') {
+    invRemove('🍎', 1);
+    hunger = Math.min(100, hunger + 15);
+    updateMeters();
+    say('咔嚓一口苹果，饱腹感 +15% 🍎');
+  } else if (it.icon === '🩹') {
+    invRemove('🩹', 1);
+    playerHP = Math.min(natuHP(natu.level), playerHP + natuHP(natu.level) * 0.35);
+    updateMeters();
+    say('涂上止血粘液，伤口愈合了 🩹');
   }
 });
 
@@ -954,7 +982,12 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   spawnBear: (x, z) => spawnBear(x, z),
   invInfo: () => ({inv: inv.map(it => ({icon:it.icon, count:it.count})), hunger: Math.round(hunger), hasAxe}),
   treeAt: (x, z) => trees.filter(t => Math.hypot(t.x-x, t.z-z) < 4).map(t => ({cherry:!!t.cherry, chops:t.chops, falling:t.falling, d:+Math.hypot(t.x-x, t.z-z).toFixed(2)})),
-  give: (icon, n) => invAdd(icon, n) };
+  give: (icon, n) => invAdd(icon, n),
+  slimes: () => slimes.map(s => ({hp:s.hp, d:+Math.hypot(s.position.x-pos.x, s.position.z-pos.z).toFixed(1)})),
+  spawnSlime: (x, z) => spawnSlime(x, z),
+  chests: () => chests.map(c => ({x:c.x, z:c.z, opened:c.opened, d:+Math.hypot(c.x-pos.x, c.z-pos.z).toFixed(1)})),
+  houses: () => houses.map(h => ({x:h.x, z:h.z, chest:!!h.chest})),
+  hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}) };
 
 // ---------- 桥头路牌与搭桥 ----------
 let bridgeBuilt = false, lastDockHint = -99999;
@@ -1119,9 +1152,9 @@ function chop(){
   }
   if (mb) {
     chopT = 0.45;
-    mb.hp -= 200; mb.flashT = 0.12; mb.scale.setScalar(1.25);
+    mb.hp -= 25; mb.flashT = 0.12; mb.scale.setScalar(1.25);
     if (mb.hp <= 0) killMonster(mb, '打跑了影子怪，掉下一颗星星 ⭐');
-    else say('挥斧击中了影子怪！');
+    else say(`挥斧击中了影子怪！${mb.hp > 25 ? `还剩 ${mb.hp} 血` : '再来一下！'}`);
     return;
   }
   // 身边有熊时优先反击（三斧打跑）
@@ -1137,6 +1170,27 @@ function chop(){
     else say(`挥斧击中熊！它怒了，再打 ${bb.hp} 下`);
     return;
   }
+  // 身边有史莱姆时优先反击（三斧打爆）
+  let sb = null, sbd = 2.6;
+  for (const s of slimes) {
+    const d = Math.hypot(s.position.x - pos.x, s.position.z - pos.z);
+    if (d < sbd) { sbd = d; sb = s; }
+  }
+  if (sb) {
+    chopT = 0.45;
+    sb.hp--; sb.flashT = 0.12; sb.scale.setScalar(1.25);
+    if (sb.hp <= 0) killSlime(sb);
+    else say(`啪叽！史莱姆抖了抖，再打 ${sb.hp} 下`);
+    return;
+  }
+  // 身边有没开的宝箱时优先开箱
+  let cb = null, cbd = 2.3;
+  for (const c of chests) {
+    if (c.opened) continue;
+    const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+    if (d < cbd) { cbd = d; cb = c; }
+  }
+  if (cb) { openChest(cb); return; }
   let best = null, bd = 2.6;
   for (const t of trees) {
     if (t.falling) continue;
@@ -1345,6 +1399,145 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   }
 }
 
+// ---------- 风车小屋的新房子：白墙红顶，双开门会开，里面有宝箱 ----------
+const houses = [];
+const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画一圈障碍标记环）
+{
+  const wallM = mat(0xf2ede2, false, {roughness:0.9});
+  const roofM = mat(0xb03a2e, false, {roughness:0.75});
+  const doorM = mat(0x8a5230);
+  const HW = 5, HD = 4.4, HH = 3, DOOR_W = 2.2; // 门洞 2.2m，保证走得进去
+  const spots = [[-150, 105], [-205, 145], [-105, 155]];
+  for (const [hx, hz] of spots) {
+    if (!regionAt(hx, hz) || regionAt(hx, hz).id !== 'r3') continue;
+    if (Math.hypot(hx + 40, hz - 80) < 22) continue; // 避开原风车小屋
+    if (trees.some(t => Math.hypot(t.x - hx, t.z - hz) < 9)) continue;
+    if (houses.some(h => Math.hypot(h.x - hx, h.z - hz) < 20)) continue;
+    const g = new THREE.Group();
+    const mk = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallM); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+    mk(HW, HH, 0.3, 0, HH/2, -HD/2);                    // 后墙
+    mk(0.3, HH, HD, -HW/2, HH/2, 0);                    // 左墙
+    mk(0.3, HH, HD, HW/2, HH/2, 0);                     // 右墙
+    const fw = (HW - DOOR_W) / 2;                       // 前墙两段 + 门楣
+    mk(fw, HH, 0.3, -(HW/2 - fw/2), HH/2, HD/2);
+    mk(fw, HH, 0.3, (HW/2 - fw/2), HH/2, HD/2);
+    mk(DOOR_W, 0.9, 0.3, 0, HH - 0.45, HD/2);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.4, 4), roofM);
+    roof.position.y = HH + 1.2; roof.rotation.y = Math.PI/4; roof.castShadow = true; g.add(roof);
+    // 双开门：外侧铰链，靠近时向外打开
+    const hinges = [];
+    for (const side of [-1, 1]) {
+      const hinge = new THREE.Group(); hinge.position.set(side * DOOR_W/2, 0, HD/2); g.add(hinge);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W/2 - 0.03, 2.1, 0.12), doorM);
+      panel.position.set(-side * (DOOR_W/4 - 0.015), 1.05, 0); panel.castShadow = true; hinge.add(panel);
+      hinges.push({hinge, side, open: 0});
+    }
+    g.position.set(hx, groundHeight(hx, hz), hz);
+    scene.add(g);
+    // 沿墙布置圆形碰撞点（门洞留空）
+    const seg = (x1, z1, x2, z2) => {
+      const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
+      for (let i = 0; i <= n; i++) houseCols.push({x: hx + x1 + (x2 - x1) * i / n, z: hz + z1 + (z2 - z1) * i / n, r: 0.3});
+    };
+    seg(-HW/2, -HD/2, HW/2, -HD/2);
+    seg(-HW/2, -HD/2, -HW/2, HD/2);
+    seg(HW/2, -HD/2, HW/2, HD/2);
+    seg(-HW/2, HD/2, -DOOR_W/2, HD/2);
+    seg(DOOR_W/2, HD/2, HW/2, HD/2);
+    houses.push({x: hx, z: hz, g, hinges, chest: null});
+  }
+}
+function houseDoorDist(h){ return Math.hypot(pos.x - h.x, pos.z - (h.z + 2.2)); }
+
+// ---------- 宝箱：每天每间房 55% 概率刷一个，开了就没了，次日再刷 ----------
+const chests = [];
+const chestBodyM = mat(0x8a5a2a, false, {roughness:0.8});
+const chestTrimM = mat(0xd8b04a, false, {roughness:0.4, metalness:0.4});
+function makeChest(x, z){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.5), chestBodyM); body.position.y = 0.21; body.castShadow = true; g.add(body);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.2, 0.54), chestBodyM); lid.position.set(0, 0.5, 0); lid.castShadow = true; g.add(lid);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.62, 0.12), chestTrimM); band.position.y = 0.3; g.add(band);
+  g.position.set(x, groundHeight(x, z), z);
+  scene.add(g);
+  return {x, z, g, lid, opened: false, openT: 0};
+}
+function refreshChests(){
+  for (const c of chests) scene.remove(c.g);
+  chests.length = 0;
+  for (const h of houses) {
+    if (Math.random() < 0.55) {
+      const cx = h.x + (Math.random()*2 - 1) * 1.2, cz = h.z - 0.6 + (Math.random()*1.4 - 0.7);
+      h.chest = makeChest(cx, cz);
+      chests.push(h.chest);
+    } else h.chest = null;
+  }
+}
+function openChest(c){
+  c.opened = true; c.openT = 0.001;
+  houseCols.push({x: c.x, z: c.z, r: 0.25});
+  if (Math.random() < 0.55) { // 食物
+    const roll = Math.random();
+    const item = roll < 0.5 ? '🍎' : roll < 0.8 ? '🍰' : '🍖';
+    if (invAdd(item)) say(item === '🍎' ? '箱子里有个苹果！🍎' : item === '🍰' ? '箱子里有块樱花饼！🍰' : '箱子里有块肉干！🍖');
+    else say('箱子里有吃的，但背包满了拿不动 🎒');
+  } else { // 惊喜：史莱姆
+    spawnSlime(c.x + (Math.random()*2 - 1) * 1.5, c.z + 1.2);
+    say('箱子里钻出一只史莱姆！按 E 反击！');
+  }
+}
+
+// ---------- 史莱姆：宝箱里蹦出来的软乎乎的小怪，三斧打爆掉粘液 ----------
+const slimes = [];
+const slimeM = new THREE.MeshStandardMaterial({color:0x4ac84a, roughness:0.25, transparent:true, opacity:0.85, emissive:0x1a5a1a, emissiveIntensity:0.35});
+function spawnSlime(x, z){
+  if (slimes.length >= 3) return;
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 12), slimeM);
+  body.position.y = 0.42; body.scale.set(1, 0.78, 1); body.castShadow = true; g.add(body);
+  for (const ex of [-0.16, 0.16]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({color:0x0a2a0a}));
+    eye.position.set(ex, 0.55, 0.42); g.add(eye);
+  }
+  g.position.set(x, groundHeight(x, z), z);
+  g.hp = 3; g.hitCd = 0; g.atkCd = 0; g.flashT = 0; g.hopT = Math.random() * 2;
+  scene.add(g); slimes.push(g);
+}
+function killSlime(s){
+  scene.remove(s); slimes.splice(slimes.indexOf(s), 1);
+  if (invAdd('🟢')) say('史莱姆化成一滩粘液 🟢');
+  else say('史莱姆化了，但背包满了拿不动粘液 🎒');
+}
+
+// ---------- 血条：主角与所有小怪，靠近 10m 内才显示 ----------
+const barLayer = document.getElementById('bars');
+const barPool = new Map();
+const _bv = new THREE.Vector3();
+function drawBar(key, wx, wy, wz, ratio, color){
+  let b = barPool.get(key);
+  const d = Math.hypot(wx - pos.x, wz - pos.z);
+  if (d > 10 || ratio <= 0 || over) { if (b) b.el.style.display = 'none'; return; }
+  _bv.set(wx, wy, wz).project(camera);
+  if (_bv.z > 1 || _bv.x < -1.1 || _bv.x > 1.1 || _bv.y < -1.1 || _bv.y > 1.1) { if (b) b.el.style.display = 'none'; return; }
+  if (!b) {
+    const el = document.createElement('div'); el.className = 'hpbar';
+    const fill = document.createElement('div'); fill.className = 'fill'; fill.style.background = color;
+    el.appendChild(fill); barLayer.appendChild(el);
+    b = {el, fill}; barPool.set(key, b);
+  }
+  b.el.style.display = 'block';
+  b.el.style.left = ((_bv.x * 0.5 + 0.5) * innerWidth) + 'px';
+  b.el.style.top = ((-_bv.y * 0.5 + 0.5) * innerHeight) + 'px';
+  b.fill.style.width = Math.max(0, Math.min(1, ratio)) * 100 + '%';
+}
+function drawBars(){
+  drawBar('p', pos.x, pos.y + 2.45, pos.z, playerHP / natuHP(natu.level), '#d94a3a');
+  monsters.forEach((m, i) => drawBar('m' + i, m.position.x, m.position.y + 1.15, m.position.z, m.hp / 50, '#8a4ad9'));
+  bears.forEach((b, i) => drawBar('b' + i, b.position.x, b.position.y + 2.15, b.position.z, b.hp / 3, '#c8922e'));
+  slimes.forEach((s, i) => drawBar('s' + i, s.position.x, s.position.y + 1.15, s.position.z, s.hp / 3, '#4ac84a'));
+}
+refreshChests();
+
 
 
 // 3D 世界内不放界线（大地图保留分区线）；区域名 billboard 始终面向镜头，距离>50m 淡出，探索后才显示
@@ -1541,7 +1734,7 @@ function loop(){
     // ---- 昼夜与天气 ----
     const prevDayT = dayT;
     dayT = (dayT + dt / DAY_LEN) % 1;
-    if (dayT < prevDayT) { dayCount++; spawnDailyStars(); }
+    if (dayT < prevDayT) { dayCount++; spawnDailyStars(); refreshChests(); }
     clockEl.textContent = `第${dayCount}天 · ${dayT < 1/3 ? '上午' : dayT < 2/3 ? '下午' : '晚上'}`;
     // ---- 饥饿与健康 ----
     hunger = Math.max(0, hunger - dt * 0.35);
@@ -1620,6 +1813,48 @@ function loop(){
       }
       if (b.flashT > 0) { b.flashT -= dt; if (b.flashT <= 0) b.scale.setScalar(1); }
     }
+    // ---- 史莱姆：一蹦一蹦追玩家，贴身咬一口 ----
+    for (let i = slimes.length - 1; i >= 0; i--) {
+      const s = slimes[i];
+      const sdx = pos.x - s.position.x, sdz = pos.z - s.position.z;
+      const sd = Math.max(0.001, Math.hypot(sdx, sdz));
+      s.hopT += dt * 5;
+      if (sd > 1.1) {
+        s.position.x += sdx / sd * 1.8 * dt; s.position.z += sdz / sd * 1.8 * dt;
+        s.position.y = groundHeight(s.position.x, s.position.z) + Math.max(0, Math.sin(s.hopT)) * 0.28;
+        s.rotation.y = Math.atan2(sdx, sdz);
+      }
+      s.hitCd = Math.max(0, s.hitCd - dt); s.atkCd = Math.max(0, s.atkCd - dt);
+      if (sd < 1.2 && s.hitCd <= 0) {
+        s.hitCd = 1.3;
+        playerHP = Math.max(0, playerHP - natuHP(natu.level) * 0.03);
+        updateMeters();
+        say('史莱姆黏上来了！按 E 反击！');
+        if (playerHP <= 0 && !over) {
+          over = true;
+          document.getElementById('winTitle').textContent = '😵 被史莱姆黏住了…';
+          document.getElementById('winTime').textContent = '软乎乎的家伙也不能大意';
+          document.getElementById('win').style.display = 'flex';
+        }
+      }
+      if (s.flashT > 0) { s.flashT -= dt; if (s.flashT <= 0) s.scale.setScalar(1); }
+    }
+    // ---- 房门：靠近自动打开，走远合上；宝箱盖翻开 ----
+    for (const h of houses) {
+      const near = houseDoorDist(h) < 3.6;
+      for (const p of h.hinges) {
+        const target = near ? -p.side * 1.85 : 0;
+        p.open += (target - p.open) * Math.min(1, dt * 6);
+        p.hinge.rotation.y = p.open;
+      }
+    }
+    for (const c of chests) {
+      if (c.opened && c.openT > 0) {
+        c.openT = Math.min(1, c.openT + dt * 4);
+        c.lid.rotation.x = -c.openT * 1.9;
+        c.lid.position.z = -c.openT * 0.3;
+      }
+    }
     bright = Math.max(0, Math.min(1, Math.sin(dayT*Math.PI*2)*1.3 + 0.1));
     const skyCol = skyNightC.clone().lerp(skyDayC, bright);
     const duskAmt = Math.max(0, 1 - Math.abs(bright - 0.35)/0.35);
@@ -1686,6 +1921,7 @@ function loop(){
       for (const t of trees) if (!t.falling && Math.hypot(nx - t.x, nz - t.z) < t.r + 0.6) blocked = true;
       for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
+      for (const c of houseCols) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true; // 房屋墙体实体
       if (Math.hypot(nx - 14, nz - 16) < 6.9 && !onBridge && !onIslet) blocked = true; // 湖水不可行走
       if (!blocked) { pos.x = nx; pos.z = nz; }
       player.rotation.y = Math.atan2(dx, dz);
@@ -2004,6 +2240,7 @@ function loop(){
   const cy = pos.y + 3 + cd * Math.sin(camPitch);
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.18);
   camera.lookAt(pos.x, pos.y + 1.8, pos.z);
+  drawBars();
   renderer.render(scene, camera);
 }
 loop();
