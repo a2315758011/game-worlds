@@ -24,13 +24,13 @@
     },
     {
       "num": 3,
-      "id": "procedural-3d-5",
-      "name": "生存建造",
+      "id": "procedural-3d",
+      "name": "玩法测试游戏demo世界",
       "creator": "jiaming",
-      "description": "3D 生存建造原型：采集资源、合成装备、盖房扎营，白天囤积、夜晚打怪，NPC 给任务，自动存档断点续玩。",
-      "url": "games/procedural-3d-5/index.html",
+      "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
+      "url": "games/procedural-3d/index.html",
       "cover": "forest",
-      "icon": "⛺",
+      "icon": "🌲",
       "status": "open"
     },
     {
@@ -101,13 +101,13 @@
     },
     {
       "num": 10,
-      "id": "procedural-3d",
-      "name": "玩法测试游戏demo世界",
+      "id": "procedural-3d-5",
+      "name": "生存建造",
       "creator": "jiaming",
-      "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
-      "url": "games/procedural-3d/index.html",
+      "description": "3D 生存建造原型：采集资源、合成装备、盖房扎营，白天囤积、夜晚打怪，NPC 给任务，自动存档断点续玩。",
+      "url": "games/procedural-3d-5/index.html",
       "cover": "forest",
-      "icon": "🌲",
+      "icon": "⛺",
       "status": "open"
     },
     {
