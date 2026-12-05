@@ -13,6 +13,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
  box-shadow:0 2px 0 #4a2c12, inset 0 1px 0 #b07a45;text-shadow:1px 1px 0 #3a2410;pointer-events:none}
 #hud .bar{display:inline-block;width:64px;height:8px;background:#3a2410;border-radius:4px;vertical-align:middle;margin:0 4px;overflow:hidden}
 #hud .bar i{display:block;height:100%;background:linear-gradient(#ffe27a,#e8a020);border-radius:4px}
+#clock{position:fixed;top:8px;right:8px;z-index:5;font:700 13px/1.5 "PingFang SC","Microsoft YaHei",monospace;color:#fff;background:#00000055;padding:4px 12px;border-radius:999px}
 #msg{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:5;font:700 15px "PingFang SC","Microsoft YaHei",monospace;
  color:#fff;text-shadow:1px 1px 0 #000,0 0 8px #0008;background:#000000a0;padding:6px 14px;border-radius:8px;
  pointer-events:none;opacity:0;transition:opacity .25s;max-width:86vw;text-align:center}
@@ -32,6 +33,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 <body>
 <div id="wrap"><canvas id="game"></canvas></div>
 <div id="hud"></div>
+<div id="clock">第1天 · 上午</div>
 <div id="msg"></div>
 <div id="tip">WASD/方向键移动 · E 砍树 · F 钓鱼<br>砍树升级斧头：木斧→铜斧→钢斧→金斧→铱斧</div>
 <div id="joy"><div id="joyk"></div></div>
@@ -148,7 +150,8 @@ for(let i=0;i<10;i++){ // 地上星
 }
 // 玩家
 const P={x:CX*TILE+8,y:(CY+8)*TILE,vx:0,vy:0,face:0,walk:0,chopT:0,castT:0,bite:0};
-let camX=P.x,camY=P.y,shake=0,dayT=0.3,t0=performance.now();
+let camX=P.x,camY=P.y,shake=0,dayT=0.1,t0=performance.now();
+const clockEl=document.getElementById('clock');let dayCount=1;
 
 // ================= 输入 =================
 const keys={};
@@ -283,8 +286,11 @@ flowers.forEach(growFlowerPos);
 
 // ================= 更新 =================
 function update(dt){
- // 昼夜
- dayT=(dayT+dt/150)%1;
+ // 昼夜：上午1分钟+下午1分钟+晚上1分钟，一天共3分钟
+ const prevDayT=dayT;
+ dayT=(dayT+dt/180)%1;
+ if(dayT<prevDayT)dayCount++;
+ clockEl.textContent=`第${dayCount}天 · ${dayT<1/3?'上午':dayT<2/3?'下午':'晚上'}`;
  // 移动
  let mx=(keys['a']||keys['arrowleft']?-1:0)+(keys['d']||keys['arrowright']?1:0)+joyV[0];
  let my=(keys['w']||keys['arrowup']?-1:0)+(keys['s']||keys['arrowdown']?1:0)+joyV[1];
@@ -503,7 +509,11 @@ function draw(){
  }
  g.restore();
  // 昼夜
- const night=Math.max(0,Math.cos(dayT*Math.PI*2))*0.55;
+ const ph=dayT*3;let night=0;
+ if(ph>=1.9&&ph<2.2)night=(ph-1.9)/0.3*0.55;
+ else if(ph>=2.2&&ph<2.8)night=0.55;
+ else if(ph>=2.8)night=(3-ph)/0.2*0.55;
+ night=Math.max(0,Math.min(0.55,night));
  if(night>0.02){g.fillStyle=`rgba(18,28,70,${night})`;g.fillRect(0,0,IW,IH);
   // 萤火虫
   for(let i=0;i<12;i++){
