@@ -1,13 +1,14 @@
 // dlc/forest-biome.js — 山毛榉森林生物群系（单人沙盒新地图主题）
 // 观感方向致敬 akella《Nest: under the beeches》（Codevember 2026 第24天）：
-// 层叠树冠 / 体积耶稣光 / 漂浮光尘 / 盘旋猛禽 / 实时季节切换（秋冬落叶飘雪）。
+// 密林 / 封闭树冠 / 体积耶稣光 / 空气感雾 / 漂浮光尘 / 盘旋猛禽 / 实时季节切换（秋冬落叶飘雪）。
 // 全部代码从零实现，未复制其任何源码。
-// 树木：Quaternius「Stylized Nature Megakit」白桦模型（CC0 1.0 公有领域，无许可负担），
-//   减面后几何数据内置于 dlc/forest-tree-data.js，贴图在 assets/forest/（见该目录 COLLECTION.md）。
+// 植被：Quaternius「Stylized Nature Megakit」（CC0 1.0 公有领域，无许可负担）——
+//   白桦5变体 / 枯木 / 灌木3种 / 蕨类 / 草丛 / 三叶草 / 蘑菇 / 石头，几何数据内置 dlc/forest-tree-data.js，
+//   贴图在 assets/forest/（见该目录 COLLECTION.md）。
 // 接线：index.html 沙盒分支 ?biome=forest 时
 //   import('./dlc/forest-biome.js') → initForestBiome({THREE,scene,sun,mats,skyMat,SB_SIZE,SB_MAP_ID,toast})
 // 自持 rAF；季节指数趋近过渡（约2-3秒）；无 document 环境（桩测试）自动跳过 UI/rAF/贴图。
-// 树木为纯景观：不进 pickables、无碰撞，不影响建造/联机/存档链路。
+// 植被为纯景观：不进 pickables、无碰撞，不影响建造/联机/存档链路。
 
 import { treeMeshes } from './forest-tree-data.js';
 
@@ -30,12 +31,12 @@ export function initForestBiome(ctx) {
   group.name = 'forestBiome';
   scene.add(group);
 
-  // ---------- 季节调色板 ----------
+  // ---------- 季节调色板（Nest向：雾更浓偏蓝绿、光束更亮、地面深棕绿腐殖土） ----------
   const SEASONS = {
-    spring: { fog: 0xdcefe0, skyHor: 0xe4f2e6, skyZen: 0x5f9cc9, sunC: 0xfff0c8, sunI: 2.3, grass: 0x7fae66, canopyScale: 1, dust: 0.5, snow: 0, ray: 0xfff6dd, rayI: 0.9 },
-    summer: { fog: 0xcfe4ea, skyHor: 0xd8ecef, skyZen: 0x4f8ecb, sunC: 0xffe3b8, sunI: 2.45, grass: 0x739b62, canopyScale: 1, dust: 1, snow: 0, ray: 0xfff2cc, rayI: 1 },
-    autumn: { fog: 0xe8d6ae, skyHor: 0xf0dcb0, skyZen: 0x6f93c0, sunC: 0xffd9a0, sunI: 2.15, grass: 0x9a9a58, canopyScale: 0.96, dust: 0.8, snow: 0, ray: 0xffdf9e, rayI: 1.1 },
-    winter: { fog: 0xd7e0ea, skyHor: 0xe2e9f2, skyZen: 0x9db8d6, sunC: 0xe8f0f8, sunI: 1.55, grass: 0xdfe6ec, canopyScale: 0.05, dust: 0.15, snow: 1, ray: 0xdfe9f5, rayI: 0.55 },
+    spring: { fog: 0xc2d8ce, skyHor: 0xdcebe4, skyZen: 0x5f9cc9, sunC: 0xfff0c8, sunI: 2.3, grass: 0x55663d, dust: 0.5, snow: 0, ray: 0xfff6dd, rayI: 1.3, shrink: { leaf: 1, bush: 1, fern: 1, clover: 1 } },
+    summer: { fog: 0xb4d0cc, skyHor: 0xd4e8e6, skyZen: 0x4f8ecb, sunC: 0xffe3b8, sunI: 2.45, grass: 0x4a5c38, dust: 1, snow: 0, ray: 0xfff2cc, rayI: 1.5, shrink: { leaf: 1, bush: 1, fern: 1, clover: 1 } },
+    autumn: { fog: 0xd6c9a4, skyHor: 0xe8dcb4, skyZen: 0x6f93c0, sunC: 0xffd9a0, sunI: 2.15, grass: 0x5f5733, dust: 0.8, snow: 0, ray: 0xffdf9e, rayI: 1.4, shrink: { leaf: 1, bush: 1, fern: 1, clover: 1 } },
+    winter: { fog: 0xcfd9e2, skyHor: 0xe0e8f0, skyZen: 0x9db8d6, sunC: 0xe8f0f8, sunI: 1.55, grass: 0x6b6d60, dust: 0.15, snow: 1, ray: 0xdfe9f5, rayI: 0.7, shrink: { leaf: 0.05, bush: 0.15, fern: 0.05, clover: 0.1 } },
   };
 
   // ---------- 环境当前值（指数趋近目标季节） ----------
@@ -43,43 +44,32 @@ export function initForestBiome(ctx) {
     fog: new THREE.Color(SEASONS.summer.fog), skyHor: new THREE.Color(SEASONS.summer.skyHor),
     skyZen: new THREE.Color(SEASONS.summer.skyZen), sunC: new THREE.Color(SEASONS.summer.sunC),
     sunI: SEASONS.summer.sunI, grass: new THREE.Color(SEASONS.summer.grass),
-    canopyScale: 1, dust: 1, snow: 0, ray: new THREE.Color(SEASONS.summer.ray), rayI: 1,
+    dust: 1, snow: 0, ray: new THREE.Color(SEASONS.summer.ray), rayI: 1.5,
+    shrink: { leaf: 1, bush: 1, fern: 1, clover: 1 },
   };
   let target = 'summer';
   const origGrass = mats && mats.grass ? mats.grass.color.clone() : null;
   const origFog = scene.fog ? scene.fog.color.clone() : null;
   const origFogNear = scene.fog ? scene.fog.near : null;
   const origFogFar = scene.fog ? scene.fog.far : null;
-  // Nest向：雾收近，林间空气感（薄雾弥漫）
-  if (scene.fog) { scene.fog.near = S * 0.18; scene.fog.far = S * 0.8 + 30; }
+  // Nest向：雾收近收浓，林间空气感（薄雾弥漫）
+  if (scene.fog) { scene.fog.near = S * 0.12; scene.fog.far = S * 0.6 + 20; }
   const origBg = scene.background && scene.background.isColor ? scene.background.clone() : null;
   const origSunC = sun ? sun.color.clone() : null;
   const origSunI = sun ? sun.intensity : 0;
   const origSkyHor = skyMat ? skyMat.uniforms.horizonColor.value.clone() : null;
   const origSkyZen = skyMat ? skyMat.uniforms.topColor.value.clone() : null;
 
-  // ---------- 真实树模型（CC0 白桦，5变体实例化） ----------
-  const TREES = Math.max(400, Math.min(7000, Math.round(S * S / 12)));
-  const CLEAR_R = 9; // 出生点空地
-  const treePos = new Float32Array(TREES * 2);   // x,z
-  const treeH = new Float32Array(TREES);         // 树高（米）
-  let nTree = 0;
-  for (let i = 0; i < TREES * 3 && nTree < TREES; i++) {
-    const x = (rnd() * 2 - 1) * (HALF - 1.5), z = (rnd() * 2 - 1) * (HALF - 1.5);
-    if (Math.hypot(x, z) < CLEAR_R) continue;
-    treePos[nTree * 2] = x; treePos[nTree * 2 + 1] = z;
-    treeH[nTree] = 12 + rnd() * 8;
-    nTree++;
+  // ---------- 模型记录（CC0，按组配对） ----------
+  const recs = treeMeshes();
+  const byGroup = new Map();
+  for (const r of recs) {
+    if (!byGroup.has(r.group)) byGroup.set(r.group, []);
+    byGroup.get(r.group).push(r);
   }
-
-  // 模型高约13.3米，按目标树高换算缩放
-  const MODEL_H = 13.3;
-  const variants = new Map(); // variant -> {trunk, leaf}
-  for (const m of treeMeshes()) {
-    if (!variants.has(m.variant)) variants.set(m.variant, {});
-    variants.get(m.variant)[m.leaf ? 'leaf' : 'trunk'] = m;
-  }
-  const N_VAR = variants.size;
+  const birchTrunks = (byGroup.get('birch') || []).filter(r => !r.leaf);
+  const birchLeafs = (byGroup.get('birch') || []).filter(r => r.leaf);
+  const N_VAR = Math.min(birchTrunks.length, birchLeafs.length);
 
   function buildGeo(m, recenter) {
     const g = new THREE.BufferGeometry();
@@ -90,8 +80,16 @@ export function initForestBiome(ctx) {
     if (recenter) g.translate(-m.center[0], -m.center[1], -m.center[2]);
     return g;
   }
+  // 模型原始高度（米），用于按目标高度换算缩放（逐记录独立计算）
+  const geoH = new Map();
+  for (const r of recs) {
+    let mn = Infinity, mx = -Infinity;
+    const p = r.position;
+    for (let i = 1; i < p.length; i += 3) { if (p[i] < mn) mn = p[i]; if (p[i] > mx) mx = p[i]; }
+    geoH.set(r, Math.max(0.01, mx - mn));
+  }
 
-  // 贴图（浏览器异步加载；桩环境用纯色兜底）
+  // ---------- 贴图与材质（按材质键缓存；桩环境跳过贴图） ----------
   const texLoader = hasDoc ? new THREE.TextureLoader() : null;
   const texURL = f => new URL('../assets/forest/' + f, import.meta.url).href;
   function loadTex(file, srgb) {
@@ -100,118 +98,234 @@ export function initForestBiome(ctx) {
     if (srgb && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
-  const barkMap = loadTex('bark.jpg', true);
-  const barkNormal = loadTex('bark-normal.jpg', false);
-  const leafMap = loadTex('leaves.png', true);
+  const MAT_DEF = {
+    bark: { map: 'bark.jpg', normal: 'bark-normal.jpg', rough: 0.92 },
+    leaf: { map: 'leaves.png', double: true, alpha: 0.2, rough: 0.85 },
+    barkdead: { map: 'bark-dead.jpg', normal: 'bark-dead-normal.jpg', rough: 0.95 },
+    leafbush1: { map: 'leaves-bush1.png', double: true, alpha: 0.2, rough: 0.85 },
+    leafbush2: { map: 'leaves-bush2.png', double: true, alpha: 0.2, rough: 0.85 },
+    leafbush3: { map: 'leaves-bush3.png', double: true, alpha: 0.2, rough: 0.85 },
+    fern: { map: 'leaves-fern.png', double: true, alpha: 0.2, rough: 0.85 },
+    grass: { map: 'grass.png', double: true, alpha: 0.2, rough: 0.85 },
+    mush: { map: 'mushrooms.jpg', rough: 0.7 },
+    rock: { map: 'rocks.jpg', rough: 0.95 },
+    pebble: { map: 'pebbles.jpg', rough: 0.95 },
+  };
+  const matCache = new Map();
+  function matFor(key) {
+    if (matCache.has(key)) return matCache.get(key);
+    const d = MAT_DEF[key] || {};
+    const m = new THREE.MeshStandardMaterial({
+      color: 0xffffff, roughness: d.rough || 0.9,
+      map: d.map ? loadTex(d.map, true) : null,
+      normalMap: d.normal ? loadTex(d.normal, false) : null,
+      side: d.double ? THREE.DoubleSide : THREE.FrontSide,
+      alphaTest: d.alpha || 0,
+    });
+    matCache.set(key, m);
+    return m;
+  }
 
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, map: barkMap, normalMap: barkNormal });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, map: leafMap, side: THREE.DoubleSide, alphaTest: 0.2 });
-
-  // 每变体实例分桶
-  const buckets = Array.from({ length: N_VAR }, () => []);
-  for (let i = 0; i < nTree; i++) buckets[i % N_VAR].push(i);
+  // ---------- 散布工具 ----------
+  const CLEAR_R = 9; // 出生点空地
+  function scatter(n) {
+    const pts = [];
+    for (let i = 0; i < n * 4 && pts.length < n; i++) {
+      const x = (rnd() * 2 - 1) * (HALF - 1.5), z = (rnd() * 2 - 1) * (HALF - 1.5);
+      if (Math.hypot(x, z) < CLEAR_R) continue;
+      pts.push([x, z]);
+    }
+    return pts;
+  }
 
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
-  const _c = new THREE.Vector3();
-  const trunkMeshes = [], leafMeshes = [];
-  let leafTris = 0;
-  for (let v = 0; v < N_VAR; v++) {
-    const vm = variants.get(v + 1);
-    if (!vm || !vm.trunk || !vm.leaf) continue;
-    const list = buckets[v];
-    if (!list.length) continue;
-    const count = list.length;
+  const allInst = [];      // 全部 InstancedMesh（dispose 用）
+  const tintMeshes = [];   // 可染色的实例网格 {mesh, pal, off}
+  const shrinkSets = [];   // 冬季收缩的实例网格 {mesh, cat, base, applied}
 
-    // 树干：枢轴在树根
-    const tg = buildGeo(vm.trunk, false);
-    const trunks = new THREE.InstancedMesh(tg, trunkMat, count);
-    trunks.castShadow = true; trunks.frustumCulled = false;
-
-    // 树叶：几何重定位到树冠中心，缩放绕中心收放（冬季落叶缩没）
-    const lg = buildGeo(vm.leaf, true);
-    const leaves = new THREE.InstancedMesh(lg, leafMat, count);
-    leaves.castShadow = true; leaves.frustumCulled = false;
-
-    for (let k = 0; k < count; k++) {
-      const i = list[k];
-      const h = treeH[i], s = h / MODEL_H;
-      const x = treePos[i * 2], z = treePos[i * 2 + 1];
-      _e.set((rnd() - 0.5) * 0.05, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.05);
+  // 通用实例化：rec=模型记录, pts=散布点, hRange=[min,max]目标高度(米), opt={recenter,tint,shrink,bury}
+  function buildInstanced(rec, pts, hRange, opt) {
+    opt = opt || {};
+    const h0 = geoH.get(rec) || 1;
+    const g = buildGeo(rec, opt.recenter);
+    const mesh = new THREE.InstancedMesh(g, matFor(rec.mat), pts.length);
+    mesh.frustumCulled = false;
+    mesh.castShadow = !!opt.shadow;
+    for (let k = 0; k < pts.length; k++) {
+      const h = hRange[0] + rnd() * (hRange[1] - hRange[0]);
+      const s = h / h0;
+      const [x, z] = pts[k];
+      _e.set((rnd() - 0.5) * 0.06, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.06);
       _q.setFromEuler(_e);
-      // 树干
-      _p.set(x, 0, z); _s.set(s, s, s);
+      const y = opt.recenter ? rec.center[1] * s : -(opt.bury ? rnd() * 0.12 * s : 0);
+      _p.set(x, y, z); _s.set(s, s, s);
       _m.compose(_p, _q, _s);
-      trunks.setMatrixAt(k, _m);
-      const g2 = 0.82 + rnd() * 0.16;
-      trunks.setColorAt(k, new THREE.Color(g2, g2, g2 * 0.97));
-      // 树叶：位置=树根+旋转后的冠心偏移，缩放绕冠心
-      _c.set(vm.leaf.center[0] * s, vm.leaf.center[1] * s, vm.leaf.center[2] * s).applyQuaternion(_q);
-      _p.set(x + _c.x, _c.y, z + _c.z);
-      _s.set(s, s, s);
-      _m.compose(_p, _q, _s);
-      leaves.setMatrixAt(k, _m);
+      mesh.setMatrixAt(k, _m);
+      if (opt.gray) { const g2 = 0.82 + rnd() * 0.16; mesh.setColorAt(k, new THREE.Color(g2, g2, g2 * 0.97)); }
     }
-    group.add(trunks); group.add(leaves);
-    trunkMeshes.push(trunks); leafMeshes.push(leaves);
-    leafTris += vm.leaf.indexCount / 3;
+    if (opt.recenter || opt.gray) { if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    if (opt.shrink) {
+      shrinkSets.push({ mesh, cat: opt.shrink, base: Float32Array.from(mesh.instanceMatrix.array), applied: 1 });
+    }
+    group.add(mesh);
+    allInst.push(mesh);
+    return mesh;
   }
 
-  // 季节叶色（白贴图 × 实例色）
-  const NL = nTree;
-  const colSpring = new Float32Array(NL * 3), colSummer = new Float32Array(NL * 3), colAutumn = new Float32Array(NL * 3), colWinter = new Float32Array(NL * 3);
-  const colNow = new Float32Array(NL * 3);
+  // ---------- 季节调色板（白贴图 × 实例色；分类别独立过渡） ----------
   const AUTUMN_P = [[0.85, 0.63, 0.2], [0.79, 0.44, 0.18], [0.71, 0.27, 0.12], [0.88, 0.7, 0.24]];
-  const leafMeshesOffset = new Map(); // leafMesh -> 在调色板数组中的实例偏移
-  {
-    let k = 0;
-    for (const leaves of leafMeshes) {
-      leafMeshesOffset.set(leaves, k);
-      for (let j = 0; j < leaves.count; j++, k++) {
-        const jit = 0.9 + rnd() * 0.2;
-        const sp = [0.62 * jit, 0.78 * jit, 0.4 * jit];       // 春·嫩绿
-        const su = [0.26 * jit, 0.46 * jit, 0.22 * jit];      // 夏·浓郁深绿
-        const au = AUTUMN_P[(rnd() * AUTUMN_P.length) | 0];   // 秋·金橙红
-        const wi = [0.38, 0.33, 0.26];                        // 冬·残褐
-        colSpring.set(sp, k * 3); colSummer.set(su, k * 3); colAutumn.set(au, k * 3); colWinter.set(wi, k * 3);
-        colNow.set(su, k * 3);
-      }
+  const PAL_DEF = {
+    leaf: { spring: [0.62, 0.78, 0.40], summer: [0.26, 0.46, 0.22], autumn: null, winter: [0.38, 0.33, 0.26] },
+    bush: { spring: [0.52, 0.70, 0.36], summer: [0.30, 0.50, 0.26], autumn: null, winter: [0.42, 0.36, 0.28] },
+    grass: { spring: [0.50, 0.66, 0.34], summer: [0.44, 0.60, 0.30], autumn: [0.72, 0.62, 0.30], winter: [0.70, 0.60, 0.42] },
+  };
+  function buildPal(cat, n) {
+    const d = PAL_DEF[cat];
+    const P = {};
+    for (const k of ['spring', 'summer', 'autumn', 'winter', 'now']) P[k] = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const jit = 0.9 + rnd() * 0.2;
+      const au = d.autumn || AUTUMN_P[(rnd() * AUTUMN_P.length) | 0];
+      const put = (arr, c) => { arr[i * 3] = c[0] * jit; arr[i * 3 + 1] = c[1] * jit; arr[i * 3 + 2] = c[2] * jit; };
+      put(P.spring, d.spring); put(P.summer, d.summer); put(P.autumn, au); put(P.winter, d.winter); put(P.now, d.summer);
     }
-  }
-  let lastAppliedScale = 1;
-  function applyCanopyScale(f) {
-    for (const leaves of leafMeshes) {
-      for (let j = 0; j < leaves.count; j++) {
-        leaves.getMatrixAt(j, _m);
-        _m.decompose(_p, _q, _s);
-        _s.set(_s.x * f, _s.y * f, _s.z * f); // 缩放绕冠心收放（位置不变）
-        _m.compose(_p, _q, _s);
-        leaves.setMatrixAt(j, _m);
-      }
-      leaves.instanceMatrix.needsUpdate = true;
-    }
-    lastAppliedScale = f;
-  }
-  applyCanopyScale(1);
-  // 初始叶色 = 夏季调色板
-  for (const leaves of leafMeshes) {
-    for (let j = 0; j < leaves.count; j++) {
-      const k = leafMeshesOffset.get(leaves) + j;
-      leaves.setColorAt(j, new THREE.Color(colNow[k * 3], colNow[k * 3 + 1], colNow[k * 3 + 2]));
-    }
-    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+    return P;
   }
 
-  // ---------- 体积耶稣光：林间光柱（加法混合斜面板，Nest向加粗提亮） ----------
+  // ---------- 数量预算（S=120 时的基准值，按面积缩放） ----------
+  const areaK = (S * S) / (120 * 120);
+  const cnt = (base, min) => Math.max(min || 1, Math.round(base * areaK));
+  const N_TREE = Math.max(300, Math.min(9000, Math.round(S * S / 8)));   // 白桦密林
+  const N_DEAD = cnt(25, 8);
+  const N_BUSH = cnt(700, 60);
+  const N_FERN = cnt(600, 50);
+  const N_GRASS = cnt(1500, 120);
+  const N_CLOVER = cnt(400, 30);
+  const N_MUSH = cnt(120, 10);
+  const N_ROCK = cnt(60, 6);
+  const N_PEBBLE = cnt(150, 12);
+
+  // ---------- 白桦密林（5变体，干/叶分离实例化，叶绕冠心收放） ----------
+  const treePts = scatter(N_TREE);
+  const treeH = new Float32Array(treePts.length);
+  for (let i = 0; i < treePts.length; i++) treeH[i] = 12 + rnd() * 8;
+  const palLeaf = buildPal('leaf', treePts.length);
+  {
+    const buckets = Array.from({ length: N_VAR }, () => []);
+    for (let i = 0; i < treePts.length; i++) buckets[i % N_VAR].push(i);
+    let off = 0;
+    for (let v = 0; v < N_VAR; v++) {
+      const list = buckets[v];
+      if (!list.length) continue;
+      const trunkRec = birchTrunks[v], leafRec = birchLeafs[v];
+      const pts = list.map(i => treePts[i]);
+      // 树干：枢轴在树根
+      buildInstanced(trunkRec, pts, [12, 20], { gray: true, shadow: true });
+      // 树叶：几何重定位到冠心，缩放绕冠心（冬季落叶缩没）
+      const leaves = buildInstanced(leafRec, pts, [12, 20], { recenter: true, shrink: 'leaf', shadow: true });
+      tintMeshes.push({ mesh: leaves, pal: palLeaf, off });
+      off += pts.length;
+    }
+  }
+
+  // ---------- 枯木 / 灌木 / 地被 / 点缀 ----------
+  const palBush = buildPal('bush', N_BUSH);
+  const palGrass = buildPal('grass', N_GRASS);
+  const diag = { dead: N_DEAD, bush: N_BUSH, fern: N_FERN, grass: N_GRASS, clover: N_CLOVER, mush: N_MUSH, rock: N_ROCK, pebble: N_PEBBLE };
+  const split = (total, n) => { const a = []; let left = total; for (let i = 0; i < n; i++) { const v = i === n - 1 ? left : Math.round(total / n); a.push(v); left -= v; } return a; };
+
+  // 枯木（不落叶，深灰树皮）
+  {
+    const recs2 = byGroup.get('dead') || [];
+    const ns = split(N_DEAD, recs2.length);
+    recs2.forEach((r, i) => buildInstanced(r, scatter(ns[i]), [7, 13], { gray: true, shadow: true }));
+  }
+  // 灌木3种（叶可染色，冬季叶丛收缩）
+  {
+    const recs2 = ['bush1', 'bush2', 'bush3'].map(k => (byGroup.get(k) || [])[0]).filter(Boolean);
+    const ns = split(N_BUSH, recs2.length);
+    let off = 0;
+    recs2.forEach((r, i) => {
+      const mesh = buildInstanced(r, scatter(ns[i]), [1.2, 2.4], { recenter: true, shrink: 'bush', shadow: true });
+      tintMeshes.push({ mesh, pal: palBush, off });
+      off += ns[i];
+    });
+  }
+  // 蕨类（自带绿色不染，冬季缩没）
+  {
+    const recs2 = byGroup.get('fern') || [];
+    const ns = split(N_FERN, recs2.length);
+    recs2.forEach((r, i) => buildInstanced(r, scatter(ns[i]), [0.5, 0.9], { recenter: true, shrink: 'fern' }));
+  }
+  // 草丛（可染枯黄，冬季不缩）
+  {
+    const recs2 = byGroup.get('grass') || [];
+    const ns = split(N_GRASS, recs2.length);
+    let off = 0;
+    recs2.forEach((r, i) => {
+      const mesh = buildInstanced(r, scatter(ns[i]), [0.4, 0.8], { recenter: false });
+      tintMeshes.push({ mesh, pal: palGrass, off });
+      off += ns[i];
+    });
+  }
+  // 三叶草（自带绿色不染，冬季收缩）
+  {
+    const r = (byGroup.get('clover') || [])[0];
+    if (r) buildInstanced(r, scatter(N_CLOVER), [0.2, 0.4], { recenter: true, shrink: 'clover' });
+  }
+  // 蘑菇 / 石头 / 卵石（不变色不收缩）
+  {
+    const recs2 = byGroup.get('mush') || [];
+    const ns = split(N_MUSH, recs2.length);
+    recs2.forEach((r, i) => buildInstanced(r, scatter(ns[i]), [0.25, 0.5], {}));
+    const rk = byGroup.get('rock') || [];
+    const nr = split(N_ROCK, rk.length);
+    rk.forEach((r, i) => buildInstanced(r, scatter(nr[i]), [0.5, 1.5], { bury: true }));
+    const pb = byGroup.get('pebble') || [];
+    const np = split(N_PEBBLE, pb.length);
+    pb.forEach((r, i) => buildInstanced(r, scatter(np[i]), [0.15, 0.4], { bury: true }));
+  }
+
+  // ---------- 收缩与染色应用 ----------
+  function applyShrink() {
+    for (const st of shrinkSets) {
+      const f = env.shrink[st.cat];
+      if (Math.abs(f - st.applied) < 0.004) continue;
+      const arr = st.mesh.instanceMatrix.array, base = st.base;
+      for (let i = 0; i < arr.length; i += 16) {
+        for (let c = 0; c < 3; c++) { // 三个基向量列整体缩放（保持旋转）
+          arr[i + c] = base[i + c] * f;
+          arr[i + c + 4] = base[i + c + 4] * f;
+          arr[i + c + 8] = base[i + c + 8] * f;
+        }
+      }
+      st.mesh.instanceMatrix.needsUpdate = true;
+      st.applied = f;
+    }
+  }
+  function applyTint() {
+    for (const tm of tintMeshes) {
+      const { mesh, pal, off } = tm;
+      for (let j = 0; j < mesh.count; j++) {
+        const k = off + j;
+        mesh.setColorAt(j, new THREE.Color(pal.now[k * 3], pal.now[k * 3 + 1], pal.now[k * 3 + 2]));
+      }
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+  applyTint();
+
+  // ---------- 体积耶稣光：林间光柱（加法混合斜面板，Nest向加多加亮） ----------
   const rays = [];
-  const N_RAY = Math.max(10, Math.min(26, Math.round(S / 10)));
+  const N_RAY = Math.max(14, Math.min(40, Math.round(S / 6)));
   for (let i = 0; i < N_RAY; i++) {
     const w = 3 + rnd() * 3.5, h = 16 + rnd() * 12;
-    const mat = new THREE.MeshBasicMaterial({ color: 0xfff2cc, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfff2cc, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     ray.position.set((rnd() * 2 - 1) * HALF * 0.92, h * 0.42 + 1.5, (rnd() * 2 - 1) * HALF * 0.92);
     ray.rotation.set(-0.4 + rnd() * 0.12, rnd() * Math.PI, 0.34 + rnd() * 0.14);
     ray.userData.phase = rnd() * Math.PI * 2;
-    ray.userData.base = 0.08 + rnd() * 0.09;
+    ray.userData.base = 0.12 + rnd() * 0.12;
     rays.push(ray); group.add(ray);
   }
 
@@ -227,10 +341,10 @@ export function initForestBiome(ctx) {
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     const mistTex = new THREE.CanvasTexture(mistCanvas);
-    const N_MIST = Math.max(8, Math.min(20, Math.round(S / 14)));
+    const N_MIST = Math.max(10, Math.min(26, Math.round(S / 10)));
     for (let i = 0; i < N_MIST; i++) {
       const w = 16 + rnd() * 26;
-      const mat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, opacity: 0.05 + rnd() * 0.07, depthWrite: false, fog: false, color: 0xeef4f2 });
+      const mat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, opacity: 0.06 + rnd() * 0.08, depthWrite: false, fog: false, color: 0xe8f2ee });
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, w * (0.6 + rnd() * 0.4)), mat);
       mist.rotation.x = -Math.PI / 2;
       mist.rotation.z = rnd() * Math.PI;
@@ -259,8 +373,8 @@ export function initForestBiome(ctx) {
   const lGeo = new THREE.BufferGeometry();
   const lPos = new Float32Array(L_COUNT * 3), lCol = new Float32Array(L_COUNT * 3), lSeed = new Float32Array(L_COUNT * 2);
   for (let i = 0; i < L_COUNT; i++) {
-    const ti = (rnd() * nTree) | 0;
-    lPos[i * 3] = treePos[ti * 2] + (rnd() - 0.5) * 4; lPos[i * 3 + 1] = treeH[ti] * (0.7 + rnd() * 0.5); lPos[i * 3 + 2] = treePos[ti * 2 + 1] + (rnd() - 0.5) * 4;
+    const ti = (rnd() * treePts.length) | 0;
+    lPos[i * 3] = treePts[ti][0] + (rnd() - 0.5) * 4; lPos[i * 3 + 1] = treeH[ti] * (0.7 + rnd() * 0.5); lPos[i * 3 + 2] = treePts[ti][1] + (rnd() - 0.5) * 4;
     const c = AUTUMN_P[(rnd() * AUTUMN_P.length) | 0];
     lCol[i * 3] = c[0]; lCol[i * 3 + 1] = c[1]; lCol[i * 3 + 2] = c[2];
     lSeed[i * 2] = rnd() * Math.PI * 2; lSeed[i * 2 + 1] = 0.6 + rnd() * 0.9;
@@ -268,9 +382,9 @@ export function initForestBiome(ctx) {
   lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
   lGeo.setAttribute('color', new THREE.BufferAttribute(lCol, 3));
   const lMat = new THREE.PointsMaterial({ size: 0.28, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true });
-  const leaves = new THREE.Points(lGeo, lMat);
-  leaves.frustumCulled = false;
-  group.add(leaves);
+  const leafFall = new THREE.Points(lGeo, lMat);
+  leafFall.frustumCulled = false;
+  group.add(leafFall);
 
   // ---------- 猛禽：盘旋滑翔的剪影 ----------
   const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e242c, side: THREE.DoubleSide, fog: true });
@@ -290,7 +404,6 @@ export function initForestBiome(ctx) {
 
   // ---------- 季节切换 ----------
   const _c1 = new THREE.Color();
-  function seasonArr(s) { return s === 'spring' ? colSpring : s === 'autumn' ? colAutumn : s === 'winter' ? colWinter : colSummer; }
   function setSeason(s, instant) {
     if (!SEASONS[s]) return false;
     target = s;
@@ -310,15 +423,21 @@ export function initForestBiome(ctx) {
     if (mats && mats.grass) lerpC(mats.grass.color, T.grass);
     lerpC(env.ray, T.ray); env.rayI += (T.rayI - env.rayI) * k;
     env.dust += (T.dust - env.dust) * k; env.snow += (T.snow - env.snow) * k;
-    env.canopyScale += (T.canopyScale - env.canopyScale) * k;
-    const ta = seasonArr(target);
-    for (let i = 0; i < NL * 3; i++) colNow[i] += (ta[i] - colNow[i]) * k;
-    for (const leaves of leafMeshes) leaves.instanceColor.needsUpdate = true;
+    // 分类别叶色过渡
+    const palByCat = { leaf: palLeaf, bush: palBush, grass: palGrass };
+    for (const cat of ['leaf', 'bush', 'grass']) {
+      const src = palByCat[cat];
+      const ta = target === 'spring' ? src.spring : target === 'autumn' ? src.autumn : target === 'winter' ? src.winter : src.summer;
+      for (let i = 0; i < src.now.length; i++) src.now[i] += (ta[i] - src.now[i]) * k;
+    }
+    for (const tm of tintMeshes) if (tm.mesh.instanceColor) tm.mesh.instanceColor.needsUpdate = true;
+    // 分类别收缩过渡
+    for (const cat of ['leaf', 'bush', 'fern', 'clover']) env.shrink[cat] += (T.shrink[cat] - env.shrink[cat]) * k;
+    applyShrink();
     pMat.opacity = 0.35 + env.dust * 0.2 + env.snow * 0.45;
     pMat.size = 0.12 + env.snow * 0.1;
     lerpC(pMat.color, env.snow > 0.5 ? 0xffffff : 0xfff2cf);
     lMat.opacity = Math.max(env.dust - 0.55, 0) * 1.6 * (target === 'autumn' ? 1 : 0.35);
-    if (Math.abs(env.canopyScale - lastAppliedScale) > 0.004) applyCanopyScale(env.canopyScale);
   }
 
   // ---------- 每帧更新 ----------
@@ -344,7 +463,7 @@ export function initForestBiome(ctx) {
       for (let i = 0; i < L_COUNT; i++) {
         la[i * 3] += Math.sin(elapsed * 1.7 + lSeed[i * 2]) * 0.9 * dt;
         la[i * 3 + 1] -= lSeed[i * 2 + 1] * dt;
-        if (la[i * 3 + 1] < 0.15) { const ti = (rnd() * nTree) | 0; la[i * 3] = treePos[ti * 2] + (rnd() - 0.5) * 4; la[i * 3 + 1] = treeH[ti] * (0.7 + rnd() * 0.5); la[i * 3 + 2] = treePos[ti * 2 + 1] + (rnd() - 0.5) * 4; }
+        if (la[i * 3 + 1] < 0.15) { const ti = (rnd() * treePts.length) | 0; la[i * 3] = treePts[ti][0] + (rnd() - 0.5) * 4; la[i * 3 + 1] = treeH[ti] * (0.7 + rnd() * 0.5); la[i * 3 + 2] = treePts[ti][1] + (rnd() - 0.5) * 4; }
       }
       lGeo.attributes.position.needsUpdate = true;
     }
@@ -387,14 +506,25 @@ export function initForestBiome(ctx) {
   try { saved = localStorage.getItem('gw3d_forest_season_' + mapId) || 'summer'; } catch (e) {}
   setSeason(SEASONS[saved] ? saved : 'summer', true);
 
+  let leafTris = 0;
+  for (const r of birchLeafs) leafTris += r.indexCount / 3;
+
   return {
     setSeason, getSeason: () => target, update,
     dispose() {
       if (rafId) cancelAnimationFrame(rafId); if (panel) panel.remove(); scene.remove(group);
-      for (const t of trunkMeshes.concat(leafMeshes)) { t.geometry.dispose(); if (t.instanceColor) t.instanceColor = null; }
-      trunkMat.dispose(); leafMat.dispose();
+      for (const t of allInst) { t.geometry.dispose(); if (t.instanceColor) t.instanceColor = null; }
+      for (const m of matCache.values()) m.dispose();
+      matCache.clear();
       if (origGrass && mats && mats.grass) mats.grass.color.copy(origGrass); if (origFog && scene.fog) { scene.fog.color.copy(origFog); if (origFogNear != null) scene.fog.near = origFogNear; if (origFogFar != null) scene.fog.far = origFogFar; } if (origBg) scene.background.copy(origBg); if (sun) { sun.color.copy(origSunC); sun.intensity = origSunI; } if (skyMat) { skyMat.uniforms.horizonColor.value.copy(origSkyHor); skyMat.uniforms.topColor.value.copy(origSkyZen); }
     },
-    _diag: () => ({ trees: nTree, variants: N_VAR, leafTris: Math.round(leafTris), rays: rays.length, mists: mists.length, particles: P_COUNT, canopyScale: env.canopyScale, season: target }),
+    _diag: () => ({
+      trees: treePts.length, variants: N_VAR, leafTris: Math.round(leafTris),
+      dead: diag.dead, bush: diag.bush, fern: diag.fern, grass: diag.grass,
+      clover: diag.clover, mush: diag.mush, rock: diag.rock, pebble: diag.pebble,
+      rays: rays.length, mists: mists.length, particles: P_COUNT,
+      shrinkLeaf: env.shrink.leaf, shrinkBush: env.shrink.bush, shrinkFern: env.shrink.fern, shrinkClover: env.shrink.clover,
+      season: target,
+    }),
   };
 }

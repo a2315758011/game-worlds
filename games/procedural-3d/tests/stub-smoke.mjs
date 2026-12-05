@@ -3120,8 +3120,11 @@ console.log('套件75：自动错误上报');
     const api = fb.initForestBiome({THREE, scene:scene2, sun:sun2, mats:{grass:grassMat}, skyMat:null, SB_SIZE:120, SB_MAP_ID:'stub-test', toast:()=>{}});
     const d = api._diag();
     ok(api.getSeason()==='summer', '森林初始季节=summer');
-    ok(d.trees>=260 && d.variants===5 && d.leafTris>0, `森林规模合理（${d.trees}树/5变体/${d.leafTris}叶面）`);
-    ok(d.rays>=8 && d.particles>=10000, `光柱与粒子预算到位（${d.rays}光柱/${d.particles}粒子）`);
+    ok(d.trees>=1000 && d.variants===5 && d.leafTris>8000, `密林规模（${d.trees}树/5变体/${d.leafTris}叶面）`);
+    ok(d.dead>=20, `枯木到位（${d.dead}棵）`);
+    ok(d.bush>=600 && d.fern>=500 && d.grass>=1300 && d.clover>=350, `地被灌丛到位（灌${d.bush}/蕨${d.fern}/草${d.grass}/三叶草${d.clover}）`);
+    ok(d.mush>=100 && d.rock+d.pebble>=180, `点缀到位（菇${d.mush}/石${d.rock}+卵${d.pebble}）`);
+    ok(d.rays>=14 && d.particles>=10000, `光柱与粒子预算到位（${d.rays}光柱/${d.particles}粒子）`);
     // 树干实例坐标核对：从实例矩阵取位置，出生点半径内不允许有树
     {
       let found = null;
@@ -3131,11 +3134,12 @@ console.log('套件75：自动错误上报');
       for(let i=0;i<found.count;i++){ found.getMatrixAt(i, _m2); _m2.decompose(_v2, _q2, _s2); if(Math.hypot(_v2.x, _v2.z) < 9) bad++; }
       ok(bad===0, `出生点空地无树（越界 ${bad} 棵）`);
     }
-    // 季节切换：瞬时切冬 → 树冠缩没 + 草地变雪色
+    // 季节切换：瞬时切冬 → 白桦叶/蕨类缩没、灌木收缩、草地变深枯色
     api.setSeason('winter', true);
     const dw = api._diag();
-    ok(api.getSeason()==='winter' && dw.canopyScale<0.1, '瞬时切冬：树冠缩没（冬季落叶）');
-    ok(grassMat.color.getHex()!==0x739b62, '切冬：草地颜色已变（雪景）');
+    ok(api.getSeason()==='winter' && dw.shrinkLeaf<0.1 && dw.shrinkFern<0.1, '瞬时切冬：白桦叶与蕨类缩没（冬季落叶）');
+    ok(dw.shrinkBush<0.2 && dw.shrinkClover<0.15, '瞬时切冬：灌木与三叶草收缩');
+    ok(grassMat.color.getHex()!==0x739b62, '切冬：草地颜色已变');
     // 过渡驱动不抛错
     api.update(0.016); api.update(0.016);
     ok(true, '森林逐帧更新无异常');
