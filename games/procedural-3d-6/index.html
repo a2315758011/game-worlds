@@ -1849,22 +1849,50 @@ function drawMiniTo(ctx, size, now){
   const [plx, ply] = w2mS(pos.x, pos.z);
   ctx.fillStyle = '#00000090'; ctx.fillRect(plx-2.5*s, ply-2.5*s, 5*s, 5*s);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(plx-1.5*s, ply-1.5*s, 3*s, 3*s);
-  if (size >= 300) { // 大图：区域边界（地理分界线）+ 区域名（探索后显示，未探索？？？）
+  if (size >= 300) { // 大图：区域边界（地理分界线）+ 插地小木牌（探索后显示名字，未探索？？？）
     ctx.strokeStyle = '#120a05cc'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
     for (const r of REGIONS) {
       ctx.beginPath();
       r.poly.forEach(([px, pz], i) => { const [mx, my] = w2mS(px, pz); i ? ctx.lineTo(mx, my) : ctx.moveTo(mx, my); });
       ctx.closePath(); ctx.stroke();
     }
-    ctx.font = `bold ${Math.round(size/26)}px "Comic Sans MS","PingFang SC",sans-serif`;
+    const u = size / 480;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const r of REGIONS) {
       const cx = r.poly.reduce((a, p) => a + p[0], 0) / r.poly.length;
       const cz = r.poly.reduce((a, p) => a + p[1], 0) / r.poly.length;
       const [lx, ly] = w2mS(cx, cz);
       const label = regionExplored[r.id] ? r.name : '？？？';
-      ctx.lineWidth = 4; ctx.strokeStyle = '#120a05'; ctx.strokeText(label, lx, ly);
-      ctx.fillStyle = '#f4e6c0'; ctx.fillText(label, lx, ly);
+      ctx.font = `bold ${Math.round(11*u)}px "Comic Sans MS","PingFang SC",sans-serif`;
+      const bw = ctx.measureText(label).width + 10*u, bh = 15*u, ph = 14*u;
+      const by = ly - ph; // 木板底边
+      // 地面小阴影
+      ctx.fillStyle = '#00000040';
+      ctx.beginPath(); ctx.ellipse(lx, ly, 6*u, 2.2*u, 0, 0, 7); ctx.fill();
+      // 插在地上的木桩
+      ctx.fillStyle = '#7a4f28';
+      ctx.fillRect(lx - 1.5*u, by, 3*u, ph);
+      ctx.strokeStyle = '#120a05'; ctx.lineWidth = 1;
+      ctx.strokeRect(lx - 1.5*u, by, 3*u, ph);
+      // 木牌（圆角木板 + 木纹）
+      const bx = lx - bw/2, bty = by - bh, rr = 3*u;
+      ctx.beginPath();
+      ctx.moveTo(bx+rr, bty);
+      ctx.arcTo(bx+bw, bty, bx+bw, bty+bh, rr);
+      ctx.arcTo(bx+bw, bty+bh, bx, bty+bh, rr);
+      ctx.arcTo(bx, bty+bh, bx, bty, rr);
+      ctx.arcTo(bx, bty, bx+bw, bty, rr);
+      ctx.closePath();
+      ctx.fillStyle = '#a8794a'; ctx.fill();
+      ctx.strokeStyle = '#120a05'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = '#00000026'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(bx+3*u, bty+bh*0.32); ctx.lineTo(bx+bw-3*u, bty+bh*0.32); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx+3*u, bty+bh*0.68); ctx.lineTo(bx+bw-3*u, bty+bh*0.68); ctx.stroke();
+      // 牌上的地区名
+      ctx.lineWidth = 3; ctx.strokeStyle = '#120a05';
+      ctx.strokeText(label, lx, bty + bh/2);
+      ctx.fillStyle = '#f4e6c0';
+      ctx.fillText(label, lx, bty + bh/2);
     }
   }
 }
