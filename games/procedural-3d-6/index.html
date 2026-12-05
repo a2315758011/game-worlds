@@ -329,7 +329,7 @@ function mpEnter(code){
  mpE('mpInfo').textContent='正在连接联机节点…';
  import('https://esm.sh/trystero@0.21.6/mqtt').then(mod=>{
   const room=mod.joinRoom({appId:'starlight-island-pixel-mp'},code);
-  const [send,get]=mod.makeAction(room,'st');
+  const [send,get]=room.makeAction('st');
   mpSend=send;
   get((d,pid)=>{
    const isNew=!peers.has(pid);
@@ -338,8 +338,8 @@ function mpEnter(code){
    p.seen=performance.now();peers.set(pid,p);
    if(isNew){say(`👋 ${p.name} 加入了小岛！`);beep(660,0.1,'triangle');}
   });
-  mod.onPeerJoin(room,()=>{say('🤝 有伙伴连上了！');beep(880,0.12,'triangle');});
-  mod.onPeerLeave(room,pid=>{const p=peers.get(pid);if(p)say(`👋 ${p.name} 离开了小岛`);peers.delete(pid);});
+  room.onPeerJoin(()=>{say('🤝 有伙伴连上了！');beep(880,0.12,'triangle');});
+  room.onPeerLeave(pid=>{const p=peers.get(pid);if(p)say(`👋 ${p.name} 离开了小岛`);peers.delete(pid);});
   mpE('mpPanel').style.display='none';
   mpE('mpTag').style.display='block';mpE('mpTag').textContent=`🌐 房间 ${code}`;
   mpE('mpInfo').textContent=`已加入房间 ${code}！把链接 ?room=${code} 发给朋友即可一起玩。进度（星星/木头）各自独立。`;
