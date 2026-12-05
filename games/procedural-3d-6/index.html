@@ -153,16 +153,16 @@ const fill = new THREE.DirectionalLight(0xbfd9ff, 0.35); fill.position.set(-30, 
 const mat = (c, f=false, extra={}) => new THREE.MeshStandardMaterial({color:c, flatShading:f, roughness:0.85, ...extra});
 const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c,f));
 
-// ---------- 地形高度：山丘斜坡的落脚高度（人物与场景物体共用） ----------
+// ---------- 地形高度：山丘斜坡的落脚高度（人物与场景物体共用，余弦弧形轮廓） ----------
 const HILLS = [
-  {x:-16, z:-18, r:11, h:9},
-  {x:20,  z:-22, r:7,  h:6},
+  {x:-16, z:-18, r:16, h:11},
+  {x:20,  z:-22, r:10, h:7},
 ];
 function groundHeight(x, z){
   let h = 0;
   for (const hl of HILLS) {
     const d = Math.hypot(x - hl.x, z - hl.z);
-    if (d < hl.r) h = Math.max(h, hl.h * (1 - d / hl.r));
+    if (d < hl.r) h = Math.max(h, hl.h * (Math.cos(d / hl.r * Math.PI) + 1) / 2);
   }
   return h;
 }
@@ -173,10 +173,22 @@ const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92
 ground.position.y = -3; ground.receiveShadow = true; scene.add(ground);
 const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0x45bfbf, true));
 sand.position.y = -1.1; sand.receiveShadow = true; scene.add(sand); // 顶面与地面齐平(0)，不再埋住湖面/小溪/人物脚底
-const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 10), mat(0x3f9a99));
-hill.position.set(-16, 4.5, -18); hill.castShadow = true; hill.receiveShadow = true; scene.add(hill);
-const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 9), mat(0x4aa8a5));
-hill2.position.set(20, 3, -22); hill2.castShadow = true; scene.add(hill2);
+// 山丘：余弦弧形旋转体（与 groundHeight 轮廓一致），圆润无棱角
+function makeHillMesh(r, h, color){
+  const pts = [];
+  const N = 28;
+  for (let i = 0; i <= N; i++) {
+    const t = 1 - i / N; // 从边缘(t=1, y=0)到山顶(t=0, y=h)
+    pts.push(new THREE.Vector2(r * t, h * (Math.cos(t * Math.PI) + 1) / 2));
+  }
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), mat(color, false, {side:THREE.DoubleSide}));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+const hill = makeHillMesh(16, 11, 0x3f9a99);
+hill.position.set(-16, 0, -18); scene.add(hill);
+const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
+hill2.position.set(20, 0, -22); scene.add(hill2);
 const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32), new THREE.MeshStandardMaterial({color:0x3f7fd4, roughness:0.15, metalness:0.1}));
 lake.position.set(14, 0.32, 16); scene.add(lake);
 
