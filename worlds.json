@@ -159,6 +159,16 @@
       "url": "games/world-30/index.html",
       "cover": "forest",
       "status": "open"
+    },
+    {
+      "num": 17,
+      "id": "star-clicker",
+      "name": "点击星星",
+      "creator": "jiaming",
+      "description": "十八号世界：30 秒手速挑战，满天星星点个不停，星星越小分越高，看看你能不能刷新最高分！手机电脑都能玩。",
+      "url": "games/star-clicker/index.html",
+      "cover": "ice",
+      "status": "open"
     }
   ]
 }
