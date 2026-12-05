@@ -2726,9 +2726,15 @@ function loop(){
   }
   // 相机跟随
   const cd = 11;
-  const cx = pos.x + Math.sin(camYaw) * cd * Math.cos(camPitch);
-  const cz = pos.z + Math.cos(camYaw) * cd * Math.cos(camPitch);
-  const cy = pos.y + 3 + cd * Math.sin(camPitch);
+  let cx = pos.x + Math.sin(camYaw) * cd * Math.cos(camPitch);
+  let cz = pos.z + Math.cos(camYaw) * cd * Math.cos(camPitch);
+  let cy = pos.y + 3 + cd * Math.sin(camPitch);
+  // 进屋后镜头锁在屋内：不穿墙不出顶，转动视角只看到屋内
+  if (jpHouse.fade > 0.05) {
+    cx = Math.max(jpHouse.jx - 6.9, Math.min(jpHouse.jx + 6.9, cx));
+    cz = Math.max(jpHouse.jz - 5.9, Math.min(jpHouse.jz + 5.9, cz));
+    cy = Math.min(pos.y + 6.4, cy);
+  }
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.18);
   camera.lookAt(pos.x, pos.y + 1.8, pos.z);
   drawBars();
