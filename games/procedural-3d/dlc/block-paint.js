@@ -51,6 +51,12 @@ export function rectLabelText(x0, z0, x1, z1, mode) {
   return `${w}×${h} · ${count}格`;
 }
 
+// 0361 可建造边界：四条边线顶点（LineSegments 每段2端点），框出可刷范围防越界盲刷
+export function boundaryPoints(cell, lim) {
+  const w = lim * cell;
+  return [-w,-w, w,-w,  w,w, -w,w,  -w,-w, -w,w,  w,-w, w,w];
+}
+
 // ---------- 运行时（只在沙盒地图内初始化） ----------
 let C = null; // {THREE, scene, SB_SIZE, SB_LIMIT, CELL, toast, onChange, isCellUsed, onEnable}
 let LIM = 0; // 格子序号边界（SB_LIMIT 是世界单位，序号要除以 CELL）
@@ -241,6 +247,12 @@ export function initBlockPaint(ctx) {
   ctx.scene.add(preview);
   dummy = new ctx.THREE.Object3D();
   col = new ctx.THREE.Color();
+  // 0361 可建造边界显示：进沙盒即见淡绿边框，与地面网格/方块对齐（视觉观感待真机）
+  const bgeo = new ctx.THREE.BufferGeometry();
+  bgeo.setAttribute('position', new ctx.THREE.Float32BufferAttribute(boundaryPoints(C.CELL, LIM), 3));
+  const bline = new ctx.THREE.LineSegments(bgeo, new ctx.THREE.LineBasicMaterial({ color: 0x8fe3a3, transparent: true, opacity: 0.55, depthWrite: false }));
+  bline.position.y = 0.3; bline.renderOrder = 2;
+  ctx.scene.add(bline);
   buildUI();
 }
 export function isEnabled() { return on; }
