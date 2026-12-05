@@ -69,15 +69,18 @@ main{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:0 24px 6
 .world-cover:before,.world-cover:after{content:"";position:absolute;border-radius:50%;background:#ffffff25}
 .world-cover:before{width:190px;height:190px;right:-42px;top:-92px}
 .world-cover:after{width:125px;height:125px;left:-25px;bottom:-85px}
-.cover-icon{position:relative;z-index:1;width:82px;height:82px;display:grid;place-items:center;border:3px solid #ffffffa8;border-radius:27px;background:#ffffff35;box-shadow:0 8px 20px #315e6330;font-size:48px;transform:rotate(-5deg)}
+.cover-icon{position:relative;z-index:1;width:82px;height:82px;display:grid;place-items:center;border:3px solid #ffffffa8;border-radius:27px;background:#ffffff35;box-shadow:0 8px 20px #315e6330;font-size:48px;transform:rotate(-5deg);transition:transform .25s}
+.world-card:hover .cover-icon{transform:rotate(0deg) scale(1.1)}
 .world-num{position:absolute;right:12px;bottom:10px;z-index:2;padding:4px 11px;border-radius:999px;background:#00000030;color:#fff;font-size:13px;font-weight:900;letter-spacing:.5px;backdrop-filter:blur(3px);border:1px solid #ffffff45}
-.copy-path{position:absolute;top:10px;right:10px;z-index:3;padding:5px 11px;border:1px solid #ffffff55;border-radius:999px;background:#00000030;color:#fff;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(3px);transition:background .15s,transform .15s}
+.copy-path{position:absolute;top:10px;right:10px;z-index:3;padding:5px 11px;border:1px solid #ffffff55;border-radius:999px;background:#00000030;color:#fff;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(3px);transition:background .15s,transform .15s,opacity .2s;opacity:0;pointer-events:none}
+.world-card:hover .copy-path,.world-card:focus-within .copy-path{opacity:1;pointer-events:auto}
+@media(hover:none){.copy-path{opacity:1;pointer-events:auto}}
 .copy-path:hover{background:#00000048;transform:translateY(-1px)}
 .copy-path.copied{background:#2e9e5bcc;border-color:#ffffff88}
 .world-body{display:flex;flex:1;flex-direction:column;gap:9px;padding:17px}
 .world-body h3{margin:0;font-size:18px;font-weight:900;line-height:1.4;color:#394b60}
 .world-creator{font-size:12px;color:#52b779;font-weight:800}
-.world-desc{flex:1;min-height:42px;color:#78889a;font-size:13px;line-height:1.7}
+.world-desc{flex:1;min-height:42px;color:#78889a;font-size:13px;line-height:1.7;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .world-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
 .world-status{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#f2f5f7;color:#8995a3;font-size:11px;font-weight:800}
 .world-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#aab5bf}
@@ -171,13 +174,14 @@ function renderWorlds(){
   }
   grid.innerHTML=worlds.map((w,i)=>{
     const c=COVERS[w.cover]||COVERS.grass;
+    const coverIcon=escapeHtml(w.icon||c.icon);
     const status=w.status==="open"
       ?'<span class="world-status open">开放中</span>'
       :'<span class="world-status">建设中</span>';
     const href=String(w.url??"#");
     const safeHref=/^(https?:\/\/|\.\.?\/|games\/)/i.test(href)?href:"#";
     return `<article class="world-card">
-      <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}"><div class="cover-icon">${c.icon}</div><button type="button" class="copy-path" data-copy="${escapeHtml(safeHref)}" data-name="${escapeHtml(w.name||"未命名世界")}" title="复制代码位置，发给 AI 精准定位">📋 复制路径</button><div class="world-num">${escapeHtml(String(w.num??i+1))}号</div></div>
+      <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}"><div class="cover-icon">${coverIcon}</div><button type="button" class="copy-path" data-copy="${escapeHtml(safeHref)}" data-name="${escapeHtml(w.name||"未命名世界")}" title="复制代码位置，发给 AI 精准定位">📋 复制路径</button><div class="world-num">${escapeHtml(String(w.num??i+1))}号</div></div>
       <div class="world-body">
         <h3>${escapeHtml(w.name||"未命名世界")}</h3>
         <div class="world-creator">✦ ${escapeHtml(w.creator||"匿名创作者")} 的作品</div>

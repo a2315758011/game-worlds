@@ -8,6 +8,7 @@
       "description": "弹球反弹×抽卡守卫的缝合怪：小球在场内乱弹，撞到你的方块就开火打怪，抽卡合成拼阵容，15波怪物守住就赢，还能1V1约战！",
       "url": "games/bounce-hero/index.html",
       "cover": "candy",
+      "icon": "🏓",
       "status": "open"
     },
     {
@@ -18,6 +19,7 @@
       "description": "球球英雄式 3D 塔防：抽球拼运气、同球合成升星，9 种球球各有所长，10 波怪物带 Boss 压轴；支持单机、双人合作与 1V1，四张地图任选。",
       "url": "games/procedural-3d-4/index.html",
       "cover": "forest",
+      "icon": "🎯",
       "status": "open"
     },
     {
@@ -28,6 +30,7 @@
       "description": "3D 生存建造原型：采集资源、合成装备、盖房扎营，白天囤积、夜晚打怪，NPC 给任务，自动存档断点续玩。",
       "url": "games/procedural-3d-5/index.html",
       "cover": "forest",
+      "icon": "⛺",
       "status": "open"
     },
     {
@@ -35,9 +38,10 @@
       "id": "brick-breaker",
       "name": "鼠鼠大大",
       "creator": "jiaming",
-      "description": "六号世界：拖动挡板弹球撞碎霓虹砖块，顶排硬砖要敲两下，三关打穿看你能拿多少分！",
+      "description": "拖动挡板弹球撞碎霓虹砖块，顶排硬砖要敲两下，三关打穿看你能拿多少分！",
       "url": "games/brick-breaker/index.html",
       "cover": "candy",
+      "icon": "🧱",
       "status": "open"
     },
     {
@@ -48,6 +52,7 @@
       "description": "霓虹夜色里的无尽跑酷：跳跃、二段跳躲开障碍，越跑越快，看你能冲多远。",
       "url": "games/neon-runner/index.html",
       "cover": "candy",
+      "icon": "🏃",
       "status": "open"
     },
     {
@@ -55,139 +60,98 @@
       "id": "cw",
       "name": "cw",
       "creator": "jiaming",
-      "description": "七号世界：霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
+      "description": "霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
       "url": "games/cw/index.html",
       "cover": "forest",
+      "icon": "🛤️",
       "status": "open"
     },
     {
       "num": 7,
-      "id": "snake",
-      "name": "贪吃蛇大冒险",
+      "id": "star-raider",
+      "name": "星海突袭",
       "creator": "jiaming",
-      "description": "十号世界：经典贪吃蛇新装上阵，方向键、WASD、滑动屏幕或按钮都能控制，吃果实变长提速，撞墙或咬到自己就结束，看你能吃多少分！",
-      "url": "games/snake/index.html",
-      "cover": "candy",
+      "description": "星海深处舰队来袭，左右移动迎击一波波敌舰，拾取火力、护盾与补给，敌舰越打越硬，看你能撑到第几波！",
+      "url": "games/star-raider/index.html",
+      "cover": "end",
+      "icon": "🚀",
       "status": "open"
     },
     {
       "num": 8,
-      "id": "star-raider",
-      "name": "星海突袭",
-      "creator": "jiaming",
-      "description": "九号世界：星海深处舰队来袭，左右移动迎击一波波敌舰，拾取火力、护盾与补给，敌舰越打越硬，看你能撑到第几波！",
-      "url": "games/star-raider/index.html",
-      "cover": "end",
-      "status": "open"
-    },
-    {
-      "num": 9,
-      "id": "mouse-resistance",
-      "name": "鼠鼠抗日·保卫粮仓",
-      "creator": "jiaming",
-      "description": "十三号世界：卡通抗战风射击，鼠鼠英雄镇守村口粮仓，拖动移动、花生弹连发，迎击一波波卡通敌兵，看你能守到第几波！",
-      "url": "games/mouse-resistance/index.html",
-      "cover": "grass",
-      "status": "open"
-    },
-    {
-      "num": 10,
       "id": "mc-sandbox",
       "name": "我的世界（MC）",
       "creator": "CJL",
       "description": "像MC一样的沙盒开放世界：WASD走动、鼠标转视角，挖方块、搭方块，草地树林湖泊随心改造，改动自动保存，手机电脑都能玩。",
       "url": "games/mc-sandbox/index.html",
       "cover": "grass",
+      "icon": "⛏️",
       "status": "open"
     },
     {
-      "num": 11,
+      "num": 9,
       "id": "procedural-3d-6",
       "name": "星光小岛",
       "creator": "cw",
       "description": "星露谷像素风完全版：2560×2560 大岛上有樱花林、雪山双峰、瀑布水潭、灯塔码头、风车小屋、喷泉广场、野营地、花田八大新景；砍树升级斧头（铜→钢→金→铱），8 格背包收木料花瓣，砍倒 3 棵树有几率出现传送阵，随机传送到翡翠/樱粉/琥珀/紫晶/薄荷五种主题岛，集齐 15 颗星星点亮彩虹！",
       "url": "games/procedural-3d-6/index.html",
       "cover": "forest",
+      "icon": "🏝️",
       "status": "open"
     },
     {
-      "num": 12,
+      "num": 10,
       "id": "procedural-3d",
       "name": "玩法测试游戏demo世界",
       "creator": "jiaming",
       "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
       "url": "games/procedural-3d/index.html",
       "cover": "forest",
+      "icon": "🌲",
       "status": "open"
     },
     {
-      "num": 13,
+      "num": 11,
       "id": "procedural-3d-3",
       "name": "轻量程序化 3D 世界 II",
       "creator": "jiaming",
       "description": "2号世界的副本：同样的程序化小岛、摇杆与技能，用来放心折腾新玩法。",
       "url": "games/procedural-3d-3/index.html",
       "cover": "forest",
+      "icon": "🌊",
+      "status": "open"
+    },
+    {
+      "num": 12,
+      "id": "world-20",
+      "name": "星光贪吃蛇",
+      "creator": "jiaming",
+      "description": "方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
+      "url": "games/world-20/index.html",
+      "cover": "ice",
+      "icon": "🐍",
+      "status": "open"
+    },
+    {
+      "num": 13,
+      "id": "world-30",
+      "name": "江卫要塞",
+      "creator": "jiaming",
+      "description": "生存建造塔防——白天砍树采石、合成建材修墙架塔、合成兵营「江」出兵迎敌，夜晚怪物攻城，守住你的城堡！",
+      "url": "games/world-30/index.html",
+      "cover": "forest",
+      "icon": "🏰",
       "status": "open"
     },
     {
       "num": 14,
-      "id": "demo",
-      "name": "示例世界",
-      "creator": "jiaming",
-      "description": "一个用来演示大厅用法的迷你世界：点方块把它挖掉，感受一下“进入世界”的流程。以后你的游戏也这样上架。",
-      "url": "games/demo/index.html",
-      "cover": "grass",
-      "status": "open"
-    },
-    {
-      "num": 15,
-      "id": "world-20",
-      "name": "16号世界",
-      "creator": "jiaming",
-      "description": "二十号世界：星光贪吃蛇，方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
-      "url": "games/world-20/index.html",
-      "cover": "ice",
-      "status": "open"
-    },
-    {
-      "num": 16,
-      "id": "world-30",
-      "name": "17号世界 · 江卫要塞",
-      "creator": "jiaming",
-      "description": "三十号世界：生存建造塔防——白天砍树采石、合成建材修墙架塔、合成兵营「江」出兵迎敌，夜晚怪物攻城，守住你的城堡！",
-      "url": "games/world-30/index.html",
-      "cover": "forest",
-      "status": "open"
-    },
-    {
-      "num": 17,
-      "id": "star-clicker",
-      "name": "点击星星",
-      "creator": "jiaming",
-      "description": "十八号世界：30 秒手速挑战，满天星星点个不停，星星越小分越高，看看你能不能刷新最高分！手机电脑都能玩。",
-      "url": "games/star-clicker/index.html",
-      "cover": "ice",
-      "status": "open"
-    },
-    {
-      "num": 18,
       "id": "teemo-rift-survival",
       "name": "提莫峡谷大冒险",
       "creator": "a2315758011",
-      "description": "十八号世界：召唤师峡谷危险四伏，帮提莫躲开飞来的技能和地面预警，撑得越久分越高，3 颗心、难度渐涨，手机电脑都能玩。",
+      "description": "召唤师峡谷危险四伏，帮提莫躲开飞来的技能和地面预警，撑得越久分越高，3 颗心、难度渐涨，手机电脑都能玩。",
       "url": "games/teemo-rift-survival/index.html",
       "cover": "forest",
-      "status": "open"
-    },
-    {
-      "num": 19,
-      "id": "pixel-dice",
-      "name": "像素骰子",
-      "creator": "juyibinxi",
-      "description": "十九号世界：极简运气小游戏，掷出 6 点得一分，看看你的手气如何，手机电脑都能玩。",
-      "url": "games/pixel-dice/index.html",
-      "cover": "candy",
+      "icon": "🍄",
       "status": "open"
     }
   ]
