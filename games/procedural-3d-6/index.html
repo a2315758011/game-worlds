@@ -35,7 +35,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #win .card{padding:26px 34px;border-radius:14px;background:#2a1c10;border:3px solid #8a6a3a;text-align:center;color:#e8d5a3;box-shadow:0 4px 16px #000}
 #win h2{margin:0 0 8px;font-size:22px;color:#f4e6c0}#win p{margin:6px 0;font-size:13px}
 #win button{margin-top:12px;padding:10px 22px;border:2px solid #120a05;border-radius:8px;background:#c8922e;color:#2a1c10;font-size:14px;font-weight:900;cursor:pointer}
-#mini{position:fixed;top:112px;right:8px;z-index:4;width:120px;height:120px;border:3px solid #120a05;border-radius:8px;box-shadow:0 2px 8px #000c}
+#mini{position:fixed;top:112px;right:8px;z-index:4;width:120px;height:120px;border:3px solid #120a05;border-radius:8px;box-shadow:0 2px 8px #000c;cursor:pointer}
+#bigMap{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#0e0805e0}
+#bigMap canvas{width:min(90vmin,480px);height:min(90vmin,480px);border:4px solid #120a05;border-radius:12px;box-shadow:0 4px 20px #000}
 #pick{position:fixed;right:26px;bottom:154px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#c8922ee8;color:#3a2a10;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #full{position:fixed;right:112px;bottom:154px;width:56px;height:56px;border-radius:12px;border:3px solid #120a05;background:#4a3a2ae8;color:#e8d5a3;font-size:20px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #mpBtn{position:fixed;left:14px;top:224px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
@@ -71,6 +73,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="pick">拾</button>
 <button id="full">⛶</button>
 <canvas id="mini" width="120" height="120"></canvas>
+<div id="bigMap"><canvas id="bigCv" width="480" height="480"></canvas></div>
 <button id="mpBtn">🌐 联机</button>
 <div id="mpTag"></div>
 <div id="mpPanel"><div class="card">
@@ -1052,26 +1055,35 @@ document.getElementById('pick').addEventListener('pointerdown', e => { e.prevent
 
 // ---------- 小地图（战争迷雾 + 传送阵标记） ----------
 const MINI = 120, WORLD = 540;
-const W2M = MINI / WORLD;
 const miniCv = document.getElementById('mini'), mg = miniCv.getContext('2d');
 const miniTer = document.createElement('canvas'); miniTer.width = MINI; miniTer.height = MINI;
 const mtg = miniTer.getContext('2d');
-const w2m = (x, z) => [(x + WORLD/2) * W2M, (z + WORLD/2) * W2M];
-function renderMiniTerrain(theme){
-  mtg.clearRect(0, 0, MINI, MINI);
-  mtg.fillStyle = '#4a90c8'; mtg.fillRect(0, 0, MINI, MINI); // 海
-  const [ix, iz] = w2m(0, 0);
-  mtg.fillStyle = '#e8d8a0'; mtg.beginPath(); mtg.arc(ix, iz, (ISLAND_R+2)*W2M, 0, 7); mtg.fill(); // 沙滩
-  mtg.fillStyle = '#' + theme.ground.toString(16).padStart(6, '0');
-  mtg.beginPath(); mtg.arc(ix, iz, ISLAND_R*W2M, 0, 7); mtg.fill(); // 岛
-  const [lx, lz] = w2m(14, 16);
-  mtg.fillStyle = '#5fb7d4'; mtg.beginPath(); mtg.arc(lx, lz, 8*W2M, 0, 7); mtg.fill(); // 湖
-  const [bx, bz] = w2m(0, 258);
-  mtg.fillStyle = '#e8d8a0'; mtg.beginPath(); mtg.arc(bx, bz, 6.4*W2M, 0, 7); mtg.fill(); // 对岸小岛
-  mtg.fillStyle = '#2f7a3a'; // 树
-  for (const t of trees) { if (t.vanish >= 2) continue; const [mx, my] = w2m(t.x, t.z); mtg.fillRect(mx-1.5, my-1.5, 3, 3); }
+const BIG = 480;
+const bigCv = document.getElementById('bigCv'), bgc = bigCv.getContext('2d');
+const bigTer = document.createElement('canvas'); bigTer.width = BIG; bigTer.height = BIG;
+const btg = bigTer.getContext('2d');
+function renderTerrainTo(ctx, size, theme){
+  const w2mS = (x, z) => [(x + WORLD/2) * size / WORLD, (z + WORLD/2) * size / WORLD];
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#4a90c8'; ctx.fillRect(0, 0, size, size); // 海
+  const [ix, iz] = w2mS(0, 0);
+  ctx.fillStyle = '#e8d8a0'; ctx.beginPath(); ctx.arc(ix, iz, (ISLAND_R+2)*size/WORLD, 0, 7); ctx.fill(); // 沙滩
+  ctx.fillStyle = '#' + theme.ground.toString(16).padStart(6, '0');
+  ctx.beginPath(); ctx.arc(ix, iz, ISLAND_R*size/WORLD, 0, 7); ctx.fill(); // 岛
+  const [lx, lz] = w2mS(14, 16);
+  ctx.fillStyle = '#5fb7d4'; ctx.beginPath(); ctx.arc(lx, lz, 8*size/WORLD, 0, 7); ctx.fill(); // 湖
+  const [bx, bz] = w2mS(0, 258);
+  ctx.fillStyle = '#e8d8a0'; ctx.beginPath(); ctx.arc(bx, bz, 6.4*size/WORLD, 0, 7); ctx.fill(); // 对岸小岛
+  ctx.fillStyle = '#2f7a3a'; // 树
+  const ts = Math.max(2, size/80);
+  for (const t of trees) { if (t.vanish >= 2) continue; const [mx, my] = w2mS(t.x, t.z); ctx.fillRect(mx-ts/2, my-ts/2, ts, ts); }
   const marks = [[-16,-18,'#f7fbff'],[20,-22,'#f7fbff'],[-70,-60,'#ffb7d5'],[60,60,'#8fd8f0'],[230,60,'#d94f3d'],[-40,80,'#a8794a'],[-48,76,'#d8cbb2'],[0,-10,'#ffd23f'],[-16,-8,'#bfe8f5']];
-  for (const [mx0, mz0, c] of marks) { const [mx, my] = w2m(mx0, mz0); mtg.fillStyle = c; mtg.fillRect(mx-2, my-2, 4, 4); }
+  const ms = Math.max(3, size/60);
+  for (const [mx0, mz0, c] of marks) { const [mx, my] = w2mS(mx0, mz0); ctx.fillStyle = c; ctx.fillRect(mx-ms/2, my-ms/2, ms, ms); }
+}
+function renderMiniTerrain(theme){
+  renderTerrainTo(mtg, MINI, theme);
+  renderTerrainTo(btg, BIG, theme);
 }
 renderMiniTerrain(portalThemes[0]);
 // 迷雾：跑到哪里，哪里就在小地图上点亮
@@ -1096,23 +1108,35 @@ function revealFog(){
     }
   if (dirty) fgc.putImageData(fogImg, 0, 0);
 }
-function drawMini(now){
-  mg.clearRect(0, 0, MINI, MINI);
-  mg.drawImage(miniTer, 0, 0);
-  mg.drawImage(fogCv, 0, 0, FG, FG, 0, 0, MINI, MINI);
+function drawMiniTo(ctx, size, now){
+  const w2mS = (x, z) => [(x + WORLD/2) * size / WORLD, (z + WORLD/2) * size / WORLD];
+  const s = size / MINI;
+  ctx.clearRect(0, 0, size, size);
+  ctx.drawImage(miniTer, 0, 0, MINI, MINI, 0, 0, size, size);
+  ctx.drawImage(fogCv, 0, 0, FG, FG, 0, 0, size, size);
   if (portal) { // 传送阵标记（紫色脉冲漩涡点）
-    const [px, py] = w2m(portal.position.x, portal.position.z);
+    const [px, py] = w2mS(portal.position.x, portal.position.z);
     const pu = (Math.sin(now*0.006)+1)/2;
-    mg.fillStyle = '#00000090'; mg.beginPath(); mg.arc(px, py, 5, 0, 7); mg.fill();
-    mg.fillStyle = '#7b4fff'; mg.beginPath(); mg.arc(px, py, 3.5+pu*1.5, 0, 7); mg.fill();
-    mg.fillStyle = '#e8d8ff'; mg.beginPath(); mg.arc(px, py, 1.5, 0, 7); mg.fill();
+    ctx.fillStyle = '#00000090'; ctx.beginPath(); ctx.arc(px, py, 5*s, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7b4fff'; ctx.beginPath(); ctx.arc(px, py, (3.5+pu*1.5)*s, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8d8ff'; ctx.beginPath(); ctx.arc(px, py, 1.5*s, 0, 7); ctx.fill();
   }
-  mg.fillStyle = '#b06cff'; // 联机伙伴（紫点）
-  for (const p of peers.values()) { const [px, py] = w2m(p.x, p.z); mg.fillRect(px-1.5, py-1.5, 3, 3); }
-  const [plx, ply] = w2m(pos.x, pos.z);
-  mg.fillStyle = '#00000090'; mg.fillRect(plx-2.5, ply-2.5, 5, 5);
-  mg.fillStyle = '#ffffff'; mg.fillRect(plx-1.5, ply-1.5, 3, 3);
+  ctx.fillStyle = '#b06cff'; // 联机伙伴（紫点）
+  for (const p of peers.values()) { const [px, py] = w2mS(p.x, p.z); ctx.fillRect(px-1.5*s, py-1.5*s, 3*s, 3*s); }
+  const [plx, ply] = w2mS(pos.x, pos.z);
+  ctx.fillStyle = '#00000090'; ctx.fillRect(plx-2.5*s, ply-2.5*s, 5*s, 5*s);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(plx-1.5*s, ply-1.5*s, 3*s, 3*s);
 }
+function drawMini(now){
+  drawMiniTo(mg, MINI, now);
+  if (bigMapOpen) drawMiniTo(bgc, BIG, now);
+}
+
+// ---------- 小地图点击放大 ----------
+const bigMap = document.getElementById('bigMap');
+let bigMapOpen = false;
+miniCv.addEventListener('pointerdown', e => { e.stopPropagation(); bigMapOpen = true; bigMap.style.display = 'flex'; });
+bigMap.addEventListener('pointerdown', () => { bigMapOpen = false; bigMap.style.display = 'none'; });
 
 // ---------- 联机（Trystero P2P） ----------
 const peers = new Map();
