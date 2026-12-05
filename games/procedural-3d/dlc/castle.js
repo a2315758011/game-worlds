@@ -67,6 +67,7 @@ export function initCastle(ctx){
   ];
   function groundPadY(){ try{ return groundYAt(0,4); }catch(e){ return 0; } }
   function groundYAt(x,z){ // 地面高度（与 index.html groundY 同式，避免循环依赖）
+    if(Math.hypot(x,z-4.6)<4.4)return 0.03; // 出生广场压平区（与 index.html 同步）
     return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9);
   }
 
