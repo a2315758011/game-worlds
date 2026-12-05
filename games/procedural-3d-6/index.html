@@ -1670,7 +1670,7 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   const jWallM = mat(0xf7f2e8, false, {roughness:0.9});
   const jFloorM = mat(0x9a6a3a, false, {roughness:0.9});
   const jRoofM = mat(0x37424d, false, {roughness:0.7, side:THREE.DoubleSide});
-  const HW2 = 15, HD2 = 13, HH2 = 4.6, DOOR2 = 3.5; // 15×13m 大宅，墙高4.6，屋顶到8m
+  const HW2 = 15, HD2 = 13, HH2 = 7, DOOR2 = 3.5; // 15×13m 大宅，墙高7，屋顶到12m
   const g = new THREE.Group();
   const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || jWallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); jpHouse.meshes.push(mesh); return mesh; };
   const jFloor = mk(HW2, 0.12, HD2, 0, 0.06, 0, jFloorM); // 木地板（与地面齐平，不绊脚）
@@ -1678,29 +1678,32 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   mk(HW2, HH2, 0.3, 0, HH2/2 + 0.12, -HD2/2);         // 后墙
   mk(0.3, HH2, HD2, -HW2/2, HH2/2 + 0.12, 0);         // 左墙
   mk(0.3, HH2, HD2, HW2/2, HH2/2 + 0.12, 0);          // 右墙
-  const fw2 = (HW2 - DOOR2) / 2;                      // 前墙两段 + 门楣
+  const fw2 = (HW2 - DOOR2) / 2;                      // 前墙两段 + 门楣 + 门上墙板
   mk(fw2, HH2, 0.3, -(HW2/2 - fw2/2), HH2/2 + 0.12, HD2/2);
   mk(fw2, HH2, 0.3, (HW2/2 - fw2/2), HH2/2 + 0.12, HD2/2);
-  mk(DOOR2, 1.0, 0.3, 0, HH2 - 0.38, HD2/2);
+  mk(DOOR2, 1.0, 0.3, 0, 4.0, HD2/2);
+  mk(DOOR2, HH2 - 4.5, 0.3, 0, 4.5 + (HH2 - 4.5)/2, HD2/2);
   // 深色木柱：四角 + 门两侧
   for (const [px, pz] of [[-HW2/2, -HD2/2], [HW2/2, -HD2/2], [-HW2/2, HD2/2], [HW2/2, HD2/2], [-DOOR2/2 - 0.15, HD2/2], [DOOR2/2 + 0.15, HD2/2]]) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, HH2 + 0.3, 10), pillarM);
     col.position.set(px, (HH2 + 0.3)/2, pz); col.castShadow = true; g.add(col); jpHouse.meshes.push(col);
   }
-  // 两侧障子窗：白纸窗格
+  // 两侧障子窗：每侧前后各一扇，白纸窗格
   for (const side of [-1, 1]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 4.6), mat(0xfdf8ea, false, {roughness:1}));
-    win.position.set(side * (HW2/2 + 0.02), 2.5, 0); g.add(win); jpHouse.meshes.push(win);
-    for (const bz of [-1.5, 0, 1.5]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.04, 0.08), pillarM);
-      bar.position.set(side * (HW2/2 + 0.06), 2.5, bz); g.add(bar); jpHouse.meshes.push(bar);
+    for (const wz of [-3.2, 3.2]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.2, 3.4), mat(0xfdf8ea, false, {roughness:1}));
+      win.position.set(side * (HW2/2 + 0.18), 2.6, wz); g.add(win); jpHouse.meshes.push(win);
+      for (const bz of [-1.1, 0, 1.1]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.24, 0.08), pillarM);
+        bar.position.set(side * (HW2/2 + 0.22), 2.6, wz + bz); g.add(bar); jpHouse.meshes.push(bar);
+      }
     }
   }
-  // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶），总高到 8m
-  const roofLow = new THREE.Mesh(new THREE.ConeGeometry(16.7, 1.8, 4), jRoofM);
-  roofLow.position.y = HH2 + 0.9; roofLow.rotation.y = Math.PI/4; roofLow.castShadow = true; g.add(roofLow); jpHouse.meshes.push(roofLow);
-  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(11.6, 2.8, 4), jRoofM);
-  roofTop.position.y = HH2 + 2.0; roofTop.rotation.y = Math.PI/4; roofTop.castShadow = true; g.add(roofTop); jpHouse.meshes.push(roofTop);
+  // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶），总高到 12m
+  const roofLow = new THREE.Mesh(new THREE.ConeGeometry(16.7, 2.4, 4), jRoofM);
+  roofLow.position.y = HH2 + 1.2; roofLow.rotation.y = Math.PI/4; roofLow.castShadow = true; g.add(roofLow); jpHouse.meshes.push(roofLow);
+  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(11.6, 4.4, 4), jRoofM);
+  roofTop.position.y = HH2 + 2.8; roofTop.rotation.y = Math.PI/4; roofTop.castShadow = true; g.add(roofTop); jpHouse.meshes.push(roofTop);
   // 门口一对石灯笼
   for (const side of [-1, 1]) {
     const lan = new THREE.Group();
