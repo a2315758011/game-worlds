@@ -1,11 +1,15 @@
 // dlc/forest-biome.js — 山毛榉森林生物群系（单人沙盒新地图主题）
 // 观感方向致敬 akella《Nest: under the beeches》（Codevember 2026 第24天）：
-// 层叠山毛榉树冠 / 体积耶稣光 / 漂浮光尘 / 盘旋猛禽 / 实时季节切换（秋冬落叶飘雪）。
-// 全部代码从零实现，未复制其任何源码；零外部素材，纯程序化生成（自有代码，无许可负担）。
+// 层叠树冠 / 体积耶稣光 / 漂浮光尘 / 盘旋猛禽 / 实时季节切换（秋冬落叶飘雪）。
+// 全部代码从零实现，未复制其任何源码。
+// 树木：Quaternius「Stylized Nature Megakit」白桦模型（CC0 1.0 公有领域，无许可负担），
+//   减面后几何数据内置于 dlc/forest-tree-data.js，贴图在 assets/forest/（见该目录 COLLECTION.md）。
 // 接线：index.html 沙盒分支 ?biome=forest 时
 //   import('./dlc/forest-biome.js') → initForestBiome({THREE,scene,sun,mats,skyMat,SB_SIZE,SB_MAP_ID,toast})
-// 自持 rAF；季节指数趋近过渡（约2-3秒）；无 document 环境（桩测试）自动跳过 UI 与 rAF。
+// 自持 rAF；季节指数趋近过渡（约2-3秒）；无 document 环境（桩测试）自动跳过 UI/rAF/贴图。
 // 树木为纯景观：不进 pickables、无碰撞，不影响建造/联机/存档链路。
+
+import { treeMeshes } from './forest-tree-data.js';
 
 export function initForestBiome(ctx) {
   const { THREE, scene, sun, mats } = ctx;
@@ -54,88 +58,148 @@ export function initForestBiome(ctx) {
   const origSkyHor = skyMat ? skyMat.uniforms.horizonColor.value.clone() : null;
   const origSkyZen = skyMat ? skyMat.uniforms.topColor.value.clone() : null;
 
-  // ---------- 程序化山毛榉森林（实例化：树干 + 树冠团） ----------
+  // ---------- 真实树模型（CC0 白桦，5变体实例化） ----------
   const TREES = Math.max(400, Math.min(7000, Math.round(S * S / 12)));
   const CLEAR_R = 9; // 出生点空地
   const treePos = new Float32Array(TREES * 2);   // x,z
-  const treeH = new Float32Array(TREES);         // 树高
+  const treeH = new Float32Array(TREES);         // 树高（米）
   let nTree = 0;
   for (let i = 0; i < TREES * 3 && nTree < TREES; i++) {
     const x = (rnd() * 2 - 1) * (HALF - 1.5), z = (rnd() * 2 - 1) * (HALF - 1.5);
     if (Math.hypot(x, z) < CLEAR_R) continue;
     treePos[nTree * 2] = x; treePos[nTree * 2 + 1] = z;
-    treeH[nTree] = 12 + rnd() * 8; // 山毛榉修长树形：光杆树干+顶部树冠
+    treeH[nTree] = 12 + rnd() * 8;
     nTree++;
   }
 
-  // 树干：锥形圆柱，山毛榉灰皮
-  const trunkGeo = new THREE.CylinderGeometry(0.72, 1, 1, 6, 1);
-  trunkGeo.translate(0, 0.5, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a8478, roughness: 0.92, flatShading: true });
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, nTree);
-  trunks.castShadow = true; trunks.frustumCulled = false;
-  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
-  for (let i = 0; i < nTree; i++) {
-    const h = treeH[i], r = 0.16 + rnd() * 0.14;
-    _p.set(treePos[i * 2], 0, treePos[i * 2 + 1]);
-    _e.set((rnd() - 0.5) * 0.05, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.05);
-    _q.setFromEuler(_e);
-    _s.set(r, h, r);
-    _m.compose(_p, _q, _s);
-    trunks.setMatrixAt(i, _m);
-    const g = 0.5 + rnd() * 0.14;
-    trunks.setColorAt(i, new THREE.Color(g, g, g * 0.97));
+  // 模型高约13.3米，按目标树高换算缩放
+  const MODEL_H = 13.3;
+  const variants = new Map(); // variant -> {trunk, leaf}
+  for (const m of treeMeshes()) {
+    if (!variants.has(m.variant)) variants.set(m.variant, {});
+    variants.get(m.variant)[m.leaf ? 'leaf' : 'trunk'] = m;
   }
-  group.add(trunks);
+  const N_VAR = variants.size;
 
-  // 树冠：山毛榉形态——光杆树干，树冠集中在顶部；高层大树冠交叠成封闭顶棚
-  const blobGeo = new THREE.IcosahedronGeometry(1, 1);
-  const blobs = [];
-  for (let i = 0; i < nTree; i++) {
-    const h = treeH[i], x = treePos[i * 2], z = treePos[i * 2 + 1];
-    const nLow = 2 + (rnd() < 0.5 ? 1 : 0);
-    for (let k = 0; k < nLow; k++) {
-      blobs.push({ x: x + (rnd() - 0.5) * 2.8, y: h * (0.78 + rnd() * 0.2), z: z + (rnd() - 0.5) * 2.8, s: 1.4 + rnd() * 1.6, rot: rnd() * Math.PI * 2 });
+  function buildGeo(m, recenter) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(m.index, 1));
+    g.computeVertexNormals();
+    if (recenter) g.translate(-m.center[0], -m.center[1], -m.center[2]);
+    return g;
+  }
+
+  // 贴图（浏览器异步加载；桩环境用纯色兜底）
+  const texLoader = hasDoc ? new THREE.TextureLoader() : null;
+  const texURL = f => new URL('../assets/forest/' + f, import.meta.url).href;
+  function loadTex(file, srgb) {
+    if (!texLoader) return null;
+    const t = texLoader.load(texURL(file));
+    if (srgb && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const barkMap = loadTex('bark.jpg', true);
+  const barkNormal = loadTex('bark-normal.jpg', false);
+  const leafMap = loadTex('leaves.png', true);
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, map: barkMap, normalMap: barkNormal });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, map: leafMap, side: THREE.DoubleSide, alphaTest: 0.2 });
+
+  // 每变体实例分桶
+  const buckets = Array.from({ length: N_VAR }, () => []);
+  for (let i = 0; i < nTree; i++) buckets[i % N_VAR].push(i);
+
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+  const _c = new THREE.Vector3();
+  const trunkMeshes = [], leafMeshes = [];
+  let leafTris = 0;
+  for (let v = 0; v < N_VAR; v++) {
+    const vm = variants.get(v + 1);
+    if (!vm || !vm.trunk || !vm.leaf) continue;
+    const list = buckets[v];
+    if (!list.length) continue;
+    const count = list.length;
+
+    // 树干：枢轴在树根
+    const tg = buildGeo(vm.trunk, false);
+    const trunks = new THREE.InstancedMesh(tg, trunkMat, count);
+    trunks.castShadow = true; trunks.frustumCulled = false;
+
+    // 树叶：几何重定位到树冠中心，缩放绕中心收放（冬季落叶缩没）
+    const lg = buildGeo(vm.leaf, true);
+    const leaves = new THREE.InstancedMesh(lg, leafMat, count);
+    leaves.castShadow = true; leaves.frustumCulled = false;
+
+    for (let k = 0; k < count; k++) {
+      const i = list[k];
+      const h = treeH[i], s = h / MODEL_H;
+      const x = treePos[i * 2], z = treePos[i * 2 + 1];
+      _e.set((rnd() - 0.5) * 0.05, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.05);
+      _q.setFromEuler(_e);
+      // 树干
+      _p.set(x, 0, z); _s.set(s, s, s);
+      _m.compose(_p, _q, _s);
+      trunks.setMatrixAt(k, _m);
+      const g2 = 0.82 + rnd() * 0.16;
+      trunks.setColorAt(k, new THREE.Color(g2, g2, g2 * 0.97));
+      // 树叶：位置=树根+旋转后的冠心偏移，缩放绕冠心
+      _c.set(vm.leaf.center[0] * s, vm.leaf.center[1] * s, vm.leaf.center[2] * s).applyQuaternion(_q);
+      _p.set(x + _c.x, _c.y, z + _c.z);
+      _s.set(s, s, s);
+      _m.compose(_p, _q, _s);
+      leaves.setMatrixAt(k, _m);
     }
-    if (rnd() < 0.68) blobs.push({ x: x + (rnd() - 0.5) * 2.2, y: h * (1.04 + rnd() * 0.26), z: z + (rnd() - 0.5) * 2.2, s: 3.2 + rnd() * 2.2, rot: rnd() * Math.PI * 2 });
+    group.add(trunks); group.add(leaves);
+    trunkMeshes.push(trunks); leafMeshes.push(leaves);
+    leafTris += vm.leaf.indexCount / 3;
   }
-  const NB = blobs.length;
-  const canopyGeo = blobGeo;
-  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true });
-  const canopy = new THREE.InstancedMesh(canopyGeo, canopyMat, NB);
-  canopy.castShadow = true; canopy.frustumCulled = false;
-  const colSpring = new Float32Array(NB * 3), colSummer = new Float32Array(NB * 3), colAutumn = new Float32Array(NB * 3), colWinter = new Float32Array(NB * 3);
-  const colNow = new Float32Array(NB * 3);
+
+  // 季节叶色（白贴图 × 实例色）
+  const NL = nTree;
+  const colSpring = new Float32Array(NL * 3), colSummer = new Float32Array(NL * 3), colAutumn = new Float32Array(NL * 3), colWinter = new Float32Array(NL * 3);
+  const colNow = new Float32Array(NL * 3);
   const AUTUMN_P = [[0.85, 0.63, 0.2], [0.79, 0.44, 0.18], [0.71, 0.27, 0.12], [0.88, 0.7, 0.24]];
-  const bPos = new Float32Array(NB * 3), bScl = new Float32Array(NB * 3), bRot = new Float32Array(NB);
-  for (let i = 0; i < NB; i++) {
-    const b = blobs[i];
-    bPos[i * 3] = b.x; bPos[i * 3 + 1] = b.y; bPos[i * 3 + 2] = b.z;
-    bScl[i * 3] = b.s; bScl[i * 3 + 1] = b.s * (0.72 + rnd() * 0.3); bScl[i * 3 + 2] = b.s;
-    bRot[i] = b.rot;
-    const jit = 0.9 + rnd() * 0.2;
-    const sp = [0.3 * jit, 0.55 * jit, 0.22 * jit];      // 春·嫩绿
-    const su = [0.13 * jit, 0.34 * jit, 0.18 * jit];     // 夏·浓郁深绿（Nest向）
-    const au = AUTUMN_P[(rnd() * AUTUMN_P.length) | 0];  // 秋·金橙红
-    const wi = [0.32, 0.27, 0.2];                        // 冬·残褐（冠缩没后基本不可见）
-    colSpring.set(sp, i * 3); colSummer.set(su, i * 3); colAutumn.set(au, i * 3); colWinter.set(wi, i * 3);
-    colNow.set(su, i * 3);
-    canopy.setColorAt(i, new THREE.Color(su[0], su[1], su[2]));
+  const leafMeshesOffset = new Map(); // leafMesh -> 在调色板数组中的实例偏移
+  {
+    let k = 0;
+    for (const leaves of leafMeshes) {
+      leafMeshesOffset.set(leaves, k);
+      for (let j = 0; j < leaves.count; j++, k++) {
+        const jit = 0.9 + rnd() * 0.2;
+        const sp = [0.62 * jit, 0.78 * jit, 0.4 * jit];       // 春·嫩绿
+        const su = [0.26 * jit, 0.46 * jit, 0.22 * jit];      // 夏·浓郁深绿
+        const au = AUTUMN_P[(rnd() * AUTUMN_P.length) | 0];   // 秋·金橙红
+        const wi = [0.38, 0.33, 0.26];                        // 冬·残褐
+        colSpring.set(sp, k * 3); colSummer.set(su, k * 3); colAutumn.set(au, k * 3); colWinter.set(wi, k * 3);
+        colNow.set(su, k * 3);
+      }
+    }
   }
-  group.add(canopy);
   let lastAppliedScale = 1;
   function applyCanopyScale(f) {
-    for (let i = 0; i < NB; i++) {
-      _p.set(bPos[i * 3], bPos[i * 3 + 1], bPos[i * 3 + 2]);
-      _q.setFromEuler(_e.set(0, bRot[i], 0));
-      _s.set(bScl[i * 3] * f, bScl[i * 3 + 1] * f, bScl[i * 3 + 2] * f);
-      _m.compose(_p, _q, _s);
-      canopy.setMatrixAt(i, _m);
+    for (const leaves of leafMeshes) {
+      for (let j = 0; j < leaves.count; j++) {
+        leaves.getMatrixAt(j, _m);
+        _m.decompose(_p, _q, _s);
+        _s.set(_s.x * f, _s.y * f, _s.z * f); // 缩放绕冠心收放（位置不变）
+        _m.compose(_p, _q, _s);
+        leaves.setMatrixAt(j, _m);
+      }
+      leaves.instanceMatrix.needsUpdate = true;
     }
-    canopy.instanceMatrix.needsUpdate = true;
     lastAppliedScale = f;
   }
   applyCanopyScale(1);
+  // 初始叶色 = 夏季调色板
+  for (const leaves of leafMeshes) {
+    for (let j = 0; j < leaves.count; j++) {
+      const k = leafMeshesOffset.get(leaves) + j;
+      leaves.setColorAt(j, new THREE.Color(colNow[k * 3], colNow[k * 3 + 1], colNow[k * 3 + 2]));
+    }
+    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+  }
 
   // ---------- 体积耶稣光：林间光柱（加法混合斜面板，Nest向加粗提亮） ----------
   const rays = [];
@@ -248,8 +312,8 @@ export function initForestBiome(ctx) {
     env.dust += (T.dust - env.dust) * k; env.snow += (T.snow - env.snow) * k;
     env.canopyScale += (T.canopyScale - env.canopyScale) * k;
     const ta = seasonArr(target);
-    for (let i = 0; i < NB * 3; i++) colNow[i] += (ta[i] - colNow[i]) * k;
-    canopy.instanceColor.needsUpdate = true;
+    for (let i = 0; i < NL * 3; i++) colNow[i] += (ta[i] - colNow[i]) * k;
+    for (const leaves of leafMeshes) leaves.instanceColor.needsUpdate = true;
     pMat.opacity = 0.35 + env.dust * 0.2 + env.snow * 0.45;
     pMat.size = 0.12 + env.snow * 0.1;
     lerpC(pMat.color, env.snow > 0.5 ? 0xffffff : 0xfff2cf);
@@ -325,7 +389,12 @@ export function initForestBiome(ctx) {
 
   return {
     setSeason, getSeason: () => target, update,
-    dispose() { if (rafId) cancelAnimationFrame(rafId); if (panel) panel.remove(); scene.remove(group); if (origGrass && mats && mats.grass) mats.grass.color.copy(origGrass); if (origFog && scene.fog) { scene.fog.color.copy(origFog); if (origFogNear != null) scene.fog.near = origFogNear; if (origFogFar != null) scene.fog.far = origFogFar; } if (origBg) scene.background.copy(origBg); if (sun) { sun.color.copy(origSunC); sun.intensity = origSunI; } if (skyMat) { skyMat.uniforms.horizonColor.value.copy(origSkyHor); skyMat.uniforms.topColor.value.copy(origSkyZen); } },
-    _diag: () => ({ trees: nTree, canopyBlobs: NB, rays: rays.length, mists: mists.length, particles: P_COUNT, canopyScale: env.canopyScale, season: target }),
+    dispose() {
+      if (rafId) cancelAnimationFrame(rafId); if (panel) panel.remove(); scene.remove(group);
+      for (const t of trunkMeshes.concat(leafMeshes)) { t.geometry.dispose(); if (t.instanceColor) t.instanceColor = null; }
+      trunkMat.dispose(); leafMat.dispose();
+      if (origGrass && mats && mats.grass) mats.grass.color.copy(origGrass); if (origFog && scene.fog) { scene.fog.color.copy(origFog); if (origFogNear != null) scene.fog.near = origFogNear; if (origFogFar != null) scene.fog.far = origFogFar; } if (origBg) scene.background.copy(origBg); if (sun) { sun.color.copy(origSunC); sun.intensity = origSunI; } if (skyMat) { skyMat.uniforms.horizonColor.value.copy(origSkyHor); skyMat.uniforms.topColor.value.copy(origSkyZen); }
+    },
+    _diag: () => ({ trees: nTree, variants: N_VAR, leafTris: Math.round(leafTris), rays: rays.length, mists: mists.length, particles: P_COUNT, canopyScale: env.canopyScale, season: target }),
   };
 }

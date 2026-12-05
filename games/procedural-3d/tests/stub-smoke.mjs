@@ -3085,8 +3085,8 @@ console.log('套件75：自动错误上报');
 }
 
 // ===== 套件78：山毛榉森林生物群系（dlc/forest-biome.js，沙盒 ?biome=forest）=====
-// 纯程序化生成、零外部素材；树木为纯景观不进 pickables；季节切换为指数趋近过渡。
-// 沙箱无 WebGL，视觉与手感仍需真机验收；本套件只验证逻辑行为与接线。
+// 树木为 CC0 白桦模型（Quaternius，几何数据内置 dlc/forest-tree-data.js）；树木纯景观不进 pickables；
+// 季节切换为指数趋近过渡。沙箱无 WebGL，视觉与手感仍需真机验收；本套件只验证逻辑行为与接线。
 {
   // 接线核对：index.html 沙盒分支按 biome 加载森林模块
   ok(/const SB_BIOME=\(SBQ\.get\('biome'\)==='forest'\)\?'forest':'plain';/.test(html), 'index.html 读取 ?biome 参数（SB_BIOME）');
@@ -3107,7 +3107,7 @@ console.log('套件75：自动错误上报');
     const api = fb.initForestBiome({THREE, scene:scene2, sun:sun2, mats:{grass:grassMat}, skyMat:null, SB_SIZE:120, SB_MAP_ID:'stub-test', toast:()=>{}});
     const d = api._diag();
     ok(api.getSeason()==='summer', '森林初始季节=summer');
-    ok(d.trees>=260 && d.canopyBlobs>d.trees*3, `森林规模合理（${d.trees}树/${d.canopyBlobs}树冠团）`);
+    ok(d.trees>=260 && d.variants===5 && d.leafTris>0, `森林规模合理（${d.trees}树/5变体/${d.leafTris}叶面）`);
     ok(d.rays>=8 && d.particles>=10000, `光柱与粒子预算到位（${d.rays}光柱/${d.particles}粒子）`);
     // 树干实例坐标核对：从实例矩阵取位置，出生点半径内不允许有树
     {
