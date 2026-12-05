@@ -5,45 +5,48 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>星光小岛 · 黑衣小侠</title>
 <style>
-:root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8ecfe0;color:#3f5568;overscroll-behavior:none}
-canvas{display:block;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;left:14px;top:14px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px)}
-#tip{position:fixed;right:14px;top:14px;z-index:2;padding:8px 12px;border:2px solid #fff;border-radius:999px;background:#fffdf0c8;font-size:11px;font-weight:700;color:#7a8ba0;backdrop-filter:blur(8px);text-align:right}
-#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3}
-#joy{position:fixed;left:22px;bottom:26px;width:112px;height:112px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;z-index:3;touch-action:none}
-#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#fffdf0ee;border:2px solid #fff;box-shadow:0 3px 0 #6eacb7}
-#jump{position:fixed;right:26px;bottom:44px;width:74px;height:74px;border-radius:50%;border:2px solid #fff;background:#ffe08ae8;color:#7a5b16;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer}
-#chop{position:fixed;right:112px;bottom:44px;width:74px;height:74px;border-radius:50%;border:2px solid #fff;background:#c8a2ffE8;color:#4a2f7a;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
-#fish{position:fixed;right:198px;bottom:44px;width:74px;height:74px;border-radius:50%;border:2px solid #fff;background:#7bd88fe8;color:#1e5a2e;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
-#clock{position:fixed;right:14px;top:70px;z-index:2;padding:6px 12px;border:2px solid #fff;border-radius:999px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px)}
+:root{color-scheme:dark;font-family:"Comic Sans MS","Chalkboard SE","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1a120b;color:#e8d5a3;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) saturate(.88) brightness(.93) contrast(1.1)}
+#vig{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(15,8,4,.65) 100%)}
+#hud{position:fixed;left:14px;top:14px;z-index:2;padding:8px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a}
+#tip{position:fixed;right:14px;top:14px;z-index:2;padding:8px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10c8;font-size:11px;font-weight:700;color:#cbb684;text-shadow:0 1px 2px #000;text-align:right;box-shadow:0 2px 6px #000a}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:3px solid #120a05;border-radius:10px;background:#e8d5a3;color:#4a3418;font-size:13px;font-weight:850;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3;box-shadow:0 3px 8px #000c}
+#joy{position:fixed;left:22px;bottom:26px;width:112px;height:112px;border-radius:50%;background:#2a1c1055;border:2px solid #120a05;z-index:3;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#e8d5a3ee;border:3px solid #120a05;box-shadow:0 3px 0 #000}
+#jump{position:fixed;right:26px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#8a6a3ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000}
+#chop{position:fixed;right:112px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#6a4a2ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none}
+#fish{position:fixed;right:198px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#4a6a3ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none}
+#clock{position:fixed;right:14px;top:70px;z-index:2;padding:6px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a}
 #inv{position:fixed;left:14px;top:64px;z-index:2;display:flex;gap:5px}
-#inv .slot{width:34px;height:34px;border:2px solid #fff;border-radius:10px;background:#fffdf0e8;display:flex;align-items:center;justify-content:center;font-size:17px;position:relative;backdrop-filter:blur(8px)}
-#inv .slot .n{position:absolute;right:3px;bottom:0;font-size:10px;font-weight:900;color:#52718a;text-shadow:0 0 3px #fff}
+#inv .slot{width:34px;height:34px;border:2px solid #120a05;border-radius:8px;background:#2a1c10e0;display:flex;align-items:center;justify-content:center;font-size:17px;position:relative;box-shadow:0 2px 5px #000a}
+#inv .slot .n{position:absolute;right:3px;bottom:0;font-size:10px;font-weight:900;color:#e8d5a3;text-shadow:0 1px 2px #000}
 #inv .slot.empty{opacity:.4}
-#win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0e2233cc;z-index:5}
-#win .card{padding:26px 34px;border-radius:20px;background:#fffdf0;border:3px solid #ffd76e;text-align:center;color:#5a4a1e}
-#win h2{margin:0 0 8px;font-size:22px}#win p{margin:6px 0;font-size:13px}
-#win button{margin-top:12px;padding:10px 22px;border:0;border-radius:999px;background:#ffb703;color:#4a3a10;font-size:14px;font-weight:900;cursor:pointer}
-#mini{position:fixed;top:112px;right:8px;z-index:4;width:120px;height:120px;border:3px solid #fff;border-radius:10px;box-shadow:0 2px 8px #0006}
-#pick{position:fixed;right:26px;bottom:154px;width:74px;height:74px;border-radius:50%;border:2px solid #fff;background:#ffd76ee8;color:#7a5b16;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
-#full{position:fixed;right:112px;bottom:154px;width:56px;height:56px;border-radius:14px;border:2px solid #fff;background:#7a5ad4e8;color:#fff;font-size:20px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
-#mpBtn{position:fixed;left:14px;top:108px;z-index:2;padding:6px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);cursor:pointer}
-#mpTag{position:fixed;left:14px;top:146px;z-index:2;padding:4px 10px;border:2px solid #fff;border-radius:999px;background:#7a5ad4e8;font-size:11px;font-weight:850;color:#fff;display:none}
-#mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e2233cc}
-#mpPanel .card{width:min(88vw,340px);background:#fffdf0;border:3px solid #ffd76e;border-radius:16px;padding:16px;color:#5a4a1e}
-#mpPanel h3{margin:0 0 10px;font-size:18px;color:#b8860b}
-#mpPanel label{font-size:12px;color:#8a7a4a}
-#mpPanel input{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border:2px solid #c8b880;border-radius:8px;background:#fff;color:#3f3a20;font-weight:700;font-size:14px}
+#win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0e0805e0;z-index:5}
+#win .card{padding:26px 34px;border-radius:14px;background:#2a1c10;border:3px solid #8a6a3a;text-align:center;color:#e8d5a3;box-shadow:0 4px 16px #000}
+#win h2{margin:0 0 8px;font-size:22px;color:#f4e6c0}#win p{margin:6px 0;font-size:13px}
+#win button{margin-top:12px;padding:10px 22px;border:2px solid #120a05;border-radius:8px;background:#c8922e;color:#2a1c10;font-size:14px;font-weight:900;cursor:pointer}
+#mini{position:fixed;top:112px;right:8px;z-index:4;width:120px;height:120px;border:3px solid #120a05;border-radius:8px;box-shadow:0 2px 8px #000c}
+#pick{position:fixed;right:26px;bottom:154px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#c8922ee8;color:#3a2a10;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
+#full{position:fixed;right:112px;bottom:154px;width:56px;height:56px;border-radius:12px;border:3px solid #120a05;background:#4a3a2ae8;color:#e8d5a3;font-size:20px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
+#mpBtn{position:fixed;left:14px;top:108px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
+#mpTag{position:fixed;left:14px;top:146px;z-index:2;padding:4px 10px;border:2px solid #120a05;border-radius:8px;background:#8a6a3ae8;font-size:11px;font-weight:850;color:#f4e6c0;display:none}
+#mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805e0}
+#mpPanel .card{width:min(88vw,340px);background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:16px;color:#e8d5a3;box-shadow:0 4px 16px #000}
+#mpPanel h3{margin:0 0 10px;font-size:18px;color:#c8922e}
+#mpPanel label{font-size:12px;color:#a89268}
+#mpPanel input{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border:2px solid #6a543a;border-radius:8px;background:#1a120b;color:#e8d5a3;font-weight:700;font-size:14px}
 #mpPanel .row{display:flex;gap:8px;margin-top:8px}
-#mpPanel .row button{flex:1;padding:9px;border:0;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer}
-#mpCreate{background:#5abf5a;color:#fff}#mpJoin{background:#4a90d9;color:#fff}
-#mpClose{background:#00000022;color:#5a4a1e;flex:0 0 44px !important}
-#mpInfo{margin-top:10px;font-size:12px;font-weight:700;color:#8a6a1e;word-break:break-all;line-height:1.6}
+#mpPanel .row button{flex:1;padding:9px;border:2px solid #120a05;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer}
+#mpCreate{background:#5a7a3a;color:#f4e6c0}#mpJoin{background:#3a5a7a;color:#f4e6c0}
+#mpClose{background:#ffffff22;color:#e8d5a3;flex:0 0 44px !important}
+#mpInfo{margin-top:10px;font-size:12px;font-weight:700;color:#c8a86a;word-break:break-all;line-height:1.6}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
 <body>
+<div id="vig"></div>
 <div id="hud">⭐ 0/19 · 🪵0 · 🌸0/3 · ⏱ 0秒</div>
 <div id="inv"></div>
 <div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓</div>
