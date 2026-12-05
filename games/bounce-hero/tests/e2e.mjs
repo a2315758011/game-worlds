@@ -36,6 +36,16 @@ await page.waitForFunction(() => document.querySelector('#menu').classList.conta
 ok(true, '点开始后菜单收起');
 await page.waitForFunction(() => document.querySelector('#hudWave').textContent.includes('1/'), null, { timeout: 15000 });
 ok(true, `第1波开始（HUD=${await page.textContent('#hudWave')}）`);
+// 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次与失败结算
+await page.evaluate(() => {
+  setInterval(() => {
+    const ov = document.querySelector('#upgradeOv');
+    if (ov && !ov.classList.contains('hide')) {
+      const c = document.querySelector('.upCard');
+      if (c) c.click();
+    }
+  }, 400);
+});
 
 // ---------- 3. 抽卡（空场自动上场） ----------
 const gold0 = Number(await page.textContent('#hudGold'));
@@ -106,9 +116,9 @@ if (mapJson) {
   await page.click('#gachaBtn');
   ok(await fx2, '自定义图抽卡自动上场');
   ok(Number(await page.textContent('#hudGold')) === 0, `抽卡后金币归零（${await page.textContent('#hudGold')}）`);
-  // 观察怪沿自定义路径走 8 秒，无脚本错误、血量不异常清零
+  // 观察怪沿自定义路径走 8 秒，无脚本错误、血量不异常清零（HUD生命格式为"当前/上限"）
   await page.waitForTimeout(8000);
-  const life = Number(await page.textContent('#hudLife'));
+  const life = Number((await page.textContent('#hudLife')).split('/')[0]);
   ok(life > 0 && life <= 15, `自定义图波次运行正常（生命=${life}）`);
 }
 

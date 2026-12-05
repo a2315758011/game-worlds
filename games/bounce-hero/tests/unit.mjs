@@ -1,10 +1,12 @@
 // tests/unit.mjs — 弹球英雄逻辑层单元测试
 import {
   COLS, ROWS, WAVES_TOTAL, BOSS_WAVES, MAX_STAR, GACHA_COST, PENDING_MAX, MAX_BALLS,
-  RARITY_WEIGHTS, RARITY_TIERS, BLOCK_TYPES,
+  RARITY_WEIGHTS, RARITY_TIERS, BLOCK_TYPES, CLASSES,
   createRng, isBossWave, waveMonsterHp, waveMonsterCount, monsterSpeed, waveSpawnList,
   killGold, waveClearBonus, sellValue, blockDamage,
-  rollGacha, rollRarity, reflect, stepBall, launchBall, canMerge,
+  rollGacha, rollRarity, reflect, stepBall, launchBall, canMerge, mergeResult, EVOLVE_CHANCE,
+  classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
+  SP_MAX, SKILLS, skillBoltDamage, bossPhase, BOSS_ENRAGE_SPEED,
   applySlow, applyPoison, tickMonsterEffects, fireBlock,
   validateMap, pathLength, stepPathMonster, pathSpawnList, playerZones,
 } from '../logic.js';
@@ -375,6 +377,119 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   const other = { col: 0.4, y: 0, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   const ev2 = fireBlock(bl, [other, m]);
   ok(ev2[0].target === m, '多怪时打离塔最近的');
+}
+
+// == 2026-12-06 P0：职业羁绊 ==
+{
+  console.log('\n== 职业羁绊 ==');
+  const blocks = [{ type: 'archer' }, { type: 'missile' }, { type: 'ice' }, { type: 'bag' }];
+  const n = classCounts(blocks);
+  eq(n.ranger, 2, '游侠计数=2');
+  eq(n.mage, 1, '法师计数=1');
+  eq(n.support, 1, '辅助计数=1');
+  eq(n.warrior, 0, '战士计数=0');
+  ok(synergyOpts({ ranger: 1, mage: 0, warrior: 0, support: 0 }).dmgMult === 1, '单游侠无加成');
+  near(synergyOpts({ ranger: 2, mage: 0, warrior: 0, support: 0 }).dmgMult, 1.1, 1e-9, '游侠2伤害×1.1');
+  near(synergyOpts({ ranger: 4, mage: 0, warrior: 0, support: 0 }).dmgMult, 1.25, 1e-9, '游侠4伤害×1.25');
+  near(synergyOpts({ ranger: 0, mage: 2, warrior: 0, support: 0 }).effectMult, 1.5, 1e-9, '法师2效果持续×1.5');
+  near(synergyOpts({ ranger: 0, mage: 4, warrior: 0, support: 0 }).effectMult, 2, 1e-9, '法师4效果持续×2');
+  ok(synergyOpts({ ranger: 0, mage: 0, warrior: 2, support: 0 }).splashAdd === 0.6, '战士2溅射+0.6');
+  near(synergyOpts({ ranger: 0, mage: 0, warrior: 0, support: 2 }).goldMult, 1.4, 1e-9, '辅助2金币×1.4');
+  // 羁绊经 fireBlock 生效
+  const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m], { dmgMult: 1.1 });
+  eq(m.hp, 100 - Math.round(6 * 1.1), '羁绊伤害经fireBlock生效（6×1.1≈7）');
+  const bag = { col: 2, row: 5, type: 'bag', star: 1, cd: 0 };
+  const evG = fireBlock(bag, [], { goldMult: 1.4 });
+  eq(evG[0].gold, Math.round(4 * 1.4), '辅助羁绊放大钱袋产出');
+  const ice = { col: 1, row: 5, type: 'ice', star: 1, cd: 0 };
+  const mi = { col: 1, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(ice, [mi], { effectMult: 1.5 });
+  eq(mi.slowT, 3, '法师羁绊延长减速至3秒');
+  const can = { col: 2, row: 5, type: 'cannon', star: 1, cd: 0 };
+  const c1 = { col: 2, y: 3.6, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const evC = fireBlock(can, [c1], { splashAdd: 0.6 });
+  eq(evC.length, 1, '战士羁绊扩大溅射半径（1.3+0.6命中1.8格内）');
+}
+
+// == 2026-12-06 P0：五球阵容抽卡 ==
+{
+  console.log('\n== 五球阵容抽卡 ==');
+  const deck = ['archer', 'bag', 'cannon', 'ice', 'poison']; // 无史诗
+  const rng = createRng(21);
+  let inDeck = true, noEpic = true;
+  for (let i = 0; i < 500; i++) {
+    const g = rollGacha(rng, deck);
+    if (!deck.includes(g.type)) { inDeck = false; break; }
+    if (g.rarity === 2) noEpic = false;
+  }
+  ok(inDeck, '500次抽卡全部落在阵容内');
+  ok(noEpic, '阵容无史诗时不会抽出史诗');
+  // 无阵容参数：行为与原版一致
+  const g2 = rollGacha(createRng(7));
+  ok(RARITY_TIERS[g2.rarity].includes(g2.type), '不传阵容时按原稀有度分层抽卡');
+  // 全史诗阵容：只出史诗
+  const epicDeck = ['thor', 'missile', 'archer', 'bag', 'cannon'];
+  const g3 = rollGacha(createRng(5), epicDeck);
+  ok(epicDeck.includes(g3.type), '阵容抽卡返回合法类型');
+}
+
+// == 2026-12-06 P0：合成随机进化 ==
+{
+  console.log('\n== 合成随机进化 ==');
+  const rng = createRng(3);
+  let evolved = 0, badStar = 0, badType = 0;
+  const N = 2000;
+  for (let i = 0; i < N; i++) {
+    const r = mergeResult({ type: 'archer', star: 1 }, { type: 'archer', star: 1 }, rng);
+    if (r.star !== 2) badStar++;
+    if (r.evolved) {
+      evolved++;
+      if (r.type !== 'bag') badType++; // 弓手(普通)只能进化成钱袋
+    } else if (r.type !== 'archer') badType++;
+  }
+  eq(badStar, 0, '合成后星数+1');
+  eq(badType, 0, '进化只在同稀有度内随机');
+  const rate = evolved / N;
+  ok(rate > EVOLVE_CHANCE - 0.05 && rate < EVOLVE_CHANCE + 0.05, `进化率约20%（实测 ${(rate * 100).toFixed(1)}%）`);
+  const r3 = mergeResult({ type: 'thor', star: 3 }, { type: 'thor', star: 3 }, createRng(1));
+  eq(r3.star, 3, '满星合成不再升星');
+}
+
+// == 2026-12-06 P0：局内升级三选一 ==
+{
+  console.log('\n== 局内升级三选一 ==');
+  eq(UPGRADE_POOL.length, 7, '升级池共7种');
+  ok(new Set(UPGRADE_POOL.map(u => u.id)).size === UPGRADE_POOL.length, '升级ID不重复');
+  const rng = createRng(9);
+  for (let i = 0; i < 50; i++) {
+    const offer = offerUpgrades(rng);
+    ok(offer.length === 3 && new Set(offer.map(u => u.id)).size === 3
+      && offer.every(u => UPGRADE_POOL.includes(u)), `三选一不重复且来自升级池（第${i + 1}次）`);
+    if (offer.length !== 3) break;
+  }
+}
+
+// == 2026-12-06 P0：SP经济与技能 ==
+{
+  console.log('\n== SP经济与技能 ==');
+  eq(SP_MAX, 100, 'SP上限100');
+  eq(skillBoltDamage(1), 55, '雷击第1波伤害55');
+  eq(skillBoltDamage(10), 100, '雷击第10波伤害100');
+  ok(SKILLS.bolt.cost === 25 && SKILLS.coin.cost === 20 && SKILLS.heal.cost === 40, '三技能费用25/20/40');
+}
+
+// == 2026-12-06 P0：BOSS阶段 ==
+{
+  console.log('\n== BOSS阶段机制 ==');
+  eq(bossPhase(100, 100), 0, '满血阶段0');
+  eq(bossPhase(70, 100), 0, '70%血阶段0');
+  eq(bossPhase(66, 100), 1, '66%血进入阶段1');
+  eq(bossPhase(40, 100), 1, '40%血阶段1');
+  eq(bossPhase(33, 100), 2, '33%血进入阶段2');
+  eq(bossPhase(5, 100), 2, '残血阶段2');
+  ok(BOSS_ENRAGE_SPEED > 1, '狂暴为加速');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

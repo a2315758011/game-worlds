@@ -42,6 +42,17 @@ for (let run = 1; run <= RUNS; run++) {
 
   await page.goto(`${BASE}/index.html?map=1&debug=1`);
   await page.waitForFunction(() => window.__G && window.__G.wave === 1, null, { timeout: 15000 });
+  // 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次
+  await page.evaluate(() => {
+    window.__upPicks = 0;
+    setInterval(() => {
+      const ov = document.querySelector('#upgradeOv');
+      if (ov && !ov.classList.contains('hide')) {
+        const c = document.querySelector('.upCard');
+        if (c) { c.click(); window.__upPicks++; }
+      }
+    }, 400);
+  });
 
   // 实际游玩：开局先抽一卡，之后每2秒看金币抽卡（按钮变灰就跳过，不卡死）
   await page.click('#gachaBtn');
@@ -73,7 +84,7 @@ for (let run = 1; run <= RUNS; run++) {
   const fin = await page.evaluate(() => {
     const G = window.__G;
     return {
-      wave: G.wave, life: G.life, kills: G.kills, screen: G.screen,
+      wave: G.wave, life: G.life, lifeMax: G.lifeMax, kills: G.kills, screen: G.screen,
       blocks: G.blocks.map(b => ({ col: b.col, row: b.row, type: b.type })),
       areas: G.cmap.playerAreas,
     };
@@ -82,6 +93,8 @@ for (let run = 1; run <= RUNS; run++) {
   ok(errors.length === 0, '零报错', errors.slice(0, 3).join(' | '));
   ok(fin.kills > 0, `塔真的出手了（击杀 ${fin.kills}）`);
   ok(sawCd, '观察到塔进入攻击冷却');
+  const upPicks = await page.evaluate(() => window.__upPicks || 0);
+  ok(upPicks >= 1 || fin.wave <= 2, `三选一强化正常出现并可选（选了 ${upPicks} 次）`);
   ok(fin.wave >= 2 || gameOver, `波次正常推进（到第 ${fin.wave} 波${gameOver ? '，本局结束' : ''}）`);
   ok(zoneEscape === 0, `弹珠全程在自己区域（采样 ${samples} 次，越界 ${zoneEscape} 次）`);
   // 抽卡落位优先级：P1 没满前不许出 P1；P1 满了才去 P2；两个区域都没满不许出区域外
@@ -94,7 +107,7 @@ for (let run = 1; run <= RUNS; run++) {
     && inP2 === Math.min(p2.size, Math.max(0, fin.blocks.length - p1.size))
     && (outside === 0 || inP1 === p1.size && inP2 === p2.size),
     `落位优先级正确（P1 ${inP1}/${p1.size}、P2 ${inP2}/${p2.size}、区域外 ${outside}）`);
-  ok(fin.life > 0 && fin.life <= 15, `生命值正常（${fin.life}/15）`);
+  ok(fin.life > 0 && fin.life <= fin.lifeMax, `生命值正常（${fin.life}/${fin.lifeMax}，坚壁清野可提高上限）`);
 
   console.log(`=== 第 ${run} 局 ===`);
   for (const r of results) console.log(r);

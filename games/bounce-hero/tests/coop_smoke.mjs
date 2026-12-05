@@ -3,7 +3,7 @@ let chromium;
 try { ({ chromium } = await import('playwright')); }
 catch { ({ chromium } = await import('/root/.npm-global/lib/node_modules/playwright/index.mjs')); }
 
-const BASE = 'http://127.0.0.1:8791';
+const BASE = process.env.E2E_BASE || 'http://127.0.0.1:8791';
 const results = [];
 let fails = 0;
 function ok(cond, name, extra = '') {
@@ -20,6 +20,16 @@ const mk = async () => {
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('#startBtn', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(800);
+  // 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次
+  await page.evaluate(() => {
+    setInterval(() => {
+      const ov = document.querySelector('#upgradeOv');
+      if (ov && !ov.classList.contains('hide')) {
+        const c = document.querySelector('.upCard');
+        if (c) c.click();
+      }
+    }, 400);
+  });
   return { ctx, page, errs };
 };
 

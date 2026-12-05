@@ -21,15 +21,43 @@ export const KILL_GOLD_BASE = 2;
 // 2026-12-05 用户反馈「球撞塔大概率不攻击」：塔由「只打本列」改为「打最近的怪」，
 // 球撞到塔只要有怪在场就必定出手；另新增导弹、医疗站两种塔充实种类
 export const BLOCK_TYPES = {
-  archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, color: '#4ade80', desc: '射击最近的怪物' },
-  bag:    { id: 'bag',    name: '钱袋', icon: '💰', rarity: 0, gold: 4, color: '#facc15', desc: '被球撞到产出金币' },
-  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, color: '#fb923c', desc: '轰击最近的怪并范围溅射' },
-  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, color: '#38bdf8', desc: '命中最近的怪减速40%持续2秒' },
-  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, color: '#a3e635', desc: '命中最近的怪附加3秒持续中毒' },
-  medic:  { id: 'medic',  name: '医疗站', icon: '⚕️', rarity: 1, heal: 1, color: '#34d399', desc: '被球撞到回复生命（每星+1）' },
-  thor:   { id: 'thor',   name: '雷神', icon: '⚡', rarity: 2, dmg: 9, chain: 2, color: '#c084fc', desc: '雷击血量最高的怪并连锁2个' },
-  missile:{ id: 'missile', name: '导弹', icon: '🚀', rarity: 2, dmg: 12, color: '#f87171', desc: '追踪全场最近的怪，高伤害' },
+  archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, cls: 'ranger', color: '#4ade80', desc: '射击最近的怪物' },
+  bag:    { id: 'bag',    name: '钱袋', icon: '💰', rarity: 0, gold: 4, cls: 'support', color: '#facc15', desc: '被球撞到产出金币' },
+  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, cls: 'warrior', color: '#fb923c', desc: '轰击最近的怪并范围溅射' },
+  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, cls: 'mage', color: '#38bdf8', desc: '命中最近的怪减速40%持续2秒' },
+  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, cls: 'mage', color: '#a3e635', desc: '命中最近的怪附加3秒持续中毒' },
+  medic:  { id: 'medic',  name: '医疗站', icon: '⚕️', rarity: 1, heal: 1, cls: 'support', color: '#34d399', desc: '被球撞到回复生命（每星+1）' },
+  thor:   { id: 'thor',   name: '雷神', icon: '⚡', rarity: 2, dmg: 9, chain: 2, cls: 'mage', color: '#c084fc', desc: '雷击血量最高的怪并连锁2个' },
+  missile:{ id: 'missile', name: '导弹', icon: '🚀', rarity: 2, dmg: 12, cls: 'ranger', color: '#f87171', desc: '追踪全场最近的怪，高伤害' },
 };
+
+// ---------- 职业羁绊（2026-12-06 P0）：同职业在场越多加成越强，2/4两档 ----------
+export const CLASSES = {
+  ranger:  { name: '游侠', color: '#4ade80' },
+  mage:    { name: '法师', color: '#38bdf8' },
+  warrior: { name: '战士', color: '#fb923c' },
+  support: { name: '辅助', color: '#facc15' },
+};
+export function classCounts(blocks) {
+  const n = { ranger: 0, mage: 0, warrior: 0, support: 0 };
+  for (const b of blocks) {
+    const t = BLOCK_TYPES[b.type];
+    if (t && n[t.cls] !== undefined) n[t.cls]++;
+  }
+  return n;
+}
+// 羁绊加成（纯函数，渲染层每次出手前算一次）：
+// 游侠2/4：全体伤害×1.1/×1.25；法师2/4：状态效果持续×1.5/×2；
+// 战士2/4：溅射半径+0.6/+1.2；辅助2/4：金币与治疗×1.4/×1.8
+export function synergyOpts(counts) {
+  const o = { dmgMult: 1, effectMult: 1, goldMult: 1, healMult: 1, splashAdd: 0 };
+  if (counts.ranger >= 4) o.dmgMult *= 1.25; else if (counts.ranger >= 2) o.dmgMult *= 1.1;
+  if (counts.mage >= 4) o.effectMult *= 2; else if (counts.mage >= 2) o.effectMult *= 1.5;
+  if (counts.warrior >= 4) o.splashAdd += 1.2; else if (counts.warrior >= 2) o.splashAdd += 0.6;
+  if (counts.support >= 4) { o.goldMult *= 1.8; o.healMult *= 1.8; }
+  else if (counts.support >= 2) { o.goldMult *= 1.4; o.healMult *= 1.4; }
+  return o;
+}
 
 // ---------- 稀有度与抽卡 ----------
 export const RARITY_WEIGHTS = [0.60, 0.32, 0.08];
@@ -97,11 +125,21 @@ export function rollRarity(rng) {
   }
   return RARITY_WEIGHTS.length - 1;
 }
-export function rollGacha(rng) {
-  const rar = rollRarity(rng);
-  const tier = RARITY_TIERS[rar];
-  const type = tier[Math.floor(rng() * tier.length)];
-  return { type, rarity: rar };
+export function rollGacha(rng, deck) {
+  // 五球阵容（2026-12-06 P0）：传入 deck（类型数组）时只抽阵容内的球球，
+  // 某稀有度在阵容里没货就按原权重在有余货的稀有度里分摊
+  const tiers = RARITY_TIERS.map(t => (deck && deck.length ? t.filter(x => deck.includes(x)) : t));
+  const avail = tiers.map((t, i) => (t.length ? i : -1)).filter(i => i >= 0);
+  let rar = avail[avail.length - 1];
+  if (avail.length < RARITY_TIERS.length) {
+    const wsum = avail.reduce((s, i) => s + RARITY_WEIGHTS[i], 0);
+    let r = rng() * wsum;
+    for (const i of avail) { r -= RARITY_WEIGHTS[i]; if (r < 0) { rar = i; break; } }
+  } else {
+    rar = rollRarity(rng);
+  }
+  const tier = tiers[rar];
+  return { type: tier[Math.floor(rng() * tier.length)], rarity: rar };
 }
 
 // ---------- 物理 ----------
@@ -220,6 +258,51 @@ export function canMerge(a, b) {
   return !!a && !!b && a.type === b.type && a.star === b.star && a.star < MAX_STAR;
 }
 
+// ---------- 合成随机进化（2026-12-06 P0）：合成时20%概率随机进化成同稀有度的另一种球球 ----------
+export const EVOLVE_CHANCE = 0.2;
+export function mergeResult(a, b, rng) {
+  const star = Math.min(MAX_STAR, a.star + 1);
+  if (rng() < EVOLVE_CHANCE) {
+    const tier = RARITY_TIERS[BLOCK_TYPES[a.type].rarity].filter(t => t !== a.type);
+    if (tier.length) return { type: tier[Math.floor(rng() * tier.length)], star, evolved: true };
+  }
+  return { type: a.type, star, evolved: false };
+}
+
+// ---------- 局内升级三选一（2026-12-06 P0）：每波通关三选一，整局可叠 ----------
+export const UPGRADE_POOL = [
+  { id: 'dmg',   name: '磨刀霍霍', icon: '⚔️', desc: '全体方块伤害 +15%' },
+  { id: 'gold',  name: '生财有道', icon: '💰', desc: '金币获取 +20%' },
+  { id: 'cd',    name: '热血沸腾', icon: '🔥', desc: '方块出手冷却 -12%' },
+  { id: 'speed', name: '疾风弹珠', icon: '💨', desc: '弹珠速度 +8%，撞塔更频繁' },
+  { id: 'life',  name: '坚壁清野', icon: '🛡️', desc: '生命上限 +3 并回复 3 点' },
+  { id: 'gacha', name: '讨价还价', icon: '🏷️', desc: '抽卡费用 -5（最低 15）' },
+  { id: 'sp',    name: '灵能涌动', icon: '🔮', desc: 'SP 获取 +25%' },
+];
+export function offerUpgrades(rng, n = 3) {
+  const pool = [...UPGRADE_POOL];
+  const out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  return out;
+}
+
+// ---------- SP经济系统（2026-12-06 P0）：球撞塔攒SP，放主动技 ----------
+export const SP_MAX = 100, SP_PER_FIRE = 1;
+export const SKILLS = {
+  bolt: { id: 'bolt', name: '雷击', icon: '⚡', cost: 25, desc: '雷劈血量最高的怪' },
+  coin: { id: 'coin', name: '征敛', icon: '💰', cost: 20, desc: '立即获得 25 金币' },
+  heal: { id: 'heal', name: '复苏', icon: '❤️', cost: 40, desc: '回复 5 点生命' },
+};
+export const SKILL_COIN_GOLD = 25, SKILL_HEAL_AMOUNT = 5;
+export function skillBoltDamage(wave) { return 50 + 5 * wave; }
+
+// ---------- BOSS阶段机制（2026-12-06 P0）：血量66%/33%两道阈值，跨线狂暴 ----------
+export const BOSS_ENRAGE_SPEED = 1.35;
+export function bossPhase(hp, maxHp) {
+  const r = hp / maxHp;
+  return r > 2 / 3 ? 0 : r > 1 / 3 ? 1 : 2;
+}
+
 // ---------- 怪物状态效果 ----------
 export function applySlow(m, f, dur) {
   m.slowF = Math.min(m.slowF ?? 1, f);
@@ -250,18 +333,19 @@ function nearestMonster(monsters, block) {
   return best;
 }
 
-export function fireBlock(block, monsters) {
+// opts：羁绊与局内升级加成 {dmgMult, effectMult, goldMult, healMult, splashAdd}，全部可省略
+export function fireBlock(block, monsters, opts = {}) {
   const t = BLOCK_TYPES[block.type];
   const ev = [];
   if (block.type === 'bag') {
-    ev.push({ kind: 'gold', gold: t.gold * block.star, cell: block });
+    ev.push({ kind: 'gold', gold: Math.round(t.gold * block.star * (opts.goldMult || 1)), cell: block });
     return ev;
   }
   if (block.type === 'medic') {
-    ev.push({ kind: 'heal', amount: t.heal * block.star, cell: block });
+    ev.push({ kind: 'heal', amount: Math.round(t.heal * block.star * (opts.healMult || 1)), cell: block });
     return ev;
   }
-  const dmg = blockDamage(block.type, block.star);
+  const dmg = Math.round(blockDamage(block.type, block.star) * (opts.dmgMult || 1));
   const alive = monsters.filter(m => m.hp > 0);
   if (!alive.length) return ev;
 
@@ -269,15 +353,16 @@ export function fireBlock(block, monsters) {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
     m.hp -= dmg;
-    if (block.type === 'ice') applySlow(m, t.slowF, t.slowDur);
-    if (block.type === 'poison') applyPoison(m, t.dotDps * block.star, t.dotDur);
+    if (block.type === 'ice') applySlow(m, t.slowF, t.slowDur * (opts.effectMult || 1));
+    if (block.type === 'poison') applyPoison(m, t.dotDps * block.star, t.dotDur * (opts.effectMult || 1));
     ev.push({ kind: 'hit', target: m, dmg, fx: block.type });
   } else if (block.type === 'cannon') {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
+    const splashR = t.splashR + (opts.splashAdd || 0);
     for (const o of alive) {
       const d = Math.hypot(o.col - m.col, o.y - m.y);
-      if (d <= t.splashR) { o.hp -= dmg; ev.push({ kind: 'hit', target: o, dmg, fx: 'cannon' }); }
+      if (d <= splashR) { o.hp -= dmg; ev.push({ kind: 'hit', target: o, dmg, fx: 'cannon' }); }
     }
   } else if (block.type === 'thor') {
     let top = null;

@@ -2,25 +2,33 @@
 import {
   COLS, ROWS, START_LIFE, START_GOLD, START_BALLS, MAX_BALLS, GACHA_COST, PENDING_MAX,
   MAX_STAR, BLOCK_COOLDOWN, WAVES_TOTAL, BLOCK_TYPES, RARITY_NAMES, RARITY_COLORS,
-  createRng, isBossWave, waveMonsterHp, waveSpawnList, killGold, waveClearBonus, sellValue,
-  rollGacha, stepBall, launchBall, canMerge, tickMonsterEffects, fireBlock,
+  createRng, isBossWave, waveMonsterHp, waveSpawnList, monsterSpeed, killGold, waveClearBonus, sellValue,
+  rollGacha, stepBall, launchBall, canMerge, mergeResult, tickMonsterEffects, fireBlock,
+  BALL_SPEED,
+  classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
+  SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
+  bossPhase, BOSS_ENRAGE_SPEED,
   validateMap, stepPathMonster, pathSpawnList, playerZones,
 } from './logic.js';
 
 // ---------- 常量 ----------
 const SAVE_KEY = 'bhero_save_v1';
+const DECK_KEY = 'bhero_deck_v1';
+const DECK_SIZE = 5;          // 五球阵容：出战球球数量（2026-12-06 P0）
+const INVADE_EVERY = 8;       // 1V1：每击杀8只向对手送去一只增援怪
+const GACHA_COST_MIN = 15;    // 讨价还价升级的抽卡费下限
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
 const canvas = $('field'), ctx = canvas.getContext('2d');
-const hud = { life: $('hudLife'), gold: $('hudGold'), wave: $('hudWave'), balls: $('hudBalls'), opp: $('hudOpp') };
+const hud = { life: $('hudLife'), gold: $('hudGold'), sp: $('hudSp'), wave: $('hudWave'), balls: $('hudBalls'), opp: $('hudOpp') };
 const bottomBar = $('bottomBar'), pendingBar = $('pendingBar');
 const menuEl = $('menu'), resultEl = $('result'), toastEl = $('toast');
 
 // ---------- 全局状态 ----------
 const G = {
   screen: 'menu',
-  life: START_LIFE, gold: START_GOLD, wave: 0,
+  life: START_LIFE, lifeMax: START_LIFE, gold: START_GOLD, wave: 0,
   blocks: [], balls: [], monsters: [], parts: [], fx: [], trails: [],
   pending: [], sel: null, // sel: {kind:'block'|'pending', ref}
   waveQueue: [], spawnT: 0, waveActive: false, interT: 0,
@@ -28,10 +36,26 @@ const G = {
   save: { bestWave: 0, wins: 0, kills: 0 },
   muted: localStorage.getItem('bhero_mute') === '1',
   rng: createRng(Date.now() & 0xffffffff),
-  mp: { on: false, room: '', isHost: false, oppLife: null, client: null, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
+  // 2026-12-06 P0：SP经济 / 局内升级 / 五球阵容
+  sp: 0,
+  buffs: { dmg: 0, gold: 0, cd: 0, speed: 0, life: 0, gacha: 0, sp: 0 },
+  upgradeOffer: null, // 三选一进行中：[升级定义×3]
+  deck: loadDeck(),
+  invadeKills: 0,
+  mp: { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
   time: 0, reposT: 0,
   cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
 };
+
+// ---------- 五球阵容（2026-12-06 P0） ----------
+function loadDeck() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DECK_KEY));
+    if (Array.isArray(d) && d.length === DECK_SIZE && d.every(t => BLOCK_TYPES[t])) return d;
+  } catch (e) {}
+  return ['archer', 'bag', 'cannon', 'ice', 'poison'];
+}
+function writeDeck() { try { localStorage.setItem(DECK_KEY, JSON.stringify(G.deck)); } catch (e) {} }
 
 // ---------- 画布尺寸 ----------
 let cell = 40, ox = 0, oy = 0;
@@ -84,13 +108,23 @@ function loadSave() {
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.save)); } catch (e) {} }
 
 // ---------- HUD ----------
+function gachaCost() { return Math.max(GACHA_COST_MIN, GACHA_COST - 5 * G.buffs.gacha); }
 function updateHud() {
-  hud.life.textContent = G.life;
+  hud.life.textContent = `${G.life}/${G.lifeMax}`;
   hud.gold.textContent = G.gold;
+  hud.sp.textContent = Math.floor(G.sp);
   hud.wave.textContent = G.wave === 0 ? '-' : `${G.wave}/${WAVES_TOTAL}`;
   hud.balls.textContent = G.balls.length;
-  hud.opp.textContent = G.mp.coop ? '合作' : G.mp.on ? (G.mp.oppLife === null ? '?' : G.mp.oppLife) : '-';
-  $('gachaBtn').disabled = G.gold < GACHA_COST || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX);
+  hud.opp.textContent = G.mp.coop ? '合作' : G.mp.on
+    ? `${G.mp.oppLife === null ? '?' : G.mp.oppLife}${G.mp.oppWave != null ? '·W' + G.mp.oppWave : ''}`
+    : '-';
+  $('gachaBtn').disabled = G.gold < gachaCost() || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX);
+  $('gachaBtn').innerHTML = `🎲 抽卡<small>💰${gachaCost()}</small>`;
+  // SP技能按钮
+  for (const id of Object.keys(SKILLS)) {
+    const btn = $('skill_' + id);
+    if (btn) btn.disabled = G.sp < SKILLS[id].cost || G.screen !== 'playing';
+  }
   renderPending();
 }
 
@@ -120,6 +154,14 @@ function canPlaceAt(col, row) {
 }
 // 该格是否在某位玩家的区域内
 function inAnyZone(col, row) { return cmapZoneSets.some(z => z.has(col + ',' + row)); }
+
+// 发球（带疾风弹珠加成）：弹珠速度恒定，升级后整体提速，撞塔更频繁
+function buffedLaunch(rng, zone) {
+  const nb = launchBall(rng, zone);
+  const sm = 1 + 0.08 * G.buffs.speed;
+  nb.vx *= sm; nb.vy *= sm;
+  return nb;
+}
 
 // ---------- 待选栏 ----------
 function renderPending() {
@@ -151,10 +193,11 @@ pendingBar.addEventListener('click', e => {
 
 // ---------- 抽卡 ----------
 function doGacha() {
-  if (G.gold < GACHA_COST) return;
+  const cost = gachaCost();
+  if (G.gold < cost) return;
   if (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX) return;
-  G.gold -= GACHA_COST;
-  const r = rollGacha(G.rng);
+  G.gold -= cost;
+  const r = rollGacha(G.rng, G.deck); // 五球阵容：只抽阵容内的球球
   SFX.gacha();
   const card = { type: r.type, rarity: r.rarity, star: 1 };
   if (G.blocks.length < MC() * MR()) {
@@ -199,6 +242,63 @@ $('muteBtn').onclick = () => {
   $('muteBtn').textContent = G.muted ? '🔇' : '🔊';
 };
 
+// ---------- SP主动技（2026-12-06 P0）：球撞塔攒SP，三技能消耗释放 ----------
+function castSkill(id) {
+  const sk = SKILLS[id];
+  if (G.sp < sk.cost || G.screen !== 'playing') return;
+  if (id === 'bolt') {
+    const alive = G.monsters.filter(m => m.hp > 0);
+    if (!alive.length) { toast('场上没有怪物', 1200); return; }
+    G.sp -= sk.cost;
+    let top = alive[0];
+    for (const m of alive) if (m.hp > top.hp) top = m;
+    top.hp -= skillBoltDamage(G.wave);
+    top.hitT = 0.12;
+    burst(top.col + 0.5, Math.max(0.2, top.y), '#c084fc', 18, 3);
+    lightning({ col: top.col, row: MR() - 1 }, top);
+    // 合作模式队友端：伤害由房主对共享怪物结算
+    if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'skill', id: 'bolt' });
+  } else if (id === 'coin') {
+    G.sp -= sk.cost;
+    G.gold += SKILL_COIN_GOLD;
+    floatText(MC() / 2, MR() / 2, `+${SKILL_COIN_GOLD}💰`, '#facc15');
+  } else if (id === 'heal') {
+    G.sp -= sk.cost;
+    G.life = Math.min(G.lifeMax, G.life + SKILL_HEAL_AMOUNT);
+    floatText(MC() / 2, MR() / 2, `+${SKILL_HEAL_AMOUNT}❤️`, '#34d399');
+  }
+  SFX.merge();
+  updateHud();
+}
+Object.keys(SKILLS).forEach(id => { const b = $('skill_' + id); if (b) b.onclick = () => castSkill(id); });
+
+// ---------- 五球阵容选择（2026-12-06 P0）：出战球球五选八，抽卡只出阵容内的 ----------
+function ensureDeck() {
+  const rest = Object.keys(BLOCK_TYPES).filter(t => !G.deck.includes(t));
+  while (G.deck.length < DECK_SIZE && rest.length) G.deck.push(rest.shift());
+}
+function renderDeckPicker() {
+  const box = $('deckChips');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const id of Object.keys(BLOCK_TYPES)) {
+    const t = BLOCK_TYPES[id];
+    const chip = document.createElement('button');
+    chip.className = 'deckChip' + (G.deck.includes(id) ? ' on' : '');
+    chip.innerHTML = `<span>${t.icon}</span><i>${t.name}</i>`;
+    chip.onclick = () => {
+      SFX.click();
+      if (G.deck.includes(id)) G.deck = G.deck.filter(x => x !== id);
+      else if (G.deck.length >= DECK_SIZE) { toast(`阵容最多 ${DECK_SIZE} 个，先取消一个`, 1500); return; }
+      else G.deck.push(id);
+      writeDeck();
+      renderDeckPicker();
+    };
+    box.appendChild(chip);
+  }
+  $('deckCount').textContent = `${G.deck.length}/${DECK_SIZE}`;
+}
+
 // ---------- 场地点击：放方块 / 合成 ----------
 canvas.addEventListener('pointerdown', e => {
   if (G.screen !== 'playing') return;
@@ -215,12 +315,16 @@ canvas.addEventListener('pointerdown', e => {
     G.pending.splice(G.sel.idx, 1);
     G.sel = null; SFX.click(); updateHud();
   } else if (hit && G.sel && G.sel.kind === 'block' && G.sel.ref !== hit && canMerge(G.sel.ref, hit)) {
-    // 合成
-    hit.star++;
-    if (G.mp.coop) mpSend({ t: 'merge', col: hit.col, row: hit.row, star: hit.star });
+    // 合成：升1星，20%概率随机进化成同稀有度的另一种球球（2026-12-06 P0）
+    const res = mergeResult(G.sel.ref, hit, G.rng);
+    const evolved = res.evolved;
+    hit.star = res.star;
+    hit.type = res.type;
+    if (G.mp.coop) mpSend({ t: 'merge', col: hit.col, row: hit.row, star: hit.star, type: hit.type });
     G.blocks.splice(G.blocks.indexOf(G.sel.ref), 1);
     G.sel = null; SFX.merge();
-    burst(col + 0.5, row + 0.5, '#fbbf24', 14);
+    burst(col + 0.5, row + 0.5, evolved ? '#f472b6' : '#fbbf24', evolved ? 22 : 14);
+    if (evolved) { SFX.win(); toast(`✨ 随机进化！${BLOCK_TYPES[res.type].name} ★${res.star}`, 2000); }
     updateHud();
   } else if (hit) {
     G.sel = (G.sel && G.sel.kind === 'block' && G.sel.ref === hit) ? null : { kind: 'block', ref: hit };
@@ -239,7 +343,7 @@ function startWave(w, fromNet) {
   // 每波重置球的位置与方向：画了玩家位置的地图，弹珠在主人区域内随机出现；经典模式从底部出口发
   for (const b of G.balls) {
     const zone = cmapZones.length && b.owner != null ? cmapZones[b.owner] : null;
-    const nb = launchBall(G.rng, zone);
+    const nb = buffedLaunch(G.rng, zone);
     b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
   }
   SFX.wave();
@@ -249,12 +353,39 @@ function startWave(w, fromNet) {
 }
 function endWave() {
   G.waveActive = false;
-  G.gold += waveClearBonus(G.wave);
-  if (G.mp.coop && G.mp.isHost) mpSend({ t: 'gold', v: waveClearBonus(G.wave) });
-  toast(`第 ${G.wave} 波通关！+${waveClearBonus(G.wave)} 金币`, 1400);
+  const bonus = Math.round(waveClearBonus(G.wave) * (1 + 0.2 * G.buffs.gold));
+  G.gold += bonus;
+  if (G.mp.coop && G.mp.isHost) mpSend({ t: 'gold', v: bonus });
+  toast(`第 ${G.wave} 波通关！+${bonus} 金币`, 1400);
   SFX.gold();
   if (G.wave >= WAVES_TOTAL) { finish(true); return; }
+  // 局内升级三选一（2026-12-06 P0）：选完才开下一波
+  G.upgradeOffer = offerUpgrades(G.rng);
+  showUpgradeOffer();
+}
+
+// ---------- 局内升级三选一 ----------
+function showUpgradeOffer() {
+  const box = $('upCards');
+  box.innerHTML = '';
+  G.upgradeOffer.forEach(u => {
+    const card = document.createElement('button');
+    card.className = 'upCard';
+    card.innerHTML = `<span class="ic">${u.icon}</span><span class="nm">${u.name}</span><span class="ds">${u.desc}</span>`;
+    card.onclick = () => pickUpgrade(u);
+    box.appendChild(card);
+  });
+  $('upgradeOv').classList.remove('hide');
+}
+function pickUpgrade(u) {
+  G.buffs[u.id]++;
+  if (u.id === 'life') { G.lifeMax = START_LIFE + 3 * G.buffs.life; G.life = Math.min(G.lifeMax, G.life + 3); }
+  G.upgradeOffer = null;
+  $('upgradeOv').classList.add('hide');
+  SFX.gacha();
+  toast(`${u.icon} ${u.name}：${u.desc}`, 1800);
   G.interT = 1.4;
+  updateHud();
 }
 
 // ---------- 怪物 ----------
@@ -268,6 +399,25 @@ function spawnTick(dt) {
 function updateMonsters(dt) {
   for (let i = G.monsters.length - 1; i >= 0; i--) {
     const m = G.monsters[i];
+    // BOSS阶段机制（2026-12-06 P0）：血量跨过66%/33%阈值时狂暴加速，第二阶段再召2只小怪
+    if (m.boss && m.hp > 0) {
+      const ph = bossPhase(m.hp, m.maxHp);
+      if ((m.phase || 0) < ph) {
+        m.phase = ph;
+        m.speed *= BOSS_ENRAGE_SPEED;
+        toast(ph === 1 ? '😤 BOSS狂暴！速度提升！' : '😡 BOSS暴怒！召唤了增援！', 1800);
+        burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 20, 3);
+        if (ph === 2) {
+          const mhp = Math.max(1, Math.round(m.maxHp * 0.12));
+          for (let k = 0; k < 2; k++) {
+            const minion = G.cmap
+              ? { col: G.cmap.path[0][0], y: G.cmap.path[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }
+              : { col: Math.floor(G.rng() * MC()), y: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 };
+            G.monsters.push({ ...minion, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
+          }
+        }
+      }
+    }
     const dot = tickMonsterEffects(m, dt);
     if (dot > 0) m.hp -= dot;
     if (G.cmap) {
@@ -279,7 +429,7 @@ function updateMonsters(dt) {
           G.life--;
           SFX.leak();
           flashRed();
-          if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life });
+          if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life, w: G.wave });
           if (G.life <= 0) { finish(false); return; }
           continue;
         }
@@ -292,9 +442,14 @@ function updateMonsters(dt) {
     if (m.hp <= 0) {
       G.monsters.splice(i, 1);
       G.kills++; G.save.kills++;
-      G.gold += killGold(G.wave);
+      G.gold += Math.round(killGold(G.wave) * (1 + 0.2 * G.buffs.gold));
       burst(m.col + 0.5, Math.max(0.2, m.y), m.boss ? '#f43f5e' : '#f97316', m.boss ? 26 : 10);
       SFX.gold();
+      // 真正1V1（2026-12-06 P0）：每击杀8只向对手送去一只增援怪施压
+      if (G.mp.on && !G.mp.coop && !G.mp.coopInd) {
+        G.invadeKills++;
+        if (G.invadeKills >= INVADE_EVERY) { G.invadeKills = 0; mpSend({ t: 'invade' }); }
+      }
       continue;
     }
     if (!G.cmap && m.y >= ROWS + 0.3) {
@@ -302,7 +457,7 @@ function updateMonsters(dt) {
       G.life--;
       SFX.leak();
       flashRed();
-      if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life });
+      if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life, w: G.wave });
       if (G.life <= 0) { finish(false); return; }
     }
   }
@@ -326,7 +481,8 @@ function loop(now) {
       updateMonsters(dt);
       if (G.screen !== 'playing') return;
       if (!G.waveQueue.length && !G.monsters.length) endWave();
-    } else if (G.wave > 0 && G.wave < WAVES_TOTAL) {
+    } else if (G.wave > 0 && G.wave < WAVES_TOTAL && !G.upgradeOffer) {
+      // 三选一没选完不开下一波（2026-12-06 P0）
       G.interT -= dt;
       if (G.interT <= 0) startWave(G.wave + 1);
     }
@@ -343,9 +499,14 @@ function loop(now) {
     }
   }
 
-  // 球物理：画了玩家区域的地图，每颗球只在主人区域内弹（区域边界当墙反弹）
+  // 球物理：画了玩家区域的地图，每颗球只在主人区域内弹（区域边界当墙反弹）。
+  // 疾风弹珠叠高后单帧位移可能超过一格，按位移细分步长，防止一帧穿墙越区（2026-12-06）
+  const maxMove = BALL_SPEED * (1 + 0.08 * G.buffs.speed) * dt;
+  const sub = Math.max(1, Math.ceil(maxMove / 0.2));
+  const sdt = dt / sub;
+  for (let s = 0; s < sub; s++) {
   for (const b of G.balls) {
-    const evs = stepBall(b, dt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
+    const evs = stepBall(b, sdt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
     for (const ev of evs) {
       if (ev.kind === 'bounce') { SFX.bounce(); }
       else if (ev.kind === 'blockHit') {
@@ -353,10 +514,16 @@ function loop(now) {
         burst(b.x, b.y, BLOCK_TYPES[bl.type].color, 3, 0.25);
         // 队友的塔：只做碰撞表现，攻击由队友端结算后经房主同步
         if (bl.ghost) continue;
+        // SP经济：球撞塔攒SP（2026-12-06 P0）
+        G.sp = Math.min(SP_MAX, G.sp + SP_PER_FIRE * (1 + 0.25 * G.buffs.sp));
+        // 职业羁绊 + 局内升级加成（2026-12-06 P0）
+        const syn = synergyOpts(classCounts(G.blocks));
+        syn.goldMult *= 1 + 0.2 * G.buffs.gold;
+        syn.dmgMult *= 1 + 0.15 * G.buffs.dmg;
         // 只有真的出了手才进冷却：有怪在场必攻击（2026-12-05），没怪不空转冷却
-        const fxs = fireBlock(bl, G.monsters);
+        const fxs = fireBlock(bl, G.monsters, syn);
         if (fxs.length) {
-          bl.cd = BLOCK_COOLDOWN;
+          bl.cd = BLOCK_COOLDOWN * (1 - 0.12 * G.buffs.cd);
           // 合作模式队友端：出手事件报给房主，由房主对共享怪物结算伤害
           if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'fire', col: bl.col, row: bl.row, type: bl.type, star: bl.star });
           for (const f of fxs) {
@@ -365,7 +532,7 @@ function loop(now) {
               SFX.gold();
               floatText(bl.col + 0.5, bl.row, `+${f.gold}💰`, '#facc15');
             } else if (f.kind === 'heal') {
-              G.life = Math.min(START_LIFE, G.life + f.amount);
+              G.life = Math.min(G.lifeMax, G.life + f.amount);
               SFX.gold();
               floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
             } else if (f.kind === 'hit') {
@@ -382,6 +549,7 @@ function loop(now) {
       }
     }
   }
+  }
   // 每10秒弹珠在主人区域内随机换一次位（2026-12-05 用户定：卡住也不至于一直停在那）
   if (cmapZones.length) {
     G.reposT += dt;
@@ -390,7 +558,7 @@ function loop(now) {
       for (const b of G.balls) {
         const zone = b.owner != null ? cmapZones[b.owner] : null;
         if (!zone || !zone.length) continue;
-        const nb = launchBall(G.rng, zone);
+        const nb = buffedLaunch(G.rng, zone);
         b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
       }
     }
@@ -990,18 +1158,22 @@ function toast(msg, dur = 1800) {
 
 // ---------- 开始 / 结束 ----------
 function resetGame() {
-  G.life = START_LIFE; G.gold = START_GOLD; G.wave = 0;
+  G.life = START_LIFE; G.lifeMax = START_LIFE; G.gold = START_GOLD; G.wave = 0;
   G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = []; G.trails = [];
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
-  G.mp.over = false; G.mp.oppLife = null;
+  // 2026-12-06 P0：SP/升级/施压计数每局清零
+  G.sp = 0; G.invadeKills = 0; G.upgradeOffer = null;
+  G.buffs = { dmg: 0, gold: 0, cd: 0, speed: 0, life: 0, gacha: 0, sp: 0 };
+  $('upgradeOv').classList.add('hide');
+  G.mp.over = false; G.mp.oppLife = null; G.mp.oppWave = null; G.mp.mateDead = false;
   // 开局发球：自定义地图画了玩家位置时，每人一颗、只在各自区域内随机出现；经典模式按 START_BALLS
   // （2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
   // 合作模式：只发自己那颗球，队友的球队友自己发
   if (cmapZones.length) {
     const idxs = G.mp.coop ? [G.mp.myIdx] : cmapZones.map((_, i) => i);
-    G.balls = idxs.map(i => { const nb = launchBall(G.rng, cmapZones[i]); nb.owner = i; return nb; });
+    G.balls = idxs.map(i => { const nb = buffedLaunch(G.rng, cmapZones[i]); nb.owner = i; return nb; });
   } else {
-    for (let i = 0; i < START_BALLS; i++) G.balls.push(launchBall(G.rng));
+    for (let i = 0; i < START_BALLS; i++) G.balls.push(buffedLaunch(G.rng));
   }
   // 开局送一个弓手：画了玩家区域的图放自己区域第一格（球撞得到）；
   // 其余自定义图放第一个塔区格；经典模式放底行中间
@@ -1017,6 +1189,7 @@ function resetGame() {
   updateHud();
 }
 function startGame() {
+  ensureDeck(); // 阵容不足5个时自动补齐（2026-12-06 P0）
   resetGame();
   G.screen = 'playing';
   menuEl.classList.add('hide');
@@ -1043,6 +1216,9 @@ function finish(win) {
     if (G.mp.coop) {
       // 合作：胜负由房主判定并通知队友
       if (G.mp.isHost) mpSend({ t: 'end', win });
+    } else if (G.mp.coopInd) {
+      // 独立棋盘合作（2026-12-06 P0）：自己通关=团队胜利；自己倒下=队友继续守
+      mpSend(win ? { t: 'teamwin' } : { t: 'dead' });
     } else {
       mpSend(win ? { t: 'win' } : { t: 'lose' });
     }
@@ -1058,7 +1234,9 @@ function finish(win) {
     <div>到达波次：<b>${G.wave}/${WAVES_TOTAL}</b></div>
     <div>击杀数：<b>${G.kills}</b></div>
     <div>历史最高波次：<b>${G.save.bestWave}</b> · 通关 <b>${G.save.wins}</b> 次 · 累计击杀 <b>${G.save.kills}</b></div>
-    ${G.mp.coop ? '<div>🤝 合作模式 · 与队友共守一片地图</div>' : G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
+    ${G.mp.coop ? '<div>🤝 合作模式 · 与队友共守一片地图</div>'
+      : G.mp.coopInd ? `<div>🛡️ 独立棋盘合作 · ${win ? '团队胜利！' : G.mp.mateDead ? '队友也已倒下' : '等待队友继续战斗…'}</div>`
+      : G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
   resultEl.classList.remove('hide');
 }
 $('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; refreshCmapZones(); startGame(); };
@@ -1130,14 +1308,14 @@ function mpSend(o) {
 function mpLeave() {
   mpSend({ t: 'leave' });
   try { G.mp.client && G.mp.client.end(true); } catch (e) {}
-  G.mp = { on: false, room: '', isHost: false, oppLife: null, client: null, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+  G.mp = { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
 }
 $('mpCreateBtn').onclick = async () => {
   SFX.click();
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, client, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     $('mpStatus').textContent = `房间码 ${room} · 等待对手加入…`;
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1157,9 +1335,20 @@ $('coopCreateBtn').onclick = async () => {
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, client, over: false, coop: true, myIdx: 0, coopMap: map, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: true, coopInd: false, mateDead: false, myIdx: 0, coopMap: map, snapT: 0, started: false };
     $('mpStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true, coop: true });
+  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
+};
+// 独立棋盘合作（2026-12-06 P0）：同一张经典图同种子，各守各盘，一人通关全队胜
+$('indCreateBtn').onclick = async () => {
+  SFX.click();
+  const room = Math.random().toString(36).slice(2, 6).toUpperCase();
+  try {
+    const client = await mpConnect(room, mpOnMsg);
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: true, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    $('mpStatus').textContent = `独立棋盘合作 ${room} · 把房间码发给好友，点「加入」`;
+    mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
 };
 $('mpJoinBtn').onclick = async () => {
@@ -1168,7 +1357,7 @@ $('mpJoinBtn').onclick = async () => {
   if (!room) { $('mpStatus').textContent = '先输入房间码'; return; }
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: false, oppLife: null, client, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: false, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     mpSend({ t: 'join' });
     $('mpStatus').textContent = `已加入 ${room}，等待开始…`;
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1182,6 +1371,8 @@ function mpOnMsg(msg) {
     if (G.mp.coop) {
       mpSend({ t: 'coop', map: G.mp.coopMap, seed });
       G.cmap = G.mp.coopMap; refreshCmapZones();
+    } else if (G.mp.coopInd) {
+      mpSend({ t: 'ind', seed });
     } else {
       mpSend({ t: 'seed', seed });
     }
@@ -1191,6 +1382,12 @@ function mpOnMsg(msg) {
   } else if (msg.t === 'seed') {
     G.rng = createRng(msg.seed);
     setTimeout(startGame, 600);
+  } else if (msg.t === 'ind') {
+    // 独立棋盘合作：同一张经典图、同种子，各守各盘，一人通关全队胜
+    G.mp.coopInd = true;
+    G.rng = createRng(msg.seed);
+    $('mpStatus').textContent = '已加入独立棋盘合作房间！';
+    setTimeout(startGame, 600);
   } else if (msg.t === 'coop') {
     G.mp.coop = true; G.mp.myIdx = 1;
     G.cmap = msg.map; refreshCmapZones();
@@ -1199,11 +1396,28 @@ function mpOnMsg(msg) {
     setTimeout(startGame, 600);
   } else if (msg.t === 'life' && !G.mp.coop) {
     G.mp.oppLife = msg.v;
+    if (typeof msg.w === 'number') G.mp.oppWave = msg.w;
     if (msg.v <= 0 && !G.mp.over) { G.mp.over = true; finish(true); }
-  } else if (msg.t === 'win' && !G.mp.coop && !G.mp.over) {
+  } else if (msg.t === 'win' && !G.mp.coop && !G.mp.coopInd && !G.mp.over) {
     G.mp.over = true; finish(false);
-  } else if (msg.t === 'lose' && !G.mp.coop && !G.mp.over) {
+  } else if (msg.t === 'lose' && !G.mp.coop && !G.mp.coopInd && !G.mp.over) {
     G.mp.over = true; finish(true);
+  } else if (msg.t === 'invade' && !G.mp.coop && !G.mp.coopInd) {
+    // 真正1V1（2026-12-06 P0）：对手击杀施压，本方场上落一只按当前波次强度翻倍的增援怪
+    const hp = waveMonsterHp(Math.max(1, G.wave)) * 2;
+    const minion = G.cmap
+      ? { col: G.cmap.path[0][0], y: G.cmap.path[0][1], dist: -0.6, hp, maxHp: hp, speed: monsterSpeed(Math.max(1, G.wave)), boss: false, delay: 0 }
+      : { col: Math.floor(G.rng() * MC()), y: -0.6, hp, maxHp: hp, speed: monsterSpeed(Math.max(1, G.wave)), boss: false, delay: 0 };
+    G.monsters.push({ ...minion, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0, invader: true });
+    toast('⚠️ 对手施压！增援怪入侵！', 1800);
+    SFX.leak();
+  } else if (msg.t === 'teamwin' && G.mp.coopInd && !G.mp.over) {
+    // 独立棋盘合作：队友通关，团队胜利
+    G.mp.over = true; finish(true);
+  } else if (msg.t === 'dead' && G.mp.coopInd && !G.mp.over) {
+    // 独立棋盘合作：队友倒下，自己继续守
+    G.mp.mateDead = true;
+    toast('队友倒下了！你继续守住！', 2600);
   } else if (msg.t === 'end' && G.mp.coop && !G.mp.isHost) {
     if (!G.mp.over) { G.mp.over = true; finish(msg.win); }
   } else if (msg.t === 'wave' && G.mp.coop && !G.mp.isHost) {
@@ -1218,9 +1432,19 @@ function mpOnMsg(msg) {
       G.blocks.push({ col: msg.col, row: msg.row, type: msg.type, rarity: msg.rarity, star: msg.star, cd: 0, ghost: true });
   } else if (msg.t === 'merge' && G.mp.coop) {
     const g = G.blocks.find(b => b.ghost && b.col === msg.col && b.row === msg.row);
-    if (g) g.star = msg.star;
+    if (g) { g.star = msg.star; if (msg.type) g.type = msg.type; }
   } else if (msg.t === 'fire' && G.mp.coop && G.mp.isHost) {
     coopHostApplyFire(msg);
+  } else if (msg.t === 'skill' && G.mp.coop && G.mp.isHost) {
+    // 队友放的雷击：结算到共享怪物上
+    const alive = G.monsters.filter(m => m.hp > 0);
+    if (alive.length) {
+      let top = alive[0];
+      for (const m of alive) if (m.hp > top.hp) top = m;
+      top.hp -= skillBoltDamage(G.wave);
+      top.hitT = 0.12;
+      burst(top.col + 0.5, Math.max(0.2, top.y), '#c084fc', 18, 3);
+    }
   } else if (msg.t === 'restart' && G.mp.coop && !G.mp.isHost) {
     G.rng = createRng(msg.seed);
     startGame();
@@ -1233,7 +1457,7 @@ function mpOnMsg(msg) {
 // 合作·房主端：把队友的出手事件结算到共享怪物上（表现同步做，让房主看见队友的塔在打）
 function coopHostApplyFire(msg) {
   const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
-  const fxs = fireBlock(bl, G.monsters);
+  const fxs = fireBlock(bl, G.monsters, synergyOpts(classCounts(G.blocks)));
   for (const f of fxs) {
     if (f.kind === 'gold') continue; // 钱袋产出归队友自己，本地已加
     if (f.kind === 'heal') {
@@ -1300,6 +1524,7 @@ loadSave();
 if (new URLSearchParams(location.search).has('debug')) window.__G = G;
 $('muteBtn').textContent = G.muted ? '🔇' : '🔊';
 $('menuBest').textContent = `最高波次 ${G.save.bestWave} · 通关 ${G.save.wins} 次 · 累计击杀 ${G.save.kills}`;
+renderDeckPicker(); // 五球阵容选择（2026-12-06 P0）
 resize();
 updateHud();
 // 编辑器「试玩」：URL 带 ?map=1 时自动载入编辑器传来的地图

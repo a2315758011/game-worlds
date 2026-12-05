@@ -61,6 +61,35 @@
     background: rgba(250,204,21,0.15); color: #facc15; font-size: 10px; padding: 1px 4px; cursor: pointer;
   }
   #muteBtn { background: none; border: none; font-size: 22px; cursor: pointer; flex-shrink: 0; }
+  /* ---------- SP技能栏 ---------- */
+  #skillBar { display: flex; gap: 5px; flex-shrink: 0; }
+  #skillBar button {
+    background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.5); border-radius: 8px;
+    color: #7dd3fc; font-size: 16px; padding: 4px 7px; cursor: pointer; line-height: 1.15; text-align: center;
+  }
+  #skillBar button i { display: block; font-size: 9px; font-style: normal; color: #64748b; }
+  #skillBar button:disabled { opacity: 0.35; cursor: default; }
+  /* ---------- 局内升级三选一 ---------- */
+  #upCards { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 340px; }
+  .upCard {
+    background: linear-gradient(135deg, rgba(30,41,59,0.97), rgba(15,23,42,0.97));
+    border: 1px solid rgba(251,191,36,0.5); border-radius: 12px; color: #e2e8f0;
+    padding: 13px 18px; cursor: pointer; display: flex; align-items: center; gap: 14px; text-align: left;
+  }
+  .upCard:hover { border-color: #fbbf24; box-shadow: 0 0 16px rgba(251,191,36,0.3); }
+  .upCard .ic { font-size: 28px; }
+  .upCard .nm { font-weight: bold; font-size: 16px; }
+  .upCard .ds { display: block; font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  /* ---------- 五球阵容选择 ---------- */
+  #deckBox { width: 100%; max-width: 360px; }
+  #deckBox .dk-title { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+  #deckChips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .deckChip {
+    background: rgba(15,23,42,0.8); border: 1.5px solid rgba(148,163,184,0.35); border-radius: 8px;
+    color: #94a3b8; font-size: 17px; padding: 4px 8px; cursor: pointer; line-height: 1.2;
+  }
+  .deckChip i { display: block; font-size: 10px; font-style: normal; }
+  .deckChip.on { border-color: #4ade80; color: #e2e8f0; background: rgba(74,222,128,0.12); }
   /* ---------- 菜单 / 结算 ---------- */
   .overlay {
     position: fixed; inset: 0; z-index: 20;
@@ -137,8 +166,9 @@
 </head>
 <body>
   <div id="hud">
-    <div class="item life">❤️<b id="hudLife">15</b></div>
+    <div class="item life">❤️<b id="hudLife">15/15</b></div>
     <div class="item">💰<b id="hudGold">25</b></div>
+    <div class="item sp">🔮<b id="hudSp">0</b></div>
     <div class="item">🌊<b id="hudWave">-</b></div>
     <div class="item">⚪<b id="hudBalls">1</b></div>
     <div class="item opp">🆚<b id="hudOpp">-</b></div>
@@ -147,12 +177,21 @@
   <div id="bottomBar">
     <button id="gachaBtn">🎲 抽卡<small>💰25</small></button>
     <div id="pendingBar"></div>
+    <div id="skillBar">
+      <button id="skill_bolt" title="雷劈血量最高的怪">⚡<i>25SP</i></button>
+      <button id="skill_coin" title="立即获得25金币">💰<i>20SP</i></button>
+      <button id="skill_heal" title="回复5点生命">❤️<i>40SP</i></button>
+    </div>
     <button id="muteBtn">🔊</button>
   </div>
 
   <div id="menu" class="overlay">
     <h1>弹球英雄</h1>
     <p class="sub">球撞方块 → 方块攻击路上的怪物<br>抽卡合成升级，守住 15 波进攻！</p>
+    <div id="deckBox">
+      <div class="dk-title">出战阵容（选 <b id="deckCount">5/5</b>，抽卡只出阵容内的球球）</div>
+      <div id="deckChips"></div>
+    </div>
     <button class="big" id="startBtn">开始游戏</button>
     <button class="ghost" id="customBtn">🗺 自定义关卡</button>
     <div class="stats"><a href="editor.html" style="color:#38bdf8;text-decoration:none;">🎨 打开地图编辑器</a></div>
@@ -165,9 +204,17 @@
       <div class="row">
         <button id="coopCreateBtn" style="width:100%">🤝 合作房间 · 两人一图共守一波怪</button>
       </div>
+      <div class="row">
+        <button id="indCreateBtn" style="width:100%">🛡️ 独立棋盘合作 · 各守各盘，一人通关全队胜</button>
+      </div>
       <div id="mpStatus">1V1 对战 / 合作：一人开房，好友输码加入</div>
     </div>
     <div class="stats" id="menuBest"></div>
+  </div>
+
+  <div id="upgradeOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">⬆️ 选择一项强化</h2>
+    <div id="upCards"></div>
   </div>
 
   <div id="result" class="overlay hide">
