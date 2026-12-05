@@ -350,6 +350,13 @@ if('ontouchstart' in window){
    else{(fsT.requestFullscreen||fsT.webkitRequestFullscreen).call(fsT);}
   });
  }
+ // 全屏后锁定横屏（16:9），并重排画布
+ const fsChk=()=>{fit();
+  if((document.fullscreenElement||document.webkitFullscreenElement)&&screen.orientation&&screen.orientation.lock)
+   screen.orientation.lock('landscape').catch(()=>{});
+ };
+ document.addEventListener('fullscreenchange',fsChk);
+ document.addEventListener('webkitfullscreenchange',fsChk);
 }
 
 // ================= 玩法 =================
