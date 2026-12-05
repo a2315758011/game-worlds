@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#173b2b">
+<title>提莫峡谷大冒险 · Teemo Rift Survival</title>
+<style>
+:root{color-scheme:dark;--gold:#f7d879;--cream:#fff4d6}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d18;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
+body{display:flex;align-items:center;justify-content:center}
+#shell{height:min(100dvh, min(177.78vw, 900px));width:min(100vw,56.25dvh);aspect-ratio:9/16;position:relative;overflow:hidden;background:#234d35;box-shadow:0 0 50px #0009}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 4px #102217}
+.hudtop{position:absolute;top:3.3%;left:5%;right:5%;display:flex;justify-content:space-between;align-items:flex-start}
+.pill{background:#10271dcc;border:1px solid #c8d69a66;border-radius:14px;padding:7px 11px;backdrop-filter:blur(5px);font-weight:800}
+#hearts{font-size:clamp(15px,4.4vw,23px);letter-spacing:2px;color:#ff6b72}
+#score{font-size:clamp(13px,3.6vw,19px);color:#ffe38b;text-align:right}
+#time{font-size:11px;color:#e7f0ce;text-align:right;margin-top:2px}
+#pause{pointer-events:auto;border:1px solid #ffffff66;background:#10271dcc;color:white;border-radius:12px;padding:8px 11px;font-size:15px;font-weight:800}
+#tip{position:absolute;bottom:3%;left:0;right:0;text-align:center;font-size:11px;color:#f4f4d4b8}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:7%;background:linear-gradient(#10281dbb,#0c1d17dd);backdrop-filter:blur(4px)}
+.panel{width:100%;border:1px solid #f3d98c88;border-radius:24px;padding:22px 18px;text-align:center;background:linear-gradient(160deg,#386b48f2,#193d2cf5 70%);box-shadow:0 16px 45px #0008}
+.logo{font-size:clamp(25px,7vw,38px);font-weight:1000;line-height:1.1;color:#ffe18a;text-shadow:0 3px 0 #8e5d2b,0 5px 15px #0008}
+.subtitle{color:#e6efcb;font-size:12px;letter-spacing:2px;margin:8px 0 17px}
+.teemo{font-size:64px;line-height:1.25;filter:drop-shadow(0 5px 3px #102217)}
+.desc{color:#f0f3d9;font-size:13px;line-height:1.7;margin:8px 0 17px}
+button.action{width:100%;border:0;border-radius:14px;padding:13px 15px;margin-top:9px;background:linear-gradient(#ffe99d,#e9b94e);color:#3e2c12;font-size:16px;font-weight:950;box-shadow:0 4px 0 #9c6729;cursor:pointer}
+button.secondary{background:#244c36;color:#f5edce;border:1px solid #d6dfa366;box-shadow:none}
+.smallrow{display:flex;gap:8px;margin-top:8px}
+.smallrow button{flex:1}
+.stats{display:flex;justify-content:space-around;color:#fff1bd;font-size:12px;margin:12px 0}
+.hidden{display:none!important}
+#mute{position:absolute;right:5%;bottom:8%;pointer-events:auto;background:#10271dcc;color:white;border:1px solid #ffffff55;border-radius:50px;padding:8px 12px;font-size:12px}
+@media(min-width:700px){#shell{border:1px solid #b6c98b55;border-radius:16px}}
+</style>
+</head>
+<body>
+<div id="shell">
+<canvas id="game" width="450" height="800" aria-label="提莫躲避游戏"></canvas>
+<div id="hud">
+ <div class="hudtop">
+  <div class="pill" id="hearts">♥ ♥ ♥</div>
+  <div style="display:flex;gap:7px;align-items:flex-start">
+   <div class="pill"><div id="score">得分 0</div><div id="time">生存 00:00</div></div>
+   <button id="pause" aria-label="暂停">Ⅱ</button>
+  </div>
+ </div>
+ <div id="tip">电脑：WASD / 方向键　·　手机：手指拖动</div>
+</div>
+<button id="mute">♫ 声音：开</button>
+
+<div class="overlay" id="start">
+ <div class="panel">
+  <div class="teemo">🍄</div>
+  <div class="logo">提莫峡谷大冒险</div>
+  <div class="subtitle">TEEMO RIFT SURVIVAL</div>
+  <div class="desc">召唤师峡谷危险四伏！<br>躲开飞来的技能，尽可能坚持更久。<br>你有 <b>3</b> 颗心，准备好出发了吗？</div>
+  <div class="stats"><span>♥ 3条生命</span><span>✦ 生存计分</span><span>⌁ 难度递增</span></div>
+  <button class="action" id="startBtn">开始游戏</button>
+  <div style="color:#dbe7c8aa;font-size:10px;margin-top:14px">移动：WASD / 方向键 / 触屏拖动</div>
+ </div>
+</div>
+<div class="overlay hidden" id="paused">
+ <div class="panel"><div class="logo">暂　停</div><div class="desc">峡谷暂时安全，休息一下吧。</div>
+ <button class="action" id="resumeBtn">继续游戏</button><button class="action secondary" id="restartPause">重新开始</button>
+ </div>
+</div>
+<div class="overlay hidden" id="over">
+ <div class="panel"><div class="teemo">💫</div><div class="logo">挑战结束</div><div class="subtitle">GOOD TRY, SCOUT!</div>
+ <div class="stats"><span id="finalScore">得分 0</span><span id="bestScore">最高分 0</span></div>
+ <div class="desc" id="survived">你在峡谷坚持了 0 秒</div>
+ <button class="action" id="againBtn">再玩一次</button><button class="action secondary" id="homeBtn">返回大厅</button>
+ </div>
+</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=450,H=800;
+const $=id=>document.getElementById(id);
+const ui={start:$('start'),paused:$('paused'),over:$('over'),hearts:$('hearts'),score:$('score'),time:$('time'),mute:$('mute')};
+let state='menu',last=0,elapsed=0,score=0,hp=3,invuln=0,spawnTimer=0,warningTimer=0,shake=0;
+let hazards=[],particles=[],warnings=[],keys={},pointer=null,audioOn=true,audioCtx=null,bgmTimer=null,best=Number(localStorage.getItem('teemoBest')||0);
+const player={x:W/2,y:H-145,r:22,speed:260,tx:W/2,ty:H-145};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+function sound(freq=440,dur=.08,type='sine',vol=.035){
+ if(!audioOn)return;
+ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+ }catch(e){}
+}
+function musicStart(){if(!audioOn||bgmTimer)return;let n=0;bgmTimer=setInterval(()=>{if(state!=='playing'||!audioOn)return;const notes=[392,494,587,494,440,587,659,587];sound(notes[n++%notes.length],.22,'triangle',.012)},440)}
+function musicStop(){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}}
+function format(t){let s=Math.floor(t);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function updateHud(){ui.hearts.textContent=Array.from({length:3},(_,i)=>i<hp?'♥':'♡').join(' ');ui.score.textContent='得分 '+score;ui.time.textContent='生存 '+format(elapsed)}
+function startGame(){
+ state='playing';elapsed=0;score=0;hp=3;invuln=0;spawnTimer=.6;hazards=[];particles=[];warnings=[];player.x=W/2;player.y=H-145;player.tx=player.x;player.ty=player.y;
+ ui.start.classList.add('hidden');ui.paused.classList.add('hidden');ui.over.classList.add('hidden');updateHud();musicStart();last=performance.now();
+}
+function pauseGame(){if(state!=='playing')return;state='paused';ui.paused.classList.remove('hidden');musicStop()}
+function resumeGame(){if(state!=='paused')return;state='playing';ui.paused.classList.add('hidden');last=performance.now();musicStart()}
+function endGame(){state='over';musicStop();sound(150,.35,'sawtooth',.05);best=Math.max(best,score);localStorage.setItem('teemoBest',best);$('finalScore').textContent='得分 '+score;$('bestScore').textContent='最高分 '+best;$('survived').textContent='你在峡谷坚持了 '+format(elapsed);ui.over.classList.remove('hidden')}
+function spawnHazard(){
+ const t=elapsed;
+ const kind=t<20?'lux':t<40?(Math.random()<.55?'lux':'ez'):t<60?(['lux','ez','rocket'][Math.floor(Math.random()*3)]):(['lux','ez','rocket','brand'][Math.floor(Math.random()*4)]);
+ const edge=Math.random();
+ let x,y,vx,vy,r,speed;
+ if(kind==='brand'){
+   x=rand(55,W-55);y=rand(180,H-190);warnings.push({x,y,r:rand(42,57),life:1.05});return;
+ }
+ if(edge<.72){x=rand(28,W-28);y=-35;const aim=rand(-.65,.65);vx=Math.sin(aim)*rand(35,95);vy=1}
+ else if(Math.random()<.5){x=-35;y=rand(90,H-220);vx=1;vy=rand(-.3,.8)}
+ else{x=W+35;y=rand(90,H-220);vx=-1;vy=rand(-.3,.8)}
+ speed=(kind==='rocket'?150:kind==='ez'?235:185)+Math.min(150,t*1.35);
+ r=kind==='rocket'?27:kind==='ez'?13:17;
+ if(kind==='rocket'){vx=rand(-.22,.22);vy=1}
+ const len=Math.hypot(vx,vy)||1;vx=vx/len*speed;vy=vy/len*speed;
+ hazards.push({kind,x,y,vx,vy,r,angle:Math.atan2(vy,vx),life:0});
+}
+function hit(){
+ if(invuln>0)return;
+ hp--;invuln=1.05;shake=.22;sound(115,.18,'square',.045);
+ for(let i=0;i<12;i++)particles.push({x:player.x,y:player.y,vx:rand(-120,120),vy:rand(-120,120),life:.5,color:'#ffdf8a'});
+ updateHud();if(hp<=0)endGame();
+}
+function circleHit(a,b){const dx=a.x-b.x,dy=a.y-b.y;return dx*dx+dy*dy<(a.r+b.r)*(a.r+b.r)*.72}
+function update(dt){
+ if(state!=='playing')return;
+ elapsed+=dt;score=Math.floor(elapsed);invuln=Math.max(0,invuln-dt);shake=Math.max(0,shake-dt);
+ const level=Math.min(1.8,elapsed/75);
+ let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+ let dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+ if(dx||dy){const l=Math.hypot(dx,dy);player.x+=dx/l*player.speed*dt;player.y+=dy/l*player.speed*dt;player.tx=player.x;player.ty=player.y}
+ else if(pointer){player.tx=pointer.x;player.ty=pointer.y;const px=player.tx-player.x,py=player.ty-player.y,d=Math.hypot(px,py);if(d>2){const step=Math.min(d,player.speed*1.3*dt);player.x+=px/d*step;player.y+=py/d*step}}
+ player.x=clamp(player.x,28,W-28);player.y=clamp(player.y,75,H-50);
+ spawnTimer-=dt;if(spawnTimer<=0){spawnHazard();spawnTimer=Math.max(.24,1.05-elapsed*.008)*rand(.72,1.22)}
+ hazards.forEach(h=>{h.x+=h.vx*dt;h.y+=h.vy*dt;h.life+=dt});
+ hazards=hazards.filter(h=>h.x>-90&&h.x<W+90&&h.y>-100&&h.y<H+100);
+ warnings.forEach(w=>w.life-=dt);
+ warnings=warnings.filter(w=>w.life>0);
+ for(const w of warnings){if(w.life<.18&&circleHit({x:player.x,y:player.y,r:player.r*.75},{x:w.x,y:w.y,r:w.r*.8})){hit();w.life=0}}
+ for(const h of hazards){if(circleHit({x:player.x,y:player.y,r:player.r*.72},h)){hit();h.x=-9999}}
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});particles=particles.filter(p=>p.life>0);
+ updateHud();
+}
+function rounded(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawMap(){
+ ctx.fillStyle='#356b43';ctx.fillRect(0,0,W,H);
+ // soft grass mottling
+ for(let i=0;i<150;i++){const x=(i*83+31)%W,y=(i*137+17)%H;ctx.fillStyle=i%2?'#4b8050':'#2c603c';ctx.globalAlpha=.22;ctx.beginPath();ctx.ellipse(x,y,randStatic(i,4,14),randStatic(i+1,2,7),i,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+ // winding stone lane
+ ctx.strokeStyle='#8a9670';ctx.lineWidth=108;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-30,690);ctx.bezierCurveTo(130,600,310,570,480,470);ctx.bezierCurveTo(530,400,320,280,210,180);ctx.bezierCurveTo(150,120,200,60,290,-20);ctx.stroke();
+ ctx.strokeStyle='#b2b28a';ctx.lineWidth=88;ctx.stroke();
+ ctx.strokeStyle='#c4c09a';ctx.lineWidth=3;ctx.setLineDash([7,13]);ctx.beginPath();ctx.moveTo(-30,690);ctx.bezierCurveTo(130,600,310,570,480,470);ctx.stroke();ctx.setLineDash([]);
+ // river/pond and bushes
+ ctx.fillStyle='#367e80';ctx.globalAlpha=.55;ctx.beginPath();ctx.ellipse(75,245,90,145,-.35,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ for(let i=0;i<24;i++){let x=(i*97+15)%W,y=(i*173+55)%H;ctx.fillStyle=i%2?'#1d4c34':'#28613a';ctx.beginPath();ctx.arc(x,y,randStatic(i,12,24),0,Math.PI*2);ctx.fill();ctx.fillStyle='#5e9454';ctx.beginPath();ctx.arc(x-4,y-5,randStatic(i+2,7,14),0,Math.PI*2);ctx.fill()}
+ // rune stones
+ for(let i=0;i<8;i++){let x=(i*151+60)%W,y=(i*211+110)%H;ctx.fillStyle='#9d9c78';ctx.beginPath();ctx.ellipse(x,y,13,8,.3,0,Math.PI*2);ctx.fill()}
+}
+function randStatic(n,a,b){let v=Math.sin(n*127.1)*43758.5453;v-=Math.floor(v);return a+v*(b-a)}
+function drawTeemo(x,y){
+ ctx.save();ctx.translate(x,y);
+ // shadow
+ ctx.fillStyle='#16342188';ctx.beginPath();ctx.ellipse(0,23,25,9,0,0,Math.PI*2);ctx.fill();
+ // feet
+ rounded(-16,11,13,13,6,'#8b5434');rounded(4,11,13,13,6,'#8b5434');
+ // body and scarf
+ ctx.fillStyle='#d8a46b';ctx.beginPath();ctx.ellipse(0,2,19,21,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#d9483d';ctx.beginPath();ctx.moveTo(-17,-3);ctx.quadraticCurveTo(0,8,17,-4);ctx.lineTo(13,6);ctx.quadraticCurveTo(0,15,-14,5);ctx.fill();
+ // ears
+ ctx.fillStyle='#c98e59';ctx.beginPath();ctx.ellipse(-17,-22,7,11,-.5,0,Math.PI*2);ctx.ellipse(17,-22,7,11,.5,0,Math.PI*2);ctx.fill();
+ // head
+ ctx.fillStyle='#e6b77c';ctx.beginPath();ctx.arc(0,-19,20,0,Math.PI*2);ctx.fill();
+ // goggles
+ ctx.fillStyle='#513d27';ctx.fillRect(-19,-28,38,4);
+ for(let s of [-1,1]){ctx.fillStyle='#d9e7c7';ctx.beginPath();ctx.arc(s*9,-26,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#684a2b';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#4c704e';ctx.beginPath();ctx.arc(s*9,-26,3,0,Math.PI*2);ctx.fill()}
+ // hat
+ ctx.fillStyle='#7ca64e';ctx.beginPath();ctx.moveTo(-25,-34);ctx.quadraticCurveTo(-18,-55,0,-54);ctx.quadraticCurveTo(22,-52,25,-34);ctx.quadraticCurveTo(0,-29,-25,-34);ctx.fill();
+ ctx.fillStyle='#a9c66a';ctx.beginPath();ctx.ellipse(0,-35,28,6,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#d9dca0';ctx.beginPath();ctx.arc(0,-48,4,0,Math.PI*2);ctx.fill();
+ // tiny blowgun
+ ctx.strokeStyle='#6a4a2a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(14,-4);ctx.lineTo(31,-13);ctx.stroke();
+ ctx.restore();
+}
+function drawHazard(h){
+ ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.angle);
+ if(h.kind==='lux'){
+   ctx.shadowColor='#b5dfff';ctx.shadowBlur=18;ctx.fillStyle='#b9efff';ctx.beginPath();ctx.ellipse(0,0,25,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.fill();
+ }else if(h.kind==='ez'){
+   ctx.shadowColor='#54caff';ctx.shadowBlur=14;ctx.fillStyle='#45c8f4';ctx.beginPath();ctx.moveTo(19,0);ctx.lineTo(-12,-7);ctx.lineTo(-6,0);ctx.lineTo(-12,7);ctx.closePath();ctx.fill();ctx.fillStyle='#e5fbff';ctx.beginPath();ctx.arc(3,0,3,0,Math.PI*2);ctx.fill();
+ }else{
+   ctx.shadowColor='#ff6b32';ctx.shadowBlur=18;ctx.fillStyle='#e64b2e';ctx.beginPath();ctx.moveTo(25,0);ctx.lineTo(-14,-12);ctx.lineTo(-9,0);ctx.lineTo(-14,12);ctx.closePath();ctx.fill();ctx.fillStyle='#ffd15a';ctx.beginPath();ctx.ellipse(-7,0,8,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffb33f';ctx.fillRect(-23,-5,10,10);
+ }
+ ctx.restore();
+}
+function draw(){
+ ctx.save();if(shake>0)ctx.translate(randStatic(performance.now(),-4,4),randStatic(performance.now()+1,-4,4));
+ drawMap();
+ // danger ground warnings
+ for(const w of warnings){const pulse=1+Math.sin(performance.now()/75)*.06;ctx.save();ctx.translate(w.x,w.y);ctx.scale(pulse,pulse);ctx.fillStyle='#ed3e2d44';ctx.strokeStyle='#ffcf70';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,w.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#ffd08a';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillText('!',0,5);ctx.restore()}
+ hazards.forEach(drawHazard);
+ particles.forEach(p=>{ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+ if(invuln<=0||Math.floor(performance.now()/85)%2===0)drawTeemo(player.x,player.y);
+ // subtle arena frame
+ ctx.strokeStyle='#d9df9a55';ctx.lineWidth=7;ctx.strokeRect(4,4,W-8,H-8);
+ ctx.restore();
+}
+function loop(ts){const dt=Math.min((ts-last)/1000||0,.04);last=ts;if(state==='playing')update(dt);draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key]=true;if(e.key==='Escape'){if(state==='playing')pauseGame();else if(state==='paused')resumeGame()}});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+canvas.addEventListener('pointerdown',e=>{if(state!=='playing')return;pointer=point(e);canvas.setPointerCapture?.(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(pointer&&state==='playing')pointer=point(e)});
+canvas.addEventListener('pointerup',()=>pointer=null);canvas.addEventListener('pointercancel',()=>pointer=null);
+$('startBtn').onclick=startGame;$('againBtn').onclick=startGame;$('restartPause').onclick=startGame;$('resumeBtn').onclick=resumeGame;
+$('homeBtn').onclick=()=>{state='menu';ui.over.classList.add('hidden');ui.start.classList.remove('hidden');hazards=[];warnings=[]};
+$('pause').onclick=pauseGame;
+ui.mute.onclick=()=>{audioOn=!audioOn;ui.mute.textContent=audioOn?'♫ 声音：开':'♫ 声音：关';if(!audioOn)musicStop();else if(state==='playing')musicStart()};
+window.addEventListener('blur',()=>{if(state==='playing')pauseGame()});
+updateHud();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
