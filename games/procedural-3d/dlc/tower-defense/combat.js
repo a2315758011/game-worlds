@@ -111,16 +111,46 @@ export function makeBar(maxhp){
     sp.material.map.needsUpdate=true; };
   draw(1); sp.userData.draw=draw; return sp;
 }
-function dmgText(x,z,text,color){
+function dmgText(x,z,text,color,strong){ // 玩法优化0166：strong=大伤害分档，飘字放大且偏红醒目
   const cv=document.createElement('canvas'); cv.width=256; cv.height=96;
   const g=cv.getContext('2d'); g.font='bold 56px sans-serif'; g.textAlign='center';
   g.strokeStyle='rgba(0,0,0,.7)'; g.lineWidth=8; g.strokeText(text,128,60);
   g.fillStyle=color||'#ffd83d'; g.fillText(text,128,60);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
-  sp.scale.set(1.6,.6,1); sp.position.set(x+(Math.random()-.5)*.6,1.6,z+(Math.random()-.5)*.6);
+  const sc=strong?2.4:1.6; sp.scale.set(sc,sc*.375,1); sp.position.set(x+(Math.random()-.5)*.6,1.6,z+(Math.random()-.5)*.6);
   C.scene.add(sp);
-  let t=0; projectiles.push({tick(dt){ t+=dt; sp.position.y=1.6+t*1.6; sp.material.opacity=1-t/.9;
+  let t=0; projectiles.push({tick(dt){ t+=dt; sp.position.y=1.6+t*(strong?2.0:1.6); sp.material.opacity=1-t/.9;
     if(t>.9){ C.scene.remove(sp); sp.material.map.dispose(); return false; } return true; }});
+}
+// 玩法优化0166：大伤害白色闪光，0.15s 快闪淡出（独立材质避免共享污染）
+function hitFlash(x,y,z){
+  const cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  const g=cv.getContext('2d'); const gr=g.createRadialGradient(64,64,4,64,64,62);
+  gr.addColorStop(0,'rgba(255,255,255,.95)'); gr.addColorStop(.5,'rgba(255,255,255,.45)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true,blending:THREE.AdditiveBlending}));
+  sp.scale.set(1.6,1.6,1); sp.position.set(x,y,z); C.scene.add(sp);
+  let t=0; projectiles.push({tick(dt){ t+=dt; sp.material.opacity=1-t/.15;
+    if(t>.15){ C.scene.remove(sp); sp.material.map.dispose(); return false; } return true; }});
+}
+// 玩法优化0171：受伤来源方向指示——玩家脚下地面红色箭头指向伤害来源，0.9s 淡出
+function hurtDirArrow(fx,fz){
+  if(!C||!C.playerPos)return;
+  const P=C.playerPos(); const dx=fx-P.x, dz=fz-P.z;
+  if((dx*dx+dz*dz)<.04)return; // 来源即脚下时不指示
+  const cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  const g=cv.getContext('2d'); g.translate(64,64); g.fillStyle='rgba(232,60,44,.9)';
+  g.strokeStyle='rgba(0,0,0,.55)'; g.lineWidth=5;
+  g.beginPath(); g.moveTo(0,52); g.lineTo(-34,-8); g.lineTo(-13,-8); g.lineTo(-13,-48); g.lineTo(13,-48); g.lineTo(13,-8); g.lineTo(34,-8); g.closePath();
+  g.stroke(); g.fill(); // 箭头朝画布下方（贴图 -v = 世界 +Z），rotation.y=atan2(dx,dz) 即指向来源
+  const tex=new THREE.CanvasTexture(cv);
+  const geo=new THREE.PlaneGeometry(1.1,1.1); geo.rotateX(-Math.PI/2);
+  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
+  mesh.position.set(P.x,C.groundY(P.x,P.z)+.07,P.z);
+  mesh.rotation.y=Math.atan2(dx,dz);
+  C.scene.add(mesh);
+  let t=0; projectiles.push({tick(dt){ t+=dt; mesh.material.opacity=1-t/.9;
+    if(t>.9){ C.scene.remove(mesh); mesh.material.map.dispose(); mesh.material.dispose(); return false; } return true; }});
 }
 // 供王者峡谷等模块复用伤害飘字（走战斗模块同一套画布与每帧推进）
 export function spawnDmgText(x,z,text,color){ dmgText(x,z,text,color); }
@@ -204,9 +234,10 @@ export function setMaxHp(n){ // 试炼体魄强化+坚韧天赋：提升上限�
   if(nm>PLAYER_MAXHP&&playerHp>0)playerHp=Math.min(playerHp+(nm-PLAYER_MAXHP),nm);
   PLAYER_MAXHP=nm;
 }
-export function damagePlayer(dmg,fromName){
+export function damagePlayer(dmg,fromName,fx,fz){ // 玩法优化0171：可选 fx,fz=伤害来源坐标，用于方向指示
   if(playerHp<=0)return;
   playerHp=Math.max(0,playerHp-dmg); playerHurtT=0;
+  if(fx!=null&&fz!=null)hurtDirArrow(fx,fz);
   combatVfxSpawn('player-hurt',C.playerPos().x,C.groundY(C.playerPos().x,C.playerPos().z)+1.1,C.playerPos().z); // 美术冲刺：受伤红光
   if(C.juice)try{ C.juice('hurt'); }catch(e){} // 美术冲刺：受击轻震
   if(C.flash){ C.flash.style.background='#e04b3c'; C.flash.style.opacity=.35;
@@ -220,7 +251,7 @@ export function damagePlayer(dmg,fromName){
 
 // ---------- 怪物弹道（远程怪吐弹，走位可躲） ----------
 const mProj=[];
-let projGeo=null, projMat=null;
+let projGeo=null, projMat=null, warnGeo=null;
 function fireProj(x,z,tx,tz,dmg,name){
   if(mProj.length>=BEH_CONSTS.PROJ_CAP)return;
   const dx=tx-x, dz=tz-z, l=Math.hypot(dx,dz)||1;
@@ -230,6 +261,14 @@ function fireProj(x,z,tx,tz,dmg,name){
   mesh.position.set(x,C.groundY(x,z)+1.0,z);
   C.scene.add(mesh);
   mProj.push({mesh,x,z,vx:dx/l*BEH_CONSTS.PROJ_SPEED,vz:dz/l*BEH_CONSTS.PROJ_SPEED,dmg,name,life:BEH_CONSTS.PROJ_LIFE});
+  // 玩法优化0181：危险攻击预警——落点红圈脉冲 0.4s，纯视觉不改弹速
+  const gy=C.groundY(tx,tz);
+  if(!warnGeo){ warnGeo=new THREE.RingGeometry(.34,.46,28); warnGeo.rotateX(-Math.PI/2); }
+  const ring=new THREE.Mesh(warnGeo,new THREE.MeshBasicMaterial({color:0xe83c2c,transparent:true,opacity:.85,depthWrite:false}));
+  ring.position.set(tx,gy+.05,tz);
+  C.scene.add(ring);
+  let rt=0; projectiles.push({tick(dt){ rt+=dt; const k=1+rt/.4*1.6; ring.scale.set(k,1,k); ring.material.opacity=.85*(1-rt/.4);
+    if(rt>.4){ C.scene.remove(ring); ring.material.dispose(); return false; } return true; }});
 }
 export function tickProjs(dt){
   const R2=BEH_CONSTS.PROJ_HIT_R*BEH_CONSTS.PROJ_HIT_R;
@@ -240,7 +279,7 @@ export function tickProjs(dt){
     let dead=p.life<=0;
     if(!dead){
       const P=C.playerPos(); const dx=P.x-p.x, dz=P.z-p.z;
-      if(dx*dx+dz*dz<R2){ dead=true; damagePlayer(p.dmg,p.name);
+      if(dx*dx+dz*dz<R2){ dead=true; damagePlayer(p.dmg,p.name,p.x,p.z);
         combatVfxSpawn('hit-impact',p.x,C.groundY(p.x,p.z)+1.0,p.z); }
       if(!dead) C.remotes.forEach((g,pid)=>{ if(dead)return;
         const dx2=g.position.x-p.x, dz2=g.position.z-p.z;
@@ -254,7 +293,7 @@ export function tickProjs(dt){
 function dashHitPlayers(m){
   const R2=BEH_CONSTS.CHARGE_HIT_R*BEH_CONSTS.CHARGE_HIT_R;
   const P=C.playerPos(); const dx=P.x-m.root.position.x, dz=P.z-m.root.position.z;
-  if(dx*dx+dz*dz<R2){ damagePlayer(Math.round(m.atk*1.4),m.cfg.name); return true; }
+  if(dx*dx+dz*dz<R2){ damagePlayer(Math.round(m.atk*1.4),m.cfg.name,m.root.position.x,m.root.position.z); return true; }
   let hit=false;
   C.remotes.forEach((g,pid)=>{ if(hit)return;
     const dx2=g.position.x-m.root.position.x, dz2=g.position.z-m.root.position.z;
@@ -298,7 +337,9 @@ function applyAreaDamage(x,z,r,dmg,local){
     if(dx*dx+dz*dz<=r*r){
       m.hp-=dmg; hit++;
       m.bar.userData.draw(m.hp/m.maxhp);
-      dmgText(m.root.position.x,m.root.position.z,'-'+dmg);
+      const strongHit=dmg>=m.maxhp*.25; // 玩法优化0166：单次伤害≥25%最大生命算大伤害，反馈升档
+      dmgText(m.root.position.x,m.root.position.z,'-'+dmg,strongHit?'#ff6b4a':null,strongHit);
+      if(strongHit)hitFlash(m.root.position.x,m.root.position.y+1,m.root.position.z);
       combatVfxSpawn('hit-impact',m.root.position.x,m.root.position.y+1,m.root.position.z); // 美术冲刺：命中火花
       if(C.juice)try{ C.juice('hit'); }catch(e){} // 美术冲刺：命中微震
       if(m.hp<=0) killMonster(m,local);
@@ -502,7 +543,7 @@ export function combatTick(dt,t){
         if(m.atkCd<=0){
           m.atkCd=MONSTER_HIT_CD;
           if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
-          if(tgt==='me')damagePlayer(m.atk,m.cfg.name);
+          if(tgt==='me')damagePlayer(m.atk,m.cfg.name,m.root.position.x,m.root.position.z);
           else C.pub({t:'thit',to:tgt,dmg:m.atk,fromName:m.cfg.name});
         }
       }

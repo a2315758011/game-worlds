@@ -2360,7 +2360,7 @@ console.log('套件61：玩法冲刺R1怪物行为原型');
       const C={scene:{add(){},remove(){}},playerPos:()=>({x:px,z:pz}),remotes,
         pub:d=>pubs.push(d),groundY:()=>0};
       const api=new Function('THREE','BEH_CONSTS','damagePlayer','combatVfxSpawn','C',
-        'let projGeo=null,projMat=null;\nconst mProj=[];\n'+fireM[0]+'\n'+tickM[0].replace('export function','function')+
+        'let projGeo=null,projMat=null,warnGeo=null;\nconst mProj=[];const projectiles=[];\n'+fireM[0]+'\n'+tickM[0].replace('export function','function')+
         '\nreturn {mProj,fireProj,tickProjs};')(THREE,eval('('+cdef[1]+')'),
         (d,n)=>dmgCalls.push({d,n}),()=>{},C);
       return {api,dmgCalls,pubs};
@@ -3188,6 +3188,27 @@ console.log('套件：快乐包quick-fun');
   ok(/quickFunApi\.tick\(dt/.test(html),'主循环每帧驱动 quick-fun');
   ok(/quickFunJump\(jumpY,jumpV/.test(html),'行走跳跃已接入高度计算');
   ok(/const hemi=new THREE\.HemisphereLight/.test(html),'半球光已捕获供昼夜调节');
+}
+
+// ---------- 套件76：战斗反馈批次3（玩法优化0166/0171/0181，行为固化） ----------
+console.log('套件76：战斗反馈批次3（受击分档·方向指示·落点预警）');
+{
+  const cb=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  // 0166 受击反馈分档：大伤害（≥25%最大生命）飘字放大偏红+白色闪光
+  ok(/const strongHit=dmg>=m\.maxhp\*\.25/.test(cb),'0166 分档阈值：单次伤害≥25%最大生命判为大伤害');
+  ok(/dmgText\(m\.root\.position\.x,m\.root\.position\.z,'-'\+dmg,strongHit\?'#ff6b4a':null,strongHit\)/.test(cb),'0166 大伤害飘字放大且偏红');
+  ok(/function hitFlash\(x,y,z\)/.test(cb)&&/if\(strongHit\)hitFlash\(/.test(cb),'0166 大伤害触发白色闪光特效');
+  // 0171 伤害来源方向：damagePlayer 可选来源坐标，玩家脚下红色箭头指向来源
+  ok(/export function damagePlayer\(dmg,fromName,fx,fz\)/.test(cb),'0171 damagePlayer 增加可选来源坐标参数');
+  ok(/function hurtDirArrow\(fx,fz\)/.test(cb)&&/if\(fx!=null&&fz!=null\)hurtDirArrow\(fx,fz\)/.test(cb),'0171 有来源坐标时绘制方向箭头');
+  ok(/damagePlayer\(p\.dmg,p\.name,p\.x,p\.z\)/.test(cb),'0171 弹丸命中传入弹丸坐标');
+  ok(/damagePlayer\(Math\.round\(m\.atk\*1\.4\),m\.cfg\.name,m\.root\.position\.x,m\.root\.position\.z\)/.test(cb),'0171 冲锋命中传入怪物坐标');
+  ok(/damagePlayer\(m\.atk,m\.cfg\.name,m\.root\.position\.x,m\.root\.position\.z\)/.test(cb),'0171 近战命中传入怪物坐标');
+  ok(/damagePlayer\(d\.dmg,d\.fromName\)/.test(cb),'0171 网络弹无坐标不指示（向后兼容）');
+  // 0181 危险攻击预警：远程弹发射时落点红圈脉冲
+  ok(/if\(!warnGeo\)\{ warnGeo=new THREE\.RingGeometry\(\.34,\.46,28\); warnGeo\.rotateX\(-Math\.PI\/2\); \}/.test(cb),'0181 落点预警红圈共享几何体（平面贴地）');
+  ok(/ring\.position\.set\(tx,gy\+\.05,tz\)/.test(cb),'0181 红圈出现在弹丸落点');
+  ok(/const k=1\+rt\/\.4\*1\.6; ring\.scale\.set\(k,1,k\)/.test(cb),'0181 红圈0.4s扩大脉冲后清理');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
