@@ -614,8 +614,8 @@ joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercanc
 document.getElementById('jump').addEventListener('pointerdown', () => { if (onGround && !over) { vy = 9.5; onGround = false; } });
 addEventListener('keydown', e => { if (e.key === ' ' && onGround && !over) { vy = 9.5; onGround = false; } });
 
-// 相机：2.5D 固定斜俯视角（不再拖动转视角）
-const camYaw = Math.PI / 4, camPitch = 0.78;
+// 相机：2.5D 固定平视视角（不再拖动转视角）
+const camYaw = Math.PI / 4, camPitch = 0.2;
 
 // ---------- 倒树计数 ----------
 let fallenCount = 0;
