@@ -497,6 +497,18 @@ console.log('套件14：地形画笔');
   ok(html.includes('getTerrain:()=>tpApi?tpApi.getTerrainData():{}'),'地形数据随沙盒存档保存');
   ok(html.includes('applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); }'),'进图恢复已刷地形');
   ok(html.includes('if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast'),'画笔只在沙盒地图内初始化');
+  // 0396 地形方案保存
+  globalThis.localStorage={_m:{},getItem(k){return this._m[k]??null;},setItem(k,v){this._m[k]=String(v);},removeItem(k){delete this._m[k];}};
+  ok(tp.sanitizePresetName('  花园风格  ')==='花园风格'&&tp.sanitizePresetName('a_b-1')==='a_b-1','方案名去首尾空白');
+  ok(tp.sanitizePresetName('含*号')===null&&tp.sanitizePresetName('')===null&&tp.sanitizePresetName('x'.repeat(13))==='x'.repeat(12),'非法名拒绝，超长截断到12字');
+  ok(tp.savePreset('花园',{'0|0':1,bad:9,'1|1':99})===true&&tp.presetKey('花园')==='tp-preset-花园','方案保存走清洗并落本机');
+  const loaded=tp.loadPreset('花园');
+  ok(loaded&&loaded['0|0']===1&&loaded['1|1']===undefined&&loaded.bad===undefined,'方案加载经清洗（越界类型与坏键被丢弃）');
+  ok(tp.loadPreset('不存在')===null&&tp.loadPreset('含*号')===null,'缺失方案与非法名返回空');
+  ok(tp.savePreset('含*号',{})===false,'非法名不写入');
+  ok(tp.deletePreset('花园')===true&&tp.loadPreset('花园')===null,'方案可删除');
+  const tpsrc=readFileSync(join(root,'dlc/terrain-paint.js'),'utf8');
+  ok(tpsrc.includes("data-tsave")&&tpsrc.includes("data-tload")&&tpsrc.includes("C.onChange) C.onChange()"),'工具栏有存/取方案按钮且加载后触发存档');
 }
 
 // ---------- 套件15：资源商店与玩家背包 ----------

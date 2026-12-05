@@ -137,10 +137,27 @@ function buildUI() {
     <button data-tb="2" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">中刷</button>
     <button data-tb="3" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">大刷</button>
     <button data-tundo="1" title="撤销最近一笔" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">↩撤销</button>
+    <button data-tsave="1" title="把当前地形存成方案" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">💾</button>
+    <button data-tload="1" title="应用已存的地形方案" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">📂</button>
     <button data-tx="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">✕</button>`;
   uiBar.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { type = Number(b.dataset.tp); refreshSel(); });
   uiBar.querySelectorAll('[data-tb]').forEach(b => b.onclick = () => { brush = Number(b.dataset.tb); refreshSel(); });
   uiBar.querySelector('[data-tundo]').onclick = () => undoTerrain();
+  uiBar.querySelector('[data-tsave]').onclick = () => {
+    if (!C) return;
+    const name = prompt('方案名（存当前地形，最多12字）');
+    if (name == null) return;
+    if (savePreset(name, getTerrainData())) { if (C.toast) C.toast('地形方案「' + sanitizePresetName(name) + '」已存本机'); }
+    else if (C.toast) C.toast('方案名限12字，只留汉字/字母/数字/_-');
+  };
+  uiBar.querySelector('[data-tload]').onclick = () => {
+    if (!C) return;
+    const name = prompt('应用哪个地形方案？');
+    if (name == null) return;
+    const d = loadPreset(name);
+    if (d) { applyTerrainData(d); if (C.onChange) C.onChange(); if (C.toast) C.toast('地形方案「' + sanitizePresetName(name) + '」已应用，随地图自动保存'); }
+    else if (C.toast) C.toast('没找到这个方案');
+  };
   uiBar.querySelector('[data-tx]').onclick = () => setEnabled(false);
   document.body.appendChild(uiBar);
   refreshSel();
@@ -177,6 +194,27 @@ export function dragPaint(wx, wz) {
 }
 export function endPaint() { pushUndo(); lastCell = null; }
 // 统一橡皮擦：擦掉一格地形涂色（恢复草地），不检查开关与当前笔刷
+// ---------- 0396 地形方案保存：整套地形存本机，一键换风格 ----------
+export function sanitizePresetName(raw) {
+  const s = String(raw ?? '').trim().slice(0, 12);
+  return /^[0-9A-Za-z\u4e00-\u9fa5_-]+$/.test(s) ? s : null;
+}
+export function presetKey(name) { return 'tp-preset-' + name; }
+export function savePreset(name, data) {
+  const n = sanitizePresetName(name);
+  if (!n) return false;
+  try { localStorage.setItem(presetKey(n), JSON.stringify(sanitizeTerrain(data))); return true; } catch (e) { return false; }
+}
+export function loadPreset(name) {
+  const n = sanitizePresetName(name);
+  if (!n) return null;
+  try { const r = JSON.parse(localStorage.getItem(presetKey(n))); return r && typeof r === 'object' ? sanitizeTerrain(r) : null; } catch (e) { return null; }
+}
+export function deletePreset(name) {
+  const n = sanitizePresetName(name);
+  if (!n) return false;
+  localStorage.removeItem(presetKey(n)); return true;
+}
 export function eraseCell(wx, wz) {
   if (!C) return false;
   const cx = Math.round(wx / C.CELL), cz = Math.round(wz / C.CELL);
