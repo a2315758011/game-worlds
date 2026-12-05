@@ -236,7 +236,7 @@ const staticColliders = [];
   }
 }
 // 2) 樱花树林：粉樱树（可砍，掉落樱花与树脂）+ 飘落花瓣
-const CHERRY = [[-70,-60],[-52,-72],[-88,-52],[-64,-44],[-46,-52],[-80,-72],[-58,-84],[-72,-36]];
+const CHERRY = [[-52,-72],[-88,-52],[-64,-44],[-46,-52],[-80,-72],[-58,-84],[-72,-36]]; // (-70,-60) 让位给日式木屋
 const cherryEntries = [];
 for (const [cx4, cz4] of CHERRY) {
   const g = new THREE.Group();
@@ -1192,6 +1192,7 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   houses: () => houses.map(h => ({x:h.x, z:h.z, chest:!!h.chest})),
   hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}),
   anim: () => ({armR:+armRP.rotation.x.toFixed(3), armL:+armLP.rotation.x.toFixed(3), body:+bodyG.rotation.x.toFixed(3), chopT:+chopT.toFixed(3), fishB:+fishBlend.toFixed(2)}),
+  jp: () => ({fade:+jpHouse.fade.toFixed(2), n:jpHouse.meshes.length, op:+(jpHouse.meshes[0]?.material.opacity??1).toFixed(2)}),
   stars: () => stars.filter(x => x.visible).map(x => [+x.position.x.toFixed(1), +x.position.z.toFixed(1), !!x.fishStar]),
   time: () => ({day: dayCount, dayT: +dayT.toFixed(3), weather, pos: [+pos.x.toFixed(1), +pos.z.toFixed(1)]}),
   stuck: () => ({pos: [pos.x, pos.y, pos.z], onGround, vy,
@@ -1659,6 +1660,71 @@ const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画
     seg(DOOR_W/2, HD/2, HW/2, HD/2);
     houses.push({x: hx, z: hz, g, hinges, chest: null});
   }
+}
+
+// ---------- 樱花林日式大木屋：推门可入，里面空荡荡 ----------
+const jpHouse = {fade: 0, meshes: [], jx: -67, jz: -60, hw: 3.5, hd: 3}; // 进屋透视状态
+{
+  const jx = jpHouse.jx, jz = jpHouse.jz;
+  const pillarM = mat(0x4a3222, false, {roughness:0.85});
+  const jWallM = mat(0xf7f2e8, false, {roughness:0.9});
+  const jFloorM = mat(0x9a6a3a, false, {roughness:0.9});
+  const jRoofM = mat(0x37424d, false, {roughness:0.7});
+  const HW2 = 7, HD2 = 6, HH2 = 3.2, DOOR2 = 2.6; // 门洞 2.6m，宽敞好进
+  const g = new THREE.Group();
+  const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || jWallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); jpHouse.meshes.push(mesh); return mesh; };
+  const jFloor = mk(HW2, 0.12, HD2, 0, 0.06, 0, jFloorM); // 木地板（与地面齐平，不绊脚）
+  jpHouse.meshes.shift(); // 地板保持实心不淡出
+  mk(HW2, HH2, 0.3, 0, HH2/2 + 0.12, -HD2/2);         // 后墙
+  mk(0.3, HH2, HD2, -HW2/2, HH2/2 + 0.12, 0);         // 左墙
+  mk(0.3, HH2, HD2, HW2/2, HH2/2 + 0.12, 0);          // 右墙
+  const fw2 = (HW2 - DOOR2) / 2;                      // 前墙两段 + 门楣
+  mk(fw2, HH2, 0.3, -(HW2/2 - fw2/2), HH2/2 + 0.12, HD2/2);
+  mk(fw2, HH2, 0.3, (HW2/2 - fw2/2), HH2/2 + 0.12, HD2/2);
+  mk(DOOR2, 1.0, 0.3, 0, HH2 - 0.38, HD2/2);
+  // 深色木柱：四角 + 门两侧
+  for (const [px, pz] of [[-HW2/2, -HD2/2], [HW2/2, -HD2/2], [-HW2/2, HD2/2], [HW2/2, HD2/2], [-DOOR2/2 - 0.15, HD2/2], [DOOR2/2 + 0.15, HD2/2]]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, HH2 + 0.3, 10), pillarM);
+    col.position.set(px, (HH2 + 0.3)/2, pz); col.castShadow = true; g.add(col); jpHouse.meshes.push(col);
+  }
+  // 两侧障子窗：白纸窗格
+  for (const side of [-1, 1]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 2.2), mat(0xfdf8ea, false, {roughness:1}));
+    win.position.set(side * (HW2/2 + 0.02), 1.9, 0); g.add(win); jpHouse.meshes.push(win);
+    for (const bz of [-0.55, 0, 0.55]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.34, 0.08), pillarM);
+      bar.position.set(side * (HW2/2 + 0.06), 1.9, bz); g.add(bar); jpHouse.meshes.push(bar);
+    }
+  }
+  // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶）
+  const roofLow = new THREE.Mesh(new THREE.ConeGeometry(7.8, 1.5, 4), jRoofM);
+  roofLow.position.y = HH2 + 0.75; roofLow.rotation.y = Math.PI/4; roofLow.castShadow = true; g.add(roofLow); jpHouse.meshes.push(roofLow);
+  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(5.4, 2.2, 4), jRoofM);
+  roofTop.position.y = HH2 + 2.2; roofTop.rotation.y = Math.PI/4; roofTop.castShadow = true; g.add(roofTop); jpHouse.meshes.push(roofTop);
+  // 门口一对石灯笼
+  for (const side of [-1, 1]) {
+    const lan = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 8), mat(0x8d9296, false, {roughness:0.9}));
+    base.position.y = 0.25; base.castShadow = true; lan.add(base);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.42), mat(0xf2e6c8, false, {emissive:0xffe9b0, emissiveIntensity:0.35}));
+    lamp.position.y = 0.72; lan.add(lamp);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 4), mat(0x6a7076, false, {roughness:0.8}));
+    cap.position.y = 1.05; cap.rotation.y = Math.PI/4; cap.castShadow = true; lan.add(cap);
+    lan.position.set(side * (DOOR2/2 + 1.1), 0, HD2/2 + 0.5);
+    g.add(lan);
+  }
+  g.position.set(jx, groundHeight(jx, jz), jz);
+  scene.add(g);
+  // 沿墙布碰撞点（门洞留空），屋里空荡荡随便逛
+  const seg2 = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
+    for (let i = 0; i <= n; i++) houseCols.push({x: jx + x1 + (x2 - x1) * i / n, z: jz + z1 + (z2 - z1) * i / n, r: 0.3});
+  };
+  seg2(-HW2/2, -HD2/2, HW2/2, -HD2/2);
+  seg2(-HW2/2, -HD2/2, -HW2/2, HD2/2);
+  seg2(HW2/2, -HD2/2, HW2/2, HD2/2);
+  seg2(-HW2/2, HD2/2, -DOOR2/2, HD2/2);
+  seg2(DOOR2/2, HD2/2, HW2/2, HD2/2);
 }
 function houseDoorDist(h){ return Math.hypot(pos.x - h.x, pos.z - (h.z + 2.2)); }
 
@@ -2539,6 +2605,18 @@ function loop(){
           feedProg = 0; barBg.visible = barFill.visible = false;
         }
       }
+    }
+  }
+  // 进屋透视：人在屋内时墙体屋顶缓缓淡出，方便参观空屋
+  {
+    const jIn = Math.abs(pos.x - jpHouse.jx) < jpHouse.hw && Math.abs(pos.z - jpHouse.jz) < jpHouse.hd;
+    jpHouse.fade += ((jIn ? 1 : 0) - jpHouse.fade) * Math.min(1, dt * 5);
+    const jf = jpHouse.fade;
+    for (const m of jpHouse.meshes) {
+      m.material.transparent = jf > 0.01;
+      m.material.opacity = 1 - jf * 0.88;
+      m.material.depthWrite = jf < 0.01;
+      m.castShadow = jf < 0.5;
     }
   }
   // 相机跟随
