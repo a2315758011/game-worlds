@@ -319,6 +319,25 @@ console.log('== 自定义地图 ==');
     }
     ok(moved, '球不会钉在边界不动');
   }
+  // 回归（2026-12-05 真机反馈「球碰到下面那条边弹不起来」）：区域贴着场地边缘时，
+  // 场外格子曾被当成墙，边缘反弹被紧贴的场外假墙二次反弹抵消，球贴边起不来
+  {
+    const edge = new Set();
+    for (let c = 0; c < 6; c++) for (let r = 3; r < 6; r++) edge.add(c + ',' + r); // 底部区域，贴到场地底边
+    const bb = { x: 3, y: 5.75, vx: 0, vy: 6 };
+    stepBall(bb, 1 / 60, [], { cols: 6, rows: 6, region: edge });
+    ok(bb.vy < 0, '球撞场地底边正常弹起（速度不再被场外假墙抵消）');
+    ok(bb.y <= 6 - 0.18 + 1e-9, '球被边缘拦在场地内');
+    let rose = false;
+    for (let t = 0; t < 3600 && !rose; t++) {
+      stepBall(bb, 1 / 60, [], { cols: 6, rows: 6, region: edge });
+      if (bb.y < 4) rose = true; // 60秒内必然离开底边往上弹
+    }
+    ok(rose, '球不会一直贴在底边');
+    const bl2 = { x: 0.2, y: 4, vx: -6, vy: 0 };
+    stepBall(bl2, 1 / 60, [], { cols: 6, rows: 6, region: edge });
+    ok(bl2.vx > 0, '球撞场地左边也正常弹回');
+  }
 }
 
 console.log('== 方块攻击：自定义地图小数列 ==');

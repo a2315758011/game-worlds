@@ -117,9 +117,13 @@ export function stepBall(b, dt, blocks, opts = {}) {
   b.x += b.vx * dt;
   b.y += b.vy * dt;
   const R = BALL_R;
-  // 玩家区域边界：传入 region（允许活动的格子集合）时，区域外的格子一律当墙反弹
+  // 玩家区域边界：传入 region（允许活动的格子集合）时，区域外的格子一律当墙反弹。
+  // 场地范围外的格子不算墙——外圈边界由上面的场地边缘反弹负责，
+  // 否则球在场地边缘被弹起后，紧贴的场外假墙立刻再反弹一次，一正一反抵消，球贴边起不来
+  // （2026-12-05 真机反馈「球碰到下面那条边弹不起来」）
   const region = opts.region instanceof Set ? opts.region : null;
-  const isWall = (c, r) => walls.has(c + ',' + r) || (region !== null && !region.has(c + ',' + r));
+  const inField = (c, r) => c >= 0 && c < cols && r >= 0 && r < rows;
+  const isWall = (c, r) => inField(c, r) && (walls.has(c + ',' + r) || (region !== null && !region.has(c + ',' + r)));
   if (b.x < R) { b.x = R; if (b.vx < 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
   if (b.x > cols - R) { b.x = cols - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
   if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
