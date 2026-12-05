@@ -71,7 +71,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="craftBtn" style="display:none">🍰 合成樱花饼</button>
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓</div>
+<div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓 · 拖屏转视角</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -1075,8 +1075,18 @@ joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercanc
 document.getElementById('jump').addEventListener('pointerdown', () => { if (onGround && !over) { vy = 9.5; onGround = false; } });
 addEventListener('keydown', e => { if (e.key === ' ' && onGround && !over) { vy = 9.5; onGround = false; } });
 
-// 相机：2.5D 固定平视视角（不再拖动转视角）
-const camYaw = Math.PI / 4, camPitch = 0.2;
+// 相机：拖动转视角
+let camYaw = Math.PI / 4, camPitch = 0.2, dragId = null, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('pointerdown', e => { dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerId !== dragId) return;
+  camYaw -= (e.clientX - lastX) * 0.006;
+  camPitch = Math.min(1.2, Math.max(0.12, camPitch + (e.clientY - lastY) * 0.004));
+  lastX = e.clientX; lastY = e.clientY;
+});
+const endDrag = e => { if (e.pointerId === dragId) dragId = null; };
+renderer.domElement.addEventListener('pointerup', endDrag);
+renderer.domElement.addEventListener('pointercancel', endDrag);
 
 // ---------- 倒树计数 ----------
 let fallenCount = 0;
@@ -1676,8 +1686,28 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   const jFloor = mk(HW2, 0.12, HD2, 0, 0.06, 0, jFloorM); // 木地板（与地面齐平，不绊脚）
   jpHouse.meshes.shift(); // 地板保持实心不淡出
   mk(HW2, HH2, 0.3, 0, HH2/2 + 0.12, -HD2/2);         // 后墙
-  mk(0.3, HH2, HD2, -HW2/2, HH2/2 + 0.12, 0);         // 左墙
-  mk(0.3, HH2, HD2, HW2/2, HH2/2 + 0.12, 0);          // 右墙
+  // 左右墙：每侧前后各一扇大镂空窗（真窗洞，木格通透可看穿）
+  const WW = 4.4, WS = 1.0, WT = 4.6;                 // 窗洞宽 / 窗台高 / 窗顶高
+  for (const side of [-1, 1]) {
+    const wx = side * HW2/2;
+    mk(0.3, HH2, 2.0, wx, HH2/2 + 0.12, 0);           // 两窗之间墙
+    for (const ez of [5.95, -5.95]) mk(0.3, HH2, 1.1, wx, HH2/2 + 0.12, ez); // 两端墙
+    for (const wz of [1 + WW/2, -(1 + WW/2)]) {
+      mk(0.3, WS, WW, wx, WS/2, wz);                  // 窗台下墙
+      mk(0.3, HH2 - WT, WW, wx, WT + (HH2 - WT)/2, wz); // 窗顶上墙
+      mk(0.36, 0.14, WW + 0.2, wx, WS, wz, pillarM);  // 窗台木梁
+      mk(0.36, 0.14, WW + 0.2, wx, WT, wz, pillarM);  // 窗顶木梁
+      const za = wz > 0 ? 1.0 : -(1 + WW/2), zb = wz > 0 ? 1 + WW/2 : -1.0;
+      for (let k = 1; k <= 5; k++) {                  // 竖格条
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.09, WT - WS, 0.09), pillarM);
+        bar.position.set(wx, (WS + WT)/2, za + (zb - za) * k / 6); bar.castShadow = true; g.add(bar); jpHouse.meshes.push(bar);
+      }
+      for (const hy of [WS + (WT - WS)/3, WS + 2*(WT - WS)/3]) { // 横格条
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, WW), pillarM);
+        bar.position.set(wx, hy, wz); bar.castShadow = true; g.add(bar); jpHouse.meshes.push(bar);
+      }
+    }
+  }
   const fw2 = (HW2 - DOOR2) / 2;                      // 前墙两段 + 门楣 + 门上墙板
   mk(fw2, HH2, 0.3, -(HW2/2 - fw2/2), HH2/2 + 0.12, HD2/2);
   mk(fw2, HH2, 0.3, (HW2/2 - fw2/2), HH2/2 + 0.12, HD2/2);
@@ -1687,17 +1717,6 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   for (const [px, pz] of [[-HW2/2, -HD2/2], [HW2/2, -HD2/2], [-HW2/2, HD2/2], [HW2/2, HD2/2], [-DOOR2/2 - 0.15, HD2/2], [DOOR2/2 + 0.15, HD2/2]]) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, HH2 + 0.3, 10), pillarM);
     col.position.set(px, (HH2 + 0.3)/2, pz); col.castShadow = true; g.add(col); jpHouse.meshes.push(col);
-  }
-  // 两侧障子窗：每侧前后各一扇，白纸窗格
-  for (const side of [-1, 1]) {
-    for (const wz of [-3.2, 3.2]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.2, 3.4), mat(0xfdf8ea, false, {roughness:1}));
-      win.position.set(side * (HW2/2 + 0.18), 2.6, wz); g.add(win); jpHouse.meshes.push(win);
-      for (const bz of [-1.1, 0, 1.1]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.24, 0.08), pillarM);
-        bar.position.set(side * (HW2/2 + 0.22), 2.6, wz + bz); g.add(bar); jpHouse.meshes.push(bar);
-      }
-    }
   }
   // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶），总高到 12m
   const roofLow = new THREE.Mesh(new THREE.ConeGeometry(16.7, 2.4, 4), jRoofM);
@@ -2660,10 +2679,15 @@ function loop(){
       }
     }
   }
-  // 进屋后镜头收进屋内：只能看到屋内样子；出屋镜头拉回原位
+  // 进屋后墙体屋顶淡出（透视看屋内），镜头保持可自由旋转
   {
     const jIn = Math.abs(pos.x - jpHouse.jx) < jpHouse.hw && Math.abs(pos.z - jpHouse.jz) < jpHouse.hd;
     jpHouse.fade += ((jIn ? 1 : 0) - jpHouse.fade) * Math.min(1, dt * 4);
+    const jf = jpHouse.fade;
+    for (const m of jpHouse.meshes) {
+      m.material.transparent = jf > 0.01;
+      m.material.opacity = 1 - jf * 0.88;
+    }
   }
   // 夜晚屋檐灯笼点亮
   {
@@ -2671,12 +2695,12 @@ function loop(){
     for (const m of jpHouse.lanterns) m.material.emissiveIntensity = glow;
   }
   // 相机跟随
-  const cd = 11 - jpHouse.fade * 6.5;
+  const cd = 11;
   const cx = pos.x + Math.sin(camYaw) * cd * Math.cos(camPitch);
   const cz = pos.z + Math.cos(camYaw) * cd * Math.cos(camPitch);
-  const cy = pos.y + 3 + cd * Math.sin(camPitch) - jpHouse.fade * 1.5;
+  const cy = pos.y + 3 + cd * Math.sin(camPitch);
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.18);
-  camera.lookAt(pos.x, pos.y + 1.8 - jpHouse.fade * 0.5, pos.z);
+  camera.lookAt(pos.x, pos.y + 1.8, pos.z);
   drawBars();
   renderer.render(scene, camera);
 }
