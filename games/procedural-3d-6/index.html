@@ -1748,6 +1748,32 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
       pad.position.set(tx, 0.16, tz); pad.receiveShadow = true; g.add(pad);
     }
   }
+  // 屋内茶几：矮木桌摆在榻榻米中间，桌上一壶两杯
+  const tableM = mat(0x5a3a26, false, {roughness:0.85});
+  const tTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.95), tableM);
+  tTop.position.set(0, 0.46, -4.4); tTop.castShadow = true; tTop.receiveShadow = true; g.add(tTop);
+  for (const [lx, lz] of [[-0.72, -4.76], [0.72, -4.76], [-0.72, -4.04], [0.72, -4.04]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.09), tableM);
+    leg.position.set(lx, 0.27, lz); leg.castShadow = true; g.add(leg);
+  }
+  const potM = mat(0x2f3a3e, false, {roughness:0.4, metalness:0.3});
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 12), potM);
+  pot.position.set(-0.35, 0.59, -4.4); pot.castShadow = true; g.add(pot);
+  const potKnob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), potM);
+  potKnob.position.set(-0.35, 0.7, -4.4); g.add(potKnob);
+  for (const [cx2, cz3] of [[0.15, -4.62], [0.35, -4.18]]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.06, 10), potM);
+    cup.position.set(cx2, 0.53, cz3); g.add(cup);
+  }
+  // 蒲凳：茶几两侧各一只圆蒲团
+  const cushionM = mat(0x9a4a3a, false, {roughness:1});
+  const cushionTopM = mat(0xb06050, false, {roughness:1});
+  for (const px2 of [-1.55, 1.55]) {
+    const csh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.16, 16), cushionM);
+    csh.position.set(px2, 0.2, -4.4); csh.castShadow = true; csh.receiveShadow = true; g.add(csh);
+    const cshTop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 16), cushionTopM);
+    cshTop.position.set(px2, 0.3, -4.4); cshTop.castShadow = true; g.add(cshTop);
+  }
   // 屋内吊灯：挂在后侧角落，暖光点光源照亮榻榻米
   const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), mat(0x4a3222, false, {roughness:1}));
   lampCord.position.set(-3.5, HH2 - 0.33, -2.5); g.add(lampCord);
@@ -1823,6 +1849,10 @@ function refreshChests(){
       chests.push(h.chest);
     } else h.chest = null;
   }
+  // 樱花林大宅屋内常驻宝箱：每天刷新一个，开了次日再补（垫高 0.12 落在木地板上）
+  const jc = makeChest(jpHouse.jx - 6.2, jpHouse.jz - 5.6);
+  jc.g.position.y += 0.12;
+  chests.push(jc);
 }
 function openChest(c){
   qAdd('chest');
