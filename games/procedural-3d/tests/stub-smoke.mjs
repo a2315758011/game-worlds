@@ -3084,5 +3084,51 @@ console.log('套件75：自动错误上报');
   }
 }
 
+// ===== 套件78：山毛榉森林生物群系（dlc/forest-biome.js，沙盒 ?biome=forest）=====
+// 纯程序化生成、零外部素材；树木为纯景观不进 pickables；季节切换为指数趋近过渡。
+// 沙箱无 WebGL，视觉与手感仍需真机验收；本套件只验证逻辑行为与接线。
+{
+  // 接线核对：index.html 沙盒分支按 biome 加载森林模块
+  ok(/const SB_BIOME=\(SBQ\.get\('biome'\)==='forest'\)\?'forest':'plain';/.test(html), 'index.html 读取 ?biome 参数（SB_BIOME）');
+  ok(/SB_MAP_ID&&SB_BIOME==='forest'/.test(html) && /dlc\/forest-biome\.js/.test(html), 'index.html 森林地图分支加载 forest-biome 模块');
+  // 存档核对：sandbox.js biome 字段清洗与进入链接
+  {
+    const sb = await import('file://'+join(root,'dlc/sandbox.js'));
+    ok(sb.normalizeRec({id:'t1',biome:'forest'}).biome==='forest', '存档 biome=forest 保留');
+    ok(sb.normalizeRec({id:'t2'}).biome==='plain', '存档 biome 缺省收敛为 plain');
+    ok(sb.normalizeRec({id:'t3',biome:'hacker'}).biome==='plain', '存档 biome 非法值收敛为 plain');
+  }
+  // 行为验证：桩环境直启森林模块（无 document 自动跳过 UI/rAF）
+  {
+    const fb = await import('file://'+join(root,'dlc/forest-biome.js'));
+    const scene2 = new THREE.Scene();
+    const sun2 = new THREE.DirectionalLight(0xffffff, 2);
+    const grassMat = new THREE.MeshStandardMaterial({color:0x739b62});
+    const api = fb.initForestBiome({THREE, scene:scene2, sun:sun2, mats:{grass:grassMat}, skyMat:null, SB_SIZE:120, SB_MAP_ID:'stub-test', toast:()=>{}});
+    const d = api._diag();
+    ok(api.getSeason()==='summer', '森林初始季节=summer');
+    ok(d.trees>=260 && d.canopyBlobs>d.trees*3, `森林规模合理（${d.trees}树/${d.canopyBlobs}树冠团）`);
+    ok(d.rays>=8 && d.particles>=10000, `光柱与粒子预算到位（${d.rays}光柱/${d.particles}粒子）`);
+    // 树干实例坐标核对：从实例矩阵取位置，出生点半径内不允许有树
+    {
+      let found = null;
+      scene2.traverse(o=>{ if(o.isInstancedMesh && !found && o.count>200) found=o; });
+      const _m2=new THREE.Matrix4(), _v2=new THREE.Vector3(), _q2=new THREE.Quaternion(), _s2=new THREE.Vector3();
+      let bad = 0;
+      for(let i=0;i<found.count;i++){ found.getMatrixAt(i, _m2); _m2.decompose(_v2, _q2, _s2); if(Math.hypot(_v2.x, _v2.z) < 9) bad++; }
+      ok(bad===0, `出生点空地无树（越界 ${bad} 棵）`);
+    }
+    // 季节切换：瞬时切冬 → 树冠缩没 + 草地变雪色
+    api.setSeason('winter', true);
+    const dw = api._diag();
+    ok(api.getSeason()==='winter' && dw.canopyScale<0.1, '瞬时切冬：树冠缩没（冬季落叶）');
+    ok(grassMat.color.getHex()!==0x739b62, '切冬：草地颜色已变（雪景）');
+    // 过渡驱动不抛错
+    api.update(0.016); api.update(0.016);
+    ok(true, '森林逐帧更新无异常');
+    api.dispose();
+  }
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

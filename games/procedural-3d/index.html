@@ -474,6 +474,7 @@ const SANDBOX=SBQ.get('mode')==='sandbox';
 const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
 const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
 const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
+const SB_BIOME=(SBQ.get('biome')==='forest')?'forest':'plain'; // 地图主题：plain=草原 forest=山毛榉森林（dlc/forest-biome.js）
 let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,ezApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷；ezApi=统一橡皮擦
 let trialApi=null; // 个人试炼：经验/试炼币/强化（GAME2-PLAY-LOOP-001）
 let interactApi=null; // 统一物体定义与空间交互系统（商店/NPC/宝箱/工作台/仓库/传送门/门/采集点）
@@ -482,6 +483,7 @@ let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界
 function groundY(x,z){
   if(SANDBOX)return 0;
   if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
+  if(Math.hypot(x,z-4.6)<4.4)return 0.03; // 出生广场压平区（与 makeIsland 同步）
   return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9);
 }
 
@@ -510,7 +512,10 @@ function makeIsland(){
     const x=p.getX(i), z=p.getZ(i);
     if(Math.abs(p.getY(i))<H/2) continue;
     const edge=Math.max(Math.abs(x),Math.abs(z))/(S/2);
-    p.setY(i,p.getY(i)+(1-edge)*0.22*Math.sin(x*.6+z*.4));
+    let amp=(1-edge)*0.22;
+    const pd=Math.hypot(x,z-4.6); // 出生广场压平：石板区无起伏，外围平滑过渡（修复石板被地形掩埋）
+    if(pd<6.5)amp*=Math.min(1,Math.max(0,(pd-4.4)/2.1));
+    p.setY(i,p.getY(i)+amp*Math.sin(x*.6+z*.4));
   }
   geo.computeVertexNormals();
   const island = new THREE.Mesh(geo,[mats.side,mats.side,mats.grass,mats.side,mats.side,mats.side]);
@@ -2991,6 +2996,13 @@ if(SANDBOX){
   try{ bdWalls=await import('./dlc/building/walls.js'); }catch(e){ console.warn('building walls load failed',e); }
   try{ bdFurn=await import('./dlc/building/furniture.js'); }catch(e){ console.warn('building furniture load failed',e); }
   try{ bdRooms=await import('./dlc/building/rooms.js'); }catch(e){ console.warn('building rooms load failed',e); }
+  // 山毛榉森林生物群系：?biome=forest 的沙盒地图加载程序化森林（季节切换/光尘飘雪/耶稣光/猛禽）
+  if(SB_MAP_ID&&SB_BIOME==='forest'){
+    try{
+      const fb=await import('./dlc/forest-biome.js');
+      window.__forestApi=fb.initForestBiome({THREE,scene,sun,mats,skyMat,SB_SIZE,SB_MAP_ID,toast});
+    }catch(e){ console.warn('forest-biome load failed',e); }
+  }
   const paintTouch=()=>{ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} };
   // 四把画笔互斥：启用一把时把另外几把收起（只关别人，避免重入）
   const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); if(n!=='eraser'&&ezApi)ezApi.setOn(false); };

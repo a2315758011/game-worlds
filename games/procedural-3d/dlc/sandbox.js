@@ -43,7 +43,8 @@ export function normalizeRec(raw) {
   const plans = sanitizeBlocks(raw.plans);
   const size = clampSize(raw.size);
   const building = serializeBuilding(sanitizeBuilding(raw.building, Math.floor((size / 2 - 2) / 2))); // 清洗后存普通对象，格子上限=世界半宽/CELL
-  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size, placements, terrain, blocks, zones, zoneCells, plans, building, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
+  const biome = raw.biome === 'forest' ? 'forest' : 'plain'; // 地图主题：plain=默认草原 forest=山毛榉森林
+  return { id, name: (String(raw.name || '').trim().slice(0, 16)) || '未命名', size, biome, placements, terrain, blocks, zones, zoneCells, plans, building, created: Number(raw.created) || Date.now(), ts: Number(raw.ts) || Date.now() };
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtT = ts => { try { return new Date(ts).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -58,10 +59,10 @@ async function renderMgrList() {
   if (!maps.length) { box.innerHTML = '<div style="font-size:12px;color:#8aa0ae;padding:8px 0">还没有地图，先在下面新建一张吧</div>'; return; }
   box.innerHTML = maps.map(m => `<div style="display:flex;align-items:center;gap:8px;padding:8px;background:#f4f7e8;border-radius:10px;margin-bottom:6px">
     <div style="flex:1;min-width:0"><b style="font-size:13px">${esc(m.name)}</b>${mgrCtx && mgrCtx.currentId === m.id ? ' <span style="font-size:10px;color:#2b7cb9">当前</span>' : ''}<br>
-    <span style="font-size:10px;color:#8aa0ae">${m.size}米 · ${m.placements.length}个物件 · ${fmtT(m.ts)}</span></div>
-    <button data-enter="${esc(m.id)}" data-size="${m.size}" type="button" style="${BTN};background:#79d887;border-color:#68c879;color:#fff">进入</button>
+    <span style="font-size:10px;color:#8aa0ae">${m.size}米 · ${m.biome === 'forest' ? '🌲森林' : '草原'} · ${m.placements.length}个物件 · ${fmtT(m.ts)}</span></div>
+    <button data-enter="${esc(m.id)}" data-size="${m.size}" data-biome="${esc(m.biome)}" type="button" style="${BTN};background:#79d887;border-color:#68c879;color:#fff">进入</button>
     <button data-del="${esc(m.id)}" type="button" style="${BTN}">删除</button></div>`).join('');
-  box.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => { location.href = '?mode=sandbox&map=' + encodeURIComponent(b.dataset.enter) + '&size=' + b.dataset.size; });
+  box.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => { location.href = '?mode=sandbox&map=' + encodeURIComponent(b.dataset.enter) + '&size=' + b.dataset.size + '&biome=' + (b.dataset.biome || 'plain'); });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('删除这张地图？删除后无法恢复')) return;
     try { await idbDel(b.dataset.del); } catch (e) { alert('删除失败：' + (e && e.message)); return; }
@@ -85,9 +86,10 @@ function showManager(ctx) {
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <input id="sbName" placeholder="地图名字（可留空）" maxlength="12" style="flex:1;min-width:110px;padding:6px 8px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">
         <select id="sbSize" style="padding:6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">${SB_SIZES.map(s => `<option value="${s}">${s}×${s}米</option>`).join('')}</select>
+        <select id="sbBiome" style="padding:6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><option value="plain">草原主题</option><option value="forest">🌲山毛榉森林</option></select>
         <button id="sbCreate" type="button" style="${BTN};background:#79d887;border-color:#68c879;color:#fff">创建并进入</button>
       </div>
-      <div style="font-size:10px;color:#8aa0ae;margin-top:6px">进图后：点底部物品栏选物件，点地面放置；点物件再点「拆除选中」移除。建造会自动保存。</div>
+      <div style="font-size:10px;color:#8aa0ae;margin-top:6px">进图后：点底部物品栏选物件，点地面放置；点物件再点「拆除选中」移除。建造会自动保存。森林主题：右上角可切换春夏秋冬。</div>
     </div>
     <div style="margin-top:10px;text-align:center"><a href="?" style="font-size:11px;color:#2b7cb9">← 返回联机大厅</a></div>
   </div>`;
@@ -97,9 +99,10 @@ function showManager(ctx) {
   mgrEl.querySelector('#sbCreate').onclick = async () => {
     const name = mgrEl.querySelector('#sbName').value.trim() || ('我的地图' + String(Date.now()).slice(-4));
     const size = clampSize(mgrEl.querySelector('#sbSize').value);
-    const rec = normalizeRec({ id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, size, placements: [], created: Date.now(), ts: Date.now() });
+    const biome = mgrEl.querySelector('#sbBiome').value === 'forest' ? 'forest' : 'plain';
+    const rec = normalizeRec({ id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, size, biome, placements: [], created: Date.now(), ts: Date.now() });
     try { await idbPut(rec); } catch (e) { alert('存档创建失败：' + (e && e.message)); return; }
-    location.href = '?mode=sandbox&map=' + encodeURIComponent(rec.id) + '&size=' + rec.size;
+    location.href = '?mode=sandbox&map=' + encodeURIComponent(rec.id) + '&size=' + rec.size + '&biome=' + rec.biome;
   };
   renderMgrList();
 }
