@@ -179,6 +179,16 @@
       "url": "games/teemo-rift-survival/index.html",
       "cover": "forest",
       "status": "open"
+    },
+    {
+      "num": 19,
+      "id": "pixel-dice",
+      "name": "像素骰子",
+      "creator": "juyibinxi",
+      "description": "十九号世界：极简运气小游戏，掷出 6 点得一分，看看你的手气如何，手机电脑都能玩。",
+      "url": "games/pixel-dice/index.html",
+      "cover": "candy",
+      "status": "open"
     }
   ]
 }
