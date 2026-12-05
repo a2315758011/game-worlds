@@ -846,6 +846,8 @@ document.getElementById('helpBtn').addEventListener('click',()=>{
   if(opening)closeOtherPanels('helpBox');
   helpBox.classList.toggle('open');
 });
+// 点外收起：与背包面板一致，点击帮助面板、「?」按钮和线路切换点以外的区域时自动收起
+addEventListener('pointerdown',e=>{ if(helpBox.classList.contains('open') && !helpBox.contains(e.target) && e.target.id!=='helpBtn' && e.target.id!=='netDot') helpBox.classList.remove('open'); });
 
 // ---------- 底部物品栏（迷你世界式） ----------
 const hotbarEl=document.getElementById('hotbar');
