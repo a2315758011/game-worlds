@@ -3130,5 +3130,48 @@ console.log('套件75：自动错误上报');
   }
 }
 
+// ---------- 快乐包第1批：quick-fun（昼夜/跳跃纯逻辑 + 接线存在性） ----------
+console.log('套件：快乐包quick-fun');
+{
+  const qf = await import('file://'+join(root,'dlc','quick-fun.js'));
+  ok(typeof qf.sunState==='function' && typeof qf.jumpStep==='function' && typeof qf.initQuickFun==='function','quick-fun 导出 sunState/jumpStep/initQuickFun');
+
+  // 昼夜：正午亮、午夜暗、日出日落有暖色倾向
+  const noon=qf.sunState(0.25), midnight=qf.sunState(0.75), dawn=qf.sunState(0.0);
+  const lum=c=>c[0]+c[1]+c[2];
+  ok(lum(noon.topColor)>lum(midnight.topColor)*2,'正午天顶比午夜亮一倍以上');
+  ok(noon.night<0.1 && midnight.night>0.9,'昼夜因子：正午夜=0，午夜夜=1');
+  ok(dawn.sunColor[0]>dawn.sunColor[2],'日出太阳偏暖（红>蓝）');
+  ok(noon.hemi>midnight.hemi,'白天环境光强于夜晚');
+  // 相位连续：相邻相位状态不跳变
+  const a1=qf.sunState(0.5), a2=qf.sunState(0.505);
+  ok(Math.abs(a1.topColor[0]-a2.topColor[0])<0.05,'相邻相位天顶色连续');
+  // 太阳方向单位化
+  const dl=Math.hypot(noon.dir[0],noon.dir[1],noon.dir[2]);
+  ok(Math.abs(dl-1)<1e-6,'太阳方向已归一化');
+
+  // 跳跃：起跳→最高点约1.2m→落地归零；空中按空格不二段跳
+  let jy=0,jv=0,apex=0,landings=0;
+  for(let i=0;i<1200;i++){
+    const prev=jy;
+    const r=qf.jumpStep(jy,jv,true,1/60); jy=r[0];jv=r[1];
+    apex=Math.max(apex,jy);
+    if(prev>0&&jy===0)landings++;
+  }
+  ok(apex>1.0&&apex<1.5,`跳跃最高点约1.2m（实际 ${apex.toFixed(2)}m）`);
+  ok(landings>=5,'持续按空格循环连跳（反复起跳落地）');
+  let fy=0.5,fv=-3; const r1=qf.jumpStep(fy,fv,true,1/60);
+  ok(r1[1]<fv+19/60+1e-9,'空中按空格不重置速度（无二段跳）');
+  // 静止不按：保持贴地
+  const r2=qf.jumpStep(0,0,false,1/60);
+  ok(r2[0]===0&&r2[1]===0,'不按空格保持贴地');
+
+  // 接线存在性：index.html 引用模块并接入主循环与跳跃
+  ok(/quick-fun\.js/.test(html),'index.html 已接线 quick-fun 模块');
+  ok(/quickFunApi\.tick\(dt/.test(html),'主循环每帧驱动 quick-fun');
+  ok(/quickFunJump\(jumpY,jumpV/.test(html),'行走跳跃已接入高度计算');
+  ok(/const hemi=new THREE\.HemisphereLight/.test(html),'半球光已捕获供昼夜调节');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
