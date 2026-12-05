@@ -28,6 +28,21 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #banner{position:fixed;inset:0;z-index:7;display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
 #banner h1{font:900 34px "PingFang SC","Microsoft YaHei";color:#ffe27a;text-shadow:0 3px 0 #7a4b00,0 0 24px #ffb703;margin:0}
 #banner p{font:700 16px "PingFang SC","Microsoft YaHei";color:#fff;text-shadow:1px 1px 0 #000}
+#mpBtn{position:fixed;left:8px;top:110px;z-index:6;font:700 12px "PingFang SC","Microsoft YaHei";color:#fff;
+ background:#7a4fc9cc;border:2px solid #fff7;border-radius:8px;padding:6px 10px;cursor:pointer;text-shadow:1px 1px 0 #0008}
+#mpTag{position:fixed;left:8px;top:150px;z-index:5;font:700 11px "PingFang SC","Microsoft YaHei",monospace;color:#fff;background:#00000055;padding:3px 8px;border-radius:999px;display:none}
+#mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#000000a0}
+#mpPanel .card{width:min(88vw,340px);background:#2e3f52;border:3px solid #4a2c12;border-radius:12px;padding:16px;color:#fff;
+ font:700 14px "PingFang SC","Microsoft YaHei";box-shadow:0 6px 0 #00000060}
+#mpPanel h3{margin:0 0 10px;font-size:18px;color:#ffe27a;text-shadow:1px 1px 0 #000}
+#mpPanel label{font-size:12px;color:#ffffffcc}
+#mpPanel input{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border:2px solid #ffffff55;border-radius:8px;
+ background:#1a2632;color:#fff;font:700 14px monospace}
+#mpPanel .row{display:flex;gap:8px;margin-top:8px}
+#mpPanel .row button{flex:1;padding:9px;border:0;border-radius:8px;font:900 14px "PingFang SC","Microsoft YaHei";cursor:pointer}
+#mpCreate{background:#5abf5a;color:#fff}#mpJoin{background:#4a90d9;color:#fff}
+#mpClose{background:#00000040;color:#fff;flex:0 0 44px !important}
+#mpInfo{margin-top:10px;font:700 12px "PingFang SC","Microsoft YaHei",monospace;color:#ffe27a;word-break:break-all;line-height:1.6}
 </style>
 </head>
 <body>
@@ -40,6 +55,21 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 <button class="btn" id="bChop">砍</button>
 <button class="btn" id="bFish">钓</button>
 <div id="banner"><h1>🌈 星光回来了！</h1><p>集齐 15 颗星星，星光小岛恢复星光啦！继续砍树、钓鱼、升级斧头吧～</p></div>
+<button id="mpBtn">🌐 联机</button>
+<div id="mpTag"></div>
+<div id="mpPanel"><div class="card">
+ <h3>🌐 联机同玩</h3>
+ <label>你的昵称</label>
+ <input id="mpName" maxlength="8" placeholder="岛民">
+ <label>房间码（创建自动生成，加入填朋友的）</label>
+ <input id="mpCode" maxlength="4" placeholder="如 8K2F" style="text-transform:uppercase">
+ <div class="row">
+  <button id="mpCreate">创建房间</button>
+  <button id="mpJoin">加入房间</button>
+  <button id="mpClose">✕</button>
+ </div>
+ <div id="mpInfo">创建后把 4 位房间码告诉朋友，或把带 ?room= 的链接发给对方，即可同岛游玩。</div>
+</div></div>
 <script>
 (async()=>{
 // ================= 基础 =================
@@ -284,6 +314,52 @@ function growFlowerPos(f){
 }
 flowers.forEach(growFlowerPos);
 
+// ================= 联机（Trystero P2P） =================
+const peers=new Map();
+let mpSend=null,mpTick=0,mpNick='';
+const mpE=id=>document.getElementById(id);
+mpE('mpBtn').onclick=()=>mpE('mpPanel').style.display='flex';
+mpE('mpClose').onclick=()=>mpE('mpPanel').style.display='none';
+mpE('mpName').value=localStorage.getItem('mpName')||'';
+function mpEnter(code){
+ code=code.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+ if(code.length<4){mpE('mpInfo').textContent='请输入 4 位房间码';return;}
+ const nick=(mpE('mpName').value.trim()||'岛民'+(100+Math.random()*900|0)).slice(0,8);
+ localStorage.setItem('mpName',nick);mpNick=nick;
+ mpE('mpInfo').textContent='正在连接联机节点…';
+ import('https://esm.sh/trystero@0.21.6/mqtt').then(mod=>{
+  const room=mod.joinRoom({appId:'starlight-island-pixel-mp'},code);
+  const [send,get]=mod.makeAction(room,'st');
+  mpSend=send;
+  get((d,pid)=>{
+   const isNew=!peers.has(pid);
+   const p=peers.get(pid)||{x:d.x,y:d.y,f:0,w:0,chop:false,name:'',seen:0};
+   p.x=d.x;p.y=d.y;p.f=d.f;p.w=d.w;p.chop=d.c;p.name=(d.n||'岛民').slice(0,8);
+   p.seen=performance.now();peers.set(pid,p);
+   if(isNew){say(`👋 ${p.name} 加入了小岛！`);beep(660,0.1,'triangle');}
+  });
+  mod.onPeerJoin(room,()=>{say('🤝 有伙伴连上了！');beep(880,0.12,'triangle');});
+  mod.onPeerLeave(room,pid=>{const p=peers.get(pid);if(p)say(`👋 ${p.name} 离开了小岛`);peers.delete(pid);});
+  mpE('mpPanel').style.display='none';
+  mpE('mpTag').style.display='block';mpE('mpTag').textContent=`🌐 房间 ${code}`;
+  mpE('mpInfo').textContent=`已加入房间 ${code}！把链接 ?room=${code} 发给朋友即可一起玩。进度（星星/木头）各自独立。`;
+  say('🌐 联机成功，和小伙伴同岛啦！');
+  beep(523,0.1,'triangle');beep(784,0.14,'triangle',0.12,0.1);
+ }).catch(()=>{mpE('mpInfo').textContent='❌ 联机节点连接失败，请检查网络后重试。';});
+}
+mpE('mpCreate').onclick=()=>{
+ let c='';const ch='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+ for(let i=0;i<4;i++)c+=ch[Math.random()*ch.length|0];
+ mpE('mpCode').value=c;mpEnter(c);
+};
+mpE('mpJoin').onclick=()=>{
+ const c=mpE('mpCode').value.trim().toUpperCase();
+ if(!c){mpE('mpInfo').textContent='请先输入 4 位房间码';return;}
+ mpEnter(c);
+};
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom)setTimeout(()=>mpEnter(urlRoom),600);
+
 // ================= 更新 =================
 function update(dt){
  // 昼夜：上午1分钟+下午1分钟+晚上1分钟，一天共3分钟
@@ -291,6 +367,13 @@ function update(dt){
  dayT=(dayT+dt/180)%1;
  if(dayT<prevDayT)dayCount++;
  clockEl.textContent=`第${dayCount}天 · ${dayT<1/3?'上午':dayT<2/3?'下午':'晚上'}`;
+ // 联机同步：每 0.1s 广播位置与动作，清理 6 秒未更新的伙伴
+ if(mpSend){
+  mpTick+=dt;
+  if(mpTick>0.1){mpTick=0;mpSend({x:Math.round(P.x),y:Math.round(P.y),f:P.face,w:P.walk,c:P.chopT>0,n:mpNick});}
+  const now=performance.now();
+  for(const [pid,p] of peers)if(now-p.seen>6000)peers.delete(pid);
+ }
  // 移动
  let mx=(keys['a']||keys['arrowleft']?-1:0)+(keys['d']||keys['arrowright']?1:0)+joyV[0];
  let my=(keys['w']||keys['arrowup']?-1:0)+(keys['s']||keys['arrowdown']?1:0)+joyV[1];
@@ -453,6 +536,31 @@ function drawPlayer(){
  if(f===3){R(2,-17-bob*0.3,1,2,'#2a2a2a');}
  g.restore();
 }
+function drawPeer(p){
+ const bob=Math.abs(Math.sin(p.w))*1.5;
+ g.save();g.translate(Math.round(p.x),Math.round(p.y));
+ g.fillStyle='#00000035';g.beginPath();g.ellipse(0,1,6,3,0,0,7);g.fill();
+ const f=p.f;
+ const lo=Math.sin(p.w)*2;
+ R(-3,-6+(f!==1?lo*0.5:0),2,6,'#5a3a8a');R(1,-6-(f!==1?lo*0.5:0),2,6,'#5a3a8a');
+ R(-3,-1,2,2,'#5d3820');R(1,-1,2,2,'#5d3820');
+ R(-4,-13-bob*0.3,8,8,'#9b6fd9');R(-4,-13-bob*0.3,8,2,'#7a4fc9');
+ const swing=p.chop?Math.sin(perfNow*0.02)*1.2-0.4:0;
+ g.save();g.translate(f===2?-5:5,-11-bob*0.3);g.rotate(f===1?-swing:swing);
+ R(-1,0,2,6,'#e8b88a');
+ g.restore();
+ if(f!==1)R(f===2?4:-6,-11-bob*0.3,2,5,'#e8b88a');
+ R(-4,-21-bob*0.3,8,8,'#e8b88a');
+ R(-4,-22-bob*0.3,8,3,'#3a2a4a');R(-5,-21-bob*0.3,2,4,'#3a2a4a');R(3,-21-bob*0.3,2,4,'#3a2a4a');
+ g.restore();
+ // 名牌
+ g.save();g.translate(Math.round(p.x),Math.round(p.y));
+ g.font='700 8px monospace';g.textAlign='center';
+ const nm=p.name||'岛民',tw=g.measureText(nm).width;
+ g.fillStyle='#000000aa';g.fillRect(-tw/2-3,-34,tw+6,10);
+ g.fillStyle='#ffe27a';g.fillText(nm,0,-26);
+ g.restore();
+}
 let perfNow=0;
 function draw(){
  perfNow=performance.now();
@@ -492,6 +600,7 @@ function draw(){
   R(-1,-6*s,2,6*s,'#3d7534');
   const c=['#ff8fb0','#ffe27a','#b08cff'][flowers.indexOf(f)%3];
   circ(0,-7*s,3*s,c);circ(0,-7*s,1.4*s,'#fff3b0');g.restore();}});
+ for(const p of peers.values())list.push({y:p.y,d:()=>drawPeer(p)});
  list.push({y:P.y,d:drawPlayer});
  list.sort((a,b)=>a.y-b.y);
  for(const it of list)it.d();
