@@ -1663,7 +1663,7 @@ const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画
 }
 
 // ---------- 樱花林日式大木屋：推门可入，里面空荡荡 ----------
-const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 3.5, hd: 3}; // 进屋镜头状态 + 屋檐灯笼
+const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 4.4, hd: 3.8}; // 进屋镜头状态 + 屋檐灯笼
 {
   const jx = jpHouse.jx, jz = jpHouse.jz;
   const pillarM = mat(0x4a3222, false, {roughness:0.85});
@@ -1672,6 +1672,7 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 3.5, h
   const jRoofM = mat(0x37424d, false, {roughness:0.7, side:THREE.DoubleSide});
   const HW2 = 7, HD2 = 6, HH2 = 3.2, DOOR2 = 2.6; // 门洞 2.6m，宽敞好进
   const g = new THREE.Group();
+  const S = 1.26; g.scale.set(S, S, S); // 体积翻倍：长宽高各放大约1/4
   const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || jWallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); jpHouse.meshes.push(mesh); return mesh; };
   const jFloor = mk(HW2, 0.12, HD2, 0, 0.06, 0, jFloorM); // 木地板（与地面齐平，不绊脚）
   jpHouse.meshes.shift(); // 地板保持实心不淡出
@@ -1731,7 +1732,7 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 3.5, h
   lampShade.position.set(-1.8, 2.57, -1.2); g.add(lampShade);
   const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat(0xffe6b0, false, {emissive:0xffc46b, emissiveIntensity:1}));
   lampBulb.position.set(-1.8, 2.47, -1.2); g.add(lampBulb);
-  const lampLight = new THREE.PointLight(0xffd9a0, 10, 13, 1.6);
+  const lampLight = new THREE.PointLight(0xffd9a0, 12, 16, 1.6);
   lampLight.position.set(-1.8, 2.37, -1.2); g.add(lampLight);
   // 屋前枯山水庭院：白砂耙纹 + 石组 + 木边框
   const kare = new THREE.Group();
@@ -1752,7 +1753,7 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 3.5, h
     const b = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.18, bd), borderM);
     b.position.set(bx, 0.09, bz); b.castShadow = true; kare.add(b);
   }
-  kare.position.set(jx, groundHeight(jx, jz), jz);
+  kare.position.set(jx, groundHeight(jx, jz), jz + 0.6); // 房子变大后庭院外移，不压前墙
   scene.add(kare);
   // 屋檐灯笼：挂在檐下，晚上自动点亮
   const eLanM = mat(0xffe6b0, false, {emissive:0xffc46b, emissiveIntensity:0.15});
@@ -1766,7 +1767,7 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 3.5, h
   // 沿墙布碰撞点（门洞留空），屋里空荡荡随便逛
   const seg2 = (x1, z1, x2, z2) => {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
-    for (let i = 0; i <= n; i++) houseCols.push({x: jx + x1 + (x2 - x1) * i / n, z: jz + z1 + (z2 - z1) * i / n, r: 0.3});
+    for (let i = 0; i <= n; i++) houseCols.push({x: jx + (x1 + (x2 - x1) * i / n) * S, z: jz + (z1 + (z2 - z1) * i / n) * S, r: 0.3});
   };
   seg2(-HW2/2, -HD2/2, HW2/2, -HD2/2);
   seg2(-HW2/2, -HD2/2, -HW2/2, HD2/2);
