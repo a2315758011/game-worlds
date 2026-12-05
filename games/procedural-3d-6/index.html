@@ -1168,7 +1168,7 @@ function pickPaper(){
 }
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
   regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
-    sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.material.opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
+    sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.userData.mats[0].opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
   bears: () => bears.map(b => ({hp:b.hp, d:+Math.hypot(b.position.x-pos.x, b.position.z-pos.z).toFixed(1)})),
   spawnBear: (x, z) => spawnBear(x, z),
   invInfo: () => ({inv: inv.map(it => ({icon:it.icon, count:it.count})), hunger: Math.round(hunger), hasAxe}),
@@ -1754,23 +1754,34 @@ refreshChests();
 
 
 
-// 3D 世界内不放界线（大地图保留分区线）；区域名 billboard 始终面向镜头，距离>50m 淡出，探索后才显示
-function makeRegionSprite(text){
+// 3D 世界内不放界线（大地图保留分区线）；区域名改为插地小木牌，面向玩家，距离>50m 淡出，探索后才显示
+function makeRegionSign(text){
+  const g = new THREE.Group();
+  const woodM = new THREE.MeshStandardMaterial({color:0x7a4f28, roughness:0.9, transparent:true});
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), woodM);
+  post.position.y = 0.75; post.castShadow = true; g.add(post);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
   const c = cv.getContext('2d');
+  c.fillStyle = '#a8794a'; c.fillRect(0, 0, 256, 64);
+  c.strokeStyle = '#00000026'; c.lineWidth = 3;
+  c.beginPath(); c.moveTo(12, 20); c.lineTo(244, 20); c.stroke();
+  c.beginPath(); c.moveTo(12, 44); c.lineTo(244, 44); c.stroke();
   c.font = 'bold 40px "Comic Sans MS","PingFang SC",sans-serif';
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.lineWidth = 7; c.strokeStyle = '#120a05'; c.strokeText(text, 128, 32);
   c.fillStyle = '#f4e6c0'; c.fillText(text, 128, 32);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false}));
-  sp.scale.set(11, 2.75, 1);
-  return sp;
+  const faceTex = new THREE.CanvasTexture(cv); faceTex.colorSpace = THREE.SRGBColorSpace;
+  const faceM = new THREE.MeshStandardMaterial({map:faceTex, roughness:0.85, transparent:true});
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.08), [woodM, woodM, woodM, woodM, faceM, woodM]);
+  board.position.y = 1.62; board.castShadow = true; g.add(board);
+  g.userData.mats = [woodM, faceM];
+  return g;
 }
 const regionSprites = REGIONS.map(r => {
   const cx = r.poly.reduce((a, p) => a + p[0], 0) / r.poly.length;
   const cz = r.poly.reduce((a, p) => a + p[1], 0) / r.poly.length;
-  const sp = makeRegionSprite(r.name);
-  sp.position.set(cx, groundHeight(cx, cz) + 9, cz);
+  const sp = makeRegionSign(r.name);
+  sp.position.set(cx, groundHeight(cx, cz), cz);
   sp.userData.rid = r.id; sp.visible = false;
   scene.add(sp);
   return sp;
@@ -2407,8 +2418,10 @@ function loop(){
     }
     for (const sp of regionSprites) {
       const d = sp.position.distanceTo(camera.position);
-      sp.material.opacity = Math.max(0, Math.min(1, (60 - d) / 10)) * 0.9;
-      sp.visible = !!regionExplored[sp.userData.rid] && sp.material.opacity > 0.01;
+      const op = Math.max(0, Math.min(1, (60 - d) / 10)) * 0.95;
+      sp.userData.mats.forEach(m => m.opacity = op);
+      sp.visible = !!regionExplored[sp.userData.rid] && op > 0.01;
+      if (sp.visible) sp.rotation.y = Math.atan2(pos.x - sp.position.x, pos.z - sp.position.z);
     }
     drawMini(now);
     // 联机：每 0.1s 广播位置与动作，清理 6 秒未更新的伙伴
