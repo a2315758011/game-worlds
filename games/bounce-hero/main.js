@@ -28,7 +28,7 @@ const G = {
   save: { bestWave: 0, wins: 0, kills: 0 },
   muted: localStorage.getItem('bhero_mute') === '1',
   rng: createRng(Date.now() & 0xffffffff),
-  mp: { on: false, room: '', isHost: false, oppLife: null, client: null, over: false },
+  mp: { on: false, room: '', isHost: false, oppLife: null, client: null, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
   time: 0, reposT: 0,
   cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
 };
@@ -89,7 +89,7 @@ function updateHud() {
   hud.gold.textContent = G.gold;
   hud.wave.textContent = G.wave === 0 ? '-' : `${G.wave}/${WAVES_TOTAL}`;
   hud.balls.textContent = G.balls.length;
-  hud.opp.textContent = G.mp.on ? (G.mp.oppLife === null ? '?' : G.mp.oppLife) : '-';
+  hud.opp.textContent = G.mp.coop ? '合作' : G.mp.on ? (G.mp.oppLife === null ? '?' : G.mp.oppLife) : '-';
   $('gachaBtn').disabled = G.gold < GACHA_COST || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX);
   renderPending();
 }
@@ -107,6 +107,11 @@ function refreshCmapZones() {
 // 该格是否允许摆塔：画了玩家区域的地图，区域内任意格都能摆（球才撞得到）；
 // 其余情况限 towerCells（空=全场）
 function canPlaceAt(col, row) {
+  // 合作模式：只能摆进自己的区域，队友的地盘不能碰
+  if (G.mp.coop) {
+    const z = cmapZoneSets[G.mp.myIdx];
+    return !!(z && z.has(col + ',' + row));
+  }
   if (G.cmap && Array.isArray(G.cmap.playerAreas) && G.cmap.playerAreas.length) {
     if (cmapZoneSets.some(z => z.has(col + ',' + row))) return true;
   }
@@ -154,18 +159,22 @@ function doGacha() {
   const card = { type: r.type, rarity: r.rarity, star: 1 };
   if (G.blocks.length < MC() * MR()) {
     // 有空格：自动放到随机空格。优先 P1 的区域（单机玩分区图，你就是P1），
-    // P1 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）
-    const inP1 = [], inZone = [], empty = [];
+    // P1 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）；
+    // 合作模式只能放进自己的区域
+    const inP1 = [], inZone = [], empty = [], mine = [];
     for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
       if (G.blocks.some(b => b.col === c && b.row === rw) || !canPlaceAt(c, rw)) continue;
-      if (cmapZones.length && cmapZones[0] && cmapZones[0].some(p => p[0] === c && p[1] === rw)) inP1.push({ col: c, row: rw });
-      else if (inAnyZone(c, rw)) inZone.push({ col: c, row: rw });
-      else empty.push({ col: c, row: rw });
+      const pt = { col: c, row: rw };
+      mine.push(pt);
+      if (cmapZones.length && cmapZones[0] && cmapZones[0].some(p => p[0] === c && p[1] === rw)) inP1.push(pt);
+      else if (inAnyZone(c, rw)) inZone.push(pt);
+      else empty.push(pt);
     }
-    const pool = inP1.length ? inP1 : inZone.length ? inZone : empty;
+    const pool = G.mp.coop ? mine : (inP1.length ? inP1 : inZone.length ? inZone : empty);
     const spot = pool[Math.floor(G.rng() * pool.length)];
     if (!spot) { G.pending.push(card); showGachaFx(card, '待选栏'); updateHud(); return; }
     G.blocks.push({ ...spot, ...card, cd: 0 });
+    if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: card.type, rarity: card.rarity, star: card.star });
     showGachaFx(card, '已上场');
   } else if (G.pending.length < PENDING_MAX) {
     G.pending.push(card);
@@ -202,11 +211,13 @@ canvas.addEventListener('pointerdown', e => {
     // 放置待选方块
     const p = G.pending[G.sel.idx];
     G.blocks.push({ col, row, type: p.type, rarity: p.rarity, star: p.star, cd: 0 });
+    if (G.mp.coop) mpSend({ t: 'place', col, row, type: p.type, rarity: p.rarity, star: p.star });
     G.pending.splice(G.sel.idx, 1);
     G.sel = null; SFX.click(); updateHud();
   } else if (hit && G.sel && G.sel.kind === 'block' && G.sel.ref !== hit && canMerge(G.sel.ref, hit)) {
     // 合成
     hit.star++;
+    if (G.mp.coop) mpSend({ t: 'merge', col: hit.col, row: hit.row, star: hit.star });
     G.blocks.splice(G.blocks.indexOf(G.sel.ref), 1);
     G.sel = null; SFX.merge();
     burst(col + 0.5, row + 0.5, '#fbbf24', 14);
@@ -220,9 +231,10 @@ canvas.addEventListener('pointerdown', e => {
 });
 
 // ---------- 波次 ----------
-function startWave(w) {
+function startWave(w, fromNet) {
   G.wave = w;
-  G.waveQueue = G.cmap ? pathSpawnList(w, G.rng, G.cmap.path) : waveSpawnList(w, G.rng);
+  // 合作模式的队友端不自己出怪，怪物由房主快照同步过来
+  G.waveQueue = fromNet ? [] : (G.cmap ? pathSpawnList(w, G.rng, G.cmap.path) : waveSpawnList(w, G.rng));
   G.spawnT = 0; G.waveActive = true;
   // 每波重置球的位置与方向：画了玩家位置的地图，弹珠在主人区域内随机出现；经典模式从底部出口发
   for (const b of G.balls) {
@@ -232,11 +244,13 @@ function startWave(w) {
   }
   SFX.wave();
   toast(isBossWave(w) ? `⚠️ 第 ${w} 波 · BOSS 来了！` : `第 ${w} 波开始`, 1400);
+  if (G.mp.coop && G.mp.isHost) mpSend({ t: 'wave', w });
   updateHud();
 }
 function endWave() {
   G.waveActive = false;
   G.gold += waveClearBonus(G.wave);
+  if (G.mp.coop && G.mp.isHost) mpSend({ t: 'gold', v: waveClearBonus(G.wave) });
   toast(`第 ${G.wave} 波通关！+${waveClearBonus(G.wave)} 金币`, 1400);
   SFX.gold();
   if (G.wave >= WAVES_TOTAL) { finish(true); return; }
@@ -265,7 +279,7 @@ function updateMonsters(dt) {
           G.life--;
           SFX.leak();
           flashRed();
-          if (G.mp.on) mpSend({ t: 'life', v: G.life });
+          if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life });
           if (G.life <= 0) { finish(false); return; }
           continue;
         }
@@ -288,7 +302,7 @@ function updateMonsters(dt) {
       G.life--;
       SFX.leak();
       flashRed();
-      if (G.mp.on) mpSend({ t: 'life', v: G.life });
+      if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life });
       if (G.life <= 0) { finish(false); return; }
     }
   }
@@ -303,14 +317,30 @@ function loop(now) {
   G.time += dt;
   if (G.screen !== 'playing') { draw(); return; }
 
-  if (G.waveActive) {
-    spawnTick(dt);
-    updateMonsters(dt);
-    if (G.screen !== 'playing') return;
-    if (!G.waveQueue.length && !G.monsters.length) endWave();
-  } else if (G.wave > 0 && G.wave < WAVES_TOTAL) {
-    G.interT -= dt;
-    if (G.interT <= 0) startWave(G.wave + 1);
+  if (G.mp.coop && !G.mp.isHost) {
+    // 合作模式队友端：怪物由房主快照驱动，本地只做行走插值与表现
+    coopClientMonsters(dt);
+  } else {
+    if (G.waveActive) {
+      spawnTick(dt);
+      updateMonsters(dt);
+      if (G.screen !== 'playing') return;
+      if (!G.waveQueue.length && !G.monsters.length) endWave();
+    } else if (G.wave > 0 && G.wave < WAVES_TOTAL) {
+      G.interT -= dt;
+      if (G.interT <= 0) startWave(G.wave + 1);
+    }
+    // 合作模式房主：定期把怪物快照广播给队友（约10次/秒）
+    if (G.mp.coop && G.mp.isHost) {
+      G.mp.snapT += dt;
+      if (G.mp.snapT >= 0.1) {
+        G.mp.snapT = 0;
+        mpSend({
+          t: 'ms', life: G.life, wave: G.wave, wa: G.waveActive,
+          m: G.monsters.map(m => [m.id, +m.dist.toFixed(3), Math.max(0, Math.round(m.hp)), m.maxHp, m.boss ? 1 : 0, +m.speed.toFixed(4), +(m.slowF ?? 1).toFixed(2), +Math.max(0, m.hitT || 0).toFixed(2)]),
+        });
+      }
+    }
   }
 
   // 球物理：画了玩家区域的地图，每颗球只在主人区域内弹（区域边界当墙反弹）
@@ -321,10 +351,14 @@ function loop(now) {
       else if (ev.kind === 'blockHit') {
         const bl = ev.block;
         burst(b.x, b.y, BLOCK_TYPES[bl.type].color, 3, 0.25);
+        // 队友的塔：只做碰撞表现，攻击由队友端结算后经房主同步
+        if (bl.ghost) continue;
         // 只有真的出了手才进冷却：有怪在场必攻击（2026-12-05），没怪不空转冷却
         const fxs = fireBlock(bl, G.monsters);
         if (fxs.length) {
           bl.cd = BLOCK_COOLDOWN;
+          // 合作模式队友端：出手事件报给房主，由房主对共享怪物结算伤害
+          if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'fire', col: bl.col, row: bl.row, type: bl.type, star: bl.star });
           for (const f of fxs) {
             if (f.kind === 'gold') {
               G.gold += f.gold;
@@ -971,19 +1005,23 @@ function resetGame() {
   G.mp.over = false; G.mp.oppLife = null;
   // 开局发球：自定义地图画了玩家位置时，每人一颗、只在各自区域内随机出现；经典模式按 START_BALLS
   // （2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
+  // 合作模式：只发自己那颗球，队友的球队友自己发
   if (cmapZones.length) {
-    G.balls = cmapZones.map((zone, i) => { const nb = launchBall(G.rng, zone); nb.owner = i; return nb; });
+    const idxs = G.mp.coop ? [G.mp.myIdx] : cmapZones.map((_, i) => i);
+    G.balls = idxs.map(i => { const nb = launchBall(G.rng, cmapZones[i]); nb.owner = i; return nb; });
   } else {
     for (let i = 0; i < START_BALLS; i++) G.balls.push(launchBall(G.rng));
   }
-  // 开局送一个弓手：画了玩家区域的图放第一个区域格内（球撞得到）；
+  // 开局送一个弓手：画了玩家区域的图放自己区域第一格（球撞得到）；
   // 其余自定义图放第一个塔区格；经典模式放底行中间
-  const spot = cmapZones.length && cmapZones[0].length
-    ? { col: cmapZones[0][0][0], row: cmapZones[0][0][1] }
+  const starterZone = G.mp.coop ? (cmapZones[G.mp.myIdx] || null) : (cmapZones.length ? cmapZones[0] : null);
+  const spot = starterZone && starterZone.length
+    ? { col: starterZone[0][0], row: starterZone[0][1] }
     : G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
       ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
       : { col: 2, row: 5 };
   G.blocks.push({ ...spot, type: 'archer', rarity: 0, star: 1, cd: 0 });
+  if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: 'archer', rarity: 0, star: 1 });
   G.reposT = 0;
   updateHud();
 }
@@ -994,7 +1032,8 @@ function startGame() {
   resultEl.classList.add('hide');
   resize();
   toast('🎯 点击【抽卡】获得方块，球撞到方块就会发动攻击！', 3500);
-  setTimeout(() => startWave(1), 1200);
+  // 合作模式队友端的第一波由房主消息驱动，不本地触发
+  if (!(G.mp.coop && !G.mp.isHost)) setTimeout(() => startWave(1), 1200);
 }
 function finish(win) {
   G.screen = 'result';
@@ -1010,7 +1049,12 @@ function finish(win) {
   writeSave();
   if (G.mp.on && !G.mp.over) {
     G.mp.over = true;
-    mpSend(win ? { t: 'win' } : { t: 'lose' });
+    if (G.mp.coop) {
+      // 合作：胜负由房主判定并通知队友
+      if (G.mp.isHost) mpSend({ t: 'end', win });
+    } else {
+      mpSend(win ? { t: 'win' } : { t: 'lose' });
+    }
   }
   SFX[win ? 'win' : 'lose']();
   const best = Object.entries(G.blocks).length
@@ -1023,7 +1067,7 @@ function finish(win) {
     <div>到达波次：<b>${G.wave}/${WAVES_TOTAL}</b></div>
     <div>击杀数：<b>${G.kills}</b></div>
     <div>历史最高波次：<b>${G.save.bestWave}</b> · 通关 <b>${G.save.wins}</b> 次 · 累计击杀 <b>${G.save.kills}</b></div>
-    ${G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
+    ${G.mp.coop ? '<div>🤝 合作模式 · 与队友共守一片地图</div>' : G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
   resultEl.classList.remove('hide');
 }
 $('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; refreshCmapZones(); startGame(); };
@@ -1045,7 +1089,17 @@ $('customBtn').onclick = () => {
 };
 $('restartBtn').onclick = () => {
   SFX.click();
-  if (G.mp.on) { mpLeave(); }
+  if (G.mp.on) {
+    if (G.mp.coop && !G.mp.isHost) { toast('合作模式由房主点「再来一局」', 2200); return; }
+    if (G.mp.coop) {
+      // 合作重开：房主发新种子，两人同步重开
+      const seed = (Date.now() & 0xffffffff) >>> 0;
+      mpSend({ t: 'restart', seed });
+      G.rng = createRng(seed);
+    } else {
+      mpLeave();
+    }
+  }
   startGame(); // cmap 保留：自定义图再来一局还是同一张图
 };
 $('menuBtn').onclick = () => {
@@ -1057,7 +1111,11 @@ $('menuBtn').onclick = () => {
   menuEl.classList.remove('hide');
 };
 
-// ---------- 联机 1V1（MQTT，同种子同波次） ----------
+// ---------- 联机 1V1 / 合作（MQTT） ----------
+// 内置合作地图（用户 2026-12-05 提供）：7×13，一条路，上下各一块玩家区域
+const COOP_MAP = {"v":1,"name":"合作地图","cols":7,"rows":13,"path":[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,6],[6,6],[6,12]],"towerCells":[[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[6,3],[5,3],[4,3],[3,3],[2,3],[1,3],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[0,12],[1,12],[2,12],[3,12],[4,12],[5,12],[5,11],[4,11],[3,11],[2,11],[1,11],[0,11],[0,10],[1,10],[2,10],[3,10],[4,10],[5,10],[5,9],[4,9],[3,9],[2,9],[1,9],[0,9],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[0,7],[1,7],[2,7],[3,7],[4,7],[5,7]],"walls":[],"players":[],"playerAreas":[[[0,7],[1,7],[2,7],[3,7],[4,7],[5,8],[5,7],[4,8],[3,8],[2,8],[1,8],[0,8],[0,9],[1,9],[2,9],[3,9],[4,9],[5,9],[5,10],[4,10],[3,10],[2,10],[1,10],[0,10],[0,11],[1,11],[2,11],[3,11],[4,11],[5,11],[5,12],[4,12],[3,12],[2,12],[1,12],[0,12]],[[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[6,2],[5,2],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],[4,2],[2,2],[4,3],[5,3],[6,3],[6,4],[5,4],[4,4],[3,4],[2,4],[1,4],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5]]]};
+// 本端标识：MQTT 订阅会收到自己发的消息，靠它过滤回声
+const MY_ID = Math.random().toString(36).slice(2, 12);
 function mpConnect(room, onMsg) {
   return new Promise((resolve, reject) => {
     if (typeof mqtt === 'undefined') { reject(new Error('联机组件未加载')); return; }
@@ -1076,21 +1134,41 @@ function mpConnect(room, onMsg) {
   });
 }
 function mpSend(o) {
-  if (G.mp.client && G.mp.on) G.mp.client.publish('bhero/' + G.mp.room, JSON.stringify(o));
+  if (G.mp.client && G.mp.on) G.mp.client.publish('bhero/' + G.mp.room, JSON.stringify({ ...o, from: MY_ID }));
 }
 function mpLeave() {
   mpSend({ t: 'leave' });
   try { G.mp.client && G.mp.client.end(true); } catch (e) {}
-  G.mp = { on: false, room: '', isHost: false, oppLife: null, client: null, over: false };
+  G.mp = { on: false, room: '', isHost: false, oppLife: null, client: null, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
 }
 $('mpCreateBtn').onclick = async () => {
   SFX.click();
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, client, over: false };
+    G.mp = { on: true, room, isHost: true, oppLife: null, client, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     $('mpStatus').textContent = `房间码 ${room} · 等待对手加入…`;
     mpSend({ t: 'hello', host: true });
+  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
+};
+// 合作房间：优先用编辑器最近试玩的图（需≥2块玩家区域），否则用内置合作地图
+$('coopCreateBtn').onclick = async () => {
+  SFX.click();
+  let map = null;
+  try {
+    const raw = localStorage.getItem('bhero_custom_map');
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (!validateMap(d) && Array.isArray(d.playerAreas) && d.playerAreas.length >= 2) map = d;
+    }
+  } catch (e) {}
+  if (!map) map = COOP_MAP;
+  const room = Math.random().toString(36).slice(2, 6).toUpperCase();
+  try {
+    const client = await mpConnect(room, mpOnMsg);
+    G.mp = { on: true, room, isHost: true, oppLife: null, client, over: false, coop: true, myIdx: 0, coopMap: map, snapT: 0, started: false };
+    $('mpStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
+    mpSend({ t: 'hello', host: true, coop: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
 };
 $('mpJoinBtn').onclick = async () => {
@@ -1099,33 +1177,130 @@ $('mpJoinBtn').onclick = async () => {
   if (!room) { $('mpStatus').textContent = '先输入房间码'; return; }
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: false, oppLife: null, client, over: false };
+    G.mp = { on: true, room, isHost: false, oppLife: null, client, over: false, coop: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     mpSend({ t: 'join' });
     $('mpStatus').textContent = `已加入 ${room}，等待开始…`;
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
 };
 function mpOnMsg(msg) {
-  if (msg.t === 'hello' && G.mp.isHost) {
-    // 对手到了：发种子并开局
+  if (msg.from === MY_ID) return; // 自己发的回声，忽略
+  if ((msg.t === 'hello' || msg.t === 'join') && G.mp.isHost && !G.mp.started) {
+    // 对手/队友到了：发种子（合作再发地图）并开局
+    G.mp.started = true;
     const seed = (Date.now() & 0xffffffff) >>> 0;
-    mpSend({ t: 'seed', seed });
+    if (G.mp.coop) {
+      mpSend({ t: 'coop', map: G.mp.coopMap, seed });
+      G.cmap = G.mp.coopMap; refreshCmapZones();
+    } else {
+      mpSend({ t: 'seed', seed });
+    }
     G.rng = createRng(seed);
-    $('mpStatus').textContent = '对手已加入！';
+    $('mpStatus').textContent = G.mp.coop ? '队友已加入！' : '对手已加入！';
     setTimeout(startGame, 600);
   } else if (msg.t === 'seed') {
     G.rng = createRng(msg.seed);
     setTimeout(startGame, 600);
-  } else if (msg.t === 'life') {
+  } else if (msg.t === 'coop') {
+    G.mp.coop = true; G.mp.myIdx = 1;
+    G.cmap = msg.map; refreshCmapZones();
+    G.rng = createRng(msg.seed);
+    $('mpStatus').textContent = '已加入合作房间！';
+    setTimeout(startGame, 600);
+  } else if (msg.t === 'life' && !G.mp.coop) {
     G.mp.oppLife = msg.v;
     if (msg.v <= 0 && !G.mp.over) { G.mp.over = true; finish(true); }
-  } else if (msg.t === 'win' && !G.mp.over) {
+  } else if (msg.t === 'win' && !G.mp.coop && !G.mp.over) {
     G.mp.over = true; finish(false);
-  } else if (msg.t === 'lose' && !G.mp.over) {
+  } else if (msg.t === 'lose' && !G.mp.coop && !G.mp.over) {
     G.mp.over = true; finish(true);
+  } else if (msg.t === 'end' && G.mp.coop && !G.mp.isHost) {
+    if (!G.mp.over) { G.mp.over = true; finish(msg.win); }
+  } else if (msg.t === 'wave' && G.mp.coop && !G.mp.isHost) {
+    startWave(msg.w, true);
+  } else if (msg.t === 'ms' && G.mp.coop && !G.mp.isHost) {
+    coopApplySnapshot(msg);
+  } else if (msg.t === 'gold' && G.mp.coop && !G.mp.isHost) {
+    G.gold += msg.v; SFX.gold(); updateHud();
+  } else if (msg.t === 'place' && G.mp.coop) {
+    // 队友摆的塔：本地放一个影子塔，看得见但不由自己结算攻击
+    if (!G.blocks.some(b => b.col === msg.col && b.row === msg.row))
+      G.blocks.push({ col: msg.col, row: msg.row, type: msg.type, rarity: msg.rarity, star: msg.star, cd: 0, ghost: true });
+  } else if (msg.t === 'merge' && G.mp.coop) {
+    const g = G.blocks.find(b => b.ghost && b.col === msg.col && b.row === msg.row);
+    if (g) g.star = msg.star;
+  } else if (msg.t === 'fire' && G.mp.coop && G.mp.isHost) {
+    coopHostApplyFire(msg);
+  } else if (msg.t === 'restart' && G.mp.coop && !G.mp.isHost) {
+    G.rng = createRng(msg.seed);
+    startGame();
   } else if (msg.t === 'leave') {
-    toast('对手已离开', 2500);
+    toast(G.mp.coop ? '队友已离开' : '对手已离开', 2500);
     G.mp.oppLife = null;
   }
+}
+
+// 合作·房主端：把队友的出手事件结算到共享怪物上（表现同步做，让房主看见队友的塔在打）
+function coopHostApplyFire(msg) {
+  const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
+  const fxs = fireBlock(bl, G.monsters);
+  for (const f of fxs) {
+    if (f.kind === 'gold') continue; // 钱袋产出归队友自己，本地已加
+    if (f.kind === 'heal') {
+      G.life = Math.min(START_LIFE, G.life + f.amount);
+      floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
+      continue;
+    }
+    if (f.kind === 'hit') {
+      const m = f.target; m.hitT = 0.12;
+      if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);
+      else if (f.fx === 'cannon') burst(m.col + 0.5, Math.max(0.2, m.y), '#fb923c', 12, 0.5);
+      else beam(bl, m, f.fx === 'ice' ? '#38bdf8' : f.fx === 'poison' ? '#a3e635' : f.fx === 'missile' ? '#f87171' : '#4ade80');
+      if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
+    }
+  }
+}
+// 合作·队友端：本地推进怪物行走（快照之间补间），不做伤害与漏怪结算
+function coopClientMonsters(dt) {
+  for (const m of G.monsters) {
+    tickMonsterEffects(m, dt);
+    if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * dt >= 0) {
+      stepPathMonster(m, dt, G.cmap.path);
+    } else {
+      m.dist += m.speed * (m.slowF ?? 1) * dt;
+    }
+    if (m.hitT > 0) m.hitT -= dt;
+  }
+}
+// 合作·队友端：应用房主怪物快照（权威），本地状态向其对齐
+function coopApplySnapshot(msg) {
+  if (typeof msg.life === 'number') {
+    if (msg.life < G.life) { SFX.leak(); flashRed(); }
+    G.life = msg.life;
+  }
+  if (typeof msg.wave === 'number') G.wave = msg.wave;
+  if (typeof msg.wa === 'boolean') G.waveActive = msg.wa;
+  const seen = new Set();
+  for (const a of msg.m) {
+    const [id, dist, hp, maxHp, boss, speed, slowF, hitT] = a;
+    seen.add(id);
+    let m = G.monsters.find(x => x.id === id);
+    if (!m) {
+      m = { id, dist, hp, maxHp, boss: !!boss, speed, slowF, slowT: 0, poisonDps: 0, poisonT: 0, seed: Math.random() * Math.PI * 2, hitT: 0 };
+      G.monsters.push(m);
+    }
+    m.dist = dist; m.hp = hp; m.maxHp = maxHp; m.slowF = slowF;
+    if (hitT > (m.hitT || 0)) m.hitT = hitT;
+    if (dist >= 0) stepPathMonster(m, 0, G.cmap.path);
+    else { m.col = G.cmap.path[0][0]; m.y = G.cmap.path[0][1]; }
+  }
+  for (let i = G.monsters.length - 1; i >= 0; i--) {
+    if (!seen.has(G.monsters[i].id)) {
+      const m = G.monsters[i];
+      burst(m.col + 0.5, Math.max(0.2, m.y), m.boss ? '#f43f5e' : '#f97316', m.boss ? 26 : 10);
+      G.monsters.splice(i, 1);
+    }
+  }
+  updateHud();
 }
 
 // ---------- 启动 ----------
