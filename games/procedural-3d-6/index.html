@@ -573,6 +573,16 @@ const contactRing = new THREE.Mesh(
 contactRing.renderOrder = 1;
 scene.add(contactRing);
 const blobUp = new THREE.Vector3(0, 1, 0), blobN = new THREE.Vector3(), blobQ = new THREE.Quaternion();
+const _yawQ = new THREE.Quaternion(), _slopeQ = new THREE.Quaternion();
+// 取 (x,z) 处坡面倾斜四元数：把「上」对齐到坡面法线
+function slopeTiltQ(x, z, out){
+  const e = 0.45;
+  const hx = groundHeight(x + e, z) - groundHeight(x - e, z);
+  const hz = groundHeight(x, z + e) - groundHeight(x, z - e);
+  blobN.set(-hx, 2*e, -hz).normalize();
+  out.setFromUnitVectors(blobUp, blobN);
+  return out;
+}
 // 支撑面多点采样取最高点：脚的支撑面内不陷入坡面边缘
 function groundHeightSafe(x, z){
   return Math.max(
@@ -589,6 +599,9 @@ function updateGroundContact(gh){
   blobQ.setFromUnitVectors(blobUp, blobN);
   blob.quaternion.copy(blobQ);
   contactRing.quaternion.copy(blobQ);
+  // 角色随坡面倾斜：鞋子贴住地面，身体沿坡面立起，不再陷入坡里
+  _yawQ.setFromAxisAngle(blobUp, player.rotation.y);
+  player.quaternion.copy(blobQ).multiply(_yawQ);
   const gy = gh + 0.09; // 停在地面上，不跟着跳跃
   blob.position.set(pos.x, gy, pos.z);
   contactRing.position.set(pos.x, gy + 0.006, pos.z);
@@ -1546,6 +1559,9 @@ function loop(){
       p.avatar.visible = true;
       p.avatar.position.set(p.x, groundHeightSafe(p.x, p.z) + 0.18, p.z);
       p.avatar.rotation.y = p.f;
+      slopeTiltQ(p.x, p.z, _slopeQ);
+      _yawQ.setFromAxisAngle(blobUp, p.f);
+      p.avatar.quaternion.copy(_slopeQ).multiply(_yawQ);
     }
     // ---- 那兔伙伴 ----
     if (natuG.visible) {
