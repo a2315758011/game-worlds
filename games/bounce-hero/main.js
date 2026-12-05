@@ -153,13 +153,16 @@ function doGacha() {
   SFX.gacha();
   const card = { type: r.type, rarity: r.rarity, star: 1 };
   if (G.blocks.length < MC() * MR()) {
-    // 有空格：自动放到随机空格（优先玩家区域内——球撞得到；其余限塔区）
-    const empty = [], inZone = [];
+    // 有空格：自动放到随机空格。优先 P1 的区域（单机玩分区图，你就是P1），
+    // P1 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）
+    const inP1 = [], inZone = [], empty = [];
     for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
       if (G.blocks.some(b => b.col === c && b.row === rw) || !canPlaceAt(c, rw)) continue;
-      (inAnyZone(c, rw) ? inZone : empty).push({ col: c, row: rw });
+      if (cmapZones.length && cmapZones[0] && cmapZones[0].some(p => p[0] === c && p[1] === rw)) inP1.push({ col: c, row: rw });
+      else if (inAnyZone(c, rw)) inZone.push({ col: c, row: rw });
+      else empty.push({ col: c, row: rw });
     }
-    const pool = inZone.length ? inZone : empty;
+    const pool = inP1.length ? inP1 : inZone.length ? inZone : empty;
     const spot = pool[Math.floor(G.rng() * pool.length)];
     if (!spot) { G.pending.push(card); showGachaFx(card, '待选栏'); updateHud(); return; }
     G.blocks.push({ ...spot, ...card, cd: 0 });
@@ -318,21 +321,26 @@ function loop(now) {
       else if (ev.kind === 'blockHit') {
         const bl = ev.block;
         burst(b.x, b.y, BLOCK_TYPES[bl.type].color, 3, 0.25);
-        if (bl.cd <= 0) {
+        // 只有真的出了手才进冷却：有怪在场必攻击（2026-12-05），没怪不空转冷却
+        const fxs = fireBlock(bl, G.monsters);
+        if (fxs.length) {
           bl.cd = BLOCK_COOLDOWN;
-          const fxs = fireBlock(bl, G.monsters);
           for (const f of fxs) {
             if (f.kind === 'gold') {
               G.gold += f.gold;
               SFX.gold();
               floatText(bl.col + 0.5, bl.row, `+${f.gold}💰`, '#facc15');
+            } else if (f.kind === 'heal') {
+              G.life = Math.min(START_LIFE, G.life + f.amount);
+              SFX.gold();
+              floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
             } else if (f.kind === 'hit') {
               SFX.hit();
               const m = f.target;
               m.hitT = 0.12;
               if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);
               else if (f.fx === 'cannon') burst(m.col + 0.5, Math.max(0.2, m.y), '#fb923c', 12, 0.5);
-              else beam(bl, m, f.fx === 'ice' ? '#38bdf8' : f.fx === 'poison' ? '#a3e635' : '#4ade80');
+              else beam(bl, m, f.fx === 'ice' ? '#38bdf8' : f.fx === 'poison' ? '#a3e635' : f.fx === 'missile' ? '#f87171' : '#4ade80');
               if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
             }
           }
@@ -504,6 +512,27 @@ function makeTowerSprite(id) {
     g.moveTo(s * 0.25, -s * 1.0); g.lineTo(-s * 0.45, s * 0.1); g.lineTo(-s * 0.02, s * 0.1);
     g.lineTo(-s * 0.3, s * 1.0); g.lineTo(s * 0.5, -s * 0.15); g.lineTo(s * 0.05, -s * 0.15);
     g.closePath(); g.fill();
+  } else if (id === 'missile') { // 导弹：弹体 + 尾翼 + 尾焰
+    g.beginPath();
+    g.moveTo(0, -s * 1.0);
+    g.quadraticCurveTo(s * 0.32, -s * 0.4, s * 0.32, s * 0.3);
+    g.lineTo(-s * 0.32, s * 0.3);
+    g.quadraticCurveTo(-s * 0.32, -s * 0.4, 0, -s * 1.0);
+    g.closePath(); g.fill();
+    g.beginPath(); // 尾翼
+    g.moveTo(-s * 0.32, s * 0.1); g.lineTo(-s * 0.62, s * 0.75); g.lineTo(-s * 0.32, s * 0.5);
+    g.moveTo(s * 0.32, s * 0.1); g.lineTo(s * 0.62, s * 0.75); g.lineTo(s * 0.32, s * 0.5);
+    g.closePath(); g.fill();
+    g.fillStyle = 'rgba(251,146,60,0.9)'; // 尾焰
+    g.beginPath();
+    g.moveTo(-s * 0.2, s * 0.42); g.lineTo(0, s * 1.05); g.lineTo(s * 0.2, s * 0.42);
+    g.closePath(); g.fill();
+  } else if (id === 'medic') { // 医疗站：圆底 + 十字
+    g.beginPath(); g.arc(0, 0, s * 0.85, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff';
+    const w = s * 0.24;
+    rr(g, -w / 2, -s * 0.55, w, s * 1.1, w * 0.4); g.fill();
+    rr(g, -s * 0.55, -w / 2, s * 1.1, w, w * 0.4); g.fill();
   }
   g.restore();
   return c;
@@ -1101,6 +1130,8 @@ function mpOnMsg(msg) {
 
 // ---------- 启动 ----------
 loadSave();
+// 测试钩子：URL 带 ?debug=1 时暴露内部状态，供自动游玩测试读取（不影响正常游玩）
+if (new URLSearchParams(location.search).has('debug')) window.__G = G;
 $('muteBtn').textContent = G.muted ? '🔇' : '🔊';
 $('menuBest').textContent = `最高波次 ${G.save.bestWave} · 通关 ${G.save.wins} 次 · 累计击杀 ${G.save.kills}`;
 resize();

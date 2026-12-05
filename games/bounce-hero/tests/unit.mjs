@@ -123,7 +123,7 @@ console.log('== 状态效果 ==');
 
 console.log('== 方块攻击 ==');
 {
-  // 弓手打本列最近（最靠下）的怪
+  // 弓手打离塔最近的怪（2026-12-05 起：不再限本列，球撞塔有怪必出手）
   const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
   const ms = [
     { col: 2, y: 1, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 },
@@ -131,9 +131,16 @@ console.log('== 方块攻击 ==');
     { col: 3, y: 5, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 },
   ];
   const ev = fireBlock(bl, ms);
-  ok(ev.length === 1 && ev[0].target.y === 4, '弓手打本列最靠下的怪');
-  eq(ms[1].hp, 100 - blockDamage('archer', 1), '目标掉血正确');
-  eq(ms[2].hp, 100, '邻列怪不受影响');
+  ok(ev.length === 1 && ev[0].target.y === 5, '弓手打离塔最近的怪（邻列也算）');
+  eq(ms[2].hp, 100 - blockDamage('archer', 1), '目标掉血正确');
+  eq(ms[1].hp, 100, '更远的怪不受影响');
+}
+{
+  // 隔了半张图的怪也能被打到（不再按列过滤）
+  const bl = { col: 0, row: 5, type: 'archer', star: 1, cd: 0 };
+  const m = { col: 2.4, y: 0, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [m]);
+  ok(ev.length === 1 && ev[0].target === m, '弓手命中任意位置的怪（col=2.4）');
 }
 {
   // 冰法减速
@@ -148,6 +155,24 @@ console.log('== 方块攻击 ==');
   const m = { col: 0, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   fireBlock(bl, [m]);
   ok(m.poisonDps === 4 && m.poisonT === 3, '毒师附加3秒中毒');
+}
+{
+  // 导弹：高伤害打最近的怪
+  const bl = { col: 2, row: 5, type: 'missile', star: 1, cd: 0 };
+  const near = { col: 3, y: 4, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const far = { col: 0, y: 0, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [far, near]);
+  ok(ev[0].fx === 'missile' && ev[0].target === near, '导弹打最近的怪');
+  eq(near.hp, 100 - blockDamage('missile', 1), '导弹掉血正确');
+  eq(blockDamage('missile', 1), 12, '导弹1星伤害12');
+}
+{
+  // 医疗站：回血事件，不攻击
+  const bl = { col: 2, row: 5, type: 'medic', star: 2, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [m]);
+  ok(ev.length === 1 && ev[0].kind === 'heal' && ev[0].amount === 2, '医疗站2星回复2点生命');
+  eq(m.hp, 100, '医疗站不造成伤害');
 }
 {
   // 炮手溅射
@@ -342,16 +367,14 @@ console.log('== 自定义地图 ==');
 
 console.log('== 方块攻击：自定义地图小数列 ==');
 {
-  // 自定义地图的怪沿路径连续移动（col 为小数），塔按最近列命中
+  // 自定义地图的怪沿路径连续移动（col 为小数），塔按最近距离命中
   const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
   const m = { col: 2.4, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   const ev = fireBlock(bl, [m]);
-  ok(ev.length === 1 && ev[0].target === m, '弓手命中路径上的怪（col=2.4 算第2列）');
-  const far = { col: 2.6, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
-  const bl3 = { col: 3, row: 5, type: 'archer', star: 1, cd: 0 };
-  ok(fireBlock(bl3, [far]).length === 1, 'col=2.6 算第3列（最近列匹配）');
-  const other = { col: 0.4, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
-  ok(fireBlock(bl, [other]).length === 0, '隔了半格以上的怪不挨打');
+  ok(ev.length === 1 && ev[0].target === m, '弓手命中路径上的怪（col=2.4）');
+  const other = { col: 0.4, y: 0, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev2 = fireBlock(bl, [other, m]);
+  ok(ev2[0].target === m, '多怪时打离塔最近的');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

@@ -18,13 +18,17 @@ export const BALL_R = 0.18;
 export const KILL_GOLD_BASE = 2;
 
 // ---------- 方块定义（配置化，新增类型只改这里） ----------
+// 2026-12-05 用户反馈「球撞塔大概率不攻击」：塔由「只打本列」改为「打最近的怪」，
+// 球撞到塔只要有怪在场就必定出手；另新增导弹、医疗站两种塔充实种类
 export const BLOCK_TYPES = {
-  archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, color: '#4ade80', desc: '射击本列最近的怪物' },
+  archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, color: '#4ade80', desc: '射击最近的怪物' },
   bag:    { id: 'bag',    name: '钱袋', icon: '💰', rarity: 0, gold: 4, color: '#facc15', desc: '被球撞到产出金币' },
-  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, color: '#fb923c', desc: '范围溅射伤害' },
-  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, color: '#38bdf8', desc: '命中减速40%持续2秒' },
-  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, color: '#a3e635', desc: '附加3秒持续中毒' },
+  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, color: '#fb923c', desc: '轰击最近的怪并范围溅射' },
+  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, color: '#38bdf8', desc: '命中最近的怪减速40%持续2秒' },
+  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, color: '#a3e635', desc: '命中最近的怪附加3秒持续中毒' },
+  medic:  { id: 'medic',  name: '医疗站', icon: '⚕️', rarity: 1, heal: 1, color: '#34d399', desc: '被球撞到回复生命（每星+1）' },
   thor:   { id: 'thor',   name: '雷神', icon: '⚡', rarity: 2, dmg: 9, chain: 2, color: '#c084fc', desc: '雷击血量最高的怪并连锁2个' },
+  missile:{ id: 'missile', name: '导弹', icon: '🚀', rarity: 2, dmg: 12, color: '#f87171', desc: '追踪全场最近的怪，高伤害' },
 };
 
 // ---------- 稀有度与抽卡 ----------
@@ -33,8 +37,8 @@ export const RARITY_NAMES = ['普通', '稀有', '史诗'];
 export const RARITY_COLORS = ['#94a3b8', '#38bdf8', '#fbbf24'];
 export const RARITY_TIERS = [
   ['archer', 'bag'],
-  ['cannon', 'ice', 'poison'],
-  ['thor'],
+  ['cannon', 'ice', 'poison', 'medic'],
+  ['thor', 'missile'],
 ];
 
 // ---------- 可播种随机数（mulberry32，联机同种子同波次） ----------
@@ -233,14 +237,15 @@ export function tickMonsterEffects(m, dt) {
 }
 
 // ---------- 方块攻击（纯函数：改怪物血量，返回表现事件） ----------
-function nearestInColumn(blocks, monsters, col) {
-  let best = null;
+// 2026-12-05：由「只打本列」改为「打离塔最近的怪」——自定义地图的怪沿路径连续移动，
+// 塔的列上未必有怪，按列匹配导致球撞塔大概率不出手（真机反馈）
+function nearestMonster(monsters, block) {
+  let best = null, bestD = Infinity;
+  const bx = block.col + 0.5, by = block.row + 0.5;
   for (const m of monsters) {
     if (m.hp <= 0) continue;
-    // 自定义地图的怪沿路径连续移动，col 是小数；按最近列匹配（差距半格内算本列），
-    // 否则塔永远打不中（2026-12-05 真机反馈「碰到塔不攻击」）
-    if (Math.abs(m.col - col) > 0.5) continue;
-    if (!best || m.y > best.y) best = m; // 最靠下 = 最近威胁
+    const d = Math.hypot(m.col - bx, m.y - by);
+    if (d < bestD) { best = m; bestD = d; }
   }
   return best;
 }
@@ -252,19 +257,23 @@ export function fireBlock(block, monsters) {
     ev.push({ kind: 'gold', gold: t.gold * block.star, cell: block });
     return ev;
   }
+  if (block.type === 'medic') {
+    ev.push({ kind: 'heal', amount: t.heal * block.star, cell: block });
+    return ev;
+  }
   const dmg = blockDamage(block.type, block.star);
   const alive = monsters.filter(m => m.hp > 0);
   if (!alive.length) return ev;
 
-  if (block.type === 'archer' || block.type === 'ice' || block.type === 'poison') {
-    const m = nearestInColumn(block, alive, block.col);
+  if (block.type === 'archer' || block.type === 'ice' || block.type === 'poison' || block.type === 'missile') {
+    const m = nearestMonster(alive, block);
     if (!m) return ev;
     m.hp -= dmg;
     if (block.type === 'ice') applySlow(m, t.slowF, t.slowDur);
     if (block.type === 'poison') applyPoison(m, t.dotDps * block.star, t.dotDur);
     ev.push({ kind: 'hit', target: m, dmg, fx: block.type });
   } else if (block.type === 'cannon') {
-    const m = nearestInColumn(block, alive, block.col);
+    const m = nearestMonster(alive, block);
     if (!m) return ev;
     for (const o of alive) {
       const d = Math.hypot(o.col - m.col, o.y - m.y);
