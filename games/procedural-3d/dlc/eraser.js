@@ -61,13 +61,13 @@ function buildUI() {
   uiBtn = document.createElement('button');
   uiBtn.id = 'ezBtn';
   uiBtn.textContent = '🧽 橡皮擦';
-  uiBtn.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:52px;margin-left:480px;z-index:41;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#fffdf0e8;color:#40536a;font-size:12px;font-weight:800;box-shadow:0 4px 0 #75b8c2;cursor:pointer;font-family:system-ui,sans-serif';
+  uiBtn.style.cssText = 'position:fixed;right:70px;top:64px;z-index:41;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#fffdf0e8;color:#40536a;font-size:12px;font-weight:800;box-shadow:0 4px 0 #75b8c2;cursor:pointer;font-family:system-ui,sans-serif';
   uiBtn.onclick = () => setEnabled(!on);
   document.body.appendChild(uiBtn);
 
   uiBar = document.createElement('div');
   uiBar.id = 'ezBar';
-  uiBar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:78px;z-index:45;display:none;gap:6px;align-items:center;padding:7px 10px;border:2px solid #fff;border-radius:14px;background:#fffdf0ee;box-shadow:0 6px 14px #466b7340;font-family:system-ui,sans-serif';
+  uiBar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:78px;z-index:45;display:none;gap:6px;align-items:center;padding:7px 10px;border:2px solid #fff;border-radius:14px;background:#fffdf0ee;box-shadow:0 6px 14px #466b7340;font-family:system-ui,sans-serif;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center';
   uiBar.innerHTML = `<span style="font-size:12px;font-weight:800;color:#40536a">🧽 擦掉玩家建造</span>
     <span style="width:1px;height:26px;background:#cbd5dd"></span>
     <button data-eb="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">小刷</button>
