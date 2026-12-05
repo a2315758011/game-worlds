@@ -558,23 +558,42 @@ const pos = new THREE.Vector3(0, 0, 26);
 let vy = 0, onGround = true, walkT = 0;
 let chopT = 0, pickupT = 0;
 
-// ---------- 接触阴影：脚下贴地软影，随坡面起伏、随昼夜强弱 ----------
+// ---------- 接触阴影 + 接地分界环：脚下贴地软影与清晰接地线，随坡面起伏、随昼夜强弱 ----------
 const blob = new THREE.Mesh(
   new THREE.CircleGeometry(0.55, 24),
   new THREE.MeshBasicMaterial({color:0x0a140a, transparent:true, opacity:0.3, depthWrite:false})
 );
 blob.rotation.x = -Math.PI/2; blob.renderOrder = 1;
 scene.add(blob);
+// 接地分界环：紧贴脚底的深色细环，让「脚踩在地上」有一条明显分界线
+const contactRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.4, 0.52, 28),
+  new THREE.MeshBasicMaterial({color:0x0a140a, transparent:true, opacity:0.45, depthWrite:false})
+);
+contactRing.renderOrder = 1;
+scene.add(contactRing);
 const blobUp = new THREE.Vector3(0, 1, 0), blobN = new THREE.Vector3(), blobQ = new THREE.Quaternion();
-function updateBlob(){
+// 支撑面多点采样取最高点：脚的支撑面内不陷入坡面边缘
+function groundHeightSafe(x, z){
+  return Math.max(
+    groundHeight(x, z),
+    groundHeight(x + 0.28, z), groundHeight(x - 0.28, z),
+    groundHeight(x, z + 0.28), groundHeight(x, z - 0.28)
+  );
+}
+function updateGroundContact(gh){
   const e = 0.45;
   const hx = groundHeight(pos.x + e, pos.z) - groundHeight(pos.x - e, pos.z);
   const hz = groundHeight(pos.x, pos.z + e) - groundHeight(pos.x, pos.z - e);
   blobN.set(-hx, 2*e, -hz).normalize();
   blobQ.setFromUnitVectors(blobUp, blobN);
   blob.quaternion.copy(blobQ);
-  blob.position.set(pos.x, groundHeight(pos.x, pos.z) + 0.09, pos.z); // 停在地面上，不跟着跳跃
+  contactRing.quaternion.copy(blobQ);
+  const gy = gh + 0.09; // 停在地面上，不跟着跳跃
+  blob.position.set(pos.x, gy, pos.z);
+  contactRing.position.set(pos.x, gy + 0.006, pos.z);
   blob.material.opacity = 0.08 + bright*0.24;
+  contactRing.material.opacity = 0.12 + bright*0.38;
 }
 
 // ---------- 地上的斧头 ----------
@@ -652,6 +671,7 @@ function updateMarks(){
   markIM.instanceMatrix.needsUpdate = true;
 }
 updateMarks();
+let marksDirty = false; // 性能配对：标记环只在树倒事件时重算，不再每帧合成矩阵
 
 // ---------- 背包物品栏：8 格，每格最多叠 9 个 ----------
 const INV_SLOTS = 8, STACK_MAX = 9;
@@ -877,17 +897,21 @@ function spawnRainbow(){
 
 // ---------- 传送阵：砍倒三棵树有几率出现，随机传送到新地图 ----------
 const portalThemes = [
-  {name:'翡翠岛', ground:0x3fc1c9, pa:0x8fe3e0, pb:0x7cd8d8, tuft:0x3aa8a8},
-  {name:'樱粉岛', ground:0xf0b4cf, pa:0xfad2e4, pb:0xf0c0da, tuft:0xd88ab0},
-  {name:'琥珀岛', ground:0xe0bd62, pa:0xf2dc9a, pb:0xeac878, tuft:0xc8a050},
-  {name:'紫晶岛', ground:0xb39ddb, pa:0xd1c4e9, pb:0xc5b3e0, tuft:0x8e7cc3},
-  {name:'薄荷岛', ground:0x8fd6b5, pa:0xbde8d2, pb:0xa8dfc4, tuft:0x5aab88},
+  {name:'翡翠岛', ground:0x3fc1c9, pa:0x8fe3e0, pb:0x7cd8d8, tuft:0x3aa8a8, hill:0x3f9a99, hill2:0x4aa8a5, sand:0xe8d8a0, lake:0x5fb7d4},
+  {name:'樱粉岛', ground:0xf0b4cf, pa:0xfad2e4, pb:0xf0c0da, tuft:0xd88ab0, hill:0xd89ab4, hill2:0xe2aec2, sand:0xf2e2d4, lake:0xe8b8d0},
+  {name:'琥珀岛', ground:0xe0bd62, pa:0xf2dc9a, pb:0xeac878, tuft:0xc8a050, hill:0xb8984e, hill2:0xc8a862, sand:0xeee0ac, lake:0x6cc0b4},
+  {name:'紫晶岛', ground:0xb39ddb, pa:0xd1c4e9, pb:0xc5b3e0, tuft:0x8e7cc3, hill:0x8a7ab8, hill2:0x9c8cc8, sand:0xdcd0ec, lake:0x9b8fd4},
+  {name:'薄荷岛', ground:0x8fd6b5, pa:0xbde8d2, pb:0xa8dfc4, tuft:0x5aab88, hill:0x64b48c, hill2:0x76c49c, sand:0xe2eed6, lake:0x66c6ae},
 ];
 let themeIdx = 0, portal = null;
 function applyTheme(t){
   ground.material.color.setHex(t.ground);
   patchMeshes.forEach((m, i) => m.material.color.setHex(i%2 ? t.pa : t.pb));
   tuftMat.color.setHex(t.tuft);
+  hill.material.color.setHex(t.hill);
+  hill2.material.color.setHex(t.hill2);
+  sand.material.color.setHex(t.sand);
+  lake.material.color.setHex(t.lake);
 }
 function spawnPortal(){
   portal = new THREE.Group();
@@ -970,6 +994,7 @@ function chop(){
   const need = hasGoldAxe ? 1 : 3;
   if (best.chops >= need) {
     best.falling = 0.001;
+    marksDirty = true;
     if (best.hiddenStar) { best.hiddenStar.visible = true; say('树倒啦！星星掉出来了！'); }
     else say('这棵树里没有星星');
   } else {
@@ -1292,24 +1317,24 @@ function loop(){
       const onIslet = bridgeBuilt && Math.hypot(nx, nz - 258) < 6.4;
       if (!onBridge && !onIslet && d > ISLAND_R - 1.5) blocked = true;
       for (const t of trees) if (!t.falling && Math.hypot(nx - t.x, nz - t.z) < t.r + 0.6) blocked = true;
-      for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5 && pos.y < 1.6) blocked = true;
+      for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
       if (Math.hypot(nx - 14, nz - 16) < 6.9 && !onBridge && !onIslet) blocked = true; // 湖水不可行走
       if (!blocked) { pos.x = nx; pos.z = nz; }
       player.rotation.y = Math.atan2(dx, dz);
       walkT += dt * 12;
     }
-    // 跳跃与落地：脚底精确贴合地形，斜坡正确落脚
-    const gh = groundHeight(pos.x, pos.z);
+    // 跳跃与落地：支撑面多点采样取最高点，脚底精确贴合地形，斜坡/平地都不陷入
+    const gh = groundHeightSafe(pos.x, pos.z);
     if (!onGround) {
       vy -= 26 * dt; pos.y += vy * dt;
       if (pos.y <= gh) { pos.y = gh; vy = 0; onGround = true; }
     } else {
       pos.y = gh;
     }
-    // 抬高 0.26：靴底正好落在草面/坡面上，腿不再陷进地里
-    player.position.set(pos.x, pos.y + 0.26, pos.z);
-    updateBlob();
+    // 抬高 0.18：靴底（原点下约 0.18）正好落在地面，脚与地面有清晰分界
+    player.position.set(pos.x, pos.y + 0.18, pos.z);
+    updateGroundContact(gh);
 
     // ---- 角色动画 ----
     const swing = moving ? Math.sin(walkT) : 0;
@@ -1440,7 +1465,7 @@ function loop(){
         if (t.vanish === 1) { scene.remove(t.group); t.vanish = 2; }
       }
     }
-    updateMarks(); // 障碍标记环随树倒下同步消失
+    if (marksDirty) { updateMarks(); marksDirty = false; } // 障碍标记环随树倒下同步消失
     // 花朵生长与拾取
     for (const fl of flowers) {
       if (!fl.picked && fl.grow < 1) {
@@ -1519,7 +1544,7 @@ function loop(){
     for (const p of peers.values()) {
       if (!p.avatar) p.avatar = makePeerAvatar(PEER_COLS[peers.size % PEER_COLS.length]);
       p.avatar.visible = true;
-      p.avatar.position.set(p.x, groundHeight(p.x, p.z) + 0.26, p.z);
+      p.avatar.position.set(p.x, groundHeightSafe(p.x, p.z) + 0.18, p.z);
       p.avatar.rotation.y = p.f;
     }
     // ---- 那兔伙伴 ----
