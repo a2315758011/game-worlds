@@ -475,7 +475,8 @@ function usePortal(){
 
 // ================= 联机（Trystero P2P） =================
 const peers=new Map();
-let mpSend=null,mpTick=0,mpNick='';
+let mpSend=null,mpTick=0,mpNick='',mpRoom=null;
+window.__mpPeers=peers;
 const mpE=id=>document.getElementById(id);
 mpE('mpBtn').onclick=()=>mpE('mpPanel').style.display='flex';
 mpE('mpClose').onclick=()=>mpE('mpPanel').style.display='none';
@@ -487,7 +488,9 @@ function mpEnter(code){
  localStorage.setItem('mpName',nick);mpNick=nick;
  mpE('mpInfo').textContent='正在连接联机节点…';
  import('https://esm.sh/trystero@0.21.6/mqtt').then(mod=>{
+  if(mpRoom){try{mpRoom.leave()}catch(e){}peers.clear();}
   const room=mod.joinRoom({appId:'starlight-island-pixel-mp'},code);
+  mpRoom=room;
   const [send,get]=room.makeAction('st');
   mpSend=send;
   get((d,pid)=>{
