@@ -44,6 +44,10 @@ export function initForestBiome(ctx) {
   let target = 'summer';
   const origGrass = mats && mats.grass ? mats.grass.color.clone() : null;
   const origFog = scene.fog ? scene.fog.color.clone() : null;
+  const origFogNear = scene.fog ? scene.fog.near : null;
+  const origFogFar = scene.fog ? scene.fog.far : null;
+  // Nest向：雾收近，林间空气感（薄雾弥漫）
+  if (scene.fog) { scene.fog.near = S * 0.18; scene.fog.far = S * 0.8 + 30; }
   const origBg = scene.background && scene.background.isColor ? scene.background.clone() : null;
   const origSunC = sun ? sun.color.clone() : null;
   const origSunI = sun ? sun.intensity : 0;
@@ -51,7 +55,7 @@ export function initForestBiome(ctx) {
   const origSkyZen = skyMat ? skyMat.uniforms.topColor.value.clone() : null;
 
   // ---------- 程序化山毛榉森林（实例化：树干 + 树冠团） ----------
-  const TREES = Math.max(260, Math.min(5200, Math.round(S * S / 16)));
+  const TREES = Math.max(400, Math.min(7000, Math.round(S * S / 12)));
   const CLEAR_R = 9; // 出生点空地
   const treePos = new Float32Array(TREES * 2);   // x,z
   const treeH = new Float32Array(TREES);         // 树高
@@ -60,7 +64,7 @@ export function initForestBiome(ctx) {
     const x = (rnd() * 2 - 1) * (HALF - 1.5), z = (rnd() * 2 - 1) * (HALF - 1.5);
     if (Math.hypot(x, z) < CLEAR_R) continue;
     treePos[nTree * 2] = x; treePos[nTree * 2 + 1] = z;
-    treeH[nTree] = 9 + rnd() * 7.5;
+    treeH[nTree] = 12 + rnd() * 8; // 山毛榉修长树形：光杆树干+顶部树冠
     nTree++;
   }
 
@@ -84,16 +88,16 @@ export function initForestBiome(ctx) {
   }
   group.add(trunks);
 
-  // 树冠：每树 3-5 团 + 高层大树冠（层叠山毛榉 canopy）
+  // 树冠：山毛榉形态——光杆树干，树冠集中在顶部；高层大树冠交叠成封闭顶棚
   const blobGeo = new THREE.IcosahedronGeometry(1, 1);
   const blobs = [];
   for (let i = 0; i < nTree; i++) {
     const h = treeH[i], x = treePos[i * 2], z = treePos[i * 2 + 1];
-    const nLow = 3 + (rnd() < 0.5 ? 1 : 0);
+    const nLow = 2 + (rnd() < 0.5 ? 1 : 0);
     for (let k = 0; k < nLow; k++) {
-      blobs.push({ x: x + (rnd() - 0.5) * 3.4, y: h * (0.62 + rnd() * 0.3), z: z + (rnd() - 0.5) * 3.4, s: 1.3 + rnd() * 1.5, rot: rnd() * Math.PI * 2 });
+      blobs.push({ x: x + (rnd() - 0.5) * 2.8, y: h * (0.78 + rnd() * 0.2), z: z + (rnd() - 0.5) * 2.8, s: 1.4 + rnd() * 1.6, rot: rnd() * Math.PI * 2 });
     }
-    if (rnd() < 0.42) blobs.push({ x: x + (rnd() - 0.5) * 2, y: h * (1.08 + rnd() * 0.24), z: z + (rnd() - 0.5) * 2, s: 2.8 + rnd() * 1.8, rot: rnd() * Math.PI * 2 });
+    if (rnd() < 0.68) blobs.push({ x: x + (rnd() - 0.5) * 2.2, y: h * (1.04 + rnd() * 0.26), z: z + (rnd() - 0.5) * 2.2, s: 3.2 + rnd() * 2.2, rot: rnd() * Math.PI * 2 });
   }
   const NB = blobs.length;
   const canopyGeo = blobGeo;
@@ -110,8 +114,8 @@ export function initForestBiome(ctx) {
     bScl[i * 3] = b.s; bScl[i * 3 + 1] = b.s * (0.72 + rnd() * 0.3); bScl[i * 3 + 2] = b.s;
     bRot[i] = b.rot;
     const jit = 0.9 + rnd() * 0.2;
-    const sp = [0.42 * jit, 0.66 * jit, 0.3 * jit];      // 春·嫩绿
-    const su = [0.2 * jit, 0.45 * jit, 0.26 * jit];      // 夏·深绿
+    const sp = [0.3 * jit, 0.55 * jit, 0.22 * jit];      // 春·嫩绿
+    const su = [0.13 * jit, 0.34 * jit, 0.18 * jit];     // 夏·浓郁深绿（Nest向）
     const au = AUTUMN_P[(rnd() * AUTUMN_P.length) | 0];  // 秋·金橙红
     const wi = [0.32, 0.27, 0.2];                        // 冬·残褐（冠缩没后基本不可见）
     colSpring.set(sp, i * 3); colSummer.set(su, i * 3); colAutumn.set(au, i * 3); colWinter.set(wi, i * 3);
@@ -133,18 +137,43 @@ export function initForestBiome(ctx) {
   }
   applyCanopyScale(1);
 
-  // ---------- 体积耶稣光：林间光柱（加法混合斜面板） ----------
+  // ---------- 体积耶稣光：林间光柱（加法混合斜面板，Nest向加粗提亮） ----------
   const rays = [];
-  const N_RAY = Math.max(8, Math.min(22, Math.round(S / 12)));
+  const N_RAY = Math.max(10, Math.min(26, Math.round(S / 10)));
   for (let i = 0; i < N_RAY; i++) {
-    const w = 2 + rnd() * 3.2, h = 15 + rnd() * 11;
-    const mat = new THREE.MeshBasicMaterial({ color: 0xfff2cc, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const w = 3 + rnd() * 3.5, h = 16 + rnd() * 12;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfff2cc, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     ray.position.set((rnd() * 2 - 1) * HALF * 0.92, h * 0.42 + 1.5, (rnd() * 2 - 1) * HALF * 0.92);
     ray.rotation.set(-0.4 + rnd() * 0.12, rnd() * Math.PI, 0.34 + rnd() * 0.14);
     ray.userData.phase = rnd() * Math.PI * 2;
-    ray.userData.base = 0.045 + rnd() * 0.075;
+    ray.userData.base = 0.08 + rnd() * 0.09;
     rays.push(ray); group.add(ray);
+  }
+
+  // ---------- 林间薄雾：贴地漂移的软雾片（体积感替代，一次绘制一层） ----------
+  const mists = [];
+  if (hasDoc) {
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = mistCanvas.height = 128;
+    const g = mistCanvas.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.32)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    const N_MIST = Math.max(8, Math.min(20, Math.round(S / 14)));
+    for (let i = 0; i < N_MIST; i++) {
+      const w = 16 + rnd() * 26;
+      const mat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, opacity: 0.05 + rnd() * 0.07, depthWrite: false, fog: false, color: 0xeef4f2 });
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, w * (0.6 + rnd() * 0.4)), mat);
+      mist.rotation.x = -Math.PI / 2;
+      mist.rotation.z = rnd() * Math.PI;
+      mist.position.set((rnd() * 2 - 1) * HALF, 0.5 + rnd() * 2.2, (rnd() * 2 - 1) * HALF);
+      mist.userData = { phase: rnd() * Math.PI * 2, base: mat.opacity, sp: 0.15 + rnd() * 0.3 };
+      mists.push(mist); group.add(mist);
+    }
   }
 
   // ---------- 光尘 / 飘雪：一套粒子两种性格（冬化雪） ----------
@@ -258,6 +287,13 @@ export function initForestBiome(ctx) {
     // 光柱呼吸
     for (const r of rays) r.material.opacity = r.userData.base * env.rayI * (0.75 + 0.25 * Math.sin(elapsed * 0.45 + r.userData.phase));
     for (const r of rays) r.material.color.copy(env.ray);
+    // 薄雾漂移
+    for (const m of mists) {
+      m.position.x += Math.sin(elapsed * m.userData.sp + m.userData.phase) * 0.4 * dt;
+      m.position.z += Math.cos(elapsed * m.userData.sp * 0.8 + m.userData.phase) * 0.3 * dt;
+      m.material.opacity = m.userData.base * (0.8 + 0.2 * Math.sin(elapsed * 0.3 + m.userData.phase)) * (0.6 + env.dust * 0.4);
+      m.material.color.copy(env.fog).lerp(_c1.set(0xffffff), 0.5);
+    }
     // 猛禽盘旋
     for (const b of birds) {
       const u = b.userData, a = elapsed * u.sp + u.off;
@@ -289,7 +325,7 @@ export function initForestBiome(ctx) {
 
   return {
     setSeason, getSeason: () => target, update,
-    dispose() { if (rafId) cancelAnimationFrame(rafId); if (panel) panel.remove(); scene.remove(group); if (origGrass && mats && mats.grass) mats.grass.color.copy(origGrass); if (origFog && scene.fog) scene.fog.color.copy(origFog); if (origBg) scene.background.copy(origBg); if (sun) { sun.color.copy(origSunC); sun.intensity = origSunI; } if (skyMat) { skyMat.uniforms.horizonColor.value.copy(origSkyHor); skyMat.uniforms.topColor.value.copy(origSkyZen); } },
-    _diag: () => ({ trees: nTree, canopyBlobs: NB, rays: rays.length, particles: P_COUNT, canopyScale: env.canopyScale, season: target }),
+    dispose() { if (rafId) cancelAnimationFrame(rafId); if (panel) panel.remove(); scene.remove(group); if (origGrass && mats && mats.grass) mats.grass.color.copy(origGrass); if (origFog && scene.fog) { scene.fog.color.copy(origFog); if (origFogNear != null) scene.fog.near = origFogNear; if (origFogFar != null) scene.fog.far = origFogFar; } if (origBg) scene.background.copy(origBg); if (sun) { sun.color.copy(origSunC); sun.intensity = origSunI; } if (skyMat) { skyMat.uniforms.horizonColor.value.copy(origSkyHor); skyMat.uniforms.topColor.value.copy(origSkyZen); } },
+    _diag: () => ({ trees: nTree, canopyBlobs: NB, rays: rays.length, mists: mists.length, particles: P_COUNT, canopyScale: env.canopyScale, season: target }),
   };
 }
