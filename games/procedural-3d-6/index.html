@@ -1164,6 +1164,15 @@ function drawMiniTo(ctx, size, now){
   const [plx, ply] = w2mS(pos.x, pos.z);
   ctx.fillStyle = '#00000090'; ctx.fillRect(plx-2.5*s, ply-2.5*s, 5*s, 5*s);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(plx-1.5*s, ply-1.5*s, 3*s, 3*s);
+  if (size >= 300) { // 大图网格分区
+    const GRID = 6;
+    ctx.strokeStyle = '#120a0588'; ctx.lineWidth = 1;
+    for (let i = 1; i < GRID; i++) {
+      const p = i * size / GRID;
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
+    }
+  }
   if (size >= 300) { // 大图显示地名
     const labels = [[-16,-18,'山丘'],[20,-22,'山丘'],[-70,-60,'樱花林'],[60,60,'蘑菇林'],[230,60,'灯塔'],[-44,78,'风车小屋'],[0,-10,'许愿池'],[14,16,'湖'],[0,258,'对岸小岛']];
     ctx.font = `bold ${Math.round(size/32)}px "Comic Sans MS","PingFang SC",sans-serif`;
