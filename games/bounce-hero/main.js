@@ -572,96 +572,86 @@ function makeTowerSprite(id) {
   return c;
 }
 
-// 怪物精灵：Q版卡通纸片分格风蝙蝠——粗描边 + 平涂色块 + 硬边阴影分格，大头小身；BOSS 猩红
+// 怪物精灵：Q版哥布林——绿皮大头、招风大耳、橙瞳獠牙、棕色皮甲；BOSS 猩红
 const MONSTER_PALETTES = [
-  { base: '#c4b5fd', shade: '#8b5cf6', deep: '#5b21b6', line: '#2e1065' }, // 暗夜紫
+  { base: '#9ccc65', shade: '#7cb342', deep: '#558b2f', line: '#2e4d1f' }, // 经典绿
   { base: '#5eead4', shade: '#14b8a6', deep: '#0f766e', line: '#134e4a' }, // 幽潭青
-  { base: '#93c5fd', shade: '#3b82f6', deep: '#1d4ed8', line: '#1e3a8a' }, // 深渊蓝
+  { base: '#d9f99d', shade: '#a3e635', deep: '#4d7c0f', line: '#1a2e05' }, // 嫩芽绿
 ];
 const BOSS_PALETTE = { base: '#fda4af', shade: '#f43f5e', deep: '#be123c', line: '#4c0519' };
 function makeMonsterSprite(boss, variant) {
   const size = Math.ceil(cell * (boss ? 0.9 : 0.78));
   const { c, g } = spriteCtx(size);
-  const cx = size / 2, cy = size * 0.54, R = size * 0.30;
+  const cx = size / 2, cy = size * 0.52, R = size * 0.28;
   const P = boss ? BOSS_PALETTE : MONSTER_PALETTES[variant % MONSTER_PALETTES.length];
   const lw = Math.max(2, size * 0.055); // 纸片感粗描边
   g.lineJoin = 'round'; g.lineCap = 'round';
 
-  // 翼膜（画在身体后面）：平涂深色块 + 翼骨 + 粗描边
-  const wingPts = (dir) => ({
-    ax: cx + dir * R * 0.5, ay: cy - R * 0.1,
-    tipX: cx + dir * R * (boss ? 1.55 : 1.45), tipY: cy - R * 0.8,
-    p1X: cx + dir * R * 1.0, p1Y: cy + R * 0.3,
-    p2X: cx + dir * R * 0.6, p2Y: cy + R * 0.45,
-  });
-  for (const dir of [-1, 1]) {
-    const w = wingPts(dir);
-    g.beginPath();
-    g.moveTo(w.ax, w.ay);
-    g.bezierCurveTo(cx + dir * R * 0.95, cy - R * 1.0, w.tipX, w.tipY - R * 0.3, w.tipX, w.tipY);
-    g.quadraticCurveTo(cx + dir * R * 1.25, cy - R * 0.05, w.p1X, w.p1Y);
-    g.quadraticCurveTo(cx + dir * R * 0.75, cy + R * 0.18, w.p2X, w.p2Y);
-    g.quadraticCurveTo(cx + dir * R * 0.45, cy + R * 0.22, w.ax, w.ay + R * 0.3);
-    g.closePath();
-    g.fillStyle = P.shade; g.fill();
-    g.strokeStyle = P.line; g.lineWidth = lw * 0.8; g.stroke();
-    // 翼骨
-    g.strokeStyle = P.deep; g.lineWidth = lw * 0.7;
-    for (const pt of [[w.tipX, w.tipY], [w.p1X, w.p1Y], [w.p2X, w.p2Y]]) {
-      g.beginPath(); g.moveTo(w.ax, w.ay); g.lineTo(pt[0], pt[1]); g.stroke();
-    }
-  }
+  // 身体：棕色皮甲小身子（画在头后面）
+  const bw = R * 1.05;
+  g.beginPath();
+  g.moveTo(cx - bw * 0.55, cy + R * 0.6);
+  g.lineTo(cx + bw * 0.55, cy + R * 0.6);
+  g.lineTo(cx + bw * 0.72, cy + R * 1.85);
+  g.lineTo(cx - bw * 0.72, cy + R * 1.85);
+  g.closePath();
+  g.fillStyle = '#795548'; g.fill();
+  g.strokeStyle = P.line; g.lineWidth = lw * 0.7; g.stroke();
+  // 皮甲交叉绑带
+  g.strokeStyle = '#deb887'; g.lineWidth = lw * 0.45;
+  g.beginPath(); g.moveTo(cx - R * 0.26, cy + R * 0.8); g.lineTo(cx + R * 0.26, cy + R * 1.4); g.stroke();
+  g.beginPath(); g.moveTo(cx + R * 0.26, cy + R * 0.8); g.lineTo(cx - R * 0.26, cy + R * 1.4); g.stroke();
 
-  // 身体：大头团子，平涂 + 硬边阴影分格
-  const bodyPath = () => {
-    g.beginPath();
-    g.moveTo(cx, cy - R * 0.95);
-    g.bezierCurveTo(cx + R * 0.75, cy - R * 0.92, cx + R * 1.0, cy - R * 0.2, cx + R * 0.95, cy + R * 0.25);
-    g.bezierCurveTo(cx + R * 0.9, cy + R * 0.72, cx + R * 0.45, cy + R * 0.98, cx, cy + R * 0.98);
-    g.bezierCurveTo(cx - R * 0.45, cy + R * 0.98, cx - R * 0.9, cy + R * 0.72, cx - R * 0.95, cy + R * 0.25);
-    g.bezierCurveTo(cx - R * 1.0, cy - R * 0.2, cx - R * 0.75, cy - R * 0.92, cx, cy - R * 0.95);
-    g.closePath();
-  };
-  bodyPath();
-  g.fillStyle = P.base; g.fill();
-  // 分格阴影：裁进身体轮廓，右下一大块 + 底部一条深色
-  g.save(); bodyPath(); g.clip();
-  g.fillStyle = P.shade;
-  g.beginPath(); g.ellipse(cx + R * 0.55, cy + R * 0.75, R * 1.15, R * 0.85, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = P.deep;
-  g.beginPath(); g.ellipse(cx, cy + R * 1.25, R * 1.1, R * 0.45, 0, 0, Math.PI * 2); g.fill();
-  g.restore();
-  bodyPath();
-  g.strokeStyle = P.line; g.lineWidth = lw; g.stroke();
-  // 肚皮浅色块（纸片高光）
-  g.fillStyle = 'rgba(255,255,255,0.4)';
-  g.beginPath(); g.ellipse(cx, cy + R * 0.45, R * 0.42, R * 0.3, 0, 0, Math.PI * 2); g.fill();
-
-  // 耳朵：尖耳平涂 + 内耳分格
+  // 招风大耳：尖耳平涂 + 内耳分格
   for (const dir of [-1, 1]) {
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.18, cy - R * 0.8);
-    g.lineTo(cx + dir * R * 0.62, cy - R * 1.38);
-    g.lineTo(cx + dir * R * 0.6, cy - R * 0.55);
+    g.moveTo(cx + dir * R * 0.72, cy - R * 0.15);
+    g.lineTo(cx + dir * R * 1.8, cy - R * 0.8);
+    g.lineTo(cx + dir * R * 1.5, cy + R * 0.6);
     g.closePath();
     g.fillStyle = P.base; g.fill();
-    g.strokeStyle = P.line; g.lineWidth = lw * 0.8; g.stroke();
+    g.strokeStyle = P.line; g.lineWidth = lw * 0.7; g.stroke();
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.3, cy - R * 0.78);
-    g.lineTo(cx + dir * R * 0.54, cy - R * 1.14);
-    g.lineTo(cx + dir * R * 0.52, cy - R * 0.66);
+    g.moveTo(cx + dir * R * 0.88, cy - R * 0.12);
+    g.lineTo(cx + dir * R * 1.5, cy - R * 0.58);
+    g.lineTo(cx + dir * R * 1.32, cy + R * 0.32);
     g.closePath();
-    g.fillStyle = P.shade; g.fill();
+    g.fillStyle = '#f8b195'; g.fill();
   }
 
-  // Q版大眼：白底 + 大瞳孔 + 双高光，短怒眉
-  const ey = cy - R * 0.08;
+  // 头：大头团子，平涂 + 硬边阴影分格
+  const headPath = () => {
+    g.beginPath();
+    g.ellipse(cx, cy, R * 0.98, R * 0.95, 0, 0, Math.PI * 2);
+  };
+  headPath(); g.fillStyle = P.base; g.fill();
+  g.save(); headPath(); g.clip();
+  g.fillStyle = P.shade;
+  g.beginPath(); g.ellipse(cx + R * 0.5, cy + R * 0.72, R * 1.1, R * 0.8, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+  headPath(); g.strokeStyle = P.line; g.lineWidth = lw; g.stroke();
+
+  // 深色乱毛盖
+  g.beginPath();
+  g.moveTo(cx - R * 0.95, cy - R * 0.12);
+  g.quadraticCurveTo(cx - R * 1.05, cy - R * 1.2, cx, cy - R * 1.18);
+  g.quadraticCurveTo(cx + R * 1.05, cy - R * 1.2, cx + R * 0.95, cy - R * 0.12);
+  g.quadraticCurveTo(cx + R * 0.55, cy - R * 0.6, cx + R * 0.2, cy - R * 0.38);
+  g.quadraticCurveTo(cx - R * 0.3, cy - R * 0.75, cx - R * 0.62, cy - R * 0.3);
+  g.closePath();
+  g.fillStyle = boss ? '#7f1d1d' : '#33691e'; g.fill();
+  g.strokeStyle = P.line; g.lineWidth = lw * 0.6; g.stroke();
+
+  // Q版大眼：白底 + 橙瞳 + 双高光，短怒眉
+  const ey = cy - R * 0.02;
   for (const dir of [-1, 1]) {
     g.fillStyle = '#fff';
     g.beginPath(); g.ellipse(cx + dir * R * 0.36, ey, R * 0.26, R * 0.3, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = P.line; g.lineWidth = lw * 0.6; g.stroke();
-    g.fillStyle = '#1c1917';
+    g.fillStyle = '#f59e0b';
     g.beginPath(); g.arc(cx + dir * R * 0.36, ey + R * 0.04, R * 0.15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1c1917';
+    g.beginPath(); g.arc(cx + dir * R * 0.36, ey + R * 0.05, R * 0.09, 0, Math.PI * 2); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.95)';
     g.beginPath(); g.arc(cx + dir * R * 0.3, ey - R * 0.06, R * 0.055, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.arc(cx + dir * R * 0.42, ey + R * 0.12, R * 0.03, 0, Math.PI * 2); g.fill();
@@ -674,17 +664,18 @@ function makeMonsterSprite(boss, variant) {
     g.stroke();
   }
 
-  // 嘴 + 小獠牙
-  const my = cy + R * 0.4;
-  g.fillStyle = '#2e0a12';
-  g.beginPath(); g.ellipse(cx, my, R * 0.22, R * 0.14, 0, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = P.line; g.lineWidth = lw * 0.6; g.stroke();
+  // 鼻子 + 嘴 + 小獠牙
+  g.fillStyle = P.shade;
+  g.beginPath(); g.ellipse(cx, ey + R * 0.34, R * 0.09, R * 0.07, 0, 0, Math.PI * 2); g.fill();
+  const my = cy + R * 0.46;
+  g.strokeStyle = P.line; g.lineWidth = lw * 0.7;
+  g.beginPath(); g.arc(cx, my - R * 0.08, R * 0.26, 0.3, Math.PI - 0.3); g.stroke();
   g.fillStyle = '#fff';
   for (const dir of [-1, 1]) {
     g.beginPath();
-    g.moveTo(cx + dir * R * 0.13 - R * 0.045, my - R * 0.09);
-    g.lineTo(cx + dir * R * 0.13, my + R * 0.07);
-    g.lineTo(cx + dir * R * 0.13 + R * 0.045, my - R * 0.09);
+    g.moveTo(cx + dir * R * 0.16 - R * 0.05, my - R * 0.04);
+    g.lineTo(cx + dir * R * 0.16, my + R * 0.12);
+    g.lineTo(cx + dir * R * 0.16 + R * 0.05, my - R * 0.04);
     g.closePath(); g.fill();
   }
   return c;
