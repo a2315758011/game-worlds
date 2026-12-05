@@ -57,6 +57,12 @@ export function boundaryPoints(cell, lim) {
   return [-w,-w, w,-w,  w,w, -w,w,  -w,-w, -w,w,  w,-w, w,w];
 }
 
+// 0386 支撑模式：新放方块需四邻有方块或贴可建造边界（边界=地面边缘支撑），防悬空孤岛
+export function isSupported(x, z, has, lim) {
+  if (Math.abs(x) === lim || Math.abs(z) === lim) return true;
+  return has(x + 1, z) || has(x - 1, z) || has(x, z + 1) || has(x, z - 1);
+}
+
 // ---------- 运行时（只在沙盒地图内初始化） ----------
 let C = null; // {THREE, scene, SB_SIZE, SB_LIMIT, CELL, toast, onChange, isCellUsed, onEnable}
 let LIM = 0; // 格子序号边界（SB_LIMIT 是世界单位，序号要除以 CELL）
@@ -64,6 +70,7 @@ let mesh = null, dummy = null, col = null, preview = null;
 let blocks = new Map();
 let brush = 1, type = 1, height = 3, on = false;
 let rectMode = 0; // 0=自由刷 1=矩形框 2=矩形实心
+let supportMode = false; // 0386 支撑模式（默认关，不改变现有自由刷玩法）
 let rectStart = null, rectLast = null;
 let lastCell = null, rebuildQueued = false;
 let stroke = null;               // 当前一笔的改动记录 key->旧值(null=原本没有)
@@ -121,6 +128,7 @@ function applyCell(x, z) {
     recordKey(key); blocks.delete(key); return true;
   }
   if (C.isCellUsed && C.isCellUsed(x, z)) return false; // 有物件（树/屋等）的格子不刷，避免穿模
+  if (supportMode && !blocks.has(key) && !isSupported(x, z, (a, b) => blocks.has(a + '|' + b), LIM)) return false; // 支撑模式：新格需邻接已有方块或贴边，已有格改高/改色不受限
   if (!blocks.has(key) && blocks.size >= BP_MAX) return false; // 运行时守上限，超量不静默丢已有方块
   const v = encodeBlock(type, height);
   if (blocks.get(key) === v) return false;
@@ -175,6 +183,8 @@ function refreshSel() {
     b.style.background = sel ? '#79d887' : '#fff';
     b.style.color = sel ? '#fff' : '#40536a';
   });
+  const sb = uiBar.querySelector('[data-bsup]');
+  if (sb) { sb.style.background = supportMode ? '#79d887' : '#fff'; sb.style.color = supportMode ? '#fff' : '#40536a'; }
   const hv = uiBar.querySelector('#bpHv');
   if (hv) hv.textContent = height + '层';
 }
@@ -208,6 +218,7 @@ function buildUI() {
     <button data-brm="0" title="自由刷" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">自由</button>
     <button data-brm="1" title="拖矩形出周长墙" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">▭框</button>
     <button data-brm="2" title="拖矩形铺满地板" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">▉实心</button>
+    <button data-bsup="1" title="支撑模式：新方块需邻接已有方块或贴可建造边界，防悬空孤岛" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">🪨支撑</button>
     <button data-bundo="1" title="撤销最近一笔" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">↩撤销</button>
     <button data-bx="1" style="padding:5px 8px;border-radius:9px;border:1px solid #cbd5dd;font-size:11px;font-weight:800;cursor:pointer">✕</button>`;
   uiBar.querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { type = Number(b.dataset.bp); refreshSel(); });
@@ -217,6 +228,10 @@ function buildUI() {
     height = Math.max(BP_HMIN, Math.min(BP_HMAX, height + Number(b.dataset.bh)));
     refreshSel();
   });
+  uiBar.querySelector('[data-bsup]').onclick = () => {
+    supportMode = !supportMode; refreshSel();
+    if (C && C.toast) C.toast(supportMode ? '支撑模式开：新方块需邻接已有方块或贴边' : '支撑模式关：自由刷');
+  };
   uiBar.querySelector('[data-bundo]').onclick = () => undo();
   uiBar.querySelector('[data-bx]').onclick = () => setEnabled(false);
   document.body.appendChild(uiBar);

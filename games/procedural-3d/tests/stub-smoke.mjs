@@ -586,6 +586,15 @@ console.log('套件17：方块画笔');
   ok(bp.rectLabelText(2,2,2,2,1)==='1×1 · 1格'&&bp.rectLabelText(3,1,0,1,2)==='4×1 · 4格','单格与反向拖动计数正确');
   const bpSrc17=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
   ok(bpSrc17.includes('bpRectLbl')&&bpSrc17.includes('placeRectLbl')&&bpSrc17.includes('rectLbl.style.display = \'none\''),'计数标签跟随指针、收笔隐藏');
+  // 0386 支撑模式：限制悬空地块放置（默认关，开启后新格需四邻有方块或贴可建造边界）
+  const bm=new Map([['3|0',101]]);
+  const sup=(x,z)=>bp.isSupported(x,z,(a,b)=>bm.has(a+'|'+b),25);
+  ok(sup(4,0)&&sup(3,1)&&sup(2,0)&&sup(3,-1),'四邻任一方块=有支撑');
+  ok(!sup(10,10)&&!sup(-10,-10),'四周无方块=无支撑（悬空孤岛被拒）');
+  ok(bp.isSupported(25,10,()=>false,25)&&bp.isSupported(10,-25,()=>false,25)&&bp.isSupported(-25,-25,()=>false,25),'贴可建造边界=地面边缘支撑');
+  ok(bp.isSupported(0,0,()=>false,0),'零边界退化安全');
+  const bpSrc386=readFileSync(join(root,'dlc/block-paint.js'),'utf-8');
+  ok(bpSrc386.includes('data-bsup')&&bpSrc386.includes('supportMode')&&bpSrc386.includes('!isSupported(x, z'),'支撑模式开关与放置校验接线在位');
 }
 
 // ---------- 套件18：区域画笔（环世界式区域划分） ----------
@@ -626,9 +635,9 @@ console.log('套件19：方块画笔审计');
   const m=bpSrc.match(/function recordKey[\s\S]*?(?=function refreshSel)/);
   ok(!!m,'paintBrush 源码段可提取');
   const makePaint=(C,blocks,BP_MAX,type,height,brush)=>{
-    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild','stroke','LIM',
+    const paint=new Function('C','blocks','encodeBlock','BP_MAX','type','height','brush','queueRebuild','stroke','LIM','supportMode','isSupported',
       m[0]+'; return paintBrush;')(
-      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{},undefined,75);
+      C,blocks,bp.encodeBlock,BP_MAX,type,height,brush,()=>{},undefined,75,false,bp.isSupported);
     return paint;
   };
   const baseC=()=>({CELL:2,SB_LIMIT:150,onChange:null});
