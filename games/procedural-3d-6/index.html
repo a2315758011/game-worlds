@@ -767,9 +767,10 @@ const NATU_KEY = 'natu_save_v1';
 const starsNeeded = lv => lv === 1 ? 5 : 5 * Math.pow(2, lv - 1);
 const natuHP = lv => 2000 + Math.pow(2, lv) + 200 * lv;
 let natu = { onboardingDone: false, level: 1, fed: 0 };
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') natu = { ...natu, ...s }; } catch(e) {}
+let regionExplored = {};
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; } } catch(e) {}
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 2, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
@@ -839,7 +840,19 @@ function pickPaper(){
   natuSay('晚安那兔', 3000);
   return true;
 }
-window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1) };
+window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
+  regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
+    sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.material.opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
+  regionDbg: () => {
+    const p = new THREE.Vector3(90, groundHeight(90,-60)+0.15, -60);
+    const v = p.clone().project(camera);
+    return {children: regionLineGroup.children.length,
+      vis: regionLineGroup.children.map(c=>({visible:c.visible, op:c.material.opacity, count:c.geometry.index.count/3,
+        bs:c.geometry.boundingSphere ? {c:[+c.geometry.boundingSphere.center.x.toFixed(1),+c.geometry.boundingSphere.center.y.toFixed(1),+c.geometry.boundingSphere.center.z.toFixed(1)], r:+c.geometry.boundingSphere.radius.toFixed(1)} : null})),
+      cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)],
+      proj: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]};
+  },
+  get lines(){ return regionLineGroup; } };
 
 // ---------- 桥头路牌与搭桥 ----------
 let bridgeBuilt = false, lastDockHint = -99999;
@@ -1091,6 +1104,78 @@ document.getElementById('pick').addEventListener('pointerdown', e => { e.prevent
   }
 }
 
+// ---------- 区域划分（地理边界，不碰剧本；区域名来自已有地名） ----------
+const REGIONS = [
+  {id:'r1', name:'山丘',    poly:[[-50,-270],[90,-270],[90,-40],[40,40],[-40,60],[-50,-40]]},
+  {id:'r2', name:'樱花林',  poly:[[-270,-270],[-50,-270],[-50,-40],[-140,20],[-270,60]]},
+  {id:'r3', name:'风车小屋', poly:[[-270,60],[-140,20],[-40,60],[-50,180],[-270,180]]},
+  {id:'r4', name:'蘑菇林',  poly:[[-40,60],[40,40],[110,20],[150,120],[60,180],[-50,180]]},
+  {id:'r5', name:'灯塔',    poly:[[90,-270],[270,-270],[270,180],[150,120],[110,20],[90,-40]]},
+  {id:'r6', name:'对岸小岛', poly:[[-270,180],[-50,180],[60,180],[150,120],[270,180],[270,270],[-270,270]]},
+];
+function regionAt(x, z){
+  for (const r of REGIONS) {
+    let inside = false;
+    const p = r.poly;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+    if (inside) return r;
+  }
+  return null;
+}
+// 3D 世界内：贴地微弱发光界线（细带网格随地形起伏，不穿模不断裂）
+const regionLineGroup = new THREE.Group(); scene.add(regionLineGroup);
+for (const r of REGIONS) {
+  const verts = [], idx = [];
+  let vi = 0;
+  for (let i = 0; i < r.poly.length; i++) {
+    const [x1, z1] = r.poly[i], [x2, z2] = r.poly[(i + 1) % r.poly.length];
+    const segLen = Math.hypot(x2 - x1, z2 - z1);
+    const steps = Math.max(1, Math.ceil(segLen / 6));
+    const nx = -(z2 - z1) / segLen * 0.18, nz = (x2 - x1) / segLen * 0.18; // 半宽0.18m的法线偏移
+    let prev = null;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
+      const y = Math.max(groundHeight(x, z), 0.72) + 0.15; // 沙地层顶面0.7，界线须在其上
+      const cur = [x + nx, y, z + nz, x - nx, y, z - nz];
+      if (prev) {
+        verts.push(...prev, ...cur);
+        idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2);
+        vi += 4;
+      }
+      prev = cur;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setIndex(idx);
+  regionLineGroup.add(new THREE.Mesh(geo,
+    new THREE.MeshBasicMaterial({color:0xbff5e4, transparent:true, opacity:0.55, side:THREE.DoubleSide, depthWrite:false})));
+}
+// 3D 世界内：区域名 billboard（始终面向镜头，距离>50m 淡出，探索后才显示）
+function makeRegionSprite(text){
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const c = cv.getContext('2d');
+  c.font = 'bold 40px "Comic Sans MS","PingFang SC",sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = 7; c.strokeStyle = '#120a05'; c.strokeText(text, 128, 32);
+  c.fillStyle = '#f4e6c0'; c.fillText(text, 128, 32);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false}));
+  sp.scale.set(11, 2.75, 1);
+  return sp;
+}
+const regionSprites = REGIONS.map(r => {
+  const cx = r.poly.reduce((a, p) => a + p[0], 0) / r.poly.length;
+  const cz = r.poly.reduce((a, p) => a + p[1], 0) / r.poly.length;
+  const sp = makeRegionSprite(r.name);
+  sp.position.set(cx, groundHeight(cx, cz) + 9, cz);
+  sp.userData.rid = r.id; sp.visible = false;
+  scene.add(sp);
+  return sp;
+});
+
 // ---------- 小地图（战争迷雾 + 传送阵标记） ----------
 const MINI = 120, WORLD = 540;
 const miniCv = document.getElementById('mini'), mg = miniCv.getContext('2d');
@@ -1164,23 +1249,22 @@ function drawMiniTo(ctx, size, now){
   const [plx, ply] = w2mS(pos.x, pos.z);
   ctx.fillStyle = '#00000090'; ctx.fillRect(plx-2.5*s, ply-2.5*s, 5*s, 5*s);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(plx-1.5*s, ply-1.5*s, 3*s, 3*s);
-  if (size >= 300) { // 大图网格分区
-    const GRID = 6;
-    ctx.strokeStyle = '#120a0588'; ctx.lineWidth = 1;
-    for (let i = 1; i < GRID; i++) {
-      const p = i * size / GRID;
-      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
+  if (size >= 300) { // 大图：区域边界（地理分界线）+ 区域名（探索后显示，未探索？？？）
+    ctx.strokeStyle = '#120a05cc'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    for (const r of REGIONS) {
+      ctx.beginPath();
+      r.poly.forEach(([px, pz], i) => { const [mx, my] = w2mS(px, pz); i ? ctx.lineTo(mx, my) : ctx.moveTo(mx, my); });
+      ctx.closePath(); ctx.stroke();
     }
-  }
-  if (size >= 300) { // 大图显示地名
-    const labels = [[-16,-18,'山丘'],[20,-22,'山丘'],[-70,-60,'樱花林'],[60,60,'蘑菇林'],[230,60,'灯塔'],[-44,78,'风车小屋'],[0,-10,'许愿池'],[14,16,'湖'],[0,258,'对岸小岛']];
-    ctx.font = `bold ${Math.round(size/32)}px "Comic Sans MS","PingFang SC",sans-serif`;
+    ctx.font = `bold ${Math.round(size/26)}px "Comic Sans MS","PingFang SC",sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const [lx0, lz0, name] of labels) {
-      const [lx, ly] = w2mS(lx0, lz0);
-      ctx.lineWidth = 3; ctx.strokeStyle = '#120a05'; ctx.strokeText(name, lx, ly);
-      ctx.fillStyle = '#f4e6c0'; ctx.fillText(name, lx, ly);
+    for (const r of REGIONS) {
+      const cx = r.poly.reduce((a, p) => a + p[0], 0) / r.poly.length;
+      const cz = r.poly.reduce((a, p) => a + p[1], 0) / r.poly.length;
+      const [lx, ly] = w2mS(cx, cz);
+      const label = regionExplored[r.id] ? r.name : '？？？';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#120a05'; ctx.strokeText(label, lx, ly);
+      ctx.fillStyle = '#f4e6c0'; ctx.fillText(label, lx, ly);
     }
   }
 }
@@ -1255,6 +1339,7 @@ if (urlRoom) setTimeout(() => mpEnter(urlRoom), 600);
 
 // ---------- 主循环 ----------
 const clock = new THREE.Clock();
+let regionTick = 0;
 function loop(){
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1555,6 +1640,18 @@ function loop(){
     updateHud();
     // 小地图：迷雾点亮 + 绘制
     revealFog();
+    // 区域探索检测（每0.5s）与区域名淡出
+    regionTick += dt;
+    if (regionTick > 0.5) {
+      regionTick = 0;
+      const cr = regionAt(pos.x, pos.z);
+      if (cr && !regionExplored[cr.id]) { regionExplored[cr.id] = true; saveNatu(); }
+    }
+    for (const sp of regionSprites) {
+      const d = sp.position.distanceTo(camera.position);
+      sp.material.opacity = Math.max(0, Math.min(1, (60 - d) / 10)) * 0.9;
+      sp.visible = !!regionExplored[sp.userData.rid] && sp.material.opacity > 0.01;
+    }
     drawMini(now);
     // 联机：每 0.1s 广播位置与动作，清理 6 秒未更新的伙伴
     if (mpSend) {
