@@ -169,6 +169,16 @@
       "url": "games/star-clicker/index.html",
       "cover": "ice",
       "status": "open"
+    },
+    {
+      "num": 18,
+      "id": "teemo-rift-survival",
+      "name": "提莫峡谷大冒险",
+      "creator": "a2315758011",
+      "description": "十八号世界：召唤师峡谷危险四伏，帮提莫躲开飞来的技能和地面预警，撑得越久分越高，3 颗心、难度渐涨，手机电脑都能玩。",
+      "url": "games/teemo-rift-survival/index.html",
+      "cover": "forest",
+      "status": "open"
     }
   ]
 }
