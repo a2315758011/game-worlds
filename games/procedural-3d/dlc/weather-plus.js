@@ -1,0 +1,217 @@
+// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨
+// 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch})
+// 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
+// 约束：不改 index.html、不改其他模块；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
+
+// ---------- 纯逻辑：雾浓度（0..1 → FogExp2 density） ----------
+export function fogFactor(on, t, dt){
+  const target=on?0.028:0.0;
+  const k=Math.min(1,dt*2.2);
+  return t+(target-t)*k;
+}
+
+// ---------- 纯逻辑：闪电间隔（0.8~3.5s 随机，雷暴强度越高越密） ----------
+export function lightningGap(intensity){
+  const g=Math.max(0.1,Math.min(1,intensity));
+  return 0.8+Math.random()*2.7*(1-g*0.6);
+}
+
+// ---------- 纯逻辑：天气叠加规则（雪/雾/雷暴/流星可叠加；雷暴自动带雨） ----------
+export function weatherRules(state, action){
+  // state: {snow,fog,storm,meteor,rain}; action: {type:'toggle',key} | {type:'autoRain',on}
+  const s={...state};
+  if(action.type==='toggle'&&action.key in s){
+    s[action.key]=!s[action.key];
+    if(action.key==='storm') s.rain=s.storm; // 雷暴联动雨
+  }
+  if(action.type==='autoRain'){ s.rain=action.on; }
+  return s;
+}
+
+// ---------- 浏览器初始化 ----------
+export function initWeatherPlus(ctx){
+  const {THREE,scene,sun,skyMat,hemi,camera,toast}=ctx;
+  const isTouch=!!ctx.isTouch;
+  const getPlayer=ctx.getPlayer||(()=>[0,0]);
+
+  // ---- 状态 ----
+  let state={snow:false,fog:false,storm:false,meteor:false,rain:false};
+  const baseFogD=scene.fog?null:0; // index.html 用线性 Fog；雾开启时换 FogExp2，关闭时还原
+  let origFog=null, fogD=0;
+  let stormT=0, nextBolt=2, boltFlash=0, boltLight=null;
+  let meteorT=0, nextMeteor=1.5;
+
+  // ---- 下雪：跟随玩家的雪粒，缓落+横向摆动 ----
+  const SN=isTouch?300:640, S_BOX=24, S_TOP=20;
+  const sGeo=new THREE.BufferGeometry();
+  const sPos=new Float32Array(SN*3), sPh=new Float32Array(SN), sSpd=new Float32Array(SN);
+  for(let i=0;i<SN;i++){
+    sPos[i*3]=(Math.random()*2-1)*S_BOX; sPos[i*3+1]=Math.random()*S_TOP; sPos[i*3+2]=(Math.random()*2-1)*S_BOX;
+    sPh[i]=Math.random()*Math.PI*2; sSpd[i]=1.2+Math.random()*1.4;
+  }
+  sGeo.setAttribute('position',new THREE.BufferAttribute(sPos,3));
+  const snow=new THREE.Points(sGeo,new THREE.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:0,depthWrite:false}));
+  snow.frustumCulled=false; snow.visible=false; scene.add(snow);
+  let snowFade=0;
+  function tickSnow(dt){
+    snowFade+=((state.snow?1:0)-snowFade)*Math.min(1,dt*2.5);
+    snow.material.opacity=snowFade*0.92;
+    snow.visible=snowFade>0.02;
+    if(!snow.visible)return;
+    const [px,pz]=getPlayer();
+    const arr=sGeo.attributes.position.array;
+    for(let i=0;i<SN;i++){
+      sPh[i]+=dt*2;
+      arr[i*3+1]-=sSpd[i]*dt;
+      arr[i*3]+=Math.sin(sPh[i])*dt*0.6;
+      if(arr[i*3+1]<0){arr[i*3+1]=S_TOP;arr[i*3]=px+(Math.random()*2-1)*S_BOX;arr[i*3+2]=pz+(Math.random()*2-1)*S_BOX;}
+      if(Math.abs(arr[i*3]-px)>S_BOX)arr[i*3]=px+(Math.random()*2-1)*S_BOX;
+      if(Math.abs(arr[i*3+2]-pz)>S_BOX)arr[i*3+2]=pz+(Math.random()*2-1)*S_BOX;
+    }
+    sGeo.attributes.position.needsUpdate=true;
+  }
+
+  // ---- 起雾：FogExp2 动态换入换出 + 贴地漂移雾层 ----
+  const GN=isTouch?10:16;
+  const groundFog=[];
+  for(let i=0;i<GN;i++){
+    const m=new THREE.Mesh(
+      new THREE.PlaneGeometry(60,60),
+      new THREE.MeshBasicMaterial({color:0xdfe8ee,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide})
+    );
+    m.rotation.x=-Math.PI/2;
+    m.position.set((Math.random()*2-1)*40,0.35+Math.random()*0.8,(Math.random()*2-1)*40);
+    m.userData.spd=0.3+Math.random()*0.5;
+    m.userData.ph=Math.random()*Math.PI*2;
+    m.visible=false; scene.add(m); groundFog.push(m);
+  }
+  let fogOnNow=false;
+  function tickFog(dt){
+    fogD=fogFactor(state.fog,fogD,dt);
+    fogOnNow=fogD>0.001;
+    if(fogOnNow){
+      if(!(scene.fog&&scene.fog.isFogExp2)){
+        origFog=scene.fog;
+        scene.fog=new THREE.FogExp2(0xcfe4ea,fogD);
+      }else scene.fog.density=fogD;
+    }else if(origFog&&scene.fog&&scene.fog.isFogExp2){
+      scene.fog=origFog; origFog=null;
+    }
+    const op=Math.min(0.28,fogD*10);
+    for(const m of groundFog){
+      m.visible=op>0.01;
+      m.material.opacity=op;
+      m.userData.ph+=dt*m.userData.spd;
+      m.position.x+=Math.cos(m.userData.ph)*dt*0.8;
+      m.position.z+=Math.sin(m.userData.ph*0.7)*dt*0.8;
+    }
+  }
+
+  // ---- 雷暴：随机闪电（hemi 脉冲）+ 延迟雷声（WebAudio 合成） ----
+  const bolt=new THREE.AmbientLight(0xffffff,0); scene.add(bolt);
+  let audioCtx=null;
+  function thunder(delay){
+    try{
+      if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      const t0=audioCtx.currentTime+delay;
+      const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*1.6,audioCtx.sampleRate);
+      const d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++){
+        const env=Math.pow(1-i/d.length,2.2);
+        d[i]=(Math.random()*2-1)*env*(0.55+0.45*Math.sin(i/900));
+      }
+      const src=audioCtx.createBufferSource(); src.buffer=buf;
+      const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=220;
+      const g=audioCtx.createGain(); g.gain.value=0.5;
+      src.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+      src.start(t0);
+    }catch(e){/* 沙箱无声不报错 */}
+  }
+  function tickStorm(dt){
+    if(!state.storm){bolt.intensity*=Math.max(0,1-dt*6);return;}
+    stormT+=dt;
+    if(stormT>=nextBolt){
+      stormT=0; nextBolt=lightningGap(0.7);
+      boltFlash=0.28; // 闪光持续
+      thunder(0.4+Math.random()*1.6); // 延迟雷声
+    }
+    if(boltFlash>0){
+      boltFlash-=dt;
+      bolt.intensity=boltFlash>0?2.6*(boltFlash/0.28):0;
+      if(hemi)hemi.intensity=Math.min(4.2,2.0+bolt.intensity*0.8); // 全屏泛光
+    }else if(hemi)hemi.intensity=Math.max(0.35,Math.min(2.0,hemi.intensity-dt*3));
+  }
+
+  // ---- 流星雨：夜空随机划过，短生命拖尾粒子 ----
+  const MN=isTouch?3:6;
+  const meteors=[];
+  for(let i=0;i<MN;i++){
+    const n=14;
+    const g=new THREE.BufferGeometry();
+    const p=new Float32Array(n*3);
+    g.setAttribute('position',new THREE.BufferAttribute(p,3));
+    const m=new THREE.Points(g,new THREE.PointsMaterial({color:0xfff4d8,size:.5,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.frustumCulled=false; m.visible=false; scene.add(m);
+    meteors.push({mesh:m,life:0,vel:new THREE.Vector3(),head:0});
+  }
+  function spawnMeteor(){
+    const me=meteors.find(m=>m.life<=0); if(!me)return;
+    const [px,pz]=getPlayer();
+    const sx=px+(Math.random()*2-1)*70, sz=pz+(Math.random()*2-1)*70;
+    const sy=55+Math.random()*25;
+    me.life=1.1+Math.random()*0.8;
+    me.vel.set(-14-Math.random()*10,-9-Math.random()*5,-6+Math.random()*12);
+    const arr=me.mesh.geometry.attributes.position.array;
+    for(let i=0;i<arr.length;i+=3){arr[i]=sx;arr[i+1]=sy;arr[i+2]=sz;}
+    me.mesh.geometry.attributes.position.needsUpdate=true;
+    me.mesh.visible=true;
+  }
+  function tickMeteor(dt){
+    if(state.meteor){
+      meteorT+=dt;
+      if(meteorT>=nextMeteor){meteorT=0;nextMeteor=1.2+Math.random()*2.5;spawnMeteor();}
+    }
+    for(const me of meteors){
+      if(me.life<=0){me.mesh.visible=false;continue;}
+      me.life-=dt;
+      me.mesh.material.opacity=Math.min(0.95,me.life);
+      const arr=me.mesh.geometry.attributes.position.array;
+      const n=arr.length/3;
+      // 头部前进，其余点依次跟随形成拖尾
+      for(let i=0;i<n;i++){
+        const k=i/n;
+        arr[i*3]+=me.vel.x*dt*(1-k*0.85);
+        arr[i*3+1]+=me.vel.y*dt*(1-k*0.85);
+        arr[i*3+2]+=me.vel.z*dt*(1-k*0.85);
+      }
+      me.mesh.geometry.attributes.position.needsUpdate=true;
+      if(me.life<=0)me.mesh.visible=false;
+    }
+  }
+
+  // ---- 按钮 ----
+  if(typeof document!=='undefined'&&!document.getElementById('wpBtns')){
+    const box=document.createElement('div');
+    box.id='wpBtns';
+    box.style.cssText='position:fixed;left:12px;top:190px;z-index:2;display:flex;flex-direction:column;gap:6px';
+    const mk=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='font-size:12px;font-weight:800;padding:6px 9px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0e8;color:#40536a;cursor:pointer';b.addEventListener('click',fn);box.appendChild(b);return b;};
+    const bSnow=mk('❄️雪:关',()=>{state=weatherRules(state,{type:'toggle',key:'snow'});bSnow.textContent='❄️雪:'+(state.snow?'开':'关');});
+    const bFog=mk('🌫雾:关',()=>{state=weatherRules(state,{type:'toggle',key:'fog'});bFog.textContent='🌫雾:'+(state.fog?'开':'关');});
+    const bStorm=mk('⛈雷暴:关',()=>{state=weatherRules(state,{type:'toggle',key:'storm'});bStorm.textContent='⛈雷暴:'+(state.storm?'开':'关');if(state.storm)toast('雷暴开启：自动带雨，小心闪电');});
+    const bMeteor=mk('☄️流星:关',()=>{state=weatherRules(state,{type:'toggle',key:'meteor'});bMeteor.textContent='☄️流星:'+(state.meteor?'开':'关');});
+    document.body.appendChild(box);
+  }
+
+  function tick(dt){
+    tickSnow(dt);
+    tickFog(dt);
+    tickStorm(dt);
+    tickMeteor(dt);
+  }
+  function setWeather(name){
+    const map={snow:'snow',fog:'fog',storm:'storm',meteor:'meteor'};
+    if(map[name]){state=weatherRules(state,{type:'toggle',key:map[name]});return true;}
+    return false;
+  }
+  return {tick,setWeather,getWeather:()=>({...state}),fogD:()=>fogD};
+}
