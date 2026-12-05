@@ -1513,6 +1513,15 @@ function killSlime(s){
 const barLayer = document.getElementById('bars');
 const barPool = new Map();
 const _bv = new THREE.Vector3();
+const _barBox = new THREE.Box3();
+// 血条锚点：取实体包围盒顶部（头顶），只算一次并缓存相对偏移
+function barTopY(obj, fallback){
+  if (obj.userData.barTop === undefined) {
+    _barBox.setFromObject(obj);
+    obj.userData.barTop = _barBox.isEmpty() ? fallback : _barBox.max.y - obj.position.y;
+  }
+  return obj.position.y + obj.userData.barTop;
+}
 function drawBar(key, wx, wy, wz, ratio, color){
   let b = barPool.get(key);
   const d = Math.hypot(wx - pos.x, wz - pos.z);
@@ -1531,10 +1540,13 @@ function drawBar(key, wx, wy, wz, ratio, color){
   b.fill.style.width = Math.max(0, Math.min(1, ratio)) * 100 + '%';
 }
 function drawBars(){
-  drawBar('p', pos.x, pos.y + 2.45, pos.z, playerHP / natuHP(natu.level), '#d94a3a');
-  monsters.forEach((m, i) => drawBar('m' + i, m.position.x, m.position.y + 1.15, m.position.z, m.hp / 50, '#8a4ad9'));
-  bears.forEach((b, i) => drawBar('b' + i, b.position.x, b.position.y + 2.15, b.position.z, b.hp / 3, '#c8922e'));
-  slimes.forEach((s, i) => drawBar('s' + i, s.position.x, s.position.y + 1.15, s.position.z, s.hp / 3, '#4ac84a'));
+  drawBar('p', pos.x, barTopY(player, 3.3) + 0.12, pos.z, playerHP / natuHP(natu.level), '#d94a3a');
+  monsters.forEach((m, i) => drawBar('m' + i, m.position.x, barTopY(m, 0.7) + 0.12, m.position.z, m.hp / 50, '#8a4ad9'));
+  bears.forEach((b, i) => {
+    const bdx = pos.x - b.position.x, bdz = pos.z - b.position.z, bd = Math.hypot(bdx, bdz) || 1;
+    drawBar('b' + i, b.position.x + bdx / bd * 0.75, barTopY(b, 1.85) + 0.12, b.position.z + bdz / bd * 0.75, b.hp / 3, '#c8922e');
+  });
+  slimes.forEach((s, i) => drawBar('s' + i, s.position.x, barTopY(s, 0.85) + 0.12, s.position.z, s.hp / 3, '#4ac84a'));
 }
 refreshChests();
 
