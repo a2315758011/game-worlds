@@ -41,6 +41,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #pick{position:fixed;right:26px;bottom:154px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#c8922ee8;color:#3a2a10;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #full{position:fixed;right:112px;bottom:154px;width:56px;height:56px;border-radius:12px;border:3px solid #120a05;background:#4a3a2ae8;color:#e8d5a3;font-size:20px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #mpBtn{position:fixed;left:14px;top:224px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
+#craftBtn{position:fixed;left:14px;top:296px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#c86a8ae8;font-size:12px;font-weight:900;color:#fff4f8;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #mpTag{position:fixed;left:14px;top:260px;z-index:2;padding:4px 10px;border:2px solid #120a05;border-radius:8px;background:#8a6a3ae8;font-size:11px;font-weight:850;color:#f4e6c0;display:none}
 #mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805e0}
 #mpPanel .card{width:min(88vw,340px);background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:16px;color:#e8d5a3;box-shadow:0 4px 16px #000}
@@ -63,6 +64,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
  <div class="meter"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="ring" id="hgRing" cx="23" cy="23" r="19"/></svg><span>🍗</span></div>
 </div>
 <div id="inv"></div>
+<button id="craftBtn" style="display:none">🍰 合成樱花饼</button>
 <div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
@@ -145,13 +147,13 @@ function groundHeight(x, z){
 const ISLAND_R = 250;
 const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 64), mat(0x3fc1c9, true));
 ground.position.y = -3; ground.receiveShadow = true; scene.add(ground);
-const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0xe8d8a0, true));
+const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0x45bfbf, true));
 sand.position.y = -0.4; sand.receiveShadow = true; scene.add(sand);
 const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 10), mat(0x3f9a99));
 hill.position.set(-16, 4.5, -18); hill.castShadow = true; hill.receiveShadow = true; scene.add(hill);
 const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 9), mat(0x4aa8a5));
 hill2.position.set(20, 3, -22); hill2.castShadow = true; scene.add(hill2);
-const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32), new THREE.MeshStandardMaterial({color:0x5fb7d4, roughness:0.15, metalness:0.1}));
+const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32), new THREE.MeshStandardMaterial({color:0x3f7fd4, roughness:0.15, metalness:0.1}));
 lake.position.set(14, 0.32, 16); scene.add(lake);
 
 // ================= 场景更新：八大新景 =================
@@ -197,20 +199,24 @@ const staticColliders = [];
     scene.add(chair);
   }
 }
-// 2) 樱花树林：粉樱树 + 飘落花瓣
+// 2) 樱花树林：粉樱树（可砍，掉落樱花与树脂）+ 飘落花瓣
 const CHERRY = [[-70,-60],[-52,-72],[-88,-52],[-64,-44],[-46,-52],[-80,-72],[-58,-84],[-72,-36]];
+const cherryEntries = [];
 for (const [cx4, cz4] of CHERRY) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 3.2, 10), mat(0x6e4a3a, false, {roughness:0.95}));
   trunk.position.y = 1.6; trunk.castShadow = true; g.add(trunk);
+  const crown = new THREE.Group(); crown.position.y = 0.4; g.add(crown);
   const pinks = [0xffb7d5, 0xff9ec6, 0xffc8e0];
   for (let l = 0; l < 4; l++) {
     const blob = new THREE.Mesh(new THREE.SphereGeometry(1.15 + Math.random()*0.5, 12, 10), mat(pinks[l % 3], false, {roughness:0.9}));
     blob.position.set((Math.random()-0.5)*1.6, 3.4 + Math.random()*1.3, (Math.random()-0.5)*1.6);
-    blob.castShadow = true; g.add(blob);
+    blob.castShadow = true; crown.add(blob);
   }
-  g.position.set(cx4, groundHeight(cx4, cz4), cz4); g.scale.setScalar(0.9 + Math.random()*0.5);
+  g.position.set(cx4, groundHeight(cx4, cz4), cz4); const cs = 0.9 + Math.random()*0.5; g.scale.setScalar(cs);
+  g.rotation.y = Math.random()*Math.PI*2;
   scene.add(g);
+  cherryEntries.push({group:g, crown, sway: Math.random()*Math.PI*2, x:cx4, z:cz4, r:0.9*cs, baseS:cs, baseY: groundHeight(cx4, cz4), starTree:false, chops:0, falling:0, shake:0, vanish:0, cherry:true});
 }
 CHERRY.forEach(([cx4, cz4]) => staticColliders.push({x:cx4, z:cz4, r:0.55}));
 const petalGeo = new THREE.BufferGeometry();
@@ -442,7 +448,8 @@ for (let i = 0; i < 26; i++) {
     if (!trees[i].starTree) { trees[i].starTree = true; picked.push(trees[i]); }
   }
 }
-
+// 樱花树并入可砍树列（星之树只在普通树中挑，不受影响）
+trees.push(...cherryEntries);
 // ---------- 玩家：黑衣小侠（Q版 · 圆滑建模） ----------
 const player = new THREE.Group();
 const bodyG = new THREE.Group();
@@ -706,6 +713,34 @@ function killMonster(m, msg){
   say(msg);
 }
 
+// ---------- 熊：蘑菇林砍树的意外访客（30%概率出现，三斧打跑，掉生肉） ----------
+const bears = [];
+const bearFurM = new THREE.MeshStandardMaterial({color:0x6e4a2e, roughness:0.95});
+const bearMuzzleM = new THREE.MeshStandardMaterial({color:0xc8a878, roughness:0.9});
+function spawnBear(x, z){
+  if (bears.length >= 2) return;
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 12), bearFurM); body.position.y = 0.85; body.scale.set(1, 0.9, 1.25); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12), bearFurM); head.position.set(0, 1.35, 0.75); head.castShadow = true; g.add(head);
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), bearMuzzleM); muzzle.position.set(0, 1.25, 1.15); g.add(muzzle);
+  for (const ex of [-0.22, 0.22]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), bearFurM); ear.position.set(ex, 1.72, 0.62); g.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshBasicMaterial({color:0x1a0f08})); eye.position.set(ex, 1.42, 1.18); g.add(eye);
+  }
+  for (const [lx, lz] of [[-0.45, 0.55], [0.45, 0.55], [-0.45, -0.55], [0.45, -0.55]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.7, 8), bearFurM); leg.position.set(lx, 0.35, lz); leg.castShadow = true; g.add(leg);
+  }
+  g.position.set(x, groundHeight(x, z), z);
+  g.hp = 3; g.hitCd = 0; g.atkCd = 0; g.flashT = 0;
+  scene.add(g); bears.push(g);
+  say('🐻 树林里钻出一头熊！按 E 反击或快跑！');
+}
+function killBear(b){
+  scene.remove(b); bears.splice(bears.indexOf(b), 1);
+  if (invAdd('🍖')) say('熊逃进了树林，掉下一块生肉 🍖');
+  else say('熊逃走了，但背包满了拿不动肉 🎒');
+}
+
 // ---------- 障碍范围标记环：让可走/不可走一眼可辨（单个 InstancedMesh，1 次绘制） ----------
 const markGeo = new THREE.RingGeometry(0.82, 1.0, 28);
 const markMat = new THREE.MeshBasicMaterial({color:0x1c2e1c, transparent:true, opacity:0.32, depthWrite:false});
@@ -741,6 +776,7 @@ function renderInv(){
     h += it ? `<div class="slot">${it.icon}<span class="n">${it.count}</span></div>` : `<div class="slot empty"></div>`;
   }
   invEl.innerHTML = h;
+  if (window.__updateCraftBtn) window.__updateCraftBtn();
 }
 function invAdd(icon, n = 1){
   for (const it of inv) if (it.icon === icon && it.count + n <= STACK_MAX) { it.count += n; renderInv(); return true; }
@@ -759,6 +795,32 @@ function invRemove(icon, n){
 }
 function invCount(icon){ return inv.reduce((a, it) => a + (it.icon === icon ? it.count : 0), 0); }
 renderInv();
+
+// ---------- 樱花饼：3×🌸 合成，点击背包里的 🍰 吃掉（饱腹 +20%） ----------
+const craftBtn = document.getElementById('craftBtn');
+function updateCraftBtn(){ craftBtn.style.display = invCount('🌸') >= 3 ? 'block' : 'none'; }
+window.__updateCraftBtn = updateCraftBtn; updateCraftBtn();
+craftBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (invCount('🌸') < 3) return;
+  invRemove('🌸', 3);
+  if (invAdd('🍰')) say('樱花饼做好了！点背包里的 🍰 吃掉它');
+  else { invAdd('🌸', 3); say('背包满啦，腾个格子再做 🎒'); }
+  updateCraftBtn();
+});
+invEl.addEventListener('pointerdown', e => {
+  const slot = e.target.closest('.slot');
+  if (!slot) return;
+  const idx = [...invEl.children].indexOf(slot);
+  const it = inv[idx];
+  if (!it) return;
+  if (it.icon === '🍰') {
+    invRemove('🍰', 1);
+    hunger = Math.min(100, hunger + 20);
+    updateMeters();
+    say('吃下樱花饼，饱腹感 +20% 🍰');
+  }
+});
 
 // ---------- 操作 ----------
 const keys = {};
@@ -888,16 +950,11 @@ function pickPaper(){
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
   regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
     sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.material.opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
-  regionDbg: () => {
-    const p = new THREE.Vector3(90, groundHeight(90,-60)+0.15, -60);
-    const v = p.clone().project(camera);
-    return {children: regionLineGroup.children.length,
-      vis: regionLineGroup.children.map(c=>({visible:c.visible, op:c.material.opacity, count:c.geometry.index.count/3,
-        bs:c.geometry.boundingSphere ? {c:[+c.geometry.boundingSphere.center.x.toFixed(1),+c.geometry.boundingSphere.center.y.toFixed(1),+c.geometry.boundingSphere.center.z.toFixed(1)], r:+c.geometry.boundingSphere.radius.toFixed(1)} : null})),
-      cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)],
-      proj: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]};
-  },
-  get lines(){ return regionLineGroup; } };
+  bears: () => bears.map(b => ({hp:b.hp, d:+Math.hypot(b.position.x-pos.x, b.position.z-pos.z).toFixed(1)})),
+  spawnBear: (x, z) => spawnBear(x, z),
+  invInfo: () => ({inv: inv.map(it => ({icon:it.icon, count:it.count})), hunger: Math.round(hunger), hasAxe}),
+  treeAt: (x, z) => trees.filter(t => Math.hypot(t.x-x, t.z-z) < 4).map(t => ({cherry:!!t.cherry, chops:t.chops, falling:t.falling, d:+Math.hypot(t.x-x, t.z-z).toFixed(2)})),
+  give: (icon, n) => invAdd(icon, n) };
 
 // ---------- 桥头路牌与搭桥 ----------
 let bridgeBuilt = false, lastDockHint = -99999;
@@ -1067,6 +1124,19 @@ function chop(){
     else say('挥斧击中了影子怪！');
     return;
   }
+  // 身边有熊时优先反击（三斧打跑）
+  let bb = null, bbd = 2.8;
+  for (const b of bears) {
+    const d = Math.hypot(b.position.x - pos.x, b.position.z - pos.z);
+    if (d < bbd) { bbd = d; bb = b; }
+  }
+  if (bb) {
+    chopT = 0.45;
+    bb.hp--; bb.flashT = 0.12; bb.scale.setScalar(1.2);
+    if (bb.hp <= 0) killBear(bb);
+    else say(`挥斧击中熊！它怒了，再打 ${bb.hp} 下`);
+    return;
+  }
   let best = null, bd = 2.6;
   for (const t of trees) {
     if (t.falling) continue;
@@ -1184,36 +1254,100 @@ function regionAt(x, z){
   }
   return null;
 }
-// 3D 世界内：贴地微弱发光界线（细带网格随地形起伏，不穿模不断裂）
-const regionLineGroup = new THREE.Group(); scene.add(regionLineGroup);
-for (const r of REGIONS) {
-  const verts = [], idx = [];
-  let vi = 0;
-  for (let i = 0; i < r.poly.length; i++) {
-    const [x1, z1] = r.poly[i], [x2, z2] = r.poly[(i + 1) % r.poly.length];
-    const segLen = Math.hypot(x2 - x1, z2 - z1);
-    const steps = Math.max(1, Math.ceil(segLen / 6));
-    const nx = -(z2 - z1) / segLen * 0.18, nz = (x2 - x1) / segLen * 0.18; // 半宽0.18m的法线偏移
-    let prev = null;
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
-      const y = Math.max(groundHeight(x, z), 0.72) + 0.15; // 沙地层顶面0.7，界线须在其上
-      const cur = [x + nx, y, z + nz, x - nx, y, z - nz];
-      if (prev) {
-        verts.push(...prev, ...cur);
-        idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2);
-        vi += 4;
-      }
-      prev = cur;
+// ---------- 区域地皮：湖边草绿、樱花林粉、灯塔青砖、风车小屋木板（贴在沙地层顶面0.7之上） ----------
+const GROUND_Y = 0.75;
+{ // 湖边一圈绿草地（环形，露出湖水）
+  const gp = new THREE.Mesh(new THREE.RingGeometry(7.6, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
+  gp.rotation.x = -Math.PI/2; gp.position.set(14, GROUND_Y, 16); gp.receiveShadow = true; scene.add(gp);
+}
+function brickTexture(){ // 青砖：青灰砖块 + 深缝
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#5a6a66'; c.fillRect(0, 0, 128, 128);
+  c.strokeStyle = '#2e3a36'; c.lineWidth = 5;
+  for (let row = 0; row < 4; row++) {
+    const y = row * 32;
+    c.beginPath(); c.moveTo(0, y); c.lineTo(128, y); c.stroke();
+    const off = row % 2 ? 32 : 0;
+    for (let col = 0; col < 3; col++) { const x = off + col * 64; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 32); c.stroke(); }
+  }
+  c.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 40; i++) c.fillRect(Math.random()*128, Math.random()*128, 2, 2);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function plankTexture(){ // 木板：横向板条 + 木纹
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#9a6a3a'; c.fillRect(0, 0, 128, 128);
+  for (let row = 0; row < 4; row++) {
+    const y = row * 32;
+    c.fillStyle = row % 2 ? '#a4763f' : '#936434'; c.fillRect(0, y, 128, 30);
+    c.strokeStyle = '#6e4a26'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, y + 31); c.lineTo(128, y + 31); c.stroke();
+    c.strokeStyle = 'rgba(110,74,38,0.5)'; c.lineWidth = 1;
+    for (let g2 = 0; g2 < 3; g2++) {
+      const gy = y + 6 + g2 * 9 + Math.random()*3;
+      c.beginPath(); c.moveTo(0, gy);
+      for (let x = 0; x <= 128; x += 16) c.lineTo(x, gy + Math.sin(x/20 + row)*1.6);
+      c.stroke();
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geo.setIndex(idx);
-  regionLineGroup.add(new THREE.Mesh(geo,
-    new THREE.MeshBasicMaterial({color:0xbff5e4, transparent:true, opacity:0.55, side:THREE.DoubleSide, depthWrite:false})));
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-// 3D 世界内：区域名 billboard（始终面向镜头，距离>50m 淡出，探索后才显示）
+function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺在沙面上（shape y 取 -z，抵消旋转后的 z 镜像）
+  const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ShapeGeometry(shape);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.rotation.x = -Math.PI/2; mesh.position.y = GROUND_Y; mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+{ // 樱花林：粉地皮
+  const t = new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const c = cv.getContext('2d'); c.fillStyle = '#e8a8c8'; c.fillRect(0,0,64,64);
+    c.fillStyle = 'rgba(255,200,225,0.5)';
+    for (let i = 0; i < 26; i++) c.fillRect(Math.random()*64, Math.random()*64, 3, 3);
+    return cv; })());
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  regionPatch(REGIONS.find(r => r.id === 'r2').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.95}));
+}
+{ // 灯塔：青砖地皮
+  const t = brickTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  regionPatch(REGIONS.find(r => r.id === 'r5').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+}
+{ // 风车小屋：木板地皮
+  const t = plankTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  regionPatch(REGIONS.find(r => r.id === 'r3').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+}// 蘑菇林密树：在 r4 区域内补种 14 棵（避开已有树、蘑菇与彼此）
+{
+  let planted = 0, guard = 0;
+  while (planted < 14 && guard++ < 400) {
+    const x = -40 + Math.random()*190, z = 20 + Math.random()*160;
+    if (!regionAt(x, z) || regionAt(x, z).id !== 'r4') continue;
+    if (Math.hypot(x - 60, z - 62) < 9) continue; // 避开发光蘑菇群
+    if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 7)) continue;
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 3.4, 12), mat(0x7a4b28, false, {roughness:0.95}));
+    trunk.position.y = 1.7; trunk.castShadow = true; g.add(trunk);
+    const crown = new THREE.Group(); crown.position.y = 3.5; g.add(crown);
+    const c1 = Math.random() > 0.5 ? 0x3f7d3a : 0x548c46;
+    [[0, 1.0, 0, 1.6], [0.85, 0.5, 0.2, 1.1], [-0.8, 0.45, -0.15, 1.05], [0.1, 0.55, -0.8, 1.0], [0, 1.75, 0, 1.05]].forEach(([lx, ly, lz, s], li) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(s, 14, 12), mat(li === 4 ? 0x6a9a4e : c1, false, {roughness:0.9}));
+      b.position.set(lx, ly, lz); b.castShadow = true; b.receiveShadow = true; crown.add(b);
+    });
+    g.position.set(x, groundHeight(x, z), z);
+    const s2 = 0.8 + Math.random()*0.8; g.scale.setScalar(s2);
+    g.rotation.y = Math.random()*Math.PI*2;
+    scene.add(g);
+    trees.push({group:g, crown, sway: Math.random()*Math.PI*2, x, z, r:1.1*s2, baseS:s2, baseY: groundHeight(x, z), starTree:false, chops:0, falling:0, shake:0, vanish:0});
+    staticColliders.push({x, z, r:0.5});
+    planted++;
+  }
+}
+
+
+
+// 3D 世界内不放界线（大地图保留分区线）；区域名 billboard 始终面向镜头，距离>50m 淡出，探索后才显示
 function makeRegionSprite(text){
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
   const c = cv.getContext('2d');
@@ -1461,6 +1595,31 @@ function loop(){
       }
       if (m.flashT > 0) { m.flashT -= dt; if (m.flashT <= 0) m.scale.setScalar(1); }
     }
+    // ---- 熊：追着玩家拍，三斧打跑 ----
+    for (let i = bears.length - 1; i >= 0; i--) {
+      const b = bears[i];
+      const bdx = pos.x - b.position.x, bdz = pos.z - b.position.z;
+      const bd = Math.max(0.001, Math.hypot(bdx, bdz));
+      if (bd > 1.3) {
+        b.position.x += bdx / bd * 2.6 * dt; b.position.z += bdz / bd * 2.6 * dt;
+        b.position.y = groundHeight(b.position.x, b.position.z);
+        b.rotation.y = Math.atan2(bdx, bdz);
+      }
+      b.hitCd = Math.max(0, b.hitCd - dt); b.atkCd = Math.max(0, b.atkCd - dt);
+      if (bd < 1.6 && b.hitCd <= 0) {
+        b.hitCd = 1.2;
+        playerHP = Math.max(0, playerHP - natuHP(natu.level) * 0.06);
+        updateMeters();
+        say('熊扑过来了！按 E 反击！');
+        if (playerHP <= 0 && !over) {
+          over = true;
+          document.getElementById('winTitle').textContent = '😵 被熊拍晕了…';
+          document.getElementById('winTime').textContent = '蘑菇林里砍树要小心熊出没';
+          document.getElementById('win').style.display = 'flex';
+        }
+      }
+      if (b.flashT > 0) { b.flashT -= dt; if (b.flashT <= 0) b.scale.setScalar(1); }
+    }
     bright = Math.max(0, Math.min(1, Math.sin(dayT*Math.PI*2)*1.3 + 0.1));
     const skyCol = skyNightC.clone().lerp(skyDayC, bright);
     const duskAmt = Math.max(0, 1 - Math.abs(bright - 0.35)/0.35);
@@ -1654,13 +1813,24 @@ function loop(){
         t.group.position.y = t.baseY - t.falling * 0.08;
         if (t.falling === 1 && !t.counted) {
           t.counted = true;
-          fallenCount++;
-          if (invAdd('🪵')) {
-            const fi = [6, 12, 18].indexOf(fallenCount);
-            if (fi >= 0 && !flowersGrown[fi]) { flowersGrown[fi] = true; growFlower(fi); }
-            else if (fallenCount % 3 === 0 && !portal && Math.random() < 0.6) spawnPortal();
-            else say(`已砍倒 ${fallenCount} 棵树 · 🪵×${invCount('🪵')}`);
-          } else say('背包满啦，这根木头拿不动了 🎒');
+          if (t.cherry) { // 樱花树：掉落樱花与树脂，不计入木头
+            const gotF = invAdd('🌸', 2), gotR = invAdd('🟠');
+            if (gotF || gotR) say('樱花树倒下，掉落 🌸×2 和树脂 🟠');
+            else say('背包满啦，樱花和树脂拿不动了 🎒');
+          } else {
+            fallenCount++;
+            if (invAdd('🪵')) {
+              const fi = [6, 12, 18].indexOf(fallenCount);
+              if (fi >= 0 && !flowersGrown[fi]) { flowersGrown[fi] = true; growFlower(fi); }
+              else if (fallenCount % 3 === 0 && !portal && Math.random() < 0.6) spawnPortal();
+              else say(`已砍倒 ${fallenCount} 棵树 · 🪵×${invCount('🪵')}`);
+            } else say('背包满啦，这根木头拿不动了 🎒');
+            // 蘑菇林砍树：30% 惊动熊
+            if (regionAt(t.x, t.z)?.id === 'r4' && Math.random() < 0.3) {
+              const ba = Math.random() * Math.PI * 2;
+              spawnBear(t.x + Math.cos(ba) * 5, t.z + Math.sin(ba) * 5);
+            }
+          }
           t.vanish = 0.001; // 倒地后树化为星光消失，不留残骸
         }
       }
