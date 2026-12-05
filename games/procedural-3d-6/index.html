@@ -46,7 +46,7 @@ renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ecfe0);
-scene.fog = new THREE.Fog(0x8ecfe0, 60, 160);
+scene.fog = new THREE.Fog(0x8ecfe0, 90, 300);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 400);
 addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -59,7 +59,7 @@ sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
 sun.shadow.camera.far = 200;
 sun.shadow.bias = -0.0005;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xcdefff, 0x7d9a5f, 0.7));
+scene.add(new THREE.HemisphereLight(0xcdefff, 0x5f9a9a, 0.7));
 // 补光：让人物暗面更柔和
 const fill = new THREE.DirectionalLight(0xbfd9ff, 0.35); fill.position.set(-30, 25, -20); scene.add(fill);
 
@@ -67,14 +67,14 @@ const mat = (c, f=false, extra={}) => new THREE.MeshStandardMaterial({color:c, f
 const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c,f));
 
 // ---------- 小岛 ----------
-const ISLAND_R = 46;
-const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 48), mat(0x9ed46a, true));
+const ISLAND_R = 50;
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 64), mat(0x3fc1c9, true));
 ground.position.y = -3; ground.receiveShadow = true; scene.add(ground);
 const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0xe8d8a0, true));
 sand.position.y = -0.4; sand.receiveShadow = true; scene.add(sand);
-const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 10), mat(0x6a9955));
+const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 10), mat(0x3f9a99));
 hill.position.set(-16, 4.5, -18); hill.castShadow = true; hill.receiveShadow = true; scene.add(hill);
-const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 9), mat(0x74a35e));
+const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 9), mat(0x4aa8a5));
 hill2.position.set(20, 3, -22); hill2.castShadow = true; scene.add(hill2);
 const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32), new THREE.MeshStandardMaterial({color:0x5fb7d4, roughness:0.15, metalness:0.1}));
 lake.position.set(14, 0.32, 16); scene.add(lake);
@@ -94,7 +94,7 @@ for (let i = 0; i < 14; i++) {
 // ---------- 草坪：浅草色地块铺满全岛 + 草丛 ----------
 for (let i = 0; i < 26; i++) {
   const a = rnd()*Math.PI*2, r = rnd()*(ISLAND_R-4);
-  const patch = new THREE.Mesh(new THREE.CylinderGeometry(2.5+rnd()*3.5, 2.8+rnd()*3.8, 0.06, 20), mat(i%2 ? 0xaade7d : 0x93cc63));
+  const patch = new THREE.Mesh(new THREE.CylinderGeometry(2.5+rnd()*3.5, 2.8+rnd()*3.8, 0.06, 20), mat(i%2 ? 0x8fe3e0 : 0x7cd8d8));
   patch.position.set(Math.cos(a)*r, 0.03, Math.sin(a)*r);
   patch.receiveShadow = true;
   scene.add(patch);
@@ -107,7 +107,7 @@ for (let i = 0; i < 80; i++) {
   const tuft = new THREE.Group();
   const blades = 3 + Math.floor(rnd()*3);
   for (let b = 0; b < blades; b++) {
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.35 + rnd()*0.3, 5), mat(0x5da24e));
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.35 + rnd()*0.3, 5), mat(0x3aa8a8));
     blade.position.set((rnd()-0.5)*0.3, 0.18, (rnd()-0.5)*0.3);
     blade.rotation.set((rnd()-0.5)*0.3, rnd()*Math.PI, (rnd()-0.5)*0.3);
     tuft.add(blade);
