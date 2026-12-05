@@ -47,6 +47,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #bChop{right:24px;bottom:64px;background:#c85a3acc}
 #bFish{right:104px;bottom:24px;background:#3f8fd4cc}
 #bPick{right:24px;bottom:154px;background:#d4a13fcc}
+#bFull{right:104px;bottom:154px;background:#7a5ad4cc;font-size:22px}
 #banner{position:fixed;inset:0;z-index:7;display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
 #banner h1{font:900 34px "PingFang SC","Microsoft YaHei";color:#ffe27a;text-shadow:0 3px 0 #7a4b00,0 0 24px #ffb703;margin:0}
 #banner p{font:700 16px "PingFang SC","Microsoft YaHei";color:#fff;text-shadow:1px 1px 0 #000}
@@ -64,6 +65,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 <button class="btn" id="bChop">砍</button>
 <button class="btn" id="bFish">钓</button>
 <button class="btn" id="bPick">拾</button>
+<button class="btn" id="bFull">⛶</button>
 <div id="banner"><h1>🌈 星光回来了！</h1><p>集齐 15 颗星星，星光小岛恢复星光啦！继续砍树、钓鱼、升级斧头吧～</p></div>
 <button id="mpBtn">🌐 联机</button>
 <div id="mpTag"></div>
@@ -340,6 +342,14 @@ if('ontouchstart' in window){
  document.getElementById('bChop').addEventListener('touchstart',e=>{chop();e.preventDefault();});
  document.getElementById('bFish').addEventListener('touchstart',e=>{fish();e.preventDefault();});
  document.getElementById('bPick').addEventListener('touchstart',e=>{pickNear();e.preventDefault();});
+ const fsT=document.documentElement;
+ if(fsT.requestFullscreen||fsT.webkitRequestFullscreen){
+  const bF=document.getElementById('bFull');bF.style.display='flex';
+  bF.addEventListener('touchstart',e=>{e.preventDefault();
+   if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}
+   else{(fsT.requestFullscreen||fsT.webkitRequestFullscreen).call(fsT);}
+  });
+ }
 }
 
 // ================= 玩法 =================
