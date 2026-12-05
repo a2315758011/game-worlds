@@ -645,6 +645,84 @@ bunny.position.set(3, 0, 20);
 scene.add(bunny);
 let lastHint = -99999;
 
+// ---------- 那兔伙伴（定位A：纯系统造物，剧情永不提及） ----------
+const NATU_KEY = 'natu_save_v1';
+const starsNeeded = lv => lv === 1 ? 5 : 5 * Math.pow(2, lv - 1);
+const natuHP = lv => 2000 + Math.pow(2, lv) + 200 * lv;
+let natu = { onboardingDone: false, level: 1, fed: 0 };
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') natu = { ...natu, ...s }; } catch(e) {}
+natu.sleeping = false; natu.sleepT = 0;
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed })); } catch(e) {} }
+let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
+
+const natuG = new THREE.Group();
+const natuFurM = mat(0xfdf6e8, false, {roughness:0.85});
+const nb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), natuFurM); nb.position.y = 0.42; nb.scale.set(1, 0.92, 1.18); nb.castShadow = true; natuG.add(nb);
+const nh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 14), natuFurM); nh.position.set(0, 0.88, 0.28); nh.castShadow = true; natuG.add(nh);
+const natuEarGeo = new THREE.CapsuleGeometry(0.07, 0.42, 4, 8);
+const natuEarL = new THREE.Mesh(natuEarGeo, natuFurM); natuEarL.position.set(-0.13, 1.28, 0.2); natuEarL.rotation.set(-0.15, 0, 0.12); natuEarL.castShadow = true; natuG.add(natuEarL);
+const natuEarR = new THREE.Mesh(natuEarGeo, natuFurM); natuEarR.position.set(0.13, 1.28, 0.2); natuEarR.rotation.set(-0.15, 0, -0.12); natuEarR.castShadow = true; natuG.add(natuEarR);
+// 肚子微光（状态用 3D 表现传递，不用数字条）
+const bellyM = new THREE.MeshStandardMaterial({color:0xffe9b8, emissive:0xffd23f, emissiveIntensity:0.18, roughness:0.6});
+const belly = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), bellyM); belly.position.set(0, 0.4, 0.34); belly.scale.set(1, 1.1, 0.5); natuG.add(belly);
+const natuEyeM = mat(0x3a2a1a, false, {roughness:0.4});
+const natuEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), natuEyeM); natuEyeL.position.set(-0.11, 0.95, 0.52); natuG.add(natuEyeL);
+const natuEyeR = natuEyeL.clone(); natuEyeR.position.x = 0.11; natuG.add(natuEyeR);
+const natuTail = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), natuFurM); natuTail.position.set(0, 0.4, -0.5); natuG.add(natuTail);
+const natuAura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 28), new THREE.MeshBasicMaterial({color:0xffd76e, transparent:true, opacity:0.35, side:THREE.DoubleSide}));
+natuAura.rotation.x = -Math.PI/2; natuAura.position.y = 0.05; natuG.add(natuAura);
+natuG.visible = false;
+scene.add(natuG);
+let natuAppearing = 0;
+// 喂食读条：3D 场景内瞬时反馈，喂完即消失
+const barBg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.16), new THREE.MeshBasicMaterial({color:0x2e3f52, transparent:true, opacity:0.85}));
+const barFill = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.1), new THREE.MeshBasicMaterial({color:0xffd23f}));
+barBg.visible = barFill.visible = false;
+scene.add(barBg); scene.add(barFill);
+let feedProg = 0, lastFeedHint = -99999;
+// 纸片（首遇引导锁定段）
+const paperCv = document.createElement('canvas'); paperCv.width = 128; paperCv.height = 96;
+{ const c = paperCv.getContext('2d'); c.fillStyle = '#fff8e0'; c.fillRect(0, 0, 128, 96);
+  c.strokeStyle = '#c8b880'; c.strokeRect(4, 4, 120, 88);
+  c.fillStyle = '#5a4a1e'; c.font = '900 22px "PingFang SC","Microsoft YaHei",sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('晚安那兔', 64, 48); }
+const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(paperCv), roughness:0.9, side:THREE.DoubleSide}));
+paper.rotation.x = -Math.PI/2.3;
+let paperPending = false;
+// 首遇引导强制画面（自动消失，不需确认）
+const natuOverlay = document.createElement('div');
+natuOverlay.style.cssText = 'position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;pointer-events:none';
+natuOverlay.innerHTML = '<div style="padding:18px 30px;border-radius:16px;background:#fffdf0f2;border:3px solid #ffd76e;color:#5a4a1e;font-size:17px;font-weight:900;max-width:82vw;text-align:center;line-height:1.7"></div>';
+document.body.appendChild(natuOverlay);
+let overlayTimer;
+function natuSay(text, ms){
+  natuOverlay.firstChild.textContent = text;
+  natuOverlay.style.display = 'flex';
+  clearTimeout(overlayTimer);
+  if (ms) overlayTimer = setTimeout(() => natuOverlay.style.display = 'none', ms);
+}
+function spawnNatu(){
+  natu.onboardingDone = true; saveNatu();
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+  natuG.position.set(pos.x + fx*2.6, 0, pos.z + fz*2.6);
+  natuG.rotation.y = Math.atan2(pos.x - natuG.position.x, pos.z - natuG.position.z);
+  natuG.visible = true; natuAppearing = 0.001;
+  natuSay('请把星星放在兔子身上，他会保护你。', 4200);
+  setTimeout(() => {
+    paperPending = true;
+    paper.position.set(natuG.position.x + 0.9, 0.06, natuG.position.z + 0.4);
+    scene.add(paper);
+  }, 4300);
+}
+function pickPaper(){
+  if (!paperPending) return false;
+  if (Math.hypot(pos.x - paper.position.x, pos.z - paper.position.z) > 3.2) { say('走近那张纸片，按 F 拾取'); return true; }
+  paperPending = false; scene.remove(paper);
+  natuSay('晚安那兔', 3000);
+  return true;
+}
+window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1) };
+
 // ---------- 桥头路牌与搭桥 ----------
 let bridgeBuilt = false, lastDockHint = -99999;
 const sign = new THREE.Group();
@@ -804,7 +882,7 @@ function chop(){
   }
 }
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e') chop(); });
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f') tryFish(); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f') { if (!pickPaper()) tryFish(); } });
 const chopBtn = document.getElementById('chop');
 chopBtn.addEventListener('pointerdown', e => { e.preventDefault(); chop(); });
 const fishBtn = document.getElementById('fish');
@@ -817,6 +895,7 @@ function collectStar(s){
   s.visible = false; got++;
   updateHud();
   say(got === TOTAL ? '最后一颗！' : `捡到星星 ${got}/${TOTAL}！`);
+  if (got === 1 && !natu.onboardingDone) spawnNatu();
   if (got === TOTAL) {
     over = true;
     const sec = Math.round((performance.now() - t0) / 1000);
@@ -830,12 +909,14 @@ function collectStar(s){
 const PICK_R = 4.5;
 function pickNear(){
   if (over) return;
+  if (paperPending) { pickPaper(); return; }
   let gotN = 0, full = false;
   for (const s of stars) {
     if (!s.visible) continue;
     if (Math.hypot(s.position.x - pos.x, s.position.z - pos.z) > PICK_R) continue;
     if (!invAdd('⭐')) { full = true; continue; }
     s.visible = false; got++; gotN++; updateHud();
+    if (got === 1 && !natu.onboardingDone) spawnNatu();
     if (got === TOTAL) {
       over = true;
       const sec = Math.round((performance.now() - t0) / 1000);
@@ -1291,6 +1372,62 @@ function loop(){
       p.avatar.visible = true;
       p.avatar.position.set(p.x, 0.26, p.z);
       p.avatar.rotation.y = p.f;
+    }
+    // ---- 那兔伙伴 ----
+    if (natuG.visible) {
+      if (natuAppearing > 0 && natuAppearing < 1) {
+        natuAppearing = Math.min(1, natuAppearing + dt*1.2);
+        natuG.scale.setScalar(0.01 + natuAppearing * 0.99);
+      }
+      const ndx = pos.x - natuG.position.x, ndz = pos.z - natuG.position.z;
+      const nd = Math.hypot(ndx, ndz);
+      if (natu.sleeping) {
+        natu.sleepT -= dt;
+        playerHP = Math.min(natuHP(natu.level), playerHP + dt * 6); // 沉睡时玩家回血
+        natuEyeL.scale.y = natuEyeR.scale.y = 0.12;
+        bellyM.emissiveIntensity = 0.08;
+        natuAura.material.opacity = 0.12;
+        natuG.position.y = 0;
+        if (natu.sleepT <= 0) natu.sleeping = false;
+      } else {
+        natuEyeL.scale.y = natuEyeR.scale.y = 1;
+        natuAura.material.opacity = 0.3 + Math.sin(now/400) * 0.1;
+        if (nd > 2.4) { // 跟着玩家跑，小跳步
+          const sp = Math.min(9, 3 + nd*1.2) * dt;
+          natuG.position.x += ndx/nd * sp; natuG.position.z += ndz/nd * sp;
+          natuG.rotation.y = Math.atan2(ndx, ndz);
+          natuG.position.y = Math.abs(Math.sin(now/130)) * 0.22;
+        } else {
+          natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05;
+          if (nd > 1.2) natuG.rotation.y = Math.atan2(ndx, ndz);
+        }
+        // 喂星星：走近它身上放星星，3D 场景里直接读条
+        if (natu.onboardingDone && !paperPending && invCount('⭐') > 0 && nd < 2.6) {
+          feedProg += dt / 1.2;
+          barBg.visible = barFill.visible = true;
+          barBg.position.set(natuG.position.x, 1.75, natuG.position.z);
+          barBg.quaternion.copy(camera.quaternion);
+          const w = Math.max(0.02, feedProg);
+          barFill.scale.x = w;
+          barFill.position.copy(barBg.position)
+            .add(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-1.24 * (1 - w) / 2));
+          barFill.quaternion.copy(camera.quaternion);
+          if (now - lastFeedHint > 9000) { lastFeedHint = now; say('⭐ 把星星放到它身上…'); }
+          if (feedProg >= 1) {
+            feedProg = 0;
+            invRemove('⭐', 1);
+            natu.fed++;
+            let leveled = false;
+            if (natu.fed >= starsNeeded(natu.level)) { natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true; }
+            natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡，玩家回血
+            barBg.visible = barFill.visible = false;
+            saveNatu();
+            say(leveled ? `它周身星光一闪，好像变强了！（Lv${natu.level}）` : '它把星星收下了，蜷起来睡着了…');
+          }
+        } else {
+          feedProg = 0; barBg.visible = barFill.visible = false;
+        }
+      }
     }
   }
   // 相机跟随
