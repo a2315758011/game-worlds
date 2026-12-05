@@ -124,39 +124,48 @@ export function stepBall(b, dt, blocks, opts = {}) {
   if (b.x > cols - R) { b.x = cols - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
   if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
   if (b.y > rows - R) { b.y = rows - R; if (b.vy > 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
-  // 墙格 / 区域边界：与方块同样反弹，但不触发攻击
+  // 墙格 / 区域边界：与方块同样反弹，但不触发攻击。
+  // 每帧只处理穿透最深的一个墙格：相邻墙格共享一条边时，逐格反弹会让两次镜像互相抵消，
+  // 球以原速扎进墙里被钉在边界上不动（2026-12-05 真机反馈「卡在区域边边」）
   if (walls.size || region) {
     const bc = Math.floor(b.x), br = Math.floor(b.y);
+    let hit = null;
     for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
       if (!isWall(bc + dc, br + dr)) continue;
       const wc = bc + dc, wr = br + dr;
       const cx = Math.max(wc, Math.min(b.x, wc + 1));
       const cy = Math.max(wr, Math.min(b.y, wr + 1));
       const dx = b.x - cx, dy = b.y - cy;
-      if (dx * dx + dy * dy <= R * R) {
-        let nx, ny;
-        if (dx === 0 && dy === 0) { ny = b.vy > 0 ? -1 : 1; nx = 0; }
-        else { const l = Math.hypot(dx, dy) || 1; nx = dx / l; ny = dy / l; }
-        reflect(b, nx, ny);
-        b.x = cx + nx * (R + 0.02);
-        b.y = cy + ny * (R + 0.02);
-        ev.push({ kind: 'bounce' });
-      }
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= R * R && (!hit || d2 < hit.d2)) hit = { cx, cy, dx, dy, d2 };
+    }
+    if (hit) {
+      let nx, ny;
+      if (hit.dx === 0 && hit.dy === 0) { ny = b.vy > 0 ? -1 : 1; nx = 0; }
+      else { const l = Math.hypot(hit.dx, hit.dy) || 1; nx = hit.dx / l; ny = hit.dy / l; }
+      reflect(b, nx, ny);
+      b.x = hit.cx + nx * (R + 0.02);
+      b.y = hit.cy + ny * (R + 0.02);
+      ev.push({ kind: 'bounce' });
     }
   }
+  // 方块碰撞：同样只处理穿透最深的一个（相邻塔共享边，避免双重反弹抵消）
+  let bhit = null, bbl = null;
   for (const bl of blocks) {
     const cx = Math.max(bl.col, Math.min(b.x, bl.col + 1));
     const cy = Math.max(bl.row, Math.min(b.y, bl.row + 1));
     const dx = b.x - cx, dy = b.y - cy;
-    if (dx * dx + dy * dy <= R * R) {
-      let nx, ny;
-      if (dx === 0 && dy === 0) { ny = b.vy > 0 ? -1 : 1; nx = 0; }
-      else { const l = Math.hypot(dx, dy) || 1; nx = dx / l; ny = dy / l; }
-      reflect(b, nx, ny);
-      b.x = cx + nx * (R + 0.02);
-      b.y = cy + ny * (R + 0.02);
-      ev.push({ kind: 'blockHit', block: bl });
-    }
+    const d2 = dx * dx + dy * dy;
+    if (d2 <= R * R && (!bhit || d2 < bhit.d2)) { bhit = { cx, cy, dx, dy, d2 }; bbl = bl; }
+  }
+  if (bhit) {
+    let nx, ny;
+    if (bhit.dx === 0 && bhit.dy === 0) { ny = b.vy > 0 ? -1 : 1; nx = 0; }
+    else { const l = Math.hypot(bhit.dx, bhit.dy) || 1; nx = bhit.dx / l; ny = bhit.dy / l; }
+    reflect(b, nx, ny);
+    b.x = bhit.cx + nx * (R + 0.02);
+    b.y = bhit.cy + ny * (R + 0.02);
+    ev.push({ kind: 'blockHit', block: bbl });
   }
   return ev;
 }
@@ -223,7 +232,10 @@ export function tickMonsterEffects(m, dt) {
 function nearestInColumn(blocks, monsters, col) {
   let best = null;
   for (const m of monsters) {
-    if (m.hp <= 0 || m.col !== col) continue;
+    if (m.hp <= 0) continue;
+    // 自定义地图的怪沿路径连续移动，col 是小数；按最近列匹配（差距半格内算本列），
+    // 否则塔永远打不中（2026-12-05 真机反馈「碰到塔不攻击」）
+    if (Math.abs(m.col - col) > 0.5) continue;
     if (!best || m.y > best.y) best = m; // 最靠下 = 最近威胁
   }
   return best;

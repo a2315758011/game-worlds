@@ -29,7 +29,7 @@ const G = {
   muted: localStorage.getItem('bhero_mute') === '1',
   rng: createRng(Date.now() & 0xffffffff),
   mp: { on: false, room: '', isHost: false, oppLife: null, client: null, over: false },
-  time: 0,
+  time: 0, reposT: 0,
   cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
 };
 
@@ -104,11 +104,17 @@ function refreshCmapZones() {
   cmapZones = G.cmap ? playerZones(G.cmap).filter(z => z.length) : [];
   cmapZoneSets = cmapZones.map(z => new Set(z.map(p => p.join(','))));
 }
-// 该格是否允许摆塔：自定义地图限 towerCells（空=全场），经典模式全场
+// 该格是否允许摆塔：画了玩家区域的地图，区域内任意格都能摆（球才撞得到）；
+// 其余情况限 towerCells（空=全场）
 function canPlaceAt(col, row) {
+  if (G.cmap && Array.isArray(G.cmap.playerAreas) && G.cmap.playerAreas.length) {
+    if (cmapZoneSets.some(z => z.has(col + ',' + row))) return true;
+  }
   if (!G.cmap || !G.cmap.towerCells || !G.cmap.towerCells.length) return true;
   return G.cmap.towerCells.some(p => p[0] === col && p[1] === row);
 }
+// 该格是否在某位玩家的区域内
+function inAnyZone(col, row) { return cmapZoneSets.some(z => z.has(col + ',' + row)); }
 
 // ---------- 待选栏 ----------
 function renderPending() {
@@ -147,12 +153,15 @@ function doGacha() {
   SFX.gacha();
   const card = { type: r.type, rarity: r.rarity, star: 1 };
   if (G.blocks.length < MC() * MR()) {
-    // 有空格：自动放到随机空格（自定义地图限塔区）
-    const empty = [];
+    // 有空格：自动放到随机空格（优先玩家区域内——球撞得到；其余限塔区）
+    const empty = [], inZone = [];
     for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
-      if (!G.blocks.some(b => b.col === c && b.row === rw) && canPlaceAt(c, rw)) empty.push({ col: c, row: rw });
+      if (G.blocks.some(b => b.col === c && b.row === rw) || !canPlaceAt(c, rw)) continue;
+      (inAnyZone(c, rw) ? inZone : empty).push({ col: c, row: rw });
     }
-    const spot = empty[Math.floor(G.rng() * empty.length)];
+    const pool = inZone.length ? inZone : empty;
+    const spot = pool[Math.floor(G.rng() * pool.length)];
+    if (!spot) { G.pending.push(card); showGachaFx(card, '待选栏'); updateHud(); return; }
     G.blocks.push({ ...spot, ...card, cd: 0 });
     showGachaFx(card, '已上场');
   } else if (G.pending.length < PENDING_MAX) {
@@ -328,6 +337,19 @@ function loop(now) {
             }
           }
         }
+      }
+    }
+  }
+  // 每10秒弹珠在主人区域内随机换一次位（2026-12-05 用户定：卡住也不至于一直停在那）
+  if (cmapZones.length) {
+    G.reposT += dt;
+    if (G.reposT >= 10) {
+      G.reposT = 0;
+      for (const b of G.balls) {
+        const zone = b.owner != null ? cmapZones[b.owner] : null;
+        if (!zone || !zone.length) continue;
+        const nb = launchBall(G.rng, zone);
+        b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
       }
     }
   }
@@ -925,11 +947,15 @@ function resetGame() {
   } else {
     for (let i = 0; i < START_BALLS; i++) G.balls.push(launchBall(G.rng));
   }
-  // 开局送一个弓手：经典模式放底行中间；自定义地图放第一个可用塔区格
-  const spot = G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
-    ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
-    : { col: 2, row: 5 };
+  // 开局送一个弓手：画了玩家区域的图放第一个区域格内（球撞得到）；
+  // 其余自定义图放第一个塔区格；经典模式放底行中间
+  const spot = cmapZones.length && cmapZones[0].length
+    ? { col: cmapZones[0][0][0], row: cmapZones[0][0][1] }
+    : G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
+      ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
+      : { col: 2, row: 5 };
   G.blocks.push({ ...spot, type: 'archer', rarity: 0, star: 1, cd: 0 });
+  G.reposT = 0;
   updateHud();
 }
 function startGame() {

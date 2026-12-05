@@ -303,6 +303,36 @@ console.log('== 自定义地图 ==');
     if (escaped) break;
   }
   ok(!escaped, '60秒×50次模拟：球始终在P1区域内弹，不越界');
+  // 回归（2026-12-05 真机反馈「卡在区域边边不动」）：球撞两面相邻墙的接缝时，
+  // 旧逻辑逐格反弹，两次镜像互相抵消，球以原速扎进墙里被钉住
+  {
+    const region2 = new Set();
+    for (let c = 0; c < 6; c++) for (let r = 3; r < 6; r++) region2.add(c + ',' + r);
+    const bb = { x: 2.999, y: 3.1, vx: 0, vy: -6 };
+    stepBall(bb, 1 / 60, [], { cols: 6, rows: 6, region: region2 });
+    ok(bb.vy > 0, '撞接缝后正常反弹（速度不再被双重镜像抵消）');
+    ok(bb.y > 2.9 && region2.has(Math.floor(bb.x) + ',' + Math.floor(bb.y)), '球被推回区域内');
+    let moved = false; const y0 = bb.y;
+    for (let t = 0; t < 3600 && !moved; t++) {
+      stepBall(bb, 1 / 60, [], { cols: 6, rows: 6, region: region2 });
+      if (Math.abs(bb.y - y0) > 0.5) moved = true;
+    }
+    ok(moved, '球不会钉在边界不动');
+  }
+}
+
+console.log('== 方块攻击：自定义地图小数列 ==');
+{
+  // 自定义地图的怪沿路径连续移动（col 为小数），塔按最近列命中
+  const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
+  const m = { col: 2.4, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [m]);
+  ok(ev.length === 1 && ev[0].target === m, '弓手命中路径上的怪（col=2.4 算第2列）');
+  const far = { col: 2.6, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const bl3 = { col: 3, row: 5, type: 'archer', star: 1, cd: 0 };
+  ok(fireBlock(bl3, [far]).length === 1, 'col=2.6 算第3列（最近列匹配）');
+  const other = { col: 0.4, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  ok(fireBlock(bl, [other]).length === 0, '隔了半格以上的怪不挨打');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
