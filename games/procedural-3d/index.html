@@ -1647,6 +1647,7 @@ function animate(){
      if(!isWalkable(nx,playerZ))playerX-=mvx*dt;
      if(!isWalkable(playerX,nz))playerZ-=mvz*dt;}
     playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10*Math.min(1,mspd/4.2);
+    if(soundApi&&Math.sin(walkPhase)*Math.sin(walkPhase-dt*10*Math.min(1,mspd/4.2))<0)soundApi.playFootstep('grass'); // 声音包：迈步脚步声（暂统一草地音色）
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
   }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
@@ -1710,6 +1711,7 @@ function animate(){
   if(weatherPlusApi)weatherPlusApi.tick(dt,t); // 天气加强包：雪/雾/雷暴/流星
   if(ecoApi)ecoApi.tick(dt);
   if(creaturesApi)creaturesApi.tick(dt); // 可爱生物包
+  if(soundApi)soundApi.tick(dt); // 声音环境包
   let py;
   if(CastleMod)CastleMod.tick(dt,t); // 城堡动画/传送阵/音乐每帧照常走，管理员飞行时也不停摆
   if(flyMode){
@@ -1810,6 +1812,11 @@ let creaturesApi=null;
 import('./dlc/creatures.js').then(m=>{
   creaturesApi=m.initCreatures({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,groundY});
 }).catch(e=>console.warn('creatures module load failed',e));
+// 声音环境包：合成环境音+脚步声+音量面板（dlc/soundpack.js）
+let soundApi=null;
+import('./dlc/soundpack.js').then(m=>{
+  soundApi=m.initSoundpack({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch});
+}).catch(e=>console.warn('soundpack module load failed',e));
 // 设置中心 + 统一HUD布局系统：加载失败不阻塞游戏
 import('./dlc/settings-center.js').catch(e=>console.warn('settings center load failed',e));
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
