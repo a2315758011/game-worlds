@@ -103,11 +103,29 @@ window.__gameErrors = [];
 window.onerror = (m, s, l, c, e) => { window.__gameErrors.push(String(m)); };
 const THREE = await import('three');
 
+// ---------- 流畅模式：低配设备/软件渲染降分辨率降帧（?lite=1 或自动检测无GPU） ----------
+const LITE = new URLSearchParams(location.search).has('lite') || (() => {
+  try { const c = document.createElement('canvas');
+    return !(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch(e) { return false; }
+})();
+// 帧率上限：跳帧时重新排队，避免游戏主循环停摆
+if (LITE) {
+  const _raf = requestAnimationFrame.bind(window);
+  const FPS_MIN = 40; // ms
+  let lastT = 0;
+  window.requestAnimationFrame = cb => {
+    const wrapped = t => { if (t - lastT >= FPS_MIN) { lastT = t; cb(t); } else _raf(wrapped); };
+    return _raf(wrapped);
+  };
+}
 // ---------- 渲染器：软阴影 + 电影色调 ----------
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+const renderer = new THREE.WebGLRenderer({antialias:!LITE});
+if (LITE) renderer.setPixelRatio(0.75); else renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const VIEW_W = () => LITE ? Math.min(innerWidth, 640) : innerWidth;
+const VIEW_H = () => LITE ? Math.min(innerHeight, 400) : innerHeight;
+renderer.setSize(VIEW_W(), VIEW_H());
+renderer.shadowMap.enabled = !LITE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -115,8 +133,8 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ecfe0);
 scene.fog = new THREE.Fog(0x8ecfe0, 300, 900);
-const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 1200);
-addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const camera = new THREE.PerspectiveCamera(60, VIEW_W()/VIEW_H(), 0.1, 1200);
+addEventListener('resize', () => { camera.aspect = VIEW_W()/VIEW_H(); camera.updateProjectionMatrix(); renderer.setSize(VIEW_W(), VIEW_H()); });
 
 const sun = new THREE.DirectionalLight(0xfff4d6, 1.3);
 sun.position.set(40, 60, 25);
@@ -154,7 +172,7 @@ const ISLAND_R = 250;
 const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 64), mat(0x3fc1c9, true));
 ground.position.y = -3; ground.receiveShadow = true; scene.add(ground);
 const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0x45bfbf, true));
-sand.position.y = -0.4; sand.receiveShadow = true; scene.add(sand);
+sand.position.y = -1.1; sand.receiveShadow = true; scene.add(sand); // 顶面与地面齐平(0)，不再埋住湖面/小溪/人物脚底
 const hill = new THREE.Mesh(new THREE.ConeGeometry(11, 9, 10), mat(0x3f9a99));
 hill.position.set(-16, 4.5, -18); hill.castShadow = true; hill.receiveShadow = true; scene.add(hill);
 const hill2 = new THREE.Mesh(new THREE.ConeGeometry(7, 6, 9), mat(0x4aa8a5));
@@ -712,6 +730,7 @@ function spawnMonsters(){
 }
 function clearMonsters(){ for (const m of monsters) scene.remove(m); monsters.length = 0; }
 function killMonster(m, msg){
+  qAdd('killMon'); qAdd('killAll');
   scene.remove(m); monsters.splice(monsters.indexOf(m), 1);
   const ds = new THREE.Mesh(starGeo, starMat);
   ds.position.set(m.position.x, groundHeight(m.position.x, m.position.z) + 1.2, m.position.z);
@@ -742,6 +761,7 @@ function spawnBear(x, z){
   say('🐻 树林里钻出一头熊！按 E 反击或快跑！');
 }
 function killBear(b){
+  qAdd('killBear'); qAdd('killAll');
   scene.remove(b); bears.splice(bears.indexOf(b), 1);
   if (invAdd('🍖')) say('熊逃进了树林，掉下一块生肉 🍖');
   else say('熊逃走了，但背包满了拿不动肉 🎒');
@@ -814,7 +834,7 @@ craftBtn.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (invCount('🌸') < 3) return;
   invRemove('🌸', 3);
-  if (invAdd('🍰')) say('樱花饼做好了！点背包里的 🍰 吃掉它');
+  if (invAdd('🍰')) { qAdd('craft'); say('樱花饼做好了！点背包里的 🍰 吃掉它'); }
   else { invAdd('🌸', 3); say('背包满啦，腾个格子再做 🎒'); }
   updateCraftBtn();
 });
@@ -822,10 +842,174 @@ healBtn.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (invCount('🟢') < 1 || invCount('🪵') < 1) return;
   invRemove('🟢', 1); invRemove('🪵', 1);
-  if (invAdd('🩹')) say('止血粘液调好了！受伤时点背包里的 🩹');
+  if (invAdd('🩹')) { qAdd('craft'); say('止血粘液调好了！受伤时点背包里的 🩹'); }
   else { invAdd('🟢', 1); invAdd('🪵', 1); say('背包满啦，腾个格子再做 🎒'); }
   updateCraftBtn();
 });
+
+// ================= 星光图鉴：500 条玩法（进度·达成·奖励） =================
+const QKEY = 'xingguang_quests_v1';
+const qStats = {}, qDone = new Set(), qPending = new Set();
+try { const s = JSON.parse(localStorage.getItem(QKEY)); if (s && typeof s === 'object') { Object.assign(qStats, s.stats || {}); (s.done || []).forEach(id => qDone.add(id)); } } catch(e) {}
+function qSave(){ try { localStorage.setItem(QKEY, JSON.stringify({stats: qStats, done: [...qDone]})); } catch(e) {} }
+
+const QTIER = ['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'];
+const QREWARD = [['🍎',1],['🍰',1],['🩹',1],['🍖',1],['⭐',1]]; // 按档位给奖励
+const QUESTS = []; // {id, cat, stat, target, name, desc, reward}
+function qLadder(cat, stat, names, count, base, step, descTpl){
+  for (let i = 0; i < count; i++) {
+    const tier = Math.floor(i / names.length) % QTIER.length;
+    const name = names[i % names.length] + (count > names.length ? '·' + QTIER[tier] : '');
+    QUESTS.push({id: cat + '_' + i, cat, stat, target: base + step * i, name, desc: descTpl.replace('{n}', base + step * i), tier});
+  }
+}
+function qOne(cat, stat, target, name, desc, reward){ QUESTS.push({id: cat + '_' + stat + '_' + target, cat, stat, target, name, desc, tier: 4, reward: reward || ['⭐',1]}); }
+
+// —— 500 条玩法目录 ——
+qLadder('star','star',['拾星','追光','摘辰','揽辉','收芒','缀夜','掬露','织虹','眠星','晨露','流萤','星语','月痕','云信','风铃','潮声','灯火','花信','雪泥','鸿爪'],100,1,1,'累计拾起 {n} 颗星星');
+qLadder('chop','chop',['砍柴','伐木','樵夫','木语','林间','斧歌','年轮','树影','春泥','深林'],50,1,1,'累计砍倒 {n} 棵树');
+qLadder('chop','chopCherry',['樱吹','落英','花雨','粉雪','春信','花瓣','樱守','粉黛','花信','夜樱'],10,1,1,'累计砍倒 {n} 棵樱花树');
+qLadder('chop','chopMush',['菇影','菌缘','孢林','幽光','苔径','蕈风','夜蕈','菌盖','菇勇者','林深处'],10,1,1,'在蘑菇林砍倒 {n} 棵树');
+qLadder('fish','fish',['垂钓','收竿','鱼汛','湖心','涟漪','浮标','晚照','渔歌','静水','甩竿','鱼获'],55,1,1,'累计钓上 {n} 条鱼');
+qLadder('fish','fishStar',['湖底星辰','水中捞月','星沉湖面','映水寒星','满载而归'],5,1,1,'从湖里钓上 {n} 颗星星');
+qLadder('combat','killAll',['出击','守夜','驱影','破晓','卫岛','惊雷','疾风','落霞'],40,1,1,'累计打跑 {n} 只小怪');
+qLadder('combat','killMon',['影怪克星','夜巡者','暗影猎手','破影人','逐暗者','守灯人','晨曦卫士','星夜游侠','无惧者','黎明使者','影终','夜尽','光愈','破晓人','守星人'],15,1,1,'打跑 {n} 只影子怪');
+qLadder('combat','killSlime',['啪叽','黏液猎人','软刀子','弹弹乐','果冻终结者','啵啵','咕噜','Q弹克星','黏黏怪手','史莱姆之友','软乎','弹力','咕啾','啵咕','黏团'],15,1,1,'打爆 {n} 只史莱姆');
+qLadder('combat','killBear',['熊出没','赶熊人','蜂蜜守卫','林间勇士','熊抱终结者','拍拍熊','熊心壮志','与熊共舞','熊霸克星','森林之王'],10,1,1,'打跑 {n} 头熊');
+qLadder('explore','walk',['漫步','远行','环岛','踏浪','云游','足迹','千里','行者','漫游','天涯'],10,200,400,'累计行走 {n} 米');
+const Q_LANDMARKS = [['lh','灯塔',230,60],['mill','风车小屋',-40,80],['fount','许愿池',0,-10],['fall','瀑布水潭',-16,-6],['mush','发光蘑菇林',60,60],['cherry','樱花林',-67,-60],['peak','雪山双峰',-16,-18],['dock','木码头',240,66],['lake','湖边',14,16],['sign','桥头路牌',0,240]];
+for (const [lid, lname] of Q_LANDMARKS) {
+  qOne('explore','lm_' + lid,1, lname + '·初访','第一次走到' + lname,['🍎',1]);
+  qOne('explore','lm_' + lid,5, lname + '·重游','在' + lname + '驻足 5 次',['🍰',1]);
+  qOne('explore','lm_' + lid,15, lname + '·常客','在' + lname + '驻足 15 次',['⭐',1]);
+}
+qLadder('explore','portal',['时空旅人','次元行者','漩涡','异岛','穿行','彼岸','星门','跃迁','漫游者','环游'],10,1,1,'使用 {n} 次传送阵');
+for (const r of [['r1','山丘'],['r2','樱花林'],['r3','风车小屋'],['r4','蘑菇林'],['r5','灯塔'],['r6','对岸小岛']])
+  qOne('explore','rg_' + r[0],1,'踏足·' + r[1],'第一次踏进' + r[1],['🍎',1]);
+qLadder('explore','night',['守夜','长夜','星夜','夜航'],4,1,1,'经历 {n} 个夜晚');
+qLadder('survive','day',['安眠','长日','岛居','岁月','星历'],25,1,1,'在岛上度过第 {n} 天');
+qLadder('survive','eat',['吃饭','饱腹','美餐','果腹','咀嚼','添饭','点心','野餐','饱嗝','炊烟','口福','食光','加餐','饱食','餐桌'],15,1,1,'累计吃 {n} 顿饭');
+qLadder('survive','feed',['投喂','星光饲养员','那兔之友','暖心投喂','默契伙伴','星之羁绊','月宫情','长伴'],8,1,1,'给那兔喂 {n} 颗星星');
+qOne('survive','natuLv',2,'那兔·成长','那兔升到 2 级',['🍰',1]);
+qOne('survive','natuLv',3,'那兔·闪耀','那兔升到 3 级',['⭐',1]);
+qLadder('build','chest',['开箱','寻宝','宝藏猎人','启封','秘藏'],12,1,1,'打开 {n} 个宝箱');
+qLadder('build','craft',['巧手','厨房','调制','匠心','手作'],10,1,1,'合成 {n} 次物品');
+qLadder('build','fount',['许愿','心愿','池边','祈星'],5,1,1,'在许愿池边驻足 {n} 次');
+qOne('build','flower',1,'第一朵花','收下第一朵彩蛋花',['🍎',1]);
+qOne('build','flower',2,'两全其美','收下第二朵彩蛋花',['🍰',1]);
+qOne('build','flower',3,'花开三朵','收下第三朵彩蛋花',['⭐',1]);
+qOne('build','bridge',1,'搭桥人','集齐木头搭好小桥',['🍰',2]);
+qOne('build','rainbow',1,'彩虹尽头','三朵花收齐唤出彩虹',['⭐',2]);
+qOne('build','axe',1,'第一把斧头','捡起地上的斧头',['🍎',1]);
+qOne('build','goldAxe',1,'金斧头！','找到传说中的金斧头',['⭐',2]);
+qLadder('build','rain',['听雨','雨季','甘霖'],3,1,1,'经历 {n} 场雨');
+qLadder('build','wind',['起风','风季','追风'],3,1,1,'经历 {n} 场大风');
+// 大满贯：跨系列高阶目标
+qLadder('mastery','star',['星海','银河','满天星','星河长明','摘星之人'],5,125,25,'累计拾起 {n} 颗星星');
+qLadder('mastery','chop',['林海','森之主','万木','参天','森林之歌'],5,60,10,'累计砍倒 {n} 棵树');
+qLadder('mastery','fish',['渔神','湖主','满舱','鱼王','水之眷者'],5,60,10,'累计钓上 {n} 条鱼');
+qLadder('mastery','killAll',['百战','战神','无双','传说','守护神'],5,50,10,'累计打跑 {n} 只小怪');
+qLadder('mastery','walk',['万里','纵横','山海','寰宇','星尘之路'],5,5000,2500,'累计行走 {n} 米');
+qLadder('mastery','day',['常驻','久居','岛上人家','岛主','星光纪元'],5,30,5,'在岛上度过第 {n} 天');
+qLadder('mastery','chest',['藏宝阁','百宝箱','财富','金库','寻宝大师'],5,15,5,'打开 {n} 个宝箱');
+qLadder('mastery','eat',['大胃王','美食家','饕餮','岛厨','星光食神'],5,20,5,'累计吃 {n} 顿饭');
+
+const QCATS = [['star','星光收集'],['chop','砍树采集'],['fish','钓鱼'],['combat','战斗'],['explore','探索'],['survive','生存养成'],['build','建造奇遇'],['mastery','大满贯']];
+const qByStat = new Map();
+for (const q of QUESTS) { if (!qByStat.has(q.stat)) qByStat.set(q.stat, []); qByStat.get(q.stat).push(q); }
+for (const list of qByStat.values()) list.sort((a, b) => a.target - b.target);
+const qPtr = {}; // 每个计数的完成指针
+const qLmLast = {};
+let qWalkAcc = 0, qWalkT = 0;
+function qWalkAdd(d){ qWalkAcc += d; qWalkT = performance.now(); if (qWalkAcc >= 25) { qAdd('walk', Math.round(qWalkAcc)); qWalkAcc = 0; } }
+function qRewardOf(q){ return q.reward || QREWARD[q.tier % QREWARD.length]; }
+function qComplete(q){
+  qDone.add(q.id);
+  const [icon, n] = qRewardOf(q);
+  if (invAdd(icon, n)) say(`📜 玩法达成【${q.name}】！奖励 ${icon}×${n}`);
+  else { qPending.add(q.id); say(`📜 玩法达成【${q.name}】，背包满了，奖励稍后补发 🎒`); }
+  qSave(); refreshQuestHud();
+}
+function qCheck(stat){
+  const list = qByStat.get(stat); if (!list) return;
+  let p = qPtr[stat] || 0;
+  while (p < list.length && list[p].target <= (qStats[stat] || 0)) {
+    const q = list[p];
+    if (!qDone.has(q.id)) qComplete(q);
+    p++;
+  }
+  qPtr[stat] = p;
+}
+function qAdd(stat, n = 1){ qStats[stat] = (qStats[stat] || 0) + n; qCheck(stat); }
+function qSet(stat, v){ qStats[stat] = v; qCheck(stat); }
+// 补发背包满时欠下的奖励
+function qGrantPending(){
+  for (const id of [...qPending]) {
+    const q = QUESTS.find(x => x.id === id); if (!q) { qPending.delete(id); continue; }
+    const [icon, n] = qRewardOf(q);
+    if (invAdd(icon, n)) { qPending.delete(id); say(`📜 补发【${q.name}】奖励 ${icon}×${n}`); }
+  }
+}
+// 启动时快进：读档后把已满足但未标记的条目补上
+for (const [stat, list] of qByStat) { let p = 0; while (p < list.length && list[p].target <= (qStats[stat] || 0)) { qDone.add(list[p].id); p++; } qPtr[stat] = p; }
+
+// —— 图鉴界面 ——
+const qHud = document.createElement('div');
+qHud.style.cssText = 'position:fixed;left:14px;top:268px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer';
+function refreshQuestHud(){ qHud.textContent = `📜 图鉴 ${qDone.size}/${QUESTS.length}`; }
+document.body.appendChild(qHud);
+const qPanel = document.createElement('div');
+qPanel.style.cssText = 'position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805e0';
+qPanel.innerHTML = `<div style="width:min(92vw,420px);max-height:86vh;background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:14px;color:#e8d5a3;display:flex;flex-direction:column;box-shadow:0 4px 16px #000">
+ <div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;font-size:17px;color:#c8922e;flex:1">📜 星光图鉴 <span id="qCount"></span></h3><button id="qClose" style="padding:4px 12px;border:2px solid #120a05;border-radius:8px;background:#ffffff22;color:#e8d5a3;font-weight:900;cursor:pointer">✕</button></div>
+ <div id="qTabs" style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0"></div>
+ <div id="qList" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:4px"></div></div>`;
+document.body.appendChild(qPanel);
+let qCat = 'star';
+{
+  const tabs = qPanel.querySelector('#qTabs');
+  for (const [cid, cname] of QCATS) {
+    const b = document.createElement('button');
+    b.textContent = cname;
+    b.dataset.cat = cid;
+    b.style.cssText = 'padding:4px 8px;border:2px solid #120a05;border-radius:8px;font-size:11px;font-weight:900;cursor:pointer';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); qCat = cid; renderQuestPanel(); });
+    tabs.appendChild(b);
+  }
+  qPanel.querySelector('#qClose').addEventListener('pointerdown', e => { e.preventDefault(); qPanel.style.display = 'none'; });
+  qPanel.addEventListener('pointerdown', e => { if (e.target === qPanel) qPanel.style.display = 'none'; });
+}
+function renderQuestPanel(){
+  qPanel.querySelector('#qCount').textContent = `${qDone.size}/${QUESTS.length}`;
+  for (const b of qPanel.querySelectorAll('#qTabs button')) {
+    const on = b.dataset.cat === qCat;
+    b.style.background = on ? '#c8922e' : '#3a2a18';
+    b.style.color = on ? '#2a1c10' : '#cbb684';
+  }
+  const list = qPanel.querySelector('#qList');
+  const items = QUESTS.filter(q => q.cat === qCat);
+  let h = '';
+  for (const q of items) {
+    const cur = qStats[q.stat] || 0;
+    const done = qDone.has(q.id);
+    const pct = Math.min(100, Math.round(cur / q.target * 100));
+    h += `<div style="border:2px solid ${done ? '#7bd88f' : '#6a543a'};border-radius:8px;padding:5px 8px;${done ? 'background:#2a3a22' : ''}">
+     <div style="font-size:12px;font-weight:900">${done ? '✅ ' : ''}${q.name}</div>
+     <div style="font-size:11px;color:#a89268">${q.desc}</div>
+     <div style="font-size:10px;color:#c8a86a">${done ? '已达成' : `进度 ${Math.min(cur, q.target)}/${q.target}（${pct}%）`}</div></div>`;
+  }
+  list.innerHTML = h;
+}
+qHud.addEventListener('pointerdown', e => { e.preventDefault(); renderQuestPanel(); qPanel.style.display = 'flex'; });
+refreshQuestHud();
+window.__questsDebug = {
+  total: () => QUESTS.length,
+  stats: () => ({...qStats}),
+  done: () => qDone.size,
+  add: (stat, n) => { qAdd(stat, n); return qDone.size; },
+  set: (stat, v) => { qSet(stat, v); return qDone.size; },
+  info: () => ({total: QUESTS.length, done: qDone.size, pending: [...qPending], cats: QCATS.map(([c, n]) => [c, QUESTS.filter(q => q.cat === c).length])}),
+};
 invEl.addEventListener('pointerdown', e => {
   const slot = e.target.closest('.slot');
   if (!slot) return;
@@ -835,13 +1019,18 @@ invEl.addEventListener('pointerdown', e => {
   if (it.icon === '🍰') {
     invRemove('🍰', 1);
     hunger = Math.min(100, hunger + 20);
-    updateMeters();
+    updateMeters(); qAdd('eat');
     say('吃下樱花饼，饱腹感 +20% 🍰');
   } else if (it.icon === '🍎') {
     invRemove('🍎', 1);
     hunger = Math.min(100, hunger + 15);
-    updateMeters();
+    updateMeters(); qAdd('eat');
     say('咔嚓一口苹果，饱腹感 +15% 🍎');
+  } else if (it.icon === '🍖') {
+    invRemove('🍖', 1);
+    hunger = Math.min(100, hunger + 25);
+    updateMeters(); qAdd('eat');
+    say('肉干真香，饱腹感 +25% 🍖');
   } else if (it.icon === '🩹') {
     invRemove('🩹', 1);
     playerHP = Math.min(natuHP(natu.level), playerHP + natuHP(natu.level) * 0.35);
@@ -854,6 +1043,8 @@ invEl.addEventListener('pointerdown', e => {
 const keys = {};
 addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+// 窗口失焦时清空按键：防止按住移动键切走后人物永远走个不停
+addEventListener('blur', () => { for (const k of Object.keys(keys)) keys[k] = false; });
 let joy = {x:0, y:0, id:null};
 const joyEl = document.getElementById('joy'), knob = document.getElementById('knob');
 function setJoy(t){
@@ -987,7 +1178,14 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   spawnSlime: (x, z) => spawnSlime(x, z),
   chests: () => chests.map(c => ({x:c.x, z:c.z, opened:c.opened, d:+Math.hypot(c.x-pos.x, c.z-pos.z).toFixed(1)})),
   houses: () => houses.map(h => ({x:h.x, z:h.z, chest:!!h.chest})),
-  hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}) };
+  hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}),
+  stars: () => stars.filter(x => x.visible).map(x => [+x.position.x.toFixed(1), +x.position.z.toFixed(1), !!x.fishStar]),
+  time: () => ({day: dayCount, dayT: +dayT.toFixed(3), weather, pos: [+pos.x.toFixed(1), +pos.z.toFixed(1)]}),
+  stuck: () => ({pos: [pos.x, pos.y, pos.z], onGround, vy,
+    rocks: rocks.filter(r => Math.hypot(r.x - pos.x, r.z - pos.z) < 4).map(r => [r.x, r.z, r.r]),
+    stat: staticColliders.filter(c => Math.hypot(c.x - pos.x, c.z - pos.z) < 4).map(c => [c.x, c.z, c.r]),
+    lakeD: Math.hypot(pos.x - 14, pos.z - 16),
+    input: () => ({keys: {...keys}, joy: {x: joy.x, y: joy.y, id: joy.id}}) }) };
 
 // ---------- 桥头路牌与搭桥 ----------
 let bridgeBuilt = false, lastDockHint = -99999;
@@ -997,7 +1195,7 @@ const sBoard = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 0.1), mat(0xc9963f
 sign.position.set(0, 0, 240); scene.add(sign);
 function buildBridge(){
   invRemove('🪵', 5);
-  bridgeBuilt = true;
+  bridgeBuilt = true; qAdd('bridge');
   for (let i = 0; i < 7; i++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 1.6), mat(0x9a6a3a));
     plank.position.set(0, 0.08, 241.5 + i*1.7); plank.castShadow = true; plank.receiveShadow = true;
@@ -1051,6 +1249,7 @@ beam.position.set(0, 13, -30); beam.visible = false; scene.add(beam);
 const beamRing = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.8, 24), new THREE.MeshBasicMaterial({color:0xfff6c0, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
 beamRing.rotation.x = -Math.PI/2; beamRing.position.set(0, 0.06, -30); beamRing.visible = false; scene.add(beamRing);
 function spawnRainbow(){
+  qAdd('rainbow');
   rainbowUp = true;
   rainbow.visible = beam.visible = beamRing.visible = true;
   say('🌈 三朵花收齐，彩虹升起！走进光柱看看！');
@@ -1098,7 +1297,7 @@ function spawnPortal(){
 function usePortal(){
   let next;
   do { next = Math.floor(Math.random()*portalThemes.length); } while (next === themeIdx);
-  themeIdx = next;
+  themeIdx = next; qAdd('portal');
   applyTheme(portalThemes[next]);
   renderMiniTerrain(portalThemes[next]);
   resetFog();
@@ -1124,9 +1323,9 @@ function tryFish(){
   } else {
     fishState = 0;
     const s = fishStars.find(x => x.visible && !x.caught);
-    if (s) { s.caught = true; s.position.set(pos.x, pos.y + 1.4, pos.z); say('钓上来一颗星星！⭐'); }
+    if (s) { s.caught = true; s.position.set(pos.x, pos.y + 1.4, pos.z); qAdd('fishStar'); say('钓上来一颗星星！⭐'); }
     else if (constipated) { constipated = false; constDays = 0; saveNatu(); say('把鱼放回了水里，肚子舒服多了 💧'); }
-    else { hunger = Math.min(100, hunger + 40); updateMeters(); say('钓到一条鱼，美餐一顿 🐟'); }
+    else { hunger = Math.min(100, hunger + 40); updateMeters(); qAdd('fish'); qAdd('eat'); say('钓到一条鱼，美餐一顿 🐟'); }
   }
 }
 
@@ -1222,6 +1421,7 @@ const clockEl = document.getElementById('clock');
 function collectStar(s){
   if (!invAdd('⭐')) { say('背包满啦，腾个格子再来拿星星 🎒'); return false; }
   s.visible = false; got++;
+  qAdd('star');
   updateHud();
   say(got === TOTAL ? '最后一颗！' : `捡到星星 ${got}/${TOTAL}！`);
   if (got === 1 && !natu.onboardingDone) spawnNatu();
@@ -1244,7 +1444,7 @@ function pickNear(){
     if (!s.visible) continue;
     if (Math.hypot(s.position.x - pos.x, s.position.z - pos.z) > PICK_R) continue;
     if (!invAdd('⭐')) { full = true; continue; }
-    s.visible = false; got++; gotN++; updateHud();
+    s.visible = false; got++; gotN++; qAdd('star'); updateHud();
     if (got === 1 && !natu.onboardingDone) spawnNatu();
     if (got === TOTAL) {
       over = true;
@@ -1257,7 +1457,7 @@ function pickNear(){
     if (fl.picked || fl.grow < 1) continue;
     if (Math.hypot(fl.g.position.x - pos.x, fl.g.position.z - pos.z) > PICK_R) continue;
     if (!invAdd('🌸')) { full = true; continue; }
-    fl.picked = true; scene.remove(fl.g); flowerPicked++; gotN++;
+    fl.picked = true; scene.remove(fl.g); flowerPicked++; gotN++; qAdd('flower');
     if (flowerPicked === 3) spawnRainbow(); else say(`🌸 收下花朵 ${flowerPicked}/3！`);
   }
   if (gotN > 1) say(`拾捡了 ${gotN} 样东西！`);
@@ -1308,8 +1508,8 @@ function regionAt(x, z){
   }
   return null;
 }
-// ---------- 区域地皮：湖边草绿、樱花林粉、灯塔青砖、风车小屋木板（贴在沙地层顶面0.7之上） ----------
-const GROUND_Y = 0.75;
+// ---------- 区域地皮：湖边草绿、樱花林粉、灯塔青砖、风车小屋木板（贴在地面之上） ----------
+const GROUND_Y = 0.05; // 区域地皮贴在地面之上（沙滩层已与地面齐平）
 { // 湖边一圈绿草地（环形，露出湖水）
   const gp = new THREE.Mesh(new THREE.RingGeometry(7.6, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
   gp.rotation.x = -Math.PI/2; gp.position.set(14, GROUND_Y, 16); gp.receiveShadow = true; scene.add(gp);
@@ -1474,6 +1674,7 @@ function refreshChests(){
   }
 }
 function openChest(c){
+  qAdd('chest');
   c.opened = true; c.openT = 0.001;
   houseCols.push({x: c.x, z: c.z, r: 0.25});
   if (Math.random() < 0.55) { // 食物
@@ -1504,6 +1705,7 @@ function spawnSlime(x, z){
   scene.add(g); slimes.push(g);
 }
 function killSlime(s){
+  qAdd('killSlime'); qAdd('killAll');
   scene.remove(s); slimes.splice(slimes.indexOf(s), 1);
   if (invAdd('🟢')) say('史莱姆化成一滩粘液 🟢');
   else say('史莱姆化了，但背包满了拿不动粘液 🎒');
@@ -1746,7 +1948,8 @@ function loop(){
     // ---- 昼夜与天气 ----
     const prevDayT = dayT;
     dayT = (dayT + dt / DAY_LEN) % 1;
-    if (dayT < prevDayT) { dayCount++; spawnDailyStars(); refreshChests(); }
+    if (dayT < prevDayT) { dayCount++; qSet('day', dayCount); spawnDailyStars(); refreshChests(); }
+    if (prevDayT < 2/3 && dayT >= 2/3) qAdd('night');
     clockEl.textContent = `第${dayCount}天 · ${dayT < 1/3 ? '上午' : dayT < 2/3 ? '下午' : '晚上'}`;
     // ---- 饥饿与健康 ----
     hunger = Math.max(0, hunger - dt * 0.35);
@@ -1886,6 +2089,7 @@ function loop(){
     if (weatherTimer <= 0) {
       if (weather === 'clear') {
         weather = Math.random() < 0.5 ? 'wind' : 'rain';
+        qAdd(weather === 'wind' ? 'wind' : 'rain');
         weatherTimer = weather === 'wind' ? 12 : 16;
         say(weather === 'wind' ? '起风啦，树摇得厉害！🌬️' : '下雨啦，地上出现小水洼 🌧️');
       } else { weather = 'clear'; weatherTimer = 25 + Math.random()*25; say('天晴了 ☀️'); }
@@ -1935,7 +2139,7 @@ function loop(){
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
       for (const c of houseCols) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true; // 房屋墙体实体
       if (Math.hypot(nx - 14, nz - 16) < 6.9 && !onBridge && !onIslet) blocked = true; // 湖水不可行走
-      if (!blocked) { pos.x = nx; pos.z = nz; }
+      if (!blocked) { pos.x = nx; pos.z = nz; qWalkAdd(Math.hypot(dx, dz)); }
       player.rotation.y = Math.atan2(dx, dz);
       walkT += dt * 12;
     }
@@ -1983,7 +2187,7 @@ function loop(){
       if (axePickup.position.distanceTo(new THREE.Vector3(pos.x, 0.5, pos.z)) < 1.8 && pickupT === 0) {
         if (!invAdd('🪓')) { say('背包满啦，腾个格子再来捡斧头 🎒'); }
         else {
-          hasAxe = true;
+          hasAxe = true; qAdd('axe');
           scene.remove(axePickup);
           chopBtn.style.display = 'block';
           goldAxePickup.visible = true;
@@ -2000,7 +2204,7 @@ function loop(){
       if (goldAxePickup.position.distanceTo(new THREE.Vector3(pos.x, 0.5, pos.z)) < 1.8) {
         if (!invAdd('🪙')) { say('背包满啦，腾个格子再来拿金斧头 🎒'); }
         else {
-          hasGoldAxe = true;
+          hasGoldAxe = true; qAdd('goldAxe');
           scene.remove(goldAxePickup);
           say('🪙 金斧头到手！现在一斧一棵树！');
         }
@@ -2062,11 +2266,14 @@ function loop(){
         if (t.falling === 1 && !t.counted) {
           t.counted = true;
           if (t.cherry) { // 樱花树：掉落樱花与树脂，不计入木头
+            qAdd('chopCherry');
             const gotF = invAdd('🌸', 2), gotR = invAdd('🟠');
             if (gotF || gotR) say('樱花树倒下，掉落 🌸×2 和树脂 🟠');
             else say('背包满啦，樱花和树脂拿不动了 🎒');
           } else {
             fallenCount++;
+            qAdd('chop');
+            if (regionAt(t.x, t.z)?.id === 'r4') qAdd('chopMush');
             if (invAdd('🪵')) {
               const fi = [6, 12, 18].indexOf(fallenCount);
               if (fi >= 0 && !flowersGrown[fi]) { flowersGrown[fi] = true; growFlower(fi); }
@@ -2103,7 +2310,7 @@ function loop(){
       if (!fl.picked && fl.grow >= 1 && Math.hypot(pos.x - fl.g.position.x, pos.z - fl.g.position.z) < 1.7) {
         if (!invAdd('🌸')) { say('背包满啦，腾个格子再来摘花 🎒'); }
         else {
-          fl.picked = true; scene.remove(fl.g); flowerPicked++;
+          fl.picked = true; scene.remove(fl.g); flowerPicked++; qAdd('flower');
           if (flowerPicked === 3) spawnRainbow();
           else say(`🌸 收下花朵 ${flowerPicked}/3！`);
         }
@@ -2164,7 +2371,11 @@ function loop(){
     if (regionTick > 0.5) {
       regionTick = 0;
       const cr = regionAt(pos.x, pos.z);
-      if (cr && !regionExplored[cr.id]) { regionExplored[cr.id] = true; saveNatu(); }
+      if (cr && !regionExplored[cr.id]) { regionExplored[cr.id] = true; qAdd('rg_' + cr.id); saveNatu(); }
+      qGrantPending();
+      for (const [lid, , lx, lz] of Q_LANDMARKS) {
+        if (Math.hypot(pos.x - lx, pos.z - lz) < 12 && now - (qLmLast[lid] || 0) > 30000) { qLmLast[lid] = now; qAdd('lm_' + lid); }
+      }
     }
     for (const sp of regionSprites) {
       const d = sp.position.distanceTo(camera.position);
@@ -2231,9 +2442,9 @@ function loop(){
           if (feedProg >= 1) {
             feedProg = 0;
             invRemove('⭐', 1);
-            natu.fed++;
+            natu.fed++; qAdd('feed');
             let leveled = false;
-            if (natu.fed >= starsNeeded(natu.level)) { natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true; }
+            if (natu.fed >= starsNeeded(natu.level)) { natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true; qSet('natuLv', natu.level); }
             natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡，玩家回血
             barBg.visible = barFill.visible = false;
             saveNatu();
