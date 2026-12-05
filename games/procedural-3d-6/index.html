@@ -599,7 +599,7 @@ axeInHand.visible = false; armRP.add(axeInHand);
 scene.add(player);
 const pos = new THREE.Vector3(0, 0, 26);
 let vy = 0, onGround = true, walkT = 0;
-let chopT = 0, pickupT = 0;
+let chopT = 0, pickupT = 0, swingS = 0, fishBlend = 0;
 
 // ---------- 接触阴影 + 接地分界环：脚下贴地软影与清晰接地线，随坡面起伏、随昼夜强弱 ----------
 const blob = new THREE.Mesh(
@@ -1191,6 +1191,7 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   chests: () => chests.map(c => ({x:c.x, z:c.z, opened:c.opened, d:+Math.hypot(c.x-pos.x, c.z-pos.z).toFixed(1)})),
   houses: () => houses.map(h => ({x:h.x, z:h.z, chest:!!h.chest})),
   hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}),
+  anim: () => ({armR:+armRP.rotation.x.toFixed(3), armL:+armLP.rotation.x.toFixed(3), body:+bodyG.rotation.x.toFixed(3), chopT:+chopT.toFixed(3), fishB:+fishBlend.toFixed(2)}),
   stars: () => stars.filter(x => x.visible).map(x => [+x.position.x.toFixed(1), +x.position.z.toFixed(1), !!x.fishStar]),
   time: () => ({day: dayCount, dayT: +dayT.toFixed(3), weather, pos: [+pos.x.toFixed(1), +pos.z.toFixed(1)]}),
   stuck: () => ({pos: [pos.x, pos.y, pos.z], onGround, vy,
@@ -1362,7 +1363,7 @@ function chop(){
     if (d < mbd) { mbd = d; mb = m; }
   }
   if (mb) {
-    chopT = 0.45;
+    chopT = 0.55;
     mb.hp -= 25; mb.flashT = 0.12; mb.scale.setScalar(1.25);
     if (mb.hp <= 0) killMonster(mb, '打跑了影子怪，掉下一颗星星 ⭐');
     else say(`挥斧击中了影子怪！${mb.hp > 25 ? `还剩 ${mb.hp} 血` : '再来一下！'}`);
@@ -1375,7 +1376,7 @@ function chop(){
     if (d < bbd) { bbd = d; bb = b; }
   }
   if (bb) {
-    chopT = 0.45;
+    chopT = 0.55;
     bb.hp--; bb.flashT = 0.12; bb.scale.setScalar(1.2);
     if (bb.hp <= 0) killBear(bb);
     else say(`挥斧击中熊！它怒了，再打 ${bb.hp} 下`);
@@ -1388,7 +1389,7 @@ function chop(){
     if (d < sbd) { sbd = d; sb = s; }
   }
   if (sb) {
-    chopT = 0.45;
+    chopT = 0.55;
     sb.hp--; sb.flashT = 0.12; sb.scale.setScalar(1.25);
     if (sb.hp <= 0) killSlime(sb);
     else say(`啪叽！史莱姆抖了抖，再打 ${sb.hp} 下`);
@@ -1409,7 +1410,7 @@ function chop(){
     if (d < bd) { bd = d; best = t; }
   }
   if (!best) { say('附近没有树，走近一点'); return; }
-  chopT = 0.45;
+  chopT = 0.55;
   best.chops++; best.shake = 0.25;
   const need = hasGoldAxe ? 1 : 3;
   if (best.chops >= need) {
@@ -2117,8 +2118,11 @@ function loop(){
     for (const c of chests) {
       if (c.opened && c.openT > 0) {
         c.openT = Math.min(1, c.openT + dt * 4);
-        c.lid.rotation.x = -c.openT * 1.9;
-        c.lid.position.z = -c.openT * 0.3;
+        // 开盖带一点弹性过冲：掀开时先甩过头再稳稳落回
+        const q = c.openT, c1 = 1.70158, c3 = c1 + 1;
+        const back = 1 + c3 * Math.pow(q - 1, 3) + c1 * Math.pow(q - 1, 2);
+        c.lid.rotation.x = -back * 1.9;
+        c.lid.position.z = -back * 0.3;
       }
     }
     bright = Math.max(0, Math.min(1, Math.sin(dayT*Math.PI*2)*1.3 + 0.1));
@@ -2207,7 +2211,10 @@ function loop(){
     updateGroundContact(gh);
 
     // ---- 角色动画 ----
-    const swing = moving ? Math.sin(walkT) : 0;
+    // 摆臂摆腿用平滑值过渡：停下时动作缓缓收回，不瞬间定住
+    const swingRaw = moving ? Math.sin(walkT) : 0;
+    swingS += (swingRaw - swingS) * Math.min(1, dt * 10);
+    const swing = swingS;
     legLP.rotation.x = swing * 0.7; legRP.rotation.x = -swing * 0.7;
     headG.rotation.z = moving ? Math.sin(walkT*2)*0.03 : Math.sin(now/900)*0.02;
     if (pickupT > 0) {
@@ -2218,16 +2225,30 @@ function loop(){
       bodyG.position.y = -bow * 0.42;
       if (pickupT === 0) { axeInHand.visible = true; say('斧头到手！去找发亮的树砍一砍 🪓'); }
     } else if (chopT > 0) {
+      // 挥斧三段式：举斧蓄力（缓出）→ 快速劈下（缓入）→ 收势归位（缓入出），首尾不再瞬跳
       chopT = Math.max(0, chopT - dt);
-      const p = 1 - chopT / 0.45;
-      armRP.rotation.x = -2.2 + Math.sin(p * Math.PI) * 2.9;
-      bodyG.rotation.x = Math.sin(p * Math.PI) * 0.18;
-      if (chopT === 0) armRP.rotation.x = 0;
+      const p = 1 - chopT / 0.55;
+      let armA;
+      if (p < 0.32) { const q = p / 0.32; armA = -2.4 * (1 - Math.pow(1 - q, 3)); }
+      else if (p < 0.52) { const q = (p - 0.32) / 0.2; armA = -2.4 + 3.1 * q * q; }
+      else { const q = (p - 0.52) / 0.48; const s2 = q * q * (3 - 2 * q); const rest = hasAxe ? -0.15 : 0; armA = rest + (0.7 - rest) * (1 - s2); }
+      armRP.rotation.x = armA;
+      const leanQ = Math.max(0, Math.min(1, (p - 0.3) / 0.42));
+      bodyG.rotation.x = Math.sin(leanQ * Math.PI) * 0.18;
     } else {
       bodyG.rotation.x = moving ? 0.06 : 0;
       bodyG.position.y = moving ? Math.abs(Math.sin(walkT)) * 0.05 : Math.sin(now/600) * 0.02;
       armLP.rotation.x = -swing * 0.5;
       armRP.rotation.x = hasAxe ? -0.15 + swing * 0.3 : swing * 0.5;
+    }
+    // 钓鱼姿势：平滑混入，持竿静立微微前倾
+    fishBlend += (((fishState > 0 && pickupT === 0 && chopT === 0) ? 1 : 0) - fishBlend) * Math.min(1, dt * 6);
+    if (fishBlend > 0.001) {
+      const holdL = -1.1 + Math.sin(now/500) * 0.06;
+      const holdR = -0.85 + Math.sin(now/500 + 1) * 0.06;
+      armLP.rotation.x += (holdL - armLP.rotation.x) * fishBlend;
+      armRP.rotation.x += (holdR - armRP.rotation.x) * fishBlend;
+      bodyG.rotation.x += (0.12 - bodyG.rotation.x) * fishBlend;
     }
 
     // 捡斧头判定
@@ -2306,14 +2327,18 @@ function loop(){
       if (t.falling < 1) t.crown.rotation.z = Math.sin(now/700 + t.sway) * 0.025 * windAmp;
       if (t.shake > 0) {
         t.shake -= dt;
-        t.group.rotation.z = Math.sin(now/30) * 0.08 * (t.shake/0.25);
+        // 砍中摇晃：低频阻尼摆动代替高频抖动，起幅与收幅都平滑
+        const el = 0.25 - Math.max(0, t.shake);
+        t.group.rotation.z = Math.sin(el * 34) * 0.07 * Math.exp(-el * 9);
         if (t.shake <= 0) t.group.rotation.z = 0;
       }
       if (t.falling > 0 && t.falling < 1) {
         t.falling = Math.min(1, t.falling + dt*1.4);
-        // 倒下后平躺在地上：转约 86°，树干贴地
-        t.group.rotation.z = t.falling * 1.5;
-        t.group.position.y = t.baseY - t.falling * 0.08;
+        // 倒下带重力感：越倒越快，落地后小幅回弹两下停稳
+        const fe = t.falling * t.falling;
+        t.group.rotation.z = fe * 1.5;
+        t.group.position.y = t.baseY - fe * 0.08;
+        if (t.falling === 1) t.bounce = 0.5;
         if (t.falling === 1 && !t.counted) {
           t.counted = true;
           if (t.cherry) { // 樱花树：掉落樱花与树脂，不计入木头
@@ -2347,6 +2372,13 @@ function loop(){
         t.group.scale.setScalar(k);
         t.group.position.y = t.baseY - t.vanish * 0.4;
         if (t.vanish === 1) { scene.remove(t.group); t.vanish = 2; }
+      }
+      // 落地回弹：倒地后小幅弹两下停稳，不再瞬间僵住
+      if (t.bounce > 0) {
+        t.bounce -= dt;
+        const bp = 0.5 - Math.max(0, t.bounce);
+        t.group.rotation.z = 1.5 + Math.sin(bp * 24) * 0.05 * Math.exp(-bp * 6);
+        if (t.bounce <= 0) t.group.rotation.z = 1.5;
       }
     }
     if (marksDirty) { updateMarks(); marksDirty = false; } // 障碍标记环随树倒下同步消失
