@@ -675,6 +675,44 @@ console.log('套件19：方块画笔审计');
   ok(typeof bp.initBlockPaint==='function'&&bp.BP_MAX===20000,'修复后模块仍可独立加载');
 }
 
+// ---------- 套件20：区域探索（200米区域格+11×11探索图+🧭热图面板） ----------
+console.log('套件20：区域探索');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_CELL===200&&ex.EX_TOTAL===121,'区域边长200米、探索图121格');
+  ok(ex.regionKey(250,0)==='1|0'&&ex.regionKey(-250,-50)==='-2|-1','世界坐标换区域（floor除法负坐标正确）');
+  ok(ex.regionKey(0,0)==='0|0'&&ex.inMap(0,0)&&ex.inMap(5,5)&&ex.inMap(-5,-5),'出生点与图内边界在图');
+  ok(!ex.inMap(6,0)&&!ex.inMap(0,-6),'图外区域不记录');
+  const bad=ex.sanitizeExplore({'1|0':1,'6|0':1,'bad':1,'2|2':2,'-9|0':1,[3]:1});
+  ok(Object.keys(bad).length===1&&bad['1|0']===1,'存档清洗（图外/坏键/非1值丢弃）');
+  ok(Object.keys(ex.sanitizeExplore(null)).length===0&&Object.keys(ex.sanitizeExplore([1])).length===0,'空与数组输入返回空表');
+  const g=ex.exploreGrid({'0|0':1,'1|0':1});
+  ok(g.length===11&&g[0].length===11&&g[5][5]===true&&g[5][6]===true&&g[5][4]===false,'探索图网格11×11且到访点亮');
+  // 行为：桩 localStorage + getPlayer，进新区域点亮并toast，同区域不重复
+  const store=new Map([['gw3d_explore_v1','{"1|0":1}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const toasts=[]; 
+  const api=ex; api.disposeExplore?.();
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[250,0]});
+  ex.tick();
+  ok(toasts.length===0,'存档已有区域不重复toast');
+  ex.disposeExplore();
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[450,50]});
+  ex.tick();
+  ok(toasts.length===1&&toasts[0].includes('2/121'),'进新区域首次发现toast并计数');
+  const saved=JSON.parse(store.get('gw3d_explore_v1'));
+  ok(saved['1|0']===1&&saved['2|0']===1&&Object.keys(saved).length===2,'到访区域随发现写入本机存档');
+  ex.tick();
+  ok(toasts.length===1,'同区域重复tick不重复计数');
+  ex.disposeExplore();
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[2500,0]});
+  ex.tick();
+  ok(toasts.length===1,'远离出生点的图外区域不记录不toast');
+  // index.html 接线关键点
+  ok(html.includes("exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ]})"),'主页面接入探索模块（玩家位置钩子）');
+  ok(html.includes('if(exploreApi&&exploreApi.tick)exploreApi.tick();'), '主循环每秒驱动探索检测');
+}
+
 // ---------- 套件20：规划蓝图+矩形拖放+撤销（环世界式编辑器对标） ----------
 console.log('套件20：规划蓝图+矩形拖放+撤销');
 {

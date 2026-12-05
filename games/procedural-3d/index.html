@@ -1729,6 +1729,7 @@ function animate(){
   if(weatherPlusApi)weatherPlusApi.tick(dt,t); // 天气加强包：雪/雾/雷暴/流星
   if(ecoApi)ecoApi.tick(dt);
   if(questApi)questApi.tick(); // 任务包：跨天检测
+  if(exploreApi&&exploreApi.tick)exploreApi.tick(); // 探索包：区域到访检测
   if(creaturesApi)creaturesApi.tick(dt); // 可爱生物包
   if(soundApi)soundApi.tick(dt); // 声音环境包
   let py;
@@ -1845,6 +1846,11 @@ let questApi=null;
 import('./dlc/quests.js').then(m=>{
   questApi=m.initQuests({toast});
 }).catch(e=>console.warn('quests module load failed',e));
+// 区域探索包：200米区域格+11×11探索图+🧭热图面板（dlc/explore.js）
+let exploreApi=null;
+import('./dlc/explore.js').then(m=>{
+  exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ]});
+}).catch(e=>console.warn('explore module load failed',e));
 // 可爱生物包：兔子/小鹿/狐狸/小鸡/蝴蝶（dlc/creatures.js）
 let creaturesApi=null;
 import('./dlc/creatures.js').then(m=>{
