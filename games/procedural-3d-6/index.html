@@ -13,6 +13,9 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
  box-shadow:0 2px 0 #4a2c12, inset 0 1px 0 #b07a45;text-shadow:1px 1px 0 #3a2410;pointer-events:none}
 #hud .bar{display:inline-block;width:64px;height:8px;background:#3a2410;border-radius:4px;vertical-align:middle;margin:0 4px;overflow:hidden}
 #hud .bar i{display:block;height:100%;background:linear-gradient(#ffe27a,#e8a020);border-radius:4px}
+#clock{position:fixed;top:8px;right:8px;z-index:5;font:700 13px/1.5 "PingFang SC","Microsoft YaHei",monospace;color:#fff;background:#00000055;padding:4px 12px;border-radius:999px}
+#mini{position:fixed;top:44px;right:8px;z-index:5;width:110px;height:110px;border:3px solid #4a2c12;border-radius:8px;
+ background:#1a2632;box-shadow:0 2px 0 #4a2c12, inset 0 1px 0 #b07a45;image-rendering:pixelated;pointer-events:none}
 #inv{position:fixed;left:14px;top:64px;z-index:5;display:flex;gap:5px}
 #inv .slot{width:34px;height:34px;border:2px solid #fff;border-radius:10px;background:#fffdf0e8;display:flex;align-items:center;justify-content:center;font-size:17px;position:relative}
 #inv .slot .n{position:absolute;right:3px;bottom:0;font-size:10px;font-weight:900;color:#52718a;text-shadow:0 0 3px #fff}
@@ -20,8 +23,23 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #msg{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:5;font:700 15px "PingFang SC","Microsoft YaHei",monospace;
  color:#fff;text-shadow:1px 1px 0 #000,0 0 8px #0008;background:#000000a0;padding:6px 14px;border-radius:8px;
  pointer-events:none;opacity:0;transition:opacity .25s;max-width:86vw;text-align:center}
-#tip{position:fixed;top:8px;right:8px;z-index:5;font:500 11px "PingFang SC","Microsoft YaHei",monospace;color:#ffffffcc;
+#tip{position:fixed;top:162px;right:8px;z-index:5;font:500 11px "PingFang SC","Microsoft YaHei",monospace;color:#ffffffcc;
  text-shadow:1px 1px 0 #000;background:#00000070;padding:4px 8px;border-radius:6px;pointer-events:none;text-align:right}
+#mpBtn{position:fixed;left:8px;top:110px;z-index:6;font:700 12px "PingFang SC","Microsoft YaHei";color:#fff;
+ background:#7a4fc9cc;border:2px solid #fff7;border-radius:8px;padding:6px 10px;cursor:pointer;text-shadow:1px 1px 0 #0008}
+#mpTag{position:fixed;left:8px;top:150px;z-index:5;font:700 11px "PingFang SC","Microsoft YaHei",monospace;color:#fff;background:#00000055;padding:3px 8px;border-radius:999px;display:none}
+#mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#000000a0}
+#mpPanel .card{width:min(88vw,340px);background:#2e3f52;border:3px solid #4a2c12;border-radius:12px;padding:16px;color:#fff;
+ font:700 14px "PingFang SC","Microsoft YaHei";box-shadow:0 6px 0 #00000060}
+#mpPanel h3{margin:0 0 10px;font-size:18px;color:#ffe27a;text-shadow:1px 1px 0 #000}
+#mpPanel label{font-size:12px;color:#ffffffcc}
+#mpPanel input{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border:2px solid #ffffff55;border-radius:8px;
+ background:#1a2632;color:#fff;font:700 14px monospace}
+#mpPanel .row{display:flex;gap:8px;margin-top:8px}
+#mpPanel .row button{flex:1;padding:9px;border:0;border-radius:8px;font:900 14px "PingFang SC","Microsoft YaHei";cursor:pointer}
+#mpCreate{background:#5abf5a;color:#fff}#mpJoin{background:#4a90d9;color:#fff}
+#mpClose{background:#00000040;color:#fff;flex:0 0 44px !important}
+#mpInfo{margin-top:10px;font:700 12px "PingFang SC","Microsoft YaHei",monospace;color:#ffe27a;word-break:break-all;line-height:1.6}
 #joy{position:fixed;left:18px;bottom:18px;width:110px;height:110px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff44;z-index:6;display:none;touch-action:none}
 #joyk{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#ffffffcc;box-shadow:0 2px 6px #0008}
 .btn{position:fixed;z-index:6;width:64px;height:64px;border-radius:50%;border:3px solid #fff7;color:#fff;
@@ -36,13 +54,30 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 <body>
 <div id="wrap"><canvas id="game"></canvas></div>
 <div id="hud"></div>
+<div id="clock">第1天 · 上午</div>
 <div id="inv"></div>
 <div id="msg"></div>
+<canvas id="mini" width="120" height="120"></canvas>
 <div id="tip">WASD/方向键移动 · E 砍树 · F 钓鱼<br>砍树升级斧头：木斧→铜斧→钢斧→金斧→铱斧<br>砍倒 3 棵树有几率出现传送阵，去别的岛看看</div>
 <div id="joy"><div id="joyk"></div></div>
 <button class="btn" id="bChop">砍</button>
 <button class="btn" id="bFish">钓</button>
 <div id="banner"><h1>🌈 星光回来了！</h1><p>集齐 15 颗星星，星光小岛恢复星光啦！继续砍树、钓鱼、升级斧头吧～</p></div>
+<button id="mpBtn">🌐 联机</button>
+<div id="mpTag"></div>
+<div id="mpPanel"><div class="card">
+ <h3>🌐 联机同玩</h3>
+ <label>你的昵称</label>
+ <input id="mpName" maxlength="8" placeholder="岛民">
+ <label>房间码（创建自动生成，加入填朋友的）</label>
+ <input id="mpCode" maxlength="4" placeholder="如 8K2F" style="text-transform:uppercase">
+ <div class="row">
+  <button id="mpCreate">创建房间</button>
+  <button id="mpJoin">加入房间</button>
+  <button id="mpClose">✕</button>
+ </div>
+ <div id="mpInfo">创建后把 4 位房间码告诉朋友，或把带 ?room= 的链接发给对方，即可同岛游玩。</div>
+</div></div>
 <script>
 (async()=>{
 // ================= 基础 =================
@@ -110,6 +145,58 @@ function renderTerrain(T){
  for(const [x,y] of edge){tg.fillStyle='#7fc4e8';tg.fillRect(x|0,(y+3)|0,TILE,1);tg.fillRect(x|0,(y+11)|0,TILE,1);}
 }
 renderTerrain(THEMES[0]);
+
+// ================= 小地图（战争迷雾） =================
+const MINI=120,miniCv=document.getElementById('mini'),mg=miniCv.getContext('2d');
+mg.imageSmoothingEnabled=false;
+const miniTer=document.createElement('canvas');miniTer.width=MINI;miniTer.height=MINI;
+const mtg=miniTer.getContext('2d');
+function renderMiniTerrain(){
+ mtg.imageSmoothingEnabled=false;
+ mtg.clearRect(0,0,MINI,MINI);
+ mtg.drawImage(terr,0,0,WT*TILE,WT*TILE,0,0,MINI,MINI);
+}
+// 迷雾：跑到哪里，哪里就在小地图上点亮
+const FG=80,fogCv=document.createElement('canvas');fogCv.width=FG;fogCv.height=FG;
+const fgc=fogCv.getContext('2d');
+let fogImg=fgc.createImageData(FG,FG);
+function resetFog(){
+ fogImg=fgc.createImageData(FG,FG);
+ for(let i=0;i<FG*FG;i++){fogImg.data[i*4]=10;fogImg.data[i*4+1]=22;fogImg.data[i*4+2]=38;fogImg.data[i*4+3]=255;}
+ fgc.putImageData(fogImg,0,0);
+}
+resetFog();
+function revealFog(){
+ const cx=(P.x/(WT*TILE)*FG)|0,cy=(P.y/(WT*TILE)*FG)|0,RR=6;
+ let dirty=false;
+ for(let y=Math.max(0,cy-RR);y<=Math.min(FG-1,cy+RR);y++)
+  for(let x=Math.max(0,cx-RR);x<=Math.min(FG-1,cx+RR);x++){
+   if(Math.hypot(x-cx,y-cy)>RR)continue;
+   const i=(y*FG+x)*4+3;
+   if(fogImg.data[i]>0){fogImg.data[i]=0;dirty=true;}
+  }
+ if(dirty)fgc.putImageData(fogImg,0,0);
+}
+function drawMini(){
+ mg.clearRect(0,0,MINI,MINI);
+ mg.drawImage(miniTer,0,0);
+ mg.drawImage(fogCv,0,0,FG,FG,0,0,MINI,MINI);
+ const sc=MINI/(WT*TILE);
+ // 传送阵标记（紫色漩涡点）
+ if(portal){
+  const px=portal.x*sc,py=portal.y*sc,pu=(Math.sin(perfNow*0.006)+1)/2;
+  mg.fillStyle='#00000090';mg.beginPath();mg.arc(px,py,5,0,7);mg.fill();
+  mg.fillStyle='#7b4fff';mg.beginPath();mg.arc(px,py,3.5+pu*1.5,0,7);mg.fill();
+  mg.fillStyle='#e8d8ff';mg.beginPath();mg.arc(px,py,1.5,0,7);mg.fill();
+ }
+ // 联机伙伴（紫点）
+ mg.fillStyle='#b06cff';
+ for(const p of peers.values())mg.fillRect(p.x*sc-1.5,p.y*sc-1.5,3,3);
+ // 玩家（白点）
+ mg.fillStyle='#00000090';mg.fillRect(P.x*sc-2.5,P.y*sc-2.5,5,5);
+ mg.fillStyle='#ffffff';mg.fillRect(P.x*sc-1.5,P.y*sc-1.5,3,3);
+}
+renderMiniTerrain();
 
 // ================= 数据 =================
 const trees=[],rocks=[],stars=[],logs=[],chips=[],dust=[],pops=[],fishStars=[],petals=[];
@@ -183,7 +270,8 @@ for(let i=0;i<10;i++){ // 地上星
 }
 // 玩家
 const P={x:CX*TILE+8,y:(CY+10)*TILE,vx:0,vy:0,face:0,walk:0,chopT:0};
-let camX=P.x,camY=P.y,shake=0,dayT=0.3;
+let camX=P.x,camY=P.y,shake=0,dayT=0.1;
+const clockEl=document.getElementById('clock');let dayCount=1;
 // 花田（静态画进地形）
 (function flowerField(){
  const c=LM.flowerField;
@@ -373,6 +461,7 @@ function usePortal(){
  do{next=Math.floor(Math.random()*THEMES.length);}while(next===themeIdx);
  themeIdx=next;
  renderTerrain(THEMES[next]);
+ renderMiniTerrain();resetFog(); // 新地图：刷新小地图底图，迷雾重新探索
  let tries=0;
  while(tries++<300){
   const a=Math.random()*6.28,r=Math.random()*(ISLE-8);
@@ -384,9 +473,68 @@ function usePortal(){
  for(let i=0;i<4;i++)beep(400+i*180,0.12,'sine',0.1,i*0.08);
 }
 
+// ================= 联机（Trystero P2P） =================
+const peers=new Map();
+let mpSend=null,mpTick=0,mpNick='';
+const mpE=id=>document.getElementById(id);
+mpE('mpBtn').onclick=()=>mpE('mpPanel').style.display='flex';
+mpE('mpClose').onclick=()=>mpE('mpPanel').style.display='none';
+mpE('mpName').value=localStorage.getItem('mpName')||'';
+function mpEnter(code){
+ code=code.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+ if(code.length<4){mpE('mpInfo').textContent='请输入 4 位房间码';return;}
+ const nick=(mpE('mpName').value.trim()||'岛民'+(100+Math.random()*900|0)).slice(0,8);
+ localStorage.setItem('mpName',nick);mpNick=nick;
+ mpE('mpInfo').textContent='正在连接联机节点…';
+ import('https://esm.sh/trystero@0.21.6/mqtt').then(mod=>{
+  const room=mod.joinRoom({appId:'starlight-island-pixel-mp'},code);
+  const [send,get]=room.makeAction('st');
+  mpSend=send;
+  get((d,pid)=>{
+   const isNew=!peers.has(pid);
+   const p=peers.get(pid)||{x:d.x,y:d.y,f:0,w:0,chop:false,name:'',seen:0};
+   p.x=d.x;p.y=d.y;p.f=d.f;p.w=d.w;p.chop=d.c;p.name=(d.n||'岛民').slice(0,8);
+   p.seen=performance.now();peers.set(pid,p);
+   if(isNew){say(`👋 ${p.name} 加入了小岛！`);beep(660,0.1,'triangle');}
+  });
+  room.onPeerJoin(()=>{say('🤝 有伙伴连上了！');beep(880,0.12,'triangle');});
+  room.onPeerLeave(pid=>{const p=peers.get(pid);if(p)say(`👋 ${p.name} 离开了小岛`);peers.delete(pid);});
+  mpE('mpPanel').style.display='none';
+  mpE('mpTag').style.display='block';mpE('mpTag').textContent=`🌐 房间 ${code}`;
+  mpE('mpInfo').textContent=`已加入房间 ${code}！把链接 ?room=${code} 发给朋友即可一起玩。进度（星星/木头）各自独立。`;
+  say('🌐 联机成功，和小伙伴同岛啦！');
+  beep(523,0.1,'triangle');beep(784,0.14,'triangle',0.12,0.1);
+ }).catch(()=>{mpE('mpInfo').textContent='❌ 联机节点连接失败，请检查网络后重试。';});
+}
+mpE('mpCreate').onclick=()=>{
+ let c='';const ch='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+ for(let i=0;i<4;i++)c+=ch[Math.random()*ch.length|0];
+ mpE('mpCode').value=c;mpEnter(c);
+};
+mpE('mpJoin').onclick=()=>{
+ const c=mpE('mpCode').value.trim().toUpperCase();
+ if(!c){mpE('mpInfo').textContent='请先输入 4 位房间码';return;}
+ mpEnter(c);
+};
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom)setTimeout(()=>mpEnter(urlRoom),600);
+
 // ================= 更新 =================
 function update(dt){
- dayT=(dayT+dt/150)%1;
+ // 昼夜：上午1分钟+下午1分钟+晚上1分钟，一天共3分钟
+ const prevDayT=dayT;
+ dayT=(dayT+dt/180)%1;
+ if(dayT<prevDayT)dayCount++;
+ clockEl.textContent=`第${dayCount}天 · ${dayT<1/3?'上午':dayT<2/3?'下午':'晚上'}`;
+ // 小地图迷雾：随移动逐步点亮
+ revealFog();
+ // 联机同步：每 0.1s 广播位置与动作，清理 6 秒未更新的伙伴
+ if(mpSend){
+  mpTick+=dt;
+  if(mpTick>0.1){mpTick=0;mpSend({x:Math.round(P.x),y:Math.round(P.y),f:P.face,w:P.walk,c:P.chopT>0,n:mpNick});}
+  const now=performance.now();
+  for(const [pid,p] of peers)if(now-p.seen>6000)peers.delete(pid);
+ }
  let mx=(keys['a']||keys['arrowleft']?-1:0)+(keys['d']||keys['arrowright']?1:0)+joyV[0];
  let my=(keys['w']||keys['arrowup']?-1:0)+(keys['s']||keys['arrowdown']?1:0)+joyV[1];
  const m=Math.hypot(mx,my);
@@ -610,6 +758,31 @@ function drawPlayer(){
  if(f!==0)R(f===2?3:-5,-12-bob*0.3,2,5,'#8a5a2e');
  g.restore();
 }
+function drawPeer(p){
+ const bob=Math.abs(Math.sin(p.w))*1.5;
+ g.save();g.translate(Math.round(p.x),Math.round(p.y));
+ g.fillStyle='#00000035';g.beginPath();g.ellipse(0,1,6,3,0,0,7);g.fill();
+ const f=p.f;
+ const lo=Math.sin(p.w)*2;
+ R(-3,-6+(f!==1?lo*0.5:0),2,6,'#5a3a8a');R(1,-6-(f!==1?lo*0.5:0),2,6,'#5a3a8a');
+ R(-3,-1,2,2,'#5d3820');R(1,-1,2,2,'#5d3820');
+ R(-4,-13-bob*0.3,8,8,'#9b6fd9');R(-4,-13-bob*0.3,8,2,'#7a4fc9');
+ const swing=p.chop?Math.sin(perfNow*0.02)*1.2-0.4:0;
+ g.save();g.translate(f===2?-5:5,-11-bob*0.3);g.rotate(f===1?-swing:swing);
+ R(-1,0,2,6,'#e8b88a');
+ g.restore();
+ if(f!==1)R(f===2?4:-6,-11-bob*0.3,2,5,'#e8b88a');
+ R(-4,-21-bob*0.3,8,8,'#e8b88a');
+ R(-4,-22-bob*0.3,8,3,'#3a2a4a');R(-5,-21-bob*0.3,2,4,'#3a2a4a');R(3,-21-bob*0.3,2,4,'#3a2a4a');
+ g.restore();
+ // 名牌
+ g.save();g.translate(Math.round(p.x),Math.round(p.y));
+ g.font='700 8px monospace';g.textAlign='center';
+ const nm=p.name||'岛民',tw=g.measureText(nm).width;
+ g.fillStyle='#000000aa';g.fillRect(-tw/2-3,-34,tw+6,10);
+ g.fillStyle='#ffe27a';g.fillText(nm,0,-26);
+ g.restore();
+}
 let perfNow=0;
 function draw(){
  perfNow=performance.now();
@@ -670,6 +843,7 @@ function draw(){
    g.fillStyle='#e8d8ff';g.fillRect((px+Math.cos(a)*r)|0,(py+Math.sin(a)*r*0.5)|0,3,3);
   }
  }});
+ for(const p of peers.values())list.push({y:p.y,d:()=>drawPeer(p)});
  list.push({y:P.y,d:drawPlayer});
  // 地标加入深度排序
  list.push({y:LM.falls.y+14,d:drawFalls});
@@ -694,8 +868,14 @@ function draw(){
    g.fillText('！',(bobber.x-3)|0,(bobber.y-14)|0);}
  }
  g.restore();
- const night=Math.max(0,Math.cos(dayT*Math.PI*2))*0.55;
+ // 昼夜：晚上时段渐变（1.9~2.2 渐暗、2.2~2.8 全暗、2.8~3.0 破晓）
+ const ph=dayT*3;let night=0;
+ if(ph>=1.9&&ph<2.2)night=(ph-1.9)/0.3*0.55;
+ else if(ph>=2.2&&ph<2.8)night=0.55;
+ else if(ph>=2.8)night=(3-ph)/0.2*0.55;
+ night=Math.max(0,Math.min(0.55,night));
  if(night>0.02){g.fillStyle=`rgba(18,28,70,${night})`;g.fillRect(0,0,IW,IH);
+  // 萤火虫
   for(let i=0;i<12;i++){
    const fx=(Math.sin(i*7.3)*0.5+0.5)*IW,fy=(Math.cos(i*3.1)*0.5+0.5)*IH;
    if(Math.sin(perfNow*0.003+i*2)>0){g.fillStyle='#fff7ae';g.fillRect(fx|0,fy|0,2,2);}
@@ -707,6 +887,7 @@ function draw(){
  }
  ctx.fillStyle='#1a2632';ctx.fillRect(0,0,cv.width,cv.height);
  ctx.drawImage(buf,0,0,cv.width,cv.height);
+ drawMini();
 }
 // ================= 主循环 =================
 let last=performance.now();
