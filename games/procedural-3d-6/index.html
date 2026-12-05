@@ -600,6 +600,7 @@ scene.add(player);
 const pos = new THREE.Vector3(0, 0, 26);
 let vy = 0, onGround = true, walkT = 0;
 let chopT = 0, pickupT = 0, swingS = 0, fishBlend = 0;
+let sitState = null; // 坐蒲凳状态：{x, z, yaw, baseY}
 
 // ---------- 接触阴影 + 接地分界环：脚下贴地软影与清晰接地线，随坡面起伏、随昼夜强弱 ----------
 const blob = new THREE.Mesh(
@@ -1072,8 +1073,8 @@ joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; joyEl.setPoin
 joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) setJoy(e); });
 const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = 'translate(0,0)'; } };
 joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercancel', endJoy);
-document.getElementById('jump').addEventListener('pointerdown', () => { if (onGround && !over) { vy = 9.5; onGround = false; } });
-addEventListener('keydown', e => { if (e.key === ' ' && onGround && !over) { vy = 9.5; onGround = false; } });
+document.getElementById('jump').addEventListener('pointerdown', () => { if (onGround && !over && !sitState) { vy = 9.5; onGround = false; } });
+addEventListener('keydown', e => { if (e.key === ' ' && onGround && !over && !sitState) { vy = 9.5; onGround = false; } });
 
 // 相机：拖动转视角
 let camYaw = Math.PI / 4, camPitch = 0.2, dragId = null, lastX = 0, lastY = 0;
@@ -1201,7 +1202,7 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   chests: () => chests.map(c => ({x:c.x, z:c.z, opened:c.opened, d:+Math.hypot(c.x-pos.x, c.z-pos.z).toFixed(1)})),
   houses: () => houses.map(h => ({x:h.x, z:h.z, chest:!!h.chest})),
   hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}),
-  anim: () => ({armR:+armRP.rotation.x.toFixed(3), armL:+armLP.rotation.x.toFixed(3), body:+bodyG.rotation.x.toFixed(3), chopT:+chopT.toFixed(3), fishB:+fishBlend.toFixed(2)}),
+  anim: () => ({armR:+armRP.rotation.x.toFixed(3), armL:+armLP.rotation.x.toFixed(3), body:+bodyG.rotation.x.toFixed(3), chopT:+chopT.toFixed(3), fishB:+fishBlend.toFixed(2), legL:+legLP.rotation.x.toFixed(3), sit: sitState ? {x:+sitState.x.toFixed(2), baseY:+sitState.baseY.toFixed(2)} : null}),
   jp: () => ({fade:+jpHouse.fade.toFixed(2), n:jpHouse.meshes.length, op:+(jpHouse.meshes[0]?.material.opacity??1).toFixed(2), cam:[camera.position.x, camera.position.y, camera.position.z].map(v=>+v.toFixed(2))}),
   stars: () => stars.filter(x => x.visible).map(x => [+x.position.x.toFixed(1), +x.position.z.toFixed(1), !!x.fishStar]),
   time: () => ({day: dayCount, dayT: +dayT.toFixed(3), weather, pos: [+pos.x.toFixed(1), +pos.z.toFixed(1)]}),
@@ -1366,6 +1367,18 @@ function updateHud(){
   hud.textContent = `⭐ ${got}/${TOTAL} · 🌸${flowerPicked}/3 · ⏱${Math.round((performance.now() - t0)/1000)}秒 · ${hasGoldAxe ? '🪙' : hasAxe ? '🪓' : '…'}`;
 }
 function chop(){
+  // 坐着时按 E 起身；靠近蒲凳按 E 坐下（面朝茶几）——都不要求带斧头
+  if (sitState) { sitState = null; return; }
+  let ub = null, ubd = 2.1;
+  for (const c of cushions) {
+    const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+    if (d < ubd) { ubd = d; ub = c; }
+  }
+  if (ub) {
+    sitState = { x: ub.x, z: ub.z, yaw: Math.atan2(jpHouse.jx - ub.x, 0.001), baseY: groundHeightSafe(ub.x, ub.z) - 0.66 };
+    say('在小蒲凳上坐下了，再按 E 起身 🍵');
+    return;
+  }
   if (over || !hasAxe || chopT > 0 || pickupT > 0) return;
   // 身边有影子怪时优先反击
   let mb = null, mbd = 2.6;
@@ -1737,42 +1750,42 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   }
   g.position.set(jx, groundHeight(jx, jz), jz);
   scene.add(g);
-  // 屋内榻榻米：后侧两排草席垫（深色包边），前半留空走动
+  // 屋内榻榻米：后侧两排大幅垫（深色包边），单张 3.2m 长够角色躺下，前半留空走动
   const tatamiM = mat(0x94a65a, false, {roughness:1});
   const tatamiEdgeM = mat(0x2e2a24, false, {roughness:1});
-  for (const tz of [-5.3, -3.5]) {
-    for (const tx of [-5.2, -2.6, 0, 2.6, 5.2]) {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 1.6), tatamiEdgeM);
+  for (const tz of [-5.3, -3.1]) {
+    for (const tx of [-5.4, -1.8, 1.8, 5.4]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.06, 2.2), tatamiEdgeM);
       edge.position.set(tx, 0.15, tz); edge.receiveShadow = true; g.add(edge);
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.06, 1.48), tatamiM);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(3.18, 0.06, 2.08), tatamiM);
       pad.position.set(tx, 0.16, tz); pad.receiveShadow = true; g.add(pad);
     }
   }
-  // 屋内茶几：矮木桌摆在榻榻米中间，桌上一壶两杯
+  // 屋内茶几：矮木桌摆在榻榻米中间，桌上一壶两杯（与蒲凳同比例放大）
   const tableM = mat(0x5a3a26, false, {roughness:0.85});
-  const tTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.95), tableM);
-  tTop.position.set(0, 0.46, -4.4); tTop.castShadow = true; tTop.receiveShadow = true; g.add(tTop);
-  for (const [lx, lz] of [[-0.72, -4.76], [0.72, -4.76], [-0.72, -4.04], [0.72, -4.04]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.09), tableM);
-    leg.position.set(lx, 0.27, lz); leg.castShadow = true; g.add(leg);
+  const tTop = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.14, 1.6), tableM);
+  tTop.position.set(0, 0.76, -4.4); tTop.castShadow = true; tTop.receiveShadow = true; g.add(tTop);
+  for (const [lx, lz] of [[-1.22, -5.01], [1.22, -5.01], [-1.22, -3.79], [1.22, -3.79]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.55, 0.15), tableM);
+    leg.position.set(lx, 0.415, lz); leg.castShadow = true; g.add(leg);
   }
   const potM = mat(0x2f3a3e, false, {roughness:0.4, metalness:0.3});
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 12), potM);
-  pot.position.set(-0.35, 0.59, -4.4); pot.castShadow = true; g.add(pot);
-  const potKnob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), potM);
-  potKnob.position.set(-0.35, 0.7, -4.4); g.add(potKnob);
-  for (const [cx2, cz3] of [[0.15, -4.62], [0.35, -4.18]]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.06, 10), potM);
-    cup.position.set(cx2, 0.53, cz3); g.add(cup);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.3, 12), potM);
+  pot.position.set(-0.6, 0.98, -4.4); pot.castShadow = true; g.add(pot);
+  const potKnob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), potM);
+  potKnob.position.set(-0.6, 1.16, -4.4); g.add(potKnob);
+  for (const [cx2, cz3] of [[0.26, -4.77], [0.6, -4.03]]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.1, 10), potM);
+    cup.position.set(cx2, 0.86, cz3); g.add(cup);
   }
-  // 蒲凳：茶几两侧各一只圆蒲团
+  // 蒲凳：茶几两侧各一只大圆蒲团，走近按 E 可以坐下
   const cushionM = mat(0x9a4a3a, false, {roughness:1});
   const cushionTopM = mat(0xb06050, false, {roughness:1});
-  for (const px2 of [-1.55, 1.55]) {
-    const csh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.16, 16), cushionM);
-    csh.position.set(px2, 0.2, -4.4); csh.castShadow = true; csh.receiveShadow = true; g.add(csh);
-    const cshTop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 16), cushionTopM);
-    cshTop.position.set(px2, 0.3, -4.4); cshTop.castShadow = true; g.add(cshTop);
+  for (const px2 of [-2.8, 2.8]) {
+    const csh = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.8, 0.3, 16), cushionM);
+    csh.position.set(px2, 0.27, -4.4); csh.castShadow = true; csh.receiveShadow = true; g.add(csh);
+    const cshTop = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.09, 16), cushionTopM);
+    cshTop.position.set(px2, 0.47, -4.4); cshTop.castShadow = true; g.add(cshTop);
   }
   // 屋内吊灯：挂在后侧角落，暖光点光源照亮榻榻米
   const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), mat(0x4a3222, false, {roughness:1}));
@@ -1825,6 +1838,9 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   seg2(DOOR2/2, HD2/2, HW2/2, HD2/2);
 }
 function houseDoorDist(h){ return Math.hypot(pos.x - h.x, pos.z - (h.z + 2.2)); }
+
+// 蒲凳位置（世界坐标）：供坐下交互判定
+const cushions = [{x: jpHouse.jx - 2.8, z: jpHouse.jz - 4.4}, {x: jpHouse.jx + 2.8, z: jpHouse.jz - 4.4}];
 
 // ---------- 宝箱：每天每间房 55% 概率刷一个，开了就没了，次日再刷 ----------
 const chests = [];
@@ -2345,7 +2361,8 @@ function loop(){
     mx += joy.x; mz += joy.y;
     const mag = Math.hypot(mx, mz);
     const moving = mag > 0.12;
-    if (moving) {
+    if (moving && sitState) sitState = null; // 一动就起身
+    if (moving && !sitState) {
       const sp = 8.5 * (constipated ? 0.7 : 1) * Math.min(1, mag);
       const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
       const rx = -fz, rz = fx;
@@ -2374,6 +2391,11 @@ function loop(){
     } else {
       pos.y = gh;
     }
+    // 坐着时锁定在蒲凳上，高度对齐蒲凳面
+    if (sitState) {
+      pos.x = sitState.x; pos.z = sitState.z; pos.y = sitState.baseY;
+      player.rotation.y = sitState.yaw;
+    }
     // 抬高 0.18：靴底（原点下约 0.18）正好落在地面，脚与地面有清晰分界
     player.position.set(pos.x, pos.y + 0.18, pos.z);
     updateGroundContact(gh);
@@ -2383,7 +2405,9 @@ function loop(){
     const swingRaw = moving ? Math.sin(walkT) : 0;
     swingS += (swingRaw - swingS) * Math.min(1, dt * 10);
     const swing = swingS;
-    legLP.rotation.x = swing * 0.7; legRP.rotation.x = -swing * 0.7;
+    // 坐蒲凳时腿向前伸平放（髋部枢轴转到水平），起身平滑收回
+    legLP.rotation.x += ((sitState ? -Math.PI/2 : swing * 0.7) - legLP.rotation.x) * Math.min(1, dt * 10);
+    legRP.rotation.x += ((sitState ? -Math.PI/2 : -swing * 0.7) - legRP.rotation.x) * Math.min(1, dt * 10);
     headG.rotation.z = moving ? Math.sin(walkT*2)*0.03 : Math.sin(now/900)*0.02;
     if (pickupT > 0) {
       pickupT = Math.max(0, pickupT - dt);
