@@ -19,6 +19,7 @@ export const BEH_CONSTS={
   PROJ_SPEED:6, PROJ_LIFE:3, PROJ_HIT_R:0.55, PROJ_CAP:24,
   CHARGE_WINDUP:0.7, CHARGE_DUR:0.45, CHARGE_SPEED:9, CHARGE_CD:4, CHARGE_HIT_R:1.0, CHARGE_MIN:2.2, CHARGE_MAX:8,
   MELEE_WINDUP:0.45, MELEE_WINDUP_BREAK:2.2, // 玩法优化0231：近战攻击前摇0.45s，抬手期间走出2.2米攻击落空
+  RETREAT_HP:0.3, RETREAT_DUR:2.5, // 玩法优化0226：普通怪血量低于30%恐慌后撤2.5s拉开距离（一次性，精英不适用）
 };
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
@@ -39,6 +40,10 @@ export function initCombat(ctx){
   buildHud();
   combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
+  try{ // 只读调试钩子：E2E/管理员观测本地怪位置与血量、手动落技能（0226撤退实测用）
+    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp}));
+    window.__tdSkill=combatSkill;
+  }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
   fetch(MANIFEST_URL).then(r=>r.json()).then(m=>{ manifest=m; }).catch(()=>{});
   // 世界里已有的出生点方块（刷新/重进后恢复）
@@ -244,7 +249,7 @@ function spawnFromBlock(b,forceMon){
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
       atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
-      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0};
+      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0};
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -480,6 +485,27 @@ export function combatTick(dt,t){
     if(m.boss&&!m.enraged&&m.hp<m.maxhp*0.3){
       m.enraged=true; m.spd*=1.5; m.atk=Math.round(m.atk*1.3);
       C.toast('⚠️ '+(m.cfg.name||'精英')+' 狂暴了！');
+    }
+    // 玩法优化0226：普通怪低血恐慌——一次性后撤2.5s拉开距离，期间不索敌不攻击（精英不适用，精英走狂暴）
+    if(!m.boss&&!m.retreated&&m.hp>0&&m.hp<m.maxhp*BEH_CONSTS.RETREAT_HP){
+      m.retreated=true; m.retreatT=BEH_CONSTS.RETREAT_DUR;
+      const pdx=C.playerPos().x-m.root.position.x, pdz=C.playerPos().z-m.root.position.z, pl=Math.hypot(pdx,pdz)||1;
+      m.retreatDx=-pdx/pl; m.retreatDz=-pdz/pl; // 锁定远离触发时玩家位置的方向
+      if(m.actions.atk&&m.actions.atk.isRunning())m.actions.atk.stop();
+    }
+    if(m.retreatT>0){
+      m.retreatT-=dt;
+      const step=m.spd*dt;
+      let nx=m.root.position.x+m.retreatDx*step, nz=m.root.position.z+m.retreatDz*step;
+      if(!C.isWalkable(nx,nz)){ if(C.isWalkable(nx,m.root.position.z))nz=m.root.position.z;
+        else if(C.isWalkable(m.root.position.x,nz))nx=m.root.position.x;
+        else{nx=m.root.position.x;nz=m.root.position.z;} }
+      m.ry=Math.atan2(-m.retreatDx,-m.retreatDz); // 面向追兵倒退走
+      m.root.position.set(nx,C.groundY(nx,nz),nz);
+      m.root.rotation.y=m.ry;
+      if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
+      if(m.mixer)m.mixer.update(dt);
+      continue;
     }
     // 冲锋状态机优先于索敌：蓄力与冲刺期间不重新索敌（方向已锁定，走位可躲）
     if(beh==='charge'&&m.state!=='idle'){

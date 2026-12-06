@@ -3359,6 +3359,18 @@ console.log('套件22：近战攻击前摇');
   ok(!/if\(m\.atkCd<=0\)\{\s*\n\s*m\.atkCd=MONSTER_HIT_CD;\s*\n\s*if\(m\.actions\.atk\)\{m\.actions\.atk\.reset\(\);m\.actions\.atk\.play\(\);\}\s*\n\s*if\(tgt==='me'\)damagePlayer/.test(src),'旧版即时结算路径已移除');
   ok(src.includes('windupT:0'),'怪物对象初始化含前摇字段');
 }
-console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
+// ---------- 套件30：低血撤退（玩法优化0226，普通怪血量<30%恐慌后撤2.5s，一次性，精英豁免） ----------
+console.log('套件30：低血撤退');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(combat.BEH_CONSTS.RETREAT_HP===0.3&&combat.BEH_CONSTS.RETREAT_DUR===2.5,'撤退触发线30%/持续2.5s常量导出');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes('!m.boss&&!m.retreated&&m.hp>0&&m.hp<m.maxhp*BEH_CONSTS.RETREAT_HP'),'触发条件：非精英+一次性+存活+血量低于阈值');
+  ok(src.includes('retreatT:0,retreated:false,retreatDx:0,retreatDz:0'),'怪物对象初始化含撤退字段');
+  ok(src.includes('m.retreatT-=dt')&&/if\(m\.retreatT>0\)\{[\s\S]*?continue;/m.test(src),'撤退期间独占移动分支且不索敌攻击');
+  ok(src.includes('m.retreatDx=-pdx/pl'),'撤退方向锁定为远离玩家');
+  ok(/撤退[\s\S]*?if\(beh==='charge'&&m\.state!=='idle'\)/m.test(src),'撤退优先于冲锋状态机');
+  ok(src.includes('window.__tdMonsters')&&src.includes('window.__tdSkill'),'暴露只读观测与技能调试钩子');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
