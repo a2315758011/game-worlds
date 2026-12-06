@@ -3408,7 +3408,7 @@ console.log('套件33：远程压制');
   const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
   ok(src.includes("const rangedType=mon.rangedType||''"),'怪物配置rangedType字段（默认普通单发）');
   ok(/\(mon\.beh==='ranged'&&rangedType==='suppress'\)\?Math\.round\(baseAtk\*BEH_CONSTS\.RANGED_SUPPRESS_DMG\):meleeAtk/.test(src),'压制型单发伤害×0.6（仅远程行为生效，近战配置不误伤）');
-  ok(src.includes('rangedType, flankSide};'),'怪物对象初始化含rangedType字段');
+  ok(src.includes('rangedType, flankSide, terrainAware'),'怪物对象初始化含rangedType字段');
   ok(/const sup=m\.rangedType==='suppress'/.test(src),'施法分支识别压制型');
   ok(/m\.castCd=BEH_CONSTS\.RANGED_CAST_CD\*\(sup\?BEH_CONSTS\.RANGED_SUPPRESS_CD:1\)/.test(src),'压制型施法冷却×1.4');
   ok(/for\(let i=0;i<BEH_CONSTS\.RANGED_SUPPRESS_BOLTS;i\+\+\)\{/.test(src),'三连扇形弹幕循环发射');
@@ -3422,10 +3422,32 @@ console.log('套件34：侧翼包抄');
   ok(combat.BEH_CONSTS.FLANK_ARC===0.6&&combat.BEH_CONSTS.FLANK_NEAR===4,'包抄弧度0.6与直取距离4米常量导出');
   const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
   ok(src.includes('const flankSide=mon.flank?(Math.random()<.5?-1:1):0'),'怪物配置flank字段读取（±1随机翼侧）');
-  ok(src.includes('rangedType, flankSide};'),'怪物对象初始化含flankSide翼侧字段');
+  ok(src.includes('rangedType, flankSide, terrainAware'),'怪物对象初始化含flankSide翼侧字段');
   ok(/if\(m\.flankSide&&dist>BEH_CONSTS\.FLANK_NEAR\)\{/.test(src),'追击分支按翼侧与直取距离进入包抄');
   ok(src.includes('m.flankSide*BEH_CONSTS.FLANK_ARC'),'横向分量按弧度0.6叠加（归一化后绕行）');
   ok(src.includes('flankSide:m.flankSide||0'),'调试钩子回传flankSide');
+}
+
+// ---------- 套件35：地形识别（玩法优化0221，terrainAware:true追击遇阻提前侧移绕行） ----------
+console.log('套件35：地形识别');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(combat.BEH_CONSTS.TERRAIN_LOOK===1.2,'前方探测距离1.2米常量导出');
+  ok(typeof combat.terrainSteer==='function','地形转向纯函数可导出（桩环境可单测）');
+  const steer=combat.terrainSteer, LOOK=1.2;
+  const allOpen=(x,z)=>true;
+  ok(steer(1,0,0,0,10,0,LOOK,allOpen)[0]===1&&steer(1,0,0,0,10,0,LOOK,allOpen)[1]===0,'前方可走保持原向');
+  const wallAhead=(x,z)=>!(x>0.5&&Math.abs(z)<2); // 模拟正前方竖墙：x>0.5且|z|<2不可走
+  const r1=steer(1,0,0,0,10,5,LOOK,wallAhead);
+  ok(r1[0]===0&&Math.abs(r1[1]-1)<1e-9,'前方遇阻侧移且选离目标更近一侧（目标偏+z取+侧）');
+  const r2=steer(1,0,0,0,10,-5,LOOK,wallAhead);
+  ok(r2[0]===0&&Math.abs(r2[1]+1)<1e-9,'两侧均可走时选离目标更近一侧（目标偏-z取-侧）');
+  const r3=steer(1,0,0,0,10,5,LOOK,(x,z)=>!(Math.hypot(x,z)>=2||Math.abs(x)<0.01&&Math.abs(z)<0.01)); // 原点外半径2内全堵
+  ok(r3[0]===1&&r3[1]===0,'两侧全堵保持原向交给滑动回退');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes('terrainAware:!!mon.terrainAware'),'怪物配置terrainAware字段读取');
+  ok(src.includes('if(m.terrainAware){ const ts=terrainSteer(ux,uz,m.root.position.x,m.root.position.z,tx,tz,BEH_CONSTS.TERRAIN_LOOK,C.isWalkable); ux=ts[0]; uz=ts[1]; }'),'追击分支接线地形转向（探测→侧移）');
+  ok(src.includes('terrainAware:!!m.terrainAware'),'调试钩子回传terrainAware');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
