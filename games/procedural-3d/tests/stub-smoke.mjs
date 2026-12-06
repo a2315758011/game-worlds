@@ -3353,7 +3353,7 @@ console.log('套件22：近战攻击前摇');
   const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
   ok(combat.BEH_CONSTS.MELEE_WINDUP===0.45&&combat.BEH_CONSTS.MELEE_WINDUP_BREAK===2.2,'前摇0.45s/落空判定2.2米常量导出');
   const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
-  ok(src.includes('m.windupT=BEH_CONSTS.MELEE_WINDUP'),'起手改为进入前摇（不再立即结算）');
+  ok(src.includes('m.windupT=m.windupDur||BEH_CONSTS.MELEE_WINDUP'),'起手改为进入前摇（0201分型后按时长字段，默认仍0.45s）');
   ok(src.includes("dmgText(C.playerPos().x,C.playerPos().z,'闪避!'"),'前摇期间拉开距离飘「闪避!」');
   ok(src.includes('d2now<=BEH_CONSTS.MELEE_WINDUP_BREAK*BEH_CONSTS.MELEE_WINDUP_BREAK'),'结算时按当时距离判定落空');
   ok(!/if\(m\.atkCd<=0\)\{\s*\n\s*m\.atkCd=MONSTER_HIT_CD;\s*\n\s*if\(m\.actions\.atk\)\{m\.actions\.atk\.reset\(\);m\.actions\.atk\.play\(\);\}\s*\n\s*if\(tgt==='me'\)damagePlayer/.test(src),'旧版即时结算路径已移除');
@@ -3385,6 +3385,19 @@ console.log('套件31：护盾怪');
   ok(/const absorbed=Math\.min\(m\.shield,dmg2\);/.test(src),'盾吸收量=min(剩余盾,伤害)');
   ok(/if\(dmg2>0\)\{[\s\S]*?m\.hp-=dmg2;/.test(src),'破盾前不掉血（dmg2>0才扣血）');
   ok(src.includes('shield:Math.round(m.shield||0)'),'调试钩子回传盾值');
+}
+
+// ---------- 套件32：近战分型（玩法优化0201，重击0.8s前摇×1.8伤/轻击0.25s前摇×0.7伤，默认普通0.45s） ----------
+console.log('套件32：近战分型');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(combat.BEH_CONSTS.MELEE_HEAVY_MULT===1.8&&combat.BEH_CONSTS.MELEE_HEAVY_WINDUP===0.8&&combat.BEH_CONSTS.MELEE_LIGHT_MULT===0.7&&combat.BEH_CONSTS.MELEE_LIGHT_WINDUP===0.25,'分型倍率与前摇常量导出');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes("const meleeType=mon.meleeType||''"),'怪物配置meleeType字段（默认普通）');
+  ok(/meleeType==='heavy'\?Math\.round\(baseAtk\*BEH_CONSTS\.MELEE_HEAVY_MULT\):\(meleeType==='light'\?Math\.round\(baseAtk\*BEH_CONSTS\.MELEE_LIGHT_MULT\):baseAtk\)/.test(src),'攻击力按分型乘区（heavy×1.8/light×0.7）');
+  ok(/meleeType==='heavy'\?BEH_CONSTS\.MELEE_HEAVY_WINDUP:\(meleeType==='light'\?BEH_CONSTS\.MELEE_LIGHT_WINDUP:BEH_CONSTS\.MELEE_WINDUP\)/.test(src),'前摇时长按分型（0.8s/0.25s/默认0.45s）');
+  ok(src.includes('windupDur:meleeWindup'),'怪物对象初始化含分型前摇时长');
+  ok(src.includes('m.windupT=m.windupDur||BEH_CONSTS.MELEE_WINDUP'),'起手按分型时长进前摇');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

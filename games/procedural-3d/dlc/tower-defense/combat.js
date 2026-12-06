@@ -19,6 +19,7 @@ export const BEH_CONSTS={
   PROJ_SPEED:6, PROJ_LIFE:3, PROJ_HIT_R:0.55, PROJ_CAP:24,
   CHARGE_WINDUP:0.7, CHARGE_DUR:0.45, CHARGE_SPEED:9, CHARGE_CD:4, CHARGE_HIT_R:1.0, CHARGE_MIN:2.2, CHARGE_MAX:8,
   MELEE_WINDUP:0.45, MELEE_WINDUP_BREAK:2.2, // 玩法优化0231：近战攻击前摇0.45s，抬手期间走出2.2米攻击落空
+  MELEE_HEAVY_MULT:1.8, MELEE_HEAVY_WINDUP:0.8, MELEE_LIGHT_MULT:0.7, MELEE_LIGHT_WINDUP:0.25, // 玩法优化0201：近战分型——重击长前摇高伤，轻击短前摇低伤
   RETREAT_HP:0.3, RETREAT_DUR:2.5, // 玩法优化0226：普通怪血量低于30%恐慌后撤2.5s拉开距离（一次性，精英不适用）
 };
 
@@ -41,7 +42,7 @@ export function initCombat(ctx){
   combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ // 只读调试钩子：E2E/管理员观测本地怪位置与血量、手动落技能（0226撤退实测用）
-    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0)}));
+    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur}));
     window.__tdSkill=combatSkill;
   }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
@@ -245,12 +246,18 @@ function spawnFromBlock(b,forceMon){
     // 试炼阶段难度：生命/攻击按阶段倍率放大（1-1.7 封顶，由 trial.js 提供，无试炼模块时为 1）
     const diff=(C.trialDiff&&C.trialDiff())||1;
     const maxhp=Math.round(((mon.attrs&&mon.attrs.hp)||100)*diff);
+    // 玩法优化0201：近战分型——heavy重击（抬手0.8s伤害×1.8）、light轻击（抬手0.25s伤害×0.7），默认普通
+    const meleeType=mon.meleeType||'';
+    const baseAtk=Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff);
+    const meleeAtk=meleeType==='heavy'?Math.round(baseAtk*BEH_CONSTS.MELEE_HEAVY_MULT):(meleeType==='light'?Math.round(baseAtk*BEH_CONSTS.MELEE_LIGHT_MULT):baseAtk);
+    const meleeWindup=meleeType==='heavy'?BEH_CONSTS.MELEE_HEAVY_WINDUP:(meleeType==='light'?BEH_CONSTS.MELEE_LIGHT_WINDUP:BEH_CONSTS.MELEE_WINDUP);
     const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
-      atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
+      atk:meleeAtk, spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
       state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
-      shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0))}; // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
+      shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0)), // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
+      windupDur:meleeWindup}; // 0201：近战分型前摇时长
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -626,7 +633,7 @@ export function combatTick(dt,t){
         if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
         if(m.atkCd<=0){
           m.atkCd=MONSTER_HIT_CD;
-          m.windupT=BEH_CONSTS.MELEE_WINDUP; // 0231：先抬手0.45s再结算，伤害延迟到前摇结束
+          m.windupT=m.windupDur||BEH_CONSTS.MELEE_WINDUP; // 0231/0201：先抬手再结算，时长按近战分型（重击0.8s/普通0.45s/轻击0.25s）
           if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
         }
       }
