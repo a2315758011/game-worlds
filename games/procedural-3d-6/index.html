@@ -1362,7 +1362,7 @@ const natuHP = lv => 2000 + Math.pow(2, lv) + 200 * lv;
 const natuAtk = lv => 2000 + Math.pow(2, lv) + 200 * lv; // 攻击与血量同构成长：前期线性过渡+后期指数
 let natu = { onboardingDone: false, level: 1, fed: 0 };
 let regionExplored = {};
-let constDays = 0, constipated = false; // 便秘：饱腹感>80 连续累计满3个游戏日触发
+let constDays = 0, constipated = false; // 便秘：饱腹感>80 连续累计满5个游戏日触发
 try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
@@ -2715,11 +2715,11 @@ function loop(){
     // ---- 饥饿与健康 ----
     hunger = Math.max(0, hunger - dt * 0.35);
     if (hunger <= 0) playerHP = Math.max(0, playerHP - natuHP(natu.level) * 0.02 * dt);
-    // 便秘：饱腹感>80 连续满3个游戏日触发；钓条鱼放回水里解除
+    // 便秘：饱腹感>80 连续满5个游戏日触发；钓条鱼放回水里解除
     if (hunger > 80) {
       if (!constipated && constDays === 0) say('吃得很饱，小心便秘 🌀');
       constDays += dt;
-      if (!constipated && constDays >= DAY_LEN * 3) { constipated = true; saveNatu(); say('吃太多堵住了…钓条鱼放回水里就好 💧'); }
+      if (!constipated && constDays >= DAY_LEN * 5) { constipated = true; saveNatu(); say('吃太多堵住了…钓条鱼放回水里就好 💧'); }
     } else constDays = 0;
     updateMeters();
     if (playerHP <= 0 && !over) {
