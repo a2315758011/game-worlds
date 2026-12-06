@@ -3625,5 +3625,45 @@ console.log('套件80：资源采集节点+资源刷新周期');
   ex.disposeExplore();
   ok(globalThis.__exploreRes().length===0,'清场后资源节点清空');
 }
+
+// ---------- 套件81：稀有资源区域+采集效率显示（玩法优化0451紫色稀有晶簇15~25金币 / 0456面板效率行） ----------
+console.log('套件81：稀有资源区域+采集效率显示');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  function ok2(c){ if(!c) fail++; else pass++; }
+  ok(ex.EX_RARE_REWARD===15,'稀有资源奖励下限常量15');
+  ok(ex.rareReward(()=>0)===15&&ex.rareReward(()=>0.999)===25,'稀有奖励边界15~25金币');
+  ok(ex.resEfficiency()===1,'采集效率恒为×1（狂欢不加成采集）');
+  {const z=ex.rareZonePick(()=>0);ok(z.gx===-5&&z.gz===-5,'rareZonePick(rng=0)取首个非出生格');}
+  {const z=ex.rareZonePick(()=>0.999);ok(z.gx===5&&z.gz===5,'rareZonePick(rng≈1)取末格');}
+  {let bad=0;for(let i=0;i<50;i++){const z=ex.rareZonePick(Math.random);if(!ex.inMap(z.gx,z.gz)||(z.gx===0&&z.gz===0))bad++;}ok(bad===0,'rareZonePick 50次均在图内且非出生格');}
+  // 行为：桩环境验证稀有区格选择、稀有晶簇生成与采集结算
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:()=>{},isWalkable:()=>true,groundY:()=>0});
+  const z0=globalThis.__exploreRareZone();
+  ok(!!z0&&ex.inMap(z0.gx,z0.gz)&&!(z0.gx===0&&z0.gz===0),'进场自动选定稀有区格（图内非出生格）');
+  globalThis.__exploreDebug.forceRareZone(9,9);
+  ok(globalThis.__exploreRareZone().gx===z0.gx&&globalThis.__exploreRareZone().gz===z0.gz,'forceRareZone 图外格被忽略');
+  globalThis.__exploreDebug.forceRareZone(2,2);
+  ok(globalThis.__exploreRareZone().gx===2&&globalThis.__exploreRareZone().gz===2,'forceRareZone 可强制指定图内格');
+  px=500;pz=500; // 站进 2|2 区格中心：20~60米刷新环带全部落在稀有区内
+  for(let i=0;i<4;i++){const ns=globalThis.__exploreRes();if(!ns.length)break;px=ns[0].x;pz=ns[0].z;ex.tick();}
+  ok(globalThis.__exploreRes().length===0,'旧节点全部采集清场');
+  px=500;pz=500; // 重新站位稀有区中心（采集循环会移动玩家坐标）
+  globalThis.__exploreDebug.forceRespawn(); ex.tick();
+  const rare=globalThis.__exploreRes();
+  ok(rare.length===4&&rare.every(n=>n.rare===true),'稀有区内重刷的4个节点均为紫色稀有晶簇');
+  toasts.length=0; px=rare[0].x; pz=rare[0].z; ex.tick();
+  const rt=/采集稀有资源 \+(\d+)金币/.exec(toasts.join(''));
+  ok(!!rt&&+rt[1]>=15&&+rt[1]<=25,'走近稀有晶簇得15~25金币并提示稀有采集');
+  ex.disposeExplore();
+  ok(globalThis.__exploreRareZone()===null,'清场后稀有区格重置');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

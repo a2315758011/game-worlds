@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -8,6 +8,8 @@
 // 探索快捷传送（0436）：面板一键传送到最近宝箱旁3米（冷却60秒，走近才开箱保留探索节奏）；
 // 资源采集节点（0441）：场上常驻绿色晶簇，走近采集得少量金币，比宝箱更近更密集；
 // 资源刷新周期（0446）：采集后节点延迟 EX_RESPAWN_SEC 秒再刷新（与宝箱即时刷新形成节奏差）；
+// 稀有资源区域（0451）：每会话随机一个稀有区格，区内刷紫色稀有晶簇，采集得 15~25 金币；
+// 采集效率显示（0456）：面板展示当前采集效率倍数（金币狂欢只加成开箱，采集恒为基础值）；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -27,6 +29,7 @@ export const EX_RES_N = 4;                // 0441：场上同时存在的资源�
 export const EX_RES_MIN = 20, EX_RES_MAX = 60; // 0441：资源刷新点距玩家距离范围（米，比宝箱近）
 export const EX_RES_PICKUP = 2;           // 0441：采集半径（米）
 export const EX_RESPAWN_SEC = 90;         // 0446：资源节点采集后刷新周期（秒）
+export const EX_RARE_REWARD = 15;         // 0451：稀有资源奖励下限（上限 = 下限+10）
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -108,6 +111,21 @@ export function teleportSpot(px, pz, cx, cz, d) {
 }
 // 纯逻辑：0441 资源采集奖励 3~8 金币（rng 供给随机数）
 export function resReward(rng) { return 3 + Math.floor(rng() * 6); }
+// 纯逻辑：0451 每会话随机选一个稀有资源区格（11×11 内，排除出生格 0|0；rng 供给随机数）
+export function rareZonePick(rng) {
+  const n = EX_TOTAL - 1; // 120 个候选格
+  let idx = Math.floor(rng() * n);
+  for (let gz = -EX_HALF; gz <= EX_HALF; gz++) for (let gx = -EX_HALF; gx <= EX_HALF; gx++) {
+    if (gx === 0 && gz === 0) continue;
+    if (idx === 0) return { gx, gz };
+    idx--;
+  }
+  return { gx: EX_HALF, gz: EX_HALF }; // 兜底（正常不会走到）
+}
+// 纯逻辑：0451 稀有资源采集奖励 15~25 金币（rng 供给随机数）
+export function rareReward(rng) { return EX_RARE_REWARD + Math.floor(rng() * 11); }
+// 纯逻辑：0456 资源采集效率倍数（当前无工具加成恒为 1；金币狂欢只加成开箱，不影响采集）
+export function resEfficiency() { return 1; }
 
 // ---------- 运行时 ----------
 let C = null; // {toast, getPlayer, THREE, scene, addCoin, isWalkable, groundY}
@@ -115,8 +133,9 @@ let found = {};
 let lastRegion = null;
 let uiBadge = null, uiPanel = null;
 const chests = []; // 0416：场上宝箱 {grp,x,z,bonus}
-const resNodes = [];      // 0441：场上资源节点 {grp,x,z}
+const resNodes = [];      // 0441：场上资源节点 {grp,x,z,rare}
 const resRespawnAt = [];  // 0446：待刷新资源节点的到期 tick 时刻
+let rareCell = null;   // 0451：本会话稀有资源区格 {gx,gz}（区内资源节点为紫色稀有晶簇）
 let evt = null;        // 0426：当前世界事件 {type:'frenzy'|'surge', until}（until 为 tick 秒数）
 let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
@@ -153,12 +172,12 @@ function spawnChest(bonus) {
   for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, 10, EX_CHEST_MIN))) return; }
 }
 function ensureChests() { while (chests.length < EX_CHEST_N) { const before = chests.length; spawnChest(); if (chests.length === before) break; } }
-// 0441：资源节点网格（绿色晶簇感：绿色八面体+浅绿底座，待机缓转）
-function resMesh(THREE) {
+// 0441：资源节点网格（绿色晶簇感：绿色八面体+浅绿底座，待机缓转；0451 稀有变体为紫色大晶体）
+function resMesh(THREE, rare) {
   const grp = new THREE.Group();
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshLambertMaterial({ color: 0x5fbf6e }));
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(rare ? 0.7 : 0.55), new THREE.MeshLambertMaterial({ color: rare ? 0xb07fe0 : 0x5fbf6e }));
   crystal.position.y = 0.75;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.25, 6), new THREE.MeshLambertMaterial({ color: 0x9dc79a }));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.25, 6), new THREE.MeshLambertMaterial({ color: rare ? 0xd8c2f0 : 0x9dc79a }));
   base.position.y = 0.12;
   grp.add(crystal); grp.add(base);
   return grp;
@@ -170,11 +189,12 @@ function spawnRes() {
   if (!p || p.length < 2) return;
   const put = s => {
     if (C.isWalkable && !C.isWalkable(s.x, s.z)) return false;
-    const grp = resMesh(C.THREE);
+    const rare = !!rareCell && regionKey(s.x, s.z) === rareCell.gx + '|' + rareCell.gz; // 0451：落在稀有区格内=稀有晶簇
+    const grp = resMesh(C.THREE, rare);
     const y = (typeof C.groundY === 'function') ? C.groundY(s.x, s.z) : 0;
     grp.position.set(s.x, y, s.z);
     C.scene.add(grp);
-    resNodes.push({ grp, x: s.x, z: s.z });
+    resNodes.push({ grp, x: s.x, z: s.z, rare });
     return true;
   };
   for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, EX_RES_MIN, EX_RES_MAX))) return; }
@@ -218,6 +238,7 @@ export function initExplore(ctx) {
     try { found = sanitizeExplore(JSON.parse(ls.getItem(EX_STORE_KEY) || '{}')); } catch (e) { found = {}; }
   }
   buildUI();
+  rareCell = rareZonePick(Math.random); // 0451：每会话随机一个稀有资源区格
   ensureChests(); // 0416：进场铺宝箱（无场景环境时静默跳过）
   ensureRes();    // 0441：进场铺资源节点
   try { // 只读调试钩子：E2E/桩环境单测/管理员观测宝箱点位、探索进度、线索与世界事件
@@ -232,8 +253,10 @@ export function initExplore(ctx) {
     G.__exploreEvent = () => evt ? { type: evt.type, remain: Math.max(0, evt.until - tickCount) } : null;
     G.__exploreDebug = { forceEvent: t => startEvent(t === 'surge' ? 'surge' : 'frenzy') }; // 仅调试/E2E用
     G.__exploreTeleport = doTeleport; // 0436：快捷传送（E2E/调试用，与面板按钮同路）
-    G.__exploreRes = () => resNodes.map(r => ({ x: +r.x.toFixed(2), z: +r.z.toFixed(2) })); // 0441：只读资源节点
+    G.__exploreRes = () => resNodes.map(r => ({ x: +r.x.toFixed(2), z: +r.z.toFixed(2), rare: !!r.rare })); // 0441：只读资源节点（0451 含稀有标记）
+    G.__exploreRareZone = () => rareCell ? { ...rareCell } : null; // 0451：只读稀有资源区格
     G.__exploreDebug.forceRespawn = () => { for (let i = 0; i < resRespawnAt.length; i++) resRespawnAt[i] = tickCount; }; // 0446：调试/E2E用，待刷新节点立即到期
+    G.__exploreDebug.forceRareZone = (gx, gz) => { if (inMap(gx, gz)) rareCell = { gx, gz }; }; // 0451：调试/E2E用，强制指定稀有区格
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -293,9 +316,9 @@ function tickRes(p) {
     if (r.grp && r.grp.children && r.grp.children[0] && r.grp.children[0].rotation) r.grp.children[0].rotation.y += 0.03; // 晶体缓转（视觉，观感待真机）
     const dx = p[0] - r.x, dz = p[1] - r.z;
     if (dx * dx + dz * dz > EX_RES_PICKUP * EX_RES_PICKUP) continue;
-    const coin = resReward(Math.random);
+    const coin = r.rare ? rareReward(Math.random) : resReward(Math.random); // 0451：稀有晶簇 15~25，普通 3~8
     if (typeof C.addCoin === 'function') C.addCoin(coin);
-    if (C.toast) C.toast(`🌿 采集资源 +${coin}金币`);
+    if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币` : `🌿 采集资源 +${coin}金币`);
     if (C.scene && r.grp) C.scene.remove(r.grp);
     resNodes.splice(i, 1);
     resRespawnAt.push(tickCount + EX_RESPAWN_SEC); // 0446：延迟刷新（区别于宝箱即时刷新）
@@ -336,20 +359,26 @@ function refreshUI() {
   for (let gz = -EX_HALF; gz <= EX_HALF; gz++) for (let gx = -EX_HALF; gx <= EX_HALF; gx++) {
     const lit = grid[ri / 11 | 0][ri % 11]; ri++;
     const isPlayer = gx === pc.gx && gz === pc.gz, isChest = chestCells.has(gx + '|' + gz);
+    const isRare = !!rareCell && gx === rareCell.gx && gz === rareCell.gz; // 0451：稀有资源区格紫框标记
     let bg = lit ? '#79d887' : 'repeating-linear-gradient(45deg,#dfe7f0 0 3px,#ccd7e4 3px 6px)'; // 未到访=迷雾斜纹
-    let extra = isPlayer ? 'box-shadow:0 0 0 2px #4a90d9 inset;' : (isChest ? 'box-shadow:0 0 0 2px #f5b942 inset;' : '');
+    let extra = isPlayer ? 'box-shadow:0 0 0 2px #4a90d9 inset;' : (isChest ? 'box-shadow:0 0 0 2px #f5b942 inset;' : (isRare ? 'box-shadow:0 0 0 2px #b07fe0 inset;' : ''));
     html += `<span style="width:14px;height:14px;border-radius:3px;background:${bg};${extra}"></span>`;
   }
-  html += '</div><div style="color:#8a97a3;margin-top:2px">🔵你在的位置 · 🟨金框=宝箱 · 迷雾=未到访</div>';
+  html += '</div><div style="color:#8a97a3;margin-top:2px">🔵你在的位置 · 🟨金框=宝箱 · 🟪紫框=稀有资源区 · 迷雾=未到访</div>';
   // 0421：可追踪线索（最近宝箱方位距离 + 最近未探索区域方向）
   if (p && p.length >= 2) {
     const nc = nearestChest(p[0], p[1], chests);
     if (nc) html += `<div style="margin-top:5px">🔍 最近宝箱：${nc.dir} · 约${nc.dist}米</div>`;
     const nr = nearestChest(p[0], p[1], resNodes); // 0441：最近资源节点线索（复用最近点算法）
     if (nr) html += `<div>🌿 最近资源：${nr.dir} · 约${nr.dist}米</div>`;
+    if (rareCell) { // 0451：稀有资源区方位线索（指向区格中心）
+      const rcx = rareCell.gx * EX_CELL + EX_CELL / 2, rcz = rareCell.gz * EX_CELL + EX_CELL / 2;
+      html += `<div>💎 稀有资源区：${dirLabel(rcx - p[0], rcz - p[1])}方向</div>`;
+    }
     const ue = unexploredDir(p[0], p[1], found);
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
+    html += `<div>⛏ 采集效率：×${resEfficiency()}${(evt && evt.type === 'frenzy') ? '（金币狂欢仅开箱双倍）' : ''}</div>`; // 0456：效率行如实显示，狂欢不加成采集
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
     if (typeof C.setPlayer === 'function' && nc) {
       if (tickCount < tpReadyAt) html += `<button id="exTpBtn" disabled style="margin-top:5px;padding:4px 10px;border-radius:8px;border:1.5px solid #e3ecdf;background:#eef2f6;color:#8a97a3;font-size:12px;cursor:not-allowed">⚡ 冷却中 ${Math.ceil(tpReadyAt - tickCount)}秒</button>`;
@@ -367,6 +396,7 @@ export function disposeExplore() {
   chests.length = 0;
   if (C && C.scene) for (const r of resNodes) C.scene.remove(r.grp); // 0441：清场带走资源节点
   resNodes.length = 0; resRespawnAt.length = 0;
+  rareCell = null; // 0451：稀有区格一并清场
   evt = null; tickCount = 0; nextEventAt = EX_EVENT_EVERY; // 0426：事件状态一并清场
   tpReadyAt = 0; // 0436：传送冷却一并清场
   C = null;
