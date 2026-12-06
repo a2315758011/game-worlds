@@ -159,13 +159,17 @@ const HILLS = [
   {x:-16, z:-18, r:16, h:11},
   {x:20,  z:-22, r:10, h:7},
 ];
+const R3_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]; // 风车小屋台地（与 REGIONS r3 保持一致）
+function r3PlateauH(x, z){ // 风车小屋地势高出一点点：台地内 0.25m
+  return inPoly(x, z, R3_POLY) ? 0.25 : 0;
+}
 function groundHeight(x, z){
   let h = 0;
   for (const hl of HILLS) {
     const d = Math.hypot(x - hl.x, z - hl.z);
     if (d < hl.r) h = Math.max(h, hl.h * (Math.cos(d / hl.r * Math.PI) + 1) / 2);
   }
-  return h;
+  return Math.max(h, r3PlateauH(x, z));
 }
 
 // ---------- 小岛 ----------
@@ -378,8 +382,8 @@ const cabinBody = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 5), mat(0xa8794a));
 const cabinRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), mat(0x8a5230)); cabinRoof.position.y = 5.3; cabinRoof.rotation.y = Math.PI/4; cabinRoof.castShadow = true; cabin.add(cabinRoof);
 const cabinDoor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, 0.12), mat(0x6e4326)); cabinDoor.position.set(0, 1, 2.55); cabin.add(cabinDoor);
 const cabinWin = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.12), new THREE.MeshBasicMaterial({color:0xffd98a})); cabinWin.position.set(1.8, 2.4, 2.55); cabin.add(cabinWin);
-cabin.position.set(-40, 0, 80); cabin.rotation.y = -0.5; scene.add(cabin);
-const millTower = new THREE.Mesh(new THREE.ConeGeometry(1.9, 9, 8), mat(0xd8cbb2)); millTower.position.set(-48, 4.5, 76); millTower.castShadow = true; scene.add(millTower);
+cabin.position.set(-40, groundHeight(-40, 80), 80); cabin.rotation.y = -0.5; scene.add(cabin);
+const millTower = new THREE.Mesh(new THREE.ConeGeometry(1.9, 9, 8), mat(0xd8cbb2)); millTower.position.set(-48, groundHeight(-48, 76) + 4.5, 76); millTower.castShadow = true; scene.add(millTower);
 const windmillBlades = new THREE.Group();
 for (let b = 0; b < 4; b++) {
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.4, 0.12), mat(0xf6f2ea));
@@ -388,7 +392,7 @@ for (let b = 0; b < 4; b++) {
   windmillBlades.add(holder);
 }
 const hub = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), mat(0x6e4326)); windmillBlades.add(hub);
-windmillBlades.position.set(-48, 8.4, 74.6); scene.add(windmillBlades);
+windmillBlades.position.set(-48, groundHeight(-48, 76) + 8.4, 74.6); scene.add(windmillBlades);
 // 8) 星空许愿池
 const fountain = new THREE.Group();
 const basin = new THREE.Mesh(new THREE.TorusGeometry(3, 0.38, 10, 32), mat(0xd8e8ee)); basin.rotation.x = Math.PI/2; basin.position.y = 0.55; basin.castShadow = true; fountain.add(basin);
@@ -1236,6 +1240,11 @@ invEl.addEventListener('pointerdown', e => {
     hunger = Math.min(100, hunger + 15);
     updateMeters(); qAdd('eat');
     say('咔嚓一口苹果，饱腹感 +15% 🍎');
+  } else if (it.icon === '🫐') {
+    invRemove('🫐', 1);
+    hunger = Math.min(100, hunger + 8);
+    updateMeters(); qAdd('eat');
+    say('甜甜的浆果，饱腹感 +8% 🫐');
   } else if (it.icon === '🍖') {
     invRemove('🍖', 1);
     hunger = Math.min(100, hunger + 25);
@@ -1463,7 +1472,7 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   forceBite: () => { if (fishState === 1) { fishState = 2; fishWindow = 0; } },
   naturalBite: () => { if (fishState === 1) fishBiteAt = 0.01; },
   lake: () => ({waterY: +lake.position.y.toFixed(2), dipC: +lakeDip(14, 16).toFixed(2), dipR7: +lakeDip(21, 16).toFixed(2), dipOut: +lakeDip(24, 16).toFixed(2), starY: +fishStars[0].position.y.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, camYaw: +camYaw.toFixed(2), px: +pos.x.toFixed(2), pz: +pos.z.toFixed(2)}),
-  treeAt: (x, z) => trees.filter(t => Math.hypot(t.x-x, t.z-z) < 4).map(t => ({cherry:!!t.cherry, chops:t.chops, falling:t.falling, d:+Math.hypot(t.x-x, t.z-z).toFixed(2)})),
+  treeAt: (x, z) => trees.filter(t => Math.hypot(t.x-x, t.z-z) < 4).map(t => ({cherry:!!t.cherry, bush:!!t.bush, chops:t.chops, falling:t.falling, d:+Math.hypot(t.x-x, t.z-z).toFixed(2)})),
   give: (icon, n) => invAdd(icon, n),
   slimes: () => slimes.map(s => ({hp:s.hp, d:+Math.hypot(s.position.x-pos.x, s.position.z-pos.z).toFixed(1)})),
   spawnSlime: (x, z) => spawnSlime(x, z),
@@ -1562,7 +1571,6 @@ function applyTheme(t){
   isleTop.material.color.setHex(t.ground);
   patchMeshes.forEach((m, i) => m.material.color.setHex(i%2 ? t.pa : t.pb));
   tuftBase.setHex(t.tuft); updateGrassSeason();
-  grassPatchMat.color.setHex(t.ground);
   hill.material.color.setHex(t.hill);
   hill2.material.color.setHex(t.hill2);
   sand.material.color.setHex(t.sand);
@@ -1857,29 +1865,19 @@ function regionAt(x, z){
   }
   return null;
 }
-// ---------- 区域地皮：统一草地效果（草叶贴图，颜色随主题更换） ----------
+// ---------- 区域地皮：樱花林粉、灯塔青砖（带青苔）、风车小屋木地板（贴在地面之上） ----------
 const GROUND_Y = 0.05; // 区域地皮贴在地面之上（沙滩层已与地面齐平）
-// 区域地皮统一草地效果：共享草叶贴图，颜色随主题更换
-const grassPatchMat = (() => {
-  const gt = new THREE.CanvasTexture(grassTexture()); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(0.5, 0.5); gt.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshStandardMaterial({map: gt, roughness: 0.95});
-  m.color.setHex(portalThemes[0].ground);
-  return m;
-})();
 { // 湖边一圈绿草地（环形，露出湖水；内缘接到湖盆外沿）
-  const gp = new THREE.Mesh(new THREE.RingGeometry(8.3, 11.5, 40), grassPatchMat);
+  const gp = new THREE.Mesh(new THREE.RingGeometry(8.3, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
   gp.rotation.x = -Math.PI/2; gp.position.set(14, GROUND_Y, 16); gp.receiveShadow = true; scene.add(gp);
 }
-function grassTexture(){ // 草地：浅底 + 深浅草叶细条（乘主题色后呈现草地效果）
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#e6efdc'; c.fillRect(0, 0, 64, 64);
-  const cols = ['rgba(70,150,55,0.5)', 'rgba(110,190,80,0.45)', 'rgba(45,105,38,0.4)', 'rgba(255,255,255,0.35)'];
-  for (let i = 0; i < 90; i++) {
-    c.fillStyle = cols[i % cols.length];
-    c.fillRect(Math.random()*64, Math.random()*64, 1.2, 3 + Math.random()*4);
+function inPoly(x, z, poly){ // 点在多边形内（射线法）
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
   }
-  return cv;
+  return inside;
 }
 function brickTexture(){ // 青砖：青灰砖块 + 深缝
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
@@ -1894,6 +1892,9 @@ function brickTexture(){ // 青砖：青灰砖块 + 深缝
   }
   c.fillStyle = 'rgba(255,255,255,0.06)';
   for (let i = 0; i < 40; i++) c.fillRect(Math.random()*128, Math.random()*128, 2, 2);
+  // 淡淡的青苔：绿色半透明斑块
+  c.fillStyle = 'rgba(96,140,80,0.26)';
+  for (let i = 0; i < 14; i++) { c.beginPath(); c.ellipse(Math.random()*128, Math.random()*128, 3 + Math.random()*8, 2 + Math.random()*5, Math.random()*3, 0, 7); c.fill(); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 function plankTexture(){ // 木板：横向板条 + 木纹
@@ -1923,48 +1924,69 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   scene.add(mesh);
   return mesh;
 }
-{ // 樱花林：草地效果（随主题换色）
-  regionPatch(REGIONS.find(r => r.id === 'r2').poly, grassPatchMat);
-}
-{ // 灯塔：草地效果（随主题换色）
-  regionPatch(REGIONS.find(r => r.id === 'r5').poly, grassPatchMat);
-}
-{ // 风车小屋：草地效果（随主题换色）
-  regionPatch(REGIONS.find(r => r.id === 'r3').poly, grassPatchMat);
-}
-{ // 区域地皮草毯：r2/r3/r5 与湖边绿环铺满细密小草突起（单三角叶片，共享 tuftMat：随风摆、随季变色、随主题换色）
-  const inPoly = (x, z, poly) => {
-    let inside = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
-      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+{ // 樱花林：粉地皮 + 星星点点的野花
+  const t = new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const c = cv.getContext('2d'); c.fillStyle = '#e8a8c8'; c.fillRect(0,0,64,64);
+    c.fillStyle = 'rgba(255,200,225,0.5)';
+    for (let i = 0; i < 26; i++) c.fillRect(Math.random()*64, Math.random()*64, 3, 3);
+    return cv; })());
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  regionPatch(REGIONS.find(r => r.id === 'r2').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.95}));
+  // 星星点点的野花：粉/白/黄三色小圆点撒在草地上
+  const poly2 = REGIONS.find(r => r.id === 'r2').poly;
+  let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+  for (const [px, pz] of poly2) { minx = Math.min(minx, px); maxx = Math.max(maxx, px); minz = Math.min(minz, pz); maxz = Math.max(maxz, pz); }
+  const flowerCols = [0xf6b8d4, 0xfaf3e6, 0xf0d070];
+  flowerCols.forEach((fc, fi) => {
+    const fg = new THREE.SphereGeometry(0.07, 6, 5);
+    const fm = new THREE.MeshStandardMaterial({color: fc, roughness: 0.8});
+    const im = new THREE.InstancedMesh(fg, fm, 360);
+    const m4 = new THREE.Matrix4();
+    let placed = 0, guard = 0;
+    while (placed < 360 && guard++ < 20000) {
+      const x = minx + Math.random()*(maxx - minx), z = minz + Math.random()*(maxz - minz);
+      if (!inPoly(x, z, poly2)) continue;
+      m4.makeTranslation(x, GROUND_Y + 0.05, z);
+      im.setMatrixAt(placed++, m4);
     }
-    return inside;
-  };
-  const bladeGeo = new THREE.BufferGeometry();
-  bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.026,0,0, 0.026,0,0, 0,0.17,0], 3));
-  bladeGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1], 3));
-  const patches = REGIONS.filter(r => r.id === 'r2' || r.id === 'r3' || r.id === 'r5').map(r => ({poly: r.poly}));
-  patches.push({ring: true});
+    im.count = placed; im.receiveShadow = true;
+    scene.add(im);
+  });
+}
+{ // 灯塔：青砖地皮（带淡淡青苔）
+  const t = brickTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  regionPatch(REGIONS.find(r => r.id === 'r5').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+}
+{ // 风车小屋：地势抬高 0.25m 的木地板平台（groundHeight 同步垫高）
+  const shape = new THREE.Shape(R3_POLY.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ExtrudeGeometry(shape, {depth: 0.21, bevelEnabled: false});
+  const t = plankTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+  mesh.rotation.x = -Math.PI/2; mesh.position.y = 0.04;
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+{ // 山丘与对岸小岛的草毯：细密小草突起（单三角叶片，共享 tuftMat：随风摆、随季变色、随主题换色）
+  const patches = REGIONS.filter(r => r.id === 'r1' || r.id === 'r6').map(r => ({poly: r.poly}));
   const DENSITY = 4.4, xf = [];
   for (const a of patches) {
-    let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9, area;
-    if (a.ring) { minx = 2.5; maxx = 25.5; minz = 4.5; maxz = 27.5; area = Math.PI*(11.5*11.5 - 8.3*8.3); }
-    else {
-      for (const [px, pz] of a.poly) { minx = Math.min(minx, px); maxx = Math.max(maxx, px); minz = Math.min(minz, pz); maxz = Math.max(maxz, pz); }
-      area = Math.abs(a.poly.reduce((s, p, i) => { const q = a.poly[(i+1)%a.poly.length]; return s + p[0]*q[1] - q[0]*p[1]; }, 0)) / 2;
-    }
+    let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+    for (const [px, pz] of a.poly) { minx = Math.min(minx, px); maxx = Math.max(maxx, px); minz = Math.min(minz, pz); maxz = Math.max(maxz, pz); }
+    const area = Math.abs(a.poly.reduce((s, p, i) => { const q = a.poly[(i+1)%a.poly.length]; return s + p[0]*q[1] - q[0]*p[1]; }, 0)) / 2;
     const n = Math.floor(area * DENSITY);
     let placed = 0, guard = 0;
     while (placed < n && guard < n * 40) {
       guard++;
       const x = minx + Math.random()*(maxx - minx), z = minz + Math.random()*(maxz - minz);
-      const ok = a.ring ? (d => d > 8.3 && d < 11.5)(Math.hypot(x - 14, z - 16)) : inPoly(x, z, a.poly);
-      if (!ok) continue;
+      if (!inPoly(x, z, a.poly)) continue;
+      if (Math.hypot(x - 14, z - 16) < 8.5) continue; // 湖里不长草
       placed++;
-      xf.push({x, z, ry: Math.random()*Math.PI, s: 0.7 + Math.random()*0.7, y: GROUND_Y - 0.02});
+      xf.push({x, z, ry: Math.random()*Math.PI, s: 0.7 + Math.random()*0.7, y: groundHeight(x, z) + 0.02});
     }
   }
+  const bladeGeo = new THREE.BufferGeometry();
+  bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.026,0,0, 0.026,0,0, 0,0.17,0], 3));
+  bladeGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1], 3));
   const carpetIM = new THREE.InstancedMesh(bladeGeo, tuftMat, xf.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   xf.forEach((t, i) => {
@@ -1997,6 +2019,36 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
     scene.add(g);
     trees.push({group:g, crown, sway: Math.random()*Math.PI*2, x, z, r:1.1*s2, baseS:s2, baseY: groundHeight(x, z), starTree:false, chops:0, falling:0, shake:0, vanish:0});
     staticColliders.push({x, z, r:0.5});
+    planted++;
+  }
+}
+
+// ---------- 蘑菇林灌木丛：可砍，倒下掉浆果 🫐 ----------
+{
+  let planted = 0, guard = 0;
+  while (planted < 14 && guard++ < 800) {
+    const x = -24 + Math.random()*114, z = 12 + Math.random()*96;
+    if (!regionAt(x, z) || regionAt(x, z).id !== 'r4') continue;
+    if (Math.hypot(x - 60, z - 62) < 9) continue; // 避开发光蘑菇群
+    if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
+    const g = new THREE.Group();
+    const crown = new THREE.Group(); crown.position.y = 0.42; g.add(crown);
+    const bc = Math.random() > 0.5 ? 0x3e7a3a : 0x4c8a44;
+    [[0,0,0,0.55],[0.45,0.08,0.12,0.4],[-0.4,0.05,-0.1,0.42],[0.05,0.28,-0.06,0.38]].forEach(([lx, ly, lz, s]) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), mat(bc, false, {roughness:0.9}));
+      b.position.set(lx, ly, lz); b.castShadow = true; b.receiveShadow = true; crown.add(b);
+    });
+    for (let i = 0; i < 5; i++) { // 点缀浆果
+      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), mat(0x5a5a9a, false, {roughness:0.6}));
+      const ba = Math.random()*Math.PI*2, br = 0.3 + Math.random()*0.25;
+      berry.position.set(Math.cos(ba)*br, 0.15 + Math.random()*0.35, Math.sin(ba)*br);
+      berry.castShadow = true; crown.add(berry);
+    }
+    g.position.set(x, groundHeight(x, z), z);
+    g.rotation.y = Math.random()*Math.PI*2;
+    const s = 0.9 + Math.random()*0.5; g.scale.setScalar(s);
+    scene.add(g);
+    trees.push({group:g, crown, sway: Math.random()*Math.PI*2, x, z, r:1.0*s, baseS:s, baseY: groundHeight(x, z), starTree:false, chops:0, falling:0, shake:0, vanish:0, bush:true});
     planted++;
   }
 }
@@ -2940,7 +2992,11 @@ function loop(){
         if (t.falling === 1) t.bounce = 0.5;
         if (t.falling === 1 && !t.counted) {
           t.counted = true;
-          if (t.cherry) { // 樱花树：掉落樱花与树脂，不计入木头
+          if (t.bush) { // 灌木丛：掉落浆果，不计入木头
+            const got = invAdd('🫐', 2);
+            if (got) say('灌木丛倒下，掉落浆果 🫐×2');
+            else say('背包满啦，浆果拿不动了 🎒');
+          } else if (t.cherry) { // 樱花树：掉落樱花与树脂，不计入木头
             qAdd('chopCherry');
             const gotF = invAdd('🌸', 2), gotR = invAdd('🟠');
             if (gotF || gotR) say('樱花树倒下，掉落 🌸×2 和树脂 🟠');
