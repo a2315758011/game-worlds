@@ -104,7 +104,7 @@ export function initQuickFun(ctx){
   if(typeof document!=='undefined'){
     mmCanvas=document.createElement('canvas');
     mmCanvas.id='qfMinimap'; mmCanvas.width=116; mmCanvas.height=116;
-    mmCanvas.style.cssText='position:fixed;left:12px;top:12px;z-index:2;width:116px;height:116px;border-radius:50%;border:2px solid #ffffffcc;box-shadow:0 4px 12px #466b7345;background:#e8f2f0cc;backdrop-filter:blur(4px)';
+    mmCanvas.style.cssText='position:fixed;right:12px;top:64px;z-index:2;width:116px;height:116px;border-radius:50%;border:2px solid #ffffffcc;box-shadow:0 4px 12px #466b7345;background:#e8f2f0cc;backdrop-filter:blur(4px)';
     document.body.appendChild(mmCanvas);
     mmCtx=mmCanvas.getContext('2d');
   }
@@ -166,8 +166,42 @@ export function initQuickFun(ctx){
   // 截图隐藏界面的样式
   if(typeof document!=='undefined'&&!document.getElementById('qfStyle')){
     const st=document.createElement('style'); st.id='qfStyle';
-    st.textContent='body.qf-hide-ui #hotbar,body.qf-hide-ui #helpBtn,body.qf-hide-ui #bagBtn,body.qf-hide-ui #panel,body.qf-hide-ui #peerBox,body.qf-hide-ui #qfMinimap,body.qf-hide-ui #qfBtns{display:none!important}';
+    st.textContent='body.qf-hide-ui #hotbar,body.qf-hide-ui #helpBtn,body.qf-hide-ui #bagBtn,body.qf-hide-ui #panel,body.qf-hide-ui #peerBox,body.qf-hide-ui #qfMinimap,body.qf-hide-ui #qfBtns,body.qf-hide-ui #qfToolBtn,body.qf-hide-ui #qfToolDrawer{display:none!important}';
     document.head.appendChild(st);
+  }
+
+  // ---- 工具箱抽屉：各功能包的固定界面统一收纳进可滚动抽屉，默认收起，避免左列叠罗汉（手机尤其） ----
+  const TOOL_IDS=['qfBtns','questBox','ecoBtns','spPanel','wpBtns','storyBox','shareBtns'];
+  let toolsOpen=false;
+  try{ toolsOpen=localStorage.getItem('qf-tools-open')==='1'; }catch(e){}
+  function applyTools(){
+    const tb=document.getElementById('qfToolBtn'); if(!tb)return;
+    tb.textContent=toolsOpen?'🧰 收起':'🧰 工具';
+    let drawer=document.getElementById('qfToolDrawer');
+    if(!drawer){
+      drawer=document.createElement('div');
+      drawer.id='qfToolDrawer';
+      drawer.style.cssText='position:fixed;right:12px;top:232px;z-index:3;display:none;flex-direction:column;gap:8px;max-height:calc(100vh - 250px);overflow-y:auto;padding:4px';
+      document.body.appendChild(drawer);
+    }
+    drawer.style.display=toolsOpen?'flex':'none';
+    TOOL_IDS.map(id=>document.getElementById(id)).forEach(el=>{
+      if(!el||el.parentElement===drawer)return;
+      el.style.position='static'; el.style.left=''; el.style.right=''; el.style.top='';
+      drawer.appendChild(el); // 搬进抽屉，事件监听保留
+    });
+    try{ localStorage.setItem('qf-tools-open',toolsOpen?'1':'0'); }catch(e){}
+  }
+  if(typeof document!=='undefined'&&!document.getElementById('qfToolBtn')){
+    const tb=document.createElement('button');
+    tb.id='qfToolBtn';
+    tb.style.cssText='position:fixed;right:12px;top:192px;z-index:3;font-size:12px;font-weight:800;padding:7px 11px;border-radius:12px;border:2px solid #e3ecdf;background:#f4faf0e8;color:#40536a;cursor:pointer;box-shadow:0 4px 12px #466b7345';
+    tb.addEventListener('click',()=>{toolsOpen=!toolsOpen;applyTools();});
+    document.body.appendChild(tb);
+    if(typeof MutationObserver!=='undefined'){
+      new MutationObserver(()=>applyTools()).observe(document.body,{childList:true});
+    }
+    applyTools();
   }
 
   function tick(dt){
