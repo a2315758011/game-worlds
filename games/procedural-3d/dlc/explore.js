@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -10,6 +10,7 @@
 // 资源刷新周期（0446）：采集后节点延迟 EX_RESPAWN_SEC 秒再刷新（与宝箱即时刷新形成节奏差）；
 // 稀有资源区域（0451）：每会话随机一个稀有区格，区内刷紫色稀有晶簇，采集得 15~25 金币；
 // 采集效率显示（0456）：面板展示当前采集效率倍数（金币狂欢只加成开箱，采集恒为基础值）；
+// 资源合成配方（0461）：采集掉落晶石碎片（稀有3/普通1），满5个在面板一键合成能量晶石得25金币；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -30,6 +31,8 @@ export const EX_RES_MIN = 20, EX_RES_MAX = 60; // 0441：资源刷新点距玩�
 export const EX_RES_PICKUP = 2;           // 0441：采集半径（米）
 export const EX_RESPAWN_SEC = 90;         // 0446：资源节点采集后刷新周期（秒）
 export const EX_RARE_REWARD = 15;         // 0451：稀有资源奖励下限（上限 = 下限+10）
+export const EX_SHARD_COST = 5;           // 0461：合成 1 枚能量晶石消耗的晶石碎片数
+export const EX_SYNTH_COIN = 25;          // 0461：合成 1 枚能量晶石的金币奖励
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -126,6 +129,8 @@ export function rareZonePick(rng) {
 export function rareReward(rng) { return EX_RARE_REWARD + Math.floor(rng() * 11); }
 // 纯逻辑：0456 资源采集效率倍数（当前无工具加成恒为 1；金币狂欢只加成开箱，不影响采集）
 export function resEfficiency() { return 1; }
+// 纯逻辑：0461 采集掉落的晶石碎片数（稀有晶簇 3、普通 1；碎片满 EX_SHARD_COST 可合成能量晶石）
+export function shardGain(rare) { return rare ? 3 : 1; }
 
 // ---------- 运行时 ----------
 let C = null; // {toast, getPlayer, THREE, scene, addCoin, isWalkable, groundY}
@@ -136,6 +141,7 @@ const chests = []; // 0416：场上宝箱 {grp,x,z,bonus}
 const resNodes = [];      // 0441：场上资源节点 {grp,x,z,rare}
 const resRespawnAt = [];  // 0446：待刷新资源节点的到期 tick 时刻
 let rareCell = null;   // 0451：本会话稀有资源区格 {gx,gz}（区内资源节点为紫色稀有晶簇）
+let shards = 0;        // 0461：本会话晶石碎片数（满 EX_SHARD_COST 可合成能量晶石，不落盘）
 let evt = null;        // 0426：当前世界事件 {type:'frenzy'|'surge', until}（until 为 tick 秒数）
 let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
@@ -231,6 +237,16 @@ function doTeleport() {
   return true;
 }
 
+// 0461：合成能量晶石——碎片满 EX_SHARD_COST 时可合成，得 EX_SYNTH_COIN 金币（经济包缺席只提示不崩）
+function doSynth() {
+  if (shards < EX_SHARD_COST) return false;
+  shards -= EX_SHARD_COST;
+  if (typeof C.addCoin === 'function') C.addCoin(EX_SYNTH_COIN);
+  if (C.toast) C.toast(`⚗️ 晶石碎片×${EX_SHARD_COST}合成能量晶石 +${EX_SYNTH_COIN}金币`);
+  refreshUI();
+  return true;
+}
+
 export function initExplore(ctx) {
   C = ctx || {};
   const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
@@ -257,6 +273,9 @@ export function initExplore(ctx) {
     G.__exploreRareZone = () => rareCell ? { ...rareCell } : null; // 0451：只读稀有资源区格
     G.__exploreDebug.forceRespawn = () => { for (let i = 0; i < resRespawnAt.length; i++) resRespawnAt[i] = tickCount; }; // 0446：调试/E2E用，待刷新节点立即到期
     G.__exploreDebug.forceRareZone = (gx, gz) => { if (inMap(gx, gz)) rareCell = { gx, gz }; }; // 0451：调试/E2E用，强制指定稀有区格
+    G.__exploreShards = () => shards; // 0461：只读晶石碎片数
+    G.__exploreDebug.forceShards = n => { shards = Math.max(0, n | 0); refreshUI(); }; // 0461：调试/E2E用，直接设置碎片数
+    G.__exploreDebug.synth = doSynth; // 0461：调试/E2E用，与面板合成按钮同路
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -317,6 +336,7 @@ function tickRes(p) {
     const dx = p[0] - r.x, dz = p[1] - r.z;
     if (dx * dx + dz * dz > EX_RES_PICKUP * EX_RES_PICKUP) continue;
     const coin = r.rare ? rareReward(Math.random) : resReward(Math.random); // 0451：稀有晶簇 15~25，普通 3~8
+    shards += shardGain(r.rare); // 0461：采集掉落晶石碎片（稀有3/普通1）
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币` : `🌿 采集资源 +${coin}金币`);
     if (C.scene && r.grp) C.scene.remove(r.grp);
@@ -337,8 +357,9 @@ function buildUI() {
   const panel = document.createElement('div');
   panel.style.cssText = 'display:none;flex-direction:column;gap:5px;padding:10px;border:2px solid #e3ecdf;border-radius:14px;background:#fffdf0f2;box-shadow:0 6px 14px #466b7340;font-size:12px;font-family:system-ui,sans-serif';
   btn.addEventListener('click', () => { panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex'; refreshUI(); });
-  panel.addEventListener('click', e => { // 0436：传送按钮（面板 innerHTML 每秒重建，用事件委托保监听）
+  panel.addEventListener('click', e => { // 0436/0461：传送与合成按钮（面板 innerHTML 每秒重建，用事件委托保监听）
     if (e.target && e.target.id === 'exTpBtn') doTeleport();
+    if (e.target && e.target.id === 'exSynthBtn') doSynth();
   });
   box.appendChild(btn); box.appendChild(panel);
   document.body.appendChild(box);
@@ -379,6 +400,8 @@ function refreshUI() {
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
     html += `<div>⛏ 采集效率：×${resEfficiency()}${(evt && evt.type === 'frenzy') ? '（金币狂欢仅开箱双倍）' : ''}</div>`; // 0456：效率行如实显示，狂欢不加成采集
+    html += `<div>🧬 晶石碎片：${shards}/${EX_SHARD_COST}${shards >= EX_SHARD_COST ? '' : '（采集资源掉落）'}</div>`; // 0461：碎片进度
+    if (shards >= EX_SHARD_COST) html += `<button id="exSynthBtn" style="margin-top:3px;padding:4px 10px;border-radius:8px;border:1.5px solid #d8c2f0;background:#f5effd;color:#7a4fd0;font-size:12px;font-weight:700;cursor:pointer">🔨 合成能量晶石 +${EX_SYNTH_COIN}金币</button>`; // 0461：碎片够可合成
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
     if (typeof C.setPlayer === 'function' && nc) {
       if (tickCount < tpReadyAt) html += `<button id="exTpBtn" disabled style="margin-top:5px;padding:4px 10px;border-radius:8px;border:1.5px solid #e3ecdf;background:#eef2f6;color:#8a97a3;font-size:12px;cursor:not-allowed">⚡ 冷却中 ${Math.ceil(tpReadyAt - tickCount)}秒</button>`;
@@ -397,6 +420,7 @@ export function disposeExplore() {
   if (C && C.scene) for (const r of resNodes) C.scene.remove(r.grp); // 0441：清场带走资源节点
   resNodes.length = 0; resRespawnAt.length = 0;
   rareCell = null; // 0451：稀有区格一并清场
+  shards = 0; // 0461：碎片为会话内资源，一并清场
   evt = null; tickCount = 0; nextEventAt = EX_EVENT_EVERY; // 0426：事件状态一并清场
   tpReadyAt = 0; // 0436：传送冷却一并清场
   C = null;

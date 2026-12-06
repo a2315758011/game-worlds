@@ -3665,5 +3665,39 @@ console.log('套件81：稀有资源区域+采集效率显示');
   ex.disposeExplore();
   ok(globalThis.__exploreRareZone()===null,'清场后稀有区格重置');
 }
+
+// ---------- 套件82：资源合成配方（玩法优化0461采集掉落晶石碎片，满5个合成能量晶石得25金币） ----------
+console.log('套件82：资源合成配方');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  function ok2(c){ if(!c) fail++; else pass++; }
+  ok(ex.EX_SHARD_COST===5&&ex.EX_SYNTH_COIN===25,'合成常量导出（5碎片/25金币）');
+  ok(ex.shardGain(false)===1&&ex.shardGain(true)===3,'碎片掉落：普通1/稀有3');
+  // 行为：桩环境验证碎片累积与合成闭环
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  ok(globalThis.__exploreShards()===0,'进场碎片为0');
+  globalThis.__exploreDebug.forceShards(4);
+  ok(globalThis.__exploreShards()===4,'forceShards 调试钩子可用');
+  const ns=globalThis.__exploreRes();
+  px=ns[0].x;pz=ns[0].z; ex.tick(); // 采集普通晶簇 +1 碎片
+  ok(globalThis.__exploreShards()===5,'采集普通晶簇后碎片满5');
+  globalThis.__exploreDebug.forceShards(2);
+  ok(globalThis.__exploreDebug.synth()===false,'碎片2个不足5合成被拒');
+  ok(globalThis.__exploreShards()===2,'被拒后碎片不扣');
+  globalThis.__exploreDebug.forceShards(5);
+  toasts.length=0; coins.length=0;
+  ok(globalThis.__exploreDebug.synth()===true,'碎片满5合成成功');
+  ok(globalThis.__exploreShards()===0,'合成后碎片清零');
+  ok(coins.includes(25)&&toasts.join('').includes('合成能量晶石 +25金币'),'合成得25金币并提示');
+  ex.disposeExplore();
+  ok(globalThis.__exploreShards()===0,'清场后碎片重置');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
