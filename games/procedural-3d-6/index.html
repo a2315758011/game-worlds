@@ -923,13 +923,34 @@ function placeCampfire(){
   light.position.y = 1.2; g.add(light);
   g.position.set(pos.x, groundHeightSafe(pos.x, pos.z), pos.z);
   scene.add(g);
-  campfires.push({g, flame, light, burnT: FIRE_BURN, warned: false});
+  campfires.push({g, flame, light, burnT: FIRE_BURN, warned: false, meats: []});
   qAdd('campfire');
   say('篝火燃起来了！靠近它能烤肉，影子怪不敢靠近 🔥');
+}
+// 烤架翻面：把 n 块肉放到横杆上，翻面后弹一下消失
+const MEAT_FLIP_T = 0.5;
+function spawnGrillMeat(fire, n){
+  const meatM = mat(0x9a5230, false, {roughness:0.7});
+  for (let k = 0; k < n; k++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 0.13), meatM);
+    m.position.set(k === 0 ? -0.82 : -0.48, 0.87, 0.35);
+    m.castShadow = true;
+    fire.g.add(m);
+    fire.meats.push({mesh: m, flipT: 0});
+  }
 }
 function updateCampfires(dt, now){
   for (let i = campfires.length - 1; i >= 0; i--) {
     const c = campfires[i];
+    // 烤架上的肉：翻面一圈半，落地弹一下，然后进背包
+    for (let k = c.meats.length - 1; k >= 0; k--) {
+      const mt = c.meats[k];
+      mt.flipT += dt;
+      const p = Math.min(1, mt.flipT / MEAT_FLIP_T);
+      mt.mesh.rotation.x = p * Math.PI; // 绕横杆翻一面
+      mt.mesh.position.y = 0.87 + Math.sin(p * Math.PI) * 0.16; // 翻面时轻轻跳起
+      if (mt.flipT >= MEAT_FLIP_T + 0.12) { c.g.remove(mt.mesh); c.meats.splice(k, 1); }
+    }
     if (c.burnT > 0) {
       c.burnT -= dt;
       c.flame.scale.y = 1 + Math.sin(now / 90) * 0.18;
@@ -938,6 +959,8 @@ function updateCampfires(dt, now){
       if (c.burnT <= 10 && !c.warned) { c.warned = true; say('篝火快熄了…添把火（再放一个🔥）或抓紧烤肉'); }
       if (c.burnT <= 0) {
         c.flame.visible = false; c.light.intensity = 0;
+        for (const mt of c.meats) c.g.remove(mt.mesh);
+        c.meats.length = 0;
         c.g.children.forEach(m => { if (m.material && m.material.color && m.material !== c.flame.material) m.material = mat(0x3a3230, false, {roughness:1}); });
         say('篝火熄了，剩下一堆炭');
       }
@@ -1540,6 +1563,7 @@ function chop(){
         if (invAdd('🍢')) { cooked++; qAdd('cook'); }
         else { invAdd('🍖', 1); if (cooked === 0) { say('背包满啦，腾个格子再烤 🎒'); break; } }
       }
+      if (cooked > 0) spawnGrillMeat(fire, cooked);
       if (cooked === 2) say('烤架上两串一起滋滋响！点背包里的 🍢 吃 🍢🍢');
       else if (cooked === 1) say('滋滋滋——烤好一串！点背包里的 🍢 吃');
       updateCraftBtn();
