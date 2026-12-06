@@ -8,7 +8,7 @@ import {
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
   SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
   bossPhase, BOSS_ENRAGE_SPEED,
-  validateMap, stepPathMonster, pathSpawnList, playerZones,
+  validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
 } from './logic.js';
 // P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
 import {
@@ -57,7 +57,7 @@ const G = {
   relics: [], relicOffer: null, featherUsed: false, vampCount: 0,
   luckyCells: [], evoChoice: null, mergeCount: 0,
   surgeNext: false, surgeActive: false, frenzyNext: false, endless: false,
-  mp: { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
+  mp: { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
   time: 0, reposT: 0,
   cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
   // 2026-12-06 敌军战术生态（OVERNIGHT-002）
@@ -150,6 +150,11 @@ function updateHud() {
 // 当前模式的行列（自定义地图用地图的，经典模式用常量）
 function MC() { return G.cmap ? G.cmap.cols : COLS; }
 function MR() { return G.cmap ? G.cmap.rows : ROWS; }
+// 双路线对战（2026-12-06 用户定）：自己这侧走的路线——玩家一走 path，玩家二走 path2
+function myRoute() {
+  if (!G.cmap) return null;
+  return routeFor(G.cmap, G.mp.dual ? G.mp.myIdx : 0);
+}
 // 自定义地图：墙格集合与玩家区域（载入地图时刷新）
 let cmapWalls = new Set(), cmapZones = [], cmapZoneSets = [];
 function refreshCmapZones() {
@@ -642,7 +647,7 @@ function updateMonsters(dt) {
           const minions = [];
           for (let k = 0; k < 2; k++) {
             minions.push(G.cmap
-              ? { col: G.cmap.path[0][0], y: G.cmap.path[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }
+              ? { col: myRoute()[0][0], y: myRoute()[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }
               : { col: Math.floor(G.rng() * MC()), y: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 });
           }
           spawnMonsters(minions);
@@ -656,7 +661,7 @@ function updateMonsters(dt) {
     if (G.cmap) {
       // 自定义地图：沿路径行走
       if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * effRatio * dt >= 0) {
-        const arrived = stepPathMonster(m, dt * effRatio, G.cmap.path);
+        const arrived = stepPathMonster(m, dt * effRatio, myRoute());
         if (arrived) {
           G.monsters.splice(i, 1);
           if (m.hp <= 0) continue; // 已被打死的怪不再扣血（殉爆溅射误伤）
@@ -1359,7 +1364,18 @@ function draw() {
         ctx.fillText('P' + (i + 1), px, py);
       });
     }
-    const P = G.cmap.path;
+    const P = myRoute();
+    // 双路线对战：对手的路线淡蓝虚线画出来，看得见但走的是自己的路
+    if (G.mp.dual) {
+      const OP = routeFor(G.cmap, G.mp.myIdx === 1 ? 0 : 1);
+      if (OP && OP !== P) {
+        ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo((OP[0][0] + 0.5) * cell, (OP[0][1] + 0.5) * cell);
+        for (let i = 1; i < OP.length; i++) ctx.lineTo((OP[i][0] + 0.5) * cell, (OP[i][1] + 0.5) * cell);
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
     ctx.strokeStyle = 'rgba(251,191,36,0.5)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.moveTo((P[0][0] + 0.5) * cell, (P[0][1] + 0.5) * cell);
@@ -1657,6 +1673,7 @@ function finish(win) {
     <div>历史最高波次：<b>${G.save.bestWave}</b> · 通关 <b>${G.save.wins}</b> 次 · 累计击杀 <b>${G.save.kills}</b></div>
     ${G.mp.coop ? '<div>🤝 合作模式 · 与队友共守一片地图</div>'
       : G.mp.coopInd ? `<div>🛡️ 独立棋盘合作 · ${win ? '团队胜利！' : G.mp.mateDead ? '队友也已倒下' : '等待队友继续战斗…'}</div>`
+      : G.mp.dual ? `<div>⚔️ 双路线对战 · 对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>`
       : G.mp.on ? `<div>对手生命：<b>${G.mp.oppLife ?? '?'}</b></div>` : ''}`;
   // 无尽爬塔（2026-12-06 P1）：经典模式通关后可继续无尽
   $('endlessBtn').classList.toggle('hide', !(win && !G.cmap && !G.mp.on));
@@ -1875,14 +1892,14 @@ function mpSend(o) {
 function mpLeave() {
   mpSend({ t: 'leave' });
   try { G.mp.client && G.mp.client.end(true); } catch (e) {}
-  G.mp = { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+  G.mp = { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
 }
 $('mpCreateBtn').onclick = async () => {
   SFX.click();
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     $('mpStatus').textContent = `房间码 ${room} · 等待对手加入…`;
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1902,7 +1919,7 @@ $('coopCreateBtn').onclick = async () => {
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: true, coopInd: false, mateDead: false, myIdx: 0, coopMap: map, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: true, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: map, snapT: 0, started: false };
     $('mpStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true, coop: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1913,8 +1930,35 @@ $('indCreateBtn').onclick = async () => {
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: true, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: true, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     $('mpStatus').textContent = `独立棋盘合作 ${room} · 把房间码发给好友，点「加入」`;
+    mpSend({ t: 'hello', host: true });
+  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
+};
+// 双路线对战（2026-12-06 用户定）：内置对称双路图；编辑器最近试玩过带 path2 的图则优先用
+const DUAL_MAP = { v: 1, name: '双路线竞技场', cols: 5, rows: 6,
+  path: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5]],
+  path2: [[4, 0], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5]],
+  towerCells: [1, 2, 3].flatMap(c => [0, 1, 2, 3, 4, 5].map(r => [c, r])),
+  walls: [], players: [] };
+function pickDualMap() {
+  try {
+    const raw = localStorage.getItem('bhero_custom_map');
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (!validateMap(d) && Array.isArray(d.path2) && d.path2.length >= 2) return d;
+    }
+  } catch (e) {}
+  return DUAL_MAP;
+}
+$('dualCreateBtn').onclick = async () => {
+  SFX.click();
+  const map = pickDualMap();
+  const room = Math.random().toString(36).slice(2, 6).toUpperCase();
+  try {
+    const client = await mpConnect(room, mpOnMsg);
+    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, dual: true, mateDead: false, myIdx: 0, coopMap: map, snapT: 0, started: false };
+    $('mpStatus').textContent = `双路线对战 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
 };
@@ -1924,7 +1968,7 @@ $('mpJoinBtn').onclick = async () => {
   if (!room) { $('mpStatus').textContent = '先输入房间码'; return; }
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: false, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { on: true, room, isHost: false, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
     mpSend({ t: 'join' });
     $('mpStatus').textContent = `已加入 ${room}，等待开始…`;
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1940,6 +1984,9 @@ function mpOnMsg(msg) {
       G.cmap = G.mp.coopMap; refreshCmapZones();
     } else if (G.mp.coopInd) {
       mpSend({ t: 'ind', seed });
+    } else if (G.mp.dual) {
+      mpSend({ t: 'dual', map: G.mp.coopMap, seed });
+      G.cmap = G.mp.coopMap; refreshCmapZones();
     } else {
       mpSend({ t: 'seed', seed });
     }
@@ -1957,6 +2004,14 @@ function mpOnMsg(msg) {
     G.rng = createRng(msg.seed);
     G.waveSeed = msg.seed;
     $('mpStatus').textContent = '已加入独立棋盘合作房间！';
+    setTimeout(startGame, 600);
+  } else if (msg.t === 'dual') {
+    // 双路线对战（2026-12-06 用户定）：房主发图与种子，本端是玩家二，走 path2
+    G.mp.dual = true; G.mp.myIdx = 1;
+    G.cmap = msg.map; refreshCmapZones();
+    G.rng = createRng(msg.seed);
+    G.waveSeed = msg.seed;
+    $('mpStatus').textContent = '已加入双路线对战房间！';
     setTimeout(startGame, 600);
   } else if (msg.t === 'coop') {
     G.mp.coop = true; G.mp.myIdx = 1;
@@ -1977,7 +2032,7 @@ function mpOnMsg(msg) {
     // 真正1V1（2026-12-06 P0）：对手击杀施压，本方场上落一只按当前波次强度翻倍的增援怪
     const hp = waveMonsterHp(Math.max(1, G.wave), G.save.dd || 0) * 2;
     const minion = G.cmap
-      ? { col: G.cmap.path[0][0], y: G.cmap.path[0][1], dist: -0.6, hp, maxHp: hp, speed: monsterSpeed(Math.max(1, G.wave)), boss: false, delay: 0 }
+      ? { col: myRoute()[0][0], y: myRoute()[0][1], dist: -0.6, hp, maxHp: hp, speed: monsterSpeed(Math.max(1, G.wave)), boss: false, delay: 0 }
       : { col: Math.floor(G.rng() * MC()), y: -0.6, hp, maxHp: hp, speed: monsterSpeed(Math.max(1, G.wave)), boss: false, delay: 0 };
     G.monsters.push({ ...minion, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0, invader: true });
     toast('⚠️ 对手施压！增援怪入侵！', 1800);
@@ -2051,7 +2106,7 @@ function coopClientMonsters(dt) {
   for (const m of G.monsters) {
     tickMonsterEffects(m, dt);
     if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * dt >= 0) {
-      stepPathMonster(m, dt, G.cmap.path);
+      stepPathMonster(m, dt, myRoute());
     } else {
       m.dist += m.speed * (m.slowF ?? 1) * dt;
     }
@@ -2080,8 +2135,8 @@ function coopApplySnapshot(msg) {
     m.dist = dist; m.hp = hp; m.maxHp = maxHp; m.slowF = slowF;
     m.shield = shield || 0; m.stealthed = !!stealthed;
     if (hitT > (m.hitT || 0)) m.hitT = hitT;
-    if (dist >= 0) stepPathMonster(m, 0, G.cmap.path);
-    else { m.col = G.cmap.path[0][0]; m.y = G.cmap.path[0][1]; }
+    if (dist >= 0) stepPathMonster(m, 0, myRoute());
+    else { m.col = myRoute()[0][0]; m.y = myRoute()[0][1]; }
   }
   for (let i = G.monsters.length - 1; i >= 0; i--) {
     if (!seen.has(G.monsters[i].id)) {

@@ -12,7 +12,7 @@ import {
   evolveOptions, MAP_EVENTS, EVENT_CHANCE, rollMapEvent, mergeBonus,
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_STEP, DD_RANGE,
   applySlow, applyPoison, tickMonsterEffects, fireBlock,
-  validateMap, pathLength, stepPathMonster, pathSpawnList, playerZones,
+  validateMap, pathLength, stepPathMonster, pathSpawnList, playerZones, routeFor,
 } from '../logic.js';
 
 let pass = 0, fail = 0;
@@ -236,6 +236,17 @@ console.log('== 自定义地图 ==');
   eq(validateMap({ ...good, towerCells: [[9, 9]] }), '塔区格子超出场地范围', '塔区越界被拒');
   eq(validateMap({ ...good, towerCells: 'x' }), '塔区数据格式不对', '塔区类型错被拒');
   eq(validateMap({ ...good, towerCells: undefined }), null, '塔区可省略');
+  // 双路线对战（2026-12-06 用户定）：path2 校验与按玩家取路线
+  eq(validateMap({ ...good, path2: [[4, 0], [4, 5]] }), null, '带玩家二路线的地图通过校验');
+  eq(validateMap({ ...good, path2: [[4, 0]] }), '玩家二路线至少2个点', '玩家二路线过短被拒');
+  eq(validateMap({ ...good, path2: [[4, 0], [9, 9]] }), '玩家二路线点超出场地范围', '玩家二路线越界被拒');
+  eq(validateMap({ ...good, path2: [[4, 4], [4, 4]] }), '玩家二路线起点和终点不能是同一格', '玩家二路线起终点重合被拒');
+  eq(routeFor(good, 0), good.path, '玩家一取主路线');
+  eq(routeFor(good, 1), good.path, '没画 path2 时玩家二共用主路线');
+  const dual = { ...good, path2: [[4, 0], [4, 5]] };
+  eq(routeFor(dual, 1), dual.path2, '画了 path2 时玩家二走自己的路线');
+  eq(routeFor(dual, 0), dual.path, '画了 path2 不影响玩家一路线');
+  eq(routeFor(null, 0), null, '空地图取路线返回空');
   eq(pathLength([[0, 0], [0, 3], [4, 3]]), 7, '路径总长=分段和');
   // 路径行走：匀速分段
   const P = [[0, 0], [0, 3], [4, 3]];

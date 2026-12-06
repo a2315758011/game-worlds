@@ -509,6 +509,16 @@ export function validateMap(data) {
   }
   const [sc, sr] = data.path[0], [ec, er] = data.path[data.path.length - 1];
   if (sc === ec && sr === er) return '起点和终点不能是同一格';
+  // 双路线对战（2026-12-06 用户定）：可选 path2 为玩家二的专属路线，规则与主路线一致
+  if (data.path2 !== undefined && data.path2 !== null) {
+    if (!Array.isArray(data.path2) || data.path2.length < 2) return '玩家二路线至少2个点';
+    for (const p of data.path2) {
+      if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1])
+        || p[0] < 0 || p[0] >= data.cols || p[1] < 0 || p[1] >= data.rows) return '玩家二路线点超出场地范围';
+    }
+    const [s2c, s2r] = data.path2[0], [e2c, e2r] = data.path2[data.path2.length - 1];
+    if (s2c === e2c && s2r === e2r) return '玩家二路线起点和终点不能是同一格';
+  }
   if (data.towerCells !== undefined) {
     if (!Array.isArray(data.towerCells)) return '塔区数据格式不对';
     for (const p of data.towerCells) {
@@ -558,6 +568,13 @@ export function validateMap(data) {
     }
   }
   return null; // 合法
+}
+
+// 双路线对战（2026-12-06 用户定）：按玩家编号取路线——玩家一走 path，玩家二走 path2（没画则与玩家一同路）
+export function routeFor(map, idx) {
+  if (!map || !Array.isArray(map.path) || map.path.length < 2) return null;
+  if (idx === 1 && Array.isArray(map.path2) && map.path2.length >= 2) return map.path2;
+  return map.path;
 }
 
 // 路径总长（格）
