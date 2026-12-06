@@ -1,9 +1,11 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
 // 探索面板带可追踪线索（0421）：最近宝箱方位距离+最近未探索区域方向；
 // 动态世界事件（0426）：每隔数分钟随机触发金币狂欢（限时开箱双倍）或神秘宝箱（双倍奖励箱）；
+// 迷雾探索地图（0431）：面板热图未探索格显示迷雾底色，叠加玩家位置与宝箱位置标记；
+// 探索快捷传送（0436）：面板一键传送到最近宝箱旁3米（冷却60秒，走近才开箱保留探索节奏）；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -17,6 +19,8 @@ export const EX_CHEST_PICKUP = 2.5;       // 0416：开箱半径（米）
 export const EX_EVENT_EVERY = 240;        // 0426：世界事件平均触发间隔（秒）
 export const EX_EVENT_DUR = 45;           // 0426：金币狂欢持续时间（秒）
 export const EX_EVENT_MULT = 2;           // 0426：狂欢期开箱奖励倍数
+export const EX_TP_DIST = 3;              // 0436：快捷传送落点距宝箱（米，保留走近开箱一步）
+export const EX_TP_CD = 60;               // 0436：快捷传送冷却（秒）
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -86,6 +90,16 @@ export function unexploredDir(px, pz, found) {
 }
 // 纯逻辑：0426 随机挑一个世界事件类型（rng 供给随机数）
 export function pickEvent(rng) { return rng() < 0.5 ? 'frenzy' : 'surge'; }
+// 纯逻辑：0431 玩家所在区域格（与 regionKey 同口径，供热图标记定位）
+export function playerCell(px, pz) {
+  return { gx: Math.floor(px / EX_CELL), gz: Math.floor(pz / EX_CELL) };
+}
+// 纯逻辑：0436 快捷传送落点——宝箱旁 d 米、朝玩家一侧（玩家与宝箱重合时取东向偏移兜底）
+export function teleportSpot(px, pz, cx, cz, d) {
+  const dx = px - cx, dz = pz - cz, len = Math.hypot(dx, dz);
+  if (len < 1e-6) return { x: cx + d, z: cz };
+  return { x: cx + dx / len * d, z: cz + dz / len * d };
+}
 
 // ---------- 运行时 ----------
 let C = null; // {toast, getPlayer, THREE, scene, addCoin, isWalkable, groundY}
@@ -96,6 +110,7 @@ const chests = []; // 0416：场上宝箱 {grp,x,z,bonus}
 let evt = null;        // 0426：当前世界事件 {type:'frenzy'|'surge', until}（until 为 tick 秒数）
 let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
+let tpReadyAt = 0;     // 0436：快捷传送冷却截止（tick 秒数）
 
 function count() { return Object.keys(found).length; }
 function save() { try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(found)); } catch (e) {} }
@@ -143,6 +158,21 @@ function startEvent(type) {
   }
 }
 
+// 0436：快捷传送——传到最近宝箱旁 EX_TP_DIST 米（冷却 EX_TP_CD 秒；需接线方提供 setPlayer）
+function doTeleport() {
+  if (!C || typeof C.setPlayer !== 'function' || tickCount < tpReadyAt) return false;
+  const p = (typeof C.getPlayer === 'function') ? C.getPlayer() : null;
+  if (!p || p.length < 2) return false;
+  const nc = nearestChest(p[0], p[1], chests);
+  if (!nc) return false;
+  const s = teleportSpot(p[0], p[1], nc.x, nc.z, EX_TP_DIST);
+  C.setPlayer(s.x, s.z);
+  lastRegion = null; // 传送跨区域后强制下轮重新判定区域
+  tpReadyAt = tickCount + EX_TP_CD;
+  if (C.toast) C.toast('⚡ 已传送到最近宝箱附近，走两步开箱！');
+  return true;
+}
+
 export function initExplore(ctx) {
   C = ctx || {};
   const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
@@ -162,6 +192,7 @@ export function initExplore(ctx) {
     };
     G.__exploreEvent = () => evt ? { type: evt.type, remain: Math.max(0, evt.until - tickCount) } : null;
     G.__exploreDebug = { forceEvent: t => startEvent(t === 'surge' ? 'surge' : 'frenzy') }; // 仅调试/E2E用
+    G.__exploreTeleport = doTeleport; // 0436：快捷传送（E2E/调试用，与面板按钮同路）
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -218,6 +249,9 @@ function buildUI() {
   const panel = document.createElement('div');
   panel.style.cssText = 'display:none;flex-direction:column;gap:5px;padding:10px;border:2px solid #e3ecdf;border-radius:14px;background:#fffdf0f2;box-shadow:0 6px 14px #466b7340;font-size:12px;font-family:system-ui,sans-serif';
   btn.addEventListener('click', () => { panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex'; refreshUI(); });
+  panel.addEventListener('click', e => { // 0436：传送按钮（面板 innerHTML 每秒重建，用事件委托保监听）
+    if (e.target && e.target.id === 'exTpBtn') doTeleport();
+  });
   box.appendChild(btn); box.appendChild(panel);
   document.body.appendChild(box);
   uiBadge = btn; uiPanel = panel;
@@ -227,20 +261,33 @@ function refreshUI() {
   if (!uiBadge || !uiPanel) return;
   uiBadge.textContent = `🧭 探索 ${count()}/${EX_TOTAL}`;
   if (uiPanel.style.display !== 'flex') return;
-  const grid = exploreGrid(found);
-  let html = '<b style="font-size:13px">🧭 区域探索（亮=到访）</b><div style="display:grid;grid-template-columns:repeat(11,14px);gap:2px;margin-top:5px">';
-  for (const row of grid) for (const lit of row) {
-    html += `<span style="width:14px;height:14px;border-radius:3px;background:${lit ? '#79d887' : '#e3ecdf'}"></span>`;
-  }
-  html += '</div>';
-  // 0421：可追踪线索（最近宝箱方位距离 + 最近未探索区域方向）
   const p = (C && typeof C.getPlayer === 'function') ? C.getPlayer() : null;
+  const grid = exploreGrid(found);
+  // 0431：迷雾地图——未探索格迷雾底色，叠加玩家位置与宝箱位置标记
+  const pc = playerCell(p ? p[0] : 0, p ? p[1] : 0);
+  const chestCells = new Set(chests.map(c => regionKey(c.x, c.z)));
+  let html = '<b style="font-size:13px">🧭 区域探索（亮=到访，雾=未到）</b><div style="display:grid;grid-template-columns:repeat(11,14px);gap:2px;margin-top:5px">';
+  let ri = 0;
+  for (let gz = -EX_HALF; gz <= EX_HALF; gz++) for (let gx = -EX_HALF; gx <= EX_HALF; gx++) {
+    const lit = grid[ri / 11 | 0][ri % 11]; ri++;
+    const isPlayer = gx === pc.gx && gz === pc.gz, isChest = chestCells.has(gx + '|' + gz);
+    let bg = lit ? '#79d887' : 'repeating-linear-gradient(45deg,#dfe7f0 0 3px,#ccd7e4 3px 6px)'; // 未到访=迷雾斜纹
+    let extra = isPlayer ? 'box-shadow:0 0 0 2px #4a90d9 inset;' : (isChest ? 'box-shadow:0 0 0 2px #f5b942 inset;' : '');
+    html += `<span style="width:14px;height:14px;border-radius:3px;background:${bg};${extra}"></span>`;
+  }
+  html += '</div><div style="color:#8a97a3;margin-top:2px">🔵你在的位置 · 🟨金框=宝箱 · 迷雾=未到访</div>';
+  // 0421：可追踪线索（最近宝箱方位距离 + 最近未探索区域方向）
   if (p && p.length >= 2) {
     const nc = nearestChest(p[0], p[1], chests);
     if (nc) html += `<div style="margin-top:5px">🔍 最近宝箱：${nc.dir} · 约${nc.dist}米</div>`;
     const ue = unexploredDir(p[0], p[1], found);
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
+    // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
+    if (typeof C.setPlayer === 'function' && nc) {
+      if (tickCount < tpReadyAt) html += `<button id="exTpBtn" disabled style="margin-top:5px;padding:4px 10px;border-radius:8px;border:1.5px solid #e3ecdf;background:#eef2f6;color:#8a97a3;font-size:12px;cursor:not-allowed">⚡ 冷却中 ${Math.ceil(tpReadyAt - tickCount)}秒</button>`;
+      else html += `<button id="exTpBtn" style="margin-top:5px;padding:4px 10px;border-radius:8px;border:1.5px solid #b8d8f0;background:#eaf4fd;color:#2a6db0;font-size:12px;font-weight:700;cursor:pointer">⚡ 传送到最近宝箱</button>`;
+    }
   }
   if (evt && evt.type === 'frenzy') html += `<div style="color:#c47f17">🎉 金币狂欢中：剩${Math.max(0, evt.until - tickCount)}秒，开箱双倍</div>`;
   html += '<span style="color:#8a97a3">走出亮区继续探索，远离出生点的区域不计入</span>';
@@ -252,5 +299,6 @@ export function disposeExplore() {
   if (C && C.scene) for (const c of chests) C.scene.remove(c.grp); // 0416：清场带走宝箱
   chests.length = 0;
   evt = null; tickCount = 0; nextEventAt = EX_EVENT_EVERY; // 0426：事件状态一并清场
+  tpReadyAt = 0; // 0436：传送冷却一并清场
   C = null;
 }

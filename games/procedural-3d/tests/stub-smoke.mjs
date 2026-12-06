@@ -712,7 +712,7 @@ console.log('套件20：区域探索');
   ex.tick();
   ok(toasts.length===1,'远离出生点的图外区域不记录不toast');
   // index.html 接线关键点
-  ok(html.includes("exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ],THREE,scene,addCoin:n=>{if(ecoApi)ecoApi.addCoin(n);},isWalkable,groundY})"),'主页面接入探索模块（玩家位置钩子+奖励与地形上下文）');
+  ok(html.includes("exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},THREE,scene,addCoin:n=>{if(ecoApi)ecoApi.addCoin(n);},isWalkable,groundY})"),'主页面接入探索模块（玩家位置钩子+快捷传送setPlayer+奖励与地形上下文）');
   ok(html.includes('if(exploreApi&&exploreApi.tick)exploreApi.tick();'), '主循环每秒驱动探索检测');
 }
 
@@ -2369,7 +2369,7 @@ console.log('套件60：交互冲刺R1移动手感');
   // 1) 源码断言：加减速平滑在位
   ok(html.includes('mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;'),'移动速度向目标平滑（加减速）');
   ok(html.includes('walkPhase+=dt*10*Math.min(1,mspd/4.2)'),'步频随实际速度变化');
-  ok((html.match(/mvx=0;mvz=0;/g)||[]).length===2,'两处传送落点清零移动速度');
+  ok((html.match(/mvx=0;mvz=0;/g)||[]).length===3,'三处传送落点清零移动速度（传送门/调试钩子/探索快捷传送）');
   // 2) 行为：从源码提取真实死区重标定表达式验证（玩法优化0046：1.5次幂曲线，中心更细腻）
   {
     const mz=html.match(/const m=Math\.min\(1,len\/max\), g=m<\.14\?0:Math\.pow\(\(m-\.14\)\/\.86,1\.5\);/);
@@ -3552,6 +3552,42 @@ console.log('套件38：可追踪线索+动态世界事件');
   const clue=globalThis.__exploreClue();
   ok(clue&&clue.chest&&typeof clue.chest.dir==='string'&&clue.unexplored&&typeof clue.unexplored.dir==='string','线索钩子返回最近宝箱与未探索区域方位');
   ex.disposeExplore(); // 清场不报错
+}
+
+// ---------- 套件79：迷雾探索地图+探索快捷传送（玩法优化0431迷雾热图 / 0436一键传送最近宝箱） ----------
+console.log('套件79：迷雾探索地图+探索快捷传送');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_TP_DIST===3&&ex.EX_TP_CD===60,'快捷传送常量导出（落点3米/冷却60秒）');
+  // 0431：玩家所在区域格（与 regionKey 同口径，负坐标正确）
+  ok(ex.playerCell(0,0).gx===0&&ex.playerCell(0,0).gz===0,'玩家格：原点在0|0');
+  ok(ex.playerCell(250,-50).gx===1&&ex.playerCell(250,-50).gz===-1,'玩家格：正负坐标floor除法正确');
+  // 0436：传送落点纯函数——宝箱旁d米、朝玩家一侧
+  const tp=ex.teleportSpot(0,0,30,40,3);
+  ok(Math.abs(Math.hypot(tp.x-30,tp.z-40)-3)<1e-9,'传送落点距宝箱恰为d米');
+  ok(Math.hypot(tp.x,tp.z)<Math.hypot(30,40),'传送落点在宝箱朝玩家一侧（更靠近原玩家）');
+  const tp0=ex.teleportSpot(30,40,30,40,3);
+  ok(Math.abs(tp0.x-33)<1e-9&&Math.abs(tp0.z-40)<1e-9,'玩家与宝箱重合时东向偏移兜底不除零');
+  // 行为：桩环境验证传送闭环（setPlayer回调+冷却+toast）
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],setPlayer:(x,z)=>{px=x;pz=z;},THREE,scene,addCoin:()=>{},isWalkable:()=>true,groundY:()=>0});
+  ok(typeof globalThis.__exploreTeleport==='function','快捷传送钩子已注册');
+  const before=globalThis.__exploreChests();
+  const nearest=before.map(c=>({c,d:Math.hypot(c.x-px,c.z-pz)})).sort((a,b)=>a.d-b.d)[0].c;
+  ok(globalThis.__exploreTeleport()===true,'冷却就绪时传送成功');
+  ok(Math.abs(Math.hypot(px-nearest.x,pz-nearest.z)-3)<0.01,'传送后玩家落在最近宝箱旁3米（钩子坐标2位小数精度）');
+  ok(toasts.some(t=>t.includes('⚡ 已传送到最近宝箱附近')),'传送toast提示');
+  ok(globalThis.__exploreTeleport()===false,'冷却期内再次传送被拒');
+  for(let i=0;i<60;i++) ex.tick(); // 冷却60秒走完
+  ok(globalThis.__exploreTeleport()===true,'冷却结束后传送恢复可用');
+  ex.disposeExplore();
+  ok(globalThis.__exploreTeleport()===false,'清场后传送不可用（无上下文）');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
