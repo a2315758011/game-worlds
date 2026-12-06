@@ -17,7 +17,7 @@ import {
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE,
 } from './logic.js';
 import {
-  ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST,
+  ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST, EVENT_LIST, COMBO_LIST,
   buildWave, previewWave, bossForWave, tickEnemies, enemyDamage, enemyOnHit,
   onEnemyDeath, applyBattleEvent, deckTraits, loadCodex, saveCodex, threatStars,
 } from './enemy.js';
