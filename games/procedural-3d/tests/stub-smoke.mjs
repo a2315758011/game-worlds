@@ -712,7 +712,7 @@ console.log('套件20：区域探索');
   ex.tick();
   ok(toasts.length===1,'远离出生点的图外区域不记录不toast');
   // index.html 接线关键点
-  ok(html.includes("exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ]})"),'主页面接入探索模块（玩家位置钩子）');
+  ok(html.includes("exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ],THREE,scene,addCoin:n=>{if(ecoApi)ecoApi.addCoin(n);},isWalkable,groundY})"),'主页面接入探索模块（玩家位置钩子+奖励与地形上下文）');
   ok(html.includes('if(exploreApi&&exploreApi.tick)exploreApi.tick();'), '主循环每秒驱动探索检测');
 }
 
@@ -3466,6 +3466,42 @@ console.log('套件36：弱点部位');
   ok(src.includes("weakSpot:mon.weak||''"),'怪物配置weak字段读取（weakSpot）');
   ok(src.includes("if(m.weakSpot==='back'&&weakBackHit(m.ry,m.root.position.x,m.root.position.z,C.playerPos().x,C.playerPos().z)){dmg2*=BEH_CONSTS.WEAK_BACK_MULT; dmgText(m.root.position.x,m.root.position.z,'弱点!','#ffd83d');}"),'受伤结算接线弱点加成（背后×2并提示弱点!）');
   ok(src.includes("weakSpot:m.weakSpot||''"),'调试钩子回传weakSpot');
+}
+
+// ---------- 套件37：探索激励（玩法优化0411发现新区域+5金币 / 0416随机宝箱点位走近开箱） ----------
+console.log('套件37：探索激励');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_REGION_COIN===5,'发现新区域奖励5金币常量导出');
+  ok(ex.EX_CHEST_N===3&&ex.EX_CHEST_MIN===40&&ex.EX_CHEST_MAX===90&&ex.EX_CHEST_PICKUP===2.5,'宝箱数量3、刷新距离40~90米、开箱半径2.5米常量导出');
+  const s1=ex.chestSpot(0,0,()=>0.5);
+  ok(Math.abs(s1.x)<1e-9&&Math.abs(s1.z+65)<1e-9,'宝箱刷新点纯函数（rng=0.5→正北65米，距离取中值）');
+  const s2=ex.chestSpot(100,50,()=>0);
+  ok(Math.hypot(s2.x-100,s2.z-50)>=40&&Math.hypot(s2.x-100,s2.z-50)<=90,'刷新点距玩家在40~90米范围内');
+  ok(ex.chestReward(()=>0)===5&&ex.chestReward(()=>0.999)===15,'开箱奖励5~15金币（rng边界）');
+  // 行为：桩THREE/scene，发现新区域+5金币，走近宝箱自动开启并刷新
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  const chests0=globalThis.__exploreChests();
+  ok(chests0.length===3,'进场自动铺3个宝箱（桩环境钩子可读）');
+  px=250;pz=0; ex.tick(); // 进入新区域
+  ok(coins.length===1&&coins[0]===5&&toasts.some(t=>t.includes('+5金币')),'发现新区域到账5金币并提示');
+  px=chests0[0].x;pz=chests0[0].z; toasts.length=0; ex.tick(); // 走到宝箱上（可能与新区域发现同帧，断言只看开箱证据）
+  const chestToast=/开启宝箱 \+(\d+)金币/.exec(toasts.join(''));
+  ok(!!chestToast&&+chestToast[1]>=5&&+chestToast[1]<=15&&coins.length>=2,'走近宝箱自动开启得5~15金币并提示');
+  ok(globalThis.__exploreChests().length===3,'开箱后别处刷新，场上保持3个');
+  ex.disposeExplore(); // 清场不报错
+  // 无经济包时发现区域只提示不崩（addCoin缺省）
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[450,50]});
+  ex.tick();
+  ok(toasts.some(t=>t.includes('发现新区域')),'无经济包时发现区域仍提示（不发币不崩溃）');
+  ex.disposeExplore();
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

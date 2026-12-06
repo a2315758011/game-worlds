@@ -1909,10 +1909,10 @@ if(typeof document!=='undefined' && !document.getElementById('storyBox')){
   }
   setInterval(()=>{ if(panel.style.display==='flex')render(); },1000);
 }
-// 区域探索包：200米区域格+11×11探索图+🧭热图面板（dlc/explore.js）
+// 区域探索包：200米区域格+11×11探索图+🧭热图面板+发现奖励与随机宝箱（dlc/explore.js）
 let exploreApi=null;
 import('./dlc/explore.js').then(m=>{
-  exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ]});
+  exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ],THREE,scene,addCoin:n=>{if(ecoApi)ecoApi.addCoin(n);},isWalkable,groundY});
 }).catch(e=>console.warn('explore module load failed',e));
 // 可爱生物包：兔子/小鹿/狐狸/小鸡/蝴蝶（dlc/creatures.js）
 let creaturesApi=null;
