@@ -433,6 +433,19 @@ for (let i = 0; i < 60; i++) {
 const grassTufts = [];
 // 草丛合并为单个 InstancedMesh：十倍草量仍只占 1 次绘制（性能配对优化，锥体 4→3 段减面）
 const tuftGeo = new THREE.ConeGeometry(0.06, 0.5, 3);
+// 四季草色：每 3 个游戏日换一季，在主题草色上叠加季节色调
+const SEASON_TINTS = [
+  { name: '春', mul: [1.0, 1.08, 0.85] },  // 嫩绿
+  { name: '夏', mul: [0.78, 1.12, 0.68] }, // 浓绿
+  { name: '秋', mul: [1.32, 0.88, 0.48] }, // 金黄
+  { name: '冬', mul: [0.85, 0.96, 1.12] }, // 霜白偏蓝
+];
+const tuftBase = new THREE.Color(0x3aa8a8);
+function seasonIdx(){ return Math.floor(((dayCount - 1) % 12) / 3); }
+function updateGrassSeason(){
+  const m = SEASON_TINTS[seasonIdx()].mul;
+  tuftMat.color.copy(tuftBase).multiply(new THREE.Color(m[0], m[1], m[2]));
+}
 // 风吹摆动：着色器内逐株摆动（根部固定、叶尖摆幅大），不占 CPU；幅度接天气风力
 const tuftTimeU = { value: 0 }, tuftWindU = { value: 1 };
 const tuftMat = new THREE.MeshStandardMaterial({color:0x3aa8a8, roughness:0.9});
@@ -450,12 +463,12 @@ transformed.z += wSway * 0.6 * (transformed.y + 0.25);
 `);
 };
 const tuftXf = [];
-for (let i = 0; i < 6000; i++) {
+for (let i = 0; i < 18000; i++) {
   const a = rnd()*Math.PI*2, r = 6 + rnd()*(ISLAND_R-10);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
   if (Math.hypot(x-14, z-16) < 8.5) continue; // 湖里不长草
   const gh = groundHeight(x, z);
-  const blades = 2 + Math.floor(rnd()*3);
+  const blades = 2 + Math.floor(rnd()*2);
   const start = tuftXf.length;
   for (let b = 0; b < blades; b++) {
     tuftXf.push({
@@ -482,6 +495,7 @@ scene.add(tuftIM);
 // ---------- 昼夜循环 + 天气 ----------
 const DAY_LEN = 180;
 let dayT = 0.2, bright = 1, windAmp = 1, dayCount = 1;
+updateGrassSeason(); // 初始季节草色（第1天=春）
 const skyDayC = new THREE.Color(0x8ecfe0), skyNightC = new THREE.Color(0x16233f);
 const skyDuskC = new THREE.Color(0xf2a072), skyRainC = new THREE.Color(0x8a97a0);
 let weather = 'clear', weatherTimer = 22 + Math.random()*18;
@@ -788,6 +802,7 @@ const fishStars = [];
 for (const [fx, fz] of [[12.2,15.2],[15.8,17.6],[13.2,18.2]]) {
   const s = new THREE.Mesh(starGeo, starMat);
   s.position.set(fx, -0.2, fz);
+  s.visible = false; // 湖里的星星藏在水下，钓上来才现身
   s.fishStar = true; s.caught = false;
   scene.add(s); stars.push(s); fishStars.push(s);
 }
@@ -1444,6 +1459,9 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   spawnBear: (x, z) => spawnBear(x, z),
   invInfo: () => ({inv: inv.map(it => ({icon:it.icon, count:it.count})), hunger: Math.round(hunger), hasAxe}),
   tufts: () => tuftXf.length,
+  fish: () => ({state: fishState, reel: +reelT.toFixed(2), fly: +reelFly.toFixed(2), splashes: splashes.length, starHidden: fishStars.map(x => !x.visible), season: SEASON_TINTS[seasonIdx()].name, tuft: '#' + tuftMat.color.getHexString(), invStar: invCount('⭐')}),
+  forceBite: () => { if (fishState === 1) { fishState = 2; fishWindow = 0; } },
+  naturalBite: () => { if (fishState === 1) fishBiteAt = 0.01; },
   lake: () => ({waterY: +lake.position.y.toFixed(2), dipC: +lakeDip(14, 16).toFixed(2), dipR7: +lakeDip(21, 16).toFixed(2), dipOut: +lakeDip(24, 16).toFixed(2), starY: +fishStars[0].position.y.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, camYaw: +camYaw.toFixed(2), px: +pos.x.toFixed(2), pz: +pos.z.toFixed(2)}),
   treeAt: (x, z) => trees.filter(t => Math.hypot(t.x-x, t.z-z) < 4).map(t => ({cherry:!!t.cherry, chops:t.chops, falling:t.falling, d:+Math.hypot(t.x-x, t.z-z).toFixed(2)})),
   give: (icon, n) => invAdd(icon, n),
@@ -1543,7 +1561,7 @@ function applyTheme(t){
   ground.material.color.setHex(t.ground);
   isleTop.material.color.setHex(t.ground);
   patchMeshes.forEach((m, i) => m.material.color.setHex(i%2 ? t.pa : t.pb));
-  tuftMat.color.setHex(t.tuft);
+  tuftBase.setHex(t.tuft); updateGrassSeason();
   hill.material.color.setHex(t.hill);
   hill2.material.color.setHex(t.hill2);
   sand.material.color.setHex(t.sand);
@@ -1588,6 +1606,24 @@ function usePortal(){
 
 // ---------- 钓鱼 ----------
 let fishState = 0, fishTimer = 0, fishBiteAt = 0, fishWindow = 0;
+// 收杆动画 + 星星飞入怀里 + 水花
+let reelT = 0, reelFly = -1;
+const reelStar = new THREE.Mesh(starGeo, starMat); reelStar.visible = false; scene.add(reelStar);
+const reelFrom = new THREE.Vector3(), reelMid = new THREE.Vector3(), reelTo = new THREE.Vector3();
+const splashes = [];
+function splashAt(x, z, n = 10){
+  for (let i = 0; i < n; i++) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.045 + Math.random()*0.05, 6, 5), new THREE.MeshBasicMaterial({color:0xcfeaff, transparent:true, opacity:0.9}));
+    d.position.set(x + (Math.random()-0.5)*0.6, -0.3, z + (Math.random()-0.5)*0.6);
+    d.userData.v = new THREE.Vector3((Math.random()-0.5)*1.8, 1.6 + Math.random()*1.8, (Math.random()-0.5)*1.8);
+    d.userData.life = 0.6 + Math.random()*0.35;
+    scene.add(d); splashes.push(d);
+  }
+}
+function bobberPos(){ // 浮标落点：玩家朝湖心方向 3.5 米处的水面
+  const dx = 14 - pos.x, dz = 16 - pos.z, dl = Math.max(0.001, Math.hypot(dx, dz));
+  return { x: pos.x + dx/dl*3.5, z: pos.z + dz/dl*3.5 };
+}
 function tryFish(){
   if (over) return;
   if (Math.hypot(pos.x - 14, pos.z - 16) > 10) { say('走到湖边再钓鱼吧 🎣'); return; }
@@ -1598,8 +1634,17 @@ function tryFish(){
     say('还没动静，再等等～');
   } else {
     fishState = 0;
-    const s = fishStars.find(x => x.visible && !x.caught);
-    if (s) { s.caught = true; s.position.set(pos.x, pos.y + 1.4, pos.z); qAdd('fishStar'); say('钓上来一颗星星！⭐'); }
+    const s = fishStars.find(x => !x.caught);
+    const bp = bobberPos();
+    splashAt(bp.x, bp.z, 16); // 收杆水花
+    reelT = 0.7; // 收杆摇轮动画
+    if (s) {
+      s.caught = true; qAdd('fishStar');
+      reelFrom.set(bp.x, -0.2, bp.z);
+      reelMid.set(pos.x + (bp.x-pos.x)*0.4, 2.4, pos.z + (bp.z-pos.z)*0.4); // 杆梢上方弧线
+      reelTo.set(pos.x, pos.y + 1.25, pos.z); // 怀里
+      reelFly = 0; reelStar.visible = true; reelStar.userData.src = s;
+    }
     else if (constipated) { constipated = false; constDays = 0; saveNatu(); say('把鱼放回了水里，肚子舒服多了 💧'); }
     else { hunger = Math.min(100, hunger + 40); updateMeters(); qAdd('fish'); qAdd('eat'); say('钓到一条鱼，美餐一顿 🐟'); }
   }
@@ -2452,9 +2497,9 @@ function loop(){
     // ---- 昼夜与天气 ----
     const prevDayT = dayT;
     dayT = (dayT + dt / DAY_LEN) % 1;
-    if (dayT < prevDayT) { dayCount++; qSet('day', dayCount); spawnDailyStars(); refreshChests(); regrowFruits(); }
+    if (dayT < prevDayT) { dayCount++; qSet('day', dayCount); spawnDailyStars(); refreshChests(); regrowFruits(); updateGrassSeason(); }
     if (prevDayT < 2/3 && dayT >= 2/3) qAdd('night');
-    clockEl.textContent = `第${dayCount}天 · ${dayT < 1/3 ? '上午' : dayT < 2/3 ? '下午' : '晚上'}`;
+    clockEl.textContent = `第${dayCount}天 · ${SEASON_TINTS[seasonIdx()].name} · ${dayT < 1/3 ? '上午' : dayT < 2/3 ? '下午' : '晚上'}`;
     // ---- 饥饿与健康 ----
     hunger = Math.max(0, hunger - dt * 0.35);
     if (hunger <= 0) playerHP = Math.max(0, playerHP - natuHP(natu.level) * 0.02 * dt);
@@ -2715,6 +2760,14 @@ function loop(){
       armRP.rotation.x += (holdR - armRP.rotation.x) * fishBlend;
       bodyG.rotation.x += (0.12 - bodyG.rotation.x) * fishBlend;
     }
+    // 收杆摇轮：右手快速画圈收线，身体微微后仰
+    if (reelT > 0) {
+      reelT = Math.max(0, reelT - dt);
+      const k = 1 - reelT / 0.7;
+      armRP.rotation.x = -0.85 - Math.sin(k * Math.PI * 4) * 0.9;
+      armLP.rotation.x = -1.1 + Math.sin(k * Math.PI * 2) * 0.25;
+      bodyG.rotation.x = 0.02;
+    }
 
     // 捡斧头判定
     if (!hasAxe) {
@@ -2754,7 +2807,7 @@ function loop(){
       lastHint = now;
       let best = null, bd = 1e9, hasBridgeStar = false;
       for (const s of stars) {
-        if (!s.visible) continue;
+        if (!s.visible && !(s.fishStar && !s.caught)) continue; // 湖里藏着的星星也算，那兔才知道提示去钓鱼
         if (s.bridgeStar) { if (!bridgeBuilt) { hasBridgeStar = true; continue; } }
         if (s.finalStar && !finalSpawned) continue;
         const d = Math.hypot(s.position.x - pos.x, s.position.z - pos.z);
@@ -2781,10 +2834,37 @@ function loop(){
     // 钓鱼状态
     if (fishState === 1) {
       fishTimer += dt;
-      if (fishTimer >= fishBiteAt) { fishState = 2; fishWindow = 0; say('浮标动了！快按 F 收杆！'); }
+      if (fishTimer >= fishBiteAt) { fishState = 2; fishWindow = 0; const bb = bobberPos(); splashAt(bb.x, bb.z, 8); say('浮标动了！快按 F 收杆！'); }
     } else if (fishState === 2) {
       fishWindow += dt;
       if (fishWindow > 2) { fishState = 0; say('鱼跑掉了…再试一次'); }
+    }
+    // 水花粒子：上抛、受重力回落、渐隐
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const d = splashes[i];
+      d.userData.life -= dt;
+      d.userData.v.y -= 7.5 * dt;
+      d.position.addScaledVector(d.userData.v, dt);
+      d.material.opacity = Math.max(0, Math.min(0.9, d.userData.life * 1.5));
+      if (d.userData.life <= 0) { scene.remove(d); d.material.dispose(); d.geometry.dispose(); splashes.splice(i, 1); }
+    }
+    // 收杆：星星沿弧线飞入怀里，到怀中自动收进背包
+    if (reelFly >= 0) {
+      reelFly += dt / 0.7;
+      if (reelFly >= 1) {
+        reelFly = -1; reelStar.visible = false;
+        const src = reelStar.userData.src;
+        if (invAdd('⭐')) { say('钓上来一颗星星！⭐'); updateHud(); }
+        else if (src) { src.visible = true; src.position.set(pos.x, pos.y + 1.4, pos.z); say('钓上来一颗星星！背包满了，快按拾捡 ⭐'); }
+      } else {
+        const t = reelFly, u = 1 - t;
+        reelStar.position.set(
+          u*u*reelFrom.x + 2*u*t*reelMid.x + t*t*reelTo.x,
+          u*u*reelFrom.y + 2*u*t*reelMid.y + t*t*reelTo.y,
+          u*u*reelFrom.z + 2*u*t*reelMid.z + t*t*reelTo.z
+        );
+        reelStar.rotation.y += dt * 6;
+      }
     }
     fishBtn.style.display = Math.hypot(pos.x - 14, pos.z - 16) < 10 ? 'block' : 'none';
     // 树：摇曳 + 砍树摇晃与倒下
