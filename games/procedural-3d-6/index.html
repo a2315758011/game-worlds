@@ -1562,6 +1562,7 @@ function applyTheme(t){
   isleTop.material.color.setHex(t.ground);
   patchMeshes.forEach((m, i) => m.material.color.setHex(i%2 ? t.pa : t.pb));
   tuftBase.setHex(t.tuft); updateGrassSeason();
+  grassPatchMat.color.setHex(t.ground);
   hill.material.color.setHex(t.hill);
   hill2.material.color.setHex(t.hill2);
   sand.material.color.setHex(t.sand);
@@ -1856,11 +1857,29 @@ function regionAt(x, z){
   }
   return null;
 }
-// ---------- 区域地皮：湖边草绿、樱花林粉、灯塔青砖、风车小屋木板（贴在地面之上） ----------
+// ---------- 区域地皮：统一草地效果（草叶贴图，颜色随主题更换） ----------
 const GROUND_Y = 0.05; // 区域地皮贴在地面之上（沙滩层已与地面齐平）
+// 区域地皮统一草地效果：共享草叶贴图，颜色随主题更换
+const grassPatchMat = (() => {
+  const gt = new THREE.CanvasTexture(grassTexture()); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(0.5, 0.5); gt.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({map: gt, roughness: 0.95});
+  m.color.setHex(portalThemes[0].ground);
+  return m;
+})();
 { // 湖边一圈绿草地（环形，露出湖水；内缘接到湖盆外沿）
-  const gp = new THREE.Mesh(new THREE.RingGeometry(8.3, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
+  const gp = new THREE.Mesh(new THREE.RingGeometry(8.3, 11.5, 40), grassPatchMat);
   gp.rotation.x = -Math.PI/2; gp.position.set(14, GROUND_Y, 16); gp.receiveShadow = true; scene.add(gp);
+}
+function grassTexture(){ // 草地：浅底 + 深浅草叶细条（乘主题色后呈现草地效果）
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#e6efdc'; c.fillRect(0, 0, 64, 64);
+  const cols = ['rgba(70,150,55,0.5)', 'rgba(110,190,80,0.45)', 'rgba(45,105,38,0.4)', 'rgba(255,255,255,0.35)'];
+  for (let i = 0; i < 90; i++) {
+    c.fillStyle = cols[i % cols.length];
+    c.fillRect(Math.random()*64, Math.random()*64, 1.2, 3 + Math.random()*4);
+  }
+  return cv;
 }
 function brickTexture(){ // 青砖：青灰砖块 + 深缝
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
@@ -1904,22 +1923,14 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   scene.add(mesh);
   return mesh;
 }
-{ // 樱花林：粉地皮
-  const t = new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-    const c = cv.getContext('2d'); c.fillStyle = '#e8a8c8'; c.fillRect(0,0,64,64);
-    c.fillStyle = 'rgba(255,200,225,0.5)';
-    for (let i = 0; i < 26; i++) c.fillRect(Math.random()*64, Math.random()*64, 3, 3);
-    return cv; })());
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
-  regionPatch(REGIONS.find(r => r.id === 'r2').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.95}));
+{ // 樱花林：草地效果（随主题换色）
+  regionPatch(REGIONS.find(r => r.id === 'r2').poly, grassPatchMat);
 }
-{ // 灯塔：青砖地皮
-  const t = brickTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
-  regionPatch(REGIONS.find(r => r.id === 'r5').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+{ // 灯塔：草地效果（随主题换色）
+  regionPatch(REGIONS.find(r => r.id === 'r5').poly, grassPatchMat);
 }
-{ // 风车小屋：木板地皮
-  const t = plankTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
-  regionPatch(REGIONS.find(r => r.id === 'r3').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+{ // 风车小屋：草地效果（随主题换色）
+  regionPatch(REGIONS.find(r => r.id === 'r3').poly, grassPatchMat);
 }// 蘑菇林密树：在 r4 区域内补种 14 棵（避开已有树、蘑菇与彼此）
 {
   let planted = 0, guard = 0;
