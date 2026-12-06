@@ -788,6 +788,7 @@ function placeAt(kind,x,z){
     if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
     netPlace(kind,x,z,myId);
     if(questApi)questApi.onEvent('place',1); // 任务包：放置计数（沙盒）
+    if(storyApi)storyApi.onEvent('place',1); // 剧情包：放置目标（沙盒）
     return;
   }
   if(!buildAllowed()){toast('创造模式未开启：点「?」面板里的「创造模式」按钮（管理员以上可开）');return;}
@@ -811,6 +812,7 @@ function placeAt(kind,x,z){
   if(combat)combat.combatOnPlace(kind,x,z,myId);
   pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role,id:myId});
   if(questApi)questApi.onEvent('place',1); // 任务包：放置计数
+  if(storyApi)storyApi.onEvent('place',1); // 剧情包：放置目标
 }
 function removePlacedAt(kind,px,pz){
   const key=keyOf(kind,px,pz);
@@ -839,6 +841,7 @@ function sellSelected(){
     pub({t:'remove',kind,x:+px.toFixed(2),z:+pz.toFixed(2),id:myId});
     toast(`已拆除${ITEMS[kind]?ITEMS[kind].name:kind}`);
     if(kind==='tree'&&questApi)questApi.onEvent('chop',1); // 任务包：砍树计数
+    if(kind==='tree'&&storyApi)storyApi.onEvent('chop',1); // 剧情包：砍树目标
   }
 }
 __bootStage('场景生成中…',72);
@@ -1669,6 +1672,7 @@ function animate(){
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
     if(questApi)questApi.onEvent('walk',mspd*dt); // 任务包：行走里程
     if(eggApi)eggApi.onEvent('walk',mspd*dt); // 彩蛋包：午夜/远行
+    if(storyApi)storyApi.onEvent('walk',mspd*dt); // 剧情包：行走目标
   }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
   if(act){
     act.t+=dt; const p=Math.min(act.t/act.dur,1);
@@ -1731,6 +1735,7 @@ function animate(){
   if(ecoApi)ecoApi.tick(dt);
   if(questApi)questApi.tick(); // 任务包：跨天检测
   if(eggApi)eggApi.tick(); // 彩蛋包：环岛检测
+  if(storyApi)storyApi.tick(); // 剧情包：reach目标检测
   if(exploreApi&&exploreApi.tick)exploreApi.tick(); // 探索包：区域到访检测
   if(creaturesApi)creaturesApi.tick(dt); // 可爱生物包
   if(soundApi)soundApi.tick(dt); // 声音环境包
@@ -1759,6 +1764,7 @@ function animate(){
     if(jumpStart)jumpBufT=0; // 起跳成功即清缓冲，避免连跳
     if(jumpStart&&questApi)questApi.onEvent('jump',1); // 任务包：起跳计数
     if(jumpStart&&eggApi)eggApi.onEvent('jump',1); // 彩蛋包：连跳
+    if(jumpStart&&storyApi)storyApi.onEvent('jump',1); // 剧情包：跳跃目标
     jumpY=j[0]; jumpV=j[1]; py+=jumpY;
   }
   player.position.set(playerX,py,playerZ);
@@ -1830,8 +1836,8 @@ let ambienceApi=null;
 import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); ambienceApi.setDance(myCF===2); }).catch(e=>console.warn('ambience module load failed',e));
 // 快乐包第1批：昼夜循环+星空 / 小地图 / F2截图 / 行走跳跃 / 下雨（dlc/quick-fun.js）
 let quickFunApi=null, quickFunJump=null;
-import('./dlc/quick-fun.js').then(m=>{
-  quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch,onShot:()=>{if(questApi)questApi.onEvent('shot',1);}});
+import('./dlc/quick-fun.js?v=2').then(m=>{
+  quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch,onShot:()=>{if(questApi)questApi.onEvent('shot',1);if(storyApi)storyApi.onEvent('shot',1);}});
   quickFunJump=m.jumpStep;
 }).catch(e=>console.warn('quick-fun module load failed',e));
 // 天气加强包：下雪/起雾/雷暴/流星雨（dlc/weather-plus.js）
@@ -1842,7 +1848,7 @@ import('./dlc/weather-plus.js').then(m=>{
 // 收集与经济包：金币/采集/种植/商店/图鉴（dlc/economy.js）
 let ecoApi=null;
 import('./dlc/economy.js').then(m=>{
-  ecoApi=m.initEconomy({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,onGather:()=>{if(questApi)questApi.onEvent('gather',1);}});
+  ecoApi=m.initEconomy({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,onGather:()=>{if(questApi)questApi.onEvent('gather',1);if(storyApi)storyApi.onEvent('gather',1);}});
 }).catch(e=>console.warn('economy module load failed',e));
 // 每日任务与成就包：每日3任务/累计成就/📋面板（dlc/quests.js）
 let questApi=null;
@@ -1860,6 +1866,48 @@ let shareApi=null;
 import('./dlc/share.js').then(m=>{
   shareApi=m.initShare({toast,getPlacements:()=>[...placedKeys],applyPlacements:list=>applyPlacements(list)});
 }).catch(e=>console.warn('share module load failed',e));
+// 美术滤镜包：6种全屏滤镜循环切换（dlc/filters.js）
+let filterApi=null;
+import('./dlc/filters.js').then(m=>{
+  filterApi=m.initFilters({renderer,toast});
+}).catch(e=>console.warn('filters module load failed',e));
+// 目标与剧情包：3章主线+连续目标+📖播报（dlc/story.js）
+let storyApi=null;
+import('./dlc/story.js').then(m=>{
+  storyApi=m.initStory({toast,getPlayer:()=>[playerX,playerZ]});
+}).catch(e=>console.warn('story module load failed',e));
+// 滤镜+剧情 UI：🎨循环切换按钮 + 📖剧情进度面板
+if(typeof document!=='undefined' && !document.getElementById('storyBox')){
+  const box=document.createElement('div');
+  box.id='storyBox';
+  box.style.cssText='position:fixed;left:12px;top:282px;z-index:3;display:flex;flex-direction:column;gap:6px';
+  const mkBtn=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='font-size:12px;font-weight:800;padding:6px 9px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0e8;color:#40536a;cursor:pointer;align-self:flex-start';b.addEventListener('click',fn);return b;};
+  box.appendChild(mkBtn('🎨滤镜',()=>{ if(filterApi)filterApi.cycle(); }));
+  const sBtn=mkBtn('📖剧情',()=>{ panel.style.display=panel.style.display==='flex'?'none':'flex'; render(); });
+  box.appendChild(sBtn);
+  const panel=document.createElement('div');
+  panel.style.cssText='display:none;flex-direction:column;gap:4px;padding:10px;border:2px solid #e3ecdf;border-radius:14px;background:#fffdf0f2;box-shadow:0 6px 14px #466b7340;min-width:210px;font-size:12px;color:#40536a';
+  box.appendChild(panel);
+  document.body.appendChild(box);
+  function render(){
+    if(!storyApi){ panel.innerHTML='<b>📖 剧情</b><div>加载中…</div>'; return; }
+    const chs=storyApi.getChapters();
+    panel.innerHTML='<b style="font-size:13px">📖 主线剧情</b>';
+    for(const c of chs){
+      const head=document.createElement('div');
+      head.style.cssText='margin-top:4px;font-weight:800;color:'+(c.done?'#3f9d5c':c.current?'#c4841d':'#8a97a3');
+      head.textContent=(c.done?'✓ ':c.current?'▶ ':'· ')+c.name;
+      panel.appendChild(head);
+      for(const g of c.goals){
+        const row=document.createElement('div');
+        row.style.cssText='display:flex;justify-content:space-between;gap:8px;color:'+(g.done?'#3f9d5c':'#40536a');
+        row.innerHTML=`<span>${g.done?'✓ ':'· '}${g.label}</span>`+(c.current?`<b>${g.prog}/${g.n}</b>`:'');
+        panel.appendChild(row);
+      }
+    }
+  }
+  setInterval(()=>{ if(panel.style.display==='flex')render(); },1000);
+}
 // 区域探索包：200米区域格+11×11探索图+🧭热图面板（dlc/explore.js）
 let exploreApi=null;
 import('./dlc/explore.js').then(m=>{
