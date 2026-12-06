@@ -1314,7 +1314,45 @@ function pickPaper(){
   natuSay('晚安那兔', 3000);
   return true;
 }
+// ---------- 升级星光特效：金色小星星绕它升起消散 + 地面光环扩散 ----------
+const lvFx = [];
+const lvStarGeo = new THREE.OctahedronGeometry(0.09, 0);
+const lvRingGeo = new THREE.RingGeometry(0.5, 0.72, 28);
+function spawnNatuLevelFx(){
+  const cx = natuG.position.x, cz = natuG.position.z, cy = natuG.position.y;
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(lvStarGeo, new THREE.MeshBasicMaterial({color:0xffe27a, transparent:true, opacity:1}));
+    const a = (i / 14) * Math.PI * 2 + rnd() * 0.5;
+    m.position.set(cx + Math.cos(a) * 0.7, cy + 0.4 + rnd() * 0.6, cz + Math.sin(a) * 0.7);
+    m.userData = { a, r: 0.5 + rnd() * 0.5, spin: 2 + rnd() * 3, t: 0, dur: 1.4 + rnd() * 0.5, cx, cz, cy };
+    scene.add(m); lvFx.push(m);
+  }
+  const ring = new THREE.Mesh(lvRingGeo, new THREE.MeshBasicMaterial({color:0xffd76e, transparent:true, opacity:0.7, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2; ring.position.set(cx, cy + 0.06, cz);
+  ring.userData = { ring: true, t: 0, dur: 1.2, cy };
+  scene.add(ring); lvFx.push(ring);
+}
+function updateNatuLevelFx(dt){
+  for (let i = lvFx.length - 1; i >= 0; i--) {
+    const m = lvFx[i], u = m.userData;
+    u.t += dt;
+    const p = u.t / u.dur;
+    if (p >= 1) { scene.remove(m); m.material.dispose(); lvFx.splice(i, 1); continue; }
+    if (u.ring) {
+      m.scale.setScalar(1 + p * 5);
+      m.material.opacity = 0.7 * (1 - p);
+    } else {
+      m.position.x = u.cx + Math.cos(u.a) * (u.r + p * 0.9);
+      m.position.z = u.cz + Math.sin(u.a) * (u.r + p * 0.9);
+      m.position.y = u.cy + 0.4 + p * 2.2;
+      m.rotation.y += u.spin * dt; m.rotation.x += u.spin * 0.6 * dt;
+      m.material.opacity = 1 - p;
+      m.scale.setScalar(1 - p * 0.4);
+    }
+  }
+}
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
+  lvFx: () => lvFx.map(m => ({ring: !!m.userData.ring, p: +((m.userData.t / m.userData.dur)).toFixed(2)})),
   regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
     sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.userData.mats[0].opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
   bears: () => bears.map(b => ({hp:b.hp, d:+Math.hypot(b.position.x-pos.x, b.position.z-pos.z).toFixed(1)})),
@@ -2824,6 +2862,7 @@ function loop(){
       p.avatar.quaternion.copy(_slopeQ).multiply(_yawQ);
     }
     // ---- 那兔伙伴 ----
+    updateNatuLevelFx(dt);
     if (natuG.visible) {
       if (natuAppearing > 0 && natuAppearing < 1) {
         natuAppearing = Math.min(1, natuAppearing + dt*1.2);
@@ -2868,7 +2907,7 @@ function loop(){
             invRemove('⭐', 1);
             natu.fed++; qAdd('feed');
             let leveled = false;
-            if (natu.fed >= starsNeeded(natu.level)) { natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true; qSet('natuLv', natu.level); }
+            if (natu.fed >= starsNeeded(natu.level)) { natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true; qSet('natuLv', natu.level); spawnNatuLevelFx(); }
             natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡，玩家回血
             barBg.visible = barFill.visible = false;
             saveNatu();
