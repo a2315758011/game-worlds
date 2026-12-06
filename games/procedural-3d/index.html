@@ -1668,6 +1668,7 @@ function animate(){
     const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
     playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
     if(questApi)questApi.onEvent('walk',mspd*dt); // 任务包：行走里程
+    if(eggApi)eggApi.onEvent('walk',mspd*dt); // 彩蛋包：午夜/远行
   }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
   if(act){
     act.t+=dt; const p=Math.min(act.t/act.dur,1);
@@ -1729,6 +1730,7 @@ function animate(){
   if(weatherPlusApi)weatherPlusApi.tick(dt,t); // 天气加强包：雪/雾/雷暴/流星
   if(ecoApi)ecoApi.tick(dt);
   if(questApi)questApi.tick(); // 任务包：跨天检测
+  if(eggApi)eggApi.tick(); // 彩蛋包：环岛检测
   if(exploreApi&&exploreApi.tick)exploreApi.tick(); // 探索包：区域到访检测
   if(creaturesApi)creaturesApi.tick(dt); // 可爱生物包
   if(soundApi)soundApi.tick(dt); // 声音环境包
@@ -1756,6 +1758,7 @@ function animate(){
     const j=quickFunJump(jumpY,jumpV,spaceNow||jumpBufT>0,dt);
     if(jumpStart)jumpBufT=0; // 起跳成功即清缓冲，避免连跳
     if(jumpStart&&questApi)questApi.onEvent('jump',1); // 任务包：起跳计数
+    if(jumpStart&&eggApi)eggApi.onEvent('jump',1); // 彩蛋包：连跳
     jumpY=j[0]; jumpV=j[1]; py+=jumpY;
   }
   player.position.set(playerX,py,playerZ);
@@ -1846,6 +1849,17 @@ let questApi=null;
 import('./dlc/quests.js').then(m=>{
   questApi=m.initQuests({toast});
 }).catch(e=>console.warn('quests module load failed',e));
+// 彩蛋包：秘技/午夜/连跳/环岛/远行5彩蛋（dlc/eggs.js）
+let eggApi=null;
+import('./dlc/eggs.js').then(m=>{
+  eggApi=m.initEggs({toast,getPlayer:()=>[playerX,playerZ],isNight:()=>{const h=new Date().getHours();return h>=22||h<6;}});
+  addEventListener('keydown',e=>{ if(eggApi)eggApi.onKey(e.code); }); // 秘技彩蛋
+}).catch(e=>console.warn('eggs module load failed',e));
+// 分享创作包：地图分享码导出/导入（dlc/share.js）
+let shareApi=null;
+import('./dlc/share.js').then(m=>{
+  shareApi=m.initShare({toast,getPlacements:()=>[...placedKeys],applyPlacements:list=>applyPlacements(list)});
+}).catch(e=>console.warn('share module load failed',e));
 // 区域探索包：200米区域格+11×11探索图+🧭热图面板（dlc/explore.js）
 let exploreApi=null;
 import('./dlc/explore.js').then(m=>{

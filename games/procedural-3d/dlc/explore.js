@@ -56,6 +56,7 @@ export function initExplore(ctx) {
     try { found = sanitizeExplore(JSON.parse(ls.getItem(EX_STORE_KEY) || '{}')); } catch (e) { found = {}; }
   }
   buildUI();
+  return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
 // 每秒由主循环驱动：位置换区域，进新区域点亮
 export function tick() {
