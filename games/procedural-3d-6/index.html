@@ -857,7 +857,7 @@ function invRemove(icon, n){
 function invCount(icon){ return inv.reduce((a, it) => a + (it.icon === icon ? it.count : 0), 0); }
 renderInv();
 
-// ---------- 合成：3×🌸 樱花饼（饱腹+20）；🟢+🪵 止血粘液（回血35%） ----------
+// ---------- 合成：3×🌸 樱花饼（饱腹+30）；🟢+🪵 止血粘液（回血35%） ----------
 const craftBtn = document.getElementById('craftBtn');
 const healBtn = document.getElementById('healBtn');
 const fireBtn = document.getElementById('fireBtn');
@@ -1148,9 +1148,9 @@ invEl.addEventListener('pointerdown', e => {
   if (!it) return;
   if (it.icon === '🍰') {
     invRemove('🍰', 1);
-    hunger = Math.min(100, hunger + 20);
+    hunger = Math.min(100, hunger + 30);
     updateMeters(); qAdd('eat');
-    say('吃下樱花饼，饱腹感 +20% 🍰');
+    say('吃下樱花饼，饱腹感 +30% 🍰');
   } else if (it.icon === '🍎') {
     invRemove('🍎', 1);
     hunger = Math.min(100, hunger + 15);
