@@ -82,9 +82,13 @@ export function createRng(seed) {
 }
 
 // ---------- 波次曲线 ----------
-export function isBossWave(w) { return BOSS_WAVES.includes(w); }
-export function waveMonsterHp(w) {
-  const hp = Math.round(MONSTER_BASE_HP * Math.pow(MONSTER_HP_GROWTH, w - 1));
+// 无尽爬塔（2026-12-06 P1）：15波之后每5波一个BOSS
+export function isBossWave(w) { return BOSS_WAVES.includes(w) || (w > WAVES_TOTAL && w % 5 === 0); }
+// 动态难度（2026-12-06 P1）：按近期胜负微调怪物血量，dd∈[-3,3]，每档±8%
+export const DD_STEP = 0.08, DD_RANGE = 3;
+export function ddMult(dd) { return 1 + DD_STEP * Math.max(-DD_RANGE, Math.min(DD_RANGE, dd || 0)); }
+export function waveMonsterHp(w, dd = 0) {
+  const hp = Math.round(MONSTER_BASE_HP * Math.pow(MONSTER_HP_GROWTH, w - 1) * ddMult(dd));
   return isBossWave(w) ? hp * BOSS_HP_MULT : hp;
 }
 export function waveMonsterCount(w) {
@@ -93,15 +97,32 @@ export function waveMonsterCount(w) {
 export function monsterSpeed(w) {
   return isBossWave(w) ? BOSS_SPEED : MONSTER_BASE_SPEED * (1 + (w - 1) * 0.03);
 }
-export function waveSpawnList(w, rng) {
-  const hp = waveMonsterHp(w), sp = monsterSpeed(w);
+// 怪物词缀（2026-12-06 P1）：第4波起概率出现，BOSS必带一条
+export const AFFIXES = {
+  swift:    { name: '迅捷', icon: '💨', speedMult: 1.45, color: '#38bdf8' },
+  armored:  { name: '坚甲', icon: '🛡️', hpMult: 1.5, color: '#94a3b8' },
+  splitter: { name: '分裂', icon: '🪄', color: '#a3e635' },
+};
+export const AFFIX_WAVE = 4, AFFIX_CHANCE = 0.25;
+export function rollAffix(rng, wave, boss) {
+  if (wave < AFFIX_WAVE) return null;
+  if (boss || rng() < AFFIX_CHANCE) return ['swift', 'armored', 'splitter'][Math.floor(rng() * 3)];
+  return null;
+}
+export function waveSpawnList(w, rng, dd = 0) {
+  const hp = waveMonsterHp(w, dd), sp = monsterSpeed(w);
   const list = [];
   if (isBossWave(w)) {
-    list.push({ col: Math.floor(rng() * COLS), y: -0.6, hp, maxHp: hp, speed: sp, boss: true, delay: 0 });
+    const affix = rollAffix(rng, w, true);
+    list.push({ col: Math.floor(rng() * COLS), y: -0.6, hp, maxHp: hp, speed: sp, boss: true, delay: 0, affix });
   } else {
     const n = waveMonsterCount(w);
     for (let i = 0; i < n; i++) {
-      list.push({ col: Math.floor(rng() * COLS), y: -0.6 - i * 0.4, hp, maxHp: hp, speed: sp, boss: false, delay: i * 0.9 });
+      const affix = rollAffix(rng, w, false);
+      const a = affix ? AFFIXES[affix] : null;
+      const mhp = Math.round(hp * (a && a.hpMult ? a.hpMult : 1));
+      const msp = sp * (a && a.speedMult ? a.speedMult : 1);
+      list.push({ col: Math.floor(rng() * COLS), y: -0.6 - i * 0.4, hp: mhp, maxHp: mhp, speed: msp, boss: false, delay: i * 0.9, affix });
     }
   }
   return list;
@@ -269,6 +290,81 @@ export function mergeResult(a, b, rng) {
   return { type: a.type, star, evolved: false };
 }
 
+// ---------- 分支进化（2026-12-06 P1）：进化时二选一同稀有度分支（不足两个分支则沿用随机结果） ----------
+export function evolveOptions(type, rng) {
+  const tier = RARITY_TIERS[BLOCK_TYPES[type].rarity].filter(t => t !== type);
+  const out = [];
+  while (out.length < 2 && tier.length) out.push(tier.splice(Math.floor(rng() * tier.length), 1)[0]);
+  return out;
+}
+
+// ---------- 遗物系统（2026-12-06 P1）：BOSS波后三选一，整局被动生效 ----------
+export const RELICS = [
+  { id: 'magnet',   name: '金币磁铁', icon: '🧲', desc: '金币获取 +25%' },
+  { id: 'crit',     name: '致命一击', icon: '💥', desc: '攻击有 15% 概率造成双倍伤害' },
+  { id: 'chain',    name: '传导之链', icon: '🔗', desc: '雷神连锁 +2 个目标' },
+  { id: 'vampire',  name: '嗜血图腾', icon: '🩸', desc: '每击杀 5 只怪回复 1 点生命' },
+  { id: 'feather',  name: '凤凰之羽', icon: '🪶', desc: '生命归零时原地复活一次（回复 8 点）' },
+  { id: 'luckball', name: '聚宝弹珠', icon: '✨', desc: '弹珠每次撞塔额外 +1 金币' },
+  { id: 'frost',    name: '极寒核心', icon: '🧊', desc: '减速效果再增强 20%' },
+  { id: 'bomb',     name: '殉爆火药', icon: '🧨', desc: '怪物死亡时对周围造成溅射伤害' },
+];
+export function offerRelics(rng, owned, n = 3) {
+  const pool = RELICS.filter(r => !owned.includes(r.id));
+  const out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  return out;
+}
+
+// ---------- 动态棋盘（2026-12-06 P1）：每波随机幸运格，塔在上面伤害×1.5 ----------
+export const LUCKY_MULT = 1.5;
+export function rollLuckyCells(rng, blocks, cols, rows, n = 2) {
+  const occupied = new Set(blocks.map(b => b.col + ',' + b.row));
+  const empty = [];
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+    if (!occupied.has(c + ',' + r)) empty.push([c, r]);
+  }
+  const out = [];
+  while (out.length < n && empty.length) out.push(empty.splice(Math.floor(rng() * empty.length), 1)[0]);
+  return out;
+}
+
+// ---------- 地图事件（2026-12-06 P1）：波间30%概率随机事件 ----------
+export const EVENT_CHANCE = 0.3;
+export const MAP_EVENTS = [
+  { id: 'goldrain', name: '金币雨',   icon: '💰', desc: '天降金币！' },
+  { id: 'surge',    name: '怪物潮',   icon: '🌊', desc: '下一波怪物 +2，通关奖励翻倍' },
+  { id: 'frenzy',   name: '狂热',     icon: '🔥', desc: '下一波全体伤害 +30%' },
+  { id: 'merchant', name: '神秘商人', icon: '🧙', desc: '花 30 金币随机获得一个稀有球球' },
+];
+export const MERCHANT_COST = 30;
+export function rollMapEvent(rng) {
+  return rng() < EVENT_CHANCE ? MAP_EVENTS[Math.floor(rng() * MAP_EVENTS.length)] : null;
+}
+
+// ---------- 合成事件（2026-12-06 P1）：每第3次合成触发小奖励 ----------
+export const MERGE_BONUS_EVERY = 3;
+export function mergeBonus(mergeIndex, rng) {
+  if (mergeIndex <= 0 || mergeIndex % MERGE_BONUS_EVERY !== 0) return null;
+  const kind = ['gold', 'sp', 'block'][Math.floor(rng() * 3)];
+  if (kind === 'gold') return { kind, gold: 10 + Math.floor(rng() * 11) };
+  if (kind === 'sp') return { kind, sp: 8 + Math.floor(rng() * 9) };
+  return { kind };
+}
+
+// ---------- 多人BOSS（2026-12-06 P1）：合作模式BOSS血量×1.5，击杀双方各得金币 ----------
+export const COOP_BOSS_HP_MULT = 1.5, COOP_BOSS_GOLD = 50;
+
+// ---------- 阵容模拟器（2026-12-06 P1）：模拟 n 次抽卡的类型分布 ----------
+export function simulateGacha(deck, rng, n = 100) {
+  const dist = {};
+  for (let i = 0; i < n; i++) {
+    const t = rollGacha(rng, deck).type;
+    dist[t] = (dist[t] || 0) + 1;
+  }
+  return dist;
+}
+
 // ---------- 局内升级三选一（2026-12-06 P0）：每波通关三选一，整局可叠 ----------
 export const UPGRADE_POOL = [
   { id: 'dmg',   name: '磨刀霍霍', icon: '⚔️', desc: '全体方块伤害 +15%' },
@@ -333,7 +429,8 @@ function nearestMonster(monsters, block) {
   return best;
 }
 
-// opts：羁绊与局内升级加成 {dmgMult, effectMult, goldMult, healMult, splashAdd}，全部可省略
+// opts：羁绊与局内升级加成 {dmgMult, effectMult, goldMult, healMult, splashAdd}，全部可省略；
+// 遗物加成（2026-12-06 P1）：critChance+rng（暴击）、chainAdd（雷神连锁+）、frostAdd（减速增强）
 export function fireBlock(block, monsters, opts = {}) {
   const t = BLOCK_TYPES[block.type];
   const ev = [];
@@ -346,16 +443,19 @@ export function fireBlock(block, monsters, opts = {}) {
     return ev;
   }
   const dmg = Math.round(blockDamage(block.type, block.star) * (opts.dmgMult || 1));
+  // 暴击（致命一击遗物）：主目标伤害翻倍
+  const critRoll = () => (opts.critChance && opts.rng && opts.rng() < opts.critChance ? 2 : 1);
   const alive = monsters.filter(m => m.hp > 0);
   if (!alive.length) return ev;
 
   if (block.type === 'archer' || block.type === 'ice' || block.type === 'poison' || block.type === 'missile') {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
-    m.hp -= dmg;
-    if (block.type === 'ice') applySlow(m, t.slowF, t.slowDur * (opts.effectMult || 1));
+    const cm = critRoll();
+    m.hp -= dmg * cm;
+    if (block.type === 'ice') applySlow(m, Math.max(0.2, t.slowF - (opts.frostAdd || 0)), t.slowDur * (opts.effectMult || 1));
     if (block.type === 'poison') applyPoison(m, t.dotDps * block.star, t.dotDur * (opts.effectMult || 1));
-    ev.push({ kind: 'hit', target: m, dmg, fx: block.type });
+    ev.push({ kind: 'hit', target: m, dmg: dmg * cm, crit: cm > 1, fx: block.type });
   } else if (block.type === 'cannon') {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
@@ -367,11 +467,12 @@ export function fireBlock(block, monsters, opts = {}) {
   } else if (block.type === 'thor') {
     let top = null;
     for (const m of alive) if (!top || m.hp > top.hp) top = m;
-    top.hp -= dmg;
-    ev.push({ kind: 'hit', target: top, dmg, fx: 'thor' });
+    const cm = critRoll();
+    top.hp -= dmg * cm;
+    ev.push({ kind: 'hit', target: top, dmg: dmg * cm, crit: cm > 1, fx: 'thor' });
     const others = alive.filter(m => m !== top)
       .sort((a, b) => Math.hypot(a.col - top.col, a.y - top.y) - Math.hypot(b.col - top.col, b.y - top.y))
-      .slice(0, t.chain);
+      .slice(0, t.chain + (opts.chainAdd || 0));
     const cd = Math.round(dmg * 0.6);
     for (const m of others) { m.hp -= cd; ev.push({ kind: 'hit', target: m, dmg: cd, fx: 'thor-chain' }); }
   }
@@ -477,9 +578,9 @@ export function stepPathMonster(m, dt, path) {
   return false;
 }
 
-// 路径出怪：从起点出发，dist 负值表示还没进图
-export function pathSpawnList(w, rng, path) {
-  const list = waveSpawnList(w, rng);
+// 路径出怪：从起点出发，dist 负值表示还没进图（dd 为动态难度档位）
+export function pathSpawnList(w, rng, path, dd = 0) {
+  const list = waveSpawnList(w, rng, dd);
   for (const m of list) {
     m.col = path[0][0];
     m.y = path[0][1];

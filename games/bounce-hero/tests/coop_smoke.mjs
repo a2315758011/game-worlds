@@ -21,12 +21,15 @@ const mk = async () => {
   await page.waitForSelector('#startBtn', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(800);
   // 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次
+  // 遗物/进化弹窗（2026-12-06 P1）同理自动点第一张
   await page.evaluate(() => {
     setInterval(() => {
-      const ov = document.querySelector('#upgradeOv');
-      if (ov && !ov.classList.contains('hide')) {
-        const c = document.querySelector('.upCard');
-        if (c) c.click();
+      for (const [ovSel, cardSel] of [['#upgradeOv', '.upCard'], ['#relicOv', '.upCard'], ['#evoOv', '.upCard']]) {
+        const ov = document.querySelector(ovSel);
+        if (ov && !ov.classList.contains('hide')) {
+          const c = document.querySelector(cardSel);
+          if (c) c.click();
+        }
       }
     }, 400);
   });

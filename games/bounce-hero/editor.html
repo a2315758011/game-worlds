@@ -101,6 +101,7 @@
   <div class="actions">
     <input id="nameInput" placeholder="地图名字" value="我的地图">
     <button id="saveBtn">💾 保存</button>
+    <button id="libBtn">📚 存入库</button>
     <button id="exportBtn">📤 导出</button>
     <button id="importBtn">📥 导入</button>
     <button id="playBtn">▶ 试玩</button>
@@ -476,6 +477,20 @@ $('saveBtn').onclick = () => {
   if (err) { toast('还不能保存：' + err, 2600); return; }
   saveDraft();
   toast('✅ 已保存（浏览器本地，刷新不丢）');
+};
+// 存入关卡库（2026-12-06 P1）：游戏主菜单「我的关卡」可直接试玩
+$('libBtn').onclick = () => {
+  const err = validateMap(mapData());
+  if (err) { toast('还不能保存：' + err, 2600); return; }
+  const d = mapData();
+  let lib = [];
+  try { lib = JSON.parse(localStorage.getItem('bhero_maps_v1')) || []; } catch (e) {}
+  if (!Array.isArray(lib)) lib = [];
+  const i = lib.findIndex(m => m.name === d.name);
+  if (i >= 0) lib[i] = d; else lib.push(d);
+  try { localStorage.setItem('bhero_maps_v1', JSON.stringify(lib)); } catch (e) {}
+  saveDraft();
+  toast('✅ 已存入关卡库，去游戏主菜单点「📚 我的关卡」试玩', 3000);
 };
 $('exportBtn').onclick = () => {
   const err = validateMap(mapData());

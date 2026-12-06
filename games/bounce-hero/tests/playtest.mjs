@@ -43,13 +43,16 @@ for (let run = 1; run <= RUNS; run++) {
   await page.goto(`${BASE}/index.html?map=1&debug=1`);
   await page.waitForFunction(() => window.__G && window.__G.wave === 1, null, { timeout: 15000 });
   // 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次
+  // 遗物/进化弹窗（2026-12-06 P1）同理自动点第一张
   await page.evaluate(() => {
     window.__upPicks = 0;
     setInterval(() => {
-      const ov = document.querySelector('#upgradeOv');
-      if (ov && !ov.classList.contains('hide')) {
-        const c = document.querySelector('.upCard');
-        if (c) { c.click(); window.__upPicks++; }
+      for (const [ovSel, cardSel] of [['#upgradeOv', '.upCard'], ['#relicOv', '.upCard'], ['#evoOv', '.upCard']]) {
+        const ov = document.querySelector(ovSel);
+        if (ov && !ov.classList.contains('hide')) {
+          const c = document.querySelector(cardSel);
+          if (c) { c.click(); if (ovSel === '#upgradeOv') window.__upPicks++; }
+        }
       }
     }, 400);
   });

@@ -193,7 +193,11 @@
       <div id="deckChips"></div>
     </div>
     <button class="big" id="startBtn">开始游戏</button>
-    <button class="ghost" id="customBtn">🗺 自定义关卡</button>
+    <div class="row" style="display:flex;gap:8px">
+      <button class="ghost" id="customBtn">🗺 自定义关卡</button>
+      <button class="ghost" id="libBtn">📚 我的关卡</button>
+      <button class="ghost" id="simBtn">🔬 阵容模拟</button>
+    </div>
     <div class="stats"><a href="editor.html" style="color:#38bdf8;text-decoration:none;">🎨 打开地图编辑器</a></div>
     <div id="mpBox">
       <div class="row">
@@ -217,11 +221,36 @@
     <div id="upCards"></div>
   </div>
 
+  <div id="relicOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">🎁 BOSS掉落 · 选择一件遗物</h2>
+    <div id="relicCards" style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px;"></div>
+  </div>
+
+  <div id="evoOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">✨ 进化！选择分支</h2>
+    <div id="evoCards" style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px;"></div>
+  </div>
+
+  <div id="simOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">🔬 阵容模拟</h2>
+    <div class="sub" id="simSyn" style="max-width:360px"></div>
+    <button class="ghost" id="simRollBtn">🎲 模拟 100 抽</button>
+    <div class="sub" id="simDist" style="max-width:360px"></div>
+    <button class="ghost" id="simCloseBtn">关闭</button>
+  </div>
+
+  <div id="libOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">📚 我的关卡</h2>
+    <div class="sub" id="libList" style="max-width:380px;width:100%;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto"></div>
+    <button class="ghost" id="libCloseBtn">关闭</button>
+  </div>
+
   <div id="result" class="overlay hide">
     <h1 id="resTitle">通关胜利！</h1>
     <div class="sub" id="resSub"></div>
     <div id="resStats"></div>
     <button class="big" id="restartBtn">再来一局</button>
+    <button class="ghost hide" id="endlessBtn">♾️ 无尽模式 · 继续守下去</button>
     <button class="ghost" id="menuBtn">回主菜单</button>
   </div>
 

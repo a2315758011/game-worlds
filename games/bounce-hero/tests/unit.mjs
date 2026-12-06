@@ -7,6 +7,10 @@ import {
   rollGacha, rollRarity, reflect, stepBall, launchBall, canMerge, mergeResult, EVOLVE_CHANCE,
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
   SP_MAX, SKILLS, skillBoltDamage, bossPhase, BOSS_ENRAGE_SPEED,
+  RELICS, offerRelics, LUCKY_MULT, rollLuckyCells,
+  AFFIXES, AFFIX_WAVE, AFFIX_CHANCE, rollAffix,
+  evolveOptions, MAP_EVENTS, EVENT_CHANCE, rollMapEvent, mergeBonus,
+  COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_STEP, DD_RANGE,
   applySlow, applyPoison, tickMonsterEffects, fireBlock,
   validateMap, pathLength, stepPathMonster, pathSpawnList, playerZones,
 } from '../logic.js';
@@ -490,6 +494,182 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   eq(bossPhase(33, 100), 2, '33%血进入阶段2');
   eq(bossPhase(5, 100), 2, '残血阶段2');
   ok(BOSS_ENRAGE_SPEED > 1, '狂暴为加速');
+}
+
+// == 2026-12-06 P1：遗物系统 ==
+{
+  console.log('\n== 遗物系统 ==');
+  ok(RELICS.length >= 8, `遗物池至少8件（实际${RELICS.length}）`);
+  ok(new Set(RELICS.map(r => r.id)).size === RELICS.length, '遗物ID不重复');
+  const rng = createRng(13);
+  const offer = offerRelics(rng, [], 3);
+  eq(offer.length, 3, '遗物三选一数量=3');
+  ok(new Set(offer.map(r => r.id)).size === 3, '遗物三选一不重复');
+  ok(offer.every(r => RELICS.includes(r)), '遗物三选一来自遗物池');
+  const owned = RELICS.map(r => r.id).slice(0, 6);
+  const offer2 = offerRelics(rng, owned, 3);
+  ok(offer2.every(r => !owned.includes(r.id)), '已拥有的遗物不再出现');
+  const offer3 = offerRelics(rng, RELICS.map(r => r.id), 3);
+  eq(offer3.length, 0, '全部拥有时不再给遗物');
+}
+
+// == 2026-12-06 P1：动态棋盘（幸运格） ==
+{
+  console.log('\n== 动态棋盘幸运格 ==');
+  const rng = createRng(17);
+  const blocks = [{ col: 0, row: 0 }, { col: 1, row: 1 }];
+  for (let i = 0; i < 50; i++) {
+    const cells = rollLuckyCells(rng, blocks, 5, 6, 2);
+    eq(cells.length, 2, `幸运格数量=2（第${i + 1}次）`);
+    const keys = cells.map(p => p.join(','));
+    ok(new Set(keys).size === 2, `幸运格不重复（第${i + 1}次）`);
+    ok(cells.every(p => !(p[0] === 0 && p[1] === 0) && !(p[0] === 1 && p[1] === 1)), `幸运格不落在塔上（第${i + 1}次）`);
+    ok(cells.every(p => p[0] >= 0 && p[0] < 5 && p[1] >= 0 && p[1] < 6), `幸运格在场内（第${i + 1}次）`);
+  }
+  ok(LUCKY_MULT > 1, '幸运格为伤害加成');
+  // 满场塔时返回空
+  const full = [];
+  for (let c = 0; c < 5; c++) for (let r = 0; r < 6; r++) full.push({ col: c, row: r });
+  eq(rollLuckyCells(rng, full, 5, 6, 2).length, 0, '满场塔时无幸运格');
+}
+
+// == 2026-12-06 P1：怪物词缀 ==
+{
+  console.log('\n== 怪物词缀 ==');
+  ok(AFFIX_WAVE === 4, '词缀从第4波开始');
+  const rng = createRng(23);
+  for (let w = 1; w <= 3; w++) {
+    for (let i = 0; i < 30; i++) eq(rollAffix(rng, w, false), null, `第${w}波不出词缀`);
+  }
+  for (let i = 0; i < 30; i++) ok(rollAffix(rng, 5, true) !== null, 'BOSS必带词缀');
+  let withAffix = 0;
+  const N = 2000;
+  for (let i = 0; i < N; i++) if (rollAffix(rng, 6, false)) withAffix++;
+  const rate = withAffix / N;
+  ok(rate > AFFIX_CHANCE - 0.04 && rate < AFFIX_CHANCE + 0.04, `普通怪词缀率约25%（实测 ${(rate * 100).toFixed(1)}%）`);
+  // 词缀经 waveSpawnList 生效：坚甲加血、迅捷加速
+  const rng2 = createRng(31);
+  let sawArmored = false, sawSwift = false;
+  for (let i = 0; i < 200 && (!sawArmored || !sawSwift); i++) {
+    const list = waveSpawnList(6, rng2);
+    for (const m of list) {
+      if (m.affix === 'armored') { sawArmored = true; ok(m.hp === Math.round(waveMonsterHp(6) * 1.5), '坚甲怪血量×1.5'); }
+      if (m.affix === 'swift') { sawSwift = true; ok(Math.abs(m.speed - monsterSpeed(6) * 1.45) < 1e-9, '迅捷怪速度×1.45'); }
+      if (!m.affix) { ok(m.hp === waveMonsterHp(6), '无词缀怪血量不变'); }
+    }
+  }
+  ok(sawArmored && sawSwift, '200波内观察到坚甲与迅捷词缀');
+}
+
+// == 2026-12-06 P1：分支进化 ==
+{
+  console.log('\n== 分支进化 ==');
+  const rng = createRng(41);
+  // 稀有度1层有4种：进化任一种都给2个分支
+  for (const t of ['cannon', 'ice', 'poison', 'medic']) {
+    const opts = evolveOptions(t, rng);
+    eq(opts.length, 2, `${t} 进化分支=2`);
+    ok(!opts.includes(t), '分支不含原类型');
+    ok(opts.every(o => BLOCK_TYPES[o].rarity === BLOCK_TYPES[t].rarity), '分支与原类型同稀有度');
+    ok(new Set(opts).size === 2, '两个分支不重复');
+  }
+  // 普通层只有2种：进化只剩1个分支
+  const opts0 = evolveOptions('archer', rng);
+  eq(opts0.length, 1, '普通层进化分支=1（另一头是钱袋）');
+  eq(opts0[0], 'bag', '弓手进化分支=钱袋');
+}
+
+// == 2026-12-06 P1：地图事件 ==
+{
+  console.log('\n== 地图事件 ==');
+  ok(MAP_EVENTS.length === 4, '地图事件共4种');
+  ok(new Set(MAP_EVENTS.map(e => e.id)).size === 4, '事件ID不重复');
+  const rng = createRng(43);
+  let fired = 0;
+  const N = 4000;
+  for (let i = 0; i < N; i++) if (rollMapEvent(rng)) fired++;
+  const rate = fired / N;
+  ok(rate > EVENT_CHANCE - 0.03 && rate < EVENT_CHANCE + 0.03, `事件触发率约30%（实测 ${(rate * 100).toFixed(1)}%）`);
+  for (let i = 0; i < 100; i++) {
+    const ev = rollMapEvent(rng);
+    if (ev) ok(MAP_EVENTS.includes(ev), '事件来自事件池');
+  }
+}
+
+// == 2026-12-06 P1：合成事件 ==
+{
+  console.log('\n== 合成事件 ==');
+  const rng = createRng(47);
+  eq(mergeBonus(1, rng), null, '第1次合成无奖励');
+  eq(mergeBonus(2, rng), null, '第2次合成无奖励');
+  ok(mergeBonus(3, rng) !== null, '第3次合成有奖励');
+  ok(mergeBonus(6, rng) !== null, '第6次合成有奖励');
+  eq(mergeBonus(0, rng), null, '第0次无奖励（边界）');
+  for (let i = 0; i < 100; i++) {
+    const b = mergeBonus(3, rng);
+    ok(['gold', 'sp', 'block'].includes(b.kind), '合成奖励类型合法');
+  }
+}
+
+// == 2026-12-06 P1：无尽爬塔 ==
+{
+  console.log('\n== 无尽爬塔 ==');
+  ok(!isBossWave(16) && !isBossWave(17) && !isBossWave(19), '16-19波非BOSS');
+  ok(isBossWave(20) && isBossWave(25), '无尽模式每5波一个BOSS');
+  ok(waveMonsterHp(16) > waveMonsterHp(14), '无尽波次血量继续增长（16波>14波，同为普通波）');
+}
+
+// == 2026-12-06 P1：动态难度 ==
+{
+  console.log('\n== 动态难度 ==');
+  eq(ddMult(0), 1, '标准难度倍率=1');
+  near(ddMult(1), 1.08, 1e-9, '难度+1档血量×1.08');
+  near(ddMult(-1), 0.92, 1e-9, '难度-1档血量×0.92');
+  eq(ddMult(99), 1 + DD_STEP * DD_RANGE, '难度档位钳制在上限');
+  eq(ddMult(-99), 1 - DD_STEP * DD_RANGE, '难度档位钳制在下限');
+  ok(waveMonsterHp(3, 1) > waveMonsterHp(3, 0), '高难度怪更硬');
+  ok(waveMonsterHp(3, -1) < waveMonsterHp(3, 0), '低难度怪更软');
+  eq(waveMonsterHp(3), waveMonsterHp(3, 0), '不传难度时行为不变（兼容）');
+}
+
+// == 2026-12-06 P1：多人BOSS与阵容模拟器 ==
+{
+  console.log('\n== 多人BOSS与阵容模拟器 ==');
+  ok(COOP_BOSS_HP_MULT > 1, '合作BOSS血量加成>1');
+  ok(COOP_BOSS_GOLD > 0, '合作BOSS击杀有金币奖励');
+  const deck = ['archer', 'bag', 'cannon', 'ice', 'poison'];
+  const dist = simulateGacha(deck, createRng(53), 500);
+  const total = Object.values(dist).reduce((s, c) => s + c, 0);
+  eq(total, 500, '模拟抽卡总数=500');
+  ok(Object.keys(dist).every(t => deck.includes(t)), '模拟结果全部落在阵容内');
+}
+
+// == 2026-12-06 P1：遗物经 fireBlock 生效 ==
+{
+  console.log('\n== 遗物经fireBlock生效 ==');
+  // 连锁遗物：雷神连锁+2
+  const bl = { col: 2, row: 0, type: 'thor', star: 1, cd: 0 };
+  const ms = [];
+  for (let k = 0; k < 5; k++) ms.push({ col: k, y: 1, hp: 500, maxHp: 500, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 });
+  const ev = fireBlock(bl, ms, { chainAdd: 2 });
+  eq(ev.length, 5, '传导之链：雷神连锁从2变4（主目标+4连锁）');
+  // 极寒遗物：减速再增强
+  const ice = { col: 1, row: 5, type: 'ice', star: 1, cd: 0 };
+  const m1 = { col: 1, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(ice, [m1], { frostAdd: 0.2 });
+  near(m1.slowF, 0.4, 1e-9, '极寒核心：减速从40%到60%');
+  // 暴击遗物：伤害翻倍事件
+  const arch = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
+  let sawCrit = false, sawNormal = false;
+  for (let i = 0; i < 500 && !(sawCrit && sawNormal); i++) {
+    const m2 = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+    const e2 = fireBlock(arch, [m2], { critChance: 0.15, rng: createRng(1000 + i) });
+    if (e2[0] && e2[0].crit) sawCrit = true; else if (e2[0]) sawNormal = true;
+  }
+  ok(sawCrit && sawNormal, '致命一击：暴击与普攻都出现');
+  const m3 = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const e3 = fireBlock(arch, [m3], { critChance: 1, rng: () => 0 });
+  ok(e3[0].crit && m3.hp === 1000 - blockDamage('archer', 1) * 2, '必暴时伤害×2');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

@@ -37,12 +37,15 @@ ok(true, '点开始后菜单收起');
 await page.waitForFunction(() => document.querySelector('#hudWave').textContent.includes('1/'), null, { timeout: 15000 });
 ok(true, `第1波开始（HUD=${await page.textContent('#hudWave')}）`);
 // 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次与失败结算
+// 遗物/进化弹窗（2026-12-06 P1）同理自动点第一张
 await page.evaluate(() => {
   setInterval(() => {
-    const ov = document.querySelector('#upgradeOv');
-    if (ov && !ov.classList.contains('hide')) {
-      const c = document.querySelector('.upCard');
-      if (c) c.click();
+    for (const [ovSel, cardSel] of [['#upgradeOv', '.upCard'], ['#relicOv', '.upCard'], ['#evoOv', '.upCard']]) {
+      const ov = document.querySelector(ovSel);
+      if (ov && !ov.classList.contains('hide')) {
+        const c = document.querySelector(cardSel);
+        if (c) c.click();
+      }
     }
   }, 400);
 });
