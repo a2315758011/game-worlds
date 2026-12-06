@@ -1275,9 +1275,13 @@ function updateNatuForm(){
   blobMesh.visible = !rabbit;
 }
 updateNatuForm();
-// 开局造物即在场：落在出生点附近，靠近触发引导
+// 开局造物即在场：距出生点 75 米的中立造物，靠近触发引导
+const natuHomeA = rnd() * Math.PI * 2;
+const natuHome = { x: Math.cos(natuHomeA) * 75, z: 26 + Math.sin(natuHomeA) * 75 };
+const nhR = Math.hypot(natuHome.x, natuHome.z);
+if (nhR > ISLAND_R - 15) { natuHome.x *= (ISLAND_R - 15) / nhR; natuHome.z *= (ISLAND_R - 15) / nhR; }
 natuG.visible = true;
-natuG.position.set(3.2, groundHeight(3.2, 22.5), 22.5);
+natuG.position.set(natuHome.x, groundHeight(natuHome.x, natuHome.z), natuHome.z);
 scene.add(natuG);
 let natuAppearing = 0;
 // 喂食读条：3D 场景内瞬时反馈，喂完即消失
@@ -1286,6 +1290,9 @@ const barFill = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.1), new THREE.Mes
 barBg.visible = barFill.visible = false;
 scene.add(barBg); scene.add(barFill);
 let feedProg = 0, lastFeedHint = -99999;
+// 中立造物 AI：索敌半径与攻击间隔，闲逛状态
+const NATU_AGGRO = 14, NATU_ATK_CD = 1.5;
+let natuAtkCd = 0, natuWander = { x: natuHome.x, z: natuHome.z }, natuWanderT = 0;
 // 纸片（首遇引导锁定段）
 const paperCv = document.createElement('canvas'); paperCv.width = 128; paperCv.height = 96;
 { const c = paperCv.getContext('2d'); c.fillStyle = '#fff8e0'; c.fillRect(0, 0, 128, 96);
@@ -1363,7 +1370,7 @@ function updateNatuLevelFx(dt){
 }
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
   lvFx: () => lvFx.map(m => ({ring: !!m.userData.ring, p: +((m.userData.t / m.userData.dur)).toFixed(2)})),
-  form: () => ({blob: blobMesh.visible, level: natu.level, onboarded: natu.onboardingDone, d: +Math.hypot(natuG.position.x - pos.x, natuG.position.z - pos.z).toFixed(2)}),
+  form: () => ({blob: blobMesh.visible, level: natu.level, onboarded: natu.onboardingDone, d: +Math.hypot(natuG.position.x - pos.x, natuG.position.z - pos.z).toFixed(2), pos: [+natuG.position.x.toFixed(1), +natuG.position.z.toFixed(1)], sleeping: !!natu.sleeping, atkCd: +natuAtkCd.toFixed(2)}),
   paper: () => ({pending: paperPending, x: +paper.position.x.toFixed(2), z: +paper.position.z.toFixed(2)}),
   regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
     sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.userData.mats[0].opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
@@ -2894,17 +2901,50 @@ function loop(){
       } else {
         natuEyeL.scale.y = natuEyeR.scale.y = 1;
         natuAura.material.opacity = 0.3 + Math.sin(now/400) * 0.1;
-        if (nd > 2.4) { // 跟着玩家跑，小跳步
-          const sp = Math.min(9, 3 + nd*1.2) * dt;
-          natuG.position.x += ndx/nd * sp; natuG.position.z += ndz/nd * sp;
-          natuG.rotation.y = Math.atan2(ndx, ndz);
-          natuG.position.y = Math.abs(Math.sin(now/130)) * 0.22;
-        } else {
-          natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05;
+        // 中立造物 AI：醒着时索敌攻击，其它生物优先，主角色排最后
+        natuAtkCd = Math.max(0, natuAtkCd - dt);
+        const canFeedNow = natu.onboardingDone && !paperPending && invCount('⭐') > 0 && nd < 2.6;
+        let tgt = null, tKind = null, tD = 1e9;
+        for (const m of monsters) { const d = Math.hypot(m.position.x - natuG.position.x, m.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = m; tKind = 'mon'; } }
+        for (const b of bears) { const d = Math.hypot(b.position.x - natuG.position.x, b.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = b; tKind = 'bear'; } }
+        for (const s of slimes) { const d = Math.hypot(s.position.x - natuG.position.x, s.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = s; tKind = 'slime'; } }
+        if (!tgt && !canFeedNow && nd < NATU_AGGRO) { tD = nd; tgt = 'player'; tKind = 'player'; } // 主角色排最后
+        if (canFeedNow) {
+          natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05; // 站定吃星星
           if (nd > 1.2) natuG.rotation.y = Math.atan2(ndx, ndz);
+        } else if (tgt) {
+          const tx = tKind === 'player' ? pos.x : tgt.position.x, tz = tKind === 'player' ? pos.z : tgt.position.z;
+          const dx = tx - natuG.position.x, dz = tz - natuG.position.z, dd = Math.hypot(dx, dz) || 0.001;
+          const reach = tKind === 'player' ? 1.8 : 1.7;
+          if (dd > reach) { // 追击
+            const sp = 5.5 * dt;
+            natuG.position.x += dx/dd * sp; natuG.position.z += dz/dd * sp;
+            natuG.rotation.y = Math.atan2(dx, dz);
+            natuG.position.y = Math.abs(Math.sin(now/130)) * 0.22;
+          } else if (natuAtkCd <= 0) { // 攻击
+            natuAtkCd = NATU_ATK_CD;
+            natuG.rotation.y = Math.atan2(dx, dz);
+            if (tKind === 'mon') { tgt.hp -= 50; tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killMonster(tgt, '造物打跑了影子怪，掉下一颗星星 ⭐'); }
+            else if (tKind === 'bear') { tgt.hp--; tgt.flashT = 0.12; tgt.scale.setScalar(1.2); if (tgt.hp <= 0) killBear(tgt); }
+            else if (tKind === 'slime') { tgt.hp--; tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killSlime(tgt); }
+            else { // 攻击主角色
+              const dmg = natuHP(natu.level) * 0.02;
+              if (playerHP - dmg <= 0 && !over) {
+                playerHP = 0; over = true;
+                document.getElementById('winTitle').textContent = '😵 被它击倒了…';
+                document.getElementById('winTime').textContent = '喂它星星让它沉睡，再慢慢靠近';
+                document.getElementById('win').style.display = 'flex';
+              } else playerHP -= dmg;
+            }
+          }
+        } else { // 无目标：在家附近慢速闲逛
+          if (now - natuWanderT > 7000) { natuWanderT = now; const wa = rnd() * Math.PI * 2, wr = rnd() * 6; natuWander = { x: natuHome.x + Math.cos(wa) * wr, z: natuHome.z + Math.sin(wa) * wr }; }
+          const wx = natuWander.x - natuG.position.x, wz = natuWander.z - natuG.position.z, wd = Math.hypot(wx, wz);
+          if (wd > 0.6) { natuG.position.x += wx/wd * 1.2 * dt; natuG.position.z += wz/wd * 1.2 * dt; natuG.rotation.y = Math.atan2(wx, wz); natuG.position.y = Math.abs(Math.sin(now/260)) * 0.08; }
+          else natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05;
         }
         // 喂星星：走近它身上放星星，3D 场景里直接读条
-        if (natu.onboardingDone && !paperPending && invCount('⭐') > 0 && nd < 2.6) {
+        if (canFeedNow) {
           feedProg += dt / 1.2;
           barBg.visible = barFill.visible = true;
           barBg.position.set(natuG.position.x, 1.75, natuG.position.z);
