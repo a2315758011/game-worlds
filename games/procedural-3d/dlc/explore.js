@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501/0506，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501/0506/0511，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -17,6 +17,7 @@
 // 连续任务链（0496）：开2箱→采集4次→击杀1只精英按序推进，整环完成得100金币并自动开启下一环；
 // 分支任务（0501）：每次从任务池随机出2个候选供选其一，完成后发奖并刷新下一组候选；
 // 任务追踪标记（0506）：自动追踪进行中的任务目标（分支已接项优先，其次任务链当前步），热图对应格橙框闪烁+面板追踪行；
+// 限时世界事件·晶簇潮（0511）：事件池新增第三种限时事件，60秒内采集金币×3并立即补满场上资源节点；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -30,6 +31,8 @@ export const EX_CHEST_PICKUP = 2.5;       // 0416：开箱半径（米）
 export const EX_EVENT_EVERY = 240;        // 0426：世界事件平均触发间隔（秒）
 export const EX_EVENT_DUR = 45;           // 0426：金币狂欢持续时间（秒）
 export const EX_EVENT_MULT = 2;           // 0426：狂欢期开箱奖励倍数
+export const EX_EVENT_RUSH_DUR = 60;      // 0511：晶簇潮持续时间（秒）
+export const EX_EVENT_RUSH_MULT = 3;      // 0511：晶簇潮采集金币倍数
 export const EX_TP_DIST = 3;              // 0436：快捷传送落点距宝箱（米，保留走近开箱一步）
 export const EX_TP_CD = 60;               // 0436：快捷传送冷却（秒）
 export const EX_RES_N = 4;                // 0441：场上同时存在的资源节点数
@@ -133,8 +136,11 @@ export function unexploredDir(px, pz, found) {
   }
   return best ? { gx: best.gx, gz: best.gz, dir: dirLabel(best.gx * EX_CELL + EX_CELL / 2 - px, best.gz * EX_CELL + EX_CELL / 2 - pz) } : null;
 }
-// 纯逻辑：0426 随机挑一个世界事件类型（rng 供给随机数）
-export function pickEvent(rng) { return rng() < 0.5 ? 'frenzy' : 'surge'; }
+// 纯逻辑：0426/0511 随机挑一个世界事件类型（三选一等概率：狂欢/神秘宝箱/晶簇潮；rng 供给随机数）
+export function pickEvent(rng) {
+  const r = rng();
+  return r < 1 / 3 ? 'frenzy' : (r < 2 / 3 ? 'surge' : 'rush');
+}
 // 纯逻辑：0431 玩家所在区域格（与 regionKey 同口径，供热图标记定位）
 export function playerCell(px, pz) {
   return { gx: Math.floor(px / EX_CELL), gz: Math.floor(pz / EX_CELL) };
@@ -207,7 +213,7 @@ const resNodes = [];      // 0441：场上资源节点 {grp,x,z,rare}
 const resRespawnAt = [];  // 0446：待刷新资源节点的到期 tick 时刻
 let rareCell = null;   // 0451：本会话稀有资源区格 {gx,gz}（区内资源节点为紫色稀有晶簇）
 let shards = 0;        // 0461：本会话晶石碎片数（满 EX_SHARD_COST 可合成能量晶石，不落盘）
-let evt = null;        // 0426：当前世界事件 {type:'frenzy'|'surge', until}（until 为 tick 秒数）
+let evt = null;        // 0426/0511：当前世界事件 {type:'frenzy'|'surge'|'rush', until}（until 为 tick 秒数）
 let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
 let tpReadyAt = 0;     // 0436：快捷传送冷却截止（tick 秒数）
@@ -355,12 +361,16 @@ function spawnRes() {
   for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, 8, EX_RES_MIN))) return; }
 }
 function ensureRes() { while (resNodes.length < EX_RES_N) { const before = resNodes.length; spawnRes(); if (resNodes.length === before) break; } }
-// 0426：触发一次世界事件（frenzy=限时开箱双倍；surge=刷一个双倍奖励神秘宝箱）
+// 0426/0511：触发一次世界事件（frenzy=限时开箱双倍；surge=刷一个双倍奖励神秘宝箱；rush=限时采集×3并补满资源）
 function startEvent(type) {
   if (evt) return;
   if (type === 'frenzy') {
     evt = { type, until: tickCount + EX_EVENT_DUR };
     if (C && C.toast) C.toast(`🎉 世界事件：金币狂欢！${EX_EVENT_DUR}秒内开宝箱双倍`);
+  } else if (type === 'rush') {
+    evt = { type, until: tickCount + EX_EVENT_RUSH_DUR };
+    ensureRes(); // 0511：晶簇潮开始时立即补满场上资源节点，鼓励趁潮采集
+    if (C && C.toast) C.toast(`🎉 世界事件：晶簇潮！${EX_EVENT_RUSH_DUR}秒内采集金币×3，资源大量涌出`);
   } else {
     const before = chests.length;
     spawnChest(true);
@@ -475,7 +485,7 @@ export function initExplore(ctx) {
       return { chest: nearestChest(p[0], p[1], chests), unexplored: unexploredDir(p[0], p[1], found) };
     };
     G.__exploreEvent = () => evt ? { type: evt.type, remain: Math.max(0, evt.until - tickCount) } : null;
-    G.__exploreDebug = { forceEvent: t => startEvent(t === 'surge' ? 'surge' : 'frenzy') }; // 仅调试/E2E用
+    G.__exploreDebug = { forceEvent: t => startEvent(t === 'surge' ? 'surge' : (t === 'rush' ? 'rush' : 'frenzy')) }; // 仅调试/E2E用
     G.__exploreTeleport = doTeleport; // 0436：快捷传送（E2E/调试用，与面板按钮同路）
     G.__exploreRes = () => resNodes.map(r => ({ x: +r.x.toFixed(2), z: +r.z.toFixed(2), rare: !!r.rare })); // 0441：只读资源节点（0451 含稀有标记）
     G.__exploreRareZone = () => rareCell ? { ...rareCell } : null; // 0451：只读稀有资源区格
@@ -563,10 +573,11 @@ function tickRes(p) {
     if (r.grp && r.grp.children && r.grp.children[0] && r.grp.children[0].rotation) r.grp.children[0].rotation.y += 0.03; // 晶体缓转（视觉，观感待真机）
     const dx = p[0] - r.x, dz = p[1] - r.z;
     if (dx * dx + dz * dz > EX_RES_PICKUP * EX_RES_PICKUP) continue;
-    const coin = r.rare ? rareReward(Math.random) : resReward(Math.random); // 0451：稀有晶簇 15~25，普通 3~8
+    let coin = r.rare ? rareReward(Math.random) : resReward(Math.random); // 0451：稀有晶簇 15~25，普通 3~8
+    if (evt && evt.type === 'rush') coin *= EX_EVENT_RUSH_MULT; // 0511：晶簇潮采集×3（碎片掉落不加成）
     shards += shardGain(r.rare); // 0461：采集掉落晶石碎片（稀有3/普通1）
     if (typeof C.addCoin === 'function') C.addCoin(coin);
-    if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币` : `🌿 采集资源 +${coin}金币`);
+    if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币${(evt && evt.type === 'rush') ? '（晶簇潮×3）' : ''}` : `🌿 采集资源 +${coin}金币${(evt && evt.type === 'rush') ? '（晶簇潮×3）' : ''}`);
     if (daily) { daily.res++; checkDaily(); } // 0481：悬赏采集计数
     chainProgress('res'); branchProgress('res'); // 0496/0501：任务链与分支任务采集计数
     if (C.scene && r.grp) C.scene.remove(r.grp);
@@ -640,7 +651,7 @@ function refreshUI() {
     }
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
-    html += `<div>⛏ 采集效率：×${resEfficiency()}${(evt && evt.type === 'frenzy') ? '（金币狂欢仅开箱双倍）' : ''}</div>`; // 0456：效率行如实显示，狂欢不加成采集
+    html += `<div>⛏ 采集效率：×${resEfficiency()}${(evt && evt.type === 'frenzy') ? '（金币狂欢仅开箱双倍）' : ((evt && evt.type === 'rush') ? `（晶簇潮采集×${EX_EVENT_RUSH_MULT}）` : '')}</div>`; // 0456/0511：效率行如实显示事件加成口径
     html += `<div>🧬 晶石碎片：${shards}/${EX_SHARD_COST}${shards >= EX_SHARD_COST ? '' : '（采集资源掉落）'}</div>`; // 0461：碎片进度
     if (taskClaimed < EX_TASK_STEPS.length) { // 0486：探索任务进度行
       html += `<div>🧭 探索任务：点亮 ${count()}/${EX_TASK_STEPS[taskClaimed]}（+${EX_TASK_COIN}金币）</div>`;
@@ -676,6 +687,7 @@ function refreshUI() {
     }
   }
   if (evt && evt.type === 'frenzy') html += `<div style="color:#c47f17">🎉 金币狂欢中：剩${Math.max(0, evt.until - tickCount)}秒，开箱双倍</div>`;
+  if (evt && evt.type === 'rush') html += `<div style="color:#2e8b57">🎉 晶簇潮中：剩${Math.max(0, evt.until - tickCount)}秒，采集×${EX_EVENT_RUSH_MULT}</div>`; // 0511
   html += '<span style="color:#8a97a3">走出亮区继续探索，远离出生点的区域不计入</span>';
   uiPanel.innerHTML = html;
 }

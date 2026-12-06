@@ -3523,7 +3523,7 @@ console.log('套件38：可追踪线索+动态世界事件');
   const allFound={}; for(let gz=-5;gz<=5;gz++)for(let gx=-5;gx<=5;gx++)allFound[gx+'|'+gz]=1;
   ok(ex.unexploredDir(0,0,allFound)===null,'探索图全点亮时线索为null');
   // 0426：事件类型抽取
-  ok(ex.pickEvent(()=>0.3)==='frenzy'&&ex.pickEvent(()=>0.7)==='surge','事件类型随机抽取（frenzy/surge）');
+  ok(ex.pickEvent(()=>0.3)==='frenzy'&&ex.pickEvent(()=>0.5)==='surge','事件类型随机抽取（0426/0511三选一，边界详见套件88）');
   // 行为：桩环境强制触发事件，验证双倍结算与事件收尾
   const store=new Map([['gw3d_explore_v1','{}']]);
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
@@ -3892,6 +3892,42 @@ console.log('套件87：任务追踪标记');
   // 清场：disposeExplore 后追踪为 null
   ex.disposeExplore();
   ok(globalThis.__exploreTrack()===null,'清场后追踪目标为null');
+}
+// ---------- 套件88：限时世界事件·晶簇潮（玩法优化0511事件池三选一采集×3并补满资源） ----------
+console.log('套件88：限时世界事件·晶簇潮');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_EVENT_RUSH_DUR===60&&ex.EX_EVENT_RUSH_MULT===3,'晶簇潮常量（60秒/采集×3）');
+  // pickEvent 三选一：边界与覆盖
+  ok(ex.pickEvent(()=>0)==='frenzy'&&ex.pickEvent(()=>1/3)==='surge'&&ex.pickEvent(()=>2/3)==='rush','pickEvent三选一边界');
+  const seen=new Set(); for(let i=0;i<200;i++) seen.add(ex.pickEvent(Math.random));
+  ok(seen.size===3&&seen.has('frenzy')&&seen.has('surge')&&seen.has('rush'),'200次随机覆盖三种事件');
+  // 运行时：强制晶簇潮→补满资源→采集×3发奖→到期结束
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  globalThis.__exploreDebug.forceEvent('rush');
+  const e0=globalThis.__exploreEvent();
+  ok(e0&&e0.type==='rush'&&e0.remain<=ex.EX_EVENT_RUSH_DUR,'强制触发晶簇潮且有时限');
+  ok(toasts.join('').includes('晶簇潮'),'晶簇潮触发提示');
+  ok(globalThis.__exploreRes().length===ex.EX_RES_N,'晶簇潮开始时补满场上资源节点');
+  const ns=globalThis.__exploreRes(); px=ns[0].x; pz=ns[0].z; ex.tick(); // 采集一个节点
+  const ev=globalThis.__exploreEvent();
+  ok(ev&&ev.type==='rush'&&coins.some(c=>c%ex.EX_EVENT_RUSH_MULT===0&&c>=ex.EX_EVENT_RUSH_MULT*3),'晶簇潮期采集金币为3的倍数');
+  ok(toasts.join('').includes('（晶簇潮×3）'),'采集提示附晶簇潮加成');
+  ok(globalThis.__exploreShards()>=1,'碎片掉落不受晶簇潮加成仍正常掉落');
+  // 到期结束：把事件窗口耗尽
+  for(let i=0;i<ex.EX_EVENT_RUSH_DUR+2;i++){ px=1e6; pz=1e6; ex.tick(); } // 移出图外避免误触点亮，仅推进时钟
+  px=0; pz=0;
+  const gone=globalThis.__exploreEvent();
+  ok(gone===null||gone.type!=='rush','晶簇潮到期自动结束');
+  ex.disposeExplore();
+  ok(globalThis.__exploreEvent()===null,'清场后事件置空');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
