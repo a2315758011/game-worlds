@@ -3479,6 +3479,8 @@ console.log('套件37：探索激励');
   const s2=ex.chestSpot(100,50,()=>0);
   ok(Math.hypot(s2.x-100,s2.z-50)>=40&&Math.hypot(s2.x-100,s2.z-50)<=90,'刷新点距玩家在40~90米范围内');
   ok(ex.chestReward(()=>0)===5&&ex.chestReward(()=>0.999)===15,'开箱奖励5~15金币（rng边界）');
+  const sr=ex.chestSpotRange(0,0,()=>0.5,10,40);
+  ok(Math.hypot(sr.x,sr.z)>=10&&Math.hypot(sr.x,sr.z)<=40,'缩距刷箱纯函数（10~40米环带，边界兜底用）');
   // 行为：桩THREE/scene，发现新区域+5金币，走近宝箱自动开启并刷新
   const store=new Map([['gw3d_explore_v1','{}']]);
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
@@ -3502,6 +3504,54 @@ console.log('套件37：探索激励');
   ex.tick();
   ok(toasts.some(t=>t.includes('发现新区域')),'无经济包时发现区域仍提示（不发币不崩溃）');
   ex.disposeExplore();
+}
+// ---------- 套件38：可追踪线索+动态世界事件（玩法优化0421线索方位 / 0426金币狂欢与神秘宝箱） ----------
+console.log('套件38：可追踪线索+动态世界事件');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_EVENT_EVERY===240&&ex.EX_EVENT_DUR===45&&ex.EX_EVENT_MULT===2,'世界事件常量导出（间隔240秒/狂欢45秒/双倍）');
+  // 0421：八向方位纯函数（北=-z，东=+x）
+  ok(ex.dirLabel(0,-10)==='北'&&ex.dirLabel(10,0)==='东'&&ex.dirLabel(0,10)==='南'&&ex.dirLabel(-10,0)==='西','八向方位：北东南西正确');
+  ok(ex.dirLabel(10,-10)==='东北'&&ex.dirLabel(-10,10)==='西南'&&ex.dirLabel(10,10)==='东南'&&ex.dirLabel(-10,-10)==='西北','八向方位：四个斜向正确');
+  // 0421：最近宝箱线索
+  const nc=ex.nearestChest(0,0,[{x:30,z:40},{x:3,z:4}]);
+  ok(nc&&nc.x===3&&nc.z===4&&nc.dist===5&&nc.dir==='东南','最近宝箱取最小距离并带方位距离');
+  ok(ex.nearestChest(0,0,[])===null,'无宝箱时线索为null');
+  // 0421：最近未探索区域方向（玩家在0|0中心，已点亮时指向相邻未探索区域，等距取遍历首个）
+  const ue=ex.unexploredDir(100,100,{'0|0':1});
+  ok(ue&&!(ue.gx===0&&ue.gz===0)&&Math.abs(ue.gx)<=5&&Math.abs(ue.gz)<=5&&typeof ue.dir==='string','已点亮区域旁指向最近未探索区域');
+  const allFound={}; for(let gz=-5;gz<=5;gz++)for(let gx=-5;gx<=5;gx++)allFound[gx+'|'+gz]=1;
+  ok(ex.unexploredDir(0,0,allFound)===null,'探索图全点亮时线索为null');
+  // 0426：事件类型抽取
+  ok(ex.pickEvent(()=>0.3)==='frenzy'&&ex.pickEvent(()=>0.7)==='surge','事件类型随机抽取（frenzy/surge）');
+  // 行为：桩环境强制触发事件，验证双倍结算与事件收尾
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  globalThis.__exploreDebug.forceEvent('surge'); // 神秘宝箱
+  const chestsS=globalThis.__exploreChests();
+  ok(chestsS.length===4&&chestsS.filter(c=>c.bonus).length===1,'神秘宝箱事件刷出第4个宝箱且标记bonus');
+  const bonus=chestsS.find(c=>c.bonus);
+  px=bonus.x;pz=bonus.z; toasts.length=0; ex.tick();
+  const bt=/开启宝箱 \+(\d+)金币/.exec(toasts.join(''));
+  ok(!!bt&&+bt[1]>=10&&+bt[1]<=30&&+bt[1]%2===0&&toasts.some(t=>t.includes('双倍')),'神秘宝箱双倍结算（10~30偶数金币）');
+  ok(globalThis.__exploreEvent()===null,'神秘宝箱开出即结束事件');
+  globalThis.__exploreDebug.forceEvent('frenzy'); // 金币狂欢
+  ok(globalThis.__exploreEvent()&&globalThis.__exploreEvent().type==='frenzy'&&globalThis.__exploreEvent().remain<=45,'金币狂欢事件激活且剩余时间≤45秒');
+  const normal=globalThis.__exploreChests()[0];
+  px=normal.x;pz=normal.z; toasts.length=0; ex.tick();
+  const ft=/开启宝箱 \+(\d+)金币/.exec(toasts.join(''));
+  ok(!!ft&&+ft[1]>=10&&+ft[1]<=30&&+ft[1]%2===0,'狂欢期开普通宝箱也双倍（10~30偶数金币）');
+  for(let i=0;i<46;i++) ex.tick(); // 狂欢45秒后到期
+  ok(globalThis.__exploreEvent()===null,'狂欢到期自动结束');
+  const clue=globalThis.__exploreClue();
+  ok(clue&&clue.chest&&typeof clue.chest.dir==='string'&&clue.unexplored&&typeof clue.unexplored.dir==='string','线索钩子返回最近宝箱与未探索区域方位');
+  ex.disposeExplore(); // 清场不报错
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
