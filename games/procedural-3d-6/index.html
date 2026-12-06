@@ -384,7 +384,22 @@ for (let i = 0; i < 60; i++) {
 const grassTufts = [];
 // 草丛合并为单个 InstancedMesh：三倍草量仍只占 1 次绘制（性能配对优化，锥体 5→4 段减面）
 const tuftGeo = new THREE.ConeGeometry(0.06, 0.5, 4);
+// 风吹摆动：着色器内逐株摆动（根部固定、叶尖摆幅大），不占 CPU；幅度接天气风力
+const tuftTimeU = { value: 0 }, tuftWindU = { value: 1 };
 const tuftMat = new THREE.MeshStandardMaterial({color:0x3aa8a8, roughness:0.9});
+tuftMat.onBeforeCompile = shader => {
+  shader.uniforms.uTime = tuftTimeU;
+  shader.uniforms.uWind = tuftWindU;
+  shader.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+#ifdef USE_INSTANCING
+float wSway = (sin(uTime * 1.6 + instanceMatrix[3].x * 0.55 + instanceMatrix[3].z * 0.4) * 0.025 + sin(uTime * 3.1 + instanceMatrix[3].z * 0.9) * 0.012) * uWind;
+transformed.x += wSway * (transformed.y + 0.25);
+transformed.z += wSway * 0.6 * (transformed.y + 0.25);
+#endif
+`);
+};
 const tuftXf = [];
 for (let i = 0; i < 600; i++) {
   const a = rnd()*Math.PI*2, r = 6 + rnd()*(ISLAND_R-10);
@@ -2379,6 +2394,7 @@ function loop(){
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  tuftTimeU.value = now * 0.001; tuftWindU.value = windAmp; // 草地风吹摆动
   if (!over) {
     // ---- 昼夜与天气 ----
     const prevDayT = dayT;
