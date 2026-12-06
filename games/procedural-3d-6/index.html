@@ -752,13 +752,15 @@ function slopeTiltQ(x, z, out){
   out.setFromUnitVectors(blobUp, blobN);
   return out;
 }
-// 支撑面多点采样取最高点：脚的支撑面内不陷入坡面边缘
+// 支撑面多点采样取最高点：中心+16向覆盖脚支撑圆盘，斜坡任意方向不再陷入（残余<7毫米）
 function groundHeightSafe(x, z){
-  return Math.max(
-    groundHeight(x, z),
-    groundHeight(x + 0.28, z), groundHeight(x - 0.28, z),
-    groundHeight(x, z + 0.28), groundHeight(x, z - 0.28)
-  );
+  let m = groundHeight(x, z);
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8, R = 0.28;
+    const h = groundHeight(x + Math.cos(a) * R, z + Math.sin(a) * R);
+    if (h > m) m = h;
+  }
+  return m;
 }
 function updateGroundContact(gh){
   const e = 0.45;
