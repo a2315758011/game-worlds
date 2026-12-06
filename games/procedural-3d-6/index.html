@@ -170,10 +170,38 @@ function groundHeight(x, z){
 
 // ---------- 小岛 ----------
 const ISLAND_R = 250;
-const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 64), mat(0x3fc1c9, true));
-ground.position.y = -3; ground.receiveShadow = true; scene.add(ground);
-const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48), mat(0x45bfbf, true));
-sand.position.y = -1.1; sand.receiveShadow = true; scene.add(sand); // 顶面与地面齐平(0)，不再埋住湖面/小溪/人物脚底
+// 湖盆下沉参数：边缘平滑过渡到池底 -1.48
+const LAKE = { x: 14, z: 16, r: 8, depth: 1.5 };
+function lakeDip(x, z){
+  const d = Math.hypot(x - LAKE.x, z - LAKE.z);
+  if (d >= LAKE.r) return 0;
+  const t = Math.min(1, Math.max(0, (LAKE.r - d) / 2));
+  return LAKE.depth * t * t * (3 - 2 * t);
+}
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R, ISLAND_R*0.92, 6, 64, 1, true), mat(0x3fc1c9, true));
+ground.position.y = -3; scene.add(ground);
+const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_R+1.2, ISLAND_R+0.4, 2.2, 48, 1, true), mat(0x45bfbf, true));
+sand.position.y = -1.1; scene.add(sand);
+// 岛面顶盖：替代原地面/沙层的平顶，含下沉湖盆（原平顶会盖住盆，必须挖掉）
+const isleTopGeo = new THREE.RingGeometry(0.01, ISLAND_R+1.3, 128, 48);
+isleTopGeo.rotateX(-Math.PI/2);
+{
+  const p = isleTopGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, 0.02 - lakeDip(p.getX(i), p.getZ(i)));
+  isleTopGeo.computeVertexNormals();
+}
+const isleTop = new THREE.Mesh(isleTopGeo, mat(0x3fc1c9, true));
+isleTop.receiveShadow = true; scene.add(isleTop);
+// 湖盆内壁：湿泥色，池壁有真实感
+const lakeBasinGeo = new THREE.RingGeometry(0.01, LAKE.r + 0.25, 48, 14);
+lakeBasinGeo.rotateX(-Math.PI/2);
+{
+  const p = lakeBasinGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, 0.045 - lakeDip(p.getX(i), p.getZ(i)));
+  lakeBasinGeo.computeVertexNormals();
+}
+const lakeBasin = new THREE.Mesh(lakeBasinGeo, mat(0x6e5233, true));
+lakeBasin.receiveShadow = true; scene.add(lakeBasin);
 // 山丘：余弦弧形旋转体（与 groundHeight 轮廓一致），圆润无棱角
 function makeHillMesh(r, h, color){
   const pts = [];
@@ -190,8 +218,28 @@ const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
 hill2.position.set(20, 0, -22); scene.add(hill2);
-const lake = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.6, 32), new THREE.MeshStandardMaterial({color:0x3f7fd4, roughness:0.15, metalness:0.1}));
-lake.position.set(14, 0.32, 16); scene.add(lake);
+// 湖水：水面沉到盆中（低于地面0.42米），着色器双层波纹 + 涟漪光斑
+const lakeTimeU = { value: 0 };
+const lakeGeo = new THREE.RingGeometry(0.01, 7.55, 48, 10);
+lakeGeo.rotateX(-Math.PI/2);
+const lakeMat = new THREE.MeshStandardMaterial({color:0x3f7fd4, roughness:0.15, metalness:0.1});
+lakeMat.onBeforeCompile = shader => {
+  shader.uniforms.uTime = lakeTimeU;
+  shader.vertexShader = 'uniform float uTime;\nvarying vec2 vLakeP;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+float lkR = length(transformed.xz);
+transformed.y += sin(lkR * 2.6 - uTime * 2.4) * 0.028 + sin(transformed.x * 2.1 + transformed.z * 1.7 + uTime * 3.1) * 0.016;
+vLakeP = transformed.xz;
+`);
+  shader.fragmentShader = 'uniform float uTime;\nvarying vec2 vLakeP;\n' + shader.fragmentShader.replace(
+    '#include <color_fragment>',
+    `#include <color_fragment>
+diffuseColor.rgb *= 1.0 + 0.09 * sin(uTime * 2.2 + vLakeP.x * 4.5 + vLakeP.y * 3.5) + 0.05 * sin(length(vLakeP) * 7.0 - uTime * 3.0);
+`);
+};
+const lake = new THREE.Mesh(lakeGeo, lakeMat);
+lake.position.set(14, -0.42, 16); scene.add(lake);
 
 // ================= 场景更新：八大新景 =================
 // 1) 沙滩棕榈湾：岸边棕榈树 + 躺椅
@@ -366,6 +414,7 @@ const rocks = [];
 for (let i = 0; i < 14; i++) {
   const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
+  if (Math.hypot(x - 14, z - 16) < 10) continue; // 不落进湖盆里
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 1), mat(0x9aa3a8));
   rock.position.set(x, groundHeight(x, z) + 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
   rock.castShadow = true; rock.receiveShadow = true;
@@ -382,8 +431,8 @@ for (let i = 0; i < 60; i++) {
   scene.add(patch); patchMeshes.push(patch);
 }
 const grassTufts = [];
-// 草丛合并为单个 InstancedMesh：三倍草量仍只占 1 次绘制（性能配对优化，锥体 5→4 段减面）
-const tuftGeo = new THREE.ConeGeometry(0.06, 0.5, 4);
+// 草丛合并为单个 InstancedMesh：十倍草量仍只占 1 次绘制（性能配对优化，锥体 4→3 段减面）
+const tuftGeo = new THREE.ConeGeometry(0.06, 0.5, 3);
 // 风吹摆动：着色器内逐株摆动（根部固定、叶尖摆幅大），不占 CPU；幅度接天气风力
 const tuftTimeU = { value: 0 }, tuftWindU = { value: 1 };
 const tuftMat = new THREE.MeshStandardMaterial({color:0x3aa8a8, roughness:0.9});
@@ -401,12 +450,12 @@ transformed.z += wSway * 0.6 * (transformed.y + 0.25);
 `);
 };
 const tuftXf = [];
-for (let i = 0; i < 600; i++) {
+for (let i = 0; i < 6000; i++) {
   const a = rnd()*Math.PI*2, r = 6 + rnd()*(ISLAND_R-10);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
   if (Math.hypot(x-14, z-16) < 8.5) continue; // 湖里不长草
   const gh = groundHeight(x, z);
-  const blades = 3 + Math.floor(rnd()*3);
+  const blades = 2 + Math.floor(rnd()*3);
   const start = tuftXf.length;
   for (let b = 0; b < blades; b++) {
     tuftXf.push({
@@ -470,6 +519,7 @@ const GREENS = [0x3f7d3a, 0x548c46, 0x6a9a4e, 0x4a8a44];
 for (let i = 0; i < 26; i++) {
   const a = rnd()*Math.PI*2, r = 10 + rnd()*(ISLAND_R-14);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
+  if (Math.hypot(x - 14, z - 16) < 10) continue; // 不长在湖盆里
   const g = new THREE.Group();
   // 锥形树干 + 一根侧枝（加高版）
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 3.4, 12), mat(0x7a4b28, false, {roughness:0.95}));
@@ -737,7 +787,7 @@ for (const t of trees) {
 const fishStars = [];
 for (const [fx, fz] of [[12.2,15.2],[15.8,17.6],[13.2,18.2]]) {
   const s = new THREE.Mesh(starGeo, starMat);
-  s.position.set(fx, 0.45, fz);
+  s.position.set(fx, -0.2, fz);
   s.fishStar = true; s.caught = false;
   scene.add(s); stars.push(s); fishStars.push(s);
 }
@@ -1394,6 +1444,7 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   spawnBear: (x, z) => spawnBear(x, z),
   invInfo: () => ({inv: inv.map(it => ({icon:it.icon, count:it.count})), hunger: Math.round(hunger), hasAxe}),
   tufts: () => tuftXf.length,
+  lake: () => ({waterY: +lake.position.y.toFixed(2), dipC: +lakeDip(14, 16).toFixed(2), dipR7: +lakeDip(21, 16).toFixed(2), dipOut: +lakeDip(24, 16).toFixed(2), starY: +fishStars[0].position.y.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, camYaw: +camYaw.toFixed(2), px: +pos.x.toFixed(2), pz: +pos.z.toFixed(2)}),
   treeAt: (x, z) => trees.filter(t => Math.hypot(t.x-x, t.z-z) < 4).map(t => ({cherry:!!t.cherry, chops:t.chops, falling:t.falling, d:+Math.hypot(t.x-x, t.z-z).toFixed(2)})),
   give: (icon, n) => invAdd(icon, n),
   slimes: () => slimes.map(s => ({hp:s.hp, d:+Math.hypot(s.position.x-pos.x, s.position.z-pos.z).toFixed(1)})),
@@ -1490,6 +1541,7 @@ const portalThemes = [
 let themeIdx = 0, portal = null;
 function applyTheme(t){
   ground.material.color.setHex(t.ground);
+  isleTop.material.color.setHex(t.ground);
   patchMeshes.forEach((m, i) => m.material.color.setHex(i%2 ? t.pa : t.pb));
   tuftMat.color.setHex(t.tuft);
   hill.material.color.setHex(t.hill);
@@ -1528,7 +1580,7 @@ function usePortal(){
   const ta = Math.random()*Math.PI*2, tr = 25 + Math.random()*(ISLAND_R - 70);
   pos.x = Math.cos(ta)*tr; pos.z = Math.sin(ta)*tr;
   const ld = Math.hypot(pos.x - 14, pos.z - 16);
-  if (ld < 8.2) { const k = ld < 0.01 ? 8.2/0.01 : 8.2/ld; pos.x = 14 + (pos.x - 14)*k; pos.z = 16 + (pos.z - 16)*k; } // 传送点避开湖水
+  if (ld < 8.5) { const k = ld < 0.01 ? 8.5/0.01 : 8.5/ld; pos.x = 14 + (pos.x - 14)*k; pos.z = 16 + (pos.z - 16)*k; } // 传送点避开湖盆
   pos.y = groundHeight(pos.x, pos.z);
   scene.remove(portal); portal = null;
   say(`🌀 传送到新地图【${portalThemes[next].name}】！`);
@@ -1761,8 +1813,8 @@ function regionAt(x, z){
 }
 // ---------- 区域地皮：湖边草绿、樱花林粉、灯塔青砖、风车小屋木板（贴在地面之上） ----------
 const GROUND_Y = 0.05; // 区域地皮贴在地面之上（沙滩层已与地面齐平）
-{ // 湖边一圈绿草地（环形，露出湖水）
-  const gp = new THREE.Mesh(new THREE.RingGeometry(7.6, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
+{ // 湖边一圈绿草地（环形，露出湖水；内缘接到湖盆外沿）
+  const gp = new THREE.Mesh(new THREE.RingGeometry(8.3, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
   gp.rotation.x = -Math.PI/2; gp.position.set(14, GROUND_Y, 16); gp.receiveShadow = true; scene.add(gp);
 }
 function brickTexture(){ // 青砖：青灰砖块 + 深缝
@@ -2395,6 +2447,7 @@ function loop(){
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
   tuftTimeU.value = now * 0.001; tuftWindU.value = windAmp; // 草地风吹摆动
+  lakeTimeU.value = now * 0.001; // 湖水波纹
   if (!over) {
     // ---- 昼夜与天气 ----
     const prevDayT = dayT;
@@ -2598,7 +2651,7 @@ function loop(){
       for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
       for (const c of houseCols) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true; // 房屋墙体实体
-      if (Math.hypot(nx - 14, nz - 16) < 6.9 && !onBridge && !onIslet) blocked = true; // 湖水不可行走
+      if (Math.hypot(nx - 14, nz - 16) < 8.3 && !onBridge && !onIslet) blocked = true; // 湖盆不可行走（含下沉池壁）
       if (!blocked) { pos.x = nx; pos.z = nz; qWalkAdd(Math.hypot(dx, dz)); }
       player.rotation.y = Math.atan2(dx, dz);
       walkT += dt * 12;
