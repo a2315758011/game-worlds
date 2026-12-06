@@ -167,11 +167,15 @@ function attachEditorHandlers(id) {
     if (!editing || getElemState(id)?.locked) return;
     e.preventDefault(); e.stopPropagation();
     selectElem(id);
+    // 认住这根手指：只响应同一个 pointerId，第二根手指不干扰；pointercancel 也要收尾，
+    // 否则被浏览器掐断的旧拖动监听残留，和新拖动叠加导致元素乱跳
+    const pid = e.pointerId;
     const startX = e.clientX, startY = e.clientY;
     const s0 = getElemState(id) || {};
     const dx0 = s0.dx || 0, dy0 = s0.dy || 0;
     let moved = false;
     const move = (ev) => {
+      if (ev.pointerId !== pid) return;
       moved = true;
       let ndx = dx0 + (ev.clientX - startX), ndy = dy0 + (ev.clientY - startY);
       if (state.snap) { ndx = Math.round(ndx / 8) * 8; ndy = Math.round(ndy / 8) * 8; }
@@ -179,11 +183,13 @@ function attachEditorHandlers(id) {
       const s = cs[id] || {}; s.dx = ndx; s.dy = ndy; cs[id] = s;
       applyOne(id);
     };
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+    const up = (ev) => {
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== pid) return;
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       if (moved) { pushUndo(); persist(); refreshProp(); }
     };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    try { rec.el.setPointerCapture(pid); } catch (err) {}
   }, true);
   rec.el.addEventListener('pointerdown', rec._onSelect = (e) => { if (editing) { e.stopPropagation(); e.preventDefault(); selectElem(id); } }, false);
 }
@@ -240,8 +246,9 @@ function enterEditor() {
   editing = true;
   ensureOverlay();
   registry.forEach((_, id) => attachEditorHandlers(id));
-  // 编辑保护：盖住游戏画面，注册元素浮到最上层可拖
-  registry.forEach((rec) => { rec.el.style.zIndex = 91000; rec.el.style.pointerEvents = 'auto'; });
+  // 编辑保护：盖住游戏画面，注册元素浮到最上层可拖；touch-action 防止浏览器把拖动当滚动掐断
+  registry.forEach((rec) => { rec.el.style.zIndex = 91000; rec.el.style.pointerEvents = 'auto'; rec.el.style.touchAction = 'none'; });
+  overlay.style.touchAction = 'none';
   toolbar.style.display = 'flex';
   toolbar.querySelector('#hudSchemeSel').value = state.scheme;
   selectElem(null);
@@ -267,5 +274,7 @@ export const HUDLayout = {
   enterEditor, exitEditor, applyAll,
   list() { const out = []; registry.forEach((rec, id) => out.push({ id, name: rec.name })); return out; },
   resetAll() { pushUndo(); state.schemes = {}; persist(); applyAll(); },
+  // 供设置中心把摇杆大小并入布局系统统一合成，避免直接改 transform 抹掉布局偏移
+  setScale(id, v) { const rec = registry.get(id); if (!rec) return false; const s = getElemState(id) || {}; s.scale = v; getSchemeData()[id] = s; persist(); applyOne(id); return true; },
 };
 window.HUDLayout = HUDLayout;

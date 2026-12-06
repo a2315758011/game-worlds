@@ -80,6 +80,15 @@ function buildHud(){
   hpFill=hud.querySelector('#cbHp'); killLbl=hud.querySelector('#cbKill');
   hud.title='点开看角色资料';
   hud.onclick=()=>{ if(C&&C.openProfile)C.openProfile(); };
+  // 联机小绿点收进血条气泡框：static 跟随 HUD，点击不再触发角色面板
+  try{
+    const dot=document.getElementById('netDot');
+    if(dot&&!dot.dataset.inHud){
+      dot.dataset.inHud='1'; dot.classList.add('in-hud');
+      dot.addEventListener('click',e=>e.stopPropagation());
+      hud.querySelector('div').appendChild(dot);
+    }
+  }catch(e){}
 }
 
 // ---------- 出生点方块 ----------

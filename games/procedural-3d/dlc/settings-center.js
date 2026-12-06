@@ -15,7 +15,11 @@ function applyCamSens() { if (window.__gw3d_camSens) window.__gw3d_camSens.v = s
 function applyMove() { if (window.__gw3d_moveSpeed) window.__gw3d_moveSpeed.v = settings.moveSpeed; }
 function applyJoy() {
   const joy = document.getElementById('joy');
-  if (joy) { joy.style.transform = `scale(${settings.joyScale})`; joy.style.opacity = settings.joyOpacity; }
+  if (!joy) return;
+  joy.style.opacity = settings.joyOpacity;
+  // 摇杆大小并入布局系统统一合成，避免直接改 transform 抹掉布局编辑里拖出来的偏移
+  if (window.HUDLayout && HUDLayout.setScale) HUDLayout.setScale('joy', settings.joyScale);
+  else joy.style.transform = `scale(${settings.joyScale})`;
 }
 function applyShadows() {
   const r = window.__gw3d_renderer;
@@ -77,7 +81,7 @@ function buildPanel() {
   return panel;
 }
 const TABS = [
-  ['layout', '🎛 界面布局'], ['ctrl', '🏃 操作'], ['joy', '🕹 摇杆'], ['gfx', '🖼 画面'], ['sens', '🎯 灵敏度'],
+  ['layout', '🎛 界面布局'], ['ctrl', '🏃 操作'], ['joy', '🕹 摇杆'], ['gfx', '🖼 画面'], ['sens', '🎯 灵敏度'], ['help', '❓ 帮助'],
 ];
 let curTab = 'layout';
 function renderTab(tab) {
@@ -147,9 +151,15 @@ function renderTab(tab) {
     body.insertAdjacentHTML('beforeend', dist);
     body.querySelector('#distBtns')?.addEventListener('click', (e) => { const b = e.target.closest('[data-dist]'); if (b) window.__gw3d_setCamDist(+b.dataset.dist); });
     body.querySelector('#camResetBtn')?.addEventListener('click', () => window.__gw3d_camReset && window.__gw3d_camReset());
+  } else if (tab === 'help') {
+    // 原「?」面板的操作与说明都收进设置：点这个页签直接打开帮助面板
+    closePanel();
+    const box = document.getElementById('helpBox');
+    if (box) box.classList.add('open');
+    return;
   }
 }
-function openPanel() { buildPanel(); panel.style.display = 'flex'; renderTab(curTab); }
+function openPanel() { buildPanel(); panel.style.display = 'flex'; const hb = document.getElementById('helpBox'); if (hb) hb.classList.remove('open'); renderTab(curTab); }
 function closePanel() { if (panel) panel.style.display = 'none'; }
 
 // ---------- 入口按钮 ----------
@@ -159,10 +169,23 @@ function addEntryButton() {
   b.id = 'settingsBtn';
   b.textContent = '⚙️';
   b.title = '设置中心';
-  b.style.cssText = 'position:fixed;right:244px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#e8f5e0;color:#5a8a4a;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #8ab87a;font-family:system-ui';
+  b.style.cssText = 'position:fixed;right:16px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#e8f5e0;color:#5a8a4a;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #8ab87a;font-family:system-ui';
   b.addEventListener('click', openPanel);
   document.body.appendChild(b);
   HUDLayout.register('settingsBtn', b, { name: '设置按钮' });
+  mergeHelpEntry();
+}
+// 问号按钮与设置重复，收进设置中心：隐藏「?」按钮，帮助改从设置页签进；
+// 只改文字节点，不动元素，避免破坏游戏已绑好的管理工具等按钮
+function mergeHelpEntry() {
+  const hb = document.getElementById('helpBtn');
+  if (hb) hb.style.display = 'none';
+  const box = document.getElementById('helpBox');
+  if (!box) return;
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n => { if (n.nodeValue && n.nodeValue.includes('「?」')) n.nodeValue = n.nodeValue.replace(/「\?」/g, '「⚙️ 设置-帮助」'); });
 }
 
 function init() {
