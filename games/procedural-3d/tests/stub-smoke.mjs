@@ -3825,5 +3825,39 @@ console.log('套件85：连续任务链');
   ex.disposeExplore();
   ok(globalThis.__exploreChain()===null,'清场后任务链会话态置空');
 }
+// ---------- 套件86：分支任务选择（玩法优化0501候选二选一完成发奖再刷新） ----------
+console.log('套件86：分支任务选择');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_BRANCH_POOL.length===4&&ex.EX_BRANCH_POOL.map(t=>t.type).join()==='chest,res,found,elite'&&ex.EX_BRANCH_N===2,'分支任务池常量（4类任务/每次2候选）');
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  const b0=globalThis.__exploreBranch();
+  ok(b0&&b0.options.length===2&&b0.options[0].type!==b0.options[1].type&&b0.active===null,'进场随机出2个互不重复候选且未选');
+  ok(globalThis.__exploreDebug.pickBranch(0)===true,'选定候选0');
+  const a0=globalThis.__exploreBranch().active;
+  ok(a0&&a0.count===0&&a0.label===b0.options[0].label&&toasts.join('').includes('已接分支任务：'+a0.label),'接取后active与候选一致并提示');
+  ok(globalThis.__exploreDebug.pickBranch(1)===false,'已有进行中任务时再选被拒');
+  // 按所选任务类型完成它（非该类型行为不计入由分支判定天然覆盖）
+  const done=()=>{ const a=globalThis.__exploreBranch().active; if(!a) return true;
+    if(a.type==='chest'){ const cs=globalThis.__exploreChests(); px=cs[0].x; pz=cs[0].z; ex.tick(); }
+    else if(a.type==='res'){ let ns=globalThis.__exploreRes(); if(!ns.length){ globalThis.__exploreDebug.forceRespawn(); ex.tick(); ns=globalThis.__exploreRes(); } px=ns[0].x; pz=ns[0].z; ex.tick(); }
+    else if(a.type==='found'){ px=(globalThis.__exploreFound()+2)*200+100; pz=100; ex.tick(); }
+    else if(a.type==='elite'){ if(!globalThis.__exploreElite()) globalThis.__exploreDebug.forceElite(); const e=globalThis.__exploreElite(); px=e.x; pz=e.z; ex.tick(); }
+    return false; };
+  let guard=0; while(!done()&&guard<60){ guard++; }
+  const b1=globalThis.__exploreBranch();
+  ok(b1.active===null&&b1.options.length===2,'任务完成后刷新下一组候选');
+  ok(coins.filter(c=>c===a0.coin).length===1&&toasts.join('').includes('分支任务完成：'+a0.label+' +'+a0.coin+'金币'),'完成发奖并提示');
+  // 清场：disposeExplore 置空分支任务
+  ex.disposeExplore();
+  ok(globalThis.__exploreBranch()===null,'清场后分支任务会话态置空');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

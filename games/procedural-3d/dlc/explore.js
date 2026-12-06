@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -15,6 +15,7 @@
 // 每日悬赏（0481）：开2箱/采集5次/点亮3新区域三项日目标，达标自动发奖，跨日重置（本地时区）；
 // 精英猎杀目标（0491）：每隔数分钟刷出大型红色晶核精英，限时窗口内走近连击5次击杀得60金币；
 // 连续任务链（0496）：开2箱→采集4次→击杀1只精英按序推进，整环完成得100金币并自动开启下一环；
+// 分支任务（0501）：每次从任务池随机出2个候选供选其一，完成后发奖并刷新下一组候选；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -57,6 +58,13 @@ export const EX_CHAIN_STEPS = [           // 0496：连续任务链三步（按�
   { id: 'elite', need: 1, label: '击杀1只精英目标' },
 ];
 export const EX_CHAIN_COIN = 100;         // 0496：每环任务链完成奖励金币
+export const EX_BRANCH_POOL = [           // 0501：分支任务池（每次随机抽2个互不重复候选供选其一）
+  { type: 'chest', label: '开2个宝箱', need: 2, coin: 40 },
+  { type: 'res', label: '采集4次资源', need: 4, coin: 40 },
+  { type: 'found', label: '点亮3个新区域', need: 3, coin: 45 },
+  { type: 'elite', label: '击杀1只精英目标', need: 1, coin: 80 },
+];
+export const EX_BRANCH_N = 2;             // 0501：每次提供的分支任务候选数
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -192,6 +200,7 @@ let daily = null;      // 0481：今日悬赏 {date,chest,res,found,claimed[]}�
 let elite = null;      // 0491：当前精英目标 {grp,x,z,hp,until}（会话内刷新不落盘）
 let nextEliteAt = EX_ELITE_EVERY; // 0491：下次精英目标刷新时刻（tick 秒数）
 let chain = null;       // 0496：当前任务链 {idx,count,cycles}（会话态，不落盘）
+let branch = null;      // 0501：分支任务 {options:[候选], active:已选任务|null}（会话态，不落盘）
 
 function count() { return Object.keys(found).length; }
 function save() { try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(found)); } catch (e) {} }
@@ -247,6 +256,30 @@ function chainProgress(type) {
   chain.idx = 0; chain.cycles++;
   if (typeof C.addCoin === 'function') C.addCoin(EX_CHAIN_COIN);
   if (C.toast) C.toast(`🏆 连续任务链第${chain.cycles}环完成！+${EX_CHAIN_COIN}金币`);
+}
+// 0501：分支任务——从任务池随机抽 EX_BRANCH_N 个互不重复候选；选定后推进，完成发奖并刷新下一组
+function rollBranches() {
+  const pool = [...EX_BRANCH_POOL];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  branch = { options: pool.slice(0, EX_BRANCH_N), active: null };
+}
+function pickBranch(i) {
+  if (!branch || branch.active) return false;
+  const t = branch.options[i];
+  if (!t) return false;
+  branch.active = { type: t.type, label: t.label, need: t.need, coin: t.coin, count: 0 };
+  if (C.toast) C.toast(`🎯 已接分支任务：${t.label}（+${t.coin}金币）`);
+  refreshUI();
+  return true;
+}
+function branchProgress(type) {
+  if (!branch || !branch.active || branch.active.type !== type) return;
+  branch.active.count++;
+  if (branch.active.count < branch.active.need) return;
+  const t = branch.active;
+  if (typeof C.addCoin === 'function') C.addCoin(t.coin);
+  if (C.toast) C.toast(`🎯 分支任务完成：${t.label} +${t.coin}金币`);
+  rollBranches(); // 完成后刷新下一组候选
 }
 
 // 0416：生成一个宝箱网格（金身深盖小箱；bonus 神秘宝箱用亮金身，会话内不落盘）
@@ -399,7 +432,7 @@ function tickElite(p) {
   elite = null; scheduleNextElite();
   if (typeof C.addCoin === 'function') C.addCoin(EX_ELITE_COIN);
   if (C.toast) C.toast(`🏆 精英目标已击杀！+${EX_ELITE_COIN}金币`);
-  chainProgress('elite'); // 0496：任务链击杀计数
+  chainProgress('elite'); branchProgress('elite'); // 0496/0501：任务链与分支任务击杀计数
 }
 
 export function initExplore(ctx) {
@@ -411,6 +444,7 @@ export function initExplore(ctx) {
   loadTask();  // 0486：已领档数持久缓存
   loadDaily(); // 0481：今日悬赏（跨日自动重置）
   chain = { idx: 0, count: 0, cycles: 0 }; // 0496：任务链会话态，进场从第一环第一步开始
+  rollBranches(); // 0501：分支任务会话态，进场先出一组候选
   buildUI();
   rareCell = rareZonePick(Math.random); // 0451：每会话随机一个稀有资源区格
   ensureChests(); // 0416：进场铺宝箱（无场景环境时静默跳过）
@@ -439,6 +473,8 @@ export function initExplore(ctx) {
     G.__exploreElite = () => elite ? { x: +elite.x.toFixed(2), z: +elite.z.toFixed(2), hp: elite.hp, remain: Math.max(0, elite.until - tickCount) } : null; // 0491：只读精英目标
     G.__exploreDebug.forceElite = () => { if (!elite) spawnElite(); return !!elite; }; // 0491：调试/E2E用，立即刷出精英目标
     G.__exploreChain = () => chain ? { idx: chain.idx, count: chain.count, cycles: chain.cycles, step: { ...EX_CHAIN_STEPS[chain.idx] } } : null; // 0496：只读任务链进度
+    G.__exploreBranch = () => branch ? { options: branch.options.map(o => ({ ...o })), active: branch.active ? { ...branch.active } : null } : null; // 0501：只读分支任务
+    G.__exploreDebug.pickBranch = i => pickBranch(i); // 0501：调试/E2E用，与面板分支按钮同路
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -461,6 +497,7 @@ export function tick() {
   if (C.toast) C.toast(`📍 发现新区域（${count()}/${EX_TOTAL}）+${EX_REGION_COIN}金币`); // 0411：发现奖励
   if (typeof C.addCoin === 'function') C.addCoin(EX_REGION_COIN);
   if (daily) { daily.found++; checkDaily(); } // 0481：悬赏点亮计数
+  branchProgress('found'); // 0501：分支任务点亮计数
   checkTask(); // 0486：探索任务档位检查
   tickChests(p);
   tickRes(p);
@@ -481,7 +518,7 @@ function tickChests(p) {
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(`🎁 开启宝箱 +${coin}金币${(c.bonus || (evt && evt.type === 'frenzy')) ? '（双倍）' : ''}`);
     if (daily) { daily.chest++; checkDaily(); } // 0481：悬赏开箱计数
-    chainProgress('chest'); // 0496：任务链开箱计数
+    chainProgress('chest'); branchProgress('chest'); // 0496/0501：任务链与分支任务开箱计数
     if (C.scene && c.grp) C.scene.remove(c.grp);
     chests.splice(i, 1);
     if (c.bonus && evt && evt.type === 'surge') { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 神秘宝箱开出即结束事件
@@ -508,7 +545,7 @@ function tickRes(p) {
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币` : `🌿 采集资源 +${coin}金币`);
     if (daily) { daily.res++; checkDaily(); } // 0481：悬赏采集计数
-    chainProgress('res'); // 0496：任务链采集计数
+    chainProgress('res'); branchProgress('res'); // 0496/0501：任务链与分支任务采集计数
     if (C.scene && r.grp) C.scene.remove(r.grp);
     resNodes.splice(i, 1);
     resRespawnAt.push(tickCount + EX_RESPAWN_SEC); // 0446：延迟刷新（区别于宝箱即时刷新）
@@ -527,9 +564,10 @@ function buildUI() {
   const panel = document.createElement('div');
   panel.style.cssText = 'display:none;flex-direction:column;gap:5px;padding:10px;border:2px solid #e3ecdf;border-radius:14px;background:#fffdf0f2;box-shadow:0 6px 14px #466b7340;font-size:12px;font-family:system-ui,sans-serif';
   btn.addEventListener('click', () => { panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex'; refreshUI(); });
-  panel.addEventListener('click', e => { // 0436/0461：传送与合成按钮（面板 innerHTML 每秒重建，用事件委托保监听）
+  panel.addEventListener('click', e => { // 0436/0461/0501：传送、合成与分支任务按钮（面板 innerHTML 每秒重建，用事件委托保监听）
     if (e.target && e.target.id === 'exTpBtn') doTeleport();
     if (e.target && e.target.id === 'exSynthBtn') doSynth();
+    if (e.target && e.target.id && e.target.id.indexOf('exBranchBtn') === 0) pickBranch(Number(e.target.id.slice(11)));
   });
   box.appendChild(btn); box.appendChild(panel);
   document.body.appendChild(box);
@@ -589,6 +627,14 @@ function refreshUI() {
       const seg = EX_CHAIN_STEPS.map((s, i) => i < chain.idx ? `${s.label}✅` : `${s.label}${i === chain.idx ? ` ${Math.min(chain.count, s.need)}/${s.need}` : ''}`);
       html += `<div>🔗 任务链（第${chain.cycles + 1}环）：${seg.join(' → ')}（整环+${EX_CHAIN_COIN}金币）</div>`;
     }
+    if (branch) { // 0501：分支任务——未选显示候选按钮，已选显示进度行
+      if (branch.active) {
+        html += `<div>🎯 分支任务：${branch.active.label} ${Math.min(branch.active.count, branch.active.need)}/${branch.active.need}（+${branch.active.coin}金币）</div>`;
+      } else {
+        html += `<div>🎯 分支任务（选其一）：</div>`;
+        branch.options.forEach((o, i) => { html += `<button id="exBranchBtn${i}" style="margin-top:2px;padding:3px 8px;border-radius:8px;border:1.5px solid #f0dfb8;background:#fdf6e8;color:#8a6a1a;font-size:12px;font-weight:700;cursor:pointer">▸ ${o.label} +${o.coin}金币</button>`; });
+      }
+    }
     if (shards >= EX_SHARD_COST) html += `<button id="exSynthBtn" style="margin-top:3px;padding:4px 10px;border-radius:8px;border:1.5px solid #d8c2f0;background:#f5effd;color:#7a4fd0;font-size:12px;font-weight:700;cursor:pointer">🔨 合成能量晶石 +${EX_SYNTH_COIN}金币</button>`; // 0461：碎片够可合成
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
     if (typeof C.setPlayer === 'function' && nc) {
@@ -615,6 +661,7 @@ export function disposeExplore() {
   if (C && C.scene && elite && elite.grp) C.scene.remove(elite.grp); // 0491：精英模型一并清场
   elite = null; nextEliteAt = EX_ELITE_EVERY; // 0491：精英为会话态，重进后按正常节奏重新刷新
   chain = null; // 0496：任务链为会话态，清场置空（重进从第一环重新开始）
+  branch = null; // 0501：分支任务为会话态，清场置空（重进重新出候选）
   lastRegion = null; // 区域判定为会话态，残留键会让新会话首个 tick 漏点亮
   C = null;
 }
