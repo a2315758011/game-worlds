@@ -1364,6 +1364,7 @@ function updateNatuLevelFx(dt){
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
   lvFx: () => lvFx.map(m => ({ring: !!m.userData.ring, p: +((m.userData.t / m.userData.dur)).toFixed(2)})),
   form: () => ({blob: blobMesh.visible, level: natu.level, onboarded: natu.onboardingDone, d: +Math.hypot(natuG.position.x - pos.x, natuG.position.z - pos.z).toFixed(2)}),
+  paper: () => ({pending: paperPending, x: +paper.position.x.toFixed(2), z: +paper.position.z.toFixed(2)}),
   regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
     sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.userData.mats[0].opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
   bears: () => bears.map(b => ({hp:b.hp, d:+Math.hypot(b.position.x-pos.x, b.position.z-pos.z).toFixed(1)})),
