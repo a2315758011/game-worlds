@@ -1005,7 +1005,7 @@ fireBtn.addEventListener('pointerdown', e => {
 
 // ---------- 篝火：脚下生火，燃烧期间可烤肉、影子怪不敢靠近 ----------
 const campfires = []; // {g, flame, light, burnT, warned}
-const FIRE_BURN = 90, FIRE_RADIUS = 8;
+const FIRE_BURN = 150, FIRE_RADIUS = 8;
 function placeCampfire(){
   const g = new THREE.Group();
   const stoneM = mat(0x8a8a86, false, {roughness:0.95});
