@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501/0506，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -16,6 +16,7 @@
 // 精英猎杀目标（0491）：每隔数分钟刷出大型红色晶核精英，限时窗口内走近连击5次击杀得60金币；
 // 连续任务链（0496）：开2箱→采集4次→击杀1只精英按序推进，整环完成得100金币并自动开启下一环；
 // 分支任务（0501）：每次从任务池随机出2个候选供选其一，完成后发奖并刷新下一组候选；
+// 任务追踪标记（0506）：自动追踪进行中的任务目标（分支已接项优先，其次任务链当前步），热图对应格橙框闪烁+面板追踪行；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -163,6 +164,21 @@ export function rareReward(rng) { return EX_RARE_REWARD + Math.floor(rng() * 11)
 export function resEfficiency() { return 1; }
 // 纯逻辑：0461 采集掉落的晶石碎片数（稀有晶簇 3、普通 1；碎片满 EX_SHARD_COST 可合成能量晶石）
 export function shardGain(rare) { return rare ? 3 : 1; }
+// 纯逻辑：0506 当前追踪目标——分支任务已接项优先，其次任务链当前步，均无返回 null（chainIdx 传 -1 表示无任务链）
+export function trackTarget(branchActive, chainIdx) {
+  if (branchActive) return { type: branchActive.type, label: branchActive.label, need: branchActive.need };
+  const step = EX_CHAIN_STEPS[chainIdx];
+  return step ? { type: step.id, label: step.label, need: step.need } : null;
+}
+// 纯逻辑：0506 追踪目标在热图上的高亮格集合（elite 未刷出或 found 无未探索格时为空集）
+export function trackCells(type, chestList, resList, eliteObj, ue) {
+  const s = new Set();
+  if (type === 'chest') for (const c of chestList || []) s.add(regionKey(c.x, c.z));
+  else if (type === 'res') for (const r of resList || []) s.add(regionKey(r.x, r.z));
+  else if (type === 'elite' && eliteObj) s.add(regionKey(eliteObj.x, eliteObj.z));
+  else if (type === 'found' && ue) s.add(ue.gx + '|' + ue.gz);
+  return s;
+}
 // 纯逻辑：0481 本地时区日期串 YYYY-MM-DD（勿用 toISOString——UTC 会差一天）
 export function todayStr(d) {
   const t = d || new Date();
@@ -474,6 +490,13 @@ export function initExplore(ctx) {
     G.__exploreDebug.forceElite = () => { if (!elite) spawnElite(); return !!elite; }; // 0491：调试/E2E用，立即刷出精英目标
     G.__exploreChain = () => chain ? { idx: chain.idx, count: chain.count, cycles: chain.cycles, step: { ...EX_CHAIN_STEPS[chain.idx] } } : null; // 0496：只读任务链进度
     G.__exploreBranch = () => branch ? { options: branch.options.map(o => ({ ...o })), active: branch.active ? { ...branch.active } : null } : null; // 0501：只读分支任务
+    G.__exploreTrack = () => { // 0506：只读追踪目标与热图高亮格
+      const t = trackTarget(branch && branch.active, chain ? chain.idx : -1);
+      if (!t) return null;
+      const pp = (typeof C.getPlayer === 'function') ? C.getPlayer() : null;
+      const ue = pp ? unexploredDir(pp[0], pp[1], found) : null;
+      return { ...t, cells: [...trackCells(t.type, chests, resNodes, elite, ue)] };
+    };
     G.__exploreDebug.pickBranch = i => pickBranch(i); // 0501：调试/E2E用，与面板分支按钮同路
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
@@ -583,17 +606,24 @@ function refreshUI() {
   // 0431：迷雾地图——未探索格迷雾底色，叠加玩家位置与宝箱位置标记
   const pc = playerCell(p ? p[0] : 0, p ? p[1] : 0);
   const chestCells = new Set(chests.map(c => regionKey(c.x, c.z)));
+  const ue = unexploredDir(p ? p[0] : 0, p ? p[1] : 0, found); // 0421：最近未探索格（0506 追踪复用）
+  const track = trackTarget(branch && branch.active, chain ? chain.idx : -1); // 0506：当前追踪目标（分支已接项 > 任务链当前步）
+  const trackSet = track ? trackCells(track.type, chests, resNodes, elite, ue) : new Set();
+  const pulse = (tickCount % 2) === 0; // 0506：闪烁交替（每秒换色，观感待真机）
   let html = '<b style="font-size:13px">🧭 区域探索（亮=到访，雾=未到）</b><div style="display:grid;grid-template-columns:repeat(11,14px);gap:2px;margin-top:5px">';
   let ri = 0;
   for (let gz = -EX_HALF; gz <= EX_HALF; gz++) for (let gx = -EX_HALF; gx <= EX_HALF; gx++) {
     const lit = grid[ri / 11 | 0][ri % 11]; ri++;
     const isPlayer = gx === pc.gx && gz === pc.gz, isChest = chestCells.has(gx + '|' + gz);
     const isRare = !!rareCell && gx === rareCell.gx && gz === rareCell.gz; // 0451：稀有资源区格紫框标记
+    const isTrack = trackSet.has(gx + '|' + gz); // 0506：追踪目标格橙框闪烁
     let bg = lit ? '#79d887' : 'repeating-linear-gradient(45deg,#dfe7f0 0 3px,#ccd7e4 3px 6px)'; // 未到访=迷雾斜纹
-    let extra = isPlayer ? 'box-shadow:0 0 0 2px #4a90d9 inset;' : (isChest ? 'box-shadow:0 0 0 2px #f5b942 inset;' : (isRare ? 'box-shadow:0 0 0 2px #b07fe0 inset;' : ''));
+    let extra = isPlayer ? 'box-shadow:0 0 0 2px #4a90d9 inset;'
+      : (isTrack ? `box-shadow:0 0 0 2px ${pulse ? '#e07f2f' : '#ffc08a'} inset;`
+      : (isChest ? 'box-shadow:0 0 0 2px #f5b942 inset;' : (isRare ? 'box-shadow:0 0 0 2px #b07fe0 inset;' : '')));
     html += `<span style="width:14px;height:14px;border-radius:3px;background:${bg};${extra}"></span>`;
   }
-  html += '</div><div style="color:#8a97a3;margin-top:2px">🔵你在的位置 · 🟨金框=宝箱 · 🟪紫框=稀有资源区 · 迷雾=未到访</div>';
+  html += `</div><div style="color:#8a97a3;margin-top:2px">🔵你在的位置 · 🟨金框=宝箱 · 🟪紫框=稀有资源区 · 🟠闪烁框=追踪目标${track ? '（' + track.label + '）' : ''} · 迷雾=未到访</div>`;
   // 0421：可追踪线索（最近宝箱方位距离 + 最近未探索区域方向）
   if (p && p.length >= 2) {
     const nc = nearestChest(p[0], p[1], chests);
@@ -608,7 +638,6 @@ function refreshUI() {
       const ed = Math.hypot(elite.x - p[0], elite.z - p[1]);
       html += `<div style="color:#c0392b">👹 精英目标：${dirLabel(elite.x - p[0], elite.z - p[1])} · 约${Math.round(ed)}米 · 还差${elite.hp}击（剩${Math.max(0, elite.until - tickCount)}秒）</div>`;
     }
-    const ue = unexploredDir(p[0], p[1], found);
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
     html += `<div>⛏ 采集效率：×${resEfficiency()}${(evt && evt.type === 'frenzy') ? '（金币狂欢仅开箱双倍）' : ''}</div>`; // 0456：效率行如实显示，狂欢不加成采集
@@ -634,6 +663,10 @@ function refreshUI() {
         html += `<div>🎯 分支任务（选其一）：</div>`;
         branch.options.forEach((o, i) => { html += `<button id="exBranchBtn${i}" style="margin-top:2px;padding:3px 8px;border-radius:8px;border:1.5px solid #f0dfb8;background:#fdf6e8;color:#8a6a1a;font-size:12px;font-weight:700;cursor:pointer">▸ ${o.label} +${o.coin}金币</button>`; });
       }
+    }
+    if (track) { // 0506：任务追踪标记行（分支已接项优先，其次任务链当前步）
+      const wait = track.type === 'elite' && !elite ? '（等待精英出现）' : '';
+      html += `<div>🎯 追踪：${track.label}${wait}（热图🟠闪烁框）</div>`;
     }
     if (shards >= EX_SHARD_COST) html += `<button id="exSynthBtn" style="margin-top:3px;padding:4px 10px;border-radius:8px;border:1.5px solid #d8c2f0;background:#f5effd;color:#7a4fd0;font-size:12px;font-weight:700;cursor:pointer">🔨 合成能量晶石 +${EX_SYNTH_COIN}金币</button>`; // 0461：碎片够可合成
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）

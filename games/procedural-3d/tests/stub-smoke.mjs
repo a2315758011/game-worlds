@@ -3859,5 +3859,39 @@ console.log('套件86：分支任务选择');
   ex.disposeExplore();
   ok(globalThis.__exploreBranch()===null,'清场后分支任务会话态置空');
 }
+// ---------- 套件87：任务追踪标记（玩法优化0506分支已接项优先其次任务链当前步热图高亮） ----------
+console.log('套件87：任务追踪标记');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  // 纯函数：trackTarget 优先级与兜底
+  ok(ex.trackTarget({type:'res',label:'采集4次资源',need:4},0).type==='res','追踪目标：分支已接项优先');
+  ok(ex.trackTarget(null,1).type==='res'&&ex.trackTarget(null,1).label==='采集4次资源','追踪目标：无分支时落任务链当前步');
+  ok(ex.trackTarget(null,-1)===null,'追踪目标：均无时为null');
+  // 纯函数：trackCells 各类型高亮格
+  const cs=ex.trackCells('chest',[{x:50,z:50},{x:-250,z:50}],[],null,null);
+  ok(cs.size===2&&cs.has('0|0')&&cs.has('-2|0'),'追踪格：宝箱按区域格高亮');
+  ok(ex.trackCells('res',[],[{x:100,z:-30}],null,null).has('0|-1'),'追踪格：资源节点高亮');
+  ok(ex.trackCells('elite',[],[],{x:450,z:0},null).has('2|0'),'追踪格：精英高亮');
+  ok(ex.trackCells('elite',[],[],null,null).size===0,'追踪格：精英未刷出为空集');
+  const ue=ex.unexploredDir(100,100,{'0|0':1,'0|1':1,'1|0':1,'1|1':1});
+  ok(ex.trackCells('found',[],[],null,ue).has(ue.gx+'|'+ue.gz),'追踪格：点亮任务高亮最近未探索格');
+  // 运行时：进场追踪任务链第一步（chest），接分支后跟随分支
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  const t0=globalThis.__exploreTrack();
+  ok(t0&&t0.type==='chest'&&t0.label==='开2个宝箱'&&t0.cells.length>=1,'进场追踪任务链第一步且宝箱格非空');
+  globalThis.__exploreDebug.pickBranch(0);
+  const t1=globalThis.__exploreTrack();
+  ok(t1.type===globalThis.__exploreBranch().active.type&&t1.label===globalThis.__exploreBranch().active.label,'接分支后追踪跟随分支已接项');
+  // 清场：disposeExplore 后追踪为 null
+  ex.disposeExplore();
+  ok(globalThis.__exploreTrack()===null,'清场后追踪目标为null');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
