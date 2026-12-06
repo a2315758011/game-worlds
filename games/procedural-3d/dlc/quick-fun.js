@@ -104,7 +104,7 @@ export function initQuickFun(ctx){
   if(typeof document!=='undefined'){
     mmCanvas=document.createElement('canvas');
     mmCanvas.id='qfMinimap'; mmCanvas.width=116; mmCanvas.height=116;
-    mmCanvas.style.cssText='position:fixed;left:12px;top:12px;z-index:2;border-radius:50%;border:2px solid #ffffffcc;box-shadow:0 4px 12px #466b7345;background:#e8f2f0cc;backdrop-filter:blur(4px)';
+    mmCanvas.style.cssText='position:fixed;left:12px;top:12px;z-index:2;width:116px;height:116px;border-radius:50%;border:2px solid #ffffffcc;box-shadow:0 4px 12px #466b7345;background:#e8f2f0cc;backdrop-filter:blur(4px)';
     document.body.appendChild(mmCanvas);
     mmCtx=mmCanvas.getContext('2d');
   }

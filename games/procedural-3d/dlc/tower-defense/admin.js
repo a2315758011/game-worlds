@@ -3,9 +3,11 @@
 import * as THREE from '../../three.module.min.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
+// 尺寸归一化与 combat.js 同一套（蒙皮感知+离群废几何剔除），避免两份实现漂移
+import { applySize } from './combat.js';
 
 const LS_DRAFT='gw3d_td_draft', LS_PUB='gw3d_td_pub';
-const CACHE_NAME='gw3d-td-v1';
+const CACHE_NAME='gw3d-td-v2';
 const MANIFEST_URL='./dlc/tower-defense/manifest.json';
 const ANIM_SLOTS=['Idle','Walk','Run','Attack','Hurt','Death','Skill','Spawn'];
 const SIZE_PRESETS=[['迷你',.5],['小型',.75],['标准',1],['大型',1.5],['巨型',2.5]];
@@ -258,18 +260,7 @@ function spawnMonster(mon,item,spot){
     ctx.toast('测试怪已放入世界，沿格子直走后自动消失');
   }).catch(()=>ctx.toast('模型加载失败'));
 }
-function applySize(root,size){
-  // 自动归一化：先量模型原始尺寸，再缩放到目标大小（与 combat.js 同一套逻辑）
-  root.scale.set(1,1,1);
-  root.updateMatrixWorld(true);
-  const raw=new THREE.Box3().setFromObject(root);
-  const rw=Math.max(1e-6,raw.max.x-raw.min.x), rh=Math.max(1e-6,raw.max.y-raw.min.y), rd=Math.max(1e-6,raw.max.z-raw.min.z);
-  root.scale.set(size.bw*size.s*size.mx/rw, size.bh*size.s*size.my/rh, size.bd*size.s*size.mz/rd);
-  // 地面锚点：按包围盒贴地，防穿地/悬空
-  root.updateMatrixWorld(true);
-  const box=new THREE.Box3().setFromObject(root);
-  root.position.y-=box.min.y;
-}
+// applySize 已改为从 combat.js 导入（同一套蒙皮感知+离群剔除逻辑）
 
 // ---------- 发布与同步 ----------
 function publish(){

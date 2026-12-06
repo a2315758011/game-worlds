@@ -8,7 +8,7 @@ import { combatVfxInit, combatVfxSpawn, combatVfxTick } from '../../vfx/combat-b
 
 const LS_PUB='gw3d_td_pub';
 const MANIFEST_URL='./dlc/tower-defense/manifest.json';
-const CACHE_NAME='gw3d-td-v1';
+const CACHE_NAME='gw3d-td-v2';
 const SPAWN_INTERVAL=6, ALIVE_CAP=6, MONSTER_HIT_CD=1.5;
 let PLAYER_MAXHP=100; // 试炼「体魄强化」可通过 setMaxHp 提升（100-200 封顶）
 // 仇恨与脱战：怪物只对仇恨范围内的玩家起意；追出拴绳距离就放弃、走回出生点
@@ -88,17 +88,51 @@ export async function loadModel(item){
   const gltf=await new GLTFLoader().parseAsync(buf,'');
   return gltf;
 }
+// 蒙皮感知测量：SkinnedMesh 用骨骼变换后的顶点包围盒（three 的 SkinnedMesh.computeBoundingBox
+// 会走 applyBoneTransform），普通 mesh 用几何包围盒，各自变换到世界系。
+// 按「顶点最多的网格为主基准」合并；尺寸离群的废几何（如坏模型里横跨几十单位的爆炸头发）
+// 不仅从量尺剔除，还从渲染里移除——只量不删的话，它会跟着正常比例放大成糊屏巨物。
+function robustBox(root){
+  root.updateMatrixWorld(true);
+  const parts=[];
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    try{
+      let box;
+      if(o.isSkinnedMesh){
+        o.computeBoundingBox();
+        box=o.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      }else{
+        if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+        box=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      }
+      if(box&&!box.isEmpty())parts.push({o,box,n:o.geometry.attributes.position?o.geometry.attributes.position.count:0});
+    }catch(e){}
+  });
+  if(!parts.length)return new THREE.Box3().setFromObject(root);
+  parts.sort((a,b)=>b.n-a.n);
+  const mb=parts[0].box;
+  const md=Math.max(mb.max.x-mb.min.x, mb.max.y-mb.min.y, mb.max.z-mb.min.z);
+  const out=mb.clone();
+  for(let i=1;i<parts.length;i++){
+    const b=parts[i].box;
+    const m=Math.max(b.max.x-b.min.x, b.max.y-b.min.y, b.max.z-b.min.z);
+    if(m<=md*3+1e-6)out.union(b);
+    else parts[i].o.removeFromParent();
+  }
+  return out;
+}
 export function applySize(root,size){
   if(!size)return;
   // 自动归一化：先量模型原始尺寸，再缩放到目标大小（基础×整体×轴倍率，单位米）。
   // 不同来源的 GLB 原始尺度相差几百倍，直接当缩放系数用会巨大或巨小。
   root.scale.set(1,1,1);
   root.updateMatrixWorld(true);
-  const raw=new THREE.Box3().setFromObject(root);
+  const raw=robustBox(root);
   const rw=Math.max(1e-6,raw.max.x-raw.min.x), rh=Math.max(1e-6,raw.max.y-raw.min.y), rd=Math.max(1e-6,raw.max.z-raw.min.z);
   root.scale.set(size.bw*size.s*size.mx/rw, size.bh*size.s*size.my/rh, size.bd*size.s*size.mz/rd);
   root.updateMatrixWorld(true);
-  const box=new THREE.Box3().setFromObject(root);
+  const box=robustBox(root);
   root.position.y-=box.min.y;
 }
 export function makeBar(maxhp){
