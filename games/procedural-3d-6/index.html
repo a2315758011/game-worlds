@@ -1264,7 +1264,20 @@ const natuEyeR = natuEyeL.clone(); natuEyeR.position.x = 0.11; natuG.add(natuEye
 const natuTail = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), natuFurM); natuTail.position.set(0, 0.4, -0.5); natuG.add(natuTail);
 const natuAura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 28), new THREE.MeshBasicMaterial({color:0xffd76e, transparent:true, opacity:0.35, side:THREE.DoubleSide}));
 natuAura.rotation.x = -Math.PI/2; natuAura.position.y = 0.05; natuG.add(natuAura);
-natuG.visible = false;
+// ---------- 造物形态：十级前是黑团，十级蜕变成兔子 ----------
+const BLOB_LV = 10;
+const blobMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), new THREE.MeshStandardMaterial({color:0x16121e, roughness:0.55, emissive:0x2a1a44, emissiveIntensity:0.4}));
+blobMesh.position.y = 0.46; blobMesh.castShadow = true; natuG.add(blobMesh);
+const rabbitParts = [nb, nh, natuEarL, natuEarR, natuEyeL, natuEyeR, natuTail, belly];
+function updateNatuForm(){
+  const rabbit = natu.level >= BLOB_LV;
+  rabbitParts.forEach(m => m.visible = rabbit);
+  blobMesh.visible = !rabbit;
+}
+updateNatuForm();
+// 开局造物即在场：落在出生点附近，靠近触发引导
+natuG.visible = true;
+natuG.position.set(3.2, groundHeight(3.2, 22.5), 22.5);
 scene.add(natuG);
 let natuAppearing = 0;
 // 喂食读条：3D 场景内瞬时反馈，喂完即消失
@@ -1296,10 +1309,7 @@ function natuSay(text, ms){
 }
 function spawnNatu(){
   natu.onboardingDone = true; saveNatu();
-  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
-  natuG.position.set(pos.x + fx*2.6, groundHeight(pos.x + fx*2.6, pos.z + fz*2.6), pos.z + fz*2.6);
   natuG.rotation.y = Math.atan2(pos.x - natuG.position.x, pos.z - natuG.position.z);
-  natuG.visible = true; natuAppearing = 0.001;
   natuSay('请把星星放在兔子身上，他会保护你。', 4200);
   setTimeout(() => {
     paperPending = true;
@@ -1353,6 +1363,7 @@ function updateNatuLevelFx(dt){
 }
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
   lvFx: () => lvFx.map(m => ({ring: !!m.userData.ring, p: +((m.userData.t / m.userData.dur)).toFixed(2)})),
+  form: () => ({blob: blobMesh.visible, level: natu.level, onboarded: natu.onboardingDone, d: +Math.hypot(natuG.position.x - pos.x, natuG.position.z - pos.z).toFixed(2)}),
   regionInfo: () => ({pos:[pos.x,pos.z], region: regionAt(pos.x,pos.z)?.id,
     sprites: regionSprites.map(s => ({rid:s.userData.rid, visible:s.visible, op:+s.userData.mats[0].opacity.toFixed(2), d:+s.position.distanceTo(player.position).toFixed(1)}))}),
   bears: () => bears.map(b => ({hp:b.hp, d:+Math.hypot(b.position.x-pos.x, b.position.z-pos.z).toFixed(1)})),
@@ -1643,7 +1654,6 @@ function collectStar(s){
   qAdd('star');
   updateHud();
   say('捡到星星 ⭐ 拿去喂它吧');
-  if (got === 1 && !natu.onboardingDone) spawnNatu();
   return true;
 }
 
@@ -1658,7 +1668,6 @@ function pickNear(){
     if (Math.hypot(s.position.x - pos.x, s.position.z - pos.z) > PICK_R) continue;
     if (!invAdd('⭐')) { full = true; continue; }
     s.visible = false; got++; gotN++; qAdd('star'); updateHud();
-    if (got === 1 && !natu.onboardingDone) spawnNatu();
   }
   for (const fl of flowers) {
     if (fl.picked || fl.grow < 1) continue;
@@ -2870,6 +2879,9 @@ function loop(){
       }
       const ndx = pos.x - natuG.position.x, ndz = pos.z - natuG.position.z;
       const nd = Math.hypot(ndx, ndz);
+      // 开局靠近造物即触发引导（锁定文案）
+      if (!natu.onboardingDone && nd < 2.6) spawnNatu();
+      if (blobMesh.visible) blobMesh.scale.y = 1 + Math.sin(now/450) * 0.06; // 黑团轻微蠕动
       if (natu.sleeping) {
         natu.sleepT -= dt;
         playerHP = Math.min(natuHP(natu.level), playerHP + dt * 6); // 沉睡时玩家回血
@@ -2906,13 +2918,19 @@ function loop(){
             feedProg = 0;
             invRemove('⭐', 1);
             natu.fed++; qAdd('feed');
-            let leveled = false;
-            if (natu.fed >= starsNeeded(natu.level)) { natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true; qSet('natuLv', natu.level); spawnNatuLevelFx(); }
+            let leveled = false, metamorph = false;
+            if (natu.fed >= starsNeeded(natu.level)) {
+              const wasBlob = natu.level < BLOB_LV;
+              natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true;
+              qSet('natuLv', natu.level); spawnNatuLevelFx(); updateNatuForm();
+              metamorph = wasBlob && natu.level >= BLOB_LV; // 十级蜕变：黑团变兔子
+            }
             natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡，玩家回血
             barBg.visible = barFill.visible = false;
             saveNatu();
             updateHud();
-            if (leveled) natuSay(`它周身星光一闪，变强了！（Lv${natu.level}）继续喂它星星，它会一直成长`, 4200);
+            if (metamorph) natuSay('它周身星光炸开，蜕去了黑团的外壳，露出了真正的模样！（Lv10）', 5200);
+            else if (leveled) natuSay(`它周身星光一闪，变强了！（Lv${natu.level}）继续喂它星星，它会一直成长`, 4200);
             else say('它把星星收下了，蜷起来睡着了…');
           }
         } else {
