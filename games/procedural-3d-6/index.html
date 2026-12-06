@@ -2700,8 +2700,15 @@ if (urlRoom) setTimeout(() => mpEnter(urlRoom), 600);
 const fpsBox = document.createElement('div');
 fpsBox.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;padding:5px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font:12px/1.4 monospace;font-weight:850;color:#9fe8a8;text-shadow:0 1px 2px #000;pointer-events:none;display:none;white-space:pre;';
 document.body.appendChild(fpsBox);
+const fpsBtn = document.createElement('div');
+fpsBtn.textContent = 'FPS';
+fpsBtn.title = '帧率显示开关（也可按 P 键）';
+fpsBtn.style.cssText = 'position:fixed;right:14px;top:112px;z-index:9;padding:4px 9px;border:3px solid #120a05;border-radius:8px;background:#2a1c10b8;font-size:11px;font-weight:850;color:#9fe8a8;text-shadow:0 1px 2px #000;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;';
+document.body.appendChild(fpsBtn);
 let fpsShown = false, fpsFrames = 0, fpsLast = performance.now();
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat) { fpsShown = !fpsShown; fpsBox.style.display = fpsShown ? 'block' : 'none'; } });
+const fpsToggle = () => { fpsShown = !fpsShown; fpsBox.style.display = fpsShown ? 'block' : 'none'; };
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat) fpsToggle(); });
+fpsBtn.addEventListener('pointerdown', e => { e.preventDefault(); fpsToggle(); });
 
 // ---------- 主循环 ----------
 const clock = new THREE.Clock();
