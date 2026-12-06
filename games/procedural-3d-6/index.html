@@ -884,7 +884,7 @@ function killMonster(m, msg){
   say(msg);
 }
 
-// ---------- 熊：蘑菇林砍树的意外访客（30%概率出现，三斧打跑，掉生肉） ----------
+// ---------- 熊：蘑菇林砍树的意外访客（15%概率出现，三斧打跑，掉生肉） ----------
 const bears = [];
 const bearFurM = new THREE.MeshStandardMaterial({color:0x6e4a2e, roughness:0.95});
 const bearMuzzleM = new THREE.MeshStandardMaterial({color:0xc8a878, roughness:0.9});
@@ -3113,8 +3113,8 @@ function loop(){
               else if (fallenCount % 3 === 0 && !portal && Math.random() < 0.6) spawnPortal();
               else say(`已砍倒 ${fallenCount} 棵树 · 🪵×${invCount('🪵')}`);
             } else say('背包满啦，这根木头拿不动了 🎒');
-            // 蘑菇林砍树：30% 惊动熊
-            if (regionAt(t.x, t.z)?.id === 'r4' && Math.random() < 0.3) {
+            // 蘑菇林砍树：15% 惊动熊
+            if (regionAt(t.x, t.z)?.id === 'r4' && Math.random() < 0.15) {
               const ba = Math.random() * Math.PI * 2;
               spawnBear(t.x + Math.cos(ba) * 5, t.z + Math.sin(ba) * 5);
             }
