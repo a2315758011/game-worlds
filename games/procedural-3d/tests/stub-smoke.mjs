@@ -3408,11 +3408,24 @@ console.log('套件33：远程压制');
   const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
   ok(src.includes("const rangedType=mon.rangedType||''"),'怪物配置rangedType字段（默认普通单发）');
   ok(/\(mon\.beh==='ranged'&&rangedType==='suppress'\)\?Math\.round\(baseAtk\*BEH_CONSTS\.RANGED_SUPPRESS_DMG\):meleeAtk/.test(src),'压制型单发伤害×0.6（仅远程行为生效，近战配置不误伤）');
-  ok(src.includes('rangedType};'),'怪物对象初始化含rangedType字段');
+  ok(src.includes('rangedType, flankSide};'),'怪物对象初始化含rangedType字段');
   ok(/const sup=m\.rangedType==='suppress'/.test(src),'施法分支识别压制型');
   ok(/m\.castCd=BEH_CONSTS\.RANGED_CAST_CD\*\(sup\?BEH_CONSTS\.RANGED_SUPPRESS_CD:1\)/.test(src),'压制型施法冷却×1.4');
   ok(/for\(let i=0;i<BEH_CONSTS\.RANGED_SUPPRESS_BOLTS;i\+\+\)\{/.test(src),'三连扇形弹幕循环发射');
   ok(src.includes("rangedType:m.rangedType||''"),'调试钩子回传rangedType');
+}
+
+// ---------- 套件34：侧翼包抄（玩法优化0216，flank:true追击带横向分量绕行，接近4米内转直取） ----------
+console.log('套件34：侧翼包抄');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(combat.BEH_CONSTS.FLANK_ARC===0.6&&combat.BEH_CONSTS.FLANK_NEAR===4,'包抄弧度0.6与直取距离4米常量导出');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes('const flankSide=mon.flank?(Math.random()<.5?-1:1):0'),'怪物配置flank字段读取（±1随机翼侧）');
+  ok(src.includes('rangedType, flankSide};'),'怪物对象初始化含flankSide翼侧字段');
+  ok(/if\(m\.flankSide&&dist>BEH_CONSTS\.FLANK_NEAR\)\{/.test(src),'追击分支按翼侧与直取距离进入包抄');
+  ok(src.includes('m.flankSide*BEH_CONSTS.FLANK_ARC'),'横向分量按弧度0.6叠加（归一化后绕行）');
+  ok(src.includes('flankSide:m.flankSide||0'),'调试钩子回传flankSide');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

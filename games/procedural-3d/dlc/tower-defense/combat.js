@@ -22,6 +22,7 @@ export const BEH_CONSTS={
   MELEE_HEAVY_MULT:1.8, MELEE_HEAVY_WINDUP:0.8, MELEE_LIGHT_MULT:0.7, MELEE_LIGHT_WINDUP:0.25, // 玩法优化0201：近战分型——重击长前摇高伤，轻击短前摇低伤
   RETREAT_HP:0.3, RETREAT_DUR:2.5, // 玩法优化0226：普通怪血量低于30%恐慌后撤2.5s拉开距离（一次性，精英不适用）
   RANGED_SUPPRESS_BOLTS:3, RANGED_SUPPRESS_SPREAD:0.35, RANGED_SUPPRESS_DMG:0.6, RANGED_SUPPRESS_CD:1.4, // 玩法优化0206：远程压制型——三连扇形弹幕，单发低伤冷却加长，站桩会连吃
+  FLANK_ARC:0.6, FLANK_NEAR:4, // 玩法优化0216：侧翼包抄——追击时带横向分量绕行（弧度0.6），接近到4米内转直取
 };
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
@@ -43,7 +44,7 @@ export function initCombat(ctx){
   combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ // 只读调试钩子：E2E/管理员观测本地怪位置与血量、手动落技能（0226撤退实测用）
-    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur,rangedType:m.rangedType||''}));
+    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur,rangedType:m.rangedType||'',flankSide:m.flankSide||0,px:+C.playerPos().x.toFixed(2),pz:+C.playerPos().z.toFixed(2)}));
     window.__tdSkill=combatSkill;
   }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
@@ -253,6 +254,7 @@ function spawnFromBlock(b,forceMon){
     const meleeAtk=meleeType==='heavy'?Math.round(baseAtk*BEH_CONSTS.MELEE_HEAVY_MULT):(meleeType==='light'?Math.round(baseAtk*BEH_CONSTS.MELEE_LIGHT_MULT):baseAtk);
     const meleeWindup=meleeType==='heavy'?BEH_CONSTS.MELEE_HEAVY_WINDUP:(meleeType==='light'?BEH_CONSTS.MELEE_LIGHT_WINDUP:BEH_CONSTS.MELEE_WINDUP);
     const rangedType=mon.rangedType||''; // 0206：远程分型——suppress压制（三连扇形弹幕），仅远程行为生效
+    const flankSide=mon.flank?(Math.random()<.5?-1:1):0; // 0216：侧翼包抄（±1随机翼侧，0=直线追击）
     const atkFinal=(mon.beh==='ranged'&&rangedType==='suppress')?Math.round(baseAtk*BEH_CONSTS.RANGED_SUPPRESS_DMG):meleeAtk;
     const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
@@ -261,7 +263,7 @@ function spawnFromBlock(b,forceMon){
       state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
       shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0)), // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
       windupDur:meleeWindup, // 0201：近战分型前摇时长
-      rangedType}; // 0206：远程分型（suppress=压制弹幕）
+      rangedType, flankSide}; // 0206：远程分型（suppress=压制弹幕）；0216：侧翼包抄翼侧（±1，0=直线）
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -609,10 +611,12 @@ export function combatTick(dt,t){
           }
         }
       }else if(dist>(beh==='ranged'?BEH_CONSTS.RANGED_STOP:1.4)){
-        // 追击：朝目标走
+        // 追击：朝目标走（0216：包抄型带横向分量绕行，接近到FLANK_NEAR内转直取）
         const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
+        let ux=dx/l, uz=dz/l;
+        if(m.flankSide&&dist>BEH_CONSTS.FLANK_NEAR){ const fx=ux+(-uz)*m.flankSide*BEH_CONSTS.FLANK_ARC, fz=uz+ux*m.flankSide*BEH_CONSTS.FLANK_ARC; const fl=Math.hypot(fx,fz)||1; ux=fx/fl; uz=fz/fl; }
         const step=Math.min(m.spd*dt,l);
-        let nx=m.root.position.x+dx/l*step, nz=m.root.position.z+dz/l*step;
+        let nx=m.root.position.x+ux*step, nz=m.root.position.z+uz*step;
         if(!C.isWalkable(nx,nz)){ if(C.isWalkable(nx,m.root.position.z))nz=m.root.position.z;
           else if(C.isWalkable(m.root.position.x,nz))nx=m.root.position.x;
           else{nx=m.root.position.x;nz=m.root.position.z;} }
