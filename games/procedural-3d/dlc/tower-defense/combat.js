@@ -21,6 +21,7 @@ export const BEH_CONSTS={
   MELEE_WINDUP:0.45, MELEE_WINDUP_BREAK:2.2, // 玩法优化0231：近战攻击前摇0.45s，抬手期间走出2.2米攻击落空
   MELEE_HEAVY_MULT:1.8, MELEE_HEAVY_WINDUP:0.8, MELEE_LIGHT_MULT:0.7, MELEE_LIGHT_WINDUP:0.25, // 玩法优化0201：近战分型——重击长前摇高伤，轻击短前摇低伤
   RETREAT_HP:0.3, RETREAT_DUR:2.5, // 玩法优化0226：普通怪血量低于30%恐慌后撤2.5s拉开距离（一次性，精英不适用）
+  RANGED_SUPPRESS_BOLTS:3, RANGED_SUPPRESS_SPREAD:0.35, RANGED_SUPPRESS_DMG:0.6, RANGED_SUPPRESS_CD:1.4, // 玩法优化0206：远程压制型——三连扇形弹幕，单发低伤冷却加长，站桩会连吃
 };
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
@@ -42,7 +43,7 @@ export function initCombat(ctx){
   combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ // 只读调试钩子：E2E/管理员观测本地怪位置与血量、手动落技能（0226撤退实测用）
-    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur}));
+    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur,rangedType:m.rangedType||''}));
     window.__tdSkill=combatSkill;
   }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
@@ -251,13 +252,16 @@ function spawnFromBlock(b,forceMon){
     const baseAtk=Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff);
     const meleeAtk=meleeType==='heavy'?Math.round(baseAtk*BEH_CONSTS.MELEE_HEAVY_MULT):(meleeType==='light'?Math.round(baseAtk*BEH_CONSTS.MELEE_LIGHT_MULT):baseAtk);
     const meleeWindup=meleeType==='heavy'?BEH_CONSTS.MELEE_HEAVY_WINDUP:(meleeType==='light'?BEH_CONSTS.MELEE_LIGHT_WINDUP:BEH_CONSTS.MELEE_WINDUP);
+    const rangedType=mon.rangedType||''; // 0206：远程分型——suppress压制（三连扇形弹幕），仅远程行为生效
+    const atkFinal=(mon.beh==='ranged'&&rangedType==='suppress')?Math.round(baseAtk*BEH_CONSTS.RANGED_SUPPRESS_DMG):meleeAtk;
     const bar=makeBar(1); bar.position.set(0,(mon.size?mon.size.bh*mon.size.s*mon.size.my:2)+.5,0); root.add(bar);
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
-      atk:meleeAtk, spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
+      atk:atkFinal, spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
       state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
       shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0)), // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
-      windupDur:meleeWindup}; // 0201：近战分型前摇时长
+      windupDur:meleeWindup, // 0201：近战分型前摇时长
+      rangedType}; // 0206：远程分型（suppress=压制弹幕）
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -623,9 +627,19 @@ export function combatTick(dt,t){
         m.root.rotation.y=m.ry;
         if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
         m.castCd-=dt;
-        if(m.castCd<=0){ m.castCd=BEH_CONSTS.RANGED_CAST_CD;
+        if(m.castCd<=0){
+          const sup=m.rangedType==='suppress'; // 0206：压制型吐三连扇形弹幕，单发低伤冷却加长
+          m.castCd=BEH_CONSTS.RANGED_CAST_CD*(sup?BEH_CONSTS.RANGED_SUPPRESS_CD:1);
           if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
-          fireProj(m.root.position.x,m.root.position.z,tx,tz,m.atk,m.cfg.name); }
+          if(sup){
+            const sdx=tx-m.root.position.x, sdz=tz-m.root.position.z, sl=Math.hypot(sdx,sdz)||1;
+            const a0=Math.atan2(sdx,sdz), R=sl;
+            for(let i=0;i<BEH_CONSTS.RANGED_SUPPRESS_BOLTS;i++){
+              const a=a0+(i-(BEH_CONSTS.RANGED_SUPPRESS_BOLTS-1)/2)*BEH_CONSTS.RANGED_SUPPRESS_SPREAD;
+              fireProj(m.root.position.x,m.root.position.z,m.root.position.x+Math.sin(a)*R,m.root.position.z+Math.cos(a)*R,m.atk,m.cfg.name);
+            }
+          }else fireProj(m.root.position.x,m.root.position.z,tx,tz,m.atk,m.cfg.name);
+        }
       }else{
         // 进入攻击距离：停下动手
         m.ry=Math.atan2(tx-m.root.position.x,tz-m.root.position.z);
