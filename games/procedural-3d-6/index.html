@@ -1094,7 +1094,7 @@ for (const [lid, lname] of Q_LANDMARKS) {
   qOne('explore','lm_' + lid,15, lname + '·常客','在' + lname + '驻足 15 次',['⭐',1]);
 }
 qLadder('explore','portal',['时空旅人','次元行者','漩涡','异岛','穿行','彼岸','星门','跃迁','漫游者','环游'],10,1,1,'使用 {n} 次传送阵');
-for (const r of [['r1','山丘'],['r2','樱花林'],['r3','风车小屋'],['r4','蘑菇林'],['r5','灯塔'],['r6','对岸小岛']])
+for (const r of [['r1','山丘'],['r2','樱花林'],['r4','蘑菇林'],['r35','灯塔'],['r6','对岸小岛']])
   qOne('explore','rg_' + r[0],1,'踏足·' + r[1],'第一次踏进' + r[1],['🍎',1]);
 qLadder('explore','night',['守夜','长夜','星夜','夜航'],4,1,1,'经历 {n} 个夜晚');
 qLadder('survive','day',['安眠','长日','岛居','岁月','星历'],25,1,1,'在岛上度过第 {n} 天');
@@ -1839,9 +1839,9 @@ document.getElementById('pick').addEventListener('pointerdown', e => { e.prevent
 const REGIONS = [
   {id:'r1', name:'山丘',    poly:[[-30,-162],[54,-162],[54,-24],[24,24],[-24,36],[-30,-24]]},
   {id:'r2', name:'樱花林',  poly:[[-162,-162],[-30,-162],[-30,-24],[-84,12],[-162,36]]},
-  {id:'r3', name:'风车小屋', poly:[[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]},
+  {id:'r35', name:'灯塔', poly:[[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]},
   {id:'r4', name:'蘑菇林',  poly:[[-24,36],[24,24],[66,12],[90,72],[36,108],[-30,108]]},
-  {id:'r5', name:'灯塔',    poly:[[54,-162],[162,-162],[162,108],[90,72],[66,12],[54,-24]]},
+  {id:'r35', name:'灯塔',    poly:[[54,-162],[162,-162],[162,108],[90,72],[66,12],[54,-24]]},
   {id:'r6', name:'对岸小岛', poly:[[-162,108],[-30,108],[36,108],[90,72],[162,108],[162,162],[-162,162]]},
 ];
 function regionAt(x, z){
@@ -1915,11 +1915,11 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
 }
 { // 灯塔：青砖地皮
   const t = brickTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
-  regionPatch(REGIONS.find(r => r.id === 'r5').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+  regionPatch(REGIONS.filter(r => r.id === 'r35')[0].poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
 }
 { // 风车小屋：木板地皮
   const t = plankTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
-  regionPatch(REGIONS.find(r => r.id === 'r3').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
+  regionPatch(REGIONS.filter(r => r.id === 'r35')[1].poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
 }// 蘑菇林密树：在 r4 区域内补种 14 棵（避开已有树、蘑菇与彼此）
 {
   let planted = 0, guard = 0;
@@ -1957,7 +1957,7 @@ const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画
   const HW = 5, HD = 4.4, HH = 3, DOOR_W = 2.2; // 门洞 2.2m，保证走得进去
   const spots = [[-90, 63], [-114, 81], [-63, 93]];
   for (const [hx, hz] of spots) {
-    if (!regionAt(hx, hz) || regionAt(hx, hz).id !== 'r3') continue;
+    if (!regionAt(hx, hz) || regionAt(hx, hz).id !== 'r35') continue;
     if (Math.hypot(hx + 40, hz - 80) < 22) continue; // 避开原风车小屋
     if (trees.some(t => Math.hypot(t.x - hx, t.z - hz) < 9)) continue;
     if (houses.some(h => Math.hypot(h.x - hx, h.z - hz) < 20)) continue;
@@ -2285,7 +2285,7 @@ function makeRegionSign(text){
   g.userData.mats = [woodM, faceM];
   return g;
 }
-const regionSprites = REGIONS.map(r => {
+const regionSprites = REGIONS.filter((r, i) => REGIONS.findIndex(x => x.id === r.id) === i).map(r => {
   const cx = r.poly.reduce((a, p) => a + p[0], 0) / r.poly.length;
   const cz = r.poly.reduce((a, p) => a + p[1], 0) / r.poly.length;
   const sp = makeRegionSign(r.name);
@@ -2377,7 +2377,7 @@ function drawMiniTo(ctx, size, now){
     }
     const u = size / 480;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const r of REGIONS) {
+    for (const r of REGIONS.filter((x, i) => REGIONS.findIndex(y => y.id === x.id) === i)) {
       const cx = r.poly.reduce((a, p) => a + p[0], 0) / r.poly.length;
       const cz = r.poly.reduce((a, p) => a + p[1], 0) / r.poly.length;
       const [lx, ly] = w2mS(cx, cz);
