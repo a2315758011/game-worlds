@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -6,6 +6,8 @@
 // 动态世界事件（0426）：每隔数分钟随机触发金币狂欢（限时开箱双倍）或神秘宝箱（双倍奖励箱）；
 // 迷雾探索地图（0431）：面板热图未探索格显示迷雾底色，叠加玩家位置与宝箱位置标记；
 // 探索快捷传送（0436）：面板一键传送到最近宝箱旁3米（冷却60秒，走近才开箱保留探索节奏）；
+// 资源采集节点（0441）：场上常驻绿色晶簇，走近采集得少量金币，比宝箱更近更密集；
+// 资源刷新周期（0446）：采集后节点延迟 EX_RESPAWN_SEC 秒再刷新（与宝箱即时刷新形成节奏差）；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -21,6 +23,10 @@ export const EX_EVENT_DUR = 45;           // 0426：金币狂欢持续时间（�
 export const EX_EVENT_MULT = 2;           // 0426：狂欢期开箱奖励倍数
 export const EX_TP_DIST = 3;              // 0436：快捷传送落点距宝箱（米，保留走近开箱一步）
 export const EX_TP_CD = 60;               // 0436：快捷传送冷却（秒）
+export const EX_RES_N = 4;                // 0441：场上同时存在的资源节点数
+export const EX_RES_MIN = 20, EX_RES_MAX = 60; // 0441：资源刷新点距玩家距离范围（米，比宝箱近）
+export const EX_RES_PICKUP = 2;           // 0441：采集半径（米）
+export const EX_RESPAWN_SEC = 90;         // 0446：资源节点采集后刷新周期（秒）
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -100,6 +106,8 @@ export function teleportSpot(px, pz, cx, cz, d) {
   if (len < 1e-6) return { x: cx + d, z: cz };
   return { x: cx + dx / len * d, z: cz + dz / len * d };
 }
+// 纯逻辑：0441 资源采集奖励 3~8 金币（rng 供给随机数）
+export function resReward(rng) { return 3 + Math.floor(rng() * 6); }
 
 // ---------- 运行时 ----------
 let C = null; // {toast, getPlayer, THREE, scene, addCoin, isWalkable, groundY}
@@ -107,6 +115,8 @@ let found = {};
 let lastRegion = null;
 let uiBadge = null, uiPanel = null;
 const chests = []; // 0416：场上宝箱 {grp,x,z,bonus}
+const resNodes = [];      // 0441：场上资源节点 {grp,x,z}
+const resRespawnAt = [];  // 0446：待刷新资源节点的到期 tick 时刻
 let evt = null;        // 0426：当前世界事件 {type:'frenzy'|'surge', until}（until 为 tick 秒数）
 let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
@@ -143,6 +153,34 @@ function spawnChest(bonus) {
   for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, 10, EX_CHEST_MIN))) return; }
 }
 function ensureChests() { while (chests.length < EX_CHEST_N) { const before = chests.length; spawnChest(); if (chests.length === before) break; } }
+// 0441：资源节点网格（绿色晶簇感：绿色八面体+浅绿底座，待机缓转）
+function resMesh(THREE) {
+  const grp = new THREE.Group();
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshLambertMaterial({ color: 0x5fbf6e }));
+  crystal.position.y = 0.75;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.25, 6), new THREE.MeshLambertMaterial({ color: 0x9dc79a }));
+  base.position.y = 0.12;
+  grp.add(crystal); grp.add(base);
+  return grp;
+}
+// 0441：在玩家四周随机可行走点放一个资源节点（20~60米环带，比宝箱近；最多试8次+缩距兜底8次）
+function spawnRes() {
+  if (!C || !C.THREE || !C.scene || typeof C.getPlayer !== 'function') return;
+  const p = C.getPlayer();
+  if (!p || p.length < 2) return;
+  const put = s => {
+    if (C.isWalkable && !C.isWalkable(s.x, s.z)) return false;
+    const grp = resMesh(C.THREE);
+    const y = (typeof C.groundY === 'function') ? C.groundY(s.x, s.z) : 0;
+    grp.position.set(s.x, y, s.z);
+    C.scene.add(grp);
+    resNodes.push({ grp, x: s.x, z: s.z });
+    return true;
+  };
+  for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, EX_RES_MIN, EX_RES_MAX))) return; }
+  for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, 8, EX_RES_MIN))) return; }
+}
+function ensureRes() { while (resNodes.length < EX_RES_N) { const before = resNodes.length; spawnRes(); if (resNodes.length === before) break; } }
 // 0426：触发一次世界事件（frenzy=限时开箱双倍；surge=刷一个双倍奖励神秘宝箱）
 function startEvent(type) {
   if (evt) return;
@@ -181,6 +219,7 @@ export function initExplore(ctx) {
   }
   buildUI();
   ensureChests(); // 0416：进场铺宝箱（无场景环境时静默跳过）
+  ensureRes();    // 0441：进场铺资源节点
   try { // 只读调试钩子：E2E/桩环境单测/管理员观测宝箱点位、探索进度、线索与世界事件
     const G = (typeof window !== 'undefined') ? window : globalThis;
     G.__exploreChests = () => chests.map(c => ({ x: +c.x.toFixed(2), z: +c.z.toFixed(2), bonus: !!c.bonus }));
@@ -193,6 +232,8 @@ export function initExplore(ctx) {
     G.__exploreEvent = () => evt ? { type: evt.type, remain: Math.max(0, evt.until - tickCount) } : null;
     G.__exploreDebug = { forceEvent: t => startEvent(t === 'surge' ? 'surge' : 'frenzy') }; // 仅调试/E2E用
     G.__exploreTeleport = doTeleport; // 0436：快捷传送（E2E/调试用，与面板按钮同路）
+    G.__exploreRes = () => resNodes.map(r => ({ x: +r.x.toFixed(2), z: +r.z.toFixed(2) })); // 0441：只读资源节点
+    G.__exploreDebug.forceRespawn = () => { for (let i = 0; i < resRespawnAt.length; i++) resRespawnAt[i] = tickCount; }; // 0446：调试/E2E用，待刷新节点立即到期
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -205,16 +246,17 @@ export function tick() {
   if (evt && tickCount >= evt.until) { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 0426：事件到期
   if (!evt && tickCount >= nextEventAt) { nextEventAt = tickCount + EX_EVENT_EVERY + Math.floor(Math.random() * 60); startEvent(pickEvent(Math.random)); }
   const k = regionKey(p[0], p[1]);
-  if (k === lastRegion) { tickChests(p); refreshUI(); return; }
+  if (k === lastRegion) { tickChests(p); tickRes(p); refreshUI(); return; }
   lastRegion = k;
   const m = /^(-?\d+)\|(-?\d+)$/.exec(k);
-  if (!m || !inMap(Number(m[1]), Number(m[2]))) { tickChests(p); return; } // 图外不记录
-  if (found[k]) { tickChests(p); refreshUI(); return; }
+  if (!m || !inMap(Number(m[1]), Number(m[2]))) { tickChests(p); tickRes(p); return; } // 图外不记录
+  if (found[k]) { tickChests(p); tickRes(p); refreshUI(); return; }
   found[k] = 1;
   save();
   if (C.toast) C.toast(`📍 发现新区域（${count()}/${EX_TOTAL}）+${EX_REGION_COIN}金币`); // 0411：发现奖励
   if (typeof C.addCoin === 'function') C.addCoin(EX_REGION_COIN);
   tickChests(p);
+  tickRes(p);
   refreshUI();
 }
 // 0416：走近宝箱自动开启，得随机金币后在别处刷新（0426：狂欢期双倍；神秘宝箱本身双倍）
@@ -235,6 +277,29 @@ function tickChests(p) {
     if (c.bonus && evt && evt.type === 'surge') { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 神秘宝箱开出即结束事件
   }
   ensureChests();
+}
+// 0441：走近资源节点自动采集，得少量金币；0446：采集后延迟 EX_RESPAWN_SEC 秒再刷新（不走 ensureRes 即时补位，避免绕过刷新周期）
+function tickRes(p) {
+  for (let i = resRespawnAt.length - 1; i >= 0; i--) { // 0446：到期节点补刷（刷点失败顺延1秒重试）
+    if (tickCount >= resRespawnAt[i]) {
+      resRespawnAt.splice(i, 1);
+      const before = resNodes.length;
+      spawnRes();
+      if (resNodes.length === before) resRespawnAt.push(tickCount + 1);
+    }
+  }
+  for (let i = resNodes.length - 1; i >= 0; i--) {
+    const r = resNodes[i];
+    if (r.grp && r.grp.children && r.grp.children[0] && r.grp.children[0].rotation) r.grp.children[0].rotation.y += 0.03; // 晶体缓转（视觉，观感待真机）
+    const dx = p[0] - r.x, dz = p[1] - r.z;
+    if (dx * dx + dz * dz > EX_RES_PICKUP * EX_RES_PICKUP) continue;
+    const coin = resReward(Math.random);
+    if (typeof C.addCoin === 'function') C.addCoin(coin);
+    if (C.toast) C.toast(`🌿 采集资源 +${coin}金币`);
+    if (C.scene && r.grp) C.scene.remove(r.grp);
+    resNodes.splice(i, 1);
+    resRespawnAt.push(tickCount + EX_RESPAWN_SEC); // 0446：延迟刷新（区别于宝箱即时刷新）
+  }
 }
 export function getExploreData() { return { ...found }; }
 
@@ -280,6 +345,8 @@ function refreshUI() {
   if (p && p.length >= 2) {
     const nc = nearestChest(p[0], p[1], chests);
     if (nc) html += `<div style="margin-top:5px">🔍 最近宝箱：${nc.dir} · 约${nc.dist}米</div>`;
+    const nr = nearestChest(p[0], p[1], resNodes); // 0441：最近资源节点线索（复用最近点算法）
+    if (nr) html += `<div>🌿 最近资源：${nr.dir} · 约${nr.dist}米</div>`;
     const ue = unexploredDir(p[0], p[1], found);
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
@@ -298,6 +365,8 @@ export function disposeExplore() {
   uiBadge = uiPanel = null;
   if (C && C.scene) for (const c of chests) C.scene.remove(c.grp); // 0416：清场带走宝箱
   chests.length = 0;
+  if (C && C.scene) for (const r of resNodes) C.scene.remove(r.grp); // 0441：清场带走资源节点
+  resNodes.length = 0; resRespawnAt.length = 0;
   evt = null; tickCount = 0; nextEventAt = EX_EVENT_EVERY; // 0426：事件状态一并清场
   tpReadyAt = 0; // 0436：传送冷却一并清场
   C = null;

@@ -3485,7 +3485,7 @@ console.log('套件37：探索激励');
   const store=new Map([['gw3d_explore_v1','{}']]);
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   class Grp{constructor(){this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
-  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},OctahedronGeometry:class{},CylinderGeometry:class{},MeshLambertMaterial:class{}};
   const scene={add(){},remove(){}};
   ex.disposeExplore?.();
   let px=0,pz=0; const coins=[]; const toasts=[];
@@ -3528,7 +3528,7 @@ console.log('套件38：可追踪线索+动态世界事件');
   const store=new Map([['gw3d_explore_v1','{}']]);
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   class Grp{constructor(){this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
-  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},OctahedronGeometry:class{},CylinderGeometry:class{},MeshLambertMaterial:class{}};
   const scene={add(){},remove(){}};
   ex.disposeExplore?.();
   let px=0,pz=0; const coins=[]; const toasts=[];
@@ -3572,7 +3572,7 @@ console.log('套件79：迷雾探索地图+探索快捷传送');
   const store=new Map([['gw3d_explore_v1','{}']]);
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
   class Grp{constructor(){this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
-  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const THREE={Group:Grp,Mesh:class{constructor(){this.position={set(){}}}},BoxGeometry:class{},OctahedronGeometry:class{},CylinderGeometry:class{},MeshLambertMaterial:class{}};
   const scene={add(){},remove(){}};
   ex.disposeExplore?.();
   let px=0,pz=0; const toasts=[];
@@ -3588,6 +3588,42 @@ console.log('套件79：迷雾探索地图+探索快捷传送');
   ok(globalThis.__exploreTeleport()===true,'冷却结束后传送恢复可用');
   ex.disposeExplore();
   ok(globalThis.__exploreTeleport()===false,'清场后传送不可用（无上下文）');
+}
+
+// ---------- 套件80：资源采集节点+资源刷新周期（玩法优化0441绿色晶簇走近采集 / 0446采集后延迟刷新） ----------
+console.log('套件80：资源采集节点+资源刷新周期');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_RES_N===4&&ex.EX_RES_MIN===20&&ex.EX_RES_MAX===60&&ex.EX_RES_PICKUP===2&&ex.EX_RESPAWN_SEC===90,'资源节点常量导出（4节点/20~60米/采集2米/刷新90秒）');
+  for(let i=0;i<20;i++){const r=ex.resReward(()=>i/20);ok2(r===3+Math.floor(i/20*6));}
+  function ok2(c){ if(!c) fail++; else pass++; }
+  ok(ex.resReward(()=>0)===3&&ex.resReward(()=>0.999)===8,'采集奖励边界3~8金币');
+  // 行为：桩环境验证铺点、采集、延迟刷新
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  const nodes=globalThis.__exploreRes();
+  ok(nodes.length===4,'进场自动铺4个资源节点');
+  ok(nodes.every(n=>{const d=Math.hypot(n.x-px,n.z-pz);return d>=20-1&&d<=60+1;}),'资源节点在20~60米环带内（缩距兜底容差1米）');
+  const r0=nodes[0];
+  px=r0.x;pz=r0.z; toasts.length=0; coins.length=0; ex.tick();
+  const rt=/采集资源 \+(\d+)金币/.exec(toasts.join(''));
+  ok(!!rt&&+rt[1]>=3&&+rt[1]<=8,'走近资源节点自动采集得3~8金币并提示');
+  ok(globalThis.__exploreRes().length===3,'采集后场上剩3个节点（未即时补位）');
+  ok(globalThis.__exploreRes().every(n=>Math.hypot(n.x-r0.x,n.z-r0.z)>0.01),'剩余节点不与已采集位置重合');
+  for(let i=0;i<89;i++) ex.tick();
+  ok(globalThis.__exploreRes().length===3,'刷新周期90秒未到不刷新');
+  ex.tick(); // 第90秒
+  ok(globalThis.__exploreRes().length===4,'刷新周期到达后节点补回4个');
+  globalThis.__exploreDebug.forceRespawn(); // 调试钩子：待刷新节点立即到期
+  ok(typeof globalThis.__exploreDebug.forceRespawn==='function','forceRespawn调试钩子可用');
+  ex.disposeExplore();
+  ok(globalThis.__exploreRes().length===0,'清场后资源节点清空');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
