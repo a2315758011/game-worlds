@@ -62,7 +62,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 </head>
 <body>
 <div id="vig"></div>
-<div id="hud">⭐ 0/19 · 🪵0 · 🌸0/3 · ⏱ 0秒</div>
+<div id="hud">它 Lv.1 · 喂 0/5⭐ · 🌸0/3 · ⏱ 0秒</div>
 <div id="meters">
  <div class="meter"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="ring" id="hpRing" cx="23" cy="23" r="19"/></svg><span>❤️</span></div>
  <div class="meter"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/><circle class="ring" id="hgRing" cx="23" cy="23" r="19"/></svg><span>🍗</span></div>
@@ -98,7 +98,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
  </div>
  <div id="mpInfo">创建后把 4 位房间码告诉朋友，或把带 ?room= 的链接发给对方，即可同岛游玩。</div>
 </div></div>
-<div id="win"><div class="card"><h2 id="winTitle">🌟 集齐所有星星！</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
+<div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
 window.__gameErrors = [];
 window.onerror = (m, s, l, c, e) => { window.__gameErrors.push(String(m)); };
@@ -700,7 +700,7 @@ scene.add(goldAxePickup);
 let hasGoldAxe = false;
 
 // ---------- 星星 ----------
-const TOTAL = 19;
+// 主线已改为喂养那兔升级，原集齐19颗星星过关已移除
 const stars = [];
 const starGeo = new THREE.OctahedronGeometry(0.55, 0);
 const starMat = new THREE.MeshStandardMaterial({color:0xffd23f, emissive:0xffb703, emissiveIntensity:0.55, flatShading:true});
@@ -1489,7 +1489,7 @@ function updateMeters(){
 }
 updateMeters();
 function updateHud(){
-  hud.textContent = `⭐ ${got}/${TOTAL} · 🌸${flowerPicked}/3 · ⏱${Math.round((performance.now() - t0)/1000)}秒 · ${hasGoldAxe ? '🪙' : hasAxe ? '🪓' : '…'}`;
+  hud.textContent = `它 Lv.${natu.level} · 喂 ${natu.fed}/${starsNeeded(natu.level)}⭐ · 🌸${flowerPicked}/3 · ⏱${Math.round((performance.now() - t0)/1000)}秒 · ${hasGoldAxe ? '🪙' : hasAxe ? '🪓' : '…'}`;
 }
 function chop(){
   // 坐着时按 E 起身；靠近蒲凳按 E 坐下（面朝茶几）——都不要求带斧头
@@ -1604,14 +1604,8 @@ function collectStar(s){
   s.visible = false; got++;
   qAdd('star');
   updateHud();
-  say(got === TOTAL ? '最后一颗！' : `捡到星星 ${got}/${TOTAL}！`);
+  say('捡到星星 ⭐ 拿去喂它吧');
   if (got === 1 && !natu.onboardingDone) spawnNatu();
-  if (got === TOTAL) {
-    over = true;
-    const sec = Math.round((performance.now() - t0) / 1000);
-    document.getElementById('winTime').textContent = `用时 ${sec} 秒，星光把小岛点亮了`;
-    document.getElementById('win').style.display = 'flex';
-  }
   return true;
 }
 
@@ -1627,12 +1621,6 @@ function pickNear(){
     if (!invAdd('⭐')) { full = true; continue; }
     s.visible = false; got++; gotN++; qAdd('star'); updateHud();
     if (got === 1 && !natu.onboardingDone) spawnNatu();
-    if (got === TOTAL) {
-      over = true;
-      const sec = Math.round((performance.now() - t0) / 1000);
-      document.getElementById('winTime').textContent = `用时 ${sec} 秒，星光把小岛点亮了`;
-      document.getElementById('win').style.display = 'flex';
-    }
   }
   for (const fl of flowers) {
     if (fl.picked || fl.grow < 1) continue;
@@ -2884,7 +2872,9 @@ function loop(){
             natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡，玩家回血
             barBg.visible = barFill.visible = false;
             saveNatu();
-            say(leveled ? `它周身星光一闪，好像变强了！（Lv${natu.level}）` : '它把星星收下了，蜷起来睡着了…');
+            updateHud();
+            if (leveled) natuSay(`它周身星光一闪，变强了！（Lv${natu.level}）继续喂它星星，它会一直成长`, 4200);
+            else say('它把星星收下了，蜷起来睡着了…');
           }
         } else {
           feedProg = 0; barBg.visible = barFill.visible = false;
