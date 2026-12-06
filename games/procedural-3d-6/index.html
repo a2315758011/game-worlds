@@ -1275,9 +1275,9 @@ function updateNatuForm(){
   blobMesh.visible = !rabbit;
 }
 updateNatuForm();
-// 开局造物即在场：距出生点 75 米的中立造物，靠近触发引导
+// 开局造物即在场：距出生点 20 米的中立造物，靠近触发引导
 const natuHomeA = rnd() * Math.PI * 2;
-const natuHome = { x: Math.cos(natuHomeA) * 75, z: 26 + Math.sin(natuHomeA) * 75 };
+const natuHome = { x: Math.cos(natuHomeA) * 20, z: 26 + Math.sin(natuHomeA) * 20 };
 const nhR = Math.hypot(natuHome.x, natuHome.z);
 if (nhR > ISLAND_R - 15) { natuHome.x *= (ISLAND_R - 15) / nhR; natuHome.z *= (ISLAND_R - 15) / nhR; }
 natuG.visible = true;
