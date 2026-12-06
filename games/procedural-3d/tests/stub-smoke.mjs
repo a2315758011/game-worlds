@@ -3790,5 +3790,40 @@ console.log('套件84：精英猎杀目标');
   ex.disposeExplore();
   ok(globalThis.__exploreElite()===null,'清场后精英会话态置空');
 }
+// ---------- 套件85：连续任务链（玩法优化0496三步按序推进整环大奖） ----------
+console.log('套件85：连续任务链');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_CHAIN_STEPS.length===3&&ex.EX_CHAIN_STEPS[0].id==='chest'&&ex.EX_CHAIN_STEPS[0].need===2&&ex.EX_CHAIN_STEPS[1].id==='res'&&ex.EX_CHAIN_STEPS[1].need===4&&ex.EX_CHAIN_STEPS[2].id==='elite'&&ex.EX_CHAIN_STEPS[2].need===1&&ex.EX_CHAIN_COIN===100,'任务链常量（开2箱→采集4次→击杀精英/整环100金币）');
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  const c0=globalThis.__exploreChain();
+  ok(c0&&c0.idx===0&&c0.count===0&&c0.cycles===0&&c0.step.id==='chest','进场任务链从第一环第一步开始');
+  // 非当前步骤不计入：第一步是开箱，先采集1次不推进
+  let ns=globalThis.__exploreRes(); px=ns[0].x; pz=ns[0].z; ex.tick();
+  ok(globalThis.__exploreChain().idx===0&&globalThis.__exploreChain().count===0,'非当前步骤行为不计入（按序推进）');
+  // 第一步：开2箱
+  for(let i=0;i<2;i++){ const cs=globalThis.__exploreChests(); px=cs[0].x; pz=cs[0].z; ex.tick(); }
+  ok(globalThis.__exploreChain().idx===1&&globalThis.__exploreChain().count===0&&toasts.join('').includes('任务链：开2个宝箱完成'),'开2箱完成第一步并提示下一步');
+  // 第二步：采集4次（不足则 forceRespawn 补刷）
+  for(let i=0;i<6;i++){ let ns2=globalThis.__exploreRes(); if(!ns2.length){ globalThis.__exploreDebug.forceRespawn(); ex.tick(); ns2=globalThis.__exploreRes(); } px=ns2[0].x; pz=ns2[0].z; ex.tick(); if(globalThis.__exploreChain().idx===2) break; }
+  ok(globalThis.__exploreChain().idx===2&&toasts.join('').includes('任务链：采集4次资源完成'),'采集4次完成第二步');
+  // 第三步：击杀精英 → 整环完成发100金币并开启下一环
+  ok(globalThis.__exploreDebug.forceElite()===true,'第三步刷出精英');
+  const e1=globalThis.__exploreElite();
+  for(let i=0;i<5;i++){ px=e1.x; pz=e1.z; ex.tick(); }
+  const c1=globalThis.__exploreChain();
+  ok(c1.cycles===1&&c1.idx===0&&c1.count===0,'击杀精英整环完成并自动开启下一环');
+  ok(coins.filter(c=>c===100).length===1&&toasts.join('').includes('连续任务链第1环完成！+100金币'),'整环完成发100金币并提示');
+  // 清场：disposeExplore 置空任务链
+  ex.disposeExplore();
+  ok(globalThis.__exploreChain()===null,'清场后任务链会话态置空');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

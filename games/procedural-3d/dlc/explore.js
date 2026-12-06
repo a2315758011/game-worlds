@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -14,6 +14,7 @@
 // 区域探索任务（0486）：点亮区域达 8/16/32/64/121 格各领 40 金币，档位进度持久防重复领奖；
 // 每日悬赏（0481）：开2箱/采集5次/点亮3新区域三项日目标，达标自动发奖，跨日重置（本地时区）；
 // 精英猎杀目标（0491）：每隔数分钟刷出大型红色晶核精英，限时窗口内走近连击5次击杀得60金币；
+// 连续任务链（0496）：开2箱→采集4次→击杀1只精英按序推进，整环完成得100金币并自动开启下一环；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -50,6 +51,12 @@ export const EX_ELITE_HP = 5;             // 0491：精英目标击打次数（�
 export const EX_ELITE_COIN = 60;          // 0491：击杀精英目标金币奖励
 export const EX_ELITE_STAY = 120;         // 0491：精英目标停留窗口（秒，超时离开）
 export const EX_ELITE_PICKUP = 2.5;       // 0491：击打半径（米）
+export const EX_CHAIN_STEPS = [           // 0496：连续任务链三步（按序推进，整环完成循环开启下一环）
+  { id: 'chest', need: 2, label: '开2个宝箱' },
+  { id: 'res', need: 4, label: '采集4次资源' },
+  { id: 'elite', need: 1, label: '击杀1只精英目标' },
+];
+export const EX_CHAIN_COIN = 100;         // 0496：每环任务链完成奖励金币
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -184,6 +191,7 @@ let taskClaimed = 0;   // 0486：已领取的探索任务档数（持久态缓�
 let daily = null;      // 0481：今日悬赏 {date,chest,res,found,claimed[]}（跨日重置）
 let elite = null;      // 0491：当前精英目标 {grp,x,z,hp,until}（会话内刷新不落盘）
 let nextEliteAt = EX_ELITE_EVERY; // 0491：下次精英目标刷新时刻（tick 秒数）
+let chain = null;       // 0496：当前任务链 {idx,count,cycles}（会话态，不落盘）
 
 function count() { return Object.keys(found).length; }
 function save() { try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(found)); } catch (e) {} }
@@ -223,6 +231,22 @@ function checkDaily() {
     if (C.toast) C.toast(`📜 悬赏完成：${g.label} +${g.coin}金币`);
   }
   saveDaily();
+}
+// 0496：任务链计数——仅当前步骤类型匹配才推进；步骤完成切下一步，整环完成发大奖并开启下一环
+function chainProgress(type) {
+  if (!chain) return;
+  const step = EX_CHAIN_STEPS[chain.idx];
+  if (!step || step.id !== type) return; // 非当前步骤的行为不计入（任务链按序推进）
+  chain.count++;
+  if (chain.count < step.need) return;
+  chain.idx++; chain.count = 0;
+  if (chain.idx < EX_CHAIN_STEPS.length) {
+    if (C.toast) C.toast(`🔗 任务链：${step.label}完成，下一${EX_CHAIN_STEPS[chain.idx].label}`);
+    return;
+  }
+  chain.idx = 0; chain.cycles++;
+  if (typeof C.addCoin === 'function') C.addCoin(EX_CHAIN_COIN);
+  if (C.toast) C.toast(`🏆 连续任务链第${chain.cycles}环完成！+${EX_CHAIN_COIN}金币`);
 }
 
 // 0416：生成一个宝箱网格（金身深盖小箱；bonus 神秘宝箱用亮金身，会话内不落盘）
@@ -375,6 +399,7 @@ function tickElite(p) {
   elite = null; scheduleNextElite();
   if (typeof C.addCoin === 'function') C.addCoin(EX_ELITE_COIN);
   if (C.toast) C.toast(`🏆 精英目标已击杀！+${EX_ELITE_COIN}金币`);
+  chainProgress('elite'); // 0496：任务链击杀计数
 }
 
 export function initExplore(ctx) {
@@ -385,6 +410,7 @@ export function initExplore(ctx) {
   }
   loadTask();  // 0486：已领档数持久缓存
   loadDaily(); // 0481：今日悬赏（跨日自动重置）
+  chain = { idx: 0, count: 0, cycles: 0 }; // 0496：任务链会话态，进场从第一环第一步开始
   buildUI();
   rareCell = rareZonePick(Math.random); // 0451：每会话随机一个稀有资源区格
   ensureChests(); // 0416：进场铺宝箱（无场景环境时静默跳过）
@@ -412,6 +438,7 @@ export function initExplore(ctx) {
     G.__exploreDaily = () => daily ? { ...daily, claimed: [...daily.claimed] } : null; // 0481：只读今日悬赏
     G.__exploreElite = () => elite ? { x: +elite.x.toFixed(2), z: +elite.z.toFixed(2), hp: elite.hp, remain: Math.max(0, elite.until - tickCount) } : null; // 0491：只读精英目标
     G.__exploreDebug.forceElite = () => { if (!elite) spawnElite(); return !!elite; }; // 0491：调试/E2E用，立即刷出精英目标
+    G.__exploreChain = () => chain ? { idx: chain.idx, count: chain.count, cycles: chain.cycles, step: { ...EX_CHAIN_STEPS[chain.idx] } } : null; // 0496：只读任务链进度
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -454,6 +481,7 @@ function tickChests(p) {
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(`🎁 开启宝箱 +${coin}金币${(c.bonus || (evt && evt.type === 'frenzy')) ? '（双倍）' : ''}`);
     if (daily) { daily.chest++; checkDaily(); } // 0481：悬赏开箱计数
+    chainProgress('chest'); // 0496：任务链开箱计数
     if (C.scene && c.grp) C.scene.remove(c.grp);
     chests.splice(i, 1);
     if (c.bonus && evt && evt.type === 'surge') { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 神秘宝箱开出即结束事件
@@ -480,6 +508,7 @@ function tickRes(p) {
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币` : `🌿 采集资源 +${coin}金币`);
     if (daily) { daily.res++; checkDaily(); } // 0481：悬赏采集计数
+    chainProgress('res'); // 0496：任务链采集计数
     if (C.scene && r.grp) C.scene.remove(r.grp);
     resNodes.splice(i, 1);
     resRespawnAt.push(tickCount + EX_RESPAWN_SEC); // 0446：延迟刷新（区别于宝箱即时刷新）
@@ -556,6 +585,10 @@ function refreshUI() {
       const seg = EX_DAILY_GOALS.map(g => `${short[g.id]}${Math.min(daily[g.id] || 0, g.need)}/${g.need}${daily.claimed.includes(g.id) ? '✅' : ''}`);
       html += `<div>📜 悬赏：${seg.join(' · ')}${daily.claimed.length >= EX_DAILY_GOALS.length ? '（今日已全部完成）' : ''}</div>`;
     }
+    if (chain) { // 0496：连续任务链进度行（当前步带计数，已完成步打勾）
+      const seg = EX_CHAIN_STEPS.map((s, i) => i < chain.idx ? `${s.label}✅` : `${s.label}${i === chain.idx ? ` ${Math.min(chain.count, s.need)}/${s.need}` : ''}`);
+      html += `<div>🔗 任务链（第${chain.cycles + 1}环）：${seg.join(' → ')}（整环+${EX_CHAIN_COIN}金币）</div>`;
+    }
     if (shards >= EX_SHARD_COST) html += `<button id="exSynthBtn" style="margin-top:3px;padding:4px 10px;border-radius:8px;border:1.5px solid #d8c2f0;background:#f5effd;color:#7a4fd0;font-size:12px;font-weight:700;cursor:pointer">🔨 合成能量晶石 +${EX_SYNTH_COIN}金币</button>`; // 0461：碎片够可合成
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
     if (typeof C.setPlayer === 'function' && nc) {
@@ -581,6 +614,7 @@ export function disposeExplore() {
   daily = null; // 0481：悬赏为会话态缓存，清场置空（taskClaimed 为持久态缓存，initExplore 重读覆盖）
   if (C && C.scene && elite && elite.grp) C.scene.remove(elite.grp); // 0491：精英模型一并清场
   elite = null; nextEliteAt = EX_ELITE_EVERY; // 0491：精英为会话态，重进后按正常节奏重新刷新
+  chain = null; // 0496：任务链为会话态，清场置空（重进从第一环重新开始）
   lastRegion = null; // 区域判定为会话态，残留键会让新会话首个 tick 漏点亮
   C = null;
 }
