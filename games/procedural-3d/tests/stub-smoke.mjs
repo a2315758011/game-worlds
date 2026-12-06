@@ -3610,7 +3610,10 @@ console.log('套件80：资源采集节点+资源刷新周期');
   const nodes=globalThis.__exploreRes();
   ok(nodes.length===4,'进场自动铺4个资源节点');
   ok(nodes.every(n=>{const d=Math.hypot(n.x-px,n.z-pz);return d>=20-1&&d<=60+1;}),'资源节点在20~60米环带内（缩距兜底容差1米）');
-  const r0=nodes[0];
+  const r0=nodes.filter(n=>!n.rare).reduce((best,n)=>{ // 选普通节点中与其他节点间距最大的一个（稀有晶簇提示与奖励口径不同，两节点过近会一次采掉两个，均使断言随机翻车）
+    const dmin=Math.min(...nodes.filter(m=>m!==n).map(m=>Math.hypot(m.x-n.x,m.z-n.z)));
+    return (!best||dmin>best.d)?{n,d:dmin}:best;
+  },null).n;
   px=r0.x;pz=r0.z; toasts.length=0; coins.length=0; ex.tick();
   const rt=/采集资源 \+(\d+)金币/.exec(toasts.join(''));
   ok(!!rt&&+rt[1]>=3&&+rt[1]<=8,'走近资源节点自动采集得3~8金币并提示');
@@ -3686,7 +3689,9 @@ console.log('套件82：资源合成配方');
   globalThis.__exploreDebug.forceShards(4);
   ok(globalThis.__exploreShards()===4,'forceShards 调试钩子可用');
   const ns=globalThis.__exploreRes();
-  px=ns[0].x;pz=ns[0].z; ex.tick(); // 采集普通晶簇 +1 碎片
+  const iso=ns.filter(a=>!a.rare&&ns.every(b=>b===a||Math.hypot(b.x-a.x,b.z-a.z)>4)); // 普通且4米内无他节点（近旁稀有晶簇会连带采集使断言翻车）
+  const n0=iso[0]||ns.find(n=>!n.rare)||ns[0];
+  px=n0.x;pz=n0.z; ex.tick(); // 采集普通晶簇 +1 碎片
   ok(globalThis.__exploreShards()===5,'采集普通晶簇后碎片满5');
   globalThis.__exploreDebug.forceShards(2);
   ok(globalThis.__exploreDebug.synth()===false,'碎片2个不足5合成被拒');
@@ -3698,6 +3703,59 @@ console.log('套件82：资源合成配方');
   ok(coins.includes(25)&&toasts.join('').includes('合成能量晶石 +25金币'),'合成得25金币并提示');
   ex.disposeExplore();
   ok(globalThis.__exploreShards()===0,'清场后碎片重置');
+}
+// ---------- 套件83：区域探索任务+每日悬赏（玩法优化0486点亮档位领奖 / 0481三项日目标自动发奖） ----------
+console.log('套件83：区域探索任务+每日悬赏');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  function ok2(c){ if(!c) fail++; else pass++; }
+  ok(ex.EX_TASK_STEPS.length===5&&ex.EX_TASK_STEPS[0]===8&&ex.EX_TASK_STEPS[4]===121&&ex.EX_TASK_COIN===40,'探索任务常量（5档8~121/每档40金币）');
+  ok(ex.EX_DAILY_GOALS.length===3&&ex.EX_DAILY_GOALS[0].need===2&&ex.EX_DAILY_GOALS[1].need===5&&ex.EX_DAILY_GOALS[2].coin===20,'悬赏目标常量（开箱2/采集5/点亮3）');
+  ok(ex.todayStr(new Date(2026,11,7))==='2026-12-07'&&ex.todayStr(new Date(2026,0,5))==='2026-01-05','todayStr 本地时区 YYYY-MM-DD 补零');
+  {const r=ex.sanitizeDaily({date:'2026-12-06',chest:9,res:9,found:9,claimed:['chest']},'2026-12-07');ok(r.chest===0&&r.res===0&&r.found===0&&r.claimed.length===0,'sanitizeDaily 跨日重置计数与领奖');}
+  {const r=ex.sanitizeDaily({date:'2026-12-07',chest:-1,res:'x',found:2.5,claimed:['chest','bogus',42]},'2026-12-07');ok(r.chest===0&&r.res===0&&r.found===0&&r.claimed.length===1&&r.claimed[0]==='chest','sanitizeDaily 非法计数归零、claimed 过滤非法id');}
+  {const r=ex.sanitizeDaily(null,'t');ok(r.date==='t'&&r.claimed.length===0,'sanitizeDaily 非法输入整体重置');}
+  // 行为：桩环境连续点亮8格 → 第8格发40金币 + 已领档数持久化（重开不重复发）
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  ok(globalThis.__exploreTask().claimed===0&&globalThis.__exploreTask().next===8,'进场探索任务0档已领、下一档8');
+  const cells=[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[5,1],[4,1]];
+  for(const [gx,gz] of cells){ px=gx*200+100; pz=gz*200+100; ex.tick(); }
+  ok(globalThis.__exploreTask().claimed===1&&globalThis.__exploreTask().next===16,'点亮8格后任务档位推进到1');
+  ok(coins.filter(c=>c===40).length===1&&toasts.join('').includes('探索任务达成：点亮8区域 +40金币'),'第8格发40金币并提示');
+  ex.disposeExplore(); ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  ok(globalThis.__exploreTask().claimed===1,'重开后已领档数从存档恢复');
+  const before40=coins.filter(c=>c===40).length;
+  px=300+100; pz=200+100; ex.tick(); // 点亮第9格（3|1），未到16档不再发奖
+  ok(coins.filter(c=>c===40).length===before40,'第9格不重复发探索任务奖（防重复领奖）');
+  // 行为：悬赏三项自动发奖（点亮3格+20 / 开2箱+15 / 采集5次+15），跨日重置
+  store.delete('gw3d_explore_v1'); store.delete('gw3d_explore_task_v1'); store.delete('gw3d_daily_v1');
+  ex.disposeExplore();
+  px=0; pz=0; coins.length=0; toasts.length=0;
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  px=100; pz=100; ex.tick(); px=300+100; pz=100; ex.tick(); px=100; pz=200+100; ex.tick(); // 点亮3格
+  ok(coins.includes(20)&&toasts.join('').includes('悬赏完成：点亮3个新区域 +20金币'),'点亮3格悬赏自动发20金币');
+  ok(globalThis.__exploreDaily().found===3&&globalThis.__exploreDaily().claimed.includes('found'),'悬赏点亮计数与领奖标记落档');
+  for(let i=0;i<2;i++){ const cs=globalThis.__exploreChests(); px=cs[0].x; pz=cs[0].z; ex.tick(); } // 开2箱
+  ok(coins.includes(15)&&toasts.join('').includes('悬赏完成：开2个宝箱 +15金币'),'开2箱悬赏自动发15金币');
+  ok(globalThis.__exploreDaily().claimed.includes('chest'),'开箱领奖标记落档');
+  for(let i=0;i<5;i++){ let ns=globalThis.__exploreRes(); if(!ns.length){ globalThis.__exploreDebug.forceRespawn(); ex.tick(); ns=globalThis.__exploreRes(); } px=ns[0].x; pz=ns[0].z; ex.tick(); } // 采集5次
+  ok(coins.includes(15)&&toasts.join('').includes('悬赏完成：采集5次资源 +15金币'),'采集5次悬赏自动发15金币');
+  ok(globalThis.__exploreDaily().claimed.length===3,'三项悬赏全部领奖');
+  const d1=globalThis.__exploreDaily();
+  store.set('gw3d_daily_v1',JSON.stringify({date:'2026-12-06',chest:9,res:9,found:9,claimed:['chest','res','found']}));
+  ex.disposeExplore(); ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  const d2=globalThis.__exploreDaily();
+  ok(d2.chest===0&&d2.res===0&&d2.found===0&&d2.claimed.length===0,'跨日重开后悬赏计数与领奖全部重置');
+  ok(d1.date===d2.date,'同日重开悬赏进度保留（date 一致）');
+  ex.disposeExplore();
+  ok(globalThis.__exploreDaily()===null,'清场后悬赏会话态置空');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

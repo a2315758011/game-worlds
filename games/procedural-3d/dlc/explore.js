@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -11,6 +11,8 @@
 // 稀有资源区域（0451）：每会话随机一个稀有区格，区内刷紫色稀有晶簇，采集得 15~25 金币；
 // 采集效率显示（0456）：面板展示当前采集效率倍数（金币狂欢只加成开箱，采集恒为基础值）；
 // 资源合成配方（0461）：采集掉落晶石碎片（稀有3/普通1），满5个在面板一键合成能量晶石得25金币；
+// 区域探索任务（0486）：点亮区域达 8/16/32/64/121 格各领 40 金币，档位进度持久防重复领奖；
+// 每日悬赏（0481）：开2箱/采集5次/点亮3新区域三项日目标，达标自动发奖，跨日重置（本地时区）；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -33,6 +35,15 @@ export const EX_RESPAWN_SEC = 90;         // 0446：资源节点采集后刷新�
 export const EX_RARE_REWARD = 15;         // 0451：稀有资源奖励下限（上限 = 下限+10）
 export const EX_SHARD_COST = 5;           // 0461：合成 1 枚能量晶石消耗的晶石碎片数
 export const EX_SYNTH_COIN = 25;          // 0461：合成 1 枚能量晶石的金币奖励
+export const EX_TASK_STEPS = [8, 16, 32, 64, 121]; // 0486：探索任务档位（点亮区域数）
+export const EX_TASK_COIN = 40;           // 0486：每档探索任务奖励金币
+export const EX_TASK_KEY = 'gw3d_explore_task_v1'; // 0486：已领档数存档键（持久防重复领奖）
+export const EX_DAILY_KEY = 'gw3d_daily_v1';       // 0481：每日悬赏存档键（跨日重置）
+export const EX_DAILY_GOALS = [           // 0481：每日悬赏三项日目标
+  { id: 'chest', label: '开2个宝箱', need: 2, coin: 15 },
+  { id: 'res', label: '采集5次资源', need: 5, coin: 15 },
+  { id: 'found', label: '点亮3个新区域', need: 3, coin: 20 },
+];
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -131,6 +142,23 @@ export function rareReward(rng) { return EX_RARE_REWARD + Math.floor(rng() * 11)
 export function resEfficiency() { return 1; }
 // 纯逻辑：0461 采集掉落的晶石碎片数（稀有晶簇 3、普通 1；碎片满 EX_SHARD_COST 可合成能量晶石）
 export function shardGain(rare) { return rare ? 3 : 1; }
+// 纯逻辑：0481 本地时区日期串 YYYY-MM-DD（勿用 toISOString——UTC 会差一天）
+export function todayStr(d) {
+  const t = d || new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+// 纯逻辑：0481 每日悬赏存档清洗——日期不符或数据非法时重置计数与领奖标记
+export function sanitizeDaily(raw, today) {
+  const defs = [{ id: 'chest' }, { id: 'res' }, { id: 'found' }];
+  const out = { date: today, chest: 0, res: 0, found: 0, claimed: [] };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  if (raw.date !== today) return out; // 跨日自动重置
+  out.chest = Number.isInteger(raw.chest) && raw.chest > 0 ? raw.chest : 0;
+  out.res = Number.isInteger(raw.res) && raw.res > 0 ? raw.res : 0;
+  out.found = Number.isInteger(raw.found) && raw.found > 0 ? raw.found : 0;
+  if (Array.isArray(raw.claimed)) out.claimed = raw.claimed.filter(id => defs.some(d => d.id === id));
+  return out;
+}
 
 // ---------- 运行时 ----------
 let C = null; // {toast, getPlayer, THREE, scene, addCoin, isWalkable, groundY}
@@ -146,9 +174,48 @@ let evt = null;        // 0426：当前世界事件 {type:'frenzy'|'surge', unti
 let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
 let tpReadyAt = 0;     // 0436：快捷传送冷却截止（tick 秒数）
+let taskClaimed = 0;   // 0486：已领取的探索任务档数（持久态缓存，initExplore 重读覆盖）
+let daily = null;      // 0481：今日悬赏 {date,chests,res,found,claimed[]}（跨日重置）
 
 function count() { return Object.keys(found).length; }
 function save() { try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(found)); } catch (e) {} }
+// 0486：读已领档数（非法/缺省按 0，封顶档位总数防炸档）
+function loadTask() {
+  try {
+    const n = Number(JSON.parse(localStorage.getItem(EX_TASK_KEY) || '0'));
+    taskClaimed = Number.isInteger(n) && n > 0 ? Math.min(n, EX_TASK_STEPS.length) : 0;
+  } catch (e) { taskClaimed = 0; }
+}
+function saveTask() { try { localStorage.setItem(EX_TASK_KEY, JSON.stringify(taskClaimed)); } catch (e) {} }
+// 0481：读今日悬赏（跨日/非法自动重置）并落盘
+function loadDaily() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(EX_DAILY_KEY) || 'null'); } catch (e) { raw = null; }
+  daily = sanitizeDaily(raw, todayStr());
+  saveDaily();
+}
+function saveDaily() { try { localStorage.setItem(EX_DAILY_KEY, JSON.stringify(daily)); } catch (e) {} }
+// 0486：点亮新区域后检查探索任务——达下一档即发奖并持久化已领档数
+function checkTask() {
+  if (taskClaimed >= EX_TASK_STEPS.length) return;
+  if (count() < EX_TASK_STEPS[taskClaimed]) return;
+  taskClaimed++;
+  saveTask();
+  if (typeof C.addCoin === 'function') C.addCoin(EX_TASK_COIN);
+  if (C.toast) C.toast(`🧭 探索任务达成：点亮${EX_TASK_STEPS[taskClaimed - 1]}区域 +${EX_TASK_COIN}金币`);
+}
+// 0481：悬赏计数后检查——达标且未领奖的项自动发奖（经济包缺席只记领奖不崩）
+function checkDaily() {
+  if (!daily) return;
+  for (const g of EX_DAILY_GOALS) {
+    if (daily.claimed.includes(g.id)) continue;
+    if ((daily[g.id] || 0) < g.need) continue;
+    daily.claimed.push(g.id);
+    if (typeof C.addCoin === 'function') C.addCoin(g.coin);
+    if (C.toast) C.toast(`📜 悬赏完成：${g.label} +${g.coin}金币`);
+  }
+  saveDaily();
+}
 
 // 0416：生成一个宝箱网格（金身深盖小箱；bonus 神秘宝箱用亮金身，会话内不落盘）
 function chestMesh(THREE, bonus) {
@@ -253,6 +320,8 @@ export function initExplore(ctx) {
   if (ls) {
     try { found = sanitizeExplore(JSON.parse(ls.getItem(EX_STORE_KEY) || '{}')); } catch (e) { found = {}; }
   }
+  loadTask();  // 0486：已领档数持久缓存
+  loadDaily(); // 0481：今日悬赏（跨日自动重置）
   buildUI();
   rareCell = rareZonePick(Math.random); // 0451：每会话随机一个稀有资源区格
   ensureChests(); // 0416：进场铺宝箱（无场景环境时静默跳过）
@@ -276,6 +345,8 @@ export function initExplore(ctx) {
     G.__exploreShards = () => shards; // 0461：只读晶石碎片数
     G.__exploreDebug.forceShards = n => { shards = Math.max(0, n | 0); refreshUI(); }; // 0461：调试/E2E用，直接设置碎片数
     G.__exploreDebug.synth = doSynth; // 0461：调试/E2E用，与面板合成按钮同路
+    G.__exploreTask = () => ({ lit: count(), claimed: taskClaimed, next: taskClaimed < EX_TASK_STEPS.length ? EX_TASK_STEPS[taskClaimed] : null }); // 0486：只读探索任务进度
+    G.__exploreDaily = () => daily ? { ...daily, claimed: [...daily.claimed] } : null; // 0481：只读今日悬赏
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -297,6 +368,8 @@ export function tick() {
   save();
   if (C.toast) C.toast(`📍 发现新区域（${count()}/${EX_TOTAL}）+${EX_REGION_COIN}金币`); // 0411：发现奖励
   if (typeof C.addCoin === 'function') C.addCoin(EX_REGION_COIN);
+  if (daily) { daily.found++; checkDaily(); } // 0481：悬赏点亮计数
+  checkTask(); // 0486：探索任务档位检查
   tickChests(p);
   tickRes(p);
   refreshUI();
@@ -314,6 +387,7 @@ function tickChests(p) {
     if (evt && evt.type === 'frenzy') coin *= EX_EVENT_MULT;
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(`🎁 开启宝箱 +${coin}金币${(c.bonus || (evt && evt.type === 'frenzy')) ? '（双倍）' : ''}`);
+    if (daily) { daily.chest++; checkDaily(); } // 0481：悬赏开箱计数
     if (C.scene && c.grp) C.scene.remove(c.grp);
     chests.splice(i, 1);
     if (c.bonus && evt && evt.type === 'surge') { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 神秘宝箱开出即结束事件
@@ -339,6 +413,7 @@ function tickRes(p) {
     shards += shardGain(r.rare); // 0461：采集掉落晶石碎片（稀有3/普通1）
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币` : `🌿 采集资源 +${coin}金币`);
+    if (daily) { daily.res++; checkDaily(); } // 0481：悬赏采集计数
     if (C.scene && r.grp) C.scene.remove(r.grp);
     resNodes.splice(i, 1);
     resRespawnAt.push(tickCount + EX_RESPAWN_SEC); // 0446：延迟刷新（区别于宝箱即时刷新）
@@ -401,6 +476,16 @@ function refreshUI() {
     else html += '<div>🧭 探索图已全部点亮！</div>';
     html += `<div>⛏ 采集效率：×${resEfficiency()}${(evt && evt.type === 'frenzy') ? '（金币狂欢仅开箱双倍）' : ''}</div>`; // 0456：效率行如实显示，狂欢不加成采集
     html += `<div>🧬 晶石碎片：${shards}/${EX_SHARD_COST}${shards >= EX_SHARD_COST ? '' : '（采集资源掉落）'}</div>`; // 0461：碎片进度
+    if (taskClaimed < EX_TASK_STEPS.length) { // 0486：探索任务进度行
+      html += `<div>🧭 探索任务：点亮 ${count()}/${EX_TASK_STEPS[taskClaimed]}（+${EX_TASK_COIN}金币）</div>`;
+    } else {
+      html += `<div>🧭 探索任务：已全部达成</div>`;
+    }
+    if (daily) { // 0481：每日悬赏紧凑进度行
+      const short = { chest: '开箱', res: '采集', found: '点亮' };
+      const seg = EX_DAILY_GOALS.map(g => `${short[g.id]}${Math.min(daily[g.id] || 0, g.need)}/${g.need}${daily.claimed.includes(g.id) ? '✅' : ''}`);
+      html += `<div>📜 悬赏：${seg.join(' · ')}${daily.claimed.length >= EX_DAILY_GOALS.length ? '（今日已全部完成）' : ''}</div>`;
+    }
     if (shards >= EX_SHARD_COST) html += `<button id="exSynthBtn" style="margin-top:3px;padding:4px 10px;border-radius:8px;border:1.5px solid #d8c2f0;background:#f5effd;color:#7a4fd0;font-size:12px;font-weight:700;cursor:pointer">🔨 合成能量晶石 +${EX_SYNTH_COIN}金币</button>`; // 0461：碎片够可合成
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
     if (typeof C.setPlayer === 'function' && nc) {
@@ -423,5 +508,7 @@ export function disposeExplore() {
   shards = 0; // 0461：碎片为会话内资源，一并清场
   evt = null; tickCount = 0; nextEventAt = EX_EVENT_EVERY; // 0426：事件状态一并清场
   tpReadyAt = 0; // 0436：传送冷却一并清场
+  daily = null; // 0481：悬赏为会话态缓存，清场置空（taskClaimed 为持久态缓存，initExplore 重读覆盖）
+  lastRegion = null; // 区域判定为会话态，残留键会让新会话首个 tick 漏点亮
   C = null;
 }
