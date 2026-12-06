@@ -24,6 +24,7 @@ export const BEH_CONSTS={
   RANGED_SUPPRESS_BOLTS:3, RANGED_SUPPRESS_SPREAD:0.35, RANGED_SUPPRESS_DMG:0.6, RANGED_SUPPRESS_CD:1.4, // 玩法优化0206：远程压制型——三连扇形弹幕，单发低伤冷却加长，站桩会连吃
   FLANK_ARC:0.6, FLANK_NEAR:4, // 玩法优化0216：侧翼包抄——追击时带横向分量绕行（弧度0.6），接近到4米内转直取
   TERRAIN_LOOK:1.2, // 玩法优化0221：地形识别——前方探测距离（米），遇阻提前侧移绕行
+  WEAK_BACK_DOT:-0.34, WEAK_BACK_MULT:2, // 玩法优化0236：弱点部位——背后攻击伤害×2（背后=攻击来向与怪物面向夹角超110°，cos110°≈-0.34）
 };
 
 // 玩法优化0221：地形识别转向（纯函数，便于桩环境单测）——前方look米处不可走则侧移：两侧均可走时取探测点离目标更近的一侧，两侧全堵保持原向交给滑动回退
@@ -36,6 +37,9 @@ export const terrainSteer=(ux,uz,ox,oz,tx,tz,look,walk)=>{
   if(b)return[-px,-pz];
   return[ux,uz];
 };
+
+// 玩法优化0236：弱点部位判定（纯函数，便于桩环境单测）——玩家从怪物背后攻击时弱点生效：从怪到玩家方向与怪物面向的夹角超110°（点积<-0.34×距离）
+export const weakBackHit=(ry,mx,mz,px,pz)=>((px-mx)*Math.sin(ry)+(pz-mz)*Math.cos(ry))<BEH_CONSTS.WEAK_BACK_DOT*Math.hypot(px-mx,pz-mz);
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
 let manifest=null, published=null;
@@ -56,7 +60,7 @@ export function initCombat(ctx){
   combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ // 只读调试钩子：E2E/管理员观测本地怪位置与血量、手动落技能（0226撤退实测用）
-    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur,rangedType:m.rangedType||'',flankSide:m.flankSide||0,terrainAware:!!m.terrainAware,px:+C.playerPos().x.toFixed(2),pz:+C.playerPos().z.toFixed(2)}));
+    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0),atk:Math.round(m.atk),windupDur:m.windupDur,rangedType:m.rangedType||'',flankSide:m.flankSide||0,terrainAware:!!m.terrainAware,weakSpot:m.weakSpot||'',px:+C.playerPos().x.toFixed(2),pz:+C.playerPos().z.toFixed(2)}));
     window.__tdSkill=combatSkill;
   }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
@@ -275,7 +279,7 @@ function spawnFromBlock(b,forceMon){
       state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
       shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0)), // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
       windupDur:meleeWindup, // 0201：近战分型前摇时长
-      rangedType, flankSide, terrainAware:!!mon.terrainAware}; // 0206：远程分型（suppress=压制弹幕）；0216：侧翼包抄翼侧（±1，0=直线）；0221：地形识别
+      rangedType, flankSide, terrainAware:!!mon.terrainAware, weakSpot:mon.weak||''}; // 0206：远程分型（suppress=压制弹幕）；0216：侧翼包抄翼侧（±1，0=直线）；0221：地形识别；0236：弱点部位（weak='back'背后受击双倍伤）
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -410,6 +414,7 @@ function applyAreaDamage(x,z,r,dmg,local){
         if(m.shield<=0)dmgText(m.root.position.x,m.root.position.z,'盾破!','#ffd83d');
       }
       if(dmg2>0){
+        if(m.weakSpot==='back'&&weakBackHit(m.ry,m.root.position.x,m.root.position.z,C.playerPos().x,C.playerPos().z)){dmg2*=BEH_CONSTS.WEAK_BACK_MULT; dmgText(m.root.position.x,m.root.position.z,'弱点!','#ffd83d');} // 玩法优化0236：弱点部位——从背后攻击伤害×2
         m.hp-=dmg2; hit++;
         m.bar.userData.draw(m.hp/m.maxhp);
         const strongHit=dmg2>=m.maxhp*.25; // 玩法优化0166：单次伤害≥25%最大生命算大伤害，反馈升档

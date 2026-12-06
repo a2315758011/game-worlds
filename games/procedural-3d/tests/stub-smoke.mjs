@@ -3449,5 +3449,23 @@ console.log('套件35：地形识别');
   ok(src.includes('if(m.terrainAware){ const ts=terrainSteer(ux,uz,m.root.position.x,m.root.position.z,tx,tz,BEH_CONSTS.TERRAIN_LOOK,C.isWalkable); ux=ts[0]; uz=ts[1]; }'),'追击分支接线地形转向（探测→侧移）');
   ok(src.includes('terrainAware:!!m.terrainAware'),'调试钩子回传terrainAware');
 }
+
+// ---------- 套件36：弱点部位（玩法优化0236，weak:'back'背后受击伤害×2） ----------
+console.log('套件36：弱点部位');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(combat.BEH_CONSTS.WEAK_BACK_DOT===-0.34&&combat.BEH_CONSTS.WEAK_BACK_MULT===2,'背后夹角阈值-0.34与双倍伤害常量导出');
+  ok(typeof combat.weakBackHit==='function','弱点判定纯函数可导出（桩环境可单测）');
+  const wb=combat.weakBackHit;
+  ok(wb(0,0,0,0,-3)===true,'背后攻击判定生效（怪面向+z玩家在-z）');
+  ok(wb(0,0,0,0,3)===false,'正面攻击不触发弱点');
+  ok(wb(0,0,0,3,0)===false,'侧面攻击不触发弱点');
+  ok(wb(0,0,0,3*Math.sin(Math.PI*100/180),3*Math.cos(Math.PI*100/180))===false,'夹角100°未超阈值不触发');
+  ok(wb(0,0,0,3*Math.sin(Math.PI*110/180),3*Math.cos(Math.PI*110/180))===true,'夹角110°刚过阈值触发');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes("weakSpot:mon.weak||''"),'怪物配置weak字段读取（weakSpot）');
+  ok(src.includes("if(m.weakSpot==='back'&&weakBackHit(m.ry,m.root.position.x,m.root.position.z,C.playerPos().x,C.playerPos().z)){dmg2*=BEH_CONSTS.WEAK_BACK_MULT; dmgText(m.root.position.x,m.root.position.z,'弱点!','#ffd83d');}"),'受伤结算接线弱点加成（背后×2并提示弱点!）');
+  ok(src.includes("weakSpot:m.weakSpot||''"),'调试钩子回传weakSpot');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
