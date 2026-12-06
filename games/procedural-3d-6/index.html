@@ -911,6 +911,14 @@ function placeCampfire(){
   }
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 8), new THREE.MeshBasicMaterial({color:0xffa030, transparent:true, opacity:0.9}));
   flame.position.y = 0.55; g.add(flame);
+  // 烤架：火堆旁两根叉棍架一根横杆，能同时烤两块肉
+  const grillM = mat(0x8a5a33, false, {roughness:0.95});
+  for (const gx of [-0.85, -0.45]) {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.85, 6), grillM);
+    stick.position.set(gx, 0.42, 0.35); stick.rotation.z = 0.12; stick.castShadow = true; g.add(stick);
+  }
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6), grillM);
+  bar.rotation.z = Math.PI / 2; bar.position.set(-0.65, 0.78, 0.35); bar.castShadow = true; g.add(bar);
   const light = new THREE.PointLight(0xffa040, 2.2, 14, 1.6);
   light.position.y = 1.2; g.add(light);
   g.position.set(pos.x, groundHeightSafe(pos.x, pos.z), pos.z);
@@ -1521,14 +1529,19 @@ function chop(){
     if (d < cbd) { cbd = d; cb = c; }
   }
   if (cb) { openChest(cb); return; }
-  // 靠近燃烧的篝火时优先烤肉：生肉 → 烤肉
+  // 靠近燃烧的篝火时优先烤肉：烤架一次能烤两块，🍖 → 🍢
   const fire = nearestBurningFire(pos.x, pos.z, 2.6);
   if (fire) {
     if (invCount('🍖') > 0) {
       chopT = 0.55;
-      invRemove('🍖', 1);
-      if (invAdd('🍢')) { qAdd('cook'); say('滋滋滋——生肉烤熟了！点背包里的 🍢 吃'); }
-      else { invAdd('🍖', 1); say('背包满啦，腾个格子再烤 🎒'); }
+      let cooked = 0;
+      for (let k = 0; k < 2 && invCount('🍖') > 0; k++) {
+        invRemove('🍖', 1);
+        if (invAdd('🍢')) { cooked++; qAdd('cook'); }
+        else { invAdd('🍖', 1); if (cooked === 0) { say('背包满啦，腾个格子再烤 🎒'); break; } }
+      }
+      if (cooked === 2) say('烤架上两串一起滋滋响！点背包里的 🍢 吃 🍢🍢');
+      else if (cooked === 1) say('滋滋滋——烤好一串！点背包里的 🍢 吃');
       updateCraftBtn();
     } else say('篝火烧得正旺，有生肉就能烤 🍖');
     return;
