@@ -196,6 +196,26 @@ isleTopGeo.rotateX(-Math.PI/2);
 }
 const isleTop = new THREE.Mesh(isleTopGeo, mat(0x3fc1c9, true));
 isleTop.receiveShadow = true; scene.add(isleTop);
+// 远山背景：岛外一圈连绵大山（雾中若隐若现，高峰戴雪帽），远处不空旷
+{
+  const mcols = [0x6b8ba8, 0x5f7f9c, 0x7295ad, 0x577a92];
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2 + Math.random() * 0.32;
+    const r = 215 + Math.random() * 95;
+    const h = 32 + Math.random() * 46, w = 42 + Math.random() * 46;
+    const mx = Math.cos(a) * r, mz = Math.sin(a) * r;
+    const mnt = new THREE.Mesh(new THREE.ConeGeometry(w, h, 7), new THREE.MeshStandardMaterial({color: mcols[i % 4], roughness: 1, flatShading: true}));
+    mnt.position.set(mx, h / 2 - 5, mz);
+    mnt.rotation.y = Math.random() * Math.PI;
+    scene.add(mnt);
+    if (h > 60) { // 高峰戴雪帽
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.3, h * 0.24, 7), new THREE.MeshStandardMaterial({color: 0xf4f8fb, roughness: 0.9, flatShading: true}));
+      cap.position.set(mx, (h - 5) - h * 0.12, mz);
+      cap.rotation.y = mnt.rotation.y;
+      scene.add(cap);
+    }
+  }
+}
 // 湖盆内壁：湿泥色，池壁有真实感
 const lakeBasinGeo = new THREE.RingGeometry(0.01, LAKE.r + 0.25, 48, 14);
 lakeBasinGeo.rotateX(-Math.PI/2);
@@ -810,6 +830,13 @@ for (const [fx, fz] of [[12.2,15.2],[15.8,17.6],[13.2,18.2]]) {
   s.fishStar = true; s.caught = false;
   scene.add(s); stars.push(s); fishStars.push(s);
 }
+// 河里的星星：造船过河前在河边也能钓
+for (const [fx, fz] of [[-45,146],[35,146],[95,146]]) {
+  const s = new THREE.Mesh(starGeo, starMat);
+  s.position.set(fx, -0.2, fz);
+  s.visible = false; s.fishStar = true; s.caught = false;
+  scene.add(s); stars.push(s); fishStars.push(s);
+}
 let got = 0, t0 = performance.now(), over = false;
 
 // ---------- 星星日刷新：每天清晨岛上冒出一批新星星（场上地面星星有上限） ----------
@@ -1112,7 +1139,7 @@ qLadder('build','fount',['许愿','心愿','池边','祈星'],5,1,1,'在许愿�
 qOne('build','flower',1,'第一朵花','收下第一朵彩蛋花',['🍎',1]);
 qOne('build','flower',2,'两全其美','收下第二朵彩蛋花',['🍰',1]);
 qOne('build','flower',3,'花开三朵','收下第三朵彩蛋花',['⭐',1]);
-qOne('build','bridge',1,'搭桥人','集齐木头搭好小桥',['🍰',2]);
+qOne('build','bridge',1,'造船人','集齐木头造好小船',['🍰',2]);
 qOne('build','rainbow',1,'彩虹尽头','三朵花收齐唤出彩虹',['⭐',2]);
 qOne('build','axe',1,'第一把斧头','捡起地上的斧头',['🍎',1]);
 qOne('build','goldAxe',1,'金斧头！','找到传说中的金斧头',['⭐',2]);
@@ -1380,9 +1407,9 @@ const barFill = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.1), new THREE.Mes
 barBg.visible = barFill.visible = false;
 scene.add(barBg); scene.add(barFill);
 let feedProg = 0, lastFeedHint = -99999;
-// 中立造物 AI：索敌半径与攻击间隔，闲逛状态
-const NATU_AGGRO = 14, NATU_ATK_CD = 1.5;
-let natuAtkCd = 0, natuWander = { x: natuHome.x, z: natuHome.z }, natuWanderT = 0;
+// 中立造物 AI：索敌半径与攻击间隔，闲逛状态；玩家离太远会醒来寻主跟随撞击
+const NATU_AGGRO = 14, NATU_ATK_CD = 1.5, NATU_FOLLOW = 30;
+let natuAtkCd = 0, natuChasing = false, natuWander = { x: natuHome.x, z: natuHome.z }, natuWanderT = 0;
 // 纸片（首遇引导锁定段）
 const paperCv = document.createElement('canvas'); paperCv.width = 128; paperCv.height = 96;
 { const c = paperCv.getContext('2d'); c.fillStyle = '#fff8e0'; c.fillRect(0, 0, 128, 96);
@@ -1489,20 +1516,24 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
     lakeD: Math.hypot(pos.x - 14, pos.z - 16),
     input: () => ({keys: {...keys}, joy: {x: joy.x, y: joy.y, id: joy.id}}) }) };
 
-// ---------- 桥头路牌与搭桥 ----------
-let bridgeBuilt = false, lastDockHint = -99999;
+// ---------- 桥头路牌与小船（20 根木头造船过河） ----------
+let boatBuilt = false, lastDockHint = -99999;
 const sign = new THREE.Group();
 const sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), mat(0x8a5a33)); sPole.position.y = 1.1; sign.add(sPole);
 const sBoard = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 0.1), mat(0xc9963f)); sBoard.position.y = 1.9; sign.add(sBoard);
 sign.position.set(0, 0, 144); scene.add(sign);
-function buildBridge(){
-  invRemove('🪵', 5);
-  bridgeBuilt = true; qAdd('bridge');
-  for (let i = 0; i < 7; i++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 1.6), mat(0x9a6a3a));
-    plank.position.set(0, 0.08, 144.9 + i*1.02); plank.castShadow = true; plank.receiveShadow = true;
-    scene.add(plank);
-  }
+function buildBoat(){
+  invRemove('🪵', 20);
+  boatBuilt = true; qAdd('bridge');
+  // 小船：船身 + 座板 + 小桅杆，停在河边
+  const boat = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 10), mat(0x8a5a33));
+  hull.scale.set(1.6, 0.42, 0.85); hull.position.y = 0.22; hull.castShadow = true; boat.add(hull);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.7), mat(0xa4763f)); seat.position.set(0, 0.5, 0.2); boat.add(seat);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 8), mat(0x7a4b28)); mast.position.set(0, 1.2, -0.4); boat.add(mast);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1), new THREE.MeshStandardMaterial({color: 0xfff4dc, roughness: 0.9, side: THREE.DoubleSide}));
+  sail.position.set(0.06, 1.35, -0.4); boat.add(sail);
+  boat.position.set(0, 0.05, 146); scene.add(boat);
   const islet = new THREE.Mesh(new THREE.CylinderGeometry(6, 5.4, 3, 32), mat(0x3fc1c9, true));
   islet.position.set(0, -1.4, 154.8); islet.receiveShadow = true; scene.add(islet);
   for (const [sx, sz] of [[-1.8, 154.5], [1.8, 155.3]]) {
@@ -1510,7 +1541,7 @@ function buildBridge(){
     s.position.set(sx, 1.3, sz); s.bridgeStar = true;
     scene.add(s); stars.push(s);
   }
-  say('🪵 木头够 5 根啦，小桥自动搭好！去对面小岛看看 🌉');
+  say('🪵 木头够 20 根啦，小船造好了！上船去对面小岛 ⛵');
 }
 
 // ---------- 彩蛋花 ×3 与彩虹结局 ----------
@@ -1629,13 +1660,17 @@ function splashAt(x, z, n = 10){
     scene.add(d); splashes.push(d);
   }
 }
-function bobberPos(){ // 浮标落点：玩家朝湖心方向 3.5 米处的水面
-  const dx = 14 - pos.x, dz = 16 - pos.z, dl = Math.max(0.001, Math.hypot(dx, dz));
+let fishTarget = {x: 14, z: 16}; // 当前钓点水域中心（湖或河）
+function bobberPos(){ // 浮标落点：玩家朝水心方向 3.5 米处的水面
+  const dx = fishTarget.x - pos.x, dz = fishTarget.z - pos.z, dl = Math.max(0.001, Math.hypot(dx, dz));
   return { x: pos.x + dx/dl*3.5, z: pos.z + dz/dl*3.5 };
 }
 function tryFish(){
   if (over) return;
-  if (Math.hypot(pos.x - 14, pos.z - 16) > 10) { say('走到湖边再钓鱼吧 🎣'); return; }
+  const nearLake = Math.hypot(pos.x - 14, pos.z - 16) <= 10;
+  const nearRiver = Math.abs(pos.z - 146) < 7.5;
+  if (!nearLake && !nearRiver) { say('走到湖边或河边再钓鱼吧 🎣'); return; }
+  fishTarget = nearLake ? {x: 14, z: 16} : {x: pos.x, z: 146};
   if (fishState === 0) {
     fishState = 1; fishTimer = 0; fishBiteAt = 2.5 + Math.random()*2.5;
     say('抛竿……静静等待 🎣');
@@ -1658,6 +1693,41 @@ function tryFish(){
     else { hunger = Math.min(100, hunger + 40); updateMeters(); qAdd('fish'); qAdd('eat'); say('钓到一条鱼，美餐一顿 🐟'); }
   }
 }
+
+// ---------- 许愿池：投星星许愿，25% 概率翻倍（自选 1~10 颗） ----------
+const wishPanel = document.createElement('div');
+wishPanel.style.cssText = 'position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0006';
+wishPanel.innerHTML = '<div style="padding:22px 30px;border-radius:16px;background:#fffdf0f5;border:3px solid #ffd76e;color:#5a4a1e;font-size:16px;font-weight:700;text-align:center;line-height:1.7">'
+  + '<div style="font-size:19px;margin-bottom:8px">⛲ 星空许愿池</div>'
+  + '<div style="margin-bottom:12px">投几颗星星？<b style="color:#c04878">25%</b> 概率翻倍拿回</div>'
+  + '<div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:14px">'
+  + '<button id="wishMinus" style="width:44px;height:44px;border-radius:12px;border:none;background:#ffd76e;font-size:22px;font-weight:900;color:#5a4a1e">−</button>'
+  + '<span id="wishNum" style="font-size:26px;min-width:44px">1</span>'
+  + '<button id="wishPlus" style="width:44px;height:44px;border-radius:12px;border:none;background:#ffd76e;font-size:22px;font-weight:900;color:#5a4a1e">＋</button></div>'
+  + '<div style="display:flex;gap:12px;justify-content:center">'
+  + '<button id="wishGo" style="padding:10px 22px;border-radius:12px;border:none;background:#ffca3a;font-size:16px;font-weight:900;color:#5a4a1e">投星星 ⭐</button>'
+  + '<button id="wishNo" style="padding:10px 22px;border-radius:12px;border:none;background:#e8dcc0;font-size:16px;font-weight:700;color:#5a4a1e">再想想</button></div></div>';
+document.body.appendChild(wishPanel);
+let wishN = 1;
+function wishShow(){ document.getElementById('wishNum').textContent = wishN; wishPanel.style.display = 'flex'; }
+function tryWish(){ // 在许愿池边按钓键打开；返回 false 表示不在池边
+  if (Math.hypot(pos.x, pos.z + 10) > 4.5) return false;
+  wishN = Math.min(10, Math.max(1, invCount('⭐'))); wishShow(); return true;
+}
+document.getElementById('wishMinus').addEventListener('click', () => { wishN = Math.max(1, wishN - 1); wishShow(); });
+document.getElementById('wishPlus').addEventListener('click', () => { wishN = Math.min(10, wishN + 1); wishShow(); });
+document.getElementById('wishNo').addEventListener('click', () => { wishPanel.style.display = 'none'; });
+document.getElementById('wishGo').addEventListener('click', () => {
+  wishPanel.style.display = 'none';
+  if (invCount('⭐') < wishN) { say('星星不够啦，先去攒星星吧 ⭐'); return; }
+  invRemove('⭐', wishN);
+  if (Math.random() < 0.25) {
+    let left = wishN * 2, added = 0;
+    while (left > 0 && invAdd('⭐', 1)) { left--; added++; } // 逐颗入包，避免超过单格叠加上限
+    say(added >= wishN ? `✨ 星星在池水里翻倍了！${wishN} 颗变 ${wishN * 2} 颗！` : `✨ 翻倍了！但背包满了，只装回 ${added} 颗`);
+  }
+  else say('星星沉进了池底，愿望被听见了 🌟');
+});
 
 // ---------- 砍树 ----------
 const hud = document.getElementById('hud');
@@ -1770,12 +1840,12 @@ function chop(){
   }
 }
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e') chop(); });
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f') { if (!pickPaper()) tryFish(); } });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f') { if (!pickPaper() && !tryWish()) tryFish(); } });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'q') pickNear(); });
 const chopBtn = document.getElementById('chop');
 chopBtn.addEventListener('pointerdown', e => { e.preventDefault(); chop(); });
 const fishBtn = document.getElementById('fish');
-fishBtn.addEventListener('pointerdown', e => { e.preventDefault(); tryFish(); });
+fishBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (!tryWish()) tryFish(); });
 const clockEl = document.getElementById('clock');
 
 // ---------- 收星星（主循环与拾键共用） ----------
@@ -1919,6 +1989,19 @@ function plankTexture(){ // 木板：横向板条 + 木纹
 function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺在沙面上（shape y 取 -z，抵消旋转后的 z 镜像）
   const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
   const geo = new THREE.ShapeGeometry(shape);
+  // 边缘羽化：多边形渲染成模糊 alphaMap，地皮边界与草地柔和过渡，不再生硬
+  let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+  for (const [px, pz] of poly) { minx = Math.min(minx, px); maxx = Math.max(maxx, px); minz = Math.min(minz, pz); maxz = Math.max(maxz, pz); }
+  const acv = document.createElement('canvas'); acv.width = acv.height = 256;
+  const ac = acv.getContext('2d');
+  ac.filter = 'blur(6px)'; ac.fillStyle = '#fff'; ac.beginPath();
+  poly.forEach(([px, pz], i) => { const cx = (px - minx) / (maxx - minx) * 256, cy = (pz - minz) / (maxz - minz) * 256; i ? ac.lineTo(cx, cy) : ac.moveTo(cx, cy); });
+  ac.closePath(); ac.fill(); ac.filter = 'none';
+  const at = new THREE.CanvasTexture(acv);
+  at.wrapS = at.wrapT = THREE.ClampToEdgeWrapping;
+  at.repeat.set(1 / (maxx - minx), 1 / (maxz - minz));
+  at.offset.set(-minx / (maxx - minx), maxz / (maxz - minz));
+  material.alphaMap = at; material.transparent = true;
   const mesh = new THREE.Mesh(geo, material);
   mesh.rotation.x = -Math.PI/2; mesh.position.y = GROUND_Y; mesh.receiveShadow = true;
   scene.add(mesh);
@@ -1965,14 +2048,24 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
   regionPatch(REGIONS.find(r => r.id === 'r4').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.95}));
 }
-{ // 风车小屋：地势抬高 0.25m 的木地板平台（groundHeight 同步垫高）
+{ // 风车小屋：地势抬高 0.25m 的木地板平台（groundHeight 同步垫高，倒角边缘更柔和）
   const shape = new THREE.Shape(R3_POLY.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const geo = new THREE.ExtrudeGeometry(shape, {depth: 0.21, bevelEnabled: false});
+  const geo = new THREE.ExtrudeGeometry(shape, {depth: 0.17, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.08, bevelSegments: 3});
   const t = plankTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
-  mesh.rotation.x = -Math.PI/2; mesh.position.y = 0.04;
+  mesh.rotation.x = -Math.PI/2; mesh.position.y = 0;
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
+}
+{ // 小岛与陆地之间的河：河水 + 两岸泥滩（造小船才能过河）
+  const riverWater = new THREE.Mesh(new THREE.PlaneGeometry(340, 5.6), new THREE.MeshStandardMaterial({color: 0x3f9fd0, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92}));
+  riverWater.rotation.x = -Math.PI/2; riverWater.position.set(0, 0.06, 146);
+  riverWater.receiveShadow = true; scene.add(riverWater);
+  for (const bz of [142.4, 149.6]) { // 两岸泥滩
+    const bank = new THREE.Mesh(new THREE.PlaneGeometry(340, 1.3), new THREE.MeshStandardMaterial({color: 0x8a6a48, roughness: 1}));
+    bank.rotation.x = -Math.PI/2; bank.position.set(0, 0.04, bz);
+    bank.receiveShadow = true; scene.add(bank);
+  }
 }
 { // 山丘的草毯：细密小草突起（单三角叶片，共享 tuftMat：随风摆、随季变色、随主题换色）
   const patches = REGIONS.filter(r => r.id === 'r1').map(r => ({poly: r.poly}));
@@ -2803,14 +2896,15 @@ function loop(){
       const nx = pos.x + dx, nz = pos.z + dz;
       const d = Math.hypot(nx, nz);
       let blocked = false;
-      const onBridge = bridgeBuilt && Math.abs(nx) < 2.2 && nz > 142.8 && nz < 151.8;
-      const onIslet = bridgeBuilt && Math.hypot(nx, nz - 154.8) < 6.4;
-      if (!onBridge && !onIslet && d > ISLAND_R - 1.5) blocked = true;
+      const onBoat = boatBuilt && Math.abs(nx) < 2.2 && nz > 142.8 && nz < 151.8;
+      const onIslet = boatBuilt && Math.hypot(nx, nz - 154.8) < 6.4;
+      if (!onBoat && !onIslet && d > ISLAND_R - 1.5) blocked = true;
+      if (nz > 143.2 && nz < 148.8 && !onBoat) blocked = true; // 河水不可步行，需造小船过河
       for (const t of trees) if (!t.falling && Math.hypot(nx - t.x, nz - t.z) < t.r + 0.6) blocked = true;
       for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
       for (const c of houseCols) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true; // 房屋墙体实体
-      if (Math.hypot(nx - 14, nz - 16) < 8.3 && !onBridge && !onIslet) blocked = true; // 湖盆不可行走（含下沉池壁）
+      if (Math.hypot(nx - 14, nz - 16) < 8.3 && !onBoat && !onIslet) blocked = true; // 湖盆不可行走（含下沉池壁）
       if (!blocked) { pos.x = nx; pos.z = nz; qWalkAdd(Math.hypot(dx, dz)); }
       player.rotation.y = Math.atan2(dx, dz);
       walkT += dt * 12;
@@ -2922,7 +3016,7 @@ function loop(){
       let best = null, bd = 1e9, hasBridgeStar = false;
       for (const s of stars) {
         if (!s.visible && !(s.fishStar && !s.caught)) continue; // 湖里藏着的星星也算，那兔才知道提示去钓鱼
-        if (s.bridgeStar) { if (!bridgeBuilt) { hasBridgeStar = true; continue; } }
+        if (s.bridgeStar) { if (!boatBuilt) { hasBridgeStar = true; continue; } }
         if (s.finalStar && !finalSpawned) continue;
         const d = Math.hypot(s.position.x - pos.x, s.position.z - pos.z);
         if (d < bd) { bd = d; best = s; }
@@ -2939,11 +3033,11 @@ function loop(){
         say(`🐰 ${dir}边有星星，大约 ${Math.round(bd)} 步！`);
       }
     }
-    // 桥头路牌
-    if (!bridgeBuilt && now - lastDockHint > 6000 && Math.hypot(pos.x, pos.z - 144) < 5) {
+    // 河边路牌
+    if (!boatBuilt && now - lastDockHint > 6000 && Math.hypot(pos.x, pos.z - 144) < 5) {
       lastDockHint = now;
-      if (invCount('🪵') >= 5) buildBridge();
-      else say(`桥头路牌：集齐 5 根木头就能搭桥（还差 ${5 - invCount('🪵')}）🌉`);
+      if (invCount('🪵') >= 20) buildBoat();
+      else say(`河边路牌：集齐 20 根木头就能造小船过河（还差 ${20 - invCount('🪵')}）⛵`);
     }
     // 钓鱼状态
     if (fishState === 1) {
@@ -3099,7 +3193,7 @@ function loop(){
     if (lhBeam.visible) lhBeam.rotation.y += dt*1.5;
     for (const cm of mushroomMats) cm.emissiveIntensity = 0.25 + (1 - bright)*1.1; // 蘑菇夜里更亮
     fountainStars.forEach((s, i) => { s.rotation.y += dt*2; s.position.y = 2.2 + Math.sin(now/600 + i)*0.25; });
-    if (now - lastWish > 9000 && Math.hypot(pos.x, pos.z + 10) < 4.5) { lastWish = now; say('⛲ 许愿池：对着池水许个愿吧，说不定星星会听见～'); }
+    if (now - lastWish > 9000 && Math.hypot(pos.x, pos.z + 10) < 4.5) { lastWish = now; say('⛲ 许愿池：按钓键投星星许愿，25% 概率翻倍（最多 10 颗）～'); }
     // 传送阵动画与触发
     if (portal) {
       portal.rotation.y += dt*0.8;
@@ -3177,7 +3271,9 @@ function loop(){
         for (const m of monsters) { const d = Math.hypot(m.position.x - natuG.position.x, m.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = m; tKind = 'mon'; } }
         for (const b of bears) { const d = Math.hypot(b.position.x - natuG.position.x, b.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = b; tKind = 'bear'; } }
         for (const s of slimes) { const d = Math.hypot(s.position.x - natuG.position.x, s.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = s; tKind = 'slime'; } }
-        if (!tgt && !canFeedNow && nd < NATU_AGGRO) { tD = nd; tgt = 'player'; tKind = 'player'; } // 主角色排最后
+        if (nd > NATU_FOLLOW) natuChasing = true; // 离太远：醒来寻主
+        if (nd < NATU_AGGRO || canFeedNow) natuChasing = false; // 贴近或可喂食时停止追击
+        if (!tgt && !canFeedNow && (nd < NATU_AGGRO || (natuChasing && natu.onboardingDone))) { tD = nd; tgt = 'player'; tKind = 'player'; } // 近距排最后；离太远时主动寻主跟随攻击
         if (canFeedNow) {
           natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05; // 站定吃星星
           if (nd > 1.2) natuG.rotation.y = Math.atan2(ndx, ndz);
@@ -3196,8 +3292,12 @@ function loop(){
             if (tKind === 'mon') { tgt.hp -= Math.max(1, Math.round(natuAtk(natu.level) * 0.025)); tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killMonster(tgt, '造物打跑了影子怪，掉下一颗星星 ⭐'); }
             else if (tKind === 'bear') { tgt.hp -= Math.max(1, Math.round(natuAtk(natu.level) / 2000)); tgt.flashT = 0.12; tgt.scale.setScalar(1.2); if (tgt.hp <= 0) killBear(tgt); }
             else if (tKind === 'slime') { tgt.hp -= Math.max(1, Math.round(natuAtk(natu.level) / 2000)); tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killSlime(tgt); }
-            else { // 攻击主角色
+            else { // 攻击主角色：撞击头部——顶飞 + 上弹
               const dmg = natuAtk(natu.level) * 0.02;
+              const kx = ndx / (nd || 1), kz = ndz / (nd || 1);
+              pos.x += kx * 2.2; pos.z += kz * 2.2; // 被撞退
+              if (onGround) { vy = 5.5; onGround = false; } // 撞得头往上弹
+              say('💥 它一头撞了过来！');
               if (playerHP - dmg <= 0 && !over) {
                 playerHP = 0; over = true;
                 document.getElementById('winTitle').textContent = '😵 被它击倒了…';
