@@ -18,6 +18,7 @@ export const BEH_CONSTS={
   RANGED_STOP:5.2, RANGED_FLEE:3.2, RANGED_CAST_CD:2.5,
   PROJ_SPEED:6, PROJ_LIFE:3, PROJ_HIT_R:0.55, PROJ_CAP:24,
   CHARGE_WINDUP:0.7, CHARGE_DUR:0.45, CHARGE_SPEED:9, CHARGE_CD:4, CHARGE_HIT_R:1.0, CHARGE_MIN:2.2, CHARGE_MAX:8,
+  MELEE_WINDUP:0.45, MELEE_WINDUP_BREAK:2.2, // 玩法优化0231：近战攻击前摇0.45s，抬手期间走出2.2米攻击落空
 };
 
 let C=null; // {scene,player,playerPos,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash}
@@ -243,7 +244,7 @@ function spawnFromBlock(b,forceMon){
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
       atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
-      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false};
+      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0};
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -547,6 +548,18 @@ export function combatTick(dt,t){
         m.root.position.set(nx,C.groundY(nx,nz),nz);
         m.root.rotation.y=m.ry;
         if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
+      }else if(m.windupT>0){
+        // 玩法优化0231：近战前摇中——站定抬手，倒计时结束按当时距离结算，走位可躲
+        m.windupT-=dt;
+        if(m.windupT<=0){
+          const dx2=tx-m.root.position.x, dz2=tz-m.root.position.z, d2now=dx2*dx2+dz2*dz2;
+          if(d2now<=BEH_CONSTS.MELEE_WINDUP_BREAK*BEH_CONSTS.MELEE_WINDUP_BREAK){
+            if(tgt==='me')damagePlayer(m.atk,m.cfg.name,m.root.position.x,m.root.position.z);
+            else C.pub({t:'thit',to:tgt,dmg:m.atk,fromName:m.cfg.name});
+          }else if(tgt==='me'){
+            dmgText(C.playerPos().x,C.playerPos().z,'闪避!','#7ab648'); // 抬手期间拉开距离，攻击落空
+          }
+        }
       }else if(dist>(beh==='ranged'?BEH_CONSTS.RANGED_STOP:1.4)){
         // 追击：朝目标走
         const dx=tx-m.root.position.x, dz=tz-m.root.position.z, l=Math.hypot(dx,dz)||1;
@@ -576,9 +589,8 @@ export function combatTick(dt,t){
         if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
         if(m.atkCd<=0){
           m.atkCd=MONSTER_HIT_CD;
+          m.windupT=BEH_CONSTS.MELEE_WINDUP; // 0231：先抬手0.45s再结算，伤害延迟到前摇结束
           if(m.actions.atk){m.actions.atk.reset();m.actions.atk.play();}
-          if(tgt==='me')damagePlayer(m.atk,m.cfg.name,m.root.position.x,m.root.position.z);
-          else C.pub({t:'thit',to:tgt,dmg:m.atk,fromName:m.cfg.name});
         }
       }
     }

@@ -3346,6 +3346,19 @@ console.log('套件77：波次挑战（预告·精英波·词缀·准备期·剩
   ok(tsrc.includes('无伤')&&tsrc.includes('神速'),'无伤奖励与限时额外目标（0311/0291）');
 }
 
+
+// ---------- 套件22：近战攻击前摇（玩法优化0231，抬手0.45s走位可躲） ----------
+console.log('套件22：近战攻击前摇');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(combat.BEH_CONSTS.MELEE_WINDUP===0.45&&combat.BEH_CONSTS.MELEE_WINDUP_BREAK===2.2,'前摇0.45s/落空判定2.2米常量导出');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes('m.windupT=BEH_CONSTS.MELEE_WINDUP'),'起手改为进入前摇（不再立即结算）');
+  ok(src.includes("dmgText(C.playerPos().x,C.playerPos().z,'闪避!'"),'前摇期间拉开距离飘「闪避!」');
+  ok(src.includes('d2now<=BEH_CONSTS.MELEE_WINDUP_BREAK*BEH_CONSTS.MELEE_WINDUP_BREAK'),'结算时按当时距离判定落空');
+  ok(!/if\(m\.atkCd<=0\)\{\s*\n\s*m\.atkCd=MONSTER_HIT_CD;\s*\n\s*if\(m\.actions\.atk\)\{m\.actions\.atk\.reset\(\);m\.actions\.atk\.play\(\);\}\s*\n\s*if\(tgt==='me'\)damagePlayer/.test(src),'旧版即时结算路径已移除');
+  ok(src.includes('windupT:0'),'怪物对象初始化含前摇字段');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
