@@ -570,9 +570,11 @@ console.log('套件17：方块画笔');
   ok(html.includes('bpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true;'),'按下地面即开始刷方块');
   ok(html.includes('else if(bpApi&&bpApi.isEnabled())bpApi.dragPaint(gh[0].point.x,gh[0].point.z);'),'拖动连续刷方块');
   ok(html.includes('if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint();'),'收笔两把画笔都复位');
-  // 0361 可建造边界显示
+  // 0361 可建造边界显示（第89轮修正：顶点必须3分量×8=24个数，旧版16个数按3分量解析得count=5.33渲染NaN）
   const w=25*4;
-  ok(JSON.stringify(bp.boundaryPoints(4,25))===JSON.stringify([-w,-w,w,-w,w,w,-w,w,-w,-w,-w,w,w,-w,w,w]),'边界顶点=四条边8端点（格子序号×CELL对齐世界坐标）');
+  ok(bp.boundaryPoints(4,25).length===24,'边界顶点24个数（8顶点×3分量，防渲染越界NaN）');
+  const bpv=bp.boundaryPoints(4,25);
+  ok(bpv[0]===-w&&bpv[2]===-w&&bpv[3]===w&&bpv[5]===-w&&bpv.every((n,i)=>i%3===1?n===0:Number.isFinite(n)),'顶点坐标对齐世界坐标且y=0');
   const bpsrc=readFileSync(join(root,'dlc/block-paint.js'),'utf8');
   ok(bpsrc.includes('boundaryPoints(C.CELL, LIM)')&&bpsrc.includes('new ctx.THREE.LineSegments'),'初始化时往场景加边界线');
   ok(html.includes('getBlocks:()=>bpApi?bpApi.getBlockData():{}'),'方块数据随沙盒存档保存');

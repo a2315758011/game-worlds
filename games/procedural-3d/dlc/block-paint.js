@@ -52,9 +52,16 @@ export function rectLabelText(x0, z0, x1, z1, mode) {
 }
 
 // 0361 可建造边界：四条边线顶点（LineSegments 每段2端点），框出可刷范围防越界盲刷
+// 顶点按 3 分量（x,y,z）给足 8 顶点×3=24 个数——第89轮E2E实测发现旧版只给16个数（2分量），
+// 按3分量解析得 count=5.33 非整数，渲染读越界产生 NaN（computeBoundingSphere 报错）
 export function boundaryPoints(cell, lim) {
   const w = lim * cell;
-  return [-w,-w, w,-w,  w,w, -w,w,  -w,-w, -w,w,  w,-w, w,w];
+  return [
+    -w,0,-w,  w,0,-w,   // 南边（z=-w）
+    -w,0,w,   w,0,w,    // 北边（z=+w）
+    -w,0,-w,  -w,0,w,   // 西边（x=-w）
+    w,0,-w,   w,0,w,    // 东边（x=+w）
+  ];
 }
 
 // 0386 支撑模式：新放方块需四邻有方块或贴可建造边界（边界=地面边缘支撑），防悬空孤岛
