@@ -840,7 +840,7 @@ for (const [fx, fz] of [[-45,146],[35,146],[95,146]]) {
 let got = 0, t0 = performance.now(), over = false;
 
 // ---------- 星星日刷新：每天清晨岛上冒出一批新星星（场上地面星星有上限） ----------
-function spawnDailyStars(n = 10){
+function spawnDailyStars(n = 12){
   let visible = 0, spawned = 0;
   for (const s of stars) if (s.visible && !s.fishStar) visible++;
   for (let i = 0; i < n && visible < 25; i++) {
