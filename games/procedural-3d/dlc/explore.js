@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -13,6 +13,7 @@
 // 资源合成配方（0461）：采集掉落晶石碎片（稀有3/普通1），满5个在面板一键合成能量晶石得25金币；
 // 区域探索任务（0486）：点亮区域达 8/16/32/64/121 格各领 40 金币，档位进度持久防重复领奖；
 // 每日悬赏（0481）：开2箱/采集5次/点亮3新区域三项日目标，达标自动发奖，跨日重置（本地时区）；
+// 精英猎杀目标（0491）：每隔数分钟刷出大型红色晶核精英，限时窗口内走近连击5次击杀得60金币；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -44,6 +45,11 @@ export const EX_DAILY_GOALS = [           // 0481：每日悬赏三项日目标
   { id: 'res', label: '采集5次资源', need: 5, coin: 15 },
   { id: 'found', label: '点亮3个新区域', need: 3, coin: 20 },
 ];
+export const EX_ELITE_EVERY = 180;        // 0491：精英目标平均刷新间隔（秒，±随机60内）
+export const EX_ELITE_HP = 5;             // 0491：精英目标击打次数（每 tick 贴身1击）
+export const EX_ELITE_COIN = 60;          // 0491：击杀精英目标金币奖励
+export const EX_ELITE_STAY = 120;         // 0491：精英目标停留窗口（秒，超时离开）
+export const EX_ELITE_PICKUP = 2.5;       // 0491：击打半径（米）
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -175,7 +181,9 @@ let tickCount = 0;     // 0426：tick 累计秒数
 let nextEventAt = EX_EVENT_EVERY; // 0426：下次事件触发时刻
 let tpReadyAt = 0;     // 0436：快捷传送冷却截止（tick 秒数）
 let taskClaimed = 0;   // 0486：已领取的探索任务档数（持久态缓存，initExplore 重读覆盖）
-let daily = null;      // 0481：今日悬赏 {date,chests,res,found,claimed[]}（跨日重置）
+let daily = null;      // 0481：今日悬赏 {date,chest,res,found,claimed[]}（跨日重置）
+let elite = null;      // 0491：当前精英目标 {grp,x,z,hp,until}（会话内刷新不落盘）
+let nextEliteAt = EX_ELITE_EVERY; // 0491：下次精英目标刷新时刻（tick 秒数）
 
 function count() { return Object.keys(found).length; }
 function save() { try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(found)); } catch (e) {} }
@@ -314,6 +322,61 @@ function doSynth() {
   return true;
 }
 
+// 0491：精英目标网格（大型红色晶核+暗色尖刺底座，待机缓转，与普通/稀有晶簇明显区隔）
+function eliteMesh(THREE) {
+  const grp = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.95), new THREE.MeshLambertMaterial({ color: 0xe05a4f }));
+  core.position.y = 1.0;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.35, 6), new THREE.MeshLambertMaterial({ color: 0x5a2e2e }));
+  base.position.y = 0.17;
+  const spike = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.18), new THREE.MeshLambertMaterial({ color: 0x8a3a34 }));
+  spike.position.y = 0.7;
+  grp.add(core); grp.add(base); grp.add(spike);
+  return grp;
+}
+// 0491：在玩家四周随机可行走点刷出精英目标（40~90米环带8次+10~40米缩距兜底8次，同宝箱避界策略）
+function spawnElite() {
+  if (!C || !C.THREE || !C.scene || typeof C.getPlayer !== 'function') return false;
+  const p = C.getPlayer();
+  if (!p || p.length < 2) return false;
+  const put = s => {
+    if (C.isWalkable && !C.isWalkable(s.x, s.z)) return false;
+    const grp = eliteMesh(C.THREE);
+    const y = (typeof C.groundY === 'function') ? C.groundY(s.x, s.z) : 0;
+    grp.position.set(s.x, y, s.z);
+    C.scene.add(grp);
+    elite = { grp, x: s.x, z: s.z, hp: EX_ELITE_HP, until: tickCount + EX_ELITE_STAY };
+    if (C.toast) C.toast('👹 精英目标出现了！限时击杀可得重奖');
+    return true;
+  };
+  for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, EX_CHEST_MIN, EX_CHEST_MAX))) return true; }
+  for (let i = 0; i < 8; i++) { if (put(chestSpotRange(p[0], p[1], Math.random, 10, EX_CHEST_MIN))) return true; }
+  return false;
+}
+function scheduleNextElite() { nextEliteAt = tickCount + EX_ELITE_EVERY + Math.floor(Math.random() * 60); }
+// 0491：每秒驱动——超时离开；贴身累计击打，满 EX_ELITE_HP 击杀得 EX_ELITE_COIN 金币
+function tickElite(p) {
+  if (!elite) {
+    if (tickCount >= nextEliteAt) { if (spawnElite()) return; scheduleNextElite(); } // 刷点失败顺延下轮再试
+    return;
+  }
+  if (elite.grp && elite.grp.children && elite.grp.children[0] && elite.grp.children[0].rotation) elite.grp.children[0].rotation.y += 0.05; // 晶核缓转（视觉，观感待真机）
+  if (tickCount >= elite.until) { // 窗口结束未击杀，精英离开
+    if (C && C.scene && elite.grp) C.scene.remove(elite.grp);
+    elite = null; scheduleNextElite();
+    if (C && C.toast) C.toast('👹 精英目标离开了，等下次出现');
+    return;
+  }
+  const dx = p[0] - elite.x, dz = p[1] - elite.z;
+  if (dx * dx + dz * dz > EX_ELITE_PICKUP * EX_ELITE_PICKUP) return;
+  elite.hp--;
+  if (elite.hp > 0) { if (C.toast) C.toast(`⚔️ 击中精英目标！还差${elite.hp}击`); return; }
+  if (C && C.scene && elite.grp) C.scene.remove(elite.grp);
+  elite = null; scheduleNextElite();
+  if (typeof C.addCoin === 'function') C.addCoin(EX_ELITE_COIN);
+  if (C.toast) C.toast(`🏆 精英目标已击杀！+${EX_ELITE_COIN}金币`);
+}
+
 export function initExplore(ctx) {
   C = ctx || {};
   const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
@@ -347,6 +410,8 @@ export function initExplore(ctx) {
     G.__exploreDebug.synth = doSynth; // 0461：调试/E2E用，与面板合成按钮同路
     G.__exploreTask = () => ({ lit: count(), claimed: taskClaimed, next: taskClaimed < EX_TASK_STEPS.length ? EX_TASK_STEPS[taskClaimed] : null }); // 0486：只读探索任务进度
     G.__exploreDaily = () => daily ? { ...daily, claimed: [...daily.claimed] } : null; // 0481：只读今日悬赏
+    G.__exploreElite = () => elite ? { x: +elite.x.toFixed(2), z: +elite.z.toFixed(2), hp: elite.hp, remain: Math.max(0, elite.until - tickCount) } : null; // 0491：只读精英目标
+    G.__exploreDebug.forceElite = () => { if (!elite) spawnElite(); return !!elite; }; // 0491：调试/E2E用，立即刷出精英目标
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -359,11 +424,11 @@ export function tick() {
   if (evt && tickCount >= evt.until) { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 0426：事件到期
   if (!evt && tickCount >= nextEventAt) { nextEventAt = tickCount + EX_EVENT_EVERY + Math.floor(Math.random() * 60); startEvent(pickEvent(Math.random)); }
   const k = regionKey(p[0], p[1]);
-  if (k === lastRegion) { tickChests(p); tickRes(p); refreshUI(); return; }
+  if (k === lastRegion) { tickChests(p); tickRes(p); tickElite(p); refreshUI(); return; }
   lastRegion = k;
   const m = /^(-?\d+)\|(-?\d+)$/.exec(k);
-  if (!m || !inMap(Number(m[1]), Number(m[2]))) { tickChests(p); tickRes(p); return; } // 图外不记录
-  if (found[k]) { tickChests(p); tickRes(p); refreshUI(); return; }
+  if (!m || !inMap(Number(m[1]), Number(m[2]))) { tickChests(p); tickRes(p); tickElite(p); return; } // 图外不记录
+  if (found[k]) { tickChests(p); tickRes(p); tickElite(p); refreshUI(); return; }
   found[k] = 1;
   save();
   if (C.toast) C.toast(`📍 发现新区域（${count()}/${EX_TOTAL}）+${EX_REGION_COIN}金币`); // 0411：发现奖励
@@ -372,6 +437,7 @@ export function tick() {
   checkTask(); // 0486：探索任务档位检查
   tickChests(p);
   tickRes(p);
+  tickElite(p);
   refreshUI();
 }
 // 0416：走近宝箱自动开启，得随机金币后在别处刷新（0426：狂欢期双倍；神秘宝箱本身双倍）
@@ -471,6 +537,10 @@ function refreshUI() {
       const rcx = rareCell.gx * EX_CELL + EX_CELL / 2, rcz = rareCell.gz * EX_CELL + EX_CELL / 2;
       html += `<div>💎 稀有资源区：${dirLabel(rcx - p[0], rcz - p[1])}方向</div>`;
     }
+    if (elite) { // 0491：精英目标方位与血量线索
+      const ed = Math.hypot(elite.x - p[0], elite.z - p[1]);
+      html += `<div style="color:#c0392b">👹 精英目标：${dirLabel(elite.x - p[0], elite.z - p[1])} · 约${Math.round(ed)}米 · 还差${elite.hp}击（剩${Math.max(0, elite.until - tickCount)}秒）</div>`;
+    }
     const ue = unexploredDir(p[0], p[1], found);
     if (ue) html += `<div>🧭 未探索区域：${ue.dir}方向</div>`;
     else html += '<div>🧭 探索图已全部点亮！</div>';
@@ -509,6 +579,8 @@ export function disposeExplore() {
   evt = null; tickCount = 0; nextEventAt = EX_EVENT_EVERY; // 0426：事件状态一并清场
   tpReadyAt = 0; // 0436：传送冷却一并清场
   daily = null; // 0481：悬赏为会话态缓存，清场置空（taskClaimed 为持久态缓存，initExplore 重读覆盖）
+  if (C && C.scene && elite && elite.grp) C.scene.remove(elite.grp); // 0491：精英模型一并清场
+  elite = null; nextEliteAt = EX_ELITE_EVERY; // 0491：精英为会话态，重进后按正常节奏重新刷新
   lastRegion = null; // 区域判定为会话态，残留键会让新会话首个 tick 漏点亮
   C = null;
 }

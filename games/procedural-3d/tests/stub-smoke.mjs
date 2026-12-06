@@ -3757,5 +3757,38 @@ console.log('套件83：区域探索任务+每日悬赏');
   ex.disposeExplore();
   ok(globalThis.__exploreDaily()===null,'清场后悬赏会话态置空');
 }
+// ---------- 套件84：精英猎杀目标（玩法优化0491限时击杀重奖） ----------
+console.log('套件84：精英猎杀目标');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_ELITE_EVERY===180&&ex.EX_ELITE_HP===5&&ex.EX_ELITE_COIN===60&&ex.EX_ELITE_STAY===120&&ex.EX_ELITE_PICKUP===2.5,'精英猎杀常量（间隔180/5击/60金币/窗口120秒/半径2.5米）');
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=0,pz=0; const coins=[]; const toasts=[];
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  ok(globalThis.__exploreElite()===null,'进场暂无精英目标');
+  ok(globalThis.__exploreDebug.forceElite()===true,'forceElite 立即刷出精英目标');
+  const e1=globalThis.__exploreElite();
+  ok(e1&&e1.hp===5&&e1.remain>0&&e1.remain<=120,'精英目标状态只读（满血5、窗口内）');
+  ok(toasts.join('').includes('精英目标出现了'),'刷出精英有提示');
+  // 贴身连击：每 tick 1 击，5 击击杀得 60 金币
+  for(let i=0;i<5;i++){ px=e1.x; pz=e1.z; ex.tick(); }
+  ok(coins.filter(c=>c===60).length===1,'击杀精英发60金币');
+  ok(toasts.join('').includes('精英目标已击杀！+60金币'),'击杀有战利品提示');
+  ok(globalThis.__exploreElite()===null,'击杀后精英清空并进入下次刷新调度');
+  // 超时离开：forceElite 后推进 121 tick（窗口120秒）精英自动离开
+  ok(globalThis.__exploreDebug.forceElite()===true,'再次 forceElite 刷出');
+  px=0; pz=0; // 远离，不误击
+  for(let i=0;i<121;i++) ex.tick();
+  ok(globalThis.__exploreElite()===null&&toasts.join('').includes('精英目标离开了'),'超时精英自动离开并提示');
+  // 清场：disposeExplore 带走精英会话态
+  ok(globalThis.__exploreDebug.forceElite()===true,'清场前刷出');
+  ex.disposeExplore();
+  ok(globalThis.__exploreElite()===null,'清场后精英会话态置空');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
