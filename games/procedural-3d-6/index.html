@@ -1279,9 +1279,9 @@ invEl.addEventListener('pointerdown', e => {
     say('肉干真香，饱腹感 +25% 🍖');
   } else if (it.icon === '🍢') {
     invRemove('🍢', 1);
-    hunger = Math.min(100, hunger + 40);
+    hunger = Math.min(100, hunger + 50);
     updateMeters(); qAdd('eat');
-    say('烤肉滋滋响，大快朵颐 +40% 🍢');
+    say('烤肉滋滋响，大快朵颐 +50% 🍢');
   } else if (it.icon === '🔥') {
     invRemove('🔥', 1);
     placeCampfire();
