@@ -1957,6 +1957,14 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   const t = brickTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
   regionPatch(REGIONS.find(r => r.id === 'r5').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
 }
+{ // 蘑菇林：深绿色地皮（深底+深浅斑驳，与普通草地明显区分）
+  const t = new THREE.CanvasTexture((() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const c = cv.getContext('2d'); c.fillStyle = '#2c5e30'; c.fillRect(0,0,64,64);
+    for (let i = 0; i < 30; i++) { c.fillStyle = Math.random() > 0.5 ? 'rgba(38,84,42,0.6)' : 'rgba(52,102,56,0.5)'; c.fillRect(Math.random()*64, Math.random()*64, 4, 4); }
+    return cv; })());
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
+  regionPatch(REGIONS.find(r => r.id === 'r4').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.95}));
+}
 { // 风车小屋：地势抬高 0.25m 的木地板平台（groundHeight 同步垫高）
   const shape = new THREE.Shape(R3_POLY.map(([x, z]) => new THREE.Vector2(x, -z)));
   const geo = new THREE.ExtrudeGeometry(shape, {depth: 0.21, bevelEnabled: false});
@@ -1966,8 +1974,8 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
 }
-{ // 山丘与对岸小岛的草毯：细密小草突起（单三角叶片，共享 tuftMat：随风摆、随季变色、随主题换色）
-  const patches = REGIONS.filter(r => r.id === 'r1' || r.id === 'r6').map(r => ({poly: r.poly}));
+{ // 山丘的草毯：细密小草突起（单三角叶片，共享 tuftMat：随风摆、随季变色、随主题换色）
+  const patches = REGIONS.filter(r => r.id === 'r1').map(r => ({poly: r.poly}));
   const DENSITY = 4.4, xf = [];
   for (const a of patches) {
     let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
