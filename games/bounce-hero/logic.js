@@ -452,29 +452,43 @@ export function fireBlock(block, monsters, opts = {}) {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
     const cm = critRoll();
-    m.hp -= dmg * cm;
+    const d = opts.damageHook ? opts.damageHook(m, dmg * cm, block.type, false) : dmg * cm;
+    m.hp -= d;
+    if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(m, block.type);
     if (block.type === 'ice') applySlow(m, Math.max(0.2, t.slowF - (opts.frostAdd || 0)), t.slowDur * (opts.effectMult || 1));
     if (block.type === 'poison') applyPoison(m, t.dotDps * block.star, t.dotDur * (opts.effectMult || 1));
-    ev.push({ kind: 'hit', target: m, dmg: dmg * cm, crit: cm > 1, fx: block.type });
+    ev.push({ kind: 'hit', target: m, dmg: d, crit: cm > 1, fx: block.type });
   } else if (block.type === 'cannon') {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
     const splashR = t.splashR + (opts.splashAdd || 0);
     for (const o of alive) {
       const d = Math.hypot(o.col - m.col, o.y - m.y);
-      if (d <= splashR) { o.hp -= dmg; ev.push({ kind: 'hit', target: o, dmg, fx: 'cannon' }); }
+      if (d <= splashR) {
+        const dd = opts.damageHook ? opts.damageHook(o, dmg, block.type, true) : dmg;
+        o.hp -= dd;
+        if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(o, block.type);
+        ev.push({ kind: 'hit', target: o, dmg: dd, fx: 'cannon' });
+      }
     }
   } else if (block.type === 'thor') {
     let top = null;
     for (const m of alive) if (!top || m.hp > top.hp) top = m;
     const cm = critRoll();
-    top.hp -= dmg * cm;
-    ev.push({ kind: 'hit', target: top, dmg: dmg * cm, crit: cm > 1, fx: 'thor' });
+    const td = opts.damageHook ? opts.damageHook(top, dmg * cm, block.type, false) : dmg * cm;
+    top.hp -= td;
+    if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(top, block.type);
+    ev.push({ kind: 'hit', target: top, dmg: td, crit: cm > 1, fx: 'thor' });
     const others = alive.filter(m => m !== top)
       .sort((a, b) => Math.hypot(a.col - top.col, a.y - top.y) - Math.hypot(b.col - top.col, b.y - top.y))
       .slice(0, t.chain + (opts.chainAdd || 0));
-    const cd = Math.round(dmg * 0.6);
-    for (const m of others) { m.hp -= cd; ev.push({ kind: 'hit', target: m, dmg: cd, fx: 'thor-chain' }); }
+    const cd2 = Math.round(dmg * 0.6);
+    for (const m of others) {
+      const cc = opts.damageHook ? opts.damageHook(m, cd2, block.type, false) : cd2;
+      m.hp -= cc;
+      if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(m, block.type);
+      ev.push({ kind: 'hit', target: m, dmg: cc, fx: 'thor-chain' });
+    }
   }
   return ev;
 }

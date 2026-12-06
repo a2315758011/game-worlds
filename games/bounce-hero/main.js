@@ -8,11 +8,19 @@ import {
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
   SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
   bossPhase, BOSS_ENRAGE_SPEED,
+  validateMap, stepPathMonster, pathSpawnList, playerZones,
+} from './logic.js';
+// P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
+import {
   RELICS, offerRelics, LUCKY_MULT, rollLuckyCells,
   AFFIXES, evolveOptions, MAP_EVENTS, rollMapEvent, MERCHANT_COST, mergeBonus,
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE,
-  validateMap, stepPathMonster, pathSpawnList, playerZones,
 } from './logic.js';
+import {
+  ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST,
+  buildWave, previewWave, bossForWave, tickEnemies, enemyDamage, enemyOnHit,
+  onEnemyDeath, applyBattleEvent, deckTraits, loadCodex, saveCodex, threatStars,
+} from './enemy.js';
 
 // ---------- 常量 ----------
 const SAVE_KEY = 'bhero_save_v1';
@@ -52,6 +60,10 @@ const G = {
   mp: { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
   time: 0, reposT: 0,
   cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
+  // 2026-12-06 敌军战术生态（OVERNIGHT-002）
+  waveSeed: 0, waveEvents: [], fogT: 0, chillT: 0,
+  codex: loadCodex(),
+  wavePreview: null,
 };
 
 // ---------- 五球阵容（2026-12-06 P0） ----------
@@ -377,22 +389,25 @@ canvas.addEventListener('pointerdown', e => {
 function startWave(w, fromNet) {
   G.wave = w;
   // 合作模式的队友端不自己出怪，怪物由房主快照同步过来
-  G.waveQueue = fromNet ? [] : (G.cmap ? pathSpawnList(w, G.rng, G.cmap.path, G.save.dd || 0) : waveSpawnList(w, G.rng, G.save.dd || 0));
-  // 怪物潮事件（2026-12-06 P1）：本波额外 +2 只怪
-  if (G.surgeNext && !fromNet) {
-    G.surgeNext = false; G.surgeActive = true;
-    for (let k = 0; k < 2; k++) {
-      const base = G.waveQueue[G.waveQueue.length - 1];
-      G.waveQueue.push({ ...base, delay: base.delay + 1.2 + k * 0.9 });
-    }
-  }
-  // 多人BOSS（2026-12-06 P1）：合作模式BOSS血量×1.5，两人合力击杀
-  if (G.mp.coop && G.mp.isHost && isBossWave(w)) {
-    for (const m of G.waveQueue) if (m.boss) {
-      m.hp = Math.round(m.hp * COOP_BOSS_HP_MULT); m.maxHp = m.hp;
+  if (fromNet) {
+    G.waveQueue = [];
+  } else {
+    // 波次导演（2026-12-06 OVERNIGHT-002）：按种子+波次确定性生成敌军组合
+    const surgeN = G.surgeNext ? 2 : 0;
+    G.surgeNext = false; G.surgeActive = surgeN > 0;
+    const dw = buildWave(w, G.waveSeed, { dd: G.save.dd || 0, path: !!G.cmap, traits: deckTraits(G.deck), surge: surgeN });
+    G.waveQueue = dw.list;
+    G.waveEvents = dw.events.slice().sort((a, b) => a.at - b.at);
+    // BOSS波：合作模式BOSS血量×1.5，两人合力击杀
+    if (G.mp.coop && G.mp.isHost && isBossWave(w)) {
+      for (const m of G.waveQueue) if (m.boss) {
+        m.hp = Math.round(m.hp * COOP_BOSS_HP_MULT); m.maxHp = m.hp;
+      }
     }
   }
   G.spawnT = 0; G.waveActive = true;
+  G.fogT = 0; G.chillT = 0;
+  hidePreview();
   // 动态棋盘（2026-12-06 P1）：每波随机幸运格，塔在上面伤害×1.5
   G.luckyCells = rollLuckyCells(G.rng, G.blocks, MC(), MR());
   // 每波重置球的位置与方向：画了玩家位置的地图，弹珠在主人区域内随机出现；经典模式从底部出口发
@@ -402,7 +417,8 @@ function startWave(w, fromNet) {
     b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
   }
   SFX.wave();
-  toast(isBossWave(w) ? `⚠️ 第 ${w} 波 · BOSS 来了！` : `第 ${w} 波开始`, 1400);
+  const bossW = isBossWave(w);
+  toast(bossW ? `⚠️ 第 ${w} 波 · ${G.waveQueue.some(m => m.bossType) ? BOSSES[G.waveQueue.find(m => m.bossType).bossType].icon + BOSSES[G.waveQueue.find(m => m.bossType).bossType].name + ' 来了！' : 'BOSS 来了！'}` : `第 ${w} 波开始`, 1400);
   if (G.mp.coop && G.mp.isHost) mpSend({ t: 'wave', w });
   updateHud();
 }
@@ -425,6 +441,27 @@ function endWave() {
   }
   G.upgradeOffer = offerUpgrades(G.rng);
   showUpgradeOffer();
+  saveCodex(G.codex);
+  showPreview(G.wave + 1);
+}
+
+// ---------- 下一波预览（战斗情报，OVERNIGHT-002 G7） ----------
+function showPreview(w) {
+  if (G.mp.coop && !G.mp.isHost) return;
+  const pv = previewWave(w, G.waveSeed, { dd: G.save.dd || 0, path: !!G.cmap, traits: deckTraits(G.deck) });
+  G.wavePreview = pv;
+  const el = $('wavePreview');
+  if (!el) return;
+  const icons = Object.entries(pv.byType).map(([t, n]) => `${ENEMY_TYPES[t].icon}×${n}`).join(' ');
+  const aff = pv.affixes.map(a => ELITE_AFFIXES[a].icon + ELITE_AFFIXES[a].name).join('、');
+  const boss = pv.bossType ? ` ${BOSSES[pv.bossType].icon}${BOSSES[pv.bossType].name}` : '';
+  el.innerHTML = `下一波：${icons}${boss}　威胁 ${threatStars(pv.threat)}${aff ? `　词缀：${aff}` : ''}`;
+  el.classList.add('show');
+}
+function hidePreview() {
+  G.wavePreview = null;
+  const el = $('wavePreview');
+  if (el) el.classList.remove('show');
 }
 
 // ---------- 地图事件（2026-12-06 P1） ----------
@@ -534,12 +571,66 @@ function spawnTick(dt) {
     const m = G.waveQueue.shift();
     G.monsters.push({ ...m, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
   }
+  // 战场事件调度（OVERNIGHT-002 G5）：按波内时间触发
+  while (G.waveEvents.length && G.waveEvents[0].at <= G.spawnT) {
+    const e = G.waveEvents.shift();
+    let id = e.id;
+    if (id === 'doubleboss' && !isBossWave(G.wave)) id = 'raid'; // 双重BOSS只在BOSS波出现
+    fireBattleEvent(id);
+  }
+}
+function fireBattleEvent(id) {
+  const info = BATTLE_EVENTS[id];
+  if (!info) return;
+  const evs = applyBattleEvent(id, {
+    monsters: G.monsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
+    queue: G.waveQueue, cmap: !!G.cmap, spawn: spawnMonsters,
+    fogT: null, chillT: null,
+  });
+  for (const e of evs) {
+    if (e.kind === 'event') {
+      G.fogT = id === 'fog' ? 6 : G.fogT;
+      G.chillT = id === 'chill' ? 5 : G.chillT;
+      toast(`${info.icon} 战场事件：${info.name}——${info.desc}`, 2400);
+      SFX.wave();
+    } else if (e.kind === 'shield') burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#60a5fa', 8, 1.2);
+  }
+}
+// 统一出生入口：补默认字段（召唤/增援/事件怪都走这里）
+function spawnMonsters(list) {
+  for (const m of list) {
+    G.monsters.push({
+      slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
+      id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0,
+      etype: 'grunt', affixes: [], ...m,
+    });
+    G.codex.met[m.etype || 'grunt'] = (G.codex.met[m.etype || 'grunt'] || 0) + 1;
+  }
 }
 function updateMonsters(dt) {
+  // 敌军行为推进（OVERNIGHT-002 G1/G6）：光环、治疗、召唤、隐身、BOSS阶段
+  const beh = tickEnemies(G.monsters, dt, {
+    rng: G.rng, wave: G.wave, monsters: G.monsters,
+    spawn: spawnMonsters,
+    toast, stunTower: (b, dur) => { b.stunT = Math.max(b.stunT || 0, dur); },
+    cmap: !!G.cmap,
+  });
+  for (const e of beh) {
+    if (e.kind === 'heal') floatText(e.m.col, Math.max(0.3, e.m.y - 0.4), `+${e.amt}💚`, '#34d399');
+    else if (e.kind === 'summon') burst(e.from.col + 0.5, Math.max(0.2, e.from.y), '#818cf8', 8, 1.5);
+    else if (e.kind === 'stealth') floatText(e.m.col, Math.max(0.3, e.m.y - 0.5), '隐身了！', '#a78bfa');
+    else if (e.kind === 'rage') floatText(e.m.col, Math.max(0.3, e.m.y - 0.5), '狂暴！', '#f43f5e');
+    else if (e.kind === 'bossPhase') { toast(e.m.bossType === 'queen' ? '🐝 蜂后变强了！' : e.m.bossType === 'warlord' ? '🐗 战争之王怒了！' : '🦿 暗影领主现出真身！', 2000); burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#f43f5e', 22, 3); }
+    else if (e.kind === 'bossTelegraph') floatText(e.m.col, Math.max(0.3, e.m.y - 0.6), '⚠️ 技能预警', '#fbbf24');
+    else if (e.kind === 'bossCounter') { toast('🎯 反制成功！BOSS 技能被打断！', 2200); burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#4ade80', 20, 3); SFX.win(); }
+    else if (e.kind === 'bossSummon') { toast('🐝 BOSS 召唤了增援！', 1600); burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#f59e0b', 14, 2); }
+    else if (e.kind === 'bossShield') { toast('🔵 BOSS 获得护盾！', 1600); burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#60a5fa', 14, 2); }
+    else if (e.kind === 'bossStealth') { toast('👻 BOSS 隐身了！', 1600); }
+  }
   for (let i = G.monsters.length - 1; i >= 0; i--) {
     const m = G.monsters[i];
-    // BOSS阶段机制（2026-12-06 P0）：血量跨过66%/33%阈值时狂暴加速，第二阶段再召2只小怪
-    if (m.boss && m.hp > 0) {
+    // 旧BOSS阶段机制（2026-12-06 P0）：仅对没有新式bossType的BOSS生效，避免双份
+    if (m.boss && !m.bossType && m.hp > 0) {
       const ph = bossPhase(m.hp, m.maxHp);
       if ((m.phase || 0) < ph) {
         m.phase = ph;
@@ -548,25 +639,29 @@ function updateMonsters(dt) {
         burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 20, 3);
         if (ph === 2) {
           const mhp = Math.max(1, Math.round(m.maxHp * 0.12));
+          const minions = [];
           for (let k = 0; k < 2; k++) {
-            const minion = G.cmap
+            minions.push(G.cmap
               ? { col: G.cmap.path[0][0], y: G.cmap.path[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }
-              : { col: Math.floor(G.rng() * MC()), y: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 };
-            G.monsters.push({ ...minion, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
+              : { col: Math.floor(G.rng() * MC()), y: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 });
           }
+          spawnMonsters(minions);
         }
       }
     }
     const dot = tickMonsterEffects(m, dt);
     if (dot > 0) m.hp -= dot;
+    // 行走：用行为层合成的有效速度（光环/狂暴/事件加成）
+    const effRatio = m.speed ? (m._effSpeed || m.speed) / m.speed : 1;
     if (G.cmap) {
       // 自定义地图：沿路径行走
-      if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * dt >= 0) {
-        const arrived = stepPathMonster(m, dt, G.cmap.path);
+      if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * effRatio * dt >= 0) {
+        const arrived = stepPathMonster(m, dt * effRatio, G.cmap.path);
         if (arrived) {
           G.monsters.splice(i, 1);
           if (m.hp <= 0) continue; // 已被打死的怪不再扣血（殉爆溅射误伤）
-          G.life--;
+          G.life -= ENEMY_TYPES[m.etype]?.leakDmg || 1;
+          G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
           SFX.leak();
           flashRed();
           if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life, w: G.wave });
@@ -574,14 +669,26 @@ function updateMonsters(dt) {
           continue;
         }
       } else {
-        m.dist += m.speed * (m.slowF ?? 1) * dt; // 还没进图，只推进距离
+        m.dist += m.speed * (m.slowF ?? 1) * effRatio * dt; // 还没进图，只推进距离
       }
     } else {
-      m.y += m.speed * (m.slowF ?? 1) * dt;
+      m.y += m.speed * (m.slowF ?? 1) * effRatio * dt;
     }
     if (m.hp <= 0) {
+      // 死亡结算（OVERNIGHT-002）：复活词缀可原地起跳
+      const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: G.blocks, monsters: G.monsters, wave: G.wave });
+      if (dev.some(e => e.kind === 'revive')) {
+        for (const e of dev) if (e.kind === 'revive') { toast('⚰️ 它复活了！', 1600); burst(m.col + 0.5, Math.max(0.2, m.y), '#a78bfa', 16, 2); }
+        continue;
+      }
+      for (const e of dev) {
+        if (e.kind === 'split') { toast('🪄 分裂怪散成一堆小怪！', 1500); }
+        else if (e.kind === 'stun') { toast('💥 自爆！周围塔被震瘫！', 1600); burst(e.block.col + 0.5, e.block.row + 0.5, '#f43f5e', 14, 2.5); }
+        else if (e.kind === 'enrage') { toast('👑 指挥官阵亡，全军狂暴！', 1800); }
+      }
       G.monsters.splice(i, 1);
       G.kills++; G.save.kills++;
+      G.codex.kills[m.etype || 'grunt'] = (G.codex.kills[m.etype || 'grunt'] || 0) + 1;
       G.gold += Math.round(killGold(G.wave) * (1 + 0.2 * G.buffs.gold));
       burst(m.col + 0.5, Math.max(0.2, m.y), m.boss ? '#f43f5e' : '#f97316', m.boss ? 26 : 10);
       SFX.gold();
@@ -603,19 +710,6 @@ function updateMonsters(dt) {
           }
         }
       }
-      // 分裂词缀（2026-12-06 P1）：死亡分裂2只30%血小怪
-      if (m.affix === 'splitter' && !m.boss) {
-        const shp = Math.max(1, Math.round(m.maxHp * 0.3));
-        for (let k = 0; k < 2; k++) {
-          G.monsters.push({
-            col: m.col + (k === 0 ? -0.3 : 0.3), y: Math.max(0.2, m.y - 0.2),
-            dist: m.dist, hp: shp, maxHp: shp, speed: m.speed, boss: false, delay: 0,
-            slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
-            id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0,
-          });
-        }
-        toast('🪄 分裂怪散成两只小怪！', 1500);
-      }
       // 多人BOSS（2026-12-06 P1）：合作模式击杀BOSS双方各得金币
       if (m.boss && G.mp.coop && G.mp.isHost) {
         G.gold += COOP_BOSS_GOLD;
@@ -632,7 +726,8 @@ function updateMonsters(dt) {
     if (!G.cmap && m.y >= ROWS + 0.3) {
       G.monsters.splice(i, 1);
       if (m.hp <= 0) continue; // 已被打死的怪不再扣血
-      G.life--;
+      G.life -= ENEMY_TYPES[m.etype]?.leakDmg || 1;
+      G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
       SFX.leak();
       flashRed();
       if (G.mp.on && !G.mp.coop) mpSend({ t: 'life', v: G.life, w: G.wave });
@@ -682,7 +777,9 @@ function loop(now) {
         G.mp.snapT = 0;
         mpSend({
           t: 'ms', life: G.life, wave: G.wave, wa: G.waveActive,
-          m: G.monsters.map(m => [m.id, +m.dist.toFixed(3), Math.max(0, Math.round(m.hp)), m.maxHp, m.boss ? 1 : 0, +m.speed.toFixed(4), +(m.slowF ?? 1).toFixed(2), +Math.max(0, m.hitT || 0).toFixed(2)]),
+          m: G.monsters.map(m => [m.id, +m.dist.toFixed(3), Math.max(0, Math.round(m.hp)), m.maxHp, m.boss ? 1 : 0, +m.speed.toFixed(4), +(m.slowF ?? 1).toFixed(2), +Math.max(0, m.hitT || 0).toFixed(2),
+            ENEMY_LIST.indexOf(m.etype || 'grunt'), Math.round(m.shield || 0), m.stealthed ? 1 : 0,
+            m.bossType ? BOSS_LIST.indexOf(m.bossType) : -1, (m.affixes || []).join('|')]),
         });
       }
     }
@@ -690,9 +787,11 @@ function loop(now) {
 
   // 球物理：画了玩家区域的地图，每颗球只在主人区域内弹（区域边界当墙反弹）。
   // 疾风弹珠叠高后单帧位移可能超过一格，按位移细分步长，防止一帧穿墙越区（2026-12-06）
-  const maxMove = BALL_SPEED * (1 + 0.08 * G.buffs.speed) * dt;
+  // 战场减速事件（OVERNIGHT-002）：弹珠速度 ×0.7
+  const chillK = G.chillT > 0 ? 0.7 : 1;
+  const maxMove = BALL_SPEED * (1 + 0.08 * G.buffs.speed) * dt * chillK;
   const sub = Math.max(1, Math.ceil(maxMove / 0.2));
-  const sdt = dt / sub;
+  const sdt = (dt / sub) * chillK;
   for (let s = 0; s < sub; s++) {
   for (const b of G.balls) {
     const evs = stepBall(b, sdt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
@@ -707,6 +806,8 @@ function loop(now) {
         G.sp = Math.min(SP_MAX, G.sp + SP_PER_FIRE * (1 + 0.25 * G.buffs.sp));
         // 聚宝弹珠遗物（2026-12-06 P1）：每次撞塔额外+1金币
         if (G.relics.includes('luckball')) G.gold += 1;
+        // 被自爆震瘫的塔不出手（OVERNIGHT-002）
+        if ((bl.stunT || 0) > 0) continue;
         // 职业羁绊 + 局内升级加成（2026-12-06 P0）
         const syn = synergyOpts(classCounts(G.blocks));
         syn.goldMult *= 1 + 0.2 * G.buffs.gold;
@@ -718,10 +819,32 @@ function loop(now) {
         if (G.relics.includes('crit')) { syn.critChance = 0.15; syn.rng = G.rng; }
         if (G.relics.includes('chain')) syn.chainAdd = 2;
         if (G.relics.includes('frost')) syn.frostAdd = 0.2;
+        // 敌军战术生态（OVERNIGHT-002）：护盾/护甲/弱点/干扰光环结算 + 反震冷却
+        syn.damageHook = (m, d, type, splash) => {
+          // 吸血词缀：30%伤害转为治疗周围友军
+          if (m.affixes?.includes('vampire') && d > 0) {
+            const heal = d * 0.3;
+            for (const o of G.monsters) {
+              if (o !== m && o.hp > 0 && o.hp < o.maxHp && Math.hypot(o.col - m.col, o.y - m.y) <= 2) {
+                o.hp = Math.min(o.maxHp, o.hp + heal);
+              }
+            }
+          }
+          return enemyDamage(m, d, type, splash);
+        };
+        syn.onHitHook = (m) => enemyOnHit(m, bl.type);
+        // 战场迷雾：25% 概率落空（OVERNIGHT-002 G5）
+        if (G.fogT > 0 && G.rng() < 0.25) {
+          floatText(bl.col + 0.5, bl.row, '🌫️ 落空', '#94a3b8');
+          continue;
+        }
+        // 隐身单位无法被选中（OVERNIGHT-002 G1）
+        const targets = G.monsters.filter(m => m.hp > 0 && !m.stealthed);
         // 只有真的出了手才进冷却：有怪在场必攻击（2026-12-05），没怪不空转冷却
-        const fxs = fireBlock(bl, G.monsters, syn);
+        const fxs = fireBlock(bl, targets, syn);
         if (fxs.length) {
-          bl.cd = BLOCK_COOLDOWN * (1 - 0.12 * G.buffs.cd);
+          bl.cd = BLOCK_COOLDOWN * (1 - 0.12 * G.buffs.cd) + (bl._cdPenalty || 0);
+          bl._cdPenalty = 0;
           // 合作模式队友端：出手事件报给房主，由房主对共享怪物结算伤害
           if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'fire', col: bl.col, row: bl.row, type: bl.type, star: bl.star });
           for (const f of fxs) {
@@ -762,8 +885,11 @@ function loop(now) {
       }
     }
   }
-  // 方块冷却
-  for (const bl of G.blocks) if (bl.cd > 0) bl.cd -= dt;
+  // 方块冷却 + 震瘫衰减（OVERNIGHT-002）
+  for (const bl of G.blocks) { if (bl.cd > 0) bl.cd -= dt; if ((bl.stunT || 0) > 0) bl.stunT -= dt; }
+  // 迷雾/减速事件计时（OVERNIGHT-002）
+  if (G.fogT > 0) G.fogT -= dt;
+  if (G.chillT > 0) G.chillT -= dt;
   // 受击白闪衰减
   for (const m of G.monsters) if (m.hitT > 0) m.hitT -= dt;
 
@@ -814,6 +940,9 @@ function buildSprites() {
   for (const id of Object.keys(BLOCK_TYPES)) SPR.towers[id] = makeTowerSprite(id);
   SPR.monsters.normal = [0, 1, 2].map(v => makeMonsterSprite(false, v));
   SPR.monsters.boss = makeMonsterSprite(true, 0);
+  // 兵种精灵（OVERNIGHT-002）：每个兵种独立外观
+  SPR.monsters.types = {};
+  for (const id of ENEMY_LIST) SPR.monsters.types[id] = makeEtypeSprite(id);
   SPR.ball = makeBallSprite();
   SPR.glow = makeGlowSprite();
   SPR.wall = makeWallSprite();
@@ -1048,6 +1177,19 @@ function makeMonsterSprite(boss, variant) {
   return c;
 }
 
+// 兵种精灵（OVERNIGHT-002 G1）：基础怪 + 兵种色环 + 兵种图标角标
+function makeEtypeSprite(etype) {
+  const base = makeMonsterSprite(false, 0);
+  const t = ENEMY_TYPES[etype];
+  const { c, g } = spriteCtx(cell);
+  g.drawImage(base, 0, 0, cell, cell);
+  g.strokeStyle = t.color; g.lineWidth = Math.max(2, cell * 0.06);
+  g.beginPath(); g.arc(cell / 2, cell / 2, cell * 0.44, 0, Math.PI * 2); g.stroke();
+  g.font = `${cell * 0.3}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(t.icon, cell * 0.82, cell * 0.2);
+  return c;
+}
+
 // 弹珠：暖金渐变 + 高光点
 function makeBallSprite() {
   const d = Math.ceil(BALL_R() * cell * 2) + 4;
@@ -1267,22 +1409,36 @@ function draw() {
       rr(ctx, x + 3, y + 3, cell - 6, (cell - 6) * (bl.cd / BLOCK_COOLDOWN), 6);
       ctx.fill();
     }
+    // 被自爆震瘫的塔（OVERNIGHT-002）：灰罩 + 💫
+    if ((bl.stunT || 0) > 0) {
+      ctx.fillStyle = 'rgba(100,116,139,0.5)';
+      rr(ctx, x + 2, y + 2, cell - 4, cell - 4, 6); ctx.fill();
+      ctx.font = `${cell * 0.3}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('💫', x + cell / 2, y + cell / 2);
+    }
   }
 
-  // 怪物：贴地阴影 + 呼吸挤压 + 受击白闪 + 血条
+  // 怪物：贴地阴影 + 呼吸挤压 + 受击白闪 + 血条（OVERNIGHT-002：兵种外观/隐身/护盾/预警）
   for (const m of G.monsters) {
     const x = m.col * cell + cell / 2, y = m.y * cell;
     const r = cell * (m.boss ? 0.38 : 0.3);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(x, y + r * 1.05, r * 0.75, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
     const wob = 1 + 0.05 * Math.sin(G.time * 10 + (m.seed || 0));
-    const vlist = m.boss ? [SPR.monsters.boss] : SPR.monsters.normal;
-    const spr = vlist[Math.floor(((m.seed || 0) / (Math.PI * 2)) * vlist.length) % vlist.length];
+    let spr;
+    if (m.boss) spr = SPR.monsters.boss;
+    else if (m.etype && SPR.monsters.types && SPR.monsters.types[m.etype]) spr = SPR.monsters.types[m.etype];
+    else {
+      const vlist = SPR.monsters.normal;
+      spr = vlist[Math.floor(((m.seed || 0) / (Math.PI * 2)) * vlist.length) % vlist.length];
+    }
     const dsz = cell * (m.boss ? 0.9 : 0.78);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1 / wob, wob);
+    if (m.stealthed) ctx.globalAlpha = 0.3; // 隐身：半透明（OVERNIGHT-002）
     ctx.drawImage(spr, -dsz / 2, -dsz / 2, dsz, dsz);
+    ctx.globalAlpha = 1;
     if ((m.hitT || 0) > 0) {
       ctx.fillStyle = `rgba(255,255,255,${Math.min(0.75, m.hitT / 0.12 * 0.75)})`;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
@@ -1293,15 +1449,38 @@ function draw() {
       ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
     }
+    // 护盾（OVERNIGHT-002）：蓝色弧环
+    if ((m.shield || 0) > 0) {
+      ctx.strokeStyle = 'rgba(96,165,250,0.85)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x, y, r + 5.5, -0.25 * Math.PI, 1.25 * Math.PI); ctx.stroke();
+    }
+    // BOSS技能预警（OVERNIGHT-002 G6）：红色脉冲环 + ⚠️
+    if ((m._tele || 0) > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(G.time * 12);
+      ctx.strokeStyle = `rgba(244,63,94,${0.4 + 0.5 * pulse})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, r + 8 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = `${cell * 0.3}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⚠️', x, y - r - 24);
+    }
     const bw = cell * 0.7, ratio = Math.max(0, m.hp / m.maxHp);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     rr(ctx, x - bw / 2, y - r - 9, bw, 4.5, 2); ctx.fill();
     ctx.fillStyle = ratio > 0.5 ? '#4ade80' : ratio > 0.25 ? '#facc15' : '#f43f5e';
     if (ratio > 0) { rr(ctx, x - bw / 2, y - r - 9, Math.max(2, bw * ratio), 4.5, 2); ctx.fill(); }
-    // 词缀角标（2026-12-06 P1）：血条上方显示词缀图标
-    if (m.affix && AFFIXES[m.affix]) {
-      ctx.font = `${cell * 0.26}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(AFFIXES[m.affix].icon, x, y - r - 18);
+    // 词缀角标（OVERNIGHT-002 G3）：血条上方显示词缀图标（兼容旧单词缀字段）
+    const affList = m.affixes && m.affixes.length ? m.affixes : (m.affix ? [m.affix] : []);
+    if (affList.length) {
+      ctx.font = `${cell * 0.24}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      affList.forEach((a, i) => {
+        const info = ELITE_AFFIXES[a] || AFFIXES[a];
+        if (info) ctx.fillText(info.icon, x + (i - (affList.length - 1) / 2) * cell * 0.26, y - r - 18);
+      });
+    }
+    // BOSS名条（OVERNIGHT-002 G6）
+    if (m.bossType && BOSSES[m.bossType]) {
+      ctx.font = `bold ${cell * 0.2}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = BOSSES[m.bossType].color;
+      ctx.fillText(BOSSES[m.bossType].icon + BOSSES[m.bossType].name, x, y - r - 30);
     }
   }
 
@@ -1384,6 +1563,11 @@ function resetGame() {
   G.relics = []; G.relicOffer = null; G.featherUsed = false; G.vampCount = 0;
   G.luckyCells = []; G.evoChoice = null; G.mergeCount = 0;
   G.surgeNext = false; G.surgeActive = false; G.frenzyNext = false; G.endless = false;
+  // 敌军战术生态（OVERNIGHT-002）：波次种子、事件与图鉴逐局快照
+  G.waveSeed = (Date.now() & 0xffffffff) >>> 0;
+  G.waveEvents = []; G.fogT = 0; G.chillT = 0; G.wavePreview = null;
+  G._codex0 = JSON.parse(JSON.stringify(G.codex));
+  hidePreview();
   $('upgradeOv').classList.add('hide');
   $('relicOv').classList.add('hide');
   $('evoOv').classList.add('hide');
@@ -1455,10 +1639,21 @@ function finish(win) {
   $('resTitle').textContent = win ? '🏆 通关胜利！' : '💀 基地失守';
   $('resTitle').style.color = win ? '#fbbf24' : '#f43f5e';
   $('resSub').textContent = G.cmap ? `自定义地图「${G.cmap.name}」` : (G.endless ? '♾️ 无尽模式' : '经典 15 波');
+  // 敌人战斗统计（OVERNIGHT-002 G7）：本局各兵种击杀/漏过
+  const c0 = G._codex0 || { kills: {}, leaked: {} };
+  const eTypes = new Set([...Object.keys(G.codex.kills), ...Object.keys(G.codex.leaked)]);
+  const enemyLines = [...eTypes].filter(t => ENEMY_TYPES[t])
+    .map(t => {
+      const k = (G.codex.kills[t] || 0) - (c0.kills?.[t] || 0);
+      const l = (G.codex.leaked[t] || 0) - (c0.leaked?.[t] || 0);
+      if (k <= 0 && l <= 0) return '';
+      return `<div>${ENEMY_TYPES[t].icon} ${ENEMY_TYPES[t].name}：击杀 <b>${k}</b>${l ? ` · 漏过 <b style="color:#f43f5e">${l}</b>` : ''}</div>`;
+    }).join('');
   $('resStats').innerHTML = `
     <div>到达波次：<b>${G.wave}${G.endless ? '/♾️' : '/' + WAVES_TOTAL}</b></div>
     <div>击杀数：<b>${G.kills}</b></div>
     ${G.relics.length ? `<div>遗物：${G.relics.map(id => RELICS.find(r => r.id === id)).filter(Boolean).map(r => r.icon + r.name).join('、')}</div>` : ''}
+    ${enemyLines ? `<div style="text-align:left;margin-top:6px">${enemyLines}</div>` : ''}
     <div>历史最高波次：<b>${G.save.bestWave}</b> · 通关 <b>${G.save.wins}</b> 次 · 累计击杀 <b>${G.save.kills}</b></div>
     ${G.mp.coop ? '<div>🤝 合作模式 · 与队友共守一片地图</div>'
       : G.mp.coopInd ? `<div>🛡️ 独立棋盘合作 · ${win ? '团队胜利！' : G.mp.mateDead ? '队友也已倒下' : '等待队友继续战斗…'}</div>`
@@ -1605,6 +1800,53 @@ function renderLib() {
   });
 }
 
+// ---------- 敌人图鉴（OVERNIGHT-002 G7） ----------
+$('codexBtn').onclick = () => { SFX.click(); renderCodex(); $('codexOv').classList.remove('hide'); };
+$('codexCloseBtn').onclick = () => { SFX.click(); $('codexOv').classList.add('hide'); };
+function renderCodex() {
+  const box = $('codexList');
+  const sec = (t) => `<div style="margin:10px 0 4px;font-weight:bold;color:#fbbf24">${t}</div>`;
+  let html = sec('敌兵图鉴（击杀 / 漏过 / 威胁）');
+  for (const id of ENEMY_LIST) {
+    const t = ENEMY_TYPES[id];
+    const k = G.codex.kills[id] || 0, l = G.codex.leaked[id] || 0;
+    const met = k + l > 0 || (G.codex.met[id] || 0) > 0;
+    html += `<div style="text-align:left;background:rgba(15,23,42,0.7);border:1px solid ${t.color}55;border-radius:10px;padding:8px 12px;margin:4px 0">
+      <div><b style="color:${t.color}">${t.icon} ${t.name}</b> <small style="color:#64748b">威胁 ${threatStars(t.threat || 1)}</small>
+      <small style="color:#94a3b8">　击杀 ${k} · 漏过 ${l}${met ? '' : ' · 尚未遭遇'}</small></div>
+      <div style="font-size:12px;color:#cbd5e1;margin-top:2px">${t.desc}</div>
+      ${t.weakTip ? `<div style="font-size:12px;color:#7dd3fc;margin-top:2px">弱点：${t.weakTip}</div>` : ''}
+      <div style="font-size:12px;color:#facc15;margin-top:2px">应对：${t.tip}</div>
+    </div>`;
+  }
+  html += sec('精英词缀（12种，最多叠2条，互斥词缀不共存）');
+  for (const id of Object.keys(ELITE_AFFIXES)) {
+    const a = ELITE_AFFIXES[id];
+    html += `<div style="text-align:left;font-size:13px;margin:2px 0">${a.icon} <b>${a.name}</b>：<span style="color:#94a3b8">${a.desc}</span></div>`;
+  }
+  html += sec('BOSS军团（3种，各3阶段，技能有预警与反制窗口）');
+  for (const id of BOSS_LIST) {
+    const b = BOSSES[id];
+    html += `<div style="text-align:left;background:rgba(15,23,42,0.7);border:1px solid ${b.color}66;border-radius:10px;padding:8px 12px;margin:4px 0">
+      <div><b style="color:${b.color}">${b.icon} ${b.name}</b></div>
+      <div style="font-size:12px;color:#cbd5e1;margin-top:2px">${b.desc}</div>
+      <div style="font-size:12px;color:#4ade80;margin-top:2px">反制：${b.counterTip}</div>
+    </div>`;
+  }
+  html += sec('战场事件（10种，波内随时触发）');
+  for (const id of EVENT_LIST) {
+    const e = BATTLE_EVENTS[id];
+    html += `<div style="text-align:left;font-size:13px;margin:2px 0">${e.icon} <b>${e.name}</b>：<span style="color:#94a3b8">${e.desc}</span></div>`;
+  }
+  html += sec('战术组合（8种，兵种间真实协同）');
+  for (const id of COMBO_LIST) {
+    const c = COMBOS[id];
+    const members = c.members.map(([t, n]) => `${ENEMY_TYPES[t].icon}×${n}`).join(' ');
+    html += `<div style="text-align:left;font-size:13px;margin:2px 0">${c.icon} <b>${c.name}</b>：<span style="color:#94a3b8">${members}——${c.desc}</span></div>`;
+  }
+  box.innerHTML = html;
+}
+
 // ---------- 联机 1V1 / 合作（MQTT） ----------
 // 内置合作地图（用户 2026-12-05 提供）：7×13，一条路，上下各一块玩家区域
 const COOP_MAP = {"v":1,"name":"合作地图","cols":7,"rows":13,"path":[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,6],[6,6],[6,12]],"towerCells":[[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[6,3],[5,3],[4,3],[3,3],[2,3],[1,3],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[0,12],[1,12],[2,12],[3,12],[4,12],[5,12],[5,11],[4,11],[3,11],[2,11],[1,11],[0,11],[0,10],[1,10],[2,10],[3,10],[4,10],[5,10],[5,9],[4,9],[3,9],[2,9],[1,9],[0,9],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[0,7],[1,7],[2,7],[3,7],[4,7],[5,7]],"walls":[],"players":[],"playerAreas":[[[0,7],[1,7],[2,7],[3,7],[4,7],[5,8],[5,7],[4,8],[3,8],[2,8],[1,8],[0,8],[0,9],[1,9],[2,9],[3,9],[4,9],[5,9],[5,10],[4,10],[3,10],[2,10],[1,10],[0,10],[0,11],[1,11],[2,11],[3,11],[4,11],[5,11],[5,12],[4,12],[3,12],[2,12],[1,12],[0,12]],[[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[6,2],[5,2],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],[4,2],[2,2],[4,3],[5,3],[6,3],[6,4],[5,4],[4,4],[3,4],[2,4],[1,4],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5]]]};
@@ -1702,21 +1944,25 @@ function mpOnMsg(msg) {
       mpSend({ t: 'seed', seed });
     }
     G.rng = createRng(seed);
+    G.waveSeed = seed;
     $('mpStatus').textContent = G.mp.coop ? '队友已加入！' : '对手已加入！';
     setTimeout(startGame, 600);
   } else if (msg.t === 'seed') {
     G.rng = createRng(msg.seed);
+    G.waveSeed = msg.seed;
     setTimeout(startGame, 600);
   } else if (msg.t === 'ind') {
     // 独立棋盘合作：同一张经典图、同种子，各守各盘，一人通关全队胜
     G.mp.coopInd = true;
     G.rng = createRng(msg.seed);
+    G.waveSeed = msg.seed;
     $('mpStatus').textContent = '已加入独立棋盘合作房间！';
     setTimeout(startGame, 600);
   } else if (msg.t === 'coop') {
     G.mp.coop = true; G.mp.myIdx = 1;
     G.cmap = msg.map; refreshCmapZones();
     G.rng = createRng(msg.seed);
+    G.waveSeed = msg.seed;
     $('mpStatus').textContent = '已加入合作房间！';
     setTimeout(startGame, 600);
   } else if (msg.t === 'life' && !G.mp.coop) {
@@ -1772,6 +2018,7 @@ function mpOnMsg(msg) {
     }
   } else if (msg.t === 'restart' && G.mp.coop && !G.mp.isHost) {
     G.rng = createRng(msg.seed);
+    G.waveSeed = msg.seed;
     startGame();
   } else if (msg.t === 'leave') {
     toast(G.mp.coop ? '队友已离开' : '对手已离开', 2500);
@@ -1821,14 +2068,17 @@ function coopApplySnapshot(msg) {
   if (typeof msg.wa === 'boolean') G.waveActive = msg.wa;
   const seen = new Set();
   for (const a of msg.m) {
-    const [id, dist, hp, maxHp, boss, speed, slowF, hitT] = a;
+    const [id, dist, hp, maxHp, boss, speed, slowF, hitT, etypeIdx, shield, stealthed, bossIdx, affixStr] = a;
     seen.add(id);
     let m = G.monsters.find(x => x.id === id);
     if (!m) {
-      m = { id, dist, hp, maxHp, boss: !!boss, speed, slowF, slowT: 0, poisonDps: 0, poisonT: 0, seed: Math.random() * Math.PI * 2, hitT: 0 };
+      m = { id, dist, hp, maxHp, boss: !!boss, speed, slowF, slowT: 0, poisonDps: 0, poisonT: 0, seed: Math.random() * Math.PI * 2, hitT: 0,
+        etype: ENEMY_LIST[etypeIdx] || 'grunt', affixes: (affixStr || '').split('|').filter(Boolean) };
+      if (bossIdx >= 0) m.bossType = BOSS_LIST[bossIdx];
       G.monsters.push(m);
     }
     m.dist = dist; m.hp = hp; m.maxHp = maxHp; m.slowF = slowF;
+    m.shield = shield || 0; m.stealthed = !!stealthed;
     if (hitT > (m.hitT || 0)) m.hitT = hitT;
     if (dist >= 0) stepPathMonster(m, 0, G.cmap.path);
     else { m.col = G.cmap.path[0][0]; m.y = G.cmap.path[0][1]; }

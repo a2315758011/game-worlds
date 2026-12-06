@@ -25,7 +25,7 @@ page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text())
 page.on('pageerror', e => pageErrors.push(String(e)));
 
 // ---------- 1. 加载与菜单 ----------
-await page.goto(`${BASE}/index.html`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
 await page.waitForSelector('#startBtn', { state: 'visible', timeout: 60000 });
 await page.waitForTimeout(1500);
 ok(await page.isVisible('#menu'), '菜单浮层可见');
@@ -61,6 +61,8 @@ ok(fxSeen, '抽卡出现上场动画');
 ok(gold1 >= gold0 - 25 && (gold1 - (gold0 - 25)) % 2 === 0, `抽卡扣款正确（${gold0}→${gold1}，含战场收入）`);
 
 // ---------- 4. 波次推进：不操作，让怪漏到家直至失败结算 ----------
+// P1 后无操作局存活能力变强（凤凰之羽/吸血遗物等），用调试钩子压低生命加速进入失败结算
+await page.evaluate(() => { if (window.__G) window.__G.life = 1; });
 await page.waitForSelector('#result:not(.hide)', { timeout: 420000 });
 const resTitle = (await page.textContent('#resTitle')).trim();
 ok(/失败|胜利|基地失守|通关/.test(resTitle), `结算浮层出现（${resTitle}）`);

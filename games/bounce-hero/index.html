@@ -153,6 +153,17 @@
     80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
     100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0; }
   }
+  /* ---------- 下一波预览（OVERNIGHT-002 G7） ---------- */
+  #wavePreview {
+    position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.92); border: 1px solid rgba(244,63,94,0.5);
+    border-radius: 10px; padding: 6px 14px; font-size: 12.5px; z-index: 15;
+    color: #e2e8f0; opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+    max-width: 92vw; text-align: center;
+  }
+  #wavePreview.show { opacity: 1; }
+  /* ---------- 敌人图鉴（OVERNIGHT-002 G7） ---------- */
+  #codexList { max-width: 420px; width: 100%; max-height: 56vh; overflow-y: auto; text-align: left; font-size: 13px; }
   /* ---------- Toast ---------- */
   #toast {
     position: fixed; top: 18%; left: 50%; transform: translateX(-50%) translateY(-8px);
@@ -193,10 +204,11 @@
       <div id="deckChips"></div>
     </div>
     <button class="big" id="startBtn">开始游戏</button>
-    <div class="row" style="display:flex;gap:8px">
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
       <button class="ghost" id="customBtn">🗺 自定义关卡</button>
       <button class="ghost" id="libBtn">📚 我的关卡</button>
       <button class="ghost" id="simBtn">🔬 阵容模拟</button>
+      <button class="ghost" id="codexBtn">📖 敌人图鉴</button>
     </div>
     <div class="stats"><a href="editor.html" style="color:#38bdf8;text-decoration:none;">🎨 打开地图编辑器</a></div>
     <div id="mpBox">
@@ -245,6 +257,12 @@
     <button class="ghost" id="libCloseBtn">关闭</button>
   </div>
 
+  <div id="codexOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">📖 敌人图鉴 · 战斗情报</h2>
+    <div id="codexList"></div>
+    <button class="ghost" id="codexCloseBtn">关闭</button>
+  </div>
+
   <div id="result" class="overlay hide">
     <h1 id="resTitle">通关胜利！</h1>
     <div class="sub" id="resSub"></div>
@@ -254,6 +272,7 @@
     <button class="ghost" id="menuBtn">回主菜单</button>
   </div>
 
+  <div id="wavePreview"></div>
   <div id="toast"></div>
   <script src="mqtt.min.js"></script>
   <script type="module" src="main.js"></script>
