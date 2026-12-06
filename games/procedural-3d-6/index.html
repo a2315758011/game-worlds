@@ -2696,6 +2696,13 @@ mpE('mpJoin').onclick = () => {
 const urlRoom = new URLSearchParams(location.search).get('room');
 if (urlRoom) setTimeout(() => mpEnter(urlRoom), 600);
 
+// ---------- FPS 显示（P 键切换，性能核验用） ----------
+const fpsBox = document.createElement('div');
+fpsBox.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;padding:5px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font:12px/1.4 monospace;font-weight:850;color:#9fe8a8;text-shadow:0 1px 2px #000;pointer-events:none;display:none;white-space:pre;';
+document.body.appendChild(fpsBox);
+let fpsShown = false, fpsFrames = 0, fpsLast = performance.now();
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat) { fpsShown = !fpsShown; fpsBox.style.display = fpsShown ? 'block' : 'none'; } });
+
 // ---------- 主循环 ----------
 const clock = new THREE.Clock();
 let regionTick = 0;
@@ -2703,6 +2710,8 @@ function loop(){
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  fpsFrames++;
+  if (now - fpsLast >= 500) { const fps = Math.round(fpsFrames * 1000 / (now - fpsLast)); fpsFrames = 0; fpsLast = now; if (fpsShown) fpsBox.textContent = `FPS ${fps} | Draw ${renderer.info.render.calls}`; }
   tuftTimeU.value = now * 0.001; tuftWindU.value = windAmp; // 草地风吹摆动
   lakeTimeU.value = now * 0.001; // 湖水波纹
   if (!over) {
