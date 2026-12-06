@@ -1239,6 +1239,7 @@ let lastHint = -99999;
 const NATU_KEY = 'natu_save_v1';
 const starsNeeded = lv => lv === 1 ? 5 : 5 * Math.pow(2, lv - 1);
 const natuHP = lv => 2000 + Math.pow(2, lv) + 200 * lv;
+const natuAtk = lv => 2000 + Math.pow(2, lv) + 200 * lv; // 攻击与血量同构成长：前期线性过渡+后期指数
 let natu = { onboardingDone: false, level: 1, fed: 0 };
 let regionExplored = {};
 let constDays = 0, constipated = false; // 便秘：饱腹感>80 连续累计满3个游戏日触发
@@ -2924,11 +2925,11 @@ function loop(){
           } else if (natuAtkCd <= 0) { // 攻击
             natuAtkCd = NATU_ATK_CD;
             natuG.rotation.y = Math.atan2(dx, dz);
-            if (tKind === 'mon') { tgt.hp -= 50; tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killMonster(tgt, '造物打跑了影子怪，掉下一颗星星 ⭐'); }
-            else if (tKind === 'bear') { tgt.hp--; tgt.flashT = 0.12; tgt.scale.setScalar(1.2); if (tgt.hp <= 0) killBear(tgt); }
-            else if (tKind === 'slime') { tgt.hp--; tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killSlime(tgt); }
+            if (tKind === 'mon') { tgt.hp -= Math.max(1, Math.round(natuAtk(natu.level) * 0.025)); tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killMonster(tgt, '造物打跑了影子怪，掉下一颗星星 ⭐'); }
+            else if (tKind === 'bear') { tgt.hp -= Math.max(1, Math.round(natuAtk(natu.level) / 2000)); tgt.flashT = 0.12; tgt.scale.setScalar(1.2); if (tgt.hp <= 0) killBear(tgt); }
+            else if (tKind === 'slime') { tgt.hp -= Math.max(1, Math.round(natuAtk(natu.level) / 2000)); tgt.flashT = 0.12; tgt.scale.setScalar(1.25); if (tgt.hp <= 0) killSlime(tgt); }
             else { // 攻击主角色
-              const dmg = natuHP(natu.level) * 0.02;
+              const dmg = natuAtk(natu.level) * 0.02;
               if (playerHP - dmg <= 0 && !over) {
                 playerHP = 0; over = true;
                 document.getElementById('winTitle').textContent = '😵 被它击倒了…';
