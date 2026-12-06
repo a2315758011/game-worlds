@@ -2890,6 +2890,7 @@ function loop(){
       // 开局靠近造物即触发引导（锁定文案）
       if (!natu.onboardingDone && nd < 2.6) spawnNatu();
       if (blobMesh.visible) blobMesh.scale.y = 1 + Math.sin(now/450) * 0.06; // 黑团轻微蠕动
+      const canFeedNow = natu.onboardingDone && !paperPending && invCount('⭐') > 0 && nd < 2.6;
       if (natu.sleeping) {
         natu.sleepT -= dt;
         playerHP = Math.min(natuHP(natu.level), playerHP + dt * 6); // 沉睡时玩家回血
@@ -2903,7 +2904,6 @@ function loop(){
         natuAura.material.opacity = 0.3 + Math.sin(now/400) * 0.1;
         // 中立造物 AI：醒着时索敌攻击，其它生物优先，主角色排最后
         natuAtkCd = Math.max(0, natuAtkCd - dt);
-        const canFeedNow = natu.onboardingDone && !paperPending && invCount('⭐') > 0 && nd < 2.6;
         let tgt = null, tKind = null, tD = 1e9;
         for (const m of monsters) { const d = Math.hypot(m.position.x - natuG.position.x, m.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = m; tKind = 'mon'; } }
         for (const b of bears) { const d = Math.hypot(b.position.x - natuG.position.x, b.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = b; tKind = 'bear'; } }
@@ -2943,40 +2943,41 @@ function loop(){
           if (wd > 0.6) { natuG.position.x += wx/wd * 1.2 * dt; natuG.position.z += wz/wd * 1.2 * dt; natuG.rotation.y = Math.atan2(wx, wz); natuG.position.y = Math.abs(Math.sin(now/260)) * 0.08; }
           else natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05;
         }
-        // 喂星星：走近它身上放星星，3D 场景里直接读条
-        if (canFeedNow) {
-          feedProg += dt / 1.2;
-          barBg.visible = barFill.visible = true;
-          barBg.position.set(natuG.position.x, 1.75, natuG.position.z);
-          barBg.quaternion.copy(camera.quaternion);
-          const w = Math.max(0.02, feedProg);
-          barFill.scale.x = w;
-          barFill.position.copy(barBg.position)
-            .add(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-1.24 * (1 - w) / 2));
-          barFill.quaternion.copy(camera.quaternion);
-          if (now - lastFeedHint > 9000) { lastFeedHint = now; say('⭐ 把星星放到它身上…'); }
-          if (feedProg >= 1) {
-            feedProg = 0;
-            invRemove('⭐', 1);
-            natu.fed++; qAdd('feed');
-            let leveled = false, metamorph = false;
-            if (natu.fed >= starsNeeded(natu.level)) {
-              const wasBlob = natu.level < BLOB_LV;
-              natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true;
-              qSet('natuLv', natu.level); spawnNatuLevelFx(); updateNatuForm();
-              metamorph = wasBlob && natu.level >= BLOB_LV; // 十级蜕变：黑团变兔子
-            }
-            natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡，玩家回血
-            barBg.visible = barFill.visible = false;
-            saveNatu();
-            updateHud();
-            if (metamorph) natuSay('它周身星光炸开，蜕去了黑团的外壳，露出了真正的模样！（Lv10）', 5200);
-            else if (leveled) natuSay(`它周身星光一闪，变强了！（Lv${natu.level}）继续喂它星星，它会一直成长`, 4200);
-            else say('它把星星收下了，蜷起来睡着了…');
+      }
+      // 喂星星：走近它身上放星星，3D 场景里直接读条（睡着也能喂，无限接受）
+      if (canFeedNow) {
+        feedProg += dt / 1.2;
+        barBg.visible = barFill.visible = true;
+        barBg.position.set(natuG.position.x, 1.75, natuG.position.z);
+        barBg.quaternion.copy(camera.quaternion);
+        const w = Math.max(0.02, feedProg);
+        barFill.scale.x = w;
+        barFill.position.copy(barBg.position)
+          .add(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(-1.24 * (1 - w) / 2));
+        barFill.quaternion.copy(camera.quaternion);
+        if (now - lastFeedHint > 9000) { lastFeedHint = now; say('⭐ 把星星放到它身上…'); }
+        if (feedProg >= 1) {
+          feedProg = 0;
+          const wasAsleep = natu.sleeping;
+          invRemove('⭐', 1);
+          natu.fed++; qAdd('feed');
+          let leveled = false, metamorph = false;
+          if (natu.fed >= starsNeeded(natu.level)) {
+            const wasBlob = natu.level < BLOB_LV;
+            natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true;
+            qSet('natuLv', natu.level); spawnNatuLevelFx(); updateNatuForm();
+            metamorph = wasBlob && natu.level >= BLOB_LV; // 十级蜕变：黑团变兔子
           }
-        } else {
-          feedProg = 0; barBg.visible = barFill.visible = false;
+          natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡（睡梦中喂则刷新沉睡），玩家回血
+          barBg.visible = barFill.visible = false;
+          saveNatu();
+          updateHud();
+          if (metamorph) natuSay('它周身星光炸开，蜕去了黑团的外壳，露出了真正的模样！（Lv10）', 5200);
+          else if (leveled) natuSay(`它周身星光一闪，变强了！（Lv${natu.level}）继续喂它星星，它会一直成长`, 4200);
+          else say(wasAsleep ? '它睡梦中把星星收下了…' : '它把星星收下了，蜷起来睡着了…');
         }
+      } else {
+        feedProg = 0; barBg.visible = barFill.visible = false;
       }
     }
   }
