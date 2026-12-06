@@ -1836,14 +1836,14 @@ let ambienceApi=null;
 import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); ambienceApi.setDance(myCF===2); }).catch(e=>console.warn('ambience module load failed',e));
 // 快乐包第1批：昼夜循环+星空 / 小地图 / F2截图 / 行走跳跃 / 下雨（dlc/quick-fun.js）
 let quickFunApi=null, quickFunJump=null;
-import('./dlc/quick-fun.js?v=2').then(m=>{
+import('./dlc/quick-fun.js?v=3').then(m=>{
   quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch,onShot:()=>{if(questApi)questApi.onEvent('shot',1);if(storyApi)storyApi.onEvent('shot',1);}});
   quickFunJump=m.jumpStep;
 }).catch(e=>console.warn('quick-fun module load failed',e));
 // 天气加强包：下雪/起雾/雷暴/流星雨（dlc/weather-plus.js）
 let weatherPlusApi=null;
 import('./dlc/weather-plus.js').then(m=>{
-  weatherPlusApi=m.initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer:()=>[playerX,playerZ],isTouch});
+  weatherPlusApi=m.initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer:()=>[playerX,playerZ],isTouch,onRain:v=>{if(quickFunApi)quickFunApi.setRain(v);}});
 }).catch(e=>console.warn('weather-plus module load failed',e));
 // 收集与经济包：金币/采集/种植/商店/图鉴（dlc/economy.js）
 let ecoApi=null;

@@ -1,7 +1,7 @@
 // 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨
-// 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch})
+// 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch,onRain})
 // 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
-// 约束：不改 index.html、不改其他模块；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
+// 约束：不改 index.html、不改其他模块；雨的渲染统一由 quick-fun 承担（onRain 钩子通知开关）；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
 
 // ---------- 纯逻辑：雾浓度（0..1 → FogExp2 density） ----------
 export function fogFactor(on, t, dt){
@@ -33,6 +33,7 @@ export function initWeatherPlus(ctx){
   const {THREE,scene,sun,skyMat,hemi,camera,toast}=ctx;
   const isTouch=!!ctx.isTouch;
   const getPlayer=ctx.getPlayer||(()=>[0,0]);
+  const onRain=ctx.onRain||(()=>{}); // 雨的渲染统一委托 quick-fun（本模块不自带雨粒子）
 
   // ---- 状态 ----
   let state={snow:false,fog:false,storm:false,meteor:false,rain:false};
@@ -197,7 +198,7 @@ export function initWeatherPlus(ctx){
     const mk=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='font-size:12px;font-weight:800;padding:6px 9px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0e8;color:#40536a;cursor:pointer';b.addEventListener('click',fn);box.appendChild(b);return b;};
     const bSnow=mk('❄️雪:关',()=>{state=weatherRules(state,{type:'toggle',key:'snow'});bSnow.textContent='❄️雪:'+(state.snow?'开':'关');});
     const bFog=mk('🌫雾:关',()=>{state=weatherRules(state,{type:'toggle',key:'fog'});bFog.textContent='🌫雾:'+(state.fog?'开':'关');});
-    const bStorm=mk('⛈雷暴:关',()=>{state=weatherRules(state,{type:'toggle',key:'storm'});bStorm.textContent='⛈雷暴:'+(state.storm?'开':'关');if(state.storm)toast('雷暴开启：自动带雨，小心闪电');});
+    const bStorm=mk('⛈雷暴:关',()=>{state=weatherRules(state,{type:'toggle',key:'storm'});bStorm.textContent='⛈雷暴:'+(state.storm?'开':'关');onRain(state.rain);if(state.storm)toast('雷暴开启：自动带雨，小心闪电');});
     const bMeteor=mk('☄️流星:关',()=>{state=weatherRules(state,{type:'toggle',key:'meteor'});bMeteor.textContent='☄️流星:'+(state.meteor?'开':'关');});
     document.body.appendChild(box);
   }
@@ -210,7 +211,11 @@ export function initWeatherPlus(ctx){
   }
   function setWeather(name){
     const map={snow:'snow',fog:'fog',storm:'storm',meteor:'meteor'};
-    if(map[name]){state=weatherRules(state,{type:'toggle',key:map[name]});return true;}
+    if(map[name]){
+      state=weatherRules(state,{type:'toggle',key:map[name]});
+      if(map[name]==='storm')onRain(state.rain); // 雷暴联动雨同步给 quick-fun
+      return true;
+    }
     return false;
   }
   return {tick,setWeather,getWeather:()=>({...state}),fogD:()=>fogD};

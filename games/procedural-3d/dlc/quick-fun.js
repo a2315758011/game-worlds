@@ -151,7 +151,7 @@ export function initQuickFun(ctx){
   });
 
   // ---- 控制按钮 ----
-  let btns=null;
+  let btns=null, bRainEl=null;
   if(typeof document!=='undefined'){
     const box=document.createElement('div');
     box.id='qfBtns';
@@ -159,6 +159,7 @@ export function initQuickFun(ctx){
     const mk=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='font-size:12px;font-weight:800;padding:6px 9px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0e8;color:#40536a;cursor:pointer';b.addEventListener('click',fn);box.appendChild(b);return b;};
     const bDay=mk('🌤昼夜:开',()=>{dayOn=!dayOn;bDay.textContent='🌤昼夜:'+(dayOn?'开':'关');toast(dayOn?'昼夜循环开启，4分钟一天':'时间已暂停');});
     const bRain=mk('🌧雨:关',()=>{rainOn=!rainOn;bRain.textContent='🌧雨:'+(rainOn?'开':'关');});
+    bRainEl=bRain;
     const bShot=mk('📸截图(F2)',shot);
     document.body.appendChild(box);
     btns=box;
@@ -209,5 +210,5 @@ export function initQuickFun(ctx){
     tickRain(dt);
     tickMap();
   }
-  return {tick, shot, setDay:v=>{dayOn=!!v;}, setRain:v=>{rainOn=!!v;}, sunState:()=>sunState(phase)};
+  return {tick, shot, setDay:v=>{dayOn=!!v;}, setRain:v=>{rainOn=!!v;if(bRainEl)bRainEl.textContent='🌧雨:'+(rainOn?'开':'关');}, sunState:()=>sunState(phase)};
 }
