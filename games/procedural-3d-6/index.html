@@ -940,6 +940,7 @@ let marksDirty = false; // 性能配对：标记环只在树倒事件时重算�
 // ---------- 背包物品栏：8 格，每格最多叠 9 个 ----------
 const INV_SLOTS = 8, STACK_MAX = 9;
 const inv = [];
+window.__invLoaded = false; // 背包持久化：存档载入完成后，任何背包变更即写档
 const invEl = document.getElementById('inv');
 function renderInv(){
   let h = '';
@@ -949,6 +950,7 @@ function renderInv(){
   }
   invEl.innerHTML = h;
   if (window.__updateCraftBtn) window.__updateCraftBtn();
+  if (window.__invLoaded) saveNatu(); // 背包持久化：真实变更即写档（初始渲染在载入前，不触发）
 }
 function invAdd(icon, n = 1){
   for (const it of inv) if (it.icon === icon && it.count + n <= STACK_MAX) { it.count += n; renderInv(); return true; }
@@ -1359,9 +1361,10 @@ const natuAtk = lv => 2000 + Math.pow(2, lv) + 200 * lv; // 攻击与血量同�
 let natu = { onboardingDone: false, level: 1, fed: 0 };
 let regionExplored = {};
 let constDays = 0, constipated = false; // 便秘：饱腹感>80 连续累计满3个游戏日触发
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; } } catch(e) {}
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } } } catch(e) {}
+window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 3, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })) })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
