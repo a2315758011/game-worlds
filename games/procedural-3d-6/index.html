@@ -870,7 +870,7 @@ function spawnMonsters(){
     const eL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), monEyeMat); eL.position.set(-0.18, 0.2, 0.6); g.add(eL);
     const eR = eL.clone(); eR.position.x = 0.18; g.add(eR);
     g.position.set(x, groundHeight(x, z) + 0.7, z);
-    g.hp = 50; g.hitCd = 0; g.atkCd = 0; g.flashT = 0;
+    g.hp = 75; g.hitCd = 0; g.atkCd = 0; g.flashT = 0;
     scene.add(g); monsters.push(g);
   }
 }
@@ -2461,7 +2461,7 @@ function drawBar(key, wx, wy, wz, ratio, color){
 }
 function drawBars(){
   drawBar('p', pos.x, barTopY(player, 3.3) + 0.12, pos.z, playerHP / natuHP(natu.level), '#d94a3a');
-  monsters.forEach((m, i) => drawBar('m' + i, m.position.x, barTopY(m, 0.7) + 0.12, m.position.z, m.hp / 50, '#8a4ad9'));
+  monsters.forEach((m, i) => drawBar('m' + i, m.position.x, barTopY(m, 0.7) + 0.12, m.position.z, m.hp / 75, '#8a4ad9'));
   bears.forEach((b, i) => {
     const bdx = pos.x - b.position.x, bdz = pos.z - b.position.z, bd = Math.hypot(bdx, bdz) || 1;
     drawBar('b' + i, b.position.x + bdx / bd * 0.75, barTopY(b, 1.85) + 0.12, b.position.z + bdz / bd * 0.75, b.hp / 3, '#c8922e');
