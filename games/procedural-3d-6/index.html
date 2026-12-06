@@ -448,7 +448,7 @@ function updateGrassSeason(){
 }
 // 风吹摆动：着色器内逐株摆动（根部固定、叶尖摆幅大），不占 CPU；幅度接天气风力
 const tuftTimeU = { value: 0 }, tuftWindU = { value: 1 };
-const tuftMat = new THREE.MeshStandardMaterial({color:0x3aa8a8, roughness:0.9});
+const tuftMat = new THREE.MeshStandardMaterial({color:0x3aa8a8, roughness:0.9, side:THREE.DoubleSide});
 tuftMat.onBeforeCompile = shader => {
   shader.uniforms.uTime = tuftTimeU;
   shader.uniforms.uWind = tuftWindU;
@@ -1931,6 +1931,49 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
 }
 { // 风车小屋：草地效果（随主题换色）
   regionPatch(REGIONS.find(r => r.id === 'r3').poly, grassPatchMat);
+}
+{ // 区域地皮草毯：r2/r3/r5 与湖边绿环铺满细密小草突起（单三角叶片，共享 tuftMat：随风摆、随季变色、随主题换色）
+  const inPoly = (x, z, poly) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const bladeGeo = new THREE.BufferGeometry();
+  bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.026,0,0, 0.026,0,0, 0,0.17,0], 3));
+  bladeGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0,0,1, 0,0,1, 0,0,1], 3));
+  const patches = REGIONS.filter(r => r.id === 'r2' || r.id === 'r3' || r.id === 'r5').map(r => ({poly: r.poly}));
+  patches.push({ring: true});
+  const DENSITY = 2.2, xf = [];
+  for (const a of patches) {
+    let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9, area;
+    if (a.ring) { minx = 2.5; maxx = 25.5; minz = 4.5; maxz = 27.5; area = Math.PI*(11.5*11.5 - 8.3*8.3); }
+    else {
+      for (const [px, pz] of a.poly) { minx = Math.min(minx, px); maxx = Math.max(maxx, px); minz = Math.min(minz, pz); maxz = Math.max(maxz, pz); }
+      area = Math.abs(a.poly.reduce((s, p, i) => { const q = a.poly[(i+1)%a.poly.length]; return s + p[0]*q[1] - q[0]*p[1]; }, 0)) / 2;
+    }
+    const n = Math.floor(area * DENSITY);
+    let placed = 0, guard = 0;
+    while (placed < n && guard < n * 40) {
+      guard++;
+      const x = minx + Math.random()*(maxx - minx), z = minz + Math.random()*(maxz - minz);
+      const ok = a.ring ? (d => d > 8.3 && d < 11.5)(Math.hypot(x - 14, z - 16)) : inPoly(x, z, a.poly);
+      if (!ok) continue;
+      placed++;
+      xf.push({x, z, ry: Math.random()*Math.PI, s: 0.7 + Math.random()*0.7, y: GROUND_Y - 0.02});
+    }
+  }
+  const carpetIM = new THREE.InstancedMesh(bladeGeo, tuftMat, xf.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  xf.forEach((t, i) => {
+    e.set(0, t.ry, 0); q.setFromEuler(e);
+    m4.compose(p.set(t.x, t.y, t.z), q, sc.set(t.s, t.s, t.s));
+    carpetIM.setMatrixAt(i, m4);
+  });
+  carpetIM.receiveShadow = true;
+  scene.add(carpetIM);
 }// 蘑菇林密树：在 r4 区域内补种 14 棵（避开已有树、蘑菇与彼此）
 {
   let planted = 0, guard = 0;
