@@ -3262,8 +3262,8 @@ console.log('套件76：战斗反馈批次3（受击分档·方向指示·落点
 {
   const cb=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
   // 0166 受击反馈分档：大伤害（≥25%最大生命）飘字放大偏红+白色闪光
-  ok(/const strongHit=dmg>=m\.maxhp\*\.25/.test(cb),'0166 分档阈值：单次伤害≥25%最大生命判为大伤害');
-  ok(/dmgText\(m\.root\.position\.x,m\.root\.position\.z,'-'\+dmg,strongHit\?'#ff6b4a':null,strongHit\)/.test(cb),'0166 大伤害飘字放大且偏红');
+  ok(/const strongHit=dmg2>=m\.maxhp\*\.25/.test(cb),'0166 分档阈值：单次伤害≥25%最大生命判为大伤害（0211护盾后按实际扣血dmg2判定）');
+  ok(/dmgText\(m\.root\.position\.x,m\.root\.position\.z,'-'\+dmg2,strongHit\?'#ff6b4a':null,strongHit\)/.test(cb),'0166 大伤害飘字放大且偏红');
   ok(/function hitFlash\(x,y,z\)/.test(cb)&&/if\(strongHit\)hitFlash\(/.test(cb),'0166 大伤害触发白色闪光特效');
   // 0171 伤害来源方向：damagePlayer 可选来源坐标，玩家脚下红色箭头指向来源
   ok(/export function damagePlayer\(dmg,fromName,fx,fz\)/.test(cb),'0171 damagePlayer 增加可选来源坐标参数');
@@ -3371,6 +3371,20 @@ console.log('套件30：低血撤退');
   ok(src.includes('m.retreatDx=-pdx/pl'),'撤退方向锁定为远离玩家');
   ok(/撤退[\s\S]*?if\(beh==='charge'&&m\.state!=='idle'\)/m.test(src),'撤退优先于冲锋状态机');
   ok(src.includes('window.__tdMonsters')&&src.includes('window.__tdSkill'),'暴露只读观测与技能调试钩子');
+}
+
+// ---------- 套件31：护盾怪（玩法优化0211，伤害先扣盾破盾前不掉血，配置shield=比例） ----------
+console.log('套件31：护盾怪');
+{
+  const combat=await import(new URL('../dlc/tower-defense/combat.js',import.meta.url));
+  ok(typeof combat.BEH_CONSTS==='object','战斗模块可导入');
+  const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
+  ok(src.includes('shield:Math.round(maxhp*((mon.shield)||0))'),'怪物初始化按配置比例生成护盾（无配置为0）');
+  ok(src.includes("dmgText(m.root.position.x,m.root.position.z,'格挡!','#6ab7ff')"),'盾吸收伤害飘「格挡!」');
+  ok(src.includes("dmgText(m.root.position.x,m.root.position.z,'盾破!','#ffd83d')"),'盾清零飘「盾破!」');
+  ok(/const absorbed=Math\.min\(m\.shield,dmg2\);/.test(src),'盾吸收量=min(剩余盾,伤害)');
+  ok(/if\(dmg2>0\)\{[\s\S]*?m\.hp-=dmg2;/.test(src),'破盾前不掉血（dmg2>0才扣血）');
+  ok(src.includes('shield:Math.round(m.shield||0)'),'调试钩子回传盾值');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

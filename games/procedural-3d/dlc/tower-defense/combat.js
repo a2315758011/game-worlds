@@ -41,7 +41,7 @@ export function initCombat(ctx){
   combatVfxInit(C.scene); // 美术冲刺：战斗特效运行时（幂等，失败静默）
   try{ window.__tdSpawnOne=combatSpawnOne; }catch(e){}
   try{ // 只读调试钩子：E2E/管理员观测本地怪位置与血量、手动落技能（0226撤退实测用）
-    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp}));
+    window.__tdMonsters=()=>[...myMonsters.values()].map(m=>({id:m.id,x:+m.root.position.x.toFixed(2),z:+m.root.position.z.toFixed(2),hp:Math.round(m.hp),maxhp:m.maxhp,shield:Math.round(m.shield||0)}));
     window.__tdSkill=combatSkill;
   }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem(LS_PUB)); if(v&&v.monsters) published=v; }catch(e){}
@@ -249,7 +249,8 @@ function spawnFromBlock(b,forceMon){
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
       atk:Math.round(((mon.attrs&&mon.attrs.atk)||10)*diff), spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
-      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0};
+      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
+      shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0))}; // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
     myMonsters.set(id,myMon);
   }).catch(()=>{ if(!b.hinted){ C.toast('怪物模型加载失败'); b.hinted=true; } });
 }
@@ -375,14 +376,24 @@ function applyAreaDamage(x,z,r,dmg,local){
   for(const m of myMonsters.values()){
     const dx=m.root.position.x-x, dz=m.root.position.z-z;
     if(dx*dx+dz*dz<=r*r){
-      m.hp-=dmg; hit++;
-      m.bar.userData.draw(m.hp/m.maxhp);
-      const strongHit=dmg>=m.maxhp*.25; // 玩法优化0166：单次伤害≥25%最大生命算大伤害，反馈升档
-      dmgText(m.root.position.x,m.root.position.z,'-'+dmg,strongHit?'#ff6b4a':null,strongHit);
-      if(strongHit)hitFlash(m.root.position.x,m.root.position.y+1,m.root.position.z);
-      combatVfxSpawn('hit-impact',m.root.position.x,m.root.position.y+1,m.root.position.z); // 美术冲刺：命中火花
-      if(C.juice)try{ C.juice('hit'); }catch(e){} // 美术冲刺：命中微震
-      if(m.hp<=0) killMonster(m,local);
+      // 玩法优化0211：护盾怪伤害先扣盾，破盾前不掉血——先破盾再输出
+      let dmg2=dmg;
+      if(m.shield>0){
+        const absorbed=Math.min(m.shield,dmg2);
+        m.shield-=absorbed; dmg2-=absorbed;
+        dmgText(m.root.position.x,m.root.position.z,'格挡!','#6ab7ff');
+        if(m.shield<=0)dmgText(m.root.position.x,m.root.position.z,'盾破!','#ffd83d');
+      }
+      if(dmg2>0){
+        m.hp-=dmg2; hit++;
+        m.bar.userData.draw(m.hp/m.maxhp);
+        const strongHit=dmg2>=m.maxhp*.25; // 玩法优化0166：单次伤害≥25%最大生命算大伤害，反馈升档
+        dmgText(m.root.position.x,m.root.position.z,'-'+dmg2,strongHit?'#ff6b4a':null,strongHit);
+        if(strongHit)hitFlash(m.root.position.x,m.root.position.y+1,m.root.position.z);
+        combatVfxSpawn('hit-impact',m.root.position.x,m.root.position.y+1,m.root.position.z); // 美术冲刺：命中火花
+        if(C.juice)try{ C.juice('hit'); }catch(e){} // 美术冲刺：命中微震
+        if(m.hp<=0) killMonster(m,local);
+      }
     }
   }
   return hit;
