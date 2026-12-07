@@ -3464,7 +3464,7 @@ console.log('套件36：弱点部位');
   ok(wb(0,0,0,3*Math.sin(Math.PI*110/180),3*Math.cos(Math.PI*110/180))===true,'夹角110°刚过阈值触发');
   const src=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf8');
   ok(src.includes("weakSpot:mon.weak||''"),'怪物配置weak字段读取（weakSpot）');
-  ok(src.includes("if(m.weakSpot==='back'&&weakBackHit(m.ry,m.root.position.x,m.root.position.z,C.playerPos().x,C.playerPos().z)){dmg2*=BEH_CONSTS.WEAK_BACK_MULT; dmgText(m.root.position.x,m.root.position.z,'弱点!','#ffd83d');}"),'受伤结算接线弱点加成（背后×2并提示弱点!）');
+  ok(src.includes("if(m.weakSpot==='back'&&!m.weakBroken&&weakBackHit(m.ry,m.root.position.x,m.root.position.z,C.playerPos().x,C.playerPos().z)){")&&src.includes("dmg2*=BEH_CONSTS.WEAK_BACK_MULT; dmgText(m.root.position.x,m.root.position.z,'弱点!','#ffd83d');"),'受伤结算接线弱点加成（背后×2并提示弱点!，129轮后含破坏门闩）');
   ok(src.includes("weakSpot:m.weakSpot||''"),'调试钩子回传weakSpot');
 }
 
@@ -4465,9 +4465,33 @@ console.log('套件107：多阶段Boss战');
   // 源码接入：初始化字段、转换逻辑、转换窗口停顿分支
   ok(csrc.includes('phase:0,phaseWinT:0,baseSpd:')&&csrc.includes('baseAtk:atkFinal'),'怪物初始化含阶段/窗口/基础属性字段');
   ok(csrc.includes('while(np<BOSS_PHASES.length-1&&m.hp<=m.maxhp*BOSS_PHASES[np+1].at)np++;'),'跨阈值阶段推进（while支持一次跨两档）');
-  ok(csrc.includes('m.spd=m.baseSpd*BOSS_PHASES[np].spdMul; m.atk=Math.round(m.baseAtk*BOSS_PHASES[np].atkMul);'),'属性按阶段倍率自基础值重算');
+  ok(csrc.includes('m.spd=m.baseSpd*BOSS_PHASES[np].spdMul; m.atk=Math.round(m.baseAtk*BOSS_PHASES[np].atkMul*(m.weakAtkMul||1));'),'属性按阶段倍率自基础值重算（128轮后含弱点破坏减攻系数）');
   ok(csrc.includes('if(m.phaseWinT>0){')&&csrc.includes('m.phaseWinT-=dt;'),'转换窗口停顿分支在位（不索敌不攻击）');
   ok(!csrc.includes('enraged'),'旧狂暴字段已完全移除（无残留引用）');
+}
+
+// ---------- 套件108：批次5 Boss挑战0246可破坏弱点（精英弱点承伤破坏减攻） ----------
+console.log('套件108：可破坏弱点');
+{
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  // 常量：提取 BEH_CONSTS 验证弱点破坏参数
+  const bcm=csrc.match(/export const BEH_CONSTS=\{[\s\S]*?\n\};/);
+  ok(!!bcm,'行为常量表可提取');
+  if(bcm){
+    const BEH_CONSTS=new Function(bcm[0].replace('export const','const')+'\nreturn BEH_CONSTS;')();
+    ok(BEH_CONSTS.WEAK_BREAK_RATIO===0.15&&BEH_CONSTS.WEAK_BREAK_ATK_MUL===0.8,'破坏阈值15%最大生命，破坏后攻击×0.8');
+    ok(BEH_CONSTS.WEAK_BACK_MULT===2,'弱点双倍伤保留（0236不受影响）');
+  }
+  // 源码接入：初始化字段、弱点累计与破坏、破坏后不再双倍、阶段重算保留减攻
+  ok(csrc.includes('weakDmg:0, weakBroken:false, weakAtkMul:1'),'怪物初始化含弱点承伤/破坏/减攻系数字段');
+  ok(csrc.includes("m.weakSpot==='back'&&!m.weakBroken&&weakBackHit"),'破坏后弱点不再吃双倍伤');
+  ok(csrc.includes('m.weakDmg+=dmg2;')&&csrc.includes('m.weakDmg>=m.maxhp*BEH_CONSTS.WEAK_BREAK_RATIO'),'弱点承伤累计并按阈值判定破坏');
+  ok(csrc.includes('m.weakBroken=true; m.weakAtkMul=BEH_CONSTS.WEAK_BREAK_ATK_MUL; m.atk=Math.round(m.atk*BEH_CONSTS.WEAK_BREAK_ATK_MUL);'),'破坏落档：标记+减攻系数+当前攻击下调');
+  ok(csrc.includes('(m.weakAtkMul||1)'),'阶段转换重算保留弱点破坏减攻（与0241多阶段正交）');
+  ok(csrc.includes('的弱点被破坏了！攻击下降'),'破坏toast提示在位');
+  // 数学：1200血精英需弱点累计180伤破坏；破坏后阶段3攻击=round(baseAtk×1.3×0.8)
+  ok(Math.ceil(1200*0.15)===180,'1200血精英弱点破坏需累计180伤');
+  ok(Math.round(39*1.3*0.8)===41,'破坏后阶段3攻击=round(39×1.3×0.8)=41');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
