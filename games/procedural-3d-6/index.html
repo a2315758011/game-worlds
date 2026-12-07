@@ -22,6 +22,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #jump{position:fixed;right:26px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#8a6a3ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000}
 #chop{position:fixed;right:112px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#6a4a2ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none}
 #fish{position:fixed;right:198px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#4a6a3ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none}
+#barTalk{position:fixed;right:284px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#8a5230e8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none;box-sizing:border-box;align-items:center;justify-content:center;text-align:center;line-height:1.3}
 #clock{position:fixed;right:14px;top:70px;z-index:2;padding:6px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a}
 #meters{position:fixed;left:14px;top:64px;z-index:2;display:flex;flex-direction:row;gap:8px}
 .meter{width:46px;height:46px;position:relative;filter:drop-shadow(0 2px 4px #000a)}
@@ -123,6 +124,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="dash">冲</button>
 <button id="chop">砍</button>
 <button id="fish">钓</button>
+<button id="barTalk">💬<br>调酒师</button>
 <button id="pick">拾</button>
 <button id="full">⛶</button>
 <canvas id="mini" width="120" height="120"></canvas>
@@ -153,7 +155,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <div id="shopPanel"><div class="pcard"><h3>🏪 星光商店</h3><div id="shopCoins"></div><div class="stabs"><button class="stab on" data-tab="sell">💰 出售</button><button class="stab" data-tab="buy">🛒 购买</button></div><div id="shopBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 卖货赚金币，金币买装备和皮肤</div></div></div>
 <div id="cookPanel"><div class="pcard"><h3>🔥 篝火厨房</h3><div id="cookHint" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div id="cookBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 厨具在商店有卖，厨具越好能做的菜越多</div></div></div>
 <div id="dexPanel"><div class="pcard"><h3>📖 钓鱼图鉴</h3><div id="dexProgress" style="font-size:12px;font-weight:900;color:#ffd76e;margin-bottom:8px"></div><div id="dexBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 不同季节、昼夜和水域出没的鱼不同，集齐有大奖</div></div></div>
-<div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
+<div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">买酒（星星换基酒，回去自己调）</div><div id="barBuyArea"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
 <div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
 window.__gameErrors = [];
@@ -2819,6 +2821,8 @@ const chopBtn = document.getElementById('chop');
 chopBtn.addEventListener('pointerdown', e => { e.preventDefault(); chop(); });
 const fishBtn = document.getElementById('fish');
 fishBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (!pickPaper() && !tryWish()) tryFish(); }); // 与键盘 F 一致：优先拾纸片，再许愿，再钓鱼（移动端引导链可达）
+const barTalkBtn = document.getElementById('barTalk');
+barTalkBtn.addEventListener('pointerdown', e => { e.preventDefault(); toggleBar(); }); // 与柜台按 E 一致：开/关调酒师对话
 const clockEl = document.getElementById('clock');
 
 // ---------- 收星星（主循环与拾键共用） ----------
@@ -3177,7 +3181,18 @@ const BAR_MENU = [ // 酒单：以用户提供的真实数据为准（33款基�
 ].map(([id, name, abv, sugar, bitter, body, color, price]) => ({ id, name, abv, sugar, bitter, body, color, price }));
 const barBaseById = id => BAR_MENU.find(b => b.id === id) || BAR_MENU[0];
 const BAR_MIX = { lemon: { icon: '🍋', name: '柠檬', ref: 12 }, herb: { icon: '🌿', name: '草本', ref: 15 } }; // 非基酒原料：现实参考价（默认拟价，待确认）
-const BAR_C_RAW = 0.5, BAR_C_BOT = 0.4, BAR_C_MIX = 0.5, BAR_MARKUP = 1.5, BAR_MIX_BONUS = 0.06; // 系数：卖原料/卖酒瓶/调酒/酒吧加价/每味辅料加成
+const BAR_C_RAW = 0.5, BAR_C_BOT = 0.4, BAR_C_MIX = 0.5, BAR_MARKUP = 1.5, BAR_MIX_BONUS = 0.06, BAR_BUY = 0.5; // 系数：卖原料/卖酒瓶/调酒/酒吧加价/每味辅料加成/买酒折价（买贵卖酒亏，调酒有赚头）
+const barBuyStar = base => Math.max(1, Math.round(base.price * BAR_BUY * barIdx.base)); // 买酒价：随行情浮动
+const BAR_SHELF = BAR_MENU.filter(b => b.price <= 150); // 吧台只卖口粮款，贵酒靠蘑菇林里捡
+function barShelfBase(){
+  const pool = BAR_SHELF.filter(b => barBuyStar(b) <= 45); // 只上顺手买得起的货（星星要留着喂造物）
+  if (!pool.length) return BAR_SHELF.reduce((a, b) => barBuyStar(b) < barBuyStar(a) ? b : a); // 行情太高时上最便宜的一款
+  const invW = pool.map(b => 1 / b.price), sum = invW.reduce((a, b) => a + b, 0);
+  let r = Math.random() * sum;
+  for (let i = 0; i < pool.length; i++) { r -= invW[i]; if (r <= 0) return pool[i]; }
+  return pool[0];
+}
+const BAR_GREET = ['来啦？随便看，想喝什么说话。', '哟，稀客——柜台随便坐。', '今天风向不错，来一杯？', '酒都在单子上，原料也可以卖我。', '慢慢挑，不着急。']; // 进屋招呼（系统层NPC，剧情永不提及）
 const barAvgIdx = () => (barIdx.base + barIdx.citrus + barIdx.herb) / 3;
 const barLemonStar = () => Math.max(1, Math.round(BAR_MIX.lemon.ref * barIdx.citrus * BAR_C_RAW));
 const barHerbStar = () => Math.max(1, Math.round(BAR_MIX.herb.ref * barIdx.herb * BAR_C_RAW));
@@ -3358,6 +3373,7 @@ function updateBarIndex(){
 // 面板
 const barPanel = document.getElementById('barPanel');
 let barOpen = false;
+let barOffer = null; // 本次进屋的买酒货源（重开面板时刷新）
 function renderBarPanel(){
   document.getElementById('barIdxLine').textContent = `行情 · 基酒 ${barIdx.base.toFixed(2)} / 柑橘 ${barIdx.citrus.toFixed(2)} / 草本 ${barIdx.herb.toFixed(2)}（每7天浮动≤15%）`;
   let sh = '';
@@ -3378,11 +3394,16 @@ function renderBarPanel(){
   let mh = '';
   for (const b of BAR_MENU) mh += `<div class="pit" style="width:118px"><div style="font-size:12px;font-weight:700">${b.name}</div><div style="font-size:11px;color:#a89268">¥${b.price} · ${b.abv}%</div></div>`;
   document.getElementById('barMenuGrid').innerHTML = mh;
+  const buyEl = document.getElementById('barBuyArea');
+  if (barOffer) {
+    const cost = barBuyStar(barOffer);
+    buyEl.innerHTML = `<div>今日有货：${barOffer.name}（¥${barOffer.price} · ${barOffer.abv}%）</div><div class="pbtns" style="margin-top:6px"><button data-act="buy">买一瓶 ${cost}★</button></div>`;
+  } else buyEl.innerHTML = '<div class="pempty">酒柜空了，改天再来</div>';
 }
 function toggleBar(open){
   barOpen = open === undefined ? !barOpen : open;
   barPanel.style.display = barOpen ? 'flex' : 'none';
-  if (barOpen) { bagOpen = false; bagPanel.style.display = 'none'; whOpen = false; whPanel.style.display = 'none'; renderBarPanel(); }
+  if (barOpen) { bagOpen = false; bagPanel.style.display = 'none'; whOpen = false; whPanel.style.display = 'none'; barOffer = barShelfBase(); renderBarPanel(); say(`调酒师：「${barPick(BAR_GREET)}」`); }
 }
 barPanel.addEventListener('pointerdown', e => {
   const btn = e.target.closest('button');
@@ -3398,6 +3419,13 @@ barPanel.addEventListener('pointerdown', e => {
       const base = barBaseById(bottleQueue.shift() || 'smirnoff');
       invRemove('🍾', 1); const val = barBotStar(base); barAddStars(val); saveNatu();
       say(`「${base.name}」收了，${val} 颗星星 ⭐`);
+      renderBarPanel();
+    } else if (act === 'buy' && barOffer) {
+      const cost = barBuyStar(barOffer);
+      if (invCount('⭐') < cost) { say(`一瓶 ${barOffer.name} 要 ${cost} 颗星星，星星不够～`); return; }
+      if (!invAdd('🍾', 1)) { say('背包满了，腾个位置再买 🍾'); return; }
+      invRemove('⭐', cost); bottleQueue.push(barOffer.id); saveNatu();
+      say(`调酒师递来一瓶 ${barOffer.name}，收你 ${cost} 颗星星 🍾`);
       renderBarPanel();
     } else if (act === 'mix' && invCount('🍾') > 0 && invCount('🍋') >= 1 && invCount('🌿') >= 1) {
       const base = barBaseById(bottleQueue.shift() || 'smirnoff');
@@ -4400,6 +4428,7 @@ function loop(){
       }
     }
     fishBtn.style.display = Math.hypot(pos.x - 14, pos.z - 16) < 10 ? 'block' : 'none';
+    barTalkBtn.style.display = Math.hypot(pos.x - BAR.x, pos.z - BAR.z) < 8 ? 'flex' : 'none'; // 进屋可见「与调酒师对话」按键
     // 树：摇曳 + 砍树摇晃与倒下
     for (const t of trees) {
       if (t.falling < 1) t.crown.rotation.z = Math.sin(now/700 + t.sway) * 0.025 * windAmp;
