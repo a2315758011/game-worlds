@@ -285,7 +285,7 @@ function spawnFromBlock(b,forceMon){
     const myMon={id,cfg:mon,root,mixer,actions,bar,hp:maxhp,maxhp,
       atk:atkFinal, spd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,
       atkCd:1,blockKey:'s'+b.x.toFixed(1)+','+b.z.toFixed(1),tx:sx,tz:sz,ry:0,pubT:0,hitFx:0,
-      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,enraged:false,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
+      state:'idle',stateT:0,dashCd:0,castCd:0,dashDx:0,dashDz:0,dashHit:false,boss:!!mon.boss,phase:0,phaseWinT:0,baseSpd:((mon.attrs&&mon.attrs.spd)||1.5)*1.6,baseAtk:atkFinal,windupT:0,retreatT:0,retreated:false,retreatDx:0,retreatDz:0,
       shield:Math.round(maxhp*((mon.shield)||0)),shieldMax:Math.round(maxhp*((mon.shield)||0)), // 0211：护盾怪配置shield=比例（如0.5=50%血量护盾）
       windupDur:meleeWindup, // 0201：近战分型前摇时长
       rangedType, flankSide, terrainAware:!!mon.terrainAware, weakSpot:mon.weak||''}; // 0206：远程分型（suppress=压制弹幕）；0216：侧翼包抄翼侧（±1，0=直线）；0221：地形识别；0236：弱点部位（weak='back'背后受击双倍伤）
@@ -294,7 +294,16 @@ function spawnFromBlock(b,forceMon){
 }
 
 // ---------- 精英Boss（玩法冲刺R2：阶段完成的高潮时刻） ----------
-// 精英=随机怪物放大：生命×5、攻击×1.5、体型×1.6，血量低于30%狂暴（速度+50%、攻击+30%）
+// 精英=随机怪物放大：生命×5、攻击×1.5、体型×1.6
+// 批次5 Boss挑战0241：多阶段Boss战——血量66%/33%两档转换（0251转换窗口0.8s停顿），末档=原狂暴终值（速度×1.5/攻击×1.3）
+export function makeBossPhases(){
+  return [
+    {at:1,   spdMul:1,   atkMul:1,   label:''},
+    {at:0.66,spdMul:1.25,atkMul:1.15,label:'进入第2阶段，攻势变强了！'},
+    {at:0.33,spdMul:1.5, atkMul:1.3, label:'狂暴了！'}
+  ];
+}
+const BOSS_PHASES=makeBossPhases();
 export function makeBossCfg(mon){
   const a=mon.attrs||{};
   return {...mon, name:'精英·'+(mon.name||'怪物'), boss:true,
@@ -531,12 +540,17 @@ export function combatTick(dt,t){
   }
   for(const m of myMonsters.values()){
     const beh=m.cfg.beh||'melee';
-    // 精英狂暴：血量低于30%一次性触发（速度+50%、攻击+30%）
-    if(m.boss&&!m.enraged&&m.hp<m.maxhp*0.3){
-      m.enraged=true; m.spd*=1.5; m.atk=Math.round(m.atk*1.3);
-      C.toast('⚠️ '+(m.cfg.name||'精英')+' 狂暴了！');
+    // 批次5 Boss挑战0241：多阶段转换——血量跨过66%/33%阈值切阶段（属性按阶段倍率重算+0.8s转换窗口0251）
+    if(m.boss&&m.hp>0){
+      let np=m.phase;
+      while(np<BOSS_PHASES.length-1&&m.hp<=m.maxhp*BOSS_PHASES[np+1].at)np++;
+      if(np!==m.phase){
+        m.phase=np; m.phaseWinT=0.8;
+        m.spd=m.baseSpd*BOSS_PHASES[np].spdMul; m.atk=Math.round(m.baseAtk*BOSS_PHASES[np].atkMul);
+        C.toast('⚠️ '+(m.cfg.name||'精英')+' '+BOSS_PHASES[np].label);
+      }
     }
-    // 玩法优化0226：普通怪低血恐慌——一次性后撤2.5s拉开距离，期间不索敌不攻击（精英不适用，精英走狂暴）
+    // 玩法优化0226：普通怪低血恐慌——一次性后撤2.5s拉开距离，期间不索敌不攻击（精英不适用，精英走多阶段转换）
     if(!m.boss&&!m.retreated&&m.hp>0&&m.hp<m.maxhp*BEH_CONSTS.RETREAT_HP){
       m.retreated=true; m.retreatT=BEH_CONSTS.RETREAT_DUR;
       const pdx=C.playerPos().x-m.root.position.x, pdz=C.playerPos().z-m.root.position.z, pl=Math.hypot(pdx,pdz)||1;
@@ -554,6 +568,13 @@ export function combatTick(dt,t){
       m.root.position.set(nx,C.groundY(nx,nz),nz);
       m.root.rotation.y=m.ry;
       if(m.actions.walk&&!m.actions.walk.isRunning()){m.actions.idle&&m.actions.idle.stop();m.actions.walk.play();}
+      if(m.mixer)m.mixer.update(dt);
+      continue;
+    }
+    // 批次5 Boss挑战0251：阶段转换窗口——0.8s停顿不索敌不攻击，给玩家喘息与走位机会
+    if(m.phaseWinT>0){
+      m.phaseWinT-=dt;
+      if(m.actions.walk&&m.actions.walk.isRunning()){m.actions.walk.stop();m.actions.idle&&m.actions.idle.play();}
       if(m.mixer)m.mixer.update(dt);
       continue;
     }

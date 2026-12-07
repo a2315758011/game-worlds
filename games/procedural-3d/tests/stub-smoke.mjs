@@ -2548,8 +2548,8 @@ console.log('套件63：玩法冲刺R2精英Boss战');
   ok(csrc.includes("name:'精英·'+(mon.name||'怪物'), boss:true"),'精英名前缀与boss标记');
   ok(csrc.includes('hp:Math.round((a.hp||100)*5), atk:Math.round((a.atk||10)*1.5)'),'精英生命×5攻击×1.5');
   ok(csrc.includes('s:(mon.size&&mon.size.s||1)*1.6'),'精英体型×1.6');
-  ok(csrc.includes('if(m.boss&&!m.enraged&&m.hp<m.maxhp*0.3)'),'狂暴门闩：血量低于30%一次性触发');
-  ok(csrc.includes('m.enraged=true; m.spd*=1.5; m.atk=Math.round(m.atk*1.3);'),'狂暴加成：速度+50%攻击+30%');
+  ok(csrc.includes('export function makeBossPhases()'),'多阶段Boss战：阶段表导出在位（127轮后升级为0241多阶段）');
+  ok(csrc.includes('m.phase=np; m.phaseWinT=0.8;'),'阶段转换：切阶段并开启0.8s转换窗口');
   ok(csrc.includes('return combatSpawnOne(makeBossCfg(mon));'),'精英走实战刷怪通道（追人可打有血条）');
   ok(tsrc.includes('C.combat.combatSpawnBoss(); C.toast'), '阶段完成触发精英来袭');
   // 2) 行为：提取真实 makeBossCfg 验证缩放数学
@@ -4445,6 +4445,29 @@ console.log('套件106：治疗药水');
   const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
   ok(csrc.includes('export function combatHeal(n)'),'combat模块导出combatHeal回血接口');
   ok(tsrc.includes('C.combat.combatHeal(r.healed)')&&tsrc.includes("e.key!=='h'&&e.key!=='H'"),'drinkPotion接入combatHeal且H键监听生效');
+}
+
+// ---------- 套件107：批次5 Boss挑战0241多阶段Boss战（0251转换窗口） ----------
+console.log('套件107：多阶段Boss战');
+{
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  // 行为：提取真实 makeBossPhases 验证阶段表数学
+  const pm=csrc.match(/export function makeBossPhases\(\)\{[\s\S]*?\n\}/);
+  ok(!!pm,'阶段表函数可提取');
+  if(pm){
+    const makeBossPhases=new Function(pm[0].replace('export function','function')+'\nreturn makeBossPhases;')();
+    const ph=makeBossPhases();
+    ok(ph.length===3&&ph[1].at===0.66&&ph[2].at===0.33,'阶段阈值：66%与33%两档转换');
+    ok(ph[2].spdMul===1.5&&ph[2].atkMul===1.3,'末档=原狂暴终值（速度×1.5攻击×1.3，向后兼容）');
+    ok(ph[1].spdMul===1.25&&ph[1].atkMul===1.15&&ph[1].label.length>0,'第2阶段属性递增且带提示词');
+    ok(ph[0].spdMul===1&&ph[0].atkMul===1,'首阶段为基础属性');
+  }
+  // 源码接入：初始化字段、转换逻辑、转换窗口停顿分支
+  ok(csrc.includes('phase:0,phaseWinT:0,baseSpd:')&&csrc.includes('baseAtk:atkFinal'),'怪物初始化含阶段/窗口/基础属性字段');
+  ok(csrc.includes('while(np<BOSS_PHASES.length-1&&m.hp<=m.maxhp*BOSS_PHASES[np+1].at)np++;'),'跨阈值阶段推进（while支持一次跨两档）');
+  ok(csrc.includes('m.spd=m.baseSpd*BOSS_PHASES[np].spdMul; m.atk=Math.round(m.baseAtk*BOSS_PHASES[np].atkMul);'),'属性按阶段倍率自基础值重算');
+  ok(csrc.includes('if(m.phaseWinT>0){')&&csrc.includes('m.phaseWinT-=dt;'),'转换窗口停顿分支在位（不索敌不攻击）');
+  ok(!csrc.includes('enraged'),'旧狂暴字段已完全移除（无残留引用）');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
