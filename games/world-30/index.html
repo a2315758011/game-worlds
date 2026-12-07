@@ -587,7 +587,8 @@ const RECIPES=[
   {id:'towerItem',icon:'🏹',name:'箭塔',cost:{plank:2,brick:2},desc:'自动射箭的防御塔'},
 ];
 const COST_NAME={wood:'木',stone:'石',stick:'树枝',rock:'石块',hide:'兽皮',rawMeat:'生肉',cookedMeat:'烤肉',plank:'木板',brick:'石砖'};
-let res, inv, tools, wave, dayNum, phase, dayTimer, over, enemies, towers, walls, arrows, spawnQueue, spawnTimer, traps, igloos;
+let res, inv, tools, wave, dayNum, phase, dayTimer, nightTimer, over, enemies, towers, walls, arrows, spawnQueue, spawnTimer, traps, igloos;
+const DAY_LEN=180, NIGHT_LEN=120;   // 白天3分钟，寒夜2分钟
 let buildMode=null, ghost=null;
 
 function canCraft(cost){
@@ -798,14 +799,11 @@ function makeEnemy(kind){
 }
 function startNight(){
   phase='night';wave++;
-  const n=3+wave*2;
-  for(let i=0;i<n;i++)spawnQueue.push('normal');
-  if(wave%3===0)for(let i=0;i<Math.ceil(wave/3);i++)spawnQueue.push('big');
-  if(wave%5===0)spawnQueue.push('boss');
-  spawnTimer=0;
+  /* 野外生存合作玩法：夜晚只有狼群出没，没有僵尸攻城 */
   const wc=Math.min(4,1+Math.floor(wave/2));
   for(let i=0;i<wc;i++)makeWolf();
-  toast(`第 ${wave} 波怪物踏雪来袭！风雪夜变冷了，狼群也出动了（${wc} 头）`);
+  nightTimer=NIGHT_LEN;
+  toast(`第 ${wave} 个寒夜降临！狼群出动了（${wc} 头），站在篝火旁取暖，小心别饿肚子`);
   document.getElementById('tip').style.display='none';
 }
 
@@ -886,7 +884,7 @@ function updateHUD(){
   document.getElementById('rHide').textContent=res.hide;
   document.getElementById('rPlank').textContent=inv.plank;
   document.getElementById('rBrick').textContent=inv.brick;
-  document.getElementById('rDay').textContent=`第${dayNum}天·${phase==='day'?'白天':'寒夜'}`;
+  document.getElementById('rDay').textContent=phase==='day'?`第${dayNum}天·白天${Math.ceil(dayTimer)}秒`:`第${dayNum}天·寒夜${Math.max(0,Math.ceil(nightTimer))}秒`;
   document.getElementById('pLvl').textContent=`等级 ${dayNum} 幸存者`;
   document.getElementById('pAtk').textContent=`攻击力: ${tools.spear?30:18} - ${tools.spear?36:24} ｜ 护甲: 0`;
   document.getElementById('pbHp').style.width=hp+'%';
@@ -894,7 +892,7 @@ function updateHUD(){
   document.getElementById('pbHunger').style.width=hu+'%';
   const st=[tools.axe?'🪓':null,tools.pick?'⛏️':null,tools.spear?'🔱':null,hp<=30?'❤️危':null,hu<=15?'🍖饿':null,tp<=15?'🥶冻':null].filter(Boolean).join(' ');
   document.getElementById('pState').textContent='状态：'+(st||'良好');
-  objBox.innerHTML=`<b>〔目标〕</b><br>— 生存：比风雪活得更久（第 ${dayNum} 天）<br>— 篝火：另一种获胜方法是建造 6 个篝火信号（${campfires.length}/6）<br>— 定时器：熬过一波波寒夜进攻<br>— 祝你好运！`;
+  objBox.innerHTML=`<b>〔目标〕</b><br>— 生存：比风雪活得更久（第 ${dayNum} 天）<br>— 篝火：另一种获胜方法是建造 6 个篝火信号（${campfires.length}/6）<br>— 定时器：熬过一个个寒夜（夜里只有狼群，没有僵尸）<br>— 祝你好运！`;
   syncBtns();
 }
 /* 小地图：俯瞰整个雪原 */
@@ -975,13 +973,14 @@ function tick(){
       scene.background.lerp(new THREE.Color(0x1a2438),dt);
       scene.fog.color.copy(scene.background);
       stars.material.opacity=Math.min(.9,stars.material.opacity+dt*.4);
-      if(spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy(spawnQueue.shift());spawnTimer=.9;}}
-      if(!spawnQueue.length&&!enemies.length){
-        phase='day';dayNum++;dayTimer=60;
+      /* 寒夜倒计时：熬够时间就天亮（狼群随黎明退散） */
+      nightTimer-=dt;
+      if(nightTimer<=0){
+        phase='day';dayNum++;dayTimer=DAY_LEN;
         for(const c of chests){c.alive=true;c.g.visible=true;}
         for(const w of wolves)scene.remove(w.g);
-        if(wolves.length){wolves.length=0;toast(`第 ${wave} 波守住了！狼群退回黑暗，宝箱刷新了`);}
-        else toast(`第 ${wave} 波守住了！天亮了，宝箱刷新了`);
+        if(wolves.length){wolves.length=0;toast(`第 ${wave} 个寒夜熬过去了！狼群退回黑暗，宝箱刷新了`);}
+        else toast(`第 ${wave} 个寒夜熬过去了！天亮了，宝箱刷新了`);
         document.getElementById('tip').style.display='block';
       }
     }
@@ -1197,7 +1196,7 @@ function reset(){
   if(traps)traps.length=0;if(igloos)igloos.length=0;
   res={wood:0,stone:0,stick:0,rock:0,hide:0,rawMeat:0,cookedMeat:0};inv={plank:0,brick:0,wallItem:0,towerItem:0,campfireItem:0,tentItem:0,trapItem:0,iglooItem:0};
   tools={axe:false,pick:false,spear:false};
-  wave=0;dayNum=1;phase='day';dayTimer=60;over=false;
+  wave=0;dayNum=1;phase='day';dayTimer=DAY_LEN;nightTimer=0;over=false;
   enemies=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;traps=[];igloos=[];
   buildMode=null;
   player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;playerState.hunger=100;playerState.temp=100;
