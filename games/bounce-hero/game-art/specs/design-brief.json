@@ -1,0 +1,32 @@
+{
+  "project": "bounce-hero",
+  "mode": "dynamic",
+  "gameType": "mobile portrait arcade tower-defense / pinball hybrid",
+  "engine": "vanilla JavaScript + Canvas 2D",
+  "viewport": {
+    "reference": "1080x2400",
+    "secondary": "1080x1920"
+  },
+  "board": "5x6 classic board; custom maps remain supported",
+  "camera": {
+    "view": "2D正交俯视略带前侧体积感",
+    "perspective": "orthographic; no perspective drift between frames",
+    "lighting": "upper-left soft key + lower-right bounce fill",
+    "shadow": "soft contact shadow, consistent direction",
+    "outline": "subtle warm/dark colored rim; avoid thick black cartoon outline"
+  },
+  "style": "Q版3D质感2D渲染",
+  "productionSheet": "16:9 default source sheet, never use as runtime atlas",
+  "runtime": "transparent RGBA PNG; atlas separately packed",
+  "preserve": "Do not change gameplay rules, physics, networking, save data or DOM structure during art-only integration.",
+  "firstBatch": [
+    "tower-archer",
+    "tower-bag",
+    "tower-cannon",
+    "tower-ice",
+    "tower-poison",
+    "tower-medic",
+    "tower-thor",
+    "tower-missile"
+  ]
+}
