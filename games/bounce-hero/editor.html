@@ -7,6 +7,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { min-height: 100%; }
+  body { overflow-x:auto; }
   body {
     background: #070b18; color: #e2e8f0;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -29,6 +30,19 @@
   }
   #toolbar button.on { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,0.4); }
   #toolbar button:active { transform: scale(0.96); }
+  #saveStatus { min-height:18px; margin:4px 0 8px; color:#64748b; font-size:12px; text-align:center; }
+  #cv { flex:0 0 auto; max-width:none; }
+  button:focus-visible, input:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
+  @media (max-width:600px) {
+    body { padding:8px 6px calc(12px + env(safe-area-inset-bottom)); }
+    h1 { font-size:21px; }
+    .sub { font-size:12px; margin-bottom:8px; }
+    #toolbar { gap:5px; }
+    #toolbar button { min-height:40px; padding:8px 9px; font-size:12px; }
+    .actions { gap:6px; }
+    .actions button { min-height:42px; padding:10px 12px; }
+    .sizeRow { gap:5px; }
+  }
   #playerPicker {
     display: none; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
     margin-bottom: 8px; max-width: 560px;
@@ -92,15 +106,17 @@
   <div id="toolbar">
     <button id="toolPath" class="on">🚪 怪物路线</button>
     <button id="toolWall">🧱 墙壁</button>
-    <button id="toolPlayer">🧍 玩家位置</button>
+    <button id="toolPlayer">🧍 玩家区域</button>
     <button id="toolErase">🧽 擦除</button>
-    <button id="undoBtn">↩ 撤销</button>
+    <button id="undoBtn" disabled>↩ 撤销</button>
+    <button id="redoBtn" disabled>↪ 重做</button>
     <button id="clearBtn">🗑 清空</button>
   </div>
   <div id="playerPicker"></div>
   <canvas id="cv"></canvas>
   <div id="hint"></div>
   <div id="valid"></div>
+  <div id="saveStatus" role="status" aria-live="polite">草稿自动保存到当前浏览器</div>
   <div class="actions">
     <input id="nameInput" placeholder="地图名字" value="我的地图">
     <span style="color:#94a3b8;font-size:13px">球换位(秒)</span>
@@ -133,9 +149,12 @@ const state = {
   areas: [],  // 每个玩家一块涂出来的区域（Set of 'c,r'），areas[i] = 玩家(i+1)的区域
   activePlayer: 0,  // 当前选中的玩家编号（0=玩家一）
   activeRoute: 0,  // 双路线对战：当前在画哪条路线（0=玩家一路线，1=玩家二路线）
-  painting: false, name: '我的地图',
+  painting: false, paintMode: 'paint', name: '我的地图',
 };
 let cell = 48;
+let history = [];
+let historyIndex = -1;
+let strokeBefore = null;
 // 玩家颜色：画布标记与选人按钮共用
 const PCOLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#4ade80', '#facc15', '#f43f5e', '#2dd4bf'];
 const CN_NUM = ['一', '二', '三', '四', '五', '六', '七', '八'];
@@ -149,9 +168,9 @@ function resize() {
   state.walls = new Set([...state.walls].filter(inRange));
   state.players = state.players.filter(p => p[0] < state.cols && p[1] < state.rows);
   state.areas.forEach(a => { if (a) for (const k of [...a]) { const [c, r] = k.split(',').map(Number); if (c >= state.cols || r >= state.rows) a.delete(k); } });
-  const maxW = Math.min(window.innerWidth - 24, 480);
-  const maxH = window.innerHeight - 300;
-  cell = Math.max(28, Math.floor(Math.min(maxW / state.cols, maxH / state.rows)));
+  const maxW = Math.max(180, Math.min(window.innerWidth - 20, 760));
+  const maxH = Math.max(180, window.innerHeight - 260);
+  cell = Math.max(20, Math.floor(Math.min(maxW / state.cols, maxH / state.rows)));
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cv.width = cell * state.cols * dpr; cv.height = cell * state.rows * dpr;
   cv.style.width = cell * state.cols + 'px'; cv.style.height = cell * state.rows + 'px';
@@ -241,7 +260,7 @@ function draw() {
   const rName = state.activeRoute === 0 ? '玩家一' : '玩家二';
   const rPts = (state.activeRoute === 0 ? state.path : state.path2);
   const hints = {
-    path: rPts.length ? `${rName}路线已画 ${rPts.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，点已有末点可撤销；上方可切换画谁的路线` : `正在画${rName}的怪物路线：第1个点是出怪口，最后1个是终点；上方可切换画谁的路线`,
+    path: rPts.length ? `${rName}路线已画 ${rPts.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，撤销按钮回退上一步；上方可切换画谁的路线` : `正在画${rName}的怪物路线：第1个点是出怪口，最后1个是终点；上方可切换画谁的路线`,
     tower: '在格子上拖动涂绿，绿格才能摆防御塔；再点一次可擦除',
     wall: '拖动砌墙：弹珠撞墙会反弹，墙把场地隔开，每个玩家只在自己区域活动；再点一次可拆',
     player: '先在上方选「玩家一/二/三」，再拖动涂出他自己的区域；球只在这块区域里弹。再点一次可擦掉，涂到别人区域会改判给当前玩家',
@@ -322,13 +341,13 @@ function applyTool(pos, viaDrag = false) {
     const route = state.activeRoute === 0 ? state.path : state.path2;
     // 点已有末点=撤销末点；点已有中间点=截断到该点；拖动时逐格补点，点按跳格保持直线段
     const idx = route.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
-    if (idx === route.length - 1 && route.length > 1) route.pop();
-    else if (idx >= 0 && idx < route.length - 1) route.splice(idx + 1);
-    else if (idx < 0) viaDrag ? addPathWalk(pos, route) : route.push(pos);
+    // 路线工具只负责延伸；点击旧点不再暗中截断/删除，删点请使用擦除工具。
+    if (idx < 0) viaDrag ? addPathWalk(pos, route) : route.push(pos);
   } else if (state.tool === 'tower') {
-    state.tower.has(key) && !state.painting ? state.tower.delete(key) : state.tower.add(key);
+    if (state.paintMode === 'erase') state.tower.delete(key);
+    else state.tower.add(key);
   } else if (state.tool === 'wall') {
-    if (state.walls.has(key) && !state.painting) state.walls.delete(key);
+    if (state.paintMode === 'erase') state.walls.delete(key);
     else if (!state.walls.has(key)) {
       state.walls.add(key);
       // 墙压在玩家位置/区域上时移除，避免冲突
@@ -340,8 +359,8 @@ function applyTool(pos, viaDrag = false) {
     // 选中的玩家涂自己的区域：拖动涂格，点已涂格擦除，涂到别人的格子改判给当前玩家
     if (!state.areas[state.activePlayer]) state.areas[state.activePlayer] = new Set();
     const mine = state.areas[state.activePlayer];
-    if (mine.has(key) && !state.painting) {
-      mine.delete(key); // 再点一次擦掉
+    if (state.paintMode === 'erase') {
+      mine.delete(key);
     } else if (!mine.has(key)) {
       state.walls.delete(key);
       state.areas.forEach((a, i) => { if (i !== state.activePlayer && a) a.delete(key); });
@@ -361,15 +380,33 @@ function applyTool(pos, viaDrag = false) {
   draw();
 }
 cv.addEventListener('pointerdown', e => {
+  const pos = cellAt(e);
+  const key = pos ? pos[0] + ',' + pos[1] : '';
   state.painting = true;
+  strokeBefore = JSON.stringify(mapData());
+  if (state.tool === 'tower') state.paintMode = state.tower.has(key) ? 'erase' : 'paint';
+  else if (state.tool === 'wall') state.paintMode = state.walls.has(key) ? 'erase' : 'paint';
+  else if (state.tool === 'player') {
+    const mine = state.areas[state.activePlayer];
+    state.paintMode = mine && mine.has(key) ? 'erase' : 'paint';
+  } else state.paintMode = 'paint';
   cv.setPointerCapture(e.pointerId);
-  applyTool(cellAt(e), false);
+  applyTool(pos, false);
 });
 cv.addEventListener('pointermove', e => {
   if (!state.painting) return;
   applyTool(cellAt(e), true);
 });
-cv.addEventListener('pointerup', () => { state.painting = false; saveDraft(); });
+function finishStroke() {
+  if (!state.painting) return;
+  state.painting = false;
+  if (strokeBefore !== null && strokeBefore !== JSON.stringify(mapData())) commitHistory(strokeBefore);
+  strokeBefore = null;
+  saveDraft();
+}
+cv.addEventListener('pointerup', finishStroke);
+cv.addEventListener('pointercancel', finishStroke);
+cv.addEventListener('lostpointercapture', finishStroke);
 
 // 工具切换
 function setTool(t) {
@@ -382,32 +419,42 @@ $('toolPath').onclick = () => setTool('path');
 $('toolWall').onclick = () => setTool('wall');
 $('toolPlayer').onclick = () => setTool('player');
 $('toolErase').onclick = () => setTool('erase');
-$('undoBtn').onclick = () => {
-  const route = state.activeRoute === 0 ? state.path : state.path2;
-  if (route.length) { route.pop(); draw(); saveDraft(); }
-};
+$('undoBtn').onclick = undo;
+$('redoBtn').onclick = redo;
 $('clearBtn').onclick = () => {
-  if (state.path.length || state.path2.length || state.tower.size || state.walls.size || state.players.length || state.areas.some(a => a && a.size)) {
-    state.path = []; state.path2 = []; state.tower.clear(); state.walls.clear(); state.players = [];
-    state.areas = []; state.activePlayer = 0; state.activeRoute = 0;
-    draw(); saveDraft(); toast('已清空');
-  }
+  const hasContent = state.path.length || state.path2.length || state.tower.size || state.walls.size || state.players.length || state.areas.some(a => a && a.size);
+  if (!hasContent) { toast('画布已经是空的'); return; }
+  if (!confirm('确定清空整张地图？清空操作可以撤销。')) return;
+  const before = JSON.stringify(mapData());
+  state.path = []; state.path2 = []; state.tower.clear(); state.walls.clear(); state.players = [];
+  state.areas = []; state.activePlayer = 0; state.activeRoute = 0;
+  draw(); commitHistory(before); saveDraft(); toast('地图已清空，可点击「撤销」恢复');
 };
 
 // 尺寸调整（保留已画内容）
-function chgCol(d) { const v = Math.max(4, state.cols + d); if (v !== state.cols) { state.cols = v; resize(); saveDraft(); } }
-function chgRow(d) { const v = Math.max(4, state.rows + d); if (v !== state.rows) { state.rows = v; resize(); saveDraft(); } }
+function chgCol(d) {
+  const v = Math.max(4, state.cols + d);
+  if (v !== state.cols) { const before = JSON.stringify(mapData()); state.cols = v; resize(); commitHistory(before); saveDraft(); }
+}
+function chgRow(d) {
+  const v = Math.max(4, state.rows + d);
+  if (v !== state.rows) { const before = JSON.stringify(mapData()); state.rows = v; resize(); commitHistory(before); saveDraft(); }
+}
 $('colMinus').onclick = () => chgCol(-1);
 $('colPlus').onclick = () => chgCol(1);
 $('rowMinus').onclick = () => chgRow(-1);
 $('rowPlus').onclick = () => chgRow(1);
 // 球换位间隔改动即存草稿
+$('nameInput').addEventListener('input', saveDraft);
+$('nameInput').addEventListener('change', () => { commitHistory(history[historyIndex] || ''); saveDraft(); });
 $('reposInput').addEventListener('input', saveDraft);
+$('reposInput').addEventListener('change', () => { commitHistory(history[historyIndex] || ''); saveDraft(); });
 $('goldInput').addEventListener('input', () => {
   const v = $('goldInput').value.trim();
   if (v !== '' && Math.round(+v || 0) > 1000) $('goldInput').value = 1000; // 超限当场归位，显示与实际一致
   saveDraft(); draw();
 });
+$('goldInput').addEventListener('change', () => { commitHistory(history[historyIndex] || ''); saveDraft(); });
 
 // 地图数据
 function mapData() {
@@ -456,7 +503,16 @@ function loadMap(d) {
   resize();
 }
 function saveDraft() {
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(mapData())); } catch (e) {}
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(mapData()));
+    const el = $('saveStatus');
+    if (el) { el.textContent = '✓ 草稿已自动保存到此浏览器'; el.style.color = '#4ade80'; }
+    return true;
+  } catch (e) {
+    const el = $('saveStatus');
+    if (el) { el.textContent = '⚠ 自动保存失败：浏览器存储空间可能已满'; el.style.color = '#fbbf24'; }
+    return false;
+  }
 }
 function loadDraft() {
   try {
@@ -464,6 +520,45 @@ function loadDraft() {
     if (raw) loadMap(JSON.parse(raw));
   } catch (e) {}
 }
+
+// 全地图历史记录：每次完整笔画/结构变更作为一个撤销步骤
+function updateHistoryButtons() {
+  $('undoBtn').disabled = historyIndex <= 0;
+  $('redoBtn').disabled = historyIndex < 0 || historyIndex >= history.length - 1;
+  $('undoBtn').title = historyIndex > 0 ? '撤销上一步地图编辑' : '没有可撤销的操作';
+  $('redoBtn').title = historyIndex < history.length - 1 ? '重做下一步地图编辑' : '没有可重做的操作';
+}
+function pushHistorySnapshot(snapshot) {
+  if (historyIndex >= 0 && history[historyIndex] === snapshot) return;
+  history = history.slice(0, historyIndex + 1);
+  history.push(snapshot);
+  if (history.length > 100) history.shift();
+  historyIndex = history.length - 1;
+  updateHistoryButtons();
+}
+function commitHistory(before) {
+  const after = JSON.stringify(mapData());
+  if (before !== after) pushHistorySnapshot(after);
+}
+function undo() {
+  if (historyIndex <= 0) return;
+  historyIndex--;
+  loadMap(JSON.parse(history[historyIndex]));
+  saveDraft(); updateHistoryButtons(); toast('已撤销');
+}
+function redo() {
+  if (historyIndex >= history.length - 1) return;
+  historyIndex++;
+  loadMap(JSON.parse(history[historyIndex]));
+  saveDraft(); updateHistoryButtons(); toast('已重做');
+}
+document.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (!mod || (e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y')) return;
+  if (e.target && ['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  e.preventDefault();
+  if (e.key.toLowerCase() === 'y' || e.shiftKey) redo(); else undo();
+});
 
 // 校验（与游戏侧同规则，内联一份避免 import）
 function validateMap(d) {
@@ -609,15 +704,23 @@ $('importBtn').onclick = () => {
       const d = JSON.parse($('ioText').value);
       const err = validateMap(d);
       if (err) { toast('导入失败：' + err, 2600); return; }
-      loadMap(d); saveDraft(); $('ioDlg').close(); toast('✅ 导入成功，继续编辑吧');
+      const summary = '地图「' + String(d.name).slice(0,40) + '」· ' + d.cols + '×' + d.rows + ' · 主路线 ' + d.path.length + ' 点 · 塔区 ' + ((d.towerCells || []).length) + ' 格';
+      if (!confirm('确认导入以下地图并替换当前画布？\n' + summary)) return;
+      const before = JSON.stringify(mapData());
+      loadMap(d); commitHistory(before); saveDraft(); $('ioDlg').close(); toast('✅ 已导入「' + d.name + '」，可撤销恢复原图');
     } catch (e) { toast('JSON 格式不对', 2000); }
   };
   $('ioCancel').onclick = () => $('ioDlg').close();
 };
 $('playBtn').onclick = () => {
-  const err = validateMap(mapData());
+  const data = mapData();
+  const err = validateMap(data);
   if (err) { toast('还不能试玩：' + err, 2600); return; }
-  try { localStorage.setItem('bhero_custom_map', JSON.stringify(mapData())); } catch (e) {}
+  // 试玩前先持久化草稿和试玩地图；任一写入失败都不跳转，避免丢失当前编辑。
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+    localStorage.setItem('bhero_custom_map', JSON.stringify(data));
+  } catch (e) { toast('保存失败：浏览器存储空间不足，请先导出备份', 3000); return; }
   location.href = 'index.html?map=1';
 };
 
@@ -632,6 +735,9 @@ function toast(msg, dur = 1800) {
 
 loadDraft();
 resize();
+pushHistorySnapshot(JSON.stringify(mapData()));
+window.addEventListener('beforeunload', () => { saveDraft(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveDraft(); });
 </script>
 </body>
 </html>
