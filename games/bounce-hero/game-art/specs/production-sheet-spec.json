@@ -1,0 +1,10 @@
+{
+  "defaultAspectRatio": "16:9",
+  "bossWideAspectRatio": "21:9 when topology requires",
+  "regions": [
+    "approved-master",
+    "separated-layers",
+    "animation-strips"
+  ],
+  "note": "Production sheets are source artifacts only and must never be loaded as runtime textures."
+}
