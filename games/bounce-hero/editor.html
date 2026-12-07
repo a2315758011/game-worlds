@@ -7,6 +7,7 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { min-height: 100%; }
+  body { overflow-x:auto; }
   body {
     background: #070b18; color: #e2e8f0;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -30,7 +31,7 @@
   #toolbar button.on { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,0.4); }
   #toolbar button:active { transform: scale(0.96); }
   #saveStatus { min-height:18px; margin:4px 0 8px; color:#64748b; font-size:12px; text-align:center; }
-  #cv { max-width:calc(100vw - 20px); }
+  #cv { flex:0 0 auto; max-width:none; }
   button:focus-visible, input:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
   @media (max-width:600px) {
     body { padding:8px 6px calc(12px + env(safe-area-inset-bottom)); }
@@ -105,7 +106,7 @@
   <div id="toolbar">
     <button id="toolPath" class="on">🚪 怪物路线</button>
     <button id="toolWall">🧱 墙壁</button>
-     <button id="toolPlayer">🧍 玩家区域</button>
+    <button id="toolPlayer">🧍 玩家区域</button>
     <button id="toolErase">🧽 擦除</button>
     <button id="undoBtn" disabled>↩ 撤销</button>
     <button id="redoBtn" disabled>↪ 重做</button>
@@ -259,7 +260,7 @@ function draw() {
   const rName = state.activeRoute === 0 ? '玩家一' : '玩家二';
   const rPts = (state.activeRoute === 0 ? state.path : state.path2);
   const hints = {
-    path: rPts.length ? `${rName}路线已画 ${rPts.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，点已有末点可撤销；上方可切换画谁的路线` : `正在画${rName}的怪物路线：第1个点是出怪口，最后1个是终点；上方可切换画谁的路线`,
+    path: rPts.length ? `${rName}路线已画 ${rPts.length} 点：第1点出怪、最后1点到家。拖动或点格子续画，撤销按钮回退上一步；上方可切换画谁的路线` : `正在画${rName}的怪物路线：第1个点是出怪口，最后1个是终点；上方可切换画谁的路线`,
     tower: '在格子上拖动涂绿，绿格才能摆防御塔；再点一次可擦除',
     wall: '拖动砌墙：弹珠撞墙会反弹，墙把场地隔开，每个玩家只在自己区域活动；再点一次可拆',
     player: '先在上方选「玩家一/二/三」，再拖动涂出他自己的区域；球只在这块区域里弹。再点一次可擦掉，涂到别人区域会改判给当前玩家',
@@ -340,9 +341,8 @@ function applyTool(pos, viaDrag = false) {
     const route = state.activeRoute === 0 ? state.path : state.path2;
     // 点已有末点=撤销末点；点已有中间点=截断到该点；拖动时逐格补点，点按跳格保持直线段
     const idx = route.findIndex(p => p[0] === pos[0] && p[1] === pos[1]);
-    if (idx === route.length - 1 && route.length > 1) route.pop();
-    else if (idx >= 0 && idx < route.length - 1) route.splice(idx + 1);
-    else if (idx < 0) viaDrag ? addPathWalk(pos, route) : route.push(pos);
+    // 路线工具只负责延伸；点击旧点不再暗中截断/删除，删点请使用擦除工具。
+    if (idx < 0) viaDrag ? addPathWalk(pos, route) : route.push(pos);
   } else if (state.tool === 'tower') {
     if (state.paintMode === 'erase') state.tower.delete(key);
     else state.tower.add(key);
@@ -417,7 +417,7 @@ function setTool(t) {
 }
 $('toolPath').onclick = () => setTool('path');
 $('toolWall').onclick = () => setTool('wall');
- $('toolPlayer').onclick = () => setTool('player');
+$('toolPlayer').onclick = () => setTool('player');
 $('toolErase').onclick = () => setTool('erase');
 $('undoBtn').onclick = undo;
 $('redoBtn').onclick = redo;
