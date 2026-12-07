@@ -1,0 +1,33 @@
+{
+  "tower": [
+    "base",
+    "body",
+    "head",
+    "arm_left",
+    "arm_right",
+    "weapon_or_emitter",
+    "shadow",
+    "fx"
+  ],
+  "enemy": [
+    "body",
+    "head",
+    "arm_left",
+    "arm_right",
+    "leg_left",
+    "leg_right",
+    "weapon_or_accessory",
+    "shadow",
+    "fx"
+  ],
+  "boss": [
+    "body",
+    "head",
+    "limbs_or_wings",
+    "armor_or_accessory",
+    "weapon_or_emitter",
+    "shadow",
+    "fx"
+  ],
+  "rule": "Adapt layers to topology but preserve replaceability, stable pivot and independent FX."
+}
