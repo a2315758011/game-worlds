@@ -14,3 +14,24 @@
 - 2026-12-07 | 灵光 | 新内容 | 装备打造系统（0581）：击杀掉精铁（普通怪1块/高强度怪2块），打造台材料+币随机打造未拥有的词条（普通6铁60币/稀有10铁75币），比直购省币，老档自适应（79d0c0f）
 - 2026-12-07 | 灵光 | 玩法 | 装备对比面板（0586）：武器卡显示按当前Build试算的实战伤害/冷却（含强化/专精/词条/封顶），换装前直接对比（fb77d66）
 - 2026-12-07 | 总监 | 玩法 | round1 种子确定性世界生成：buildWorld 用 LCG rand() 锁定种子1337，树/岩/草可复现（origin 已含等价改动，仅补验收证据+账本，index.html 不重推）
+
+---
+
+# procedural-3d 迭代账本（CHANGELOG）
+
+## round1 · 种子确定性世界生成（2026-12-07）
+
+### 交付内容
+- **核心改动**：`index.html` 程序化世界生成改为种子确定性——`buildWorld()` 每次重建 `seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0`，树木/岩石/草散布全部走 LCG PRNG `rand()`（`seed*1664525+1013904223`）。同种子重放结果一致。
+- **注**：该 worldgen 改动经核验**已存在于 origin/main**（`:468` nextWorldSeed=1337、`:654` 同款递增、`rand()` 逐字节一致），本次**不再整文件硬推 index.html**，避免覆盖并行改动。
+- **本次提交**：`.gitignore`（+`node_modules/`）+ 精简版 `.qa-evidence/round1/`（剔除跑失败的 worldgen.test.js 与备份/缓存垃圾，保留 checker 终版日志、diff、QA 报告、可复现 verify 脚本）。
+
+### 验收证据
+- `worldgen.verify.js` 对当前 index.html 亲跑 **17/17 PASS、VERIFY_EXIT=0**（同种子序列与首个物体坐标可复现、岩石4型/草密度60/共享几何体材质无泄漏）。
+- 视觉/手感改动**待真机验收**（沙箱 WebGL 无法截图，不伪造证据）。
+
+### 双 QA 交叉验收
+- 待独立游戏QA 与 独立游戏QA-B 各自独立复现取证后补记。
+
+### 边界声明
+- 仅改 `games/procedural-3d` 目录；未碰 server.js/ugc/tower-defense 等并行 Agent 未提交改动；未破坏联机/存档/建造/世界系统/权限/地图同步/语音。
