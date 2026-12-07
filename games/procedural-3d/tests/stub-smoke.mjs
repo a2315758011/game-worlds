@@ -4527,5 +4527,21 @@ console.log('套件109：Boss复挑战');
   ok(tsrc.includes("'+waveStartLabel(st)+'")&&!tsrc.includes('cursor:pointer">开始</button>'),'面板按钮文案走waveStartLabel');
   ok(/potions:st\.potions\|\|0,waveRetry:!!st\.waveRetry\}; \}/.test(tsrc),'调试钩子回传waveRetry');
 }
+// ---------- 套件110：新手引导0836 随时重看教程（面板📖按钮切换显隐） ----------
+console.log('套件110：随时重看教程');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 纯函数：教程文案含关键信息
+  const txt=trial.tutorialText();
+  ok(txt.includes('怪物出生点'),'教程文案含放置出生点说明');
+  ok(txt.includes('连击'),'教程文案含连击加成说明');
+  ok(txt.includes('1.7'),'教程文案含难度封顶说明');
+  // 源码接入：📖按钮、切换逻辑、教程区块走纯函数
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes('data-tutorial="1"'),'面板标题栏存在📖教程按钮');
+  ok(tsrc.includes('showIntro=!showIntro'),'📖按钮切换教程显隐');
+  ok(tsrc.includes("tutorialText()+'</div>'"),'面板教程区块文案走tutorialText纯函数');
+  ok(tsrc.includes("panel.querySelectorAll('[data-tutorial]')"),'📖按钮已绑定点击事件');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -18,6 +18,7 @@
 // 环境危险预警（玩法优化0641）：波次预告与待战角标播报词缀效果数值，玩家提前知道这波危险在哪。
 // 治疗药水（玩法优化0646）：30币一瓶回50血，战斗中按 H 或面板使用，波次挑战唯一的主动回血手段；只耗币不产币无套利。
 // Boss复挑战（玩法优化0276）：波次挑战死亡后按钮变「再战」，一键从第1波重开，死亡 toast 附提示；手动停止不触发。
+// 随时重看教程（玩法优化0836）：面板标题栏📖按钮切换教程区块显隐，教程文案抽纯函数 tutorialText。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -446,6 +447,10 @@ export function stopWaves(reason){
 export function waveStartLabel(stt){
   return stt&&stt.waveRetry?'再战':'开始';
 }
+// 随时重看教程（玩法优化0836）：教程文案纯函数，面板区块与重看入口共用
+export function tutorialText(){
+  return '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币（5秒内连续击杀有连击加成）→ 攒币在下面强化自己 → 完成阶段目标拿大奖并迎战精英。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。';
+}
 // 环境危险预警（玩法优化0641）：波次预告 toast 与待战角标播报词缀效果数值，玩家提前知道这波危险在哪
 // 波次预告文案（玩法优化0641）：纯函数供测试；词缀带效果说明，无词缀明示「无词缀」
 export function wavePrepMsg(n,quota,affixKey,elite){
@@ -654,9 +659,9 @@ function renderPanel(){
     '<div style="font-size:11px;color:'+(act.length?'#9fd48a':'#8a93a3')+';margin-top:4px">'+(act.length?('已触发共鸣：'+act.map(k=>RUNE_COMBOS[k].icon+' '+RUNE_COMBOS[k].name+'（'+RUNE_COMBOS[k].desc+'）').join('、')):'组合：锋利+轻快 / 锋利+坚韧 / 轻快+坚韧 / 三枚全套，各有共鸣加成')+'</div>';
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
-    '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
+    '<span><span data-tutorial="1" style="cursor:pointer;color:#8ab8ff;margin-right:10px;font-size:12px">📖 教程</span><span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></span></div>'+
     (!showIntro?'<div style="background:rgba(80,140,255,.12);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12px;color:#8ab8ff">'+
-      '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币（5秒内连续击杀有连击加成）→ 攒币在下面强化自己 → 完成阶段目标拿大奖并迎战精英。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。</div>':'')+
+      tutorialText()+'</div>':'')+
     '<div style="display:flex;gap:8px;margin:8px 0">'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:rgba(255,255,255,.12);border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#6fb648;box-shadow:0 0 6px rgba(140,220,110,.55)"></div></div>'+
     '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?('🎯 宗师之路：'+(st.mastery||0)+' 杀 · 下一里程碑还差 '+(MASTERY_STEP-(st.mastery||0)%MASTERY_STEP)+' 杀（每'+MASTERY_STEP+'杀 +'+MASTERY_REWARD+'💰）'):('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
@@ -742,6 +747,10 @@ function renderPanel(){
       const ok=b.getAttribute('data-wave')==='start'?startWaves():stopWaves('manual');
       if(ok){ save(); refreshChip(); renderPanel(); }
     };
+  });
+  // 随时重看教程（玩法优化0836）：📖 按钮切换教程区块显隐
+  panel.querySelectorAll('[data-tutorial]').forEach(b=>{
+    b.onclick=()=>{ showIntro=!showIntro; renderPanel(); };
   });
   // 治疗药水（玩法优化0646）：买/用都在面板内完成，使用走 drinkPotion 统一结算
   panel.querySelectorAll('[data-potion]').forEach(b=>{
