@@ -204,8 +204,8 @@ ground.position.y=-1; ground.receiveShadow=true; scene.add(ground);
   const cliff=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+7.5,ARENA+9,9,48,1,true),
     new THREE.MeshStandardMaterial({color:0x7a8494,flatShading:true,roughness:.95,side:THREE.DoubleSide}));
   cliff.position.y=3.2;scene.add(cliff);
-  const rim=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+9.5,ARENA+7.5,1.6,48),
-    new THREE.MeshStandardMaterial({color:0xd8e4ea,flatShading:true,roughness:.9}));
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+9.5,ARENA+7.5,1.6,48,1,true),
+    new THREE.MeshStandardMaterial({color:0xd8e4ea,flatShading:true,roughness:.9,side:THREE.DoubleSide}));
   rim.position.y=8;scene.add(rim);
   for(let i=0;i<26;i++){
     const a=Math.random()*6.28;
