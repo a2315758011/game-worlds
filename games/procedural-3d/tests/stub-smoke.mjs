@@ -4543,5 +4543,25 @@ console.log('套件110：随时重看教程');
   ok(tsrc.includes("tutorialText()+'</div>'"),'面板教程区块文案走tutorialText纯函数');
   ok(tsrc.includes("panel.querySelectorAll('[data-tutorial]')"),'📖按钮已绑定点击事件');
 }
+// ---------- 套件111：UGC创作0766 创作模板库（新地图自带初始布置） ----------
+console.log('套件111：创作模板库');
+{
+  const sb=await import(new URL('../dlc/sandbox.js',import.meta.url));
+  ok(Array.isArray(sb.SB_TEMPLATES)&&sb.SB_TEMPLATES.length===3,'模板库含3个模板');
+  ok(sb.SB_TEMPLATES.every(t=>t.key&&t.name&&t.desc),'模板均含键位/名称/描述');
+  const re=/^[^|]+\|-?\d+(\.\d+)?\|-?\d+(\.\d+)?$/;
+  const BUILTIN=['tree','rock','house','torch','flower','lamp','dirt','spawn'];
+  for(const t of sb.SB_TEMPLATES){
+    const list=sb.templatePlacements(t.key,60);
+    ok(list.length>0,t.name+'生成非空布置');
+    ok(list.every(k=>re.test(k)),t.name+'布置格式合法');
+    ok(list.every(k=>{const[,x,z]=k.split('|');return Math.abs(+x)<=24&&Math.abs(+z)<=24;}),t.name+'布置收敛在60米图边界内');
+    ok(list.every(k=>BUILTIN.includes(k.split('|')[0])),t.name+'只用内置物件零依赖');
+  }
+  ok(sb.templatePlacements('nope',60).length===0,'未知模板键返回空布置（=空白地图）');
+  ok(sb.templatePlacements('yard',300).every(k=>{const[,x,z]=k.split('|');return Math.abs(+x)<=40&&Math.abs(+z)<=40;}),'大图布置收敛在40米上限内');
+  const ssrc=readFileSync(join(root,'dlc/sandbox.js'),'utf-8');
+  ok(ssrc.includes('id="sbTpl"')&&ssrc.includes('templatePlacements(tpl, size)'),'新建地图区已接模板选择器与布置生成');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -1,7 +1,7 @@
 // dlc/sandbox.js — 单人沙盒模式（迷你世界式）
 // 本地多地图存档（IndexedDB），不联网也能玩；地图大小 40-300 米。
 // 由 index.html 在 ?mode=sandbox 时调用：
-//   无 map 参数 → 显示地图管理（列表/新建/进入/删除）
+//   无 map 参数 → 显示地图管理（列表/新建/进入/删除；新建可选创作模板 0766）
 //   有 map 参数 → 加载地图、接管自动保存、显示沙盒工具条
 // 玩法设计路线：P1 自由搭建（本版）→ P2 机关互动 → P3 规则刷怪 → P4 P2P/局域网共享。
 
@@ -31,6 +31,33 @@ function idbDel(id) { return db().then(d => new Promise((res, rej) => { try { co
 
 export const SB_SIZES = [60, 120, 200, 300];
 export function clampSize(n) { n = Math.round(Number(n) || 0); if (n < 40) n = 40; if (n > 300) n = 300; return n; }
+// ---------- 创作模板库（玩法优化0766）：新地图可自带初始布置，只用内置物件零依赖 ----------
+export const SB_TEMPLATES = [
+  { key: 'yard', name: '🏠 温馨小院', desc: '小屋+火把+花丛路灯，适合第一次建造' },
+  { key: 'grove', name: '🌲 林间空地', desc: '树木岩石环绕的空地，适合改造森林' },
+  { key: 'arena', name: '⚔ 对决竞技场', desc: '四角怪物出生点+火把标记，进来就开战' },
+];
+// 纯函数：按模板键与地图尺寸生成初始布置（kind|x|z 字符串数组，坐标收敛在边缘内，未知键返回空=空白地图）
+export function templatePlacements(key, size) {
+  const bound = Math.min(size / 2 - 6, 40);
+  const P = (kind, x, z) => `${kind}|${Math.round(x * 10) / 10}|${Math.round(z * 10) / 10}`;
+  const inb = (x, z) => [Math.max(-bound, Math.min(bound, x)), Math.max(-bound, Math.min(bound, z))];
+  const list = [];
+  const push = (kind, x, z) => { const [cx, cz] = inb(x, z); list.push(P(kind, cx, cz)); };
+  if (key === 'yard') {
+    push('house', 0, -2); push('torch', -4, -6); push('torch', 4, -6); push('lamp', 6, 2); push('lamp', -6, 2);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; push('flower', Math.cos(a) * 8, Math.sin(a) * 8 - 2); }
+  } else if (key === 'grove') {
+    const r = bound * 0.6;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; push('tree', Math.cos(a) * r, Math.sin(a) * r); }
+    push('rock', 0, 0); push('rock', 3, 2); push('flower', -3, 2); push('flower', 2, -3);
+  } else if (key === 'arena') {
+    const r = bound * 0.7;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { push('spawn', sx * r, sz * r); push('torch', sx * r * 0.8, sz * r * 0.8); });
+    push('rock', 0, -4); push('rock', 0, 4); push('lamp', 0, 0);
+  }
+  return list;
+}
 // 存档记录清洗：坏字段补全、越界值收敛，不让脏数据崩掉地图管理
 export function normalizeRec(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -87,20 +114,26 @@ function showManager(ctx) {
         <input id="sbName" placeholder="地图名字（可留空）" maxlength="12" style="flex:1;min-width:110px;padding:6px 8px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">
         <select id="sbSize" style="padding:6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">${SB_SIZES.map(s => `<option value="${s}">${s}×${s}米</option>`).join('')}</select>
         <select id="sbBiome" style="padding:6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><option value="plain">草原主题</option><option value="forest">🌲山毛榉森林</option></select>
+        <select id="sbTpl" style="padding:6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><option value="">空白地图</option>${SB_TEMPLATES.map(t => `<option value="${t.key}">${t.name}</option>`).join('')}</select>
         <button id="sbCreate" type="button" style="${BTN};background:#79d887;border-color:#68c879;color:#fff">创建并进入</button>
       </div>
-      <div style="font-size:10px;color:#8aa0ae;margin-top:6px">进图后：点底部物品栏选物件，点地面放置；点物件再点「拆除选中」移除。建造会自动保存。森林主题：右上角可切换春夏秋冬。</div>
+      <div id="sbTplDesc" style="font-size:10px;color:#8aa0ae;margin-top:6px">进图后：点底部物品栏选物件，点地面放置；点物件再点「拆除选中」移除。建造会自动保存。森林主题：右上角可切换春夏秋冬。</div>
     </div>
     <div style="margin-top:10px;text-align:center"><a href="?" style="font-size:11px;color:#2b7cb9">← 返回联机大厅</a></div>
   </div>`;
   document.body.appendChild(mgrEl);
   const resume = mgrEl.querySelector('#sbResume');
   if (resume) resume.onclick = () => { mgrEl.style.display = 'none'; };
+  mgrEl.querySelector('#sbTpl').onchange = e => {
+    const t = SB_TEMPLATES.find(x => x.key === e.target.value);
+    mgrEl.querySelector('#sbTplDesc').textContent = t ? `${t.desc}。选模板创建的地图自带初始布置，可随意拆改` : '进图后：点底部物品栏选物件，点地面放置；点物件再点「拆除选中」移除。建造会自动保存。森林主题：右上角可切换春夏秋冬。';
+  };
   mgrEl.querySelector('#sbCreate').onclick = async () => {
     const name = mgrEl.querySelector('#sbName').value.trim() || ('我的地图' + String(Date.now()).slice(-4));
     const size = clampSize(mgrEl.querySelector('#sbSize').value);
     const biome = mgrEl.querySelector('#sbBiome').value === 'forest' ? 'forest' : 'plain';
-    const rec = normalizeRec({ id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, size, biome, placements: [], created: Date.now(), ts: Date.now() });
+    const tpl = mgrEl.querySelector('#sbTpl').value; // 创作模板（0766）：选中即带初始布置
+    const rec = normalizeRec({ id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, size, biome, placements: tpl ? templatePlacements(tpl, size) : [], created: Date.now(), ts: Date.now() });
     try { await idbPut(rec); } catch (e) { alert('存档创建失败：' + (e && e.message)); return; }
     location.href = '?mode=sandbox&map=' + encodeURIComponent(rec.id) + '&size=' + rec.size + '&biome=' + rec.biome;
   };
