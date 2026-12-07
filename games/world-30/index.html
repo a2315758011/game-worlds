@@ -5,52 +5,109 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>30号世界 · 江卫要塞</title>
 <style>
-:root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a;overscroll-behavior:none}
+:root{color-scheme:dark;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a0e14;color:#d8dce4;overscroll-behavior:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;left:12px;top:12px;z-index:3;padding:10px 16px;border:2px solid #c9a44a;border-radius:10px;background:#241a10e8;box-shadow:0 2px 10px #000a, inset 0 0 18px #00000066;font-size:12px;font-weight:850;color:#e8d8b0;backdrop-filter:blur(6px);line-height:1.8}
-#hud b{color:#ffd873}
-#hpbar{width:170px;height:8px;border-radius:99px;background:#3a2c1c;overflow:hidden;margin-top:2px;border:1px solid #c9a44a66}
-#hpfill{height:100%;width:100%;background:#d84a3e;border-radius:99px;transition:width .2s}
-#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 18px;border:2px solid #c9a44a;border-radius:10px;background:#241a10f0;color:#ffe8a8;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4;box-shadow:0 2px 10px #000a}
-#btns{position:fixed;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
-#btns button{border:2px solid #c9a44a;background:#2e2114e0;color:#f0dfae;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 2px 8px #000a}
-#btns button:active{transform:scale(.95)}
-#btns button.on{background:#6b5420;color:#ffe8a8}
-#btns button:disabled{opacity:.45}
-#craft{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#0e0a06aa}
-#craft .panel{background:#f4e8c8;border:3px solid #8a6a2e;border-radius:14px;padding:18px 20px;width:min(92vw,420px);max-height:80vh;overflow:auto;box-shadow:0 8px 30px #000c}
-#craft h3{margin:0 0 10px;color:#5a431e}
-.recipe{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:#e8d8ac;margin-bottom:8px;border:1px solid #c9b078}
-.recipe .info{flex:1;font-size:12px;font-weight:800;color:#5a431e;line-height:1.5}
-.recipe .cost{color:#8a6a3a;font-size:11px}
-.recipe button{border:0;background:#7a5a28;color:#ffe8a8;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer}
-.recipe button:disabled{background:#b9a888}
-#closeCraft{margin-top:4px;width:100%;border:0;background:#8a6a2e;color:#ffe8a8;padding:10px;border-radius:10px;font-weight:900;cursor:pointer}
-#atk{position:fixed;left:16px;bottom:16px;z-index:3;width:74px;height:74px;border-radius:50%;border:3px solid #c9a44a;background:#4a3318d8;color:#ffe8a8;font-size:15px;font-weight:900;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 2px 10px #000a}
-#over{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0a06dd}
-#over .card{background:#f4e8c8;border:3px solid #8a6a2e;border-radius:16px;padding:28px 34px;text-align:center;color:#5a431e;box-shadow:0 8px 30px #000c}
-#over h2{margin:0 0 8px;font-size:24px}
+/* ===== 魔兽争霸风格界面 ===== */
+#topbar{position:fixed;left:0;top:0;right:0;height:40px;z-index:6;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(#32404e,#141c26);border-bottom:2px solid #8a7440;box-shadow:0 2px 10px #000d}
+#topbar .title{border:2px solid #a8894a;background:#1a2430;color:#f0d890;font-weight:900;font-size:13px;padding:3px 14px;border-radius:4px;letter-spacing:2px;white-space:nowrap}
+#topbar .menu{border:2px solid #a8894a;background:#232e3c;color:#e8d8a8;font-weight:800;font-size:12px;padding:3px 16px;border-radius:4px;cursor:pointer;white-space:nowrap}
+#topbar .compass{position:absolute;left:50%;top:2px;transform:translateX(-50%);width:34px;height:34px;border-radius:50%;border:2px solid #a8894a;background:radial-gradient(#3a4a5c,#141c26);display:flex;align-items:center;justify-content:center;font-size:16px}
+#resbar{margin-left:auto;display:flex;gap:13px;align-items:center;font-size:13px;font-weight:900;color:#f0d890;white-space:nowrap}
+#resbar span{display:flex;align-items:center;gap:3px}
+#vig{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(2,4,10,.6) 100%)}
+#obj{position:fixed;left:14px;top:54px;z-index:4;max-width:440px;padding:10px 18px;border:2px dashed #b8c0cc;background:#0e141cc8;color:#e8ecf2;font-size:13px;font-weight:700;line-height:1.95;border-radius:4px;backdrop-filter:blur(2px)}
+#obj b{color:#ffd873}
+#tip{position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:4;padding:6px 16px;border-radius:4px;background:#0e141cd8;border:2px solid #a8894a;font-size:12px;font-weight:850;color:#f0dfae;backdrop-filter:blur(8px);text-align:center;box-shadow:0 2px 10px #000a}
+#toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);padding:10px 18px;border:2px solid #a8894a;border-radius:4px;background:#1a2430f0;color:#ffe8a8;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;z-index:7;box-shadow:0 2px 10px #000a}
+/* 底部主栏：小地图 + 幸存者面板 + 命令卡 */
+#bottombar{position:fixed;left:0;bottom:0;right:0;height:150px;z-index:6;display:flex;align-items:stretch;gap:10px;padding:9px 10px;background:linear-gradient(#2c3846,#0c1218);border-top:2px solid #8a7440;box-shadow:0 -2px 12px #000d}
+#minimap{width:152px;height:130px;border:3px solid #a8894a;border-radius:4px;background:#0a0e14;flex:none;align-self:center}
+#portrait{flex:none;width:300px;border:2px solid #6a5a32;border-radius:4px;background:#1a2430;padding:6px 10px;display:flex;gap:10px;align-items:center}
+#pface{width:64px;height:64px;border:2px solid #a8894a;border-radius:4px;flex:none}
+#pinfo{flex:1;font-size:11px;font-weight:800;color:#e8d8a8;line-height:1.5;min-width:0}
+#pinfo .pname{color:#ffd873;font-size:13px;font-weight:900}
+.pbar{height:8px;border-radius:99px;background:#2a2018;overflow:hidden;border:1px solid #6a5a3266;margin:2px 0}
+.pbar div{height:100%;width:100%;border-radius:99px;transition:width .2s}
+#cmdcard{margin-left:auto;display:grid;grid-template-columns:repeat(4,60px);grid-auto-rows:60px;gap:7px;align-content:center}
+#cmdcard button{border:2px solid #a8894a;background:#232e3c;color:#f0dfae;border-radius:6px;font-size:24px;cursor:pointer;box-shadow:inset 0 0 10px #0008,0 2px 6px #000a;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px}
+#cmdcard button small{font-size:9px;font-weight:800;color:#c8b87a}
+#cmdcard button:active{transform:scale(.94)}
+#cmdcard button.on{background:#6b5420;box-shadow:0 0 10px #ffd87388}
+#cmdcard button:disabled{opacity:.4}
+/* 合成面板（魔兽深色金边） */
+#craft{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#060a10aa}
+#craft .panel{background:#1a2430;border:3px solid #a8894a;border-radius:8px;padding:18px 20px;width:min(92vw,430px);max-height:76vh;overflow:auto;box-shadow:0 8px 30px #000d}
+#craft h3{margin:0 0 10px;color:#ffd873;letter-spacing:2px}
+.recipe{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:6px;background:#232e3c;margin-bottom:8px;border:1px solid #6a5a32}
+.recipe .info{flex:1;font-size:12px;font-weight:800;color:#e8d8a8;line-height:1.5}
+.recipe .cost{color:#b8a878;font-size:11px}
+.recipe button{border:0;background:#7a5a28;color:#ffe8a8;padding:8px 14px;border-radius:6px;font-size:12px;font-weight:900;cursor:pointer}
+.recipe button:disabled{background:#3a4450;color:#8a94a0}
+#closeCraft{margin-top:4px;width:100%;border:0;background:#7a5a28;color:#ffe8a8;padding:10px;border-radius:6px;font-weight:900;cursor:pointer}
+#over{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:#060a10dd}
+#over .card{background:#1a2430;border:3px solid #a8894a;border-radius:10px;padding:28px 34px;text-align:center;color:#e8d8a8;box-shadow:0 8px 30px #000d}
+#over h2{margin:0 0 8px;font-size:24px;color:#ffd873}
 #over p{margin:6px 0;font-size:14px;font-weight:700}
-#over button{margin-top:12px;border:0;background:#7a5a28;color:#ffe8a8;padding:12px 26px;border-radius:12px;font-size:15px;font-weight:900;cursor:pointer}
-#tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 16px;border-radius:8px;background:#241a10d8;border:2px solid #c9a44a;font-size:12px;font-weight:850;color:#f0dfae;backdrop-filter:blur(8px);text-align:center;box-shadow:0 2px 10px #000a}
+#over button{margin-top:12px;border:0;background:#7a5a28;color:#ffe8a8;padding:12px 26px;border-radius:8px;font-size:15px;font-weight:900;cursor:pointer}
+@media (max-width:760px){
+  #bottombar{height:106px;padding:6px;gap:6px}
+  #minimap{width:88px;height:92px}
+  #portrait{width:auto;flex:1;padding:4px 6px}
+  #pface{display:none}
+  #cmdcard{grid-template-columns:repeat(4,46px);grid-auto-rows:46px;gap:5px}
+  #cmdcard button{font-size:18px}
+  #obj{max-width:70vw;font-size:11px;line-height:1.7}
+  #topbar .menu{display:none}
+  #resbar{gap:8px;font-size:11px}
+}
 </style>
 </head>
 <body>
-<div id="hud"></div>
+<div id="topbar">
+  <div class="title">野外生存合作</div>
+  <button class="menu" id="mOpt">选项</button>
+  <button class="menu" id="mTeam">队伍</button>
+  <button class="menu" id="mHelp">手册</button>
+  <div class="compass">🧭</div>
+  <div id="resbar">
+    <span>🪵<b id="rWood">0</b></span><span>🪨<b id="rStone">0</b></span>
+    <span>🌿<b id="rStick">0</b></span><span>🪨<b id="rRock">0</b></span>
+    <span>🥩<b id="rMeat">0</b></span><span>🍖<b id="rCooked">0</b></span>
+    <span class="m2">🐗<b id="rHide">0</b></span><span class="m2">🪵<b id="rPlank">0</b></span><span class="m2">🧱<b id="rBrick">0</b></span>
+    <span id="rDay">第1天·白天</span>
+  </div>
+</div>
+<div id="vig"></div>
+<div id="obj"></div>
 <div id="tip">空手开局：捡树枝石块 → 🧰合成斧子镐子石矛 → 砍树采石建营地<br>饿了要吃肉：打猎鹿群或冰湖边按 E 凿鱼，篝火旁烤熟，按 F 吃肉<br>雪夜危机：狼怕火、陷阱护营地，冰屋里休息回血更快</div>
 <div id="toast"></div>
-<button id="atk">攻击</button>
-<div id="btns">
-  <button id="bCraft">🧰 合成（C）</button>
-  <button id="bWall">🪵 建墙 ×0</button>
-  <button id="bTower">🏹 建箭塔 ×0</button>
-  <button id="bTrap">⚙️ 布陷阱 ×0</button>
-  <button id="bIgloo">🏔️ 建冰屋 ×0</button>
-  <button id="bEat">🍖 吃烤肉（F）</button>
+<div id="bottombar">
+  <canvas id="minimap" width="152" height="130"></canvas>
+  <div id="portrait">
+    <canvas id="pface" width="64" height="64"></canvas>
+    <div id="pinfo">
+      <div class="pname">幸存者</div>
+      <div id="pLvl">等级 1 幸存者</div>
+      <div id="pAtk">攻击力: 18 - 24 ｜ 护甲: 0</div>
+      <div class="pbar"><div id="pbHp" style="background:#3ec54a"></div></div>
+      <div class="pbar"><div id="pbTemp" style="background:#3aa0d8"></div></div>
+      <div class="pbar"><div id="pbHunger" style="background:#d8912e"></div></div>
+      <div id="pState">状态：良好</div>
+    </div>
+  </div>
+  <div id="cmdcard">
+    <button id="atk">⚔️<small>攻击</small></button>
+    <button id="bCraft">🧰<small>合成C</small></button>
+    <button id="bWall">🛡️<small>墙 ×0</small></button>
+    <button id="bTower">🏹<small>塔 ×0</small></button>
+    <button id="bTrap">⚙️<small>陷阱 ×0</small></button>
+    <button id="bIgloo">🏔️<small>冰屋 ×0</small></button>
+    <button id="bEat">🍖<small>吃肉F</small></button>
+  </div>
 </div>
 <div id="craft"><div class="panel"><h3>🧰 合成公式</h3><div id="recipes"></div><button id="closeCraft">关闭</button></div></div>
-<div id="over"><div class="card"><h2>🏕️ 你在野外倒下了…</h2><p id="ovText"></p><button id="restart">再来一局</button></div></div>
+<div id="over"><div class="card"><h2 id="ovTitle">🏕️ 你在野外倒下了…</h2><p id="ovText"></p><button id="restart">再来一局</button></div></div>
 <div id="loadfail" style="position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:#241a10ee;text-align:center">
   <div style="color:#f0dfae;font-weight:800;font-size:15px;line-height:2;padding:24px">
     3D 画面加载失败了（多半是网络抽风）<br>
@@ -110,8 +167,8 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.1;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xcfe0ea);
-scene.fog = new THREE.Fog(0xcfe0ea, 60, 160);
+scene.background = new THREE.Color(0x8fa0ae);
+scene.fog = new THREE.Fog(0x8fa0ae, 22, 95);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 400);
 const sun = new THREE.DirectionalLight(0xdfeaff, 1.35); sun.position.set(40,60,25);
 sun.castShadow=true;
@@ -163,10 +220,10 @@ function labelSprite(text, bg='#e2574c'){
 const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
 {
   const g=grassCanvas.getContext('2d');
-  g.fillStyle='#dde6ec';
+  g.fillStyle='#c4cfd8';
   g.fillRect(0,0,512,512);
-  // 雪地深浅斑块
-  const whites=['#d2dde4','#e8f0f4','#c8d6de','#e0eaf0','#d6e2ea'];
+  // 雪地深浅斑块（阴天雪原，偏灰）
+  const whites=['#b8c4ce','#ccd6de','#aebcc6','#c0ccd4','#b4c2cc'];
   for(let k=0;k<150;k++){
     g.fillStyle=whites[k%whites.length];
     g.globalAlpha=.45+Math.random()*.35;
@@ -258,16 +315,31 @@ for(let i=0;i<8;i++){
 // 冰封的湖（冰面可以凿冰钓鱼）
 const pond=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.4,24),new THREE.MeshStandardMaterial({color:0xa8cfe8,flatShading:true,roughness:.15,transparent:true,opacity:.95}));
 pond.position.set(26,.05,-24);scene.add(pond);
-// 花草
-const FLOWER_COLORS=[0xf2d14e,0xe2708a,0xd8703a,0xb07ad8,0xffffff];
-for(let i=0;i<60;i++){
+// 雪原枯草丛（阴天雪林没有鲜花，只有探出雪面的枯草）
+const DRY_GRASS=[0x9a8a5e,0x8a7a52,0xa89a6a];
+for(let i=0;i<14;i++){
   const a=Math.random()*6.28,r=8+Math.random()*(ARENA-12);
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
   if(Math.hypot(x-26,z+24)<11)continue;
   const g=new THREE.Group();
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.9,4),mat(0x5a9e4a));stem.position.y=.45;g.add(stem);
-  const petal=new THREE.Mesh(new THREE.SphereGeometry(.32,6,5),mat(FLOWER_COLORS[i%FLOWER_COLORS.length]));petal.position.y=1;g.add(petal);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.9,4),mat(DRY_GRASS[i%DRY_GRASS.length]));stem.position.y=.45;g.add(stem);
+  const tuft=new THREE.Mesh(new THREE.SphereGeometry(.3,6,5),mat(DRY_GRASS[(i+1)%DRY_GRASS.length]));tuft.position.y=.95;tuft.scale.y=.7;g.add(tuft);
   g.position.set(x,0,z);scene.add(g);
+}
+
+/* ---------- 雪原小屋（高脚茅草瞭望屋，截图同款地标） ---------- */
+{
+  const hut=new THREE.Group();
+  const legMat=mat(0x5a4028);
+  for(const [x,z] of [[-2.2,-2.2],[2.2,-2.2],[-2.2,2.2],[2.2,2.2]]){
+    const leg=box(.5,3.4,.5,legMat);leg.position.set(x,1.7,z);hut.add(leg);
+  }
+  const floor=box(6.4,.5,6.4,mat(0x6a4a2e));floor.position.y=3.6;hut.add(floor);
+  const wall=box(5.6,2.6,5.6,mat(0x7a5a38));wall.position.y=5.2;hut.add(wall);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(5.6,3.4,4),mat(0x8a7448));roof.position.y=8.2;roof.rotation.y=Math.PI/4;hut.add(roof);
+  const snowRoof=new THREE.Mesh(new THREE.ConeGeometry(5.8,1.1,4),mat(0xe8f0f4));snowRoof.position.y=9.4;snowRoof.rotation.y=Math.PI/4;hut.add(snowRoof);
+  const ladder=box(.8,4.2,.15,mat(0x5a4028));ladder.position.set(0,2.1,3.3);ladder.rotation.x=-.15;hut.add(ladder);
+  hut.position.set(8,0,-4);scene.add(hut);
 }
 
 /* ---------- 资源点 ---------- */
@@ -275,17 +347,17 @@ const nodes=[];
 function addNode(type,x,z){
   const g=new THREE.Group();
   if(type==='wood'){
-    // 雪原松树：深绿树冠 + 顶部积雪
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.42,.75,3.2,8),mat(0x5e3f24));
-    trunk.position.y=1.6;g.add(trunk);
+    // 雪原尖塔形松树：层层叠叠的锥形树冠 + 积雪
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.42,.75,4.5,8),mat(0x5e3f24));
+    trunk.position.y=2.25;g.add(trunk);
     const root1=box(.9,.5,.9,0x5e3f24);root1.position.set(.5,.25,.3);root1.rotation.z=.5;g.add(root1);
     const root2=box(.9,.5,.9,0x5e3f24);root2.position.set(-.5,.25,-.3);root2.rotation.z=-.5;g.add(root2);
-    const c1=new THREE.Mesh(new THREE.SphereGeometry(2.3,8,7),mat(0x2e4a38));c1.position.y=4.6;c1.scale.y=.85;g.add(c1);
-    const c2=new THREE.Mesh(new THREE.SphereGeometry(1.7,8,7),mat(0x3a5a44));c2.position.set(1.1,5.6,.5);g.add(c2);
-    const c3=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,7),mat(0x3a5a44));c3.position.set(-1,5.4,-.6);g.add(c3);
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(1.35,8,7),mat(0xe8f0f4));cap.position.set(.2,6.7,.2);g.add(cap);
-    const cap2=new THREE.Mesh(new THREE.SphereGeometry(.8,8,7),mat(0xe8f0f4));cap2.position.set(1.1,6.3,.5);g.add(cap2);
-    g.scale.setScalar(.9+Math.random()*.35);
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(2.5,3.2,7),mat(0x2e4a38));c1.position.y=4.4;g.add(c1);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(1.9,2.8,7),mat(0x3a5a44));c2.position.y=6.2;g.add(c2);
+    const c3=new THREE.Mesh(new THREE.ConeGeometry(1.3,2.4,7),mat(0x46684e));c3.position.y=7.8;g.add(c3);
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(1.35,1,7),mat(0xe8f0f4));cap.position.y=8.7;g.add(cap);
+    const cap2=new THREE.Mesh(new THREE.ConeGeometry(1.7,.6,7),mat(0xe8f0f4));cap2.position.y=5.9;g.add(cap2);
+    g.scale.setScalar(1.2+Math.random()*.55);
   }else{
     const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),mat(0x9aa6ae));r.position.y=.9;r.scale.y=.75;g.add(r);
     const r2=new THREE.Mesh(new THREE.DodecahedronGeometry(.7,0),mat(0x8a969e));r2.position.set(1.1,.35,.4);g.add(r2);
@@ -293,8 +365,8 @@ function addNode(type,x,z){
   g.position.set(x,0,z);g.rotation.y=Math.random()*6.28;scene.add(g);
   nodes.push({g,type,hp:3,alive:true,respawn:0,home:V3(x,0,z)});
 }
-for(let i=0;i<42;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;addNode('wood',x,z);}
-for(let i=0;i<30;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;addNode('stone',x,z);}
+for(let i=0;i<64;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;if(Math.hypot(x-8,z+4)<7)continue;if(Math.hypot(x+8,z-10)<9)continue;addNode('wood',x,z);}
+for(let i=0;i<34;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;if(Math.hypot(x-8,z+4)<7)continue;if(Math.hypot(x+8,z-10)<9)continue;addNode('stone',x,z);}
 
 /* ---------- 宝箱 ---------- */
 const chests=[];
@@ -426,43 +498,42 @@ for(let i=0;i<6;i++){
   const log=box(2.6,.55,.55,0x6a4a2e);log.position.set(x,.27,z);log.rotation.y=Math.random()*3;scene.add(log);
 }
 
-/* ---------- 玩家（剑圣风格：兽人剑客，双刀顶髻） ---------- */
+/* ---------- 玩家（野外幸存者：皮衣毛帽，手持火把） ---------- */
 const player=new THREE.Group();
 {
-  const skin=mat(0xc4633a);       // 兽人橙红皮肤
-  const armor=mat(0x5a3a22);      // 深棕护甲
-  const cloth=mat(0x8a2f2f);      // 红布
-  const metal=mat(0xd8dde2);      // 刀刃
-  const gold=mat(0xd8a83a);       // 金饰
-  // 腿
-  const legL=box(.42,1.1,.45,armor);legL.position.set(-.32,.55,0);player.add(legL);
-  const legR=box(.42,1.1,.45,armor);legR.position.set(.32,.55,0);player.add(legR);
-  // 腰布与躯干
-  const skirt=box(1.15,.55,.8,cloth);skirt.position.y=1.25;player.add(skirt);
-  const torso=box(1.1,1.15,.75,skin);torso.position.y=2.05;player.add(torso);
-  const chest=box(1.18,.5,.82,armor);chest.position.y=2.35;player.add(chest);
-  const belt=box(1.2,.22,.85,gold);belt.position.y=1.55;player.add(belt);
-  // 肩甲
-  const padL=new THREE.Mesh(new THREE.SphereGeometry(.42,7,6),armor);padL.position.set(-.75,2.6,0);player.add(padL);
-  const padR=new THREE.Mesh(new THREE.SphereGeometry(.42,7,6),armor);padR.position.set(.75,2.6,0);player.add(padR);
-  const spikeL=new THREE.Mesh(new THREE.ConeGeometry(.14,.5,5),gold);spikeL.position.set(-.75,3,0);player.add(spikeL);
-  const spikeR=new THREE.Mesh(new THREE.ConeGeometry(.14,.5,5),gold);spikeR.position.set(.75,3,0);player.add(spikeR);
-  // 头部：面罩+顶髻
-  const head=box(.8,.8,.8,skin);head.position.y=3.1;player.add(head);
-  const mask=box(.84,.34,.5,mat(0x3a2a1e));mask.position.set(0,2.95,.22);player.add(mask);
-  const eyes=box(.6,.1,.06,mat(0xffe08a));eyes.position.set(0,3.05,.48);player.add(eyes);
-  const topknot=new THREE.Mesh(new THREE.ConeGeometry(.22,.7,6),mat(0x2a1c12));topknot.position.set(0,3.7,0);player.add(topknot);
-  // 双刀（背后交叉）
-  const bladeL=box(.14,2.2,.06,metal);bladeL.position.set(-.5,2.2,-.55);bladeL.rotation.z=.5;bladeL.rotation.x=-.3;player.add(bladeL);
-  const hiltL=box(.5,.12,.12,gold);hiltL.position.set(-.78,1.35,-.42);hiltL.rotation.z=.5;player.add(hiltL);
-  const bladeR=box(.14,2.2,.06,metal);bladeR.position.set(.5,2.2,-.55);bladeR.rotation.z=-.5;bladeR.rotation.x=-.3;player.add(bladeR);
-  const hiltR=box(.5,.12,.12,gold);hiltR.position.set(.78,1.35,-.42);hiltR.rotation.z=-.5;player.add(hiltR);
-  // 手臂（用于走路摆动）
-  const armL=box(.3,.95,.36,skin);armL.position.set(-.74,2.05,0);player.add(armL);
-  const armR=box(.3,.95,.36,skin);armR.position.set(.74,2.05,0);player.add(armR);
-  // 右手斧子（野外生存装备）
-  const axeHandle=box(.09,1.15,.09,mat(0x6a4a2e));axeHandle.position.set(.78,1.35,.2);axeHandle.rotation.x=.45;player.add(axeHandle);
-  const axeHead=box(.44,.28,.12,mat(0xb8bec4));axeHead.position.set(.78,.92,.5);player.add(axeHead);
+  const skin=mat(0xd8a878);       // 皮肤
+  const coat=mat(0x6a4a2e);       // 棕色皮衣
+  const pants=mat(0x3a3230);      // 深色裤
+  const fur=mat(0x8a6a48);        // 毛帽
+  const furTrim=mat(0xe8dcc8);    // 白毛边
+  const dark=mat(0x2a2420);
+  // 腿与靴子
+  const legL=box(.4,1.05,.42,pants);legL.position.set(-.3,.52,0);player.add(legL);
+  const legR=box(.4,1.05,.42,pants);legR.position.set(.3,.52,0);player.add(legR);
+  const bootL=box(.44,.28,.5,dark);bootL.position.set(-.3,.14,.05);player.add(bootL);
+  const bootR=box(.44,.28,.5,dark);bootR.position.set(.3,.14,.05);player.add(bootR);
+  // 躯干皮衣与腰带
+  const torso=box(1,1.2,.7,coat);torso.position.y=1.75;player.add(torso);
+  const belt=box(1.06,.2,.76,dark);belt.position.y=1.25;player.add(belt);
+  // 背包
+  const pack=box(.7,.9,.35,mat(0x7a5a38));pack.position.set(0,1.9,-.5);player.add(pack);
+  // 手臂与手
+  const armL=box(.28,.95,.34,coat);armL.position.set(-.68,1.8,0);player.add(armL);
+  const armR=box(.28,.95,.34,coat);armR.position.set(.68,1.8,0);player.add(armR);
+  const handL=box(.24,.22,.28,skin);handL.position.set(-.68,1.28,0);player.add(handL);
+  const handR=box(.24,.22,.28,skin);handR.position.set(.68,1.28,0);player.add(handR);
+  // 头、毛帽与脸
+  const head=box(.72,.72,.72,skin);head.position.y=2.75;player.add(head);
+  const hat=new THREE.Mesh(new THREE.CylinderGeometry(.48,.5,.42,8),fur);hat.position.y=3.18;player.add(hat);
+  const trim=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.14,8),furTrim);trim.position.y=3.0;player.add(trim);
+  const pom=new THREE.Mesh(new THREE.SphereGeometry(.14,6,5),furTrim);pom.position.y=3.45;player.add(pom);
+  const eyeL=box(.09,.12,.05,dark);eyeL.position.set(-.16,2.8,.37);player.add(eyeL);
+  const eyeR=box(.09,.12,.05,dark);eyeR.position.set(.16,2.8,.37);player.add(eyeR);
+  // 右手火把（照亮雪夜）
+  const tHandle=box(.09,1.1,.09,mat(0x6a4a2e));tHandle.position.set(.68,1.35,.3);tHandle.rotation.x=.5;player.add(tHandle);
+  const tFlame=new THREE.Mesh(new THREE.ConeGeometry(.22,.6,6),new THREE.MeshStandardMaterial({color:0xff9a3a,emissive:0xff7a1a,emissiveIntensity:1,flatShading:true}));tFlame.position.set(.68,1.95,.62);player.add(tFlame);
+  const tLight=new THREE.PointLight(0xff9a3a,1.1,12);tLight.position.set(.68,2.1,.7);player.add(tLight);
+  player.userData.torch=tFlame;
   player.userData.limbs={legL,legR,armL,armR};
 }
 player.position.set(-8,0,10);scene.add(player);
@@ -800,26 +871,71 @@ function killEnemy(e){
   toast(`击败怪物！+${gain}木 +${Math.ceil(gain/2)}石`);
 }
 
-/* ---------- HUD ---------- */
-const hud=document.getElementById('hud');
+/* ---------- HUD（魔兽风格：顶部资源条 + 目标框 + 幸存者面板 + 小地图） ---------- */
+const objBox=document.getElementById('obj');
 function updateHUD(){
   const hp=Math.max(0,Math.ceil(playerState.hp));
   const hu=Math.max(0,Math.ceil(playerState.hunger));
   const tp=Math.max(0,Math.ceil(playerState.temp));
-  hud.innerHTML=`🪓${tools.axe?'✔':'✘'} ⛏️${tools.pick?'✔':'✘'} 🔱${tools.spear?'✔':'✘'} ｜ 🌿树枝 <b>${res.stick}</b> 🪨石块 <b>${res.rock}</b><br>`+
-  `🪵木 <b>${res.wood}</b> 🪨石 <b>${res.stone}</b> ｜ 🪵板 <b>${inv.plank}</b> 🧱砖 <b>${inv.brick}</b> ｜ 🥩<b>${res.rawMeat}</b> 🍖<b>${res.cookedMeat}</b> 🐗皮 <b>${res.hide}</b><br>`+
-  `🌊 第${dayNum}天·${phase==='day'?'白天':'黑夜第'+wave+'波'} ｜ ❤️ 生命 ${hp}/100`+
-  `<div id="hpbar"><div id="hpfill" style="width:${hp}%"></div></div>`+
-  `<div>🍖饱食 ${hu}${hu<=0?'（饿！快吃肉）':''}</div><div id="hpbar" style="height:5px"><div id="hpfill" style="width:${hu}%;background:#d8912e"></div></div>`+
-  `<div>🌡️体温 ${tp}${tp<=0?'（冻僵！找篝火）':''}</div><div id="hpbar" style="height:5px"><div id="hpfill" style="width:${tp}%;background:#3aa0d8"></div></div>`;
+  document.getElementById('rWood').textContent=res.wood;
+  document.getElementById('rStone').textContent=res.stone;
+  document.getElementById('rStick').textContent=res.stick;
+  document.getElementById('rRock').textContent=res.rock;
+  document.getElementById('rMeat').textContent=res.rawMeat;
+  document.getElementById('rCooked').textContent=res.cookedMeat;
+  document.getElementById('rHide').textContent=res.hide;
+  document.getElementById('rPlank').textContent=inv.plank;
+  document.getElementById('rBrick').textContent=inv.brick;
+  document.getElementById('rDay').textContent=`第${dayNum}天·${phase==='day'?'白天':'寒夜'}`;
+  document.getElementById('pLvl').textContent=`等级 ${dayNum} 幸存者`;
+  document.getElementById('pAtk').textContent=`攻击力: ${tools.spear?30:18} - ${tools.spear?36:24} ｜ 护甲: 0`;
+  document.getElementById('pbHp').style.width=hp+'%';
+  document.getElementById('pbTemp').style.width=tp+'%';
+  document.getElementById('pbHunger').style.width=hu+'%';
+  const st=[tools.axe?'🪓':null,tools.pick?'⛏️':null,tools.spear?'🔱':null,hp<=30?'❤️危':null,hu<=15?'🍖饿':null,tp<=15?'🥶冻':null].filter(Boolean).join(' ');
+  document.getElementById('pState').textContent='状态：'+(st||'良好');
+  objBox.innerHTML=`<b>〔目标〕</b><br>— 生存：比风雪活得更久（第 ${dayNum} 天）<br>— 篝火：另一种获胜方法是建造 6 个篝火信号（${campfires.length}/6）<br>— 定时器：熬过一波波寒夜进攻<br>— 祝你好运！`;
   syncBtns();
 }
+/* 小地图：俯瞰整个雪原 */
+const mmc=document.getElementById('minimap'),mmg=mmc.getContext('2d');
+function drawMinimap(){
+  const S=mmc.width,sc=S/((ARENA+12)*2),cx=S/2,cy=S/2;
+  mmg.fillStyle='#aebcc6';mmg.fillRect(0,0,S,S);
+  mmg.fillStyle='#7ab0d0';mmg.beginPath();mmg.arc(cx+26*sc,cy-24*sc,9*sc,0,7);mmg.fill();
+  mmg.fillStyle='#3a5a44';
+  for(const n of nodes){if(n.type==='wood'&&n.alive)mmg.fillRect(cx+n.g.position.x*sc-1.5,cy+n.g.position.z*sc-1.5,3,3);}
+  mmg.fillStyle='#8a9298';
+  for(const n of nodes){if(n.type==='stone'&&n.alive)mmg.fillRect(cx+n.g.position.x*sc-1.5,cy+n.g.position.z*sc-1.5,3,3);}
+  mmg.fillStyle='#ff9a3a';
+  for(const f of campfires){mmg.beginPath();mmg.arc(cx+f.g.position.x*sc,cy+f.g.position.z*sc,3,0,7);mmg.fill();}
+  mmg.fillStyle='#c8a060';
+  for(const d of deer){mmg.fillRect(cx+d.g.position.x*sc-1.5,cy+d.g.position.z*sc-1.5,3,3);}
+  mmg.fillStyle='#c03830';
+  for(const e of enemies){mmg.fillRect(cx+e.g.position.x*sc-2,cy+e.g.position.z*sc-2,4,4);}
+  mmg.fillStyle='#702820';
+  for(const w of wolves){mmg.fillRect(cx+w.g.position.x*sc-2,cy+w.g.position.z*sc-2,4,4);}
+  mmg.fillStyle='#ffffff';
+  mmg.beginPath();mmg.arc(cx+player.position.x*sc,cy+player.position.z*sc,3.5,0,7);mmg.fill();
+}
+/* 幸存者头像（画一次） */
+function drawFace(){
+  const c=document.getElementById('pface'),g=c.getContext('2d');
+  g.fillStyle='#7ab0d0';g.fillRect(0,0,64,64);
+  g.fillStyle='#d8a878';g.fillRect(16,22,32,34);
+  g.fillStyle='#8a6a48';g.fillRect(12,8,40,18);
+  g.fillStyle='#e8dcc8';g.fillRect(12,24,40,6);
+  g.fillStyle='#2a2420';g.fillRect(22,36,6,5);g.fillRect(36,36,6,5);
+  g.fillStyle='#b88858';g.fillRect(29,46,7,4);
+  g.fillStyle='#6a4a2e';g.fillRect(14,54,36,10);
+}
+drawFace();
 function syncBtns(){
-  document.getElementById('bWall').textContent=`🪵 建墙 ×${inv.wallItem}`;
-  document.getElementById('bTower').textContent=`🏹 建箭塔 ×${inv.towerItem}`;
-  document.getElementById('bTrap').textContent=`⚙️ 布陷阱 ×${inv.trapItem}`;
-  document.getElementById('bIgloo').textContent=`🏔️ 建冰屋 ×${inv.iglooItem}`;
-  document.getElementById('bEat').textContent=`🍖 吃烤肉（F）×${res.cookedMeat}`;
+  document.querySelector('#bWall small').textContent=`墙 ×${inv.wallItem}`;
+  document.querySelector('#bTower small').textContent=`塔 ×${inv.towerItem}`;
+  document.querySelector('#bTrap small').textContent=`陷阱 ×${inv.trapItem}`;
+  document.querySelector('#bIgloo small').textContent=`冰屋 ×${inv.iglooItem}`;
+  document.querySelector('#bEat small').textContent=`吃肉 ×${res.cookedMeat}`;
   document.getElementById('bWall').disabled=inv.wallItem<1&&buildMode!=='wallItem';
   document.getElementById('bTower').disabled=inv.towerItem<1&&buildMode!=='towerItem';
   document.getElementById('bTrap').disabled=inv.trapItem<1&&buildMode!=='trapItem';
@@ -851,7 +967,7 @@ function tick(){
       dayTimer-=dt;
       if(dayTimer<=0)startNight();
       sun.intensity=Math.min(1.3,sun.intensity+dt);
-      scene.background.lerp(new THREE.Color(0xcfe0ea),dt);
+      scene.background.lerp(new THREE.Color(0x9aaab8),dt);
       scene.fog.color.copy(scene.background);
       stars.material.opacity=Math.max(0,stars.material.opacity-dt*.5);
     }else{
@@ -959,11 +1075,20 @@ function tick(){
       else if(w.atkCd<=0){w.atkCd=1.2;playerState.hp-=8;toast('🐺 被狼咬了一口！-8 生命');}
     }
 
-    /* 篝火火焰摇曳 */
+    /* 篝火火焰摇曳 + 火把跳动 */
     const tt=performance.now()/1000;
     for(const f of campfires){
       f.flame.scale.y=1+.18*Math.sin(tt*9+f.g.position.x);
       f.flame2.scale.y=1+.22*Math.sin(tt*11+f.g.position.z);
+    }
+    if(player.userData.torch)player.userData.torch.scale.y=1+.2*Math.sin(tt*10);
+
+    /* 胜利条件：建成 6 个篝火信号 */
+    if(campfires.length>=6&&!over&&!window.__won30){
+      window.__won30=true;over=true;
+      document.getElementById('ovTitle').textContent='🏆 篝火信号点亮了！';
+      document.getElementById('ovText').textContent=`你建成了 6 座篝火信号，坚持到第 ${dayNum} 天——野外生存的胜利！`;
+      document.getElementById('over').style.display='flex';
     }
 
     /* 相机跟随 */
@@ -1037,6 +1162,7 @@ function tick(){
     }
 
     updateHUD();
+    drawMinimap();
   }
   renderer.render(scene,camera);
   requestAnimationFrame(tick);
@@ -1051,6 +1177,9 @@ document.getElementById('bIgloo').onclick=()=>setBuildMode('iglooItem');
 document.getElementById('bEat').onclick=eatMeat;
 document.getElementById('atk').onclick=playerAttack;
 document.getElementById('restart').onclick=reset;
+document.getElementById('mOpt').onclick=()=>toast('操作：WASD 移动，拖动转视角，E 互动，C 合成，F 吃肉，点击攻击');
+document.getElementById('mTeam').onclick=()=>toast('队伍：单人模式，独自在野外生存');
+document.getElementById('mHelp').onclick=()=>toast('手册：捡树枝石块 → 合成斧镐 → 砍树采石 → 篝火帐篷 → 熬过寒夜');
 
 function reset(){
   if(enemies)for(const e of enemies)scene.remove(e.g);
@@ -1078,6 +1207,8 @@ function reset(){
   document.getElementById('over').style.display='none';
   document.getElementById('craft').style.display='none';
   document.getElementById('tip').style.display='block';
+  document.getElementById('ovTitle').textContent='🏕️ 你在野外倒下了…';
+  window.__won30=false;
   toast('空手开局！捡树枝石块合成工具，打猎钓鱼烤肉，靠篝火熬过雪夜');
 }
 
