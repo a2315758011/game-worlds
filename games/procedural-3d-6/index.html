@@ -2273,6 +2273,7 @@ scene.add(barBg); scene.add(barFill);
 let feedProg = 0, lastFeedHint = -99999;
 // 中立造物 AI：索敌半径与攻击间隔，闲逛状态；玩家离太远会醒来寻主跟随撞击
 const NATU_AGGRO = 14, NATU_ATK_CD = 1.5, NATU_FOLLOW = 30;
+const NATU_ATTACK_OFF = true; // 用户指令：暂时关闭造物攻击（改回 false 即恢复）
 let natuAtkCd = 0, natuChasing = false, natuWander = { x: natuHome.x, z: natuHome.z }, natuWanderT = 0;
 // 纸片（首遇引导锁定段）
 const paperCv = document.createElement('canvas'); paperCv.width = 128; paperCv.height = 96;
@@ -4574,12 +4575,14 @@ function loop(){
         // 中立造物 AI：醒着时索敌攻击，其它生物优先，主角色排最后
         natuAtkCd = Math.max(0, natuAtkCd - dt);
         let tgt = null, tKind = null, tD = 1e9;
+        if (!NATU_ATTACK_OFF) {
         for (const m of monsters) { const d = Math.hypot(m.position.x - natuG.position.x, m.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = m; tKind = 'mon'; } }
         for (const b of bears) { const d = Math.hypot(b.position.x - natuG.position.x, b.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = b; tKind = 'bear'; } }
         for (const s of slimes) { const d = Math.hypot(s.position.x - natuG.position.x, s.position.z - natuG.position.z); if (d < NATU_AGGRO && d < tD) { tD = d; tgt = s; tKind = 'slime'; } }
         if (nd > NATU_FOLLOW) natuChasing = true; // 离太远：醒来寻主
         if (nd < NATU_AGGRO || canFeedNow) natuChasing = false; // 贴近或可喂食时停止追击
         if (!tgt && !canFeedNow && (nd < NATU_AGGRO || (natuChasing && natu.onboardingDone))) { tD = nd; tgt = 'player'; tKind = 'player'; } // 近距排最后；离太远时主动寻主跟随攻击
+        }
         if (canFeedNow) {
           natuG.position.y = Math.abs(Math.sin(now/500)) * 0.05; // 站定吃星星
           if (nd > 1.2) natuG.rotation.y = Math.atan2(ndx, ndz);
