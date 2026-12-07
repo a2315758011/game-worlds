@@ -10,6 +10,7 @@
 // 装备词条组合（玩法优化0566）：试炼币买断三种词条，集齐两两/全套组合触发共鸣加成，与强化/专精乘算联动。
 // 装备稀有度层级（玩法优化0576）：紫色稀有词条单价更高加成更强，不参与共鸣，与普通词条共用乘算管线。
 // 装备打造系统（玩法优化0581）：击杀掉精铁，材料+试炼币在打造台随机打造未拥有的词条，获取词条的第二条路。
+// 装备对比面板（玩法优化0586）：武器卡显示按当前 Build 试算的实战伤害/冷却（含强化/专精/词条/封顶），换装前直接对比。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -192,6 +193,12 @@ export function chooseWeapon(st,key){
 }
 export function weaponDmg(st){ return (WEAPONS[st&&st.weapon]||WEAPONS.sword).dmg; }
 export function weaponCd(st){ return (WEAPONS[st&&st.weapon]||WEAPONS.sword).cd; }
+// 装备对比面板（玩法优化0586）：按当前 Build（强化/专精/词条/封顶全管线）试算每把武器的实战伤害与冷却，只换武器键不改原档
+export function weaponCompare(st){
+  return Object.keys(WEAPONS).map(k=>({key:k,icon:WEAPONS[k].icon,name:WEAPONS[k].name,
+    dmg:Math.round(dmgMult({...st,weapon:k})*100)+'%',cd:Math.round(cdMult({...st,weapon:k})*100)+'%',
+    cur:st.weapon===k}));
+}
 // 强化真实数值（均有上限）：伤害×2.5 封顶、生命 300 封顶、冷却 -52% 封顶；天赋与商店乘算/叠加
 // 0531 专精：选中线每级效果 +50%（0.10→0.15 / 20→30 / 0.08→0.12），封顶不变
 // 0561 武器：伤害/冷却系数乘算进最终值，封顶与下限仍作用于含武器的结果（极值端武器收益收敛，中盘差异明显）
@@ -497,12 +504,14 @@ function renderPanel(){
     specHtml='<div style="margin:10px 0 4px;font-size:12px;color:#b9a8ff"><b>🧬 职业专精（三选一，选定后永久生效不可更改）</b></div>'+
       '<div style="display:flex;gap:8px">'+cards+'</div>';
   }
-  // 武器类型差异（玩法优化0561）：三把武器随时切换，伤害/冷却各有取舍
+  // 武器类型差异（玩法优化0561）：三把武器随时切换，伤害/冷却各有取舍；0586 装备对比：每卡附当前 Build 实战数值
+  const cmpList=weaponCompare(st);
   const weaponCards=Object.keys(WEAPONS).map(k=>{
-    const w=WEAPONS[k], cur=st.weapon===k;
+    const w=WEAPONS[k], cur=st.weapon===k, c=cmpList.find(x=>x.key===k);
     return '<button type="button" data-weapon="'+k+'" style="flex:1;border:1px solid '+(cur?'rgba(255,200,80,.6)':'rgba(255,255,255,.2)')+';border-radius:10px;padding:10px 6px;background:'+(cur?'rgba(255,200,80,.14)':'rgba(255,255,255,.06)')+';color:'+(cur?'#ffd88a':'#e8eef6')+';cursor:pointer;text-align:center">'+
       '<div style="font-size:22px">'+w.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+w.name+'</b></div>'+
       '<div style="font-size:11px;color:#a8c4e2">'+w.desc+'</div>'+
+      '<div style="font-size:10px;color:#8fd0ff;margin-top:2px">实战 伤害 '+c.dmg+' · 冷却 '+c.cd+'</div>'+
       (cur?'<div style="font-size:10px;color:#ffd88a;margin-top:2px">使用中</div>':'')+'</button>';
   }).join('');
   const weaponHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>⚔️ 武器（随时切换，伤害与冷却各有取舍）</b></div>'+

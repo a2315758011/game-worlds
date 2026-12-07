@@ -4236,5 +4236,40 @@ console.log('套件98：装备打造系统');
   const key5=trial.forgeRune(s5,'rare');
   ok(trial.RUNES_RARE[key5]&&s5.mats===0&&s5.coins===0,'打造稀有词条扣10铁75币');
 }
+// ---------- 套件99：装备对比面板（玩法优化0586武器实战数值对比） ----------
+console.log('套件99：装备对比面板');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 三把武器齐全，新档（长剑）cur 标记正确
+  const s0=trial.newTrialState();
+  const c0=trial.weaponCompare(s0);
+  ok(c0.length===3&&c0.map(x=>x.key).join()==='sword,hammer,dagger'&&c0[0].cur===true&&c0[1].cur===false&&c0[2].cur===false,'对比表三把齐全且长剑标记使用中');
+  // 新档实战数值=武器基础系数：100/100、125/120、85/80
+  ok(c0[0].dmg==='100%'&&c0[0].cd==='100%'&&c0[1].dmg==='125%'&&c0[1].cd==='120%'&&c0[2].dmg==='85%'&&c0[2].cd==='80%','新档实战数值等于武器基础系数');
+  // 切换重锤后 cur 跟随
+  trial.chooseWeapon(s0,'hammer');
+  ok(trial.weaponCompare(s0).find(x=>x.key==='hammer').cur===true,'切换重锤后使用中标记跟随');
+  // 含强化+专精：dmg1级+狂战士专精（每级15%）→ 基数1.15；hammer 1.4375→144%；dagger 0.9775→98%；cd1级无专精 0.92 → 92/110/74
+  const s1=trial.newTrialState();
+  s1.upg.dmg=1;s1.upg.cd=1;s1.spec='dmg';
+  const c1=trial.weaponCompare(s1);
+  ok(c1[0].dmg==='115%'&&c1[1].dmg==='144%'&&c1[2].dmg==='98%','强化+专精后伤害对比 115/144/98');
+  ok(c1[0].cd==='92%'&&c1[1].cd==='110%'&&c1[2].cd==='74%','强化后冷却对比 92/110/74');
+  // 词条联动：锋利+轻快（疾风利刃共鸣）→ sword 伤害 1.08→108%、冷却 0.92×0.95=0.874→87%
+  const s2=trial.newTrialState();
+  s2.runes=['sharp','swift'];
+  const c2=trial.weaponCompare(s2);
+  ok(c2[0].dmg==='108%'&&c2[0].cd==='87%','词条与共鸣计入对比数值');
+  // 极值封顶收敛：伤害拉满后三把武器同为 250%（封顶作用于含武器结果）
+  const s3=trial.newTrialState();
+  s3.upg.dmg=5;s3.spec='dmg';s3.perks.dmg=10;
+  const c3=trial.weaponCompare(s3);
+  ok(c3[0].dmg==='250%'&&c3[1].dmg==='250%'&&c3[2].dmg==='250%','伤害封顶后三武器同为250%');
+  // 冷却下限收敛：拉满后三把同为 50%
+  const s4=trial.newTrialState();
+  s4.upg.cd=5;s4.spec='cd';
+  const c4=trial.weaponCompare(s4);
+  ok(c4[0].cd==='50%'&&c4[1].cd==='50%'&&c4[2].cd==='50%','冷却下限后三武器同为50%');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
