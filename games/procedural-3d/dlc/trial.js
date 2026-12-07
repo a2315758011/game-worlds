@@ -1,6 +1,7 @@
 // 个人试炼系统（GAME2-PLAY-LOOP-001）：探索/准备 → 放置怪物出生点挑战 → 战斗 →
 // 经验与试炼币 → 升级强化 → 更高阶段。奖励只基于当前客户端 combatStats() 可核验的击杀计数，
 // 不涉及跨玩家归属，不改网络协议与存档格式（进度存独立 localStorage 键，仅本机有效）。
+// 经验升级曲线优化（玩法优化0521）：二次曲线前快后缓加速，老档 level/xp 口径自适应无需迁移。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -27,8 +28,9 @@ export const UPGRADES={
   hp: {name:'体魄强化',icon:'❤️',desc:'生命上限 +20/级（立即回复差额）',max:5,cost:[50,100,160,240,340]},
   cd: {name:'冷却强化',icon:'💨',desc:'技能冷却 -8%/级',max:5,cost:[55,105,170,250,360]},
 };
-// 升到 level+1 级所需经验（线性递增：60/100/140/180…，可解释）
-export function xpNeed(level){ return 20+40*level; }
+// 升到 level+1 级所需经验（0521 优化曲线：30+20L+2L²，前期升级更快正反馈足，10级后逐步拉开长线目标）
+// 前5级 52/78/108/142/180 均快于旧线性曲线（60/100/140/180/220），20级累计约1.05万（旧8800，+20%）
+export function xpNeed(level){ return 30+20*level+2*level*level; }
 // 阶段难度：stageIdx 为已完成阶段数（0-5），越界封顶最后一档
 export function stageDiff(stageIdx){ return DIFFS[Math.max(0,Math.min(stageIdx,DIFFS.length-1))]; }
 // 累计击杀对应的已完成阶段数

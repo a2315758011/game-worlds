@@ -1698,8 +1698,8 @@ console.log('套件45：个人试炼系统（经验·试炼币·阶段·强化·
   const trial=await import('file://'+join(root,'dlc/trial.js'));
   const combatMod=await import('file://'+join(root,'dlc/tower-defense/combat.js'));
 
-  // 纯函数：升级阈值曲线可解释（60/100/140…）
-  ok(trial.xpNeed(1)===60&&trial.xpNeed(2)===100&&trial.xpNeed(3)===140,'升级阈值线性递增：60/100/140');
+  // 纯函数：升级阈值曲线可解释（0521 二次曲线 52/78/108…）
+  ok(trial.xpNeed(1)===52&&trial.xpNeed(2)===78&&trial.xpNeed(3)===108,'升级阈值二次曲线：52/78/108（0521优化）');
   // 纯函数：击杀收益随怪物强度
   ok(trial.killReward(60).xp===10&&trial.killReward(60).coins===8,'史莱姆(60血)击杀=10经验8币');
   ok(trial.killReward(240).xp===40&&trial.killReward(240).coins===17,'狼人(240血)击杀=40经验17币');
@@ -1712,7 +1712,7 @@ console.log('套件45：个人试炼系统（经验·试炼币·阶段·强化·
   const r1=trial.grantKill(st,60);
   ok(r1.xp===10&&st.xp===10&&st.coins===8&&st.level===1,'击杀入账：经验与试炼币增加');
   trial.grantKill(st,240); trial.grantKill(st,240); trial.grantKill(st,240); // +40*3=120 → 130
-  ok(st.level===2&&st.xp===70,'经验满60升Lv2并扣除，剩余70');
+  ok(st.level===3&&st.xp===0,'新曲线前期升级更快：130经验连升至Lv3（52+78）');
   // 等级上限：灌满经验也停在 20 级
   for(let i=0;i<400;i++)trial.grantKill(st,240);
   ok(st.level===trial.MAX_LEVEL&&st.xp<trial.xpNeed(trial.MAX_LEVEL),'等级封顶20级，满级后经验不再积累');
@@ -3969,6 +3969,30 @@ console.log('套件89：隐藏成就目标');
   ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
   a=globalThis.__exploreAchv();
   ok(a.unlocked.length===1&&a.unlocked[0]==='rare1'&&coins.length===c2,'重进清洗非法档位且不重复发奖');
+}
+console.log('套件90：经验升级曲线优化（0521二次曲线前快后缓）');
+{
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  // 曲线取值：前5级快于旧线性曲线（60/100/140/180/220）
+  const old=L=>20+40*L;
+  ok(trial.xpNeed(1)===52&&trial.xpNeed(5)===180&&trial.xpNeed(20)===1230,'曲线取值：52/180/1230');
+  ok([1,2,3,4,5].every(L=>trial.xpNeed(L)<=old(L)),'前5级均不慢于旧曲线（新手正反馈）');
+  // 形状：单调递增且级差递增（二次加速）
+  let mono=true,accel=true;
+  for(let L=1;L<20;L++){ if(trial.xpNeed(L+1)<=trial.xpNeed(L))mono=false; if(trial.xpNeed(L+2)-trial.xpNeed(L+1)<=trial.xpNeed(L+1)-trial.xpNeed(L))accel=false; }
+  ok(mono,'曲线单调递增');
+  ok(accel,'级差递增（后期逐步拉开长线目标）');
+  // 20级累计经验比旧曲线高约20%（长线目标加深）
+  let sum=0,oldSum=0; for(let L=1;L<20;L++){ sum+=trial.xpNeed(L); oldSum+=old(L); }
+  ok(sum>oldSum&&sum<oldSum*1.4,'20级累计总盘加深且受控（'+sum+' vs 旧'+oldSum+'）');
+  // 升级循环与满级封顶在新曲线下自适应
+  const st=trial.newTrialState();
+  for(let i=0;i<400;i++)trial.grantKill(st,240);
+  ok(st.level===trial.MAX_LEVEL&&st.xp<trial.xpNeed(trial.MAX_LEVEL),'新曲线下满级封顶仍成立');
+  // 老档兼容：旧档 level/xp 直接沿用新阈值判定，无需迁移
+  const old2={...trial.newTrialState(),level:10,xp:trial.xpNeed(10)-1,coins:0,seenKills:99,totalKills:99,stageDone:5,upg:{dmg:0,hp:0,cd:0},perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:true,waveBest:0};
+  const r=trial.grantKill(old2,240);
+  ok(old2.level===11&&r.levels===1,'老档无需迁移：旧进度按新阈值正常升级');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
