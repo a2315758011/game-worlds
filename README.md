@@ -26,6 +26,7 @@
 ```
 
 3. `cover` 可选：`grass` / `nether` / `end` / `ocean` / `forest` / `desert` / `ice` / `candy`；`status` 填 `open`（开放）或 `building`（建造中）。
+4. `url` 必须与仓库里的真实路径一致（`games/你的游戏名/index.html`）。大厅卡片的「📋 复制路径」按钮会自动把它拼成该文件在仓库的完整 GitHub 地址，路径写错复制出来的位置就不准。
 
 ## 目录结构
 
