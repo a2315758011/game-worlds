@@ -35,7 +35,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #over button{margin-top:12px;border:0;background:#7a5a28;color:#ffe8a8;padding:12px 26px;border-radius:12px;font-size:15px;font-weight:900;cursor:pointer}
 #tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 16px;border-radius:8px;background:#241a10d8;border:2px solid #c9a44a;font-size:12px;font-weight:850;color:#f0dfae;backdrop-filter:blur(8px);text-align:center;box-shadow:0 2px 10px #000a}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="hud"></div>
@@ -65,11 +64,29 @@ setTimeout(function(){
 </script>
 
 <script type="module">
+/* 渲染库加载：优先同源本地文件（不依赖外网），失败再依次尝试 CDN，每个来源 10 秒超时 */
+async function loadThree(){
+  const sources=[
+    './lib/three.module.js',
+    'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js',
+    'https://unpkg.com/three@0.180.0/build/three.module.js'
+  ];
+  let lastErr=null;
+  for(const s of sources){
+    try{
+      return await Promise.race([
+        import(s),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout: '+s)),10000))
+      ]);
+    }catch(e){ lastErr=e; }
+  }
+  throw lastErr||new Error('all sources failed');
+}
 let THREE;
 try {
-  THREE = await import('three');
+  THREE = await loadThree();
 } catch(e) {
-  THREE = await import('https://unpkg.com/three@0.180.0/build/three.module.js');
+  throw e;
 }
 
 /* ---------- 基础 ---------- */
