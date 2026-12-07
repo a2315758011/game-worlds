@@ -3265,6 +3265,8 @@ const barHouse = {fade: 0, meshes: [], bx: BAR.x, bz: BAR.z}; // 居酒屋进屋
   eave.position.y = HH + 1; eave.castShadow = true; eave.receiveShadow = true; g.add(eave);
   const eaveUnder = new THREE.Mesh(new THREE.RingGeometry(7.6, 10.4, 24), capM); // 檐环底面封板，仰视不穿帮
   eaveUnder.rotation.x = Math.PI / 2; eaveUnder.position.y = HH; g.add(eaveUnder);
+  const ceil = new THREE.Mesh(new THREE.CircleGeometry(7.6, 24), wallM); // 屋内天花板：屋里抬头见顶不见天
+  ceil.rotation.x = Math.PI / 2; ceil.position.y = HH; ceil.receiveShadow = true; g.add(ceil);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(15.2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM); // 蘑菇伞顶
   cap.position.y = CAP_Y; cap.scale.y = 0.55; cap.castShadow = true; g.add(cap);
   for (let i = 0; i < 8; i++) { // 伞顶白点
