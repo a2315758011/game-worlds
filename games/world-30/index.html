@@ -8,32 +8,32 @@
 :root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a;overscroll-behavior:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;left:12px;top:12px;z-index:3;padding:8px 14px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);line-height:1.8}
-#hud b{color:#3d6b52}
-#hpbar{width:170px;height:8px;border-radius:99px;background:#e8d8c8;overflow:hidden;margin-top:2px}
-#hpfill{height:100%;width:100%;background:#e2574c;border-radius:99px;transition:width .2s}
-#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4}
+#hud{position:fixed;left:12px;top:12px;z-index:3;padding:10px 16px;border:2px solid #c9a44a;border-radius:10px;background:#241a10e8;box-shadow:0 2px 10px #000a, inset 0 0 18px #00000066;font-size:12px;font-weight:850;color:#e8d8b0;backdrop-filter:blur(6px);line-height:1.8}
+#hud b{color:#ffd873}
+#hpbar{width:170px;height:8px;border-radius:99px;background:#3a2c1c;overflow:hidden;margin-top:2px;border:1px solid #c9a44a66}
+#hpfill{height:100%;width:100%;background:#d84a3e;border-radius:99px;transition:width .2s}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 18px;border:2px solid #c9a44a;border-radius:10px;background:#241a10f0;color:#ffe8a8;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4;box-shadow:0 2px 10px #000a}
 #btns{position:fixed;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
-#btns button{border:2px solid #fff;background:#edf8f4e0;color:#52706e;padding:10px 14px;border-radius:14px;font-size:13px;font-weight:800;cursor:pointer;backdrop-filter:blur(6px)}
+#btns button{border:2px solid #c9a44a;background:#2e2114e0;color:#f0dfae;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 2px 8px #000a}
 #btns button:active{transform:scale(.95)}
-#btns button.on{background:#ffe9a8;color:#8a6a1f}
+#btns button.on{background:#6b5420;color:#ffe8a8}
 #btns button:disabled{opacity:.45}
-#craft{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#1c2b3a66}
-#craft .panel{background:#fffdf0;border:3px solid #fff;border-radius:20px;padding:18px 20px;width:min(92vw,420px);max-height:80vh;overflow:auto}
-#craft h3{margin:0 0 10px;color:#52718a}
-.recipe{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:#f4f9f4;margin-bottom:8px}
-.recipe .info{flex:1;font-size:12px;font-weight:800;color:#52718a;line-height:1.5}
+#craft{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#0e0a06aa}
+#craft .panel{background:#f4e8c8;border:3px solid #8a6a2e;border-radius:14px;padding:18px 20px;width:min(92vw,420px);max-height:80vh;overflow:auto;box-shadow:0 8px 30px #000c}
+#craft h3{margin:0 0 10px;color:#5a431e}
+.recipe{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:#e8d8ac;margin-bottom:8px;border:1px solid #c9b078}
+.recipe .info{flex:1;font-size:12px;font-weight:800;color:#5a431e;line-height:1.5}
 .recipe .cost{color:#8a6a3a;font-size:11px}
-.recipe button{border:0;background:#5aa469;color:#fff;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:900;cursor:pointer}
-.recipe button:disabled{background:#b9c9bd}
-#closeCraft{margin-top:4px;width:100%;border:0;background:#e8dfd0;color:#7a6a50;padding:10px;border-radius:12px;font-weight:900;cursor:pointer}
-#atk{position:fixed;left:16px;bottom:16px;z-index:3;width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:#ffd9a0d8;color:#8a5a2a;font-size:15px;font-weight:900;cursor:pointer;backdrop-filter:blur(6px)}
-#over{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#1c2b3acc}
-#over .card{background:#fffdf0;border:3px solid #fff;border-radius:22px;padding:28px 34px;text-align:center;color:#52718a}
+.recipe button{border:0;background:#7a5a28;color:#ffe8a8;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer}
+.recipe button:disabled{background:#b9a888}
+#closeCraft{margin-top:4px;width:100%;border:0;background:#8a6a2e;color:#ffe8a8;padding:10px;border-radius:10px;font-weight:900;cursor:pointer}
+#atk{position:fixed;left:16px;bottom:16px;z-index:3;width:74px;height:74px;border-radius:50%;border:3px solid #c9a44a;background:#4a3318d8;color:#ffe8a8;font-size:15px;font-weight:900;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 2px 10px #000a}
+#over{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0a06dd}
+#over .card{background:#f4e8c8;border:3px solid #8a6a2e;border-radius:16px;padding:28px 34px;text-align:center;color:#5a431e;box-shadow:0 8px 30px #000c}
 #over h2{margin:0 0 8px;font-size:24px}
 #over p{margin:6px 0;font-size:14px;font-weight:700}
-#over button{margin-top:12px;border:0;background:#5aa469;color:#fff;padding:12px 26px;border-radius:14px;font-size:15px;font-weight:900;cursor:pointer}
-#tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 14px;border-radius:999px;background:#fffdf0d8;border:2px solid #fff;font-size:12px;font-weight:850;color:#52718a;backdrop-filter:blur(8px);text-align:center}
+#over button{margin-top:12px;border:0;background:#7a5a28;color:#ffe8a8;padding:12px 26px;border-radius:12px;font-size:15px;font-weight:900;cursor:pointer}
+#tip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;padding:6px 16px;border-radius:8px;background:#241a10d8;border:2px solid #c9a44a;font-size:12px;font-weight:850;color:#f0dfae;backdrop-filter:blur(8px);text-align:center;box-shadow:0 2px 10px #000a}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
@@ -73,13 +73,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
 scene.fog = new THREE.Fog(0x9bc9d1, 60, 160);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 400);
-const sun = new THREE.DirectionalLight(0xfff4dd, 1.3); sun.position.set(40,60,25);
+const sun = new THREE.DirectionalLight(0xffe9c0, 1.45); sun.position.set(40,60,25);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85;sun.shadow.camera.far=220;
 sun.shadow.bias=-0.0004;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a9a6a, .7));
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x6a7a4a, .75));
 /* 夜空星星 */
 const starGeo=new THREE.BufferGeometry();
 {
@@ -109,32 +109,61 @@ function labelSprite(text, bg='#e2574c'){
   s.scale.set(6,6,1);return s;
 }
 
-/* ---------- 地面与风景（魔兽争霸3 通用地图风格） ---------- */
-const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=256;
+/* ---------- 地面与风景（魔兽争霸3 洛丹伦夏季风格） ---------- */
+const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
 {
   const g=grassCanvas.getContext('2d');
-  const T=64;
-  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-    g.fillStyle=(i+j)%2?'#6fae4e':'#67a647';
-    g.fillRect(i*T,j*T,T,T);
+  g.fillStyle='#5a8a3e';
+  g.fillRect(0,0,512,512);
+  // 手绘风深浅草地斑块
+  const greens=['#4e7c36','#649444','#568a3c','#6e9c48','#4a7434'];
+  for(let k=0;k<160;k++){
+    g.fillStyle=greens[k%greens.length];
+    g.globalAlpha=.25+Math.random()*.3;
+    g.beginPath();
+    g.ellipse(Math.random()*512,Math.random()*512,14+Math.random()*46,10+Math.random()*30,Math.random()*3,0,7);
+    g.fill();
   }
-  g.fillStyle='rgba(255,255,255,.05)';
-  for(let k=0;k<300;k++)g.fillRect(Math.random()*256,Math.random()*256,2,2);
-  for(let k=0;k<26;k++){
-    g.fillStyle=`rgba(52,104,44,${.12+Math.random()*.2})`;
-    g.beginPath();g.ellipse(Math.random()*256,Math.random()*256,12+Math.random()*30,7+Math.random()*18,Math.random()*3,0,7);g.fill();
+  g.globalAlpha=1;
+  // 泥土小径斑块
+  for(let k=0;k<10;k++){
+    g.fillStyle='rgba(122,94,58,.35)';
+    g.beginPath();
+    g.ellipse(Math.random()*512,Math.random()*512,18+Math.random()*30,12+Math.random()*20,Math.random()*3,0,7);
+    g.fill();
   }
-  g.strokeStyle='rgba(40,90,36,.35)';g.lineWidth=1;
-  for(let k=0;k<220;k++){
-    const x=Math.random()*256,y=Math.random()*256;
-    g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*3,y-3-Math.random()*4);g.stroke();
+  // 草叶笔触
+  g.strokeStyle='rgba(38,78,30,.4)';g.lineWidth=1.4;
+  for(let k=0;k<520;k++){
+    const x=Math.random()*512,y=Math.random()*512;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*4,y-4-Math.random()*6);g.stroke();
   }
+  // 亮色小点
+  g.fillStyle='rgba(190,220,120,.25)';
+  for(let k=0;k<260;k++)g.fillRect(Math.random()*512,Math.random()*512,2,2);
 }
 const grassTex=new THREE.CanvasTexture(grassCanvas);
-grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(10,10);
+grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(6,6);
+grassTex.colorSpace=THREE.SRGBColorSpace;
 const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48),
-  new THREE.MeshStandardMaterial({map:grassTex,flatShading:true,roughness:.8}));
+  new THREE.MeshStandardMaterial({map:grassTex,flatShading:true,roughness:.85}));
 ground.position.y=-1; ground.receiveShadow=true; scene.add(ground);
+
+/* 地图边缘：魔兽式悬崖圈 */
+{
+  const cliff=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+7.5,ARENA+9,9,48,1,true),
+    new THREE.MeshStandardMaterial({color:0x6b5a48,flatShading:true,roughness:.95,side:THREE.DoubleSide}));
+  cliff.position.y=3.2;scene.add(cliff);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+9.5,ARENA+7.5,1.6,48),
+    new THREE.MeshStandardMaterial({color:0x5a6a4a,flatShading:true,roughness:.9}));
+  rim.position.y=8;scene.add(rim);
+  for(let i=0;i<26;i++){
+    const a=Math.random()*6.28;
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*1.4,0),mat(0x74624e));
+    rock.position.set(Math.cos(a)*(ARENA+8.4),8.2,Math.sin(a)*(ARENA+8.4));
+    rock.rotation.set(Math.random(),Math.random(),Math.random());scene.add(rock);
+  }
+}
 
 /* ---------- 地面拾取物：树枝与石块 ---------- */
 const pickups=[];
@@ -195,14 +224,21 @@ const nodes=[];
 function addNode(type,x,z){
   const g=new THREE.Group();
   if(type==='wood'){
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.6,2.6,7),mat(0x6a4a2e));trunk.position.y=1.3;g.add(trunk);
-    const c1=new THREE.Mesh(new THREE.ConeGeometry(2.4,2.6,8),mat(0x2e6b34));c1.position.y=3.4;g.add(c1);
-    const c2=new THREE.Mesh(new THREE.ConeGeometry(1.9,2.4,8),mat(0x37793c));c2.position.y=5.2;g.add(c2);
-    const c3=new THREE.Mesh(new THREE.ConeGeometry(1.3,2.2,8),mat(0x418a44));c3.position.y=6.9;g.add(c3);
+    // 魔兽经典大树：外张树干 + 团状深绿树冠
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.42,.75,3.2,8),mat(0x5e3f24));
+    trunk.position.y=1.6;g.add(trunk);
+    const root1=box(.9,.5,.9,0x5e3f24);root1.position.set(.5,.25,.3);root1.rotation.z=.5;g.add(root1);
+    const root2=box(.9,.5,.9,0x5e3f24);root2.position.set(-.5,.25,-.3);root2.rotation.z=-.5;g.add(root2);
+    const c1=new THREE.Mesh(new THREE.SphereGeometry(2.3,8,7),mat(0x2a5c2c));c1.position.y=4.6;c1.scale.y=.85;g.add(c1);
+    const c2=new THREE.Mesh(new THREE.SphereGeometry(1.7,8,7),mat(0x356e34));c2.position.set(1.1,5.6,.5);g.add(c2);
+    const c3=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,7),mat(0x356e34));c3.position.set(-1,5.4,-.6);g.add(c3);
+    const c4=new THREE.Mesh(new THREE.SphereGeometry(1.3,8,7),mat(0x4a8a3e));c4.position.set(.2,6.6,.2);g.add(c4);
+    g.scale.setScalar(.9+Math.random()*.35);
   }else{
     const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),mat(0x9aa0a6));r.position.y=.9;r.scale.y=.75;g.add(r);
+    const r2=new THREE.Mesh(new THREE.DodecahedronGeometry(.7,0),mat(0x8a9298));r2.position.set(1.1,.35,.4);g.add(r2);
   }
-  g.position.set(x,0,z);scene.add(g);
+  g.position.set(x,0,z);g.rotation.y=Math.random()*6.28;scene.add(g);
   nodes.push({g,type,hp:3,alive:true,respawn:0,home:V3(x,0,z)});
 }
 for(let i=0;i<42;i++){const a=Math.random()*6.28,r=14+Math.random()*(ARENA-20);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-26,z+24)<11)continue;addNode('wood',x,z);}
@@ -245,6 +281,10 @@ function makeWolf(){
   const head=box(.6,.55,.75,0x5a5f68);head.position.set(0,1.5,1.05);g.add(head);
   const earL=box(.14,.25,.1,0x4a4f58);earL.position.set(-.2,1.85,1);g.add(earL);
   const earR=box(.14,.25,.1,0x4a4f58);earR.position.set(.2,1.85,1);g.add(earR);
+  // 夜里发红光的狼眼
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xff3020,emissive:0xff2010,emissiveIntensity:2});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),eyeMat);eyeL.position.set(-.16,1.55,1.42);g.add(eyeL);
+  const eyeR=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),eyeMat);eyeR.position.set(.16,1.55,1.42);g.add(eyeR);
   const tail=box(.15,.15,.7,0x5a5f68);tail.position.set(0,1.3,-1.15);tail.rotation.x=.4;g.add(tail);
   for(const [x,z] of [[-.32,.6],[.32,.6],[-.32,-.6],[.32,-.6]]){
     const leg=box(.16,.7,.16,0x4a4f58);leg.position.set(x,.35,z);g.add(leg);
@@ -584,6 +624,12 @@ function makeEnemy(kind){
   else{hp=60;speed=3.4;atk=7;scale=1;}
   const body=box(1.3*scale,1.7*scale,1*scale,0x7a4a8a);body.position.y=1.5*scale;g.add(body);
   const head=box(.95*scale,.95*scale,.95*scale,0x4e7a3f);head.position.y=2.9*scale;g.add(head);
+  // 前伸的双臂与红眼（魔兽食尸鬼式怪物）
+  const armL=box(.3*scale,1.3*scale,.3*scale,0x6a3f7a);armL.position.set(-.85*scale,1.9*scale,.5*scale);armL.rotation.x=-.7;g.add(armL);
+  const armR=box(.3*scale,1.3*scale,.3*scale,0x6a3f7a);armR.position.set(.85*scale,1.9*scale,.5*scale);armR.rotation.x=-.7;g.add(armR);
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xff4030,emissive:0xff2010,emissiveIntensity:2});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.09*scale,6,5),eyeMat);eyeL.position.set(-.22*scale,3*scale,.5*scale);g.add(eyeL);
+  const eyeR=new THREE.Mesh(new THREE.SphereGeometry(.09*scale,6,5),eyeMat);eyeR.position.set(.22*scale,3*scale,.5*scale);g.add(eyeR);
   const a=Math.random()*6.28;
   g.position.set(Math.cos(a)*(ARENA-4),0,Math.sin(a)*(ARENA-4));
   scene.add(g);
