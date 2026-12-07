@@ -1554,9 +1554,9 @@ function useItemByIcon(icon){
     say('肉干真香，饱腹感 +25% 🍖');
   } else if (icon === '🍢') {
     invRemove('🍢', 1);
-    hunger = Math.min(100, hunger + 50);
+    hunger = Math.min(100, hunger + 40);
     updateMeters(); qAdd('eat');
-    say('烤肉滋滋响，大快朵颐 +50% 🍢');
+    say('烤肉滋滋响，大快朵颐 +40% 🍢');
   } else if (icon === '🥩') {
     invRemove('🥩', 1);
     hunger = Math.min(100, hunger + 55);
