@@ -65,7 +65,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #cosBtn{position:fixed;left:14px;top:436px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#8a4a8ae8;font-size:13px;font-weight:900;color:#f4eaff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #whBtn{position:fixed;right:26px;bottom:244px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#c8922ee8;color:#2a1c10;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:none}
 #shopBtn{position:fixed;right:26px;bottom:300px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#4a9a5ce8;color:#f4fff4;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:0 1px 2px #000}
-#bagPanel,#whPanel,#barPanel,#cosPanel,#shopPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+#bagPanel,#whPanel,#barPanel,#cosPanel,#shopPanel,#cookPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
 .stabs{display:flex;gap:8px;margin-bottom:10px}
 .stab{flex:1;padding:8px;border:2px solid #6a543a;border-radius:8px;background:#1a120b;color:#a89268;font-size:13px;font-weight:900;cursor:pointer}
 .stab.on{background:#c8922e;color:#2a1c10;border-color:#120a05}
@@ -112,7 +112,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div>
+<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭 · G 射箭 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -147,6 +147,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <div id="cosPanel"><div class="pcard"><h3>👗 装扮间</h3><div id="cosGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 P</div></div></div>
 <div id="whPanel"><div class="pcard wh"><h3>📦 仓库</h3><div class="pcols"><div><div class="ptitle">背包（点「存入」）</div><div id="whBagGrid" class="pgrid"></div></div><div><div class="ptitle">仓库（点「取出」）</div><div id="whGrid" class="pgrid"></div></div></div><div class="pfoot">点空白处关闭 · 快捷键 R</div></div></div>
 <div id="shopPanel"><div class="pcard"><h3>🏪 星光商店</h3><div id="shopCoins"></div><div class="stabs"><button class="stab on" data-tab="sell">💰 出售</button><button class="stab" data-tab="buy">🛒 购买</button></div><div id="shopBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 卖货赚金币，金币买装备和皮肤</div></div></div>
+<div id="cookPanel"><div class="pcard"><h3>🔥 篝火厨房</h3><div id="cookHint" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div id="cookBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 厨具在商店有卖，厨具越好能做的菜越多</div></div></div>
 <div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
 <div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
@@ -208,7 +209,6 @@ const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), ma
 const HILLS = [
   {x:-16, z:-18, r:16, h:11},
   {x:20,  z:-22, r:10, h:7},
-  {x:-44, z:78,  r:40, h:10}, // 风车小屋山包：高出 10m，余弦弧坡度柔和可步行
 ];
 const R3_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]; // 风车小屋台地（与 REGIONS r3 保持一致）
 function r3PlateauH(x, z){ // 风车小屋地势高出一点点：台地内 0.25m
@@ -293,9 +293,6 @@ const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
 hill2.position.set(20, 0, -22); scene.add(hill2);
-const hill3 = makeHillMesh(40, 10, 0x4aa8a5); // 风车小屋山包实体：轮廓与 groundHeight 一致，颜色随地图主题
-hill3.material = hill2.material;
-hill3.position.set(-44, 0, 78); scene.add(hill3);
 // 湖水：水面沉到盆中（低于地面0.42米），着色器双层波纹 + 涟漪光斑
 const lakeTimeU = { value: 0 };
 const lakeGeo = new THREE.RingGeometry(0.01, 7.55, 48, 10);
@@ -1552,6 +1549,28 @@ function useItemByIcon(icon){
     hunger = Math.min(100, hunger + 50);
     updateMeters(); qAdd('eat');
     say('烤肉滋滋响，大快朵颐 +50% 🍢');
+  } else if (icon === '🥩') {
+    invRemove('🥩', 1);
+    hunger = Math.min(100, hunger + 55);
+    updateMeters(); qAdd('eat');
+    say('香煎肉排外焦里嫩，饱腹感 +55% 🥩');
+  } else if (icon === '🍲') {
+    invRemove('🍲', 1);
+    hunger = Math.min(100, hunger + 70);
+    playerHP = Math.min(natuHP(natu.level), playerHP + 25);
+    updateMeters(); qAdd('eat');
+    say('热腾腾的炖肉下肚，饱腹 +70%、回血 25 🍲');
+  } else if (icon === '🥣') {
+    invRemove('🥣', 1);
+    hunger = Math.min(100, hunger + 45);
+    playerHP = Math.min(natuHP(natu.level), playerHP + 15);
+    updateMeters(); qAdd('eat');
+    say('南瓜浓汤暖到心里，饱腹 +45%、回血 15 🥣');
+  } else if (icon === '🥗') {
+    invRemove('🥗', 1);
+    hunger = Math.min(100, hunger + 35);
+    updateMeters(); qAdd('eat');
+    say('番茄沙拉清爽解腻，饱腹感 +35% 🥗');
   } else if (icon === '🔥') {
     invRemove('🔥', 1);
     placeCampfire();
@@ -1575,7 +1594,7 @@ invEl.addEventListener('pointerdown', e => {
 // ---------- 背包面板：打开背包，使用 / 丢弃 / 存入仓库 ----------
 const bagPanel = document.getElementById('bagPanel'), whPanel = document.getElementById('whPanel');
 const whBtnEl = document.getElementById('whBtn');
-const USABLE = ['🍰','🍎','🫐','🍖','🍢','🔥','🩹'];
+const USABLE = ['🍰','🍎','🫐','🍖','🍢','🔥','🩹','🥩','🍲','🥣','🥗'];
 let bagOpen = false, whOpen = false;
 function renderBagPanel(){
   const grid = document.getElementById('bagGrid');
@@ -1650,12 +1669,23 @@ whPanel.addEventListener('pointerdown', e => {
 
 // ---------- 商店系统：卖货赚金币，金币买装备（镐子/锄头）和皮肤 ----------
 const nearShop = () => Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 5.5;
-const SELL_PRICES = { '🪵':2, '🌸':4, '⭐':10, '🍎':3, '🫐':2, '🍖':5, '🍢':8, '🍰':12, '🟢':3, '🟠':6, '🍋':3, '🌿':4, '🍾':15, '🔥':4, '🩹':5, '🪨':5, '💎':30, '🥕':8 };
-const TOOL_ICONS = ['🪓','🪙','⛏️','🌾']; // 工具不回收
+const SELL_PRICES = { '🪵':2, '🌸':4, '⭐':10, '🍎':3, '🫐':2, '🍖':5, '🍢':8, '🍰':12, '🟢':3, '🟠':6, '🍋':3, '🌿':4, '🍾':15, '🔥':4, '🩹':5, '🪨':5, '💎':30, '🥕':8, '🍅':12, '🌽':15, '🎃':20, '🥩':15, '🍲':25, '🥣':20, '🥗':12, '🪶':4 };
+const TOOL_ICONS = ['🪓','🪙','⛏️','🌾','🏹','🍳','🫕']; // 工具与厨具不回收
 const EQUIP = [
   { id:'pick', icon:'⛏️', name:'镐子', price:120, desc:'对着石头按 E：敲出石头，运气好还有宝石' },
-  { id:'hoe', icon:'🌾', name:'锄头', price:100, desc:'对着空地按 E：开垦种胡萝卜，熟了按 E 收' },
+  { id:'hoe', icon:'🌾', name:'锄头', price:100, desc:'对着空地按 E：开垦播种，熟了按 E 收' },
+  { id:'bow', icon:'🏹', name:'猎弓', price:150, desc:'按 G 射箭（抛物线），捕猎岛上的野兽' },
+  { id:'pan', icon:'🍳', name:'平底锅', price:80, desc:'篝火旁解锁煎类食谱：香煎肉排' },
+  { id:'pot', icon:'🫕', name:'汤锅', price:120, desc:'篝火旁解锁炖类食谱：炖肉、浓汤' },
 ];
+// ---------- 种子与多样化食材：商店买种子，锄头开垦时优先播种 ----------
+const SEEDS = {
+  '🥕': { name:'胡萝卜', seedPrice:8,  grow:45, yieldMin:2, yieldMax:3, color:0xe87830 },
+  '🍅': { name:'番茄',   seedPrice:12, grow:60, yieldMin:2, yieldMax:2, color:0xd84838 },
+  '🌽': { name:'玉米',   seedPrice:15, grow:75, yieldMin:2, yieldMax:2, color:0xe8c840 },
+  '🎃': { name:'南瓜',   seedPrice:18, grow:90, yieldMin:1, yieldMax:2, color:0xe89030 },
+};
+let seedPouch = { '🥕': 0, '🍅': 0, '🌽': 0, '🎃': 0 }; // 种子袋：买种子即入袋，开垦时消耗
 let shopOpen = false, shopTab = 'sell';
 let shopHintShown = false; // 首次走近商店提示一次
 const shopPanel = document.getElementById('shopPanel');
@@ -1676,6 +1706,10 @@ function renderShop(){
     for (const eq of EQUIP) {
       const owned = ownedTools[eq.id];
       h += `<div class="pit wide"><div class="pic">${eq.icon}</div><div class="pinfo"><div class="pn">${eq.name}</div><div class="pd">${eq.desc}</div></div><div class="pbtns">${owned ? '<span class="pp">已拥有</span>' : `<span class="pp">💰${eq.price}</span><button data-act="buytool" data-id="${eq.id}">买</button>`}</div></div>`;
+    }
+    h += '<div class="ptitle" style="width:100%;margin-top:4px">🌱 种子（买来放进种子袋，开垦时自动播种）</div>';
+    for (const [icon, s] of Object.entries(SEEDS)) {
+      h += `<div class="pit wide"><div class="pic">${icon}</div><div class="pinfo"><div class="pn">${s.name}种子</div><div class="pd">袋里还有 ${seedPouch[icon] || 0} 包 · 长成约 ${s.grow} 秒</div></div><div class="pbtns"><span class="pp">💰${s.seedPrice}</span><button data-act="buyseed" data-id="${icon}">买</button></div></div>`;
     }
     for (const c of COSTUMES) {
       const owned = ownedCos.includes(c.id);
@@ -1716,6 +1750,11 @@ shopPanel.addEventListener('pointerdown', e => {
         else say('金币不够，先卖点东西吧 💰');
       }
     }
+    else if (act === 'buyseed') {
+      const icon = btn.dataset.id, s = SEEDS[icon];
+      if (s && coins >= s.seedPrice) { coins -= s.seedPrice; seedPouch[icon] = (seedPouch[icon] || 0) + 1; saveNatu(); updateHud(); renderShop(); say(`${s.name}种子装进种子袋了 ${icon}（共 ${seedPouch[icon]} 包）`); }
+      else say('金币不够，先卖点东西吧 💰');
+    }
     else if (act === 'buycos') { buyCostume(btn.dataset.id); if (shopOpen) renderShop(); }
     return;
   }
@@ -1732,24 +1771,27 @@ function mineRock(rk){
   } else say('背包满啦，石头拿不动了 🎒');
 }
 
-// ---------- 锄头种田：空地开垦种胡萝卜，约45秒成熟，按 E 收获 ----------
+// ---------- 锄头种田：空地开垦播种（优先用种子袋里的种子，没有就种野生胡萝卜），按 E 收获 ----------
 const crops = [];
-function buildCrop(x, z){
+function buildCrop(x, z, type){
+  type = type || '🥕';
+  const s = SEEDS[type];
   const g = new THREE.Group();
   const soil = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20), new THREE.MeshStandardMaterial({color:0x4a3020, roughness:1}));
   soil.rotation.x = -Math.PI/2; soil.position.y = 0.03; g.add(soil);
   const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), mat(0x3f9a3c, true));
   sprout.position.y = 0.3; sprout.scale.setScalar(0.2); g.add(sprout);
-  const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 8), mat(0xe87830, true));
-  carrot.rotation.x = Math.PI; carrot.position.y = 0.14; carrot.visible = false; g.add(carrot);
+  const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat(s.color, true));
+  fruit.scale.set(1, type === '🌽' || type === '🥕' ? 1.6 : 0.9, 1);
+  fruit.position.y = 0.34; fruit.visible = false; g.add(fruit);
   const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 6), mat(0x4fae4a, true));
   leaves.position.y = 0.5; leaves.visible = false; g.add(leaves);
   g.position.set(x, groundHeightSafe(x, z), z);
   scene.add(g);
-  return { x, z, g, sprout, carrot, leaves, grow: 0, ready: false };
+  return { x, z, g, sprout, fruit, leaves, type, grow: 0, ready: false };
 }
 function tryTill(){
-  if (crops.length >= 12) { say('田都种满了，先收一波再说 🥕'); return; }
+  if (crops.length >= 12) { say('田都种满了，先收一波再说 🥬'); return; }
   const x = pos.x, z = pos.z;
   if (Math.hypot(x, z) > ISLAND_R - 4) { say('岛边沙地种不了，找块草地吧'); return; }
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 1.5) { say('水边太湿了，往远处走走'); return; }
@@ -1757,15 +1799,185 @@ function tryTill(){
   for (const r of rocks) if (!r.dead && Math.hypot(x - r.x, z - r.z) < 2.2) { say('离石头太近，换块空地'); return; }
   for (const c of staticColliders) if (Math.hypot(x - c.x, z - c.z) < c.r + 1.2) { say('这里种不了，离建筑太近了'); return; }
   for (const c of crops) if (Math.hypot(x - c.x, z - c.z) < 1.6) { say('这块地已经种上了'); return; }
-  crops.push(buildCrop(x, z));
-  say('锄头翻好地，种下胡萝卜 🥕 等它长大吧');
+  // 播种：优先用种子袋里的种子（消耗一包），没有就种野生胡萝卜
+  let type = '🥕', usedSeed = false;
+  for (const k of Object.keys(SEEDS)) {
+    if ((seedPouch[k] || 0) > 0) { type = k; seedPouch[k]--; usedSeed = true; saveNatu(); break; }
+  }
+  crops.push(buildCrop(x, z, type));
+  say(usedSeed ? `锄头翻好地，种下${SEEDS[type].name} ${type} 等它长大吧` : '锄头翻好地，种下野生胡萝卜 🥕（商店买种子能种更多作物）');
 }
 function harvestCrop(c){
-  const n = 2 + (Math.random() < 0.5 ? 1 : 0);
-  if (invAdd('🥕', n)) {
+  const s = SEEDS[c.type] || SEEDS['🥕'];
+  const n = s.yieldMin + Math.floor(Math.random() * (s.yieldMax - s.yieldMin + 1));
+  if (invAdd(c.type, n)) {
     scene.remove(c.g); crops.splice(crops.indexOf(c), 1);
-    say(`胡萝卜丰收！🥕×${n}`);
-  } else say('背包满啦，胡萝卜先留在地里 🎒');
+    say(`${s.name}丰收！${c.type}×${n}`);
+  } else say('背包满啦，先收不下了 🎒');
+}
+
+// ---------- 野兽：鹿（胆小会逃）与野猪（被打会反冲），可捕猎掉生肉和羽毛 ----------
+const beasts = [];
+const deerFurM = mat(0xb88450, true), boarFurM = mat(0x6a4a38, true);
+function buildBeastMesh(type){
+  const g = new THREE.Group();
+  const furM = type === 'deer' ? deerFurM : boarFurM;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10), furM);
+  body.position.y = 0.85; body.scale.set(0.9, 0.9, 1.3); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), furM);
+  head.position.set(0, 1.25, 0.95); head.castShadow = true; g.add(head);
+  for (const ex of [-0.2, 0.2]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), furM); ear.position.set(ex, 1.55, 0.85); g.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshBasicMaterial({color:0x1a0f08})); eye.position.set(ex, 1.3, 1.28); g.add(eye);
+  }
+  if (type === 'deer') {
+    for (const ex of [-0.14, 0.14]) { // 鹿角
+      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.42, 6), mat(0xd8c8a8));
+      horn.position.set(ex, 1.85, 0.85); horn.rotation.x = -0.3; g.add(horn);
+    }
+  } else { // 獠牙
+    for (const ex of [-0.16, 0.16]) {
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 6), mat(0xf4ecd8));
+      tusk.position.set(ex, 1.08, 1.28); tusk.rotation.x = 1.4; g.add(tusk);
+    }
+  }
+  for (const [lx, lz] of [[-0.3, 0.55], [0.3, 0.55], [-0.3, -0.55], [0.3, -0.55]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.62, 6), furM);
+    leg.position.set(lx, 0.31, lz); g.add(leg);
+  }
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), furM);
+  tail.position.set(0, 1.0, -0.95); g.add(tail);
+  return g;
+}
+function spawnBeast(type, x, z){
+  if (beasts.length >= 8) return;
+  if (Math.hypot(x, z) > ISLAND_R - 8) { const a = Math.random() * Math.PI * 2; x = Math.cos(a) * (ISLAND_R - 15); z = Math.sin(a) * (ISLAND_R - 15); }
+  if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 3) return;
+  const g = buildBeastMesh(type);
+  g.position.set(x, groundHeightSafe(x, z), z);
+  scene.add(g);
+  beasts.push({ g, type, hp: type === 'deer' ? 2 : 4, state: 'wander', dir: Math.random() * Math.PI * 2,
+    timer: 1 + Math.random() * 3, flashT: 0, dead: 0, kx: 0, kz: 0, atkCd: 0, dieT: 0 });
+}
+function spawnBeasts(){
+  const want = { deer: 3, boar: 2 };
+  for (const type of Object.keys(want)) {
+    const have = beasts.filter(b => b.type === type && !b.dead).length;
+    for (let i = have; i < want[type]; i++) {
+      const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * (ISLAND_R - 50);
+      spawnBeast(type, Math.cos(a) * r, Math.sin(a) * r);
+    }
+  }
+}
+function hitBeast(b, dmg, fromX, fromZ){
+  if (b.dead) return;
+  b.hp -= dmg; b.flashT = 0.15;
+  // 击退：受击冲量沿攻击方向衰减
+  const d = Math.max(0.1, Math.hypot(b.g.position.x - fromX, b.g.position.z - fromZ));
+  b.kx = (b.g.position.x - fromX) / d * 7; b.kz = (b.g.position.z - fromZ) / d * 7;
+  if (b.hp <= 0) {
+    b.dead = 1; b.dieT = 0;
+    const drops = b.type === 'deer' ? [['🍖', 2], ['🪶', 1]] : [['🍖', 3]];
+    let msg = [];
+    for (const [icon, n] of drops) { if (invAdd(icon, n)) msg.push(`${icon}×${n}`); }
+    say(msg.length ? `猎到了！获得 ${msg.join('、')}` : '猎到了！但背包满啦 🎒');
+  } else {
+    if (b.type === 'deer') b.state = 'flee';
+    else { b.state = 'charge'; say('野猪被激怒了，小心它冲过来！'); }
+  }
+}
+function updateBeasts(dt, now){
+  for (let i = beasts.length - 1; i >= 0; i--) {
+    const b = beasts[i];
+    if (b.flashT > 0) b.flashT -= dt;
+    if (b.dead) { // 倒地翻滚消散
+      b.dieT += dt;
+      b.g.rotation.z = Math.min(1.5, b.dieT * 4);
+      b.g.position.y = groundHeightSafe(b.g.position.x, b.g.position.z) - Math.min(0.6, Math.max(0, b.dieT - 0.6) * 1.2);
+      if (b.dieT > 1.4) { scene.remove(b.g); beasts.splice(i, 1); }
+      continue;
+    }
+    const px = b.g.position.x, pz = b.g.position.z;
+    const pd = Math.hypot(pos.x - px, pos.z - pz);
+    b.timer -= dt;
+    if (b.type === 'deer' && pd < 7) b.state = 'flee';
+    else if (b.type === 'boar' && (b.state === 'charge' || pd < 3.2)) b.state = 'charge';
+    else if (b.state !== 'wander' && b.timer <= 0) { b.state = 'wander'; }
+    let speed = 0;
+    if (b.state === 'flee') {
+      b.dir = Math.atan2(px - pos.x, pz - pos.z); speed = 4.2;
+      if (b.timer <= 0) b.timer = 1.2;
+      if (pd > 16) { b.state = 'wander'; b.timer = 2; }
+    } else if (b.state === 'charge') {
+      b.dir = Math.atan2(pos.x - px, pos.z - pz); speed = 3.6;
+      if (pd > 14) { b.state = 'wander'; b.timer = 2; }
+      if (pd < 1.3 && b.atkCd <= 0) { // 撞到人：顶飞
+        b.atkCd = 1.2;
+        playerHP -= 12; updateMeters();
+        const kd = Math.max(0.1, pd);
+        pos.x += (pos.x - px) / kd * 1.6; pos.z += (pos.z - pz) / kd * 1.6;
+        say('野猪一头把你顶飞了！小心 🐗');
+        if (playerHP <= 0 && !over) { over = true; document.getElementById('winTitle').textContent = '😵 被野猪拱晕了…'; document.getElementById('win').style.display = 'flex'; }
+      }
+    } else {
+      speed = 1.1;
+      if (b.timer <= 0) { b.timer = 2 + Math.random() * 3; b.dir = Math.random() * Math.PI * 2; if (Math.random() < 0.3) speed = 0; }
+    }
+    if (b.atkCd > 0) b.atkCd -= dt;
+    // 击退冲量衰减
+    let vx = Math.sin(b.dir) * speed + b.kx, vz = Math.cos(b.dir) * speed + b.kz;
+    b.kx *= Math.exp(-6 * dt); b.kz *= Math.exp(-6 * dt);
+    const nx = px + vx * dt, nz = pz + vz * dt;
+    if (Math.hypot(nx, nz) < ISLAND_R - 6 && Math.hypot(nx - LAKE.x, nz - LAKE.z) > LAKE.r + 1.5) { b.g.position.x = nx; b.g.position.z = nz; }
+    else { b.dir += Math.PI / 2; }
+    b.g.position.y = groundHeightSafe(b.g.position.x, b.g.position.z);
+    b.g.rotation.y = b.dir;
+    // 受击闪白：材质临时提亮由 flashT 控制太复杂，用缩放抖动代替
+    b.g.scale.setScalar(b.flashT > 0 ? 1.12 : 1);
+  }
+}
+
+// ---------- 猎弓：按 G 射箭，箭矢走抛物线（重力弹道），命中野兽造成击退 ----------
+const arrows = [];
+let arrowCd = 0;
+function shootArrow(){
+  if (!ownedTools.bow) { say('还没有猎弓，商店有卖 🏪'); return; }
+  if (arrowCd > 0) return;
+  arrowCd = 0.8;
+  const yaw = player.rotation.y;
+  const g = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.7, 6), mat(0x8a5a33));
+  g.rotation.x = Math.PI / 2;
+  g.position.set(pos.x, pos.y + 1.4, pos.z);
+  scene.add(g);
+  arrows.push({ g, vx: Math.sin(yaw) * 20, vy: 6.5, vz: Math.cos(yaw) * 20, life: 4, stick: 0 });
+  say('咻——箭矢离弦 🏹');
+}
+function updateArrows(dt){
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const a = arrows[i];
+    if (a.stick > 0) { // 插在地上，慢慢淡出
+      a.stick -= dt;
+      if (a.stick <= 0) { scene.remove(a.g); arrows.splice(i, 1); }
+      continue;
+    }
+    a.life -= dt;
+    if (a.life <= 0) { scene.remove(a.g); arrows.splice(i, 1); continue; }
+    a.vy -= 20 * dt; // 重力
+    const nx = a.g.position.x + a.vx * dt, ny = a.g.position.y + a.vy * dt, nz = a.g.position.z + a.vz * dt;
+    a.g.position.set(nx, ny, nz);
+    a.g.rotation.x = Math.PI / 2 - Math.atan2(a.vy, Math.hypot(a.vx, a.vz));
+    a.g.rotation.y = Math.atan2(a.vx, a.vz);
+    // 命中野兽
+    for (const b of beasts) {
+      if (b.dead) continue;
+      if (Math.hypot(b.g.position.x - nx, b.g.position.z - nz) < 1.2 && ny < b.g.position.y + 2.2) {
+        hitBeast(b, 2, nx - a.vx * 0.1, nz - a.vz * 0.1);
+        scene.remove(a.g); arrows.splice(i, 1);
+        break;
+      }
+    }
+    if (ny <= groundHeightSafe(nx, nz) + 0.1) { a.stick = 2.5; a.g.position.y = groundHeightSafe(nx, nz) + 0.1; }
+  }
 }
 document.getElementById('bagBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleBag(); });
 whBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleWh(); });
@@ -1774,7 +1986,130 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'b') toggleBag();
   if (k === 'r') toggleWh();
+  if (k === 'g') shootArrow();
 });
+
+// ---------- 篝火厨房：篝火旁按 E 打开菜谱，食材做成菜（好厨具解锁更多菜谱） ----------
+const cookPanel = document.getElementById('cookPanel');
+let cookOpen = false;
+const RECIPES = [
+  { id:'skewer', icon:'🍢', name:'烤肉串', need:[['🍖',1]], tool:null,        desc:'篝火上直接烤' },
+  { id:'salad',  icon:'🥗', name:'番茄沙拉', need:[['🍅',2],['🌸',1]], tool:null, desc:'清爽开胃' },
+  { id:'steak',  icon:'🥩', name:'香煎肉排', need:[['🍖',2]], tool:'pan',     desc:'需要平底锅 🍳' },
+  { id:'stew',   icon:'🍲', name:'胡萝卜炖肉', need:[['🍖',1],['🥕',2]], tool:'pot', desc:'需要汤锅 🫕' },
+  { id:'soup',   icon:'🥣', name:'南瓜浓汤', need:[['🎃',1],['🥕',1]], tool:'pot',   desc:'需要汤锅 🫕' },
+];
+const hasTool = id => !id || !!ownedTools[id];
+function canCook(r){ return hasTool(r.tool) && r.need.every(([ic, n]) => invCount(ic) >= n); }
+function renderCook(){
+  const body = document.getElementById('cookBody');
+  let h = '';
+  for (const r of RECIPES) {
+    const ok = canCook(r);
+    const needTxt = r.need.map(([ic, n]) => `${ic}×${n}`).join(' + ');
+    h += `<div class="pit wide" style="${ok ? '' : 'opacity:.55'}"><div class="pic">${r.icon}</div><div class="pinfo"><div class="pn">${r.name}</div><div class="pd">${needTxt} · ${r.desc}</div></div><div class="pbtns">${ok ? `<button data-act="craft" data-id="${r.id}">做</button>` : '<span class="pp">缺料</span>'}</div></div>`;
+  }
+  body.innerHTML = h;
+  const noTool = RECIPES.some(r => r.tool && !hasTool(r.tool));
+  document.getElementById('cookHint').textContent = noTool ? '💡 商店有卖平底锅和汤锅，能做更多菜' : '';
+}
+function toggleCook(open){
+  if (!nearestBurningFire(pos.x, pos.z, 3.2)) { say('要站在燃烧的篝火旁才能做饭 🔥'); return; }
+  cookOpen = open === undefined ? !cookOpen : open;
+  cookPanel.style.display = cookOpen ? 'flex' : 'none';
+  if (cookOpen) { bagOpen = false; bagPanel.style.display = 'none'; shopOpen = false; shopPanel.style.display = 'none'; renderCook(); }
+}
+cookPanel.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('button');
+  if (btn) {
+    e.stopPropagation();
+    if (btn.dataset.act === 'craft') {
+      const r = RECIPES.find(x => x.id === btn.dataset.id);
+      if (r && canCook(r)) {
+        for (const [ic, n] of r.need) invRemove(ic, n);
+        if (invAdd(r.icon)) {
+          qAdd('cook'); saveNatu(); updateHud(); renderCook();
+          say(`${r.name}做好啦！趁热吃 ${r.icon}`);
+        } else { for (const [ic, n] of r.need) invAdd(ic, n); say('背包满啦，腾个格子再做饭 🎒'); }
+      }
+    }
+    return;
+  }
+  if (e.target === cookPanel) toggleCook(false);
+});
+
+// ---------- 背景生机：流云、飞鸟与蝴蝶，让小岛更鲜活 ----------
+const clouds = [];
+for (let i = 0; i < 7; i++) {
+  const g = new THREE.Group();
+  const cm = new THREE.MeshStandardMaterial({color:0xffffff, transparent:true, opacity:0.82, roughness:1});
+  const n = 3 + (rnd() * 3 | 0);
+  for (let j = 0; j < n; j++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(2 + rnd() * 2.2, 8, 6), cm);
+    b.position.set((rnd() - 0.5) * 7, (rnd() - 0.5) * 1.2, (rnd() - 0.5) * 3.5);
+    g.add(b);
+  }
+  const a = rnd() * Math.PI * 2, r = 40 + rnd() * 130;
+  g.position.set(Math.cos(a) * r, 42 + rnd() * 14, Math.sin(a) * r);
+  scene.add(g);
+  clouds.push({ g, sp: 1.2 + rnd() * 1.2 });
+}
+function updateClouds(dt){
+  for (const c of clouds) {
+    c.g.position.x += c.sp * dt;
+    if (c.g.position.x > WORLD / 2 + 60) c.g.position.x = -WORLD / 2 - 60;
+  }
+}
+const birds = [];
+const birdM = mat(0x4a4a52, true);
+for (let i = 0; i < 4; i++) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.7, 6), birdM);
+  body.rotation.x = Math.PI / 2; g.add(body);
+  const wl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.3), birdM); wl.position.x = -0.5;
+  const wr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.3), birdM); wr.position.x = 0.5;
+  g.add(wl); g.add(wr);
+  const cx = (rnd() - 0.5) * 160, cz = (rnd() - 0.5) * 160;
+  g.position.set(cx, 18 + rnd() * 8, cz);
+  scene.add(g);
+  birds.push({ g, wl, wr, cx, cz, r: 8 + rnd() * 14, a: rnd() * Math.PI * 2, sp: 0.25 + rnd() * 0.2, flap: rnd() * 6 });
+}
+function updateBirds(dt, now){
+  for (const b of birds) {
+    b.a += b.sp * dt;
+    b.g.position.x = b.cx + Math.cos(b.a) * b.r;
+    b.g.position.z = b.cz + Math.sin(b.a) * b.r;
+    b.g.position.y += Math.sin(now * 0.001 + b.flap) * 0.012;
+    b.g.rotation.y = -b.a; // 沿圆圈切线方向前进
+    const f = Math.sin(now * 0.012 + b.flap) * 0.7;
+    b.wl.rotation.z = f; b.wr.rotation.z = -f;
+  }
+}
+const butterflies = [];
+const bfColors = [0xff8ab5, 0xffd23f, 0x8ab5ff, 0xffa04a];
+for (let i = 0; i < 6; i++) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({color: bfColors[i % bfColors.length], side: THREE.DoubleSide});
+  const wl = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.16), m); wl.position.x = -0.11;
+  const wr = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.16), m); wr.position.x = 0.11;
+  g.add(wl); g.add(wr);
+  let ax = (rnd() - 0.5) * 220, az = (rnd() - 0.5) * 220;
+  const ar = Math.hypot(ax, az);
+  if (ar > ISLAND_R - 10) { ax *= (ISLAND_R - 20) / ar; az *= (ISLAND_R - 20) / ar; }
+  g.position.set(ax, groundHeightSafe(ax, az) + 1, az);
+  scene.add(g);
+  butterflies.push({ g, wl, wr, ax, az, a: rnd() * Math.PI * 2, ph: rnd() * 6 });
+}
+function updateButterflies(dt, now){
+  for (const b of butterflies) {
+    b.a += dt * 0.6;
+    const bx = b.ax + Math.cos(b.a) * 2.2, bz = b.az + Math.sin(b.a * 1.3) * 2.2;
+    b.g.position.x = bx; b.g.position.z = bz;
+    b.g.position.y = groundHeightSafe(bx, bz) + 0.9 + Math.sin(now * 0.003 + b.ph) * 0.35;
+    const f = Math.sin(now * 0.02 + b.ph) * 1.1;
+    b.wl.rotation.y = f; b.wr.rotation.y = -f;
+  }
+}
 
 // ---------- 操作 ----------
 const keys = {};
@@ -1875,10 +2210,10 @@ let barIdx = { base: 1, citrus: 1, herb: 1 }; // 现实指数：基酒/柑橘/�
 let barIdxDay = 1; // 上次指数更新的游戏日
 let bottleQueue = []; // 捡到的基酒瓶对应的酒单id队列（先进先出）
 const BAR = { x: 74, z: 78 }; // 调酒屋位置：蘑菇林密处（发光蘑菇群东南侧，避开9米蘑菇群）
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe }; } } catch(e) {}
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe, bow: !!s.ownedTools.bow, pan: !!s.ownedTools.pan, pot: !!s.ownedTools.pot }; if (s.seedPouch && typeof s.seedPouch === 'object') { for (const k of Object.keys(seedPouch)) if (typeof s.seedPouch[k] === 'number') seedPouch[k] = Math.max(0, s.seedPouch[k] | 0); } } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools, seedPouch })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
@@ -2228,11 +2563,6 @@ wishPanel.innerHTML = '<div style="padding:22px 30px;border-radius:16px;backgrou
   + '<button id="wishGo" style="padding:10px 22px;border-radius:12px;border:none;background:#ffca3a;font-size:16px;font-weight:900;color:#5a4a1e">投星星 ⭐</button>'
   + '<button id="wishNo" style="padding:10px 22px;border-radius:12px;border:none;background:#e8dcc0;font-size:16px;font-weight:700;color:#5a4a1e">再想想</button></div></div>';
 document.body.appendChild(wishPanel);
-// 靠近许愿池的常驻提示：进入范围显示，离开隐藏
-const wishHint = document.createElement('div');
-wishHint.style.cssText = 'position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:8;display:none;padding:8px 18px;border-radius:999px;background:#fffdf0e6;border:2px solid #ffd76e;color:#5a4a1e;font-size:15px;font-weight:700;pointer-events:none';
-wishHint.textContent = '按 E 许愿 ⛽（也可按 F）';
-document.body.appendChild(wishHint);
 let wishN = 1;
 function wishShow(){ document.getElementById('wishNum').textContent = wishN; wishPanel.style.display = 'flex'; }
 function tryWish(){ // 在许愿池边按钓键打开；返回 false 表示不在池边
@@ -2279,8 +2609,6 @@ function chop(){
     say('在小蒲凳上坐下了，再按 E 起身 🍵');
     return;
   }
-  // 许愿池：靠近按 E 打开许愿面板（自选 1~10 颗投进去）
-  if (tryWish()) return;
   // 调酒屋柜台：靠近按 E 打开/关闭酒单（不需要斧头）
   if (Math.hypot(pos.x - BAR.x, pos.z - (BAR.z + 0.4)) < 2.4) { toggleBar(); return; }
   if (over || chopT > 0 || pickupT > 0) return;
@@ -2326,6 +2654,19 @@ function chop(){
     else say(`啪叽！史莱姆抖了抖，再打 ${sb.hp} 下`);
     return;
   }
+  // 身边有野兽时优先反击（近战一击）
+  let beast = null, beastD = 2.6;
+  for (const b of beasts) {
+    if (b.dead) continue;
+    const d = Math.hypot(b.g.position.x - pos.x, b.g.position.z - pos.z);
+    if (d < beastD) { beastD = d; beast = b; }
+  }
+  if (beast) {
+    if (!hasAxe) { say('空手打不过野兽，先找把斧头 🪓'); return; }
+    chopT = 0.55;
+    hitBeast(beast, 1, pos.x, pos.z);
+    return;
+  }
   // 身边有没开的宝箱时优先开箱
   let cb = null, cbd = 2.3;
   for (const c of chests) {
@@ -2334,24 +2675,8 @@ function chop(){
     if (d < cbd) { cbd = d; cb = c; }
   }
   if (cb) { openChest(cb); return; }
-  // 靠近燃烧的篝火时优先烤肉：烤架一次能烤两块，🍖 → 🍢
-  const fire = nearestBurningFire(pos.x, pos.z, 2.6);
-  if (fire) {
-    if (invCount('🍖') > 0) {
-      chopT = 0.55;
-      let cooked = 0;
-      for (let k = 0; k < 2 && invCount('🍖') > 0; k++) {
-        invRemove('🍖', 1);
-        if (invAdd('🍢')) { cooked++; qAdd('cook'); }
-        else { invAdd('🍖', 1); if (cooked === 0) { say('背包满啦，腾个格子再烤 🎒'); break; } }
-      }
-      if (cooked > 0) spawnGrillMeat(fire, cooked);
-      if (cooked === 2) say('烤架上两串一起滋滋响！点背包里的 🍢 吃 🍢🍢');
-      else if (cooked === 1) say('滋滋滋——烤好一串！点背包里的 🍢 吃');
-      updateCraftBtn();
-    } else say('篝火烧得正旺，有生肉就能烤 🍖');
-    return;
-  }
+  // 靠近燃烧的篝火时打开篝火厨房：食材做成菜
+  if (nearestBurningFire(pos.x, pos.z, 2.6)) { toggleCook(); return; }
   let best = null, bd = 2.6;
   for (const t of trees) {
     if (t.falling) continue;
@@ -3304,6 +3629,7 @@ function drawBars(){
   slimes.forEach((s, i) => drawBar('s' + i, s.position.x, barTopY(s, 0.85) + 0.12, s.position.z, s.hp / 3, '#4ac84a'));
 }
 refreshChests();
+spawnBeasts(); // 开局先放一批野兽在岛上
 
 
 
@@ -3558,7 +3884,7 @@ function loop(){
     // ---- 昼夜与天气 ----
     const prevDayT = dayT;
     dayT = (dayT + dt / DAY_LEN) % 1;
-    if (dayT < prevDayT) { dayCount++; qSet('day', dayCount); spawnDailyStars(); refreshChests(); regrowFruits(); updateGrassSeason(); barDaily(); if (dayCount - barIdxDay >= 7) updateBarIndex(); }
+    if (dayT < prevDayT) { dayCount++; qSet('day', dayCount); spawnDailyStars(); refreshChests(); regrowFruits(); updateGrassSeason(); barDaily(); spawnBeasts(); if (dayCount - barIdxDay >= 7) updateBarIndex(); }
     if (prevDayT < 2/3 && dayT >= 2/3) qAdd('night');
     clockEl.textContent = `第${dayCount}天 · ${SEASON_TINTS[seasonIdx()].name} · ${dayT < 1/3 ? '上午' : dayT < 2/3 ? '下午' : '晚上'}`;
     // ---- 饥饿与健康 ----
@@ -3582,16 +3908,22 @@ function loop(){
     // ---- 仓库按钮显隐与丢弃物浮动 ----
     whBtnEl.style.display = nearWH() ? 'flex' : 'none';
     shopBtnEl.style.display = nearShop() ? 'flex' : 'none';
-    wishHint.style.display = (!over && wishPanel.style.display !== 'flex' && Math.hypot(pos.x, pos.z + 10) < 4.5) ? 'block' : 'none';
     if (!shopOpen && !shopHintShown && Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 9) { shopHintShown = true; say('星光商店到了！走近按 🏪 卖货、买镐子锄头和皮肤'); }
     // ---- 石头重生与庄稼生长 ----
     for (const r of rocks) if (r.dead) { r.respawnT -= dt; if (r.respawnT <= 0) { r.dead = false; r.mesh.visible = true; marksDirty = true; } }
     for (const c of crops) if (!c.ready) {
-      c.grow = Math.min(1, c.grow + dt / 45);
+      const need = (SEEDS[c.type] || SEEDS['🥕']).grow;
+      c.grow = Math.min(1, c.grow + dt / need);
       c.sprout.scale.setScalar(0.2 + c.grow * 0.9);
-      if (c.grow >= 1) { c.ready = true; c.carrot.visible = true; c.leaves.visible = true; }
+      if (c.grow >= 1) { c.ready = true; c.fruit.visible = true; c.leaves.visible = true; }
     }
     for (const d of drops) { d.t += dt * 2.2; d.g.position.y = groundHeight(d.g.position.x, d.g.position.z) + 0.55 + Math.sin(d.t) * 0.08; }
+    // ---- 野兽与箭矢 ----
+    updateBeasts(dt, now);
+    updateArrows(dt);
+    if (arrowCd > 0) arrowCd -= dt;
+    // ---- 背景生机：流云、飞鸟、蝴蝶 ----
+    updateClouds(dt); updateBirds(dt, now); updateButterflies(dt, now);
     if (!barOpen && Math.hypot(pos.x - BAR.x, pos.z - BAR.z) < 9 && performance.now() - (window.__barHintT || 0) > 30000) { window.__barHintT = performance.now(); say('蘑菇调酒屋到了，走到柜台按 E 看酒单 🍄'); }
     // ---- 影子怪：晚上出没，白天消散 ----
     if (dayT >= 2/3) { if (monsters.length === 0) spawnMonsters(); }
