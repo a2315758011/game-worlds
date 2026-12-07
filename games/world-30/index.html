@@ -39,19 +39,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <div id="hud"></div>
-<div id="tip">空手开局：捡树枝石块 → 🧰合成斧子镐子 → 砍树采石造兵营<br>饿了要吃肉：打猎鹿群拿生肉，篝火旁按 E 烤熟，按 F 吃肉<br>夜里很冷：合成篝火放在身边取暖，冻僵了会掉血减速</div>
+<div id="tip">空手开局：捡树枝石块 → 🧰合成斧子镐子 → 砍树采石建营地<br>饿了要吃肉：打猎鹿群或湖边按 E 钓鱼，篝火旁烤熟，按 F 吃肉<br>夜里很冷：怪物和狼会追着你跑，用墙和箭塔护住营地</div>
 <div id="toast"></div>
 <button id="atk">攻击</button>
 <div id="btns">
   <button id="bCraft">🧰 合成（C）</button>
   <button id="bWall">🪵 建墙 ×0</button>
   <button id="bTower">🏹 建箭塔 ×0</button>
-  <button id="bBarracks">🏯 放兵营「江」×0</button>
-  <button id="bSoldier">⚔️ 江·出兵（需兵营）</button>
   <button id="bEat">🍖 吃烤肉（F）</button>
 </div>
 <div id="craft"><div class="panel"><h3>🧰 合成公式</h3><div id="recipes"></div><button id="closeCraft">关闭</button></div></div>
-<div id="over"><div class="card"><h2>🏰 城堡陷落了…</h2><p id="ovText"></p><button id="restart">再来一局</button></div></div>
+<div id="over"><div class="card"><h2>🏕️ 你在野外倒下了…</h2><p id="ovText"></p><button id="restart">再来一局</button></div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -66,13 +64,31 @@ try {
 }
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
 scene.fog = new THREE.Fog(0x9bc9d1, 60, 160);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 400);
-const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(40,60,25); scene.add(sun);
+const sun = new THREE.DirectionalLight(0xfff4dd, 1.3); sun.position.set(40,60,25);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85;sun.shadow.camera.far=220;
+sun.shadow.bias=-0.0004;
+scene.add(sun);
 scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a9a6a, .7));
+/* 夜空星星 */
+const starGeo=new THREE.BufferGeometry();
+{
+  const sv=[];
+  for(let i=0;i<420;i++){const a=Math.random()*6.28,r=110+Math.random()*70;sv.push(Math.cos(a)*r,18+Math.random()*90,Math.sin(a)*r);}
+  starGeo.setAttribute('position',new THREE.Float32BufferAttribute(sv,3));
+}
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:1.3,transparent:true,opacity:0,fog:false}));
+scene.add(stars);
 addEventListener('resize', ()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 const ARENA = 72, GRID = 4;
@@ -104,12 +120,21 @@ const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas
   }
   g.fillStyle='rgba(255,255,255,.05)';
   for(let k=0;k<300;k++)g.fillRect(Math.random()*256,Math.random()*256,2,2);
+  for(let k=0;k<26;k++){
+    g.fillStyle=`rgba(52,104,44,${.12+Math.random()*.2})`;
+    g.beginPath();g.ellipse(Math.random()*256,Math.random()*256,12+Math.random()*30,7+Math.random()*18,Math.random()*3,0,7);g.fill();
+  }
+  g.strokeStyle='rgba(40,90,36,.35)';g.lineWidth=1;
+  for(let k=0;k<220;k++){
+    const x=Math.random()*256,y=Math.random()*256;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*3,y-3-Math.random()*4);g.stroke();
+  }
 }
 const grassTex=new THREE.CanvasTexture(grassCanvas);
 grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(10,10);
 const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48),
   new THREE.MeshStandardMaterial({map:grassTex,flatShading:true,roughness:.8}));
-ground.position.y=-1; scene.add(ground);
+ground.position.y=-1; ground.receiveShadow=true; scene.add(ground);
 
 /* ---------- 地面拾取物：树枝与石块 ---------- */
 const pickups=[];
@@ -266,17 +291,46 @@ function buildTent(p){
   tents.push({g});
 }
 
-/* ---------- 城堡 ---------- */
-const base=new THREE.Group();
-{
-  const keep=box(6,7,6,0xcfc4b0);keep.position.y=3.5;base.add(keep);
-  const roof=new THREE.Mesh(new THREE.ConeGeometry(5,3.4,4),mat(0xc0504a));roof.position.y=8.6;roof.rotation.y=Math.PI/4;base.add(roof);
-  for(const [x,z] of [[-4.5,-4.5],[4.5,-4.5],[-4.5,4.5],[4.5,4.5]]){
-    const t=box(2,5,2,0xbfb49e);t.position.set(x,2.5,z);base.add(t);
-    const tr=new THREE.Mesh(new THREE.ConeGeometry(1.7,2.2,4),mat(0xc0504a));tr.position.set(x,6.1,z);tr.rotation.y=Math.PI/4;base.add(tr);
+// 湖边芦苇与睡莲
+for(let i=0;i<26;i++){
+  const a=Math.random()*6.28,r=9.5+Math.random()*2.5;
+  const x=26+Math.cos(a)*r,z=-24+Math.sin(a)*r;
+  const g=new THREE.Group();
+  for(let j=0;j<3;j++){
+    const reed=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,1.4+Math.random()*.8,4),mat(0x7a9a4a));
+    reed.position.set((Math.random()-.5)*.6,.9,(Math.random()-.5)*.6);reed.rotation.z=(Math.random()-.5)*.3;g.add(reed);
   }
+  g.position.set(x,0,z);scene.add(g);
 }
-scene.add(base);
+for(let i=0;i<7;i++){
+  const a=Math.random()*6.28,r=Math.random()*7;
+  const lily=new THREE.Mesh(new THREE.CylinderGeometry(.4+Math.random()*.3,.4+Math.random()*.3,.06,7),mat(0x4e8a3e));
+  lily.position.set(26+Math.cos(a)*r,.28,-24+Math.sin(a)*r);scene.add(lily);
+}
+
+// 灌木丛与蘑菇、倒木（野外氛围）
+for(let i=0;i<22;i++){
+  const a=Math.random()*6.28,r=10+Math.random()*(ARENA-14);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.hypot(x-26,z+24)<12)continue;
+  const bush=new THREE.Mesh(new THREE.SphereGeometry(.9+Math.random()*.7,7,6),mat(0x3e7a3a));
+  bush.position.set(x,.5,z);bush.scale.y=.7;scene.add(bush);
+}
+for(let i=0;i<14;i++){
+  const a=Math.random()*6.28,r=8+Math.random()*(ARENA-12);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.hypot(x-26,z+24)<12)continue;
+  const mg=new THREE.Group();
+  const stem=box(.14,.3,.14,0xe8dcc0);stem.position.y=.15;mg.add(stem);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.24,7,5,0,6.28,0,1.6),mat(i%3?0xc05a3e:0xd8a83a));cap.position.y=.32;mg.add(cap);
+  mg.position.set(x,0,z);scene.add(mg);
+}
+for(let i=0;i<6;i++){
+  const a=Math.random()*6.28,r=16+Math.random()*(ARENA-22);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.hypot(x-26,z+24)<13)continue;
+  const log=box(2.6,.55,.55,0x6a4a2e);log.position.set(x,.27,z);log.rotation.y=Math.random()*3;scene.add(log);
+}
 
 /* ---------- 玩家（剑圣风格：兽人剑客，双刀顶髻） ---------- */
 const player=new THREE.Group();
@@ -309,6 +363,13 @@ const player=new THREE.Group();
   const hiltL=box(.5,.12,.12,gold);hiltL.position.set(-.78,1.35,-.42);hiltL.rotation.z=.5;player.add(hiltL);
   const bladeR=box(.14,2.2,.06,metal);bladeR.position.set(.5,2.2,-.55);bladeR.rotation.z=-.5;bladeR.rotation.x=-.3;player.add(bladeR);
   const hiltR=box(.5,.12,.12,gold);hiltR.position.set(.78,1.35,-.42);hiltR.rotation.z=-.5;player.add(hiltR);
+  // 手臂（用于走路摆动）
+  const armL=box(.3,.95,.36,skin);armL.position.set(-.74,2.05,0);player.add(armL);
+  const armR=box(.3,.95,.36,skin);armR.position.set(.74,2.05,0);player.add(armR);
+  // 右手斧子（野外生存装备）
+  const axeHandle=box(.09,1.15,.09,mat(0x6a4a2e));axeHandle.position.set(.78,1.35,.2);axeHandle.rotation.x=.45;player.add(axeHandle);
+  const axeHead=box(.44,.28,.12,mat(0xb8bec4));axeHead.position.set(.78,.92,.5);player.add(axeHead);
+  player.userData.limbs={legL,legR,armL,armR};
 }
 player.position.set(-8,0,10);scene.add(player);
 const playerState={hp:100,maxHp:100,atkCd:0,hunger:100,temp:100};
@@ -356,10 +417,9 @@ const RECIPES=[
   {id:'brick',icon:'🧱',name:'石砖',cost:{stone:2},desc:'更坚固的建材'},
   {id:'wallItem',icon:'🛡️',name:'城墙',cost:{plank:2,brick:1},desc:'挡住怪物的墙，耐久 60'},
   {id:'towerItem',icon:'🏹',name:'箭塔',cost:{plank:2,brick:2},desc:'自动射箭的防御塔'},
-  {id:'barracksItem',icon:'🏯',name:'兵营「江」',cost:{plank:4,brick:3},desc:'放置后才能出兵，场上限 1 座'},
 ];
 const COST_NAME={wood:'木',stone:'石',stick:'树枝',rock:'石块',hide:'兽皮',rawMeat:'生肉',cookedMeat:'烤肉',plank:'木板',brick:'石砖'};
-let res, inv, tools, wave, dayNum, phase, dayTimer, baseHP, over, enemies, soldiers, towers, walls, arrows, spawnQueue, spawnTimer, barracksPlaced, BARRACKS_POS;
+let res, inv, tools, wave, dayNum, phase, dayTimer, over, enemies, towers, walls, arrows, spawnQueue, spawnTimer;
 let buildMode=null, ghost=null;
 
 function canCraft(cost){
@@ -380,7 +440,7 @@ function renderRecipes(){
   boxEl.innerHTML='';
   for(const r of RECIPES){
     const row=document.createElement('div');row.className='recipe';
-    const ok=canCraft(r.cost)&&(r.id!=='barracksItem'||!barracksPlaced);
+    const ok=canCraft(r.cost);
     row.innerHTML=`<div style="font-size:26px">${r.icon}</div>
       <div class="info">${r.name}<br><span class="cost">${costText(r.cost)} ｜ ${r.desc}</span></div>`;
     const btn=document.createElement('button');
@@ -388,14 +448,13 @@ function renderRecipes(){
     btn.disabled=!ok;
     btn.onclick=()=>{
       if(!canCraft(r.cost))return;
-      if(r.id==='barracksItem'&&barracksPlaced){toast('场上已经有兵营「江」了');return;}
       payCost(r.cost);
       if(r.id==='axe'){tools.axe=true;toast('🪓 斧子到手！现在可以砍树了');}
       else if(r.id==='pick'){tools.pick=true;toast('⛏️ 镐子到手！现在可以采石了');}
       else inv[r.id]++;
       if(r.id!=='axe'&&r.id!=='pick')toast(`合成成功：${r.name} ×1`);
       renderRecipes();updateHUD();
-      if(r.id==='wallItem'||r.id==='towerItem'||r.id==='barracksItem'||r.id==='campfireItem'||r.id==='tentItem'){
+      if(r.id==='wallItem'||r.id==='towerItem'||r.id==='campfireItem'||r.id==='tentItem'){
         toggleCraft();
         setBuildMode(r.id);
       }
@@ -415,7 +474,6 @@ function setBuildMode(kind){
   if(buildMode===kind){buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}syncBtns();return;}
   if(kind==='wallItem'&&inv.wallItem<1){toast('先在合成里造一段城墙');return;}
   if(kind==='towerItem'&&inv.towerItem<1){toast('先在合成里造一座箭塔');return;}
-  if(kind==='barracksItem'&&(inv.barracksItem<1||barracksPlaced)){toast(barracksPlaced?'兵营「江」已经建好了':'先在合成里造兵营「江」');return;}
   if(kind==='campfireItem'&&inv.campfireItem<1){toast('先在合成里造一堆篝火');return;}
   if(kind==='tentItem'&&inv.tentItem<1){toast('先在合成里造一顶帐篷');return;}
   buildMode=kind;
@@ -424,10 +482,6 @@ function setBuildMode(kind){
   if(kind==='towerItem'){
     const t=box(2.4,4.4,2.4,0xbfb49e);t.position.y=2.2;ghost.add(t);
     const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.8,4),mat(0xc0504a));tr.position.y=5.2;tr.rotation.y=Math.PI/4;ghost.add(tr);
-  }
-  if(kind==='barracksItem'){
-    const body=box(5,3.4,4,0xd8a24e);body.position.y=1.7;ghost.add(body);
-    const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),mat(0x8a5a3a));roof.position.y=4.4;roof.rotation.y=Math.PI/4;ghost.add(roof);
   }
   if(kind==='campfireItem'){
     const log=box(1.4,.25,.25,0x6a4a2e);log.position.y=.15;ghost.add(log);
@@ -450,7 +504,7 @@ function buildSpot(){
 function placeBuild(){
   if(!buildMode||!ghost)return;
   const p=buildSpot();
-  if(dist2(p,base.position)<8){toast('离城堡太近了，往外一点');return;}
+  if(Math.hypot(p.x-26,p.z+24)<10){toast('不能建在湖里，往外一点');return;}
   if(buildMode==='wallItem'){
     inv.wallItem--;
     const g=box(3.6,3,1.2,0xc9b28a);g.position.set(p.x,1.5,p.z);g.rotation.y=camYaw;scene.add(g);
@@ -464,10 +518,6 @@ function placeBuild(){
     g.position.set(p.x,0,p.z);scene.add(g);
     towers.push({g,cd:0,range:20});
     toast('箭塔架起来了！');
-  }else if(buildMode==='barracksItem'){
-    inv.barracksItem--;
-    buildBarracks(p);
-    toast('兵营「江」建好了！现在可以出兵了');
   }else if(buildMode==='campfireItem'){
     inv.campfireItem--;
     buildCampfire(p);
@@ -480,27 +530,25 @@ function placeBuild(){
   buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}
   syncBtns();
 }
-function buildBarracks(p){
-  const g=new THREE.Group();
-  const body=box(5,3.4,4,0xd8a24e);body.position.y=1.7;g.add(body);
-  const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6,2,4),mat(0x8a5a3a));roof.position.y=4.4;roof.rotation.y=Math.PI/4;g.add(roof);
-  const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3),mat(0x666));flagPole.position.set(2,5.5,0);g.add(flagPole);
-  const flag=box(1.4,.9,.06,0xe2574c);flag.position.set(2.8,6.4,0);g.add(flag);
-  const lb=labelSprite('江');lb.position.set(0,7.6,0);g.add(lb);
-  g.position.copy(p);scene.add(g);
-  barracksPlaced=true;BARRACKS_POS=p.clone();
-}
 
-/* ---------- 采集与宝箱 ---------- */
+/* ---------- 采集：篝火烤肉 > 湖边钓鱼 > 树木石头 > 宝箱 ---------- */
 function interact(){
   if(over)return;
   /* 烤肉优先：站在篝火旁按 E */
   for(const f of campfires){
     if(dist2(f.g.position,player.position)<4.5){
       if(res.rawMeat>0){res.rawMeat--;res.cookedMeat++;toast('🔥 烤好一块肉！按 F 吃掉');}
-      else toast('火堆烧得正旺，但没有生肉可烤（去打猎鹿）');
+      else toast('火堆烧得正旺，但没有生肉可烤（去打猎鹿或湖边钓鱼）');
       return;
     }
+  }
+  /* 湖边钓鱼 */
+  if(dist2(player.position,V3(26,0,-24))<12){
+    if((interact._fishCd||0)>0){toast('鱼还没上钩…稍等一下再甩竿');return;}
+    interact._fishCd=3;
+    res.rawMeat+=1;
+    toast('🎣 甩竿收线，钓到一条鱼！+1 生肉');
+    return;
   }
   let best=null,bd=5;
   for(const n of nodes){if(!n.alive)continue;const d=dist2(n.g.position,player.position);if(d<bd){bd=d;best=n;}}
@@ -525,23 +573,6 @@ function interact(){
     }
   }
   toast('附近没有可采集的东西');
-}
-
-/* ---------- 出兵 ---------- */
-function spawnSoldier(){
-  if(over)return;
-  if(!barracksPlaced){toast('先合成并放置兵营「江」');return;}
-  if(soldiers.length>=8){toast('「江」的兵力已满（8 人）');return;}
-  if(inv.plank<2||inv.brick<1){toast('出兵需要 木板×2 + 石砖×1');return;}
-  inv.plank-=2;inv.brick-=1;
-  const g=new THREE.Group();
-  const body=box(1.1,1.5,.8,0x5a9e6f);body.position.y=1.4;g.add(body);
-  const head=box(.85,.85,.85,0xf2c9a0);head.position.y=2.6;g.add(head);
-  const spear=box(.14,2.2,.14,0x8a6a3a);spear.position.set(.9,1.6,.2);spear.rotation.x=-.4;g.add(spear);
-  g.position.copy(BARRACKS_POS).add(V3((Math.random()-.5)*4,0,(Math.random()-.5)*4));
-  scene.add(g);
-  soldiers.push({g,hp:50,maxHp:50,atkCd:0});
-  toast('兵营「江」派出一名士兵！');
 }
 
 /* ---------- 敌人 ---------- */
@@ -635,12 +666,12 @@ function killEnemy(e){
 /* ---------- HUD ---------- */
 const hud=document.getElementById('hud');
 function updateHUD(){
-  const hp=Math.max(0,Math.ceil(baseHP));
+  const hp=Math.max(0,Math.ceil(playerState.hp));
   const hu=Math.max(0,Math.ceil(playerState.hunger));
   const tp=Math.max(0,Math.ceil(playerState.temp));
   hud.innerHTML=`🪓${tools.axe?'✔':'✘'} ⛏️${tools.pick?'✔':'✘'} ｜ 🌿树枝 <b>${res.stick}</b> 🪨石块 <b>${res.rock}</b><br>`+
   `🪵木 <b>${res.wood}</b> 🪨石 <b>${res.stone}</b> ｜ 🪵板 <b>${inv.plank}</b> 🧱砖 <b>${inv.brick}</b> ｜ 🥩<b>${res.rawMeat}</b> 🍖<b>${res.cookedMeat}</b> 🐗皮 <b>${res.hide}</b><br>`+
-  `🌊 第${dayNum}天·${phase==='day'?'白天':'黑夜第'+wave+'波'} ｜ 🏰 城堡 ${hp}/100 ｜ 🛡️ 江·士兵 ${soldiers.length}/8`+
+  `🌊 第${dayNum}天·${phase==='day'?'白天':'黑夜第'+wave+'波'} ｜ ❤️ 生命 ${hp}/100`+
   `<div id="hpbar"><div id="hpfill" style="width:${hp}%"></div></div>`+
   `<div>🍖饱食 ${hu}${hu<=0?'（饿！快吃肉）':''}</div><div id="hpbar" style="height:5px"><div id="hpfill" style="width:${hu}%;background:#d8912e"></div></div>`+
   `<div>🌡️体温 ${tp}${tp<=0?'（冻僵！找篝火）':''}</div><div id="hpbar" style="height:5px"><div id="hpfill" style="width:${tp}%;background:#3aa0d8"></div></div>`;
@@ -649,13 +680,9 @@ function updateHUD(){
 function syncBtns(){
   document.getElementById('bWall').textContent=`🪵 建墙 ×${inv.wallItem}`;
   document.getElementById('bTower').textContent=`🏹 建箭塔 ×${inv.towerItem}`;
-  document.getElementById('bBarracks').textContent=barracksPlaced?'🏯 兵营「江」✔':'🏯 放兵营「江」×'+inv.barracksItem;
-  document.getElementById('bSoldier').textContent=barracksPlaced?`⚔️ 江·出兵（板2砖1）×${8-soldiers.length}`:'⚔️ 江·出兵（需兵营）';
   document.getElementById('bEat').textContent=`🍖 吃烤肉（F）×${res.cookedMeat}`;
   document.getElementById('bWall').disabled=inv.wallItem<1&&buildMode!=='wallItem';
   document.getElementById('bTower').disabled=inv.towerItem<1&&buildMode!=='towerItem';
-  document.getElementById('bBarracks').disabled=(inv.barracksItem<1||barracksPlaced)&&buildMode!=='barracksItem';
-  document.getElementById('bSoldier').disabled=!barracksPlaced||inv.plank<2||inv.brick<1||soldiers.length>=8;
   document.getElementById('bEat').disabled=res.cookedMeat<1&&res.rawMeat<1;
 }
 
@@ -671,21 +698,22 @@ function tick(){
     if(phase==='day'){
       dayTimer-=dt;
       if(dayTimer<=0)startNight();
-      sun.intensity=Math.min(1.2,sun.intensity+dt);
+      sun.intensity=Math.min(1.3,sun.intensity+dt);
       scene.background.lerp(new THREE.Color(0x9bc9d1),dt);
       scene.fog.color.copy(scene.background);
+      stars.material.opacity=Math.max(0,stars.material.opacity-dt*.5);
     }else{
-      sun.intensity=Math.max(.25,sun.intensity-dt*.8);
+      sun.intensity=Math.max(.22,sun.intensity-dt*.8);
       scene.background.lerp(new THREE.Color(0x2a3550),dt);
       scene.fog.color.copy(scene.background);
+      stars.material.opacity=Math.min(.9,stars.material.opacity+dt*.4);
       if(spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy(spawnQueue.shift());spawnTimer=.9;}}
       if(!spawnQueue.length&&!enemies.length){
         phase='day';dayNum++;dayTimer=60;
-        baseHP=Math.min(100,baseHP+10);
         for(const c of chests){c.alive=true;c.g.visible=true;}
         for(const w of wolves)scene.remove(w.g);
-        if(wolves.length){wolves.length=0;toast(`第 ${wave} 波守住了！狼群退回黑暗，城堡修复 +10，宝箱刷新了`);}
-        else toast(`第 ${wave} 波守住了！城堡修复 +10，宝箱刷新了`);
+        if(wolves.length){wolves.length=0;toast(`第 ${wave} 波守住了！狼群退回黑暗，宝箱刷新了`);}
+        else toast(`第 ${wave} 波守住了！天亮了，宝箱刷新了`);
         document.getElementById('tip').style.display='block';
       }
     }
@@ -709,6 +737,14 @@ function tick(){
     if(pr>ARENA)player.position.multiplyScalar(ARENA/pr);
     playerState.atkCd=Math.max(0,playerState.atkCd-dt);
 
+    /* 走路摆臂摆腿动画 */
+    {
+      const limbs=player.userData.limbs;
+      const sw=ml>0?Math.sin(performance.now()/85)*.65:0;
+      limbs.legL.rotation.x=sw;limbs.legR.rotation.x=-sw;
+      limbs.armL.rotation.x=-sw*.7;limbs.armR.rotation.x=sw*.7;
+    }
+
     /* 生存压力：饥饿与体温（野外生存合作方向） */
     playerState.hunger=Math.max(0,playerState.hunger-dt/3);
     if(playerState.hunger<=0)playerState.hp-=2*dt;
@@ -718,12 +754,12 @@ function tick(){
     else playerState.temp=Math.max(0,playerState.temp-(phase==='night'?2.4:0.6)*dt);
     if(playerState.temp<=0)playerState.hp-=1.5*dt;
     if(nearTent)playerState.hp=Math.min(100,playerState.hp+2.5*dt);
+    interact._fishCd=Math.max(0,(interact._fishCd||0)-dt);
     if(playerState.hp<=0){
-      const cause=playerState.hunger<=0?'饿晕':'冻僵';
-      playerState.hp=60;
-      playerState.temp=Math.max(playerState.temp,40);
-      player.position.set(-8,0,10);
-      toast(`你${cause}倒了过去，被神秘力量送回出生点（生命 60）`);
+      over=true;
+      const cause=playerState.hunger<=0?'饿晕':playerState.temp<=0?'冻僵':'倒在了怪物和狼的围攻中';
+      document.getElementById('ovText').textContent=`你${cause}，坚持到了第 ${dayNum} 天。野外生存的故事还会继续…`;
+      document.getElementById('over').style.display='flex';
     }
 
     /* 鹿 AI：闲逛，人靠近就逃 */
@@ -785,20 +821,9 @@ function tick(){
     if(stickCount<14&&Math.random()<dt*.4)spawnPickup('stick');
     if(rockCount<10&&Math.random()<dt*.4)spawnPickup('rock');
 
-    /* 敌人 AI */
+    /* 敌人 AI：夜里追着猎人跑，被墙挡住就拆墙 */
     for(const e of [...enemies]){
       e.cd=Math.max(0,e.cd-dt);
-      let tgt=null,td=4;
-      for(const s of soldiers){const d=dist2(s.g.position,e.g.position);if(d<td){td=d;tgt={kind:'soldier',s};}}
-      if(!tgt&&dist2(player.position,e.g.position)<3.5)tgt={kind:'player'};
-      if(tgt){
-        if(e.cd<=0){
-          e.cd=1;
-          if(tgt.kind==='soldier'){tgt.s.hp-=e.atk;if(tgt.s.hp<=0){scene.remove(tgt.s.g);soldiers.splice(soldiers.indexOf(tgt.s),1);toast('「江」的一名士兵倒下了…');}}
-          else{playerState.hp-=e.atk*.6;if(playerState.hp<=0){playerState.hp=0;toast('你受伤撤退了，休息一下再战！');player.position.set(-8,0,10);playerState.hp=100;}}
-        }
-        continue;
-      }
       let wallHit=null;
       for(const w of walls){if(dist2(w.g.position,e.g.position)<3){wallHit=w;break;}}
       if(wallHit){
@@ -806,23 +831,10 @@ function tick(){
           if(wallHit.hp<=0){scene.remove(wallHit.g);walls.splice(walls.indexOf(wallHit),1);toast('一段城墙被拆了！');}}
         continue;
       }
-      const dir=base.position.clone().sub(e.g.position).setY(0);
+      const dir=player.position.clone().sub(e.g.position).setY(0);
       const d=dir.length();
-      if(d>4){dir.normalize();e.g.position.add(dir.multiplyScalar(e.speed*dt));e.g.rotation.y=Math.atan2(dir.x,dir.z);}
-      else if(e.cd<=0){e.cd=1;baseHP-=e.atk*.5;}
-    }
-
-    /* 士兵 AI */
-    for(const s of soldiers){
-      s.atkCd=Math.max(0,s.atkCd-dt);
-      let tgt=null,td=45;
-      for(const e of enemies){const d=dist2(e.g.position,s.g.position);if(d<td){td=d;tgt=e;}}
-      if(tgt){
-        if(td>2){const dir=tgt.g.position.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(5.5*dt));s.g.rotation.y=Math.atan2(dir.x,dir.z);}
-        else if(s.atkCd<=0){s.atkCd=.9;tgt.hp-=12;if(tgt.hp<=0)killEnemy(tgt);}
-      }else if(barracksPlaced){
-        if(dist2(s.g.position,BARRACKS_POS)>8){const dir=BARRACKS_POS.clone().sub(s.g.position).setY(0).normalize();s.g.position.add(dir.multiplyScalar(4*dt));}
-      }
+      if(d>2.4){dir.normalize();e.g.position.add(dir.multiplyScalar(e.speed*dt));e.g.rotation.y=Math.atan2(dir.x,dir.z);}
+      else if(e.cd<=0){e.cd=1;playerState.hp-=e.atk*.6;toast('被怪物抓伤了！');}
     }
 
     /* 箭塔 */
@@ -845,11 +857,6 @@ function tick(){
       if(done){scene.remove(a.g);arrows.splice(arrows.indexOf(a),1);}
     }
 
-    if(baseHP<=0){
-      over=true;
-      document.getElementById('ovText').textContent=`你坚守到了第 ${wave} 波，「江」的士兵们会记住这座要塞。`;
-      document.getElementById('over').style.display='flex';
-    }
     updateHUD();
   }
   renderer.render(scene,camera);
@@ -860,15 +867,12 @@ function tick(){
 document.getElementById('bCraft').onclick=toggleCraft;
 document.getElementById('bWall').onclick=()=>setBuildMode('wallItem');
 document.getElementById('bTower').onclick=()=>setBuildMode('towerItem');
-document.getElementById('bBarracks').onclick=()=>setBuildMode('barracksItem');
-document.getElementById('bSoldier').onclick=spawnSoldier;
 document.getElementById('bEat').onclick=eatMeat;
 document.getElementById('atk').onclick=playerAttack;
 document.getElementById('restart').onclick=reset;
 
 function reset(){
   if(enemies)for(const e of enemies)scene.remove(e.g);
-  if(soldiers)for(const s of soldiers)scene.remove(s.g);
   if(arrows)for(const a of arrows)scene.remove(a.g);
   if(towers)for(const t of towers)scene.remove(t.g);
   if(walls)for(const w of walls)scene.remove(w.g);
@@ -878,11 +882,11 @@ function reset(){
   for(const f of campfires)scene.remove(f.g);
   for(const t of tents)scene.remove(t.g);
   deer.length=0;wolves.length=0;campfires.length=0;tents.length=0;
-  res={wood:0,stone:0,stick:0,rock:0,hide:0,rawMeat:0,cookedMeat:0};inv={plank:0,brick:0,wallItem:0,towerItem:0,barracksItem:0,campfireItem:0,tentItem:0};
+  res={wood:0,stone:0,stick:0,rock:0,hide:0,rawMeat:0,cookedMeat:0};inv={plank:0,brick:0,wallItem:0,towerItem:0,campfireItem:0,tentItem:0};
   tools={axe:false,pick:false};
-  wave=0;dayNum=1;phase='day';dayTimer=60;baseHP=100;over=false;
-  enemies=[];soldiers=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
-  barracksPlaced=false;BARRACKS_POS=V3(10,0,6);buildMode=null;
+  wave=0;dayNum=1;phase='day';dayTimer=60;over=false;
+  enemies=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
+  buildMode=null;
   player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;playerState.hunger=100;playerState.temp=100;
   for(let i=0;i<6;i++)makeDeer();
   for(const n of nodes){n.alive=true;n.hp=3;n.g.visible=true;n.respawn=0;n.g.position.copy(n.home);n.g.rotation.z=0;}
@@ -890,8 +894,14 @@ function reset(){
   document.getElementById('over').style.display='none';
   document.getElementById('craft').style.display='none';
   document.getElementById('tip').style.display='block';
-  toast('空手开局！捡树枝石块合成工具，打猎烤肉活下去，守住城堡');
+  toast('空手开局！捡树枝石块合成工具，打猎钓鱼烤肉，在野外活下去');
 }
+
+/* 阴影：除地面、云和水面外都投影 */
+scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ground.castShadow=false;
+pond.castShadow=false;
+for(const c of clouds)for(const s of c.g.children)s.castShadow=false;
 
 reset();
 updateHUD();
