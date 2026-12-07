@@ -5,6 +5,7 @@
 // 职业专精路线（玩法优化0531）：三条一次性专精对应三系强化线永久加成，与随机天赋池互补。
 // 满级后成长目标（玩法优化0546）：宗师之路——满级后击杀累计宗师点，每50杀发里程碑奖，长线不断档。
 // 属性变化预览（玩法优化0551）：强化按钮显示「当前→下一级」真实数值（含专精/天赋加成），买前看得见提升。
+// 成长方案重置（玩法优化0556）：三系强化可付费重置，返还已花费试炼币的 70%，选错路线有回头路；专精与天赋不受影响。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -101,6 +102,23 @@ export function applyUpgrade(st,key){
   const c=upgradeCost(key,st.upg[key]);
   if(c==null||st.coins<c)return false;
   st.coins-=c; st.upg[key]++; return true;
+}
+// 成长方案重置（玩法优化0556）：清空三系强化等级，返还已花费试炼币的 RESET_REFUND 比例（向下取整）
+export const RESET_REFUND=0.7;
+export function spentUpgrades(st){
+  return Object.keys(UPGRADES).reduce((sum,k)=>{
+    const u=UPGRADES[k],lv=Math.min(st.upg[k]||0,u.max);
+    for(let i=0;i<lv;i++)sum+=u.cost[i];
+    return sum;
+  },0);
+}
+export function resetUpgrades(st){
+  const spent=spentUpgrades(st);
+  if(spent<=0)return 0;
+  const refund=Math.floor(spent*RESET_REFUND);
+  st.upg={dmg:0,hp:0,cd:0};
+  st.coins+=refund;
+  return refund;
 }
 // 选择职业专精（0531）：一次性，选定后不可更改；非法键或已选过返回 false
 export function chooseSpec(st,key){
@@ -344,7 +362,8 @@ function refreshChip(){
   chip.innerHTML='🏆 Lv.'+st.level+' · 💰'+st.coins+(st.pendingChoices>0?' · 🎁'+st.pendingChoices:'')+(nextSt?' · '+nextSt.n+' '+Math.min(st.totalKills,nextSt.kills)+'/'+nextSt.kills:' · 已通关');
   chip.title='个人试炼：点开看目标、奖励与强化';
 }
-function openPanel(){ if(!panel)buildPanel(); panel.style.display='flex'; renderPanel(); }
+let resetArmed=false; // 0556 重置两步确认：第一次点变确认态，再点执行，防误触
+function openPanel(){ if(!panel)buildPanel(); panel.style.display='flex'; resetArmed=false; renderPanel(); }
 function closePanel(){ if(panel)panel.style.display='none'; showIntro=false; }
 function buildPanel(){
   panel=document.createElement('div');
@@ -426,6 +445,7 @@ function renderPanel(){
     perkHtml+
     specHtml+
     '<div style="margin:10px 0 4px;font-size:12px;color:#a8c4e2"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
+    (spentUpgrades(st)>0?'<div style="display:flex;justify-content:flex-end;margin:6px 0"><button type="button" id="trialReset" style="border:1px solid rgba(255,120,90,.4);border-radius:8px;padding:5px 10px;background:'+(resetArmed?'#d96b4f':'rgba(255,255,255,.08)')+';color:'+(resetArmed?'#fff':'#a8b8c8')+';font-size:11px;cursor:pointer">'+(resetArmed?'确认重置？返还 '+Math.floor(spentUpgrades(st)*RESET_REFUND)+' 💰（再点一次）':'🔄 重置强化（返还 '+Math.floor(spentUpgrades(st)*RESET_REFUND)+' 💰）')+'</button></div>':'')+
     '</div>';
   panel.querySelector('#trialClose').onclick=closePanel;
   panel.querySelectorAll('[data-spec]').forEach(b=>{
@@ -452,6 +472,15 @@ function renderPanel(){
       if(applyUpgrade(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(UPGRADES[key].name+'生效：'+UPGRADES[key].desc); }
     };
   });
+  // 成长方案重置（玩法优化0556）：两步确认，执行后返还70%投入
+  const rb=panel.querySelector('#trialReset');
+  if(rb)rb.onclick=()=>{
+    if(resetArmed){
+      const r=resetUpgrades(st); resetArmed=false;
+      if(r>0){ applyUpgrades(); save(); refreshChip(); C.toast('🔄 强化已重置，返还 '+r+' 试炼币'); }
+      renderPanel();
+    }else{ resetArmed=true; renderPanel(); }
+  };
 }
 // 供测试与调试
 export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec}; }

@@ -3805,8 +3805,12 @@ console.log('套件85：连续任务链');
   ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
   const c0=globalThis.__exploreChain();
   ok(c0&&c0.idx===0&&c0.count===0&&c0.cycles===0&&c0.step.id==='chest','进场任务链从第一环第一步开始');
-  // 非当前步骤不计入：第一步是开箱，先采集1次不推进
-  let ns=globalThis.__exploreRes(); px=ns[0].x; pz=ns[0].z; ex.tick();
+  // 非当前步骤不计入：第一步是开箱，先采集1次不推进（选距所有宝箱3米外的资源，避免刷新点偶发重叠顺路开箱干扰断言）
+  const csPre=globalThis.__exploreChests();
+  const nsAll=globalThis.__exploreRes();
+  const nsFar=nsAll.filter(r=>csPre.every(c=>Math.hypot(r.x-c.x,r.z-c.z)>3));
+  const ns=nsFar.length?nsFar:nsAll;
+  px=ns[0].x; pz=ns[0].z; ex.tick();
   ok(globalThis.__exploreChain().idx===0&&globalThis.__exploreChain().count===0,'非当前步骤行为不计入（按序推进）');
   // 第一步：开2箱
   for(let i=0;i<2;i++){ const cs=globalThis.__exploreChests(); px=cs[0].x; pz=cs[0].z; ex.tick(); }
@@ -4068,6 +4072,29 @@ console.log('套件93：属性变化预览（0551当前→下一级真实数值�
   ok(trial.upgradePreview(s3,'dmg')===null&&trial.upgradePreview(s3,'hp')!==null,'满级线返回null其余线正常');
   // 非法键返回 null
   ok(trial.upgradePreview(s0,'coin')===null&&trial.upgradePreview(s0,'xx')===null,'非法键返回null');
+}
+console.log('套件94：成长方案重置（0556强化重置返还70%）');
+{
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  ok(trial.RESET_REFUND===0.7,'重置返还比例常量 0.7');
+  // 新档无投入：重置返回0且不变更
+  const s0=trial.newTrialState();
+  ok(trial.spentUpgrades(s0)===0&&trial.resetUpgrades(s0)===0,'新档无投入重置返回0');
+  // 有投入：dmg1(60)+hp1(50)+cd2(55+105)=270 → 返还189，upg清零，coins+189
+  const s1=trial.newTrialState();
+  s1.upg={dmg:1,hp:1,cd:2}; s1.coins=100; s1.spec='dmg'; s1.perks={dmg:2,hp:0,cd:0,coin:0,xp:0};
+  const refund=trial.resetUpgrades(s1);
+  ok(trial.spentUpgrades({upg:{dmg:1,hp:1,cd:2}})===270,'已花费计算 270');
+  ok(refund===189&&s1.upg.dmg===0&&s1.upg.hp===0&&s1.upg.cd===0&&s1.coins===289,'重置返还189且强化清零入账');
+  ok(s1.spec==='dmg'&&s1.perks.dmg===2,'专精与天赋不受重置影响');
+  // 满级单线：dmg 60+110+180+270+380=1000 → 返还700
+  const s2={...trial.newTrialState(),upg:{dmg:5,hp:0,cd:0}};
+  ok(trial.resetUpgrades(s2)===700&&s2.upg.dmg===0,'满级伤害线重置返还700');
+  // 重置后可重新购买
+  const s3=trial.newTrialState(); s3.upg={dmg:2,hp:0,cd:0}; s3.coins=0;
+  trial.resetUpgrades(s3);
+  s3.coins=60;
+  ok(trial.applyUpgrade(s3,'dmg')&&s3.upg.dmg===1,'重置后可重新购买强化');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
