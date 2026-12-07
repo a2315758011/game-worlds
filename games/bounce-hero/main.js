@@ -137,7 +137,8 @@ function updateHud() {
   hud.opp.textContent = G.mp.coop ? '合作' : G.mp.on
     ? `${G.mp.oppLife === null ? '?' : G.mp.oppLife}${G.mp.oppWave != null ? '·W' + G.mp.oppWave : ''}`
     : '-';
-  $('gachaBtn').disabled = G.gold < gachaCost() || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX);
+  // 不再用 disabled（点了没反应没提示）：保持可点，点了弹提示说明原因，仅视觉变灰
+  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX));
   $('gachaBtn').innerHTML = `🎲 抽卡<small>💰${gachaCost()}</small>`;
   // SP技能按钮
   for (const id of Object.keys(SKILLS)) {
@@ -258,14 +259,14 @@ function placeCard(card) {
 }
 function doGacha() {
   const cost = gachaCost();
-  if (G.gold < cost) return;
-  if (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX) return;
+  if (G.gold < cost) { toast(`金币不够，还差 ${cost - G.gold}💰`, 1600); return; }
+  if (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX) { toast('场上和待选栏都满了，先卖掉一些方块再抽', 2000); return; }
   G.gold -= cost;
   const r = rollGacha(G.rng, G.deck); // 五球阵容：只抽阵容内的球球
   SFX.gacha();
   const card = { type: r.type, rarity: r.rarity, star: 1 };
   const where = placeCard(card);
-  if (!where) { G.gold += cost; updateHud(); return; } // 场上和待选栏都满了，退款
+  if (!where) { G.gold += cost; updateHud(); toast('场上和待选栏都满了，先卖掉一些方块再抽', 2000); return; } // 都满，退款
   showGachaFx(card, where === 'field' ? '已上场' : '待选栏');
   updateHud();
 }
