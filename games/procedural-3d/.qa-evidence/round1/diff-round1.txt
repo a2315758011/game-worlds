@@ -1,0 +1,117 @@
+diff --git a/games/procedural-3d/.gitignore b/games/procedural-3d/.gitignore
+index bee8f13..5f11fc6 100644
+--- a/games/procedural-3d/.gitignore
++++ b/games/procedural-3d/.gitignore
+@@ -1 +1,2 @@
+ dlc/tower-defense/.nfs*
++node_modules/
+diff --git a/games/procedural-3d/index.html b/games/procedural-3d/index.html
+index cbc815a..3979150 100644
+--- a/games/procedural-3d/index.html
++++ b/games/procedural-3d/index.html
+@@ -336,27 +336,71 @@ function makeIsland(){
+ const sharedGeoCache=new Map(), sharedMatCache=new Map();
+ function sharedGeo(key,make){let g=sharedGeoCache.get(key);if(!g){g=make();g.userData.shared=true;sharedGeoCache.set(key,g);}return g;}
+ function sharedMat(key,make){let m=sharedMatCache.get(key);if(!m){m=make();m.userData.shared=true;sharedMatCache.set(key,m);}return m;}
++mats.leaf3=sharedMat('mats.leaf3',()=>new THREE.MeshStandardMaterial({color:0x4f8a57,roughness:1,flatShading:true}));
+ function register(mesh, kind){
+   mesh.userData.kind=kind; mesh.userData.dynamic=true;
+   mesh.updateMatrix(); mesh.matrixAutoUpdate=false; // 静态物件世界矩阵只算一次
+   world.add(mesh); pickables.push(mesh); return mesh;
+ }
++const TREE_VARIANTS=4;
++const TREE_TRUNK_GEO=()=>sharedGeo('tree.trunk',()=>new THREE.CylinderGeometry(.13,.2,1.25,6));
++const TREE_CROWN_SPECS=[
++  {crowns:[{key:'tree.crown1',radius:.82,height:1.55,y:1.65,mat:'leaf1'},{key:'tree.crown2',radius:.58,height:1.25,y:2.35,mat:'leaf2'}]},
++  {crowns:[{key:'tree.crownTall',radius:.62,height:2.2,y:1.95,mat:'leaf2'},{key:'tree.crownTallTop',radius:.42,height:1.25,y:2.95,mat:'leaf3'}]},
++  {crowns:[{key:'tree.crownWide',radius:1.05,height:1.1,y:1.65,mat:'leaf3'},{key:'tree.crownWideTop',radius:.72,height:.95,y:2.3,mat:'leaf1'}]},
++  {crowns:[{key:'tree.crownSlim',radius:.5,height:2.6,y:2,mat:'leaf1'},{key:'tree.crownSlimBase',radius:.78,height:.85,y:1.45,mat:'leaf2'}]}
++];
++function treeCrownGeo(spec){return sharedGeo(spec.key,()=>new THREE.ConeGeometry(spec.radius,spec.height,7));}
++function applyTreeVariant(group,variant){
++  const spec=TREE_CROWN_SPECS[variant];
++  for(const c of spec.crowns){
++    const crown=new THREE.Mesh(treeCrownGeo(c),mats[c.mat]);
++    crown.position.y=c.y; crown.rotation.y=rand()*Math.PI; crown.castShadow=true; group.add(crown);
++  }
++}
+ function makeTree(x,z,scale=1){
+   const group=new THREE.Group(); group.position.set(x,groundY(x,z),z); group.scale.setScalar(scale);
+-  const trunk=new THREE.Mesh(sharedGeo('tree.trunk',()=>new THREE.CylinderGeometry(.13,.2,1.25,6)),mats.trunk);
+-  trunk.position.y=.62; trunk.castShadow=true; group.add(trunk);
+-  const crown1=new THREE.Mesh(sharedGeo('tree.crown1',()=>new THREE.ConeGeometry(.82,1.55,7)),mats.leaf1);
+-  crown1.position.y=1.65; crown1.castShadow=true; group.add(crown1);
+-  const crown2=new THREE.Mesh(sharedGeo('tree.crown2',()=>new THREE.ConeGeometry(.58,1.25,7)),mats.leaf2);
+-  crown2.position.y=2.35; crown2.castShadow=true; group.add(crown2);
++  const trunk=new THREE.Mesh(TREE_TRUNK_GEO(),mats.trunk);
++  trunk.position.y=.62; trunk.rotation.y=rand()*Math.PI; trunk.castShadow=true; group.add(trunk);
++  applyTreeVariant(group,Math.floor(rand()*TREE_VARIANTS));
+   return register(group,'树木');
+ }
++const ROCK_VARIANTS=[
++  {key:'rock.dodeca',make:()=>new THREE.DodecahedronGeometry(.55,0),scale:[1.2,.7,1]},
++  {key:'rock.icosa',make:()=>new THREE.IcosahedronGeometry(.52,0),scale:[1,.85,.95]},
++  {key:'rock.octa',make:()=>new THREE.OctahedronGeometry(.6,0),scale:[1.05,.6,.9]}
++];
+ function makeRock(x,z,scale=1){
+-  const mesh=new THREE.Mesh(sharedGeo('rock',()=>new THREE.DodecahedronGeometry(.55,0)),mats.rock);
+-  mesh.position.set(x,groundY(x,z)+.25*scale,z); mesh.scale.set(scale*1.2,scale*.7,scale);
++  const variant=ROCK_VARIANTS[Math.floor(rand()*ROCK_VARIANTS.length)];
++  const mesh=new THREE.Mesh(sharedGeo(variant.key,variant.make),mats.rock);
++  mesh.position.set(x,groundY(x,z)+.25*scale,z);
++  mesh.scale.set(scale*variant.scale[0],scale*variant.scale[1],scale*variant.scale[2]);
+   mesh.rotation.set(rand(),rand()*3,rand()*3); mesh.castShadow=true;
+   return register(mesh,'岩石');
+ }
++const GRASS_CLUMPS=3;
++const GRASS_DENSITY=60;
++const GRASS_RADIUS=1.1;
++const GRASS_SPECS=[
++  {key:'grass.blade1',make:()=>new THREE.ConeGeometry(.07,.55,4),x:-.18,z:.04,rot:-.22},
++  {key:'grass.blade2',make:()=>new THREE.ConeGeometry(.06,.44,4),x:.12,z:-.1,rot:.18},
++  {key:'grass.blade3',make:()=>new THREE.ConeGeometry(.05,.38,4),x:.02,z:.16,rot:-.1}
++];
++let grassGroup=null;
++function makeGrass(x,z,scale=1){
++  const group=new THREE.Group(); group.position.set(x,groundY(x,z),z); group.scale.setScalar(scale);
++  group.rotation.y=rand()*Math.PI*2;
++  for(let i=0;i<GRASS_CLUMPS;i++){
++    const spec=GRASS_SPECS[i%GRASS_SPECS.length];
++    const blade=new THREE.Mesh(sharedGeo(spec.key,spec.make),mats.leaf1);
++    blade.position.set(spec.x,.28,spec.z); blade.rotation.z=spec.rot; blade.castShadow=true; group.add(blade);
++  }
++  return group;
++}
++function clearGrass(){
++  if(!grassGroup)return;
++  world.remove(grassGroup); grassGroup=null;
++}
+ function makeHouse(x,z,scale=1){
+   const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
+   const body=new THREE.Mesh(sharedGeo('house.body',()=>new THREE.BoxGeometry(1.65,1.25,1.45)),mats.wall);
+@@ -424,10 +468,11 @@ function disposeObject(o){
+ }
+ let CastleMod=null,myCF=0; // 浮空城堡模块与我的楼层（0=地面）
+ function buildWorld(){
+-  clearDynamic(); clearPlaced(); seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0;
++  clearDynamic(); clearPlaced(); clearGrass(); seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0;
+   if(!baseBuilt){ makeIsland(); baseBuilt=true; }
+   // A small village and a reusable procedural forest
+   makeHouse(-2.6,-1.3,1.15); makeHouse(0.1,-2.1,.9); makeHouse(2.7,-.6,.82);
++  grassGroup=new THREE.Group(); world.add(grassGroup);
+   for(let i=0;i<120;i++){
+     const x=(rand()*2-1)*38, z=(rand()*2-1)*38;
+     if(Math.abs(x)<4 && z>-4 && z<2) continue;
+@@ -439,6 +484,12 @@ function buildWorld(){
+     if(Math.hypot(rx,rz-4)<2.2) continue;
+     makeRock(rx,rz,.45+rand()*.8);
+   }
++  for(let i=0;i<GRASS_DENSITY;i++){
++    const gx=(rand()*2-1)*38, gz=(rand()*2-1)*38;
++    if(Math.abs(gx)<4 && gz>-4 && gz<2) continue;
++    if(Math.hypot(gx,gz-4)<GRASS_RADIUS+2.8) continue;
++    grassGroup.add(makeGrass(gx,gz,.65+rand()*.5));
++  }
+   updateStats(); toast('世界已重新生成');
+   try{ ensureCastle(); }catch(e){}
+ }
