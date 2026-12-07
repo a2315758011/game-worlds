@@ -14,6 +14,7 @@
 // 装备回收（玩法优化0596）：已镶嵌词条可两步确认回收，按直购价五折返还试炼币（普通40/稀有75），共鸣自动重算。
 // 金币来源说明（玩法优化0601）：面板汇总展示全部试炼币获取途径与规则，收入构成一目了然。
 // 金币消耗出口（玩法优化0606）：试炼币兑换精铁衔接打造台，满级全词条后金币仍有去处；兑换价比直购贵，纯消耗无套利。
+// 每日轮换特惠（玩法优化0616）：每天按日期轮换一枚词条八折特惠，给玩家每天打开面板的理由；特惠价仍高于回收价，无买卖套利。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -78,11 +79,23 @@ export const RUNE_COMBOS={
   full:   {keys:['sharp','swift','tough'],name:'全套共鸣',icon:'✨',dmg:1.05,cd:0.95,hp:1.05,desc:'三项再各 +5%'},
 };
 export function hasRune(st,key){ return Array.isArray(st&&st.runes)&&st.runes.includes(key); }
-// 购买词条（普通+稀有共用入口，0576）：非法键/已拥有/试炼币不足返回 false，成功扣费并镶嵌
-export function buyRune(st,key){
-  const cost=RUNES[key]?RUNE_COST:(RUNES_RARE[key]?RUNE_RARE_COST:0);
+// 购买词条（普通+稀有共用入口，0576）：非法键/已拥有/试炼币不足返回 false，成功扣费并镶嵌；0616 起支持传入特惠价
+export function buyRune(st,key,price){
+  const cost=price||(RUNES[key]?RUNE_COST:(RUNES_RARE[key]?RUNE_RARE_COST:0));
   if(!cost||hasRune(st,key)||!(st.coins>=cost))return false;
   st.coins-=cost; st.runes.push(key); return true;
+}
+// 每日轮换特惠（玩法优化0616）：按日期确定性轮换一枚词条八折特惠（普通64/稀有120），特惠价仍高于回收价（40/75）无买卖套利
+export const SPECIAL_DISCOUNT=0.8;
+export function dailySpecialKey(now){
+  const d=now||new Date();
+  const day=Math.floor((d-new Date(d.getFullYear(),0,0))/86400000)+d.getFullYear()*1000;
+  const keys=Object.keys(RUNES).concat(Object.keys(RUNES_RARE));
+  return keys[day%keys.length];
+}
+export function specialPriceOf(key){
+  const base=RUNES[key]?RUNE_COST:(RUNES_RARE[key]?RUNE_RARE_COST:0);
+  return base?Math.round(base*SPECIAL_DISCOUNT):0;
 }
 // 装备回收（玩法优化0596）：已镶嵌词条按直购价五折返还（低于任何获取成本，无套利空间），移除后共鸣自动重算
 export const RUNE_RECYCLE={common:40,rare:75};
@@ -546,15 +559,17 @@ function renderPanel(){
   const weaponHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>⚔️ 武器（随时切换，伤害与冷却各有取舍）</b></div>'+
     '<div style="display:flex;gap:8px">'+weaponCards+'</div>';
   // 装备词条组合（玩法优化0566）：买断词条，集齐组合触发共鸣；稀有词条行（0576）：紫色边框，不参与共鸣
+  const spKey=dailySpecialKey(); // 每日轮换特惠（0616）：今天八折的那枚词条
   const runeCard=(k,cost,rare)=>{
     const r=RUNES[k]||RUNES_RARE[k], own=hasRune(st,k);
     const border=rare?'rgba(190,120,255,':'rgba(120,220,150,';
     const refund=RUNES_RARE[k]?RUNE_RECYCLE.rare:RUNE_RECYCLE.common;
     const armed=own&&recycleArm===k; // 装备回收（0596）：两步确认，第一次点进确认态，再点执行
-    return '<button type="button" data-rune="'+k+'" style="flex:1;border:1px solid '+(armed?'rgba(255,120,90,.8)':border+(own?'.6)':'.2)'))+';border-radius:10px;padding:10px 6px;background:'+(own?(armed?'rgba(255,120,90,.15)':'rgba('+(rare?'190,120,255':'120,220,150')+',.12)'):'rgba(255,255,255,.06)')+';color:'+(own?(armed?'#ff9d80':(rare?'#d9a8ff':'#9fd48a')):'#e8eef6')+';cursor:pointer;text-align:center">'+
-      '<div style="font-size:22px">'+r.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+r.name+'</b>'+(rare?' <span style="font-size:9px;color:#d9a8ff;border:1px solid rgba(190,120,255,.5);border-radius:4px;padding:0 3px">稀有</span>':'')+'</div>'+
+    const sp=!own&&k===spKey, spCost=sp?specialPriceOf(k):0; // 0616 特惠态：未拥有且是今日特惠
+    return '<button type="button" data-rune="'+k+'" style="flex:1;border:1px solid '+(armed?'rgba(255,120,90,.8)':(sp?'rgba(255,200,80,.6)':border+(own?'.6)':'.2)')))+';border-radius:10px;padding:10px 6px;background:'+(own?(armed?'rgba(255,120,90,.15)':'rgba('+(rare?'190,120,255':'120,220,150')+',.12)'):(sp?'rgba(255,200,80,.1)':'rgba(255,255,255,.06)'))+';color:'+(own?(armed?'#ff9d80':(rare?'#d9a8ff':'#9fd48a')):'#e8eef6')+';cursor:pointer;text-align:center">'+
+      '<div style="font-size:22px">'+r.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+r.name+'</b>'+(rare?' <span style="font-size:9px;color:#d9a8ff;border:1px solid rgba(190,120,255,.5);border-radius:4px;padding:0 3px">稀有</span>':'')+(sp?' <span style="font-size:9px;color:#ffd88a;border:1px solid rgba(255,200,80,.5);border-radius:4px;padding:0 3px">🏷️今日特惠</span>':'')+'</div>'+
       '<div style="font-size:11px;color:#a8c4e2">'+r.desc+'</div>'+
-      (own?(armed?'<div style="font-size:10px;color:#ff9d80;margin-top:2px">再点确认回收 +'+refund+'💰</div>':'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌 · ♻️回收 +'+refund+'💰</div>'):'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>')+'</button>';
+      (own?(armed?'<div style="font-size:10px;color:#ff9d80;margin-top:2px">再点确认回收 +'+refund+'💰</div>':'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌 · ♻️回收 +'+refund+'💰</div>'):(sp?'<div style="font-size:10px;color:#ffd88a;margin-top:2px">🏷️ 特惠 💰'+spCost+'（原 '+cost+'）</div>':'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>'))+'</button>';
   };
   const runeCards=Object.keys(RUNES).map(k=>runeCard(k,RUNE_COST,false)).join('');
   const rareCards=Object.keys(RUNES_RARE).map(k=>runeCard(k,RUNE_RARE_COST,true)).join('');
@@ -628,7 +643,7 @@ function renderPanel(){
           if(got){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast('♻️ 已回收 '+R.icon+' '+R.name+'：+'+got+' 试炼币'); }
         }else{ recycleArm=key; renderPanel(); }
       }
-      else if(buyRune(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(R.icon+' '+R.name+'已镶嵌：'+R.desc); }
+      else if(buyRune(st,key,key===spKey?specialPriceOf(key):undefined)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(R.icon+' '+R.name+'已镶嵌'+(key===spKey?'（🏷️特惠价 '+specialPriceOf(key)+' 币）':'')+'：'+R.desc); }
     };
   });
   // 打造台（玩法优化0581）：材料+试炼币随机打造未拥有的词条，成功即生效

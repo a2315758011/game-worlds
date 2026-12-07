@@ -4347,5 +4347,28 @@ console.log('套件102：金币消耗出口');
   // 兑换→打造→回收闭环净亏损：普通 150-40=110、稀有 225-75=150
   ok(cCost-trial.RUNE_RECYCLE.common===110&&rCost-trial.RUNE_RECYCLE.rare===150,'兑换打造回收闭环净亏损无套利');
 }
+// ---------- 套件103：每日轮换特惠（玩法优化0616词条每日八折轮换） ----------
+console.log('套件103：每日轮换特惠');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  ok(trial.SPECIAL_DISCOUNT===0.8,'特惠折扣0.8');
+  // 确定性：同日两次一致，跨天变化
+  const d1=new Date(2026,11,7), d2=new Date(2026,11,8);
+  const sp=trial.dailySpecialKey(d1);
+  ok(trial.dailySpecialKey(d1)===sp&&trial.dailySpecialKey(d2)!==sp,'同日确定且跨天轮换');
+  // 返回合法词条键，六枚轮换池齐全
+  const keys=Object.keys(trial.RUNES).concat(Object.keys(trial.RUNES_RARE));
+  ok(keys.includes(sp)&&keys.length===6,'特惠键合法且轮换池六枚');
+  // 特惠价：普通 80×0.8=64、稀有 150×0.8=120
+  ok(trial.specialPriceOf('sharp')===64&&trial.specialPriceOf('fury')===120,'特惠价 普通64/稀有120');
+  // 无套利：全部特惠价高于回收价（64>40、120>75）
+  ok(keys.every(k=>trial.specialPriceOf(k)>(trial.RUNES_RARE[k]?trial.RUNE_RECYCLE.rare:trial.RUNE_RECYCLE.common)),'全部特惠价高于回收价');
+  // 特惠价扣费：fury 特惠 200-120=80
+  const s1=trial.newTrialState(); s1.coins=200;
+  ok(trial.buyRune(s1,sp,trial.specialPriceOf(sp))===true&&s1.coins===80&&trial.hasRune(s1,sp),'特惠价购买扣120币');
+  // 不传价走原价：fury 直购 200-150=50
+  const s2=trial.newTrialState(); s2.coins=200;
+  ok(trial.buyRune(s2,'fury')===true&&s2.coins===50,'不传价走原价扣150币');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
