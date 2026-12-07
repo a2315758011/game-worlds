@@ -30,6 +30,8 @@ await clickCell(0, 0);
 await clickCell(0, 1);
 await page.waitForTimeout(100);
 ok((await draft()).path.length === 2, '路线绘制自动保存两点');
+await clickCell(0, 1);
+ok((await draft()).path.length === 2, '点中已有路线点不会误删/截断路线');
 await page.click('#undoBtn');
 ok((await draft()).path.length === 1, '撤销作用于路线而非仅撤销路线末点');
 await page.click('#redoBtn');
