@@ -1,0 +1,27 @@
+{
+  "fps": {
+    "idle": 8,
+    "walk": 10,
+    "attack": 12,
+    "hurt": 12,
+    "death": 12,
+    "skill": 12
+  },
+  "loop": {
+    "idle": true,
+    "walk": true,
+    "attack": false,
+    "hurt": false,
+    "death": false,
+    "skill": false
+  },
+  "frameCountGuidance": {
+    "idle": "6-8",
+    "walk": "8",
+    "attack": "6-8",
+    "hurt": "3-4",
+    "death": "8-10",
+    "skill": "6-10"
+  },
+  "rule": "Generate each animation as a coherent strip; extract frames only after consistency review. No per-frame redesign."
+}
