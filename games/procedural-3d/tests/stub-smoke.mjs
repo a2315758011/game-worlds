@@ -1296,7 +1296,7 @@ console.log('套件32：魔兽式角色资料');
   ok(cb.includes('pointer-events:auto;cursor:pointer')&&cb.includes('hud.onclick='),'左上血条可点击打开角色资料');
   ok(cb.includes("if(C&&C.openProfile)C.openProfile()"),'血条点击回调接通主面板');
   ok(html.includes('hp:st?st.hp:undefined,maxhp:st?st.maxhp:undefined,kills:st?st.kills:undefined'),'位置同步携带生命与击杀');
-  ok(html.includes('if(d.hp!==undefined)g.userData.hp=d.hp;'),'远程玩家保存生命/击杀数据');
+  ok(html.includes("if(d.hp!==undefined)g.userData.hp=(typeof d.hp==='number'&&isFinite(d.hp))?d.hp:null;"),'远程玩家保存生命/击杀数据');
   ok(html.includes('function hpBarHtml(hp,maxhp)'),'有魔兽式生命条渲染');
   ok(html.includes('function skillsHtml()'),'角色资料展示技能与伤害');
   ok(html.includes('function renderSelfPanel()')&&html.includes('function openSelfPanel()'),'点血条打开自己的角色资料');
@@ -3993,6 +3993,35 @@ console.log('套件90：经验升级曲线优化（0521二次曲线前快后缓�
   const old2={...trial.newTrialState(),level:10,xp:trial.xpNeed(10)-1,coins:0,seenKills:99,totalKills:99,stageDone:5,upg:{dmg:0,hp:0,cd:0},perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:true,waveBest:0};
   const r=trial.grantKill(old2,240);
   ok(old2.level===11&&r.levels===1,'老档无需迁移：旧进度按新阈值正常升级');
+}
+console.log('套件91：职业专精路线（0531三选一一次性专精，强化线效果+50%）');
+{
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  // 常量表：三条专精，各绑定一系强化
+  ok(Object.keys(trial.SPECS).length===3&&['dmg','hp','cd'].every(k=>trial.SPECS[k]&&trial.SPECS[k].name&&trial.SPECS[k].desc),'专精表三条齐全（dmg/hp/cd）');
+  // 新档 spec 为空；非法键拒绝
+  const st=trial.newTrialState();
+  ok(st.spec===null,'新档无专精');
+  ok(!trial.chooseSpec(st,'nope')&&st.spec===null,'非法专精键拒绝');
+  // 选定生效且一次性：再选返回 false
+  ok(trial.chooseSpec(st,'dmg')&&st.spec==='dmg','选定狂战士专精生效');
+  ok(!trial.chooseSpec(st,'hp')&&st.spec==='dmg','专精一次性：已选后不可更改');
+  // 数值：选中线每级效果 +50%，未选线不变
+  const s1=trial.newTrialState(); s1.spec='dmg'; s1.upg.dmg=2;
+  const s0=trial.newTrialState(); s0.upg.dmg=2;
+  ok(Math.abs(trial.dmgMult(s1)-1.3)<1e-9&&Math.abs(trial.dmgMult(s0)-1.2)<1e-9,'伤害专精：每级 +10% → +15%（2级 1.3 vs 1.2）');
+  const h1=trial.newTrialState(); h1.spec='hp'; h1.upg.hp=2;
+  const h0=trial.newTrialState(); h0.upg.hp=2;
+  ok(trial.hpMax(h1)===160&&trial.hpMax(h0)===140,'生命专精：每级 +20 → +30（2级 160 vs 140）');
+  const c1=trial.newTrialState(); c1.spec='cd'; c1.upg.cd=2;
+  const c0=trial.newTrialState(); c0.upg.cd=2;
+  ok(Math.abs(trial.cdMult(c1)-0.76)<1e-9&&Math.abs(trial.cdMult(c0)-0.84)<1e-9,'冷却专精：每级 -8% → -12%（2级 0.76 vs 0.84）');
+  // 封顶不变：专精只加速到达，不抬上限
+  const big={...trial.newTrialState(),spec:'dmg',upg:{dmg:5,hp:5,cd:5},perks:{dmg:9,hp:9,cd:9,coin:0,xp:0}};
+  ok(trial.dmgMult(big)<=2.5&&trial.hpMax(big)<=300&&trial.cdMult(big)>=0.5,'专精不改变既有封顶（2.5/300/0.5）');
+  // 老档兼容：无 spec 字段的旧档载入按无专精处理
+  const oldst={...trial.newTrialState(),spec:undefined};
+  ok(oldst.spec==null&&trial.dmgMult({...oldst,upg:{dmg:1,hp:0,cd:0}})<1.15,'老档无 spec 字段按无专精处理');
 }
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

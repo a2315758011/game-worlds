@@ -2,6 +2,7 @@
 // 经验与试炼币 → 升级强化 → 更高阶段。奖励只基于当前客户端 combatStats() 可核验的击杀计数，
 // 不涉及跨玩家归属，不改网络协议与存档格式（进度存独立 localStorage 键，仅本机有效）。
 // 经验升级曲线优化（玩法优化0521）：二次曲线前快后缓加速，老档 level/xp 口径自适应无需迁移。
+// 职业专精路线（玩法优化0531）：三条一次性专精对应三系强化线永久加成，与随机天赋池互补。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -28,6 +29,12 @@ export const UPGRADES={
   hp: {name:'体魄强化',icon:'❤️',desc:'生命上限 +20/级（立即回复差额）',max:5,cost:[50,100,160,240,340]},
   cd: {name:'冷却强化',icon:'💨',desc:'技能冷却 -8%/级',max:5,cost:[55,105,170,250,360]},
 };
+// 职业专精（玩法优化0531）：开局一次性选定一条路线，对应强化线每级效果永久 +50%，不可更改
+export const SPECS={
+  dmg:{name:'狂战士专精',icon:'⚔️',desc:'技能强化每级 +10% → +15%'},
+  hp: {name:'守护者专精',icon:'❤️',desc:'体魄强化每级 +20 → +30 生命'},
+  cd: {name:'迅捷专精',icon:'💨',desc:'冷却强化每级 -8% → -12%'},
+};
 // 升到 level+1 级所需经验（0521 优化曲线：30+20L+2L²，前期升级更快正反馈足，10级后逐步拉开长线目标）
 // 前5级 52/78/108/142/180 均快于旧线性曲线（60/100/140/180/220），20级累计约1.05万（旧8800，+20%）
 export function xpNeed(level){ return 30+20*level+2*level*level; }
@@ -41,7 +48,7 @@ export function killReward(maxhp){
 }
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
-    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0};
+    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -82,10 +89,16 @@ export function applyUpgrade(st,key){
   if(c==null||st.coins<c)return false;
   st.coins-=c; st.upg[key]++; return true;
 }
+// 选择职业专精（0531）：一次性，选定后不可更改；非法键或已选过返回 false
+export function chooseSpec(st,key){
+  if(st.spec||!SPECS[key])return false;
+  st.spec=key; return true;
+}
 // 强化真实数值（均有上限）：伤害×2.5 封顶、生命 300 封顶、冷却 -52% 封顶；天赋与商店乘算/叠加
-export function dmgMult(st){ return Math.min(2.5,(1+0.1*st.upg.dmg)*(1+0.08*(st.perks&&st.perks.dmg||0))); }
-export function hpMax(st){ return Math.min(300,100+20*st.upg.hp+20*(st.perks&&st.perks.hp||0)); }
-export function cdMult(st){ return Math.max(0.5,(1-0.08*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))); }
+// 0531 专精：选中线每级效果 +50%（0.10→0.15 / 20→30 / 0.08→0.12），封顶不变
+export function dmgMult(st){ const per=st.spec==='dmg'?0.15:0.10; return Math.min(2.5,(1+per*st.upg.dmg)*(1+0.08*(st.perks&&st.perks.dmg||0))); }
+export function hpMax(st){ const per=st.spec==='hp'?30:20; return Math.min(300,100+per*st.upg.hp+20*(st.perks&&st.perks.hp||0)); }
+export function cdMult(st){ const per=st.spec==='cd'?0.12:0.08; return Math.max(0.5,(1-per*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))); }
 
 // ---------- 波次挑战（玩法优化0281/0286/0291/0296/0301/0306/0311） ----------
 // 在试炼系统上叠加可选挑战节奏：预告→准备期→刷一波→清空结算→下一波，死亡或手动停止即结束。
@@ -136,7 +149,8 @@ export function initTrial(ctx){
   try{ const saved=JSON.parse(localStorage.getItem(LS_KEY));
     if(saved&&typeof saved==='object'){ st={...newTrialState(),...saved,
       upg:{...newTrialState().upg,...(saved.upg||{})},
-      perks:{...newTrialState().perks,...(saved.perks||{})}}; }
+      perks:{...newTrialState().perks,...(saved.perks||{})}};
+      if(!SPECS[st.spec])st.spec=null; } // 0531 非法专精键清洗（老档无 spec 字段自然为 null）
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
@@ -152,7 +166,8 @@ export function onKill(maxhp,combo){ // combat.js 本地击杀回调：先挂起
 export function trialDiff(){ return stageDiff(st.stageDone); } // 提供给 combat.js 的刷怪难度
 export function cdMultLive(){ return cdMult(st); }             // 提供给主脚本 playSkill
 export function trialInfo(){ return {level:st.level,xp:st.xp,next:xpNeed(st.level),coins:st.coins,
-  totalKills:st.totalKills,stage:st.stageDone,stageName:st.stageDone>=TRIAL_STAGES.length?'已通关':TRIAL_STAGES[st.stageDone].n}; }
+  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,
+  stageName:st.stageDone>=TRIAL_STAGES.length?'已通关':TRIAL_STAGES[st.stageDone].n}; }
 
 function applyUpgrades(){
   if(!C||!C.combat)return;
@@ -161,7 +176,7 @@ function applyUpgrades(){
 function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
-    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest})); }catch(e){}
+    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -347,6 +362,22 @@ function renderPanel(){
     perkHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>🎁 升级强化（'+st.pendingChoices+' 张待选，点一张立即生效）</b></div>'+
       '<div style="display:flex;gap:8px">'+cards+'</div>';
   }
+  // 职业专精（玩法优化0531）：一次性选定一条强化线加成路线
+  let specHtml='';
+  if(st.spec){
+    const s=SPECS[st.spec];
+    specHtml='<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(140,110,255,.12);border:1px solid rgba(140,110,255,.35);border-radius:8px;padding:8px 10px;margin:8px 0">'+
+      '<div><div>🧬 <b>职业专精：'+s.icon+' '+s.name+'</b></div><div style="font-size:11px;color:#a8c4e2">'+s.desc+'（已定型，不可更改）</div></div></div>';
+  }else{
+    const cards=Object.keys(SPECS).map(k=>{
+      const s=SPECS[k];
+      return '<button type="button" data-spec="'+k+'" style="flex:1;border:1px solid rgba(140,110,255,.45);border-radius:10px;padding:10px 6px;background:rgba(140,110,255,.10);color:#e8eef6;cursor:pointer;text-align:center">'+
+        '<div style="font-size:22px">'+s.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+s.name+'</b></div>'+
+        '<div style="font-size:11px;color:#a8c4e2">'+s.desc+'</div></button>';
+    }).join('');
+    specHtml='<div style="margin:10px 0 4px;font-size:12px;color:#b9a8ff"><b>🧬 职业专精（三选一，选定后永久生效不可更改）</b></div>'+
+      '<div style="display:flex;gap:8px">'+cards+'</div>';
+  }
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
     '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
@@ -365,9 +396,16 @@ function renderPanel(){
            :'<button type="button" data-wave="start" style="border:0;border-radius:8px;padding:6px 12px;background:#d96b4f;color:#fff;cursor:pointer">开始</button>')+
     '</div>'+
     perkHtml+
+    specHtml+
     '<div style="margin:10px 0 4px;font-size:12px;color:#a8c4e2"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
     '</div>';
   panel.querySelector('#trialClose').onclick=closePanel;
+  panel.querySelectorAll('[data-spec]').forEach(b=>{
+    b.onclick=()=>{
+      const key=b.getAttribute('data-spec');
+      if(chooseSpec(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast('🧬 '+SPECS[key].name+'已定型：'+SPECS[key].desc); }
+    };
+  });
   panel.querySelectorAll('[data-perk]').forEach(b=>{
     b.onclick=()=>{
       const key=b.getAttribute('data-perk');
@@ -388,5 +426,5 @@ function renderPanel(){
   });
 }
 // 供测试与调试
-export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg}}; }
+export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec}; }
 export function trialTestReset(){ st=newTrialState(); wave=null; if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
