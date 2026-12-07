@@ -4324,5 +4324,28 @@ console.log('套件101：金币来源说明');
   ok(c1[3].detail.includes('每 50 杀 +100')&&trial.MASTERY_STEP===50&&trial.MASTERY_REWARD===100,'宗师文案与里程碑常量一致');
   ok(c1[4].detail.includes('普通 +40 / 稀有 +75')&&trial.RUNE_RECYCLE.common===40&&trial.RUNE_RECYCLE.rare===75,'回收文案与回收定价一致');
 }
+// ---------- 套件102：金币消耗出口（玩法优化0606试炼币兑换精铁） ----------
+console.log('套件102：金币消耗出口');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 定价：30币换2精铁
+  ok(trial.MATS_EXCHANGE.coins===30&&trial.MATS_EXCHANGE.mats===2,'兑换定价 30币→2精铁');
+  // 余额不足返回 false，状态不变
+  const s0=trial.newTrialState(); s0.coins=29; s0.mats=0;
+  ok(trial.exchangeMats(s0)===false&&s0.coins===29&&s0.mats===0,'余额不足兑换返回false且状态不变');
+  // 成功兑换：-30币 +2精铁
+  const s1=trial.newTrialState(); s1.coins=100; s1.mats=0;
+  const got=trial.exchangeMats(s1);
+  ok(got&&got.coins===30&&got.mats===2&&s1.coins===70&&s1.mats===2,'兑换成功 -30币 +2精铁');
+  // 可连续兑换：再来一次 → 40币 4精铁
+  ok(trial.exchangeMats(s1)&&s1.coins===40&&s1.mats===4,'可连续兑换累计扣费');
+  // 无套利：经兑换打造普通词条总成本 60+3×30=150 > 直购80；稀有 75+5×30=225 > 直购150
+  const cCost=trial.FORGE.common.coins+trial.FORGE.common.mats/trial.MATS_EXCHANGE.mats*trial.MATS_EXCHANGE.coins;
+  const rCost=trial.FORGE.rare.coins+trial.FORGE.rare.mats/trial.MATS_EXCHANGE.mats*trial.MATS_EXCHANGE.coins;
+  ok(cCost===150&&cCost>trial.RUNE_COST,'经兑换打造普通词条150币贵于直购80');
+  ok(rCost===225&&rCost>trial.RUNE_RARE_COST,'经兑换打造稀有词条225币贵于直购150');
+  // 兑换→打造→回收闭环净亏损：普通 150-40=110、稀有 225-75=150
+  ok(cCost-trial.RUNE_RECYCLE.common===110&&rCost-trial.RUNE_RECYCLE.rare===150,'兑换打造回收闭环净亏损无套利');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

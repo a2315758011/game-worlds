@@ -13,6 +13,7 @@
 // 装备对比面板（玩法优化0586）：武器卡显示按当前 Build 试算的实战伤害/冷却（含强化/专精/词条/封顶），换装前直接对比。
 // 装备回收（玩法优化0596）：已镶嵌词条可两步确认回收，按直购价五折返还试炼币（普通40/稀有75），共鸣自动重算。
 // 金币来源说明（玩法优化0601）：面板汇总展示全部试炼币获取途径与规则，收入构成一目了然。
+// 金币消耗出口（玩法优化0606）：试炼币兑换精铁衔接打造台，满级全词条后金币仍有去处；兑换价比直购贵，纯消耗无套利。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -161,6 +162,13 @@ export function forgeRune(st,tier){
   const key=pool[Math.floor(Math.random()*pool.length)];
   st.mats-=cfg.mats; st.coins-=cfg.coins; st.runes.push(key);
   return key;
+}
+// 试炼币兑换精铁（玩法优化0606）：金币消耗出口——30币换2精铁衔接打造台；经兑换打造普通词条总成本 60+3×30=150币（直购80）、稀有 75+5×30=225币（直购150），兑换价永远贵于直购，纯消耗无套利
+export const MATS_EXCHANGE={coins:30,mats:2};
+export function exchangeMats(st){
+  if(!(st&&st.coins>=MATS_EXCHANGE.coins))return false;
+  st.coins-=MATS_EXCHANGE.coins; st.mats=(st.mats||0)+MATS_EXCHANGE.mats;
+  return {coins:MATS_EXCHANGE.coins,mats:MATS_EXCHANGE.mats};
 }
 // 阶段奖励：按累计击杀补发未结算的阶段，stageDone 防重复触发
 export function grantStages(st,killsNow){
@@ -558,7 +566,9 @@ function renderPanel(){
     return '<button type="button" data-forge="'+tier+'" style="flex:1;border:1px solid rgba(255,216,138,'+(can?'.5)':'.2)')+';border-radius:10px;padding:8px 6px;background:'+(can?'rgba(255,216,138,.1)':'rgba(255,255,255,.04)')+';color:'+(can?'#ffd88a':'#8a93a3')+';cursor:pointer;text-align:center;font-size:11px">🔨 '+label+'<div style="margin-top:2px">💰'+cfg.coins+' + ⛓️'+cfg.mats+'精铁</div></button>';
   };
   const forgeHtml='<div style="margin:6px 0 0;font-size:12px;color:#ffd88a"><b>🔨 打造台（击杀掉精铁，随机打造一枚未拥有的词条，比直购省币）· 精铁 '+mats+'</b></div>'+
-    '<div style="display:flex;gap:8px;margin-top:4px">'+forgeBtn('common','打造普通词条')+forgeBtn('rare','打造稀有词条')+'</div>';
+    '<div style="display:flex;gap:8px;margin-top:4px">'+forgeBtn('common','打造普通词条')+forgeBtn('rare','打造稀有词条')+
+    // 金币消耗出口（玩法优化0606）：试炼币兑换精铁，缺材料时用币补足，满级后金币仍有去处
+    '<button type="button" data-exchange="1" style="flex:1;border:1px solid rgba(140,200,255,'+(st.coins>=MATS_EXCHANGE.coins?'.5)':'.2)')+';border-radius:10px;padding:8px 6px;background:'+(st.coins>=MATS_EXCHANGE.coins?'rgba(140,200,255,.1)':'rgba(255,255,255,.04)')+';color:'+(st.coins>=MATS_EXCHANGE.coins?'#8fd0ff':'#8a93a3')+';cursor:pointer;text-align:center;font-size:11px">💱 换精铁<div style="margin-top:2px">💰'+MATS_EXCHANGE.coins+' → ⛓️'+MATS_EXCHANGE.mats+'精铁</div></button>'+'</div>';
   const runeHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>💎 装备词条（买断永久生效，集齐组合触发共鸣）</b></div>'+
     '<div style="display:flex;gap:8px">'+runeCards+'</div>'+
     '<div style="margin:6px 0 0;font-size:12px;color:#d9a8ff"><b>🔮 稀有词条（加成更强，不参与共鸣）</b></div>'+
@@ -629,6 +639,13 @@ function renderPanel(){
       if(key){ const R=RUNES[key]||RUNES_RARE[key]; applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast('🔨 打造出 '+R.icon+' '+R.name+'：'+R.desc); }
       else{ const left=Object.keys(tier==='rare'?RUNES_RARE:RUNES).filter(k=>!hasRune(st,k)).length;
         C.toast(left?('材料不足：打造需要 💰'+cfg.coins+' + ⛓️'+cfg.mats+' 精铁（现有 '+(st.mats||0)+'）'):'该等级词条已全部拥有'); }
+    };
+  });
+  // 试炼币兑换精铁（玩法优化0606）：点按钮 30币换2精铁，不改变战斗属性只补材料
+  panel.querySelectorAll('[data-exchange]').forEach(b=>{
+    b.onclick=()=>{
+      if(exchangeMats(st)){ save(); refreshChip(); renderPanel(); C.toast('💱 兑换成功：-'+MATS_EXCHANGE.coins+' 试炼币，+'+MATS_EXCHANGE.mats+' 精铁'); }
+      else C.toast('试炼币不足：兑换需要 💰'+MATS_EXCHANGE.coins);
     };
   });
   panel.querySelectorAll('[data-perk]').forEach(b=>{
