@@ -1850,7 +1850,7 @@ addEventListener('keydown', e => { if (e.key.toLowerCase() === 'q') pickNear(); 
 const chopBtn = document.getElementById('chop');
 chopBtn.addEventListener('pointerdown', e => { e.preventDefault(); chop(); });
 const fishBtn = document.getElementById('fish');
-fishBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (!tryWish()) tryFish(); });
+fishBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (!pickPaper() && !tryWish()) tryFish(); }); // 与键盘 F 一致：优先拾纸片，再许愿，再钓鱼（移动端引导链可达）
 const clockEl = document.getElementById('clock');
 
 // ---------- 收星星（主循环与拾键共用） ----------
