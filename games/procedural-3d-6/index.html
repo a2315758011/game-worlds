@@ -410,7 +410,8 @@ const splash = new THREE.Points(splashGeo, new THREE.PointsMaterial({color:0xdff
 scene.add(splash);
 // 4) 发光蘑菇林
 const mushroomMats = [];
-for (const [mx, mz, mh, mr] of [[60,60,1.6,1.0],[63,63,1.1,0.7],[57,63,0.9,0.6],[62,57,1.4,0.9],[58,57,0.8,0.5],[66,59,1.2,0.8],[55,66,1.0,0.65]]) {
+const MUSH_RING = [[70.5,61,1.6,1.0],[66.5,69.2,1.1,0.7],[57.7,71.2,0.9,0.6],[50.6,65.5,1.4,0.9],[50.6,56.5,0.8,0.5],[57.7,50.8,1.2,0.8],[66.5,52.8,1.0,0.65]]; // 发光蘑菇环绕调酒屋一圈（屋在蘑菇林正中间）
+for (const [mx, mz, mh, mr] of MUSH_RING) {
   const g = new THREE.Group();
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14*mr, 0.2*mr, mh, 8), mat(0xf2e8d8));
   stem.position.y = mh/2; stem.castShadow = true; g.add(stem);
@@ -2220,7 +2221,7 @@ let barIdxDay = 1; // 上次指数更新的游戏日
 let bottleQueue = []; // 捡到的基酒瓶对应的酒单id队列（先进先出）
 let fishDex = {};        // 图鉴：{鱼种id: 累计条数}（声明前置：存档载入需要）
 let dexRewardGiven = false; // 集齐奖励只发一次
-const BAR = { x: 74, z: 78 }; // 调酒屋位置：蘑菇林密处（发光蘑菇群东南侧，避开9米蘑菇群）
+const BAR = { x: 60, z: 61 }; // 调酒屋位置：蘑菇林正中间（发光蘑菇群环绕四周）
 try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe, bow: !!s.ownedTools.bow, pan: !!s.ownedTools.pan, pot: !!s.ownedTools.pot }; if (s.seedPouch && typeof s.seedPouch === 'object') { for (const k of Object.keys(seedPouch)) if (typeof s.seedPouch[k] === 'number') seedPouch[k] = Math.max(0, s.seedPouch[k] | 0); } if (s.fishDex && typeof s.fishDex === 'object') { for (const k of Object.keys(s.fishDex)) if (typeof s.fishDex[k] === 'number' && s.fishDex[k] > 0) fishDex[k] = Math.min(9999, s.fishDex[k] | 0); } if (s.dexRewardGiven) dexRewardGiven = true; } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
@@ -3080,8 +3081,8 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   while (planted < 14 && guard++ < 400) {
     const x = -24 + Math.random()*114, z = 12 + Math.random()*96;
     if (!regionAt(x, z) || regionAt(x, z).id !== 'r4') continue;
-    if (Math.hypot(x - 60, z - 62) < 9) continue; // 避开发光蘑菇群
-    if (Math.hypot(x - BAR.x, z - BAR.z) < 11) continue; // 避开调酒屋
+    if (MUSH_RING.some(m => Math.hypot(x - m[0], z - m[1]) < 2.5)) continue; // 避开发光蘑菇
+    if (Math.hypot(x - BAR.x, z - BAR.z) < 16) continue; // 避开调酒屋（伞顶半径15.2）
     if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 7)) continue;
     const g = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 3.4, 12), mat(0x7a4b28, false, {roughness:0.95}));
@@ -3108,8 +3109,8 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
   while (planted < 14 && guard++ < 800) {
     const x = -24 + Math.random()*114, z = 12 + Math.random()*96;
     if (!regionAt(x, z) || regionAt(x, z).id !== 'r4') continue;
-    if (Math.hypot(x - 60, z - 62) < 9) continue; // 避开发光蘑菇群
-    if (Math.hypot(x - BAR.x, z - BAR.z) < 11) continue; // 避开调酒屋
+    if (MUSH_RING.some(m => Math.hypot(x - m[0], z - m[1]) < 2.5)) continue; // 避开发光蘑菇
+    if (Math.hypot(x - BAR.x, z - BAR.z) < 16) continue; // 避开调酒屋（伞顶半径15.2）
     if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
     const g = new THREE.Group();
     const crown = new THREE.Group(); crown.position.y = 0.42; g.add(crown);
@@ -3248,7 +3249,7 @@ function tasteProfile(base){
   const wallM = mat(0xf0e6d0, false, { roughness: 0.9 });
   const capM = new THREE.MeshStandardMaterial({ color: 0xb5453a, roughness: 0.7 });
   const woodM = mat(0x7a4b28, false, { roughness: 0.9 });
-  const HW = 7.5, HD = 6.5, HH = 3.5, DOOR_W = 2.6; // 比例对齐樱花林大宅（15:13:7 的一半）
+  const HW = 15, HD = 13, HH = 7, DOOR_W = 2.6, DOOR_H = 2.0; // 再次扩大一倍（与樱花林大宅同尺寸），门洞保持2.0米
   const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || wallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); return mesh; };
   mk(HW, HH, 0.3, 0, HH / 2, HD / 2); // 后墙（+z）
   mk(0.3, HH, HD, -HW / 2, HH / 2, 0);
@@ -3256,11 +3257,11 @@ function tasteProfile(base){
   const fw = (HW - DOOR_W) / 2; // 前墙（-z，门洞朝蘑菇群）
   mk(fw, HH, 0.3, -(HW / 2 - fw / 2), HH / 2, -HD / 2);
   mk(fw, HH, 0.3, (HW / 2 - fw / 2), HH / 2, -HD / 2);
-  mk(DOOR_W, 1.5, 0.3, 0, HH - 0.75, -HD / 2); // 门楣：门洞高2.0米
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(7.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM); // 蘑菇伞顶
+  mk(DOOR_W, HH - DOOR_H, 0.3, 0, DOOR_H + (HH - DOOR_H) / 2, -HD / 2); // 门上墙：门洞保持2.0米高
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(15.2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM); // 蘑菇伞顶
   cap.position.y = HH; cap.scale.y = 0.55; cap.castShadow = true; g.add(cap);
   for (let i = 0; i < 8; i++) { // 伞顶白点
-    const phi = Math.random() * 1.15, th = Math.random() * Math.PI * 2, R = 7.6;
+    const phi = Math.random() * 1.15, th = Math.random() * Math.PI * 2, R = 15.2;
     const spot = new THREE.Mesh(new THREE.SphereGeometry(0.22 + Math.random() * 0.18, 8, 6), mat(0xf6f0e2, false, { roughness: 0.8 }));
     spot.position.set(Math.sin(phi) * Math.cos(th) * R * 0.98, HH + Math.cos(phi) * R * 0.55, Math.sin(phi) * Math.sin(th) * R * 0.98);
     g.add(spot);
@@ -3317,7 +3318,7 @@ function barDaily(){
       const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 26;
       const x = 60 + Math.cos(a) * r, z = 62 + Math.sin(a) * r;
       if (!regionAt(x, z) || regionAt(x, z).id !== 'r4') continue;
-      if (Math.hypot(x - BAR.x, z - BAR.z) < 7) continue;
+      if (Math.hypot(x - BAR.x, z - BAR.z) < 11) continue; // 避开调酒屋墙体（伞下可刷）
       return [x, z];
     }
     return null;
