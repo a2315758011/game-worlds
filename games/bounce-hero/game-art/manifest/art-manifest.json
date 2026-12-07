@@ -1,0 +1,1008 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "bounce-hero",
+  "mode": "dynamic",
+  "styleBible": "game-art/style/art-style.json",
+  "createdAt": "2026-12-07",
+  "policy": "Asset IDs are stable. Never overwrite an asset that has provider-output/master/QA/evidence; create a new versioned ID instead.",
+  "summary": {
+    "plannedAssets": 52,
+    "approved": 0,
+    "produced": 0,
+    "qaPassed": 0,
+    "byPriority": {
+      "P0": 8,
+      "P1": 16,
+      "P2": 12,
+      "P3": 8,
+      "P4": 8
+    }
+  },
+  "assets": [
+    {
+      "id": "tower-archer",
+      "category": "tower",
+      "name": "弓手",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "弓箭手玩具兵，弓与箭必须分层"
+    },
+    {
+      "id": "tower-bag",
+      "category": "tower",
+      "name": "钱袋",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "trigger",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "拟人化金币钱袋，金币触发反馈"
+    },
+    {
+      "id": "tower-cannon",
+      "category": "tower",
+      "name": "炮手",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "圆润炮塔/炮手，炮口独立层"
+    },
+    {
+      "id": "tower-ice",
+      "category": "tower",
+      "name": "冰法",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "cast",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "冰晶法师，法杖/冰晶独立层"
+    },
+    {
+      "id": "tower-poison",
+      "category": "tower",
+      "name": "毒师",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "cast",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "毒雾炼金术士，毒瓶独立层"
+    },
+    {
+      "id": "tower-medic",
+      "category": "tower",
+      "name": "医疗站",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "heal",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "治疗装置/护士主题，治疗核心可发光"
+    },
+    {
+      "id": "tower-thor",
+      "category": "tower",
+      "name": "雷神",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "attack",
+        "hurt",
+        "death",
+        "skill"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "雷电英雄，闪电特效独立"
+    },
+    {
+      "id": "tower-missile",
+      "category": "tower",
+      "name": "导弹",
+      "priority": "P0",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "火箭发射器，导弹独立成弹体资源"
+    },
+    {
+      "id": "enemy-grunt",
+      "category": "enemy",
+      "name": "兽人步兵",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-speeder",
+      "category": "enemy",
+      "name": "高速突袭者",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-tank",
+      "category": "enemy",
+      "name": "重甲坦克",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-flyer",
+      "category": "enemy",
+      "name": "飞行单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-splitter",
+      "category": "enemy",
+      "name": "分裂单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-bomber",
+      "category": "enemy",
+      "name": "自爆单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-healer",
+      "category": "enemy",
+      "name": "治疗单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-shielder",
+      "category": "enemy",
+      "name": "护盾单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-stealth",
+      "category": "enemy",
+      "name": "隐身单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-summoner",
+      "category": "enemy",
+      "name": "召唤单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-thorns",
+      "category": "enemy",
+      "name": "反伤单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-disruptor",
+      "category": "enemy",
+      "name": "干扰单位",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "enemy-commander",
+      "category": "enemy",
+      "name": "精英指挥官",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "敌人沿路径移动；词缀/状态以独立覆盖层表达，不复制角色本体。"
+    },
+    {
+      "id": "boss-queen-bee",
+      "category": "boss",
+      "name": "蜂后",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death",
+        "phase-1",
+        "phase-2",
+        "phase-3",
+        "skill-cast"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "三阶段外观通过可控叠层/局部变化实现，保持同一母版轮廓与锚点。"
+    },
+    {
+      "id": "boss-warlord",
+      "category": "boss",
+      "name": "战争之王",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death",
+        "phase-1",
+        "phase-2",
+        "phase-3",
+        "skill-cast"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "三阶段外观通过可控叠层/局部变化实现，保持同一母版轮廓与锚点。"
+    },
+    {
+      "id": "boss-shadow-lord",
+      "category": "boss",
+      "name": "暗影领主",
+      "priority": "P1",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "master + animation strips"
+      ],
+      "actions": [
+        "idle",
+        "walk",
+        "attack",
+        "hurt",
+        "death",
+        "phase-1",
+        "phase-2",
+        "phase-3",
+        "skill-cast"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "三阶段外观通过可控叠层/局部变化实现，保持同一母版轮廓与锚点。"
+    },
+    {
+      "id": "fx-ball-trail",
+      "category": "effect",
+      "name": "弹珠拖尾",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-ball-impact",
+      "category": "effect",
+      "name": "弹珠碰撞",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-tower-hit",
+      "category": "effect",
+      "name": "塔攻击命中",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-cannon-blast",
+      "category": "effect",
+      "name": "炮击爆炸",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-lightning-chain",
+      "category": "effect",
+      "name": "闪电连锁",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-ice-shatter",
+      "category": "effect",
+      "name": "冰冻碎裂",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-poison-cloud",
+      "category": "effect",
+      "name": "毒雾",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-heal-pulse",
+      "category": "effect",
+      "name": "治疗脉冲",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-gold-burst",
+      "category": "effect",
+      "name": "金币飞散",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-crit",
+      "category": "effect",
+      "name": "暴击提示",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-boss-warning",
+      "category": "effect",
+      "name": "Boss技能预警",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "fx-death-burst",
+      "category": "effect",
+      "name": "敌人死亡爆点",
+      "priority": "P2",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "sprite strip"
+      ],
+      "actions": [
+        "one-shot"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "透明叠加特效；需控制粒子数量与屏幕覆盖面积。"
+    },
+    {
+      "id": "ui-game-logo",
+      "category": "ui",
+      "name": "游戏Logo",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-board-skin",
+      "category": "ui",
+      "name": "棋盘底板",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-cell-frame",
+      "category": "ui",
+      "name": "格子边框",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-hud-panels",
+      "category": "ui",
+      "name": "HUD面板",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-card-frame",
+      "category": "ui",
+      "name": "抽卡/升级卡框",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-result-panels",
+      "category": "ui",
+      "name": "结算面板",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-buttons",
+      "category": "ui",
+      "name": "按钮状态组",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "ui-codex-panels",
+      "category": "ui",
+      "name": "图鉴面板",
+      "priority": "P3",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static states"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "适配竖屏与窄屏；保留文本/数值由Canvas或DOM绘制，不烘焙文字。"
+    },
+    {
+      "id": "icon-rarity",
+      "category": "icon",
+      "name": "稀有度图标组",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-classes",
+      "category": "icon",
+      "name": "职业羁绊图标组",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-relics",
+      "category": "icon",
+      "name": "8种遗物图标",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-upgrades",
+      "category": "icon",
+      "name": "7种升级图标",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-skills",
+      "category": "icon",
+      "name": "3种主动技能图标",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-events",
+      "category": "icon",
+      "name": "4种地图事件图标",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-elite-affixes",
+      "category": "icon",
+      "name": "精英词缀图标组",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    },
+    {
+      "id": "icon-status",
+      "category": "icon",
+      "name": "状态效果图标组",
+      "priority": "P4",
+      "status": "planned",
+      "source": "to-produce",
+      "output": "transparent RGBA PNG + editable layer/animation source",
+      "frames": [
+        "static master"
+      ],
+      "actions": [
+        "static"
+      ],
+      "anchor": "center-bottom for ground units; center for orb/projectile; explicitly recorded per asset",
+      "notes": "统一正方形画布；小尺寸保持形状识别，图标不带文字。"
+    }
+  ]
+}
