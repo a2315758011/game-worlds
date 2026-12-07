@@ -4680,6 +4680,7 @@ function loop(){
     const bNear = Math.abs(pos.x - barHouse.bx) < 9.3 && Math.abs(pos.z - barHouse.bz) < 8.3; // 含门外1.8m预淡出，进门不闪墙
     const bIn = Math.abs(pos.x - barHouse.bx) < 7.5 && Math.abs(pos.z - barHouse.bz) < 6.5;
     barHouse.fade += (((bNear || bIn) ? 1 : 0) - barHouse.fade) * Math.min(1, dt * 5);
+    barHouse.inside = bIn;
     const bf = barHouse.fade;
     for (const m of barHouse.meshes) {
       m.material.transparent = bf > 0.01;
@@ -4697,12 +4698,28 @@ function loop(){
   let cz = pos.z + Math.cos(camYaw) * cd * Math.cos(camPitch);
   let cy = pos.y + 3 + cd * Math.sin(camPitch);
   // 进屋后镜头锁在屋内：不穿墙不出顶，转动视角只看到屋内
+  let camInside = false;
   if (jpHouse.fade > 0.05) {
     cx = Math.max(jpHouse.jx - 6.9, Math.min(jpHouse.jx + 6.9, cx));
     cz = Math.max(jpHouse.jz - 5.9, Math.min(jpHouse.jz + 5.9, cz));
     cy = Math.min(pos.y + 6.4, cy);
+    camInside = true;
   }
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.18);
+  // 居酒屋进屋后镜头收回屋内：沿视线方向收短距离，不穿墙不出顶，视角始终朝向屋内（柜台/调酒师）
+  if (barHouse.inside) {
+    const dirX = Math.sin(camYaw) * Math.cos(camPitch), dirZ = Math.cos(camYaw) * Math.cos(camPitch);
+    let tMax = cd; // 镜头距内墙面留 0.3 米
+    if (dirX > 1e-4) tMax = Math.min(tMax, (barHouse.bx + 7.2 - pos.x) / dirX);
+    if (dirX < -1e-4) tMax = Math.min(tMax, (barHouse.bx - 7.2 - pos.x) / dirX);
+    if (dirZ > 1e-4) tMax = Math.min(tMax, (barHouse.bz + 6.2 - pos.z) / dirZ);
+    if (dirZ < -1e-4) tMax = Math.min(tMax, (barHouse.bz - 6.2 - pos.z) / dirZ);
+    tMax = Math.max(0.45, tMax);
+    cx = pos.x + dirX * tMax;
+    cz = pos.z + dirZ * tMax;
+    cy = Math.min(pos.y + 6.4, pos.y + 3 + tMax * Math.sin(camPitch));
+    camInside = true;
+  }
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), camInside ? 0.32 : 0.18);
   camera.lookAt(pos.x, pos.y + 1.8, pos.z);
   drawBars();
   renderer.render(scene, camera);
