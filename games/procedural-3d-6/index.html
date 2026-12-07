@@ -827,19 +827,19 @@ function cosPart(parent){ const g = new THREE.Group(); parent.add(g); g.visible 
 const COSTUMES = [
   { id:'dog', name:'柴柴犬', emoji:'🐕',
     col:{cloth:0xd2732f, clothD:0xa85a1e, gold:0x8a5a33, hair:0x7a4a22, skin:0xffe0c0},
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       for (const s of [-1,1]) { const ear = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.16,10,10), clothM)); ear.position.set(s*0.55,0.85,-0.05); ear.scale.set(0.6,1.2,0.5); ear.rotation.z = s*0.5; h.add(ear); }
       const tail = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.16,0.07,8,14,Math.PI*1.2), clothM)); tail.position.set(0,1.15,-0.62); tail.rotation.x = 0.5; b.add(tail);
       return {h,b}; } },
   { id:'cat', name:'喵喵侠', emoji:'🐱',
     col:{cloth:0x6a6a78, clothD:0x4e4e5c, gold:0xc9a24b, hair:0x3a3a46, skin:0xffe0c0},
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       for (const s of [-1,1]) { const ear = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.18,0.34,8), clothM)); ear.position.set(s*0.38,1.28,0); ear.rotation.z = -s*0.25; h.add(ear); }
       const tail = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.7,6,10), clothM)); tail.position.set(0,1.15,-0.6); tail.rotation.x = 1.0; b.add(tail);
       return {h,b}; } },
   { id:'fox', name:'小狐狸', emoji:'🦊',
     col:{cloth:0xe07830, clothD:0xb85818, gold:0xfff0dd, hair:0xe07830, skin:0xffe0c0},
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       for (const s of [-1,1]) {
         const ear = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.2,0.42,8), clothM)); ear.position.set(s*0.4,1.3,0); ear.rotation.z = -s*0.2; h.add(ear);
         const tip = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.09,0.16,8), clothDM)); tip.position.set(s*0.44,1.48,0); tip.rotation.z = -s*0.2; h.add(tip);
@@ -849,7 +849,7 @@ const COSTUMES = [
       return {h,b}; } },
   { id:'cow', name:'奶牛装', emoji:'🐄',
     col:{cloth:0xf2ede4, clothD:0x2a2a2e, gold:0xe8a8b8, hair:0x2a2a2e, skin:0xffe0c0},
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       for (const s of [-1,1]) {
         const horn = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,8), goldM)); horn.position.set(s*0.34,1.22,0); horn.rotation.z = -s*0.5; h.add(horn);
         const ear = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10), clothM)); ear.position.set(s*0.62,0.95,0); ear.scale.set(1,0.6,0.7); h.add(ear);
@@ -859,7 +859,7 @@ const COSTUMES = [
       return {h,b}; } },
   { id:'frog', name:'青蛙装', emoji:'🐸',
     col:{cloth:0x4a9a3c, clothD:0x38782c, gold:0xd8e86a, hair:0x38782c, skin:0xffe0c0},
-    build(){ const h = cosPart(headG);
+    build(ctx){ const h = cosPart(ctx.h), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       for (const s of [-1,1]) {
         const bulb = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12), clothM)); bulb.position.set(s*0.3,1.18,0.1); h.add(bulb);
         const pup = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,10), mat(0x1a1a10,false,{roughness:0.3})); pup.position.set(s*0.3,1.22,0.26); h.add(pup);
@@ -867,14 +867,14 @@ const COSTUMES = [
       return {h,b:null}; } },
   { id:'astro', name:'星际宇航员', emoji:'🚀',
     col:{cloth:0xe8e8f0, clothD:0xc0c4cc, gold:0xd8b04a, hair:0xe8e8f0, skin:0xffe0c0},
-    build(){ const h = cosPart(headG);
+    build(ctx){ const h = cosPart(ctx.h), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85,20,16), mat(0xcfe8ff,false,{transparent:true,opacity:0.22,roughness:0.1,metalness:0.1})); dome.position.y = 0.5; h.add(dome);
       const ant = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.24,6), goldM)); ant.position.set(0.3,1.5,0); h.add(ant);
       const ball = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.05,8,8), goldM)); ball.position.set(0.3,1.64,0); h.add(ball);
       return {h,b:null}; } },
   { id:'wizard', name:'星辰法师', emoji:'🧙',
     col:{cloth:0x5a3a9a, clothD:0x43287a, gold:0xf0d060, hair:0x2a1c3a, skin:0xffe0c0},
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       const hat = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.42,0.9,12), clothM)); hat.position.set(0,1.55,0); hat.rotation.z = 0.12; h.add(hat);
       const brim = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.66,0.06,16), clothM)); brim.position.set(0,1.08,0); h.add(brim);
       const star = new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8), goldM); star.position.set(0.1,1.7,0.38); h.add(star);
@@ -882,7 +882,7 @@ const COSTUMES = [
       return {h,b}; } },
   { id:'bee', name:'小蜜蜂', emoji:'🐝',
     col:{cloth:0xf2c230, clothD:0x2a2418, gold:0x2a2418, hair:0x2a2418, skin:0xffe0c0},
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       for (const s of [-1,1]) {
         const wing = new THREE.Mesh(new THREE.SphereGeometry(0.34,12,12), mat(0xffffff,false,{transparent:true,opacity:0.45,roughness:0.2})); wing.position.set(s*0.42,1.75,-0.3); wing.scale.set(1,0.35,0.7); wing.rotation.z = s*0.4; b.add(wing);
         const ant = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.3,6), clothDM)); ant.position.set(s*0.15,1.5,0.15); ant.rotation.z = -s*0.4; h.add(ant);
@@ -891,14 +891,14 @@ const COSTUMES = [
       return {h,b}; } },
   { id:'ghost', name:'小幽灵', emoji:'👻',
     col:{cloth:0xeaf2ff, clothD:0xd0dcf0, gold:0xc0c8e0, hair:0xeaf2ff, skin:0xeaf2ff},
-    fx(){ for (const m of [clothM, clothDM, skinM, hairM]) { m.transparent = true; m.opacity = 0.82; } },
-    build(){ const h = cosPart(headG);
+    fx(ctx){ for (const m of [ctx.clothM, ctx.clothDM, ctx.skinM, ctx.hairM]) { m.transparent = true; m.opacity = 0.82; } },
+    build(ctx){ const h = cosPart(ctx.h), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.3,0.045,8,20), goldM); halo.position.set(0,1.62,0); halo.rotation.x = Math.PI/2; h.add(halo);
       return {h,b:null}; } },
   { id:'robot', name:'铁皮机器人', emoji:'🤖',
     col:{cloth:0x9aa8b8, clothD:0x6a7888, gold:0xd84848, hair:0x9aa8b8, skin:0xb8c4d0},
-    fx(){ for (const m of [clothM, clothDM]) { m.metalness = 0.6; m.roughness = 0.35; } },
-    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+    fx(ctx){ for (const m of [ctx.clothM, ctx.clothDM]) { m.metalness = 0.6; m.roughness = 0.35; } },
+    build(ctx){ const h = cosPart(ctx.h), b = cosPart(ctx.b), clothM = ctx.clothM, clothDM = ctx.clothDM, goldM = ctx.goldM;
       const ant = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.3,6), goldM)); ant.position.set(0,1.55,0); h.add(ant);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,10), new THREE.MeshBasicMaterial({color:0xff4030})); bulb.position.set(0,1.72,0); h.add(bulb);
       const light = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.04,12), new THREE.MeshBasicMaterial({color:0x60e0ff})); light.position.set(0,1.42,0.41); light.rotation.x = Math.PI/2; b.add(light);
@@ -922,7 +922,7 @@ function applyCostume(id){
   if (c && c.fx) c.fx();
   for (const key of Object.keys(cosAcc)) { if (cosAcc[key].h) cosAcc[key].h.visible = false; if (cosAcc[key].b) cosAcc[key].b.visible = false; }
   if (c) {
-    if (!cosAcc[c.id]) cosAcc[c.id] = c.build();
+    if (!cosAcc[c.id]) cosAcc[c.id] = c.build({h: headG, b: bodyG, clothM, clothDM, goldM, skinM, hairM});
     if (cosAcc[c.id].h) cosAcc[c.id].h.visible = true;
     if (cosAcc[c.id].b) cosAcc[c.id].b.visible = true;
   }
@@ -2244,8 +2244,8 @@ const natuEyeR = natuEyeL.clone(); natuEyeR.position.x = 0.11; natuG.add(natuEye
 const natuTail = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), natuFurM); natuTail.position.set(0, 0.4, -0.5); natuG.add(natuTail);
 const natuAura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 28), new THREE.MeshBasicMaterial({color:0xffd76e, transparent:true, opacity:0.35, side:THREE.DoubleSide}));
 natuAura.rotation.x = -Math.PI/2; natuAura.position.y = 0.05; natuG.add(natuAura);
-// ---------- 造物形态：九级前是黑团，九级蜕变成兔子 ----------
-const BLOB_LV = 9;
+// ---------- 造物形态：五级前是黑团，五级蜕变成兔子 ----------
+const BLOB_LV = 5;
 const blobMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), new THREE.MeshStandardMaterial({color:0x16121e, roughness:0.55, emissive:0x2a1a44, emissiveIntensity:0.4}));
 blobMesh.position.y = 0.46; blobMesh.castShadow = true; natuG.add(blobMesh);
 const rabbitParts = [nb, nh, natuEarL, natuEarR, natuEyeL, natuEyeR, natuTail, belly];
@@ -2350,6 +2350,8 @@ function updateNatuLevelFx(dt){
 }
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
   giveCoins: n => { coins += (n || 10); updateHud(); }, shopState: () => ({ coins, ownedTools: { ...ownedTools }, ownedCos: [...ownedCos] }), giveTools: () => { ownedTools.pick = true; ownedTools.hoe = true; updateHud(); },
+  peersInfo: () => [...peers.values()].map(p => ({ name: p.name, cos: p.cos || '', hasAvatar: !!p.avatar, avatarCos: p.avatarCos, d: +Math.hypot(p.x - pos.x, p.z - pos.z).toFixed(1) })),
+  peerAvatarTest: cosId => { const a = makePeerAvatar(cosId); let n = 0; (function cnt(o){ for (const c of o.children) { n++; cnt(c); } })(a); scene.remove(a); return { meshes: n }; },
   giveBar: (nL, nH, baseId) => { for (let i = 0; i < (nL || 0); i++) invAdd('🍋', 1); for (let i = 0; i < (nH || 0); i++) invAdd('🌿', 1); if (baseId) { invAdd('🍾', 1); bottleQueue.push(baseId); } },
   barInfo: () => ({ open: barOpen, idx: { ...barIdx }, queue: [...bottleQueue], stars: invCount('⭐'), lemon: invCount('🍋'), herb: invCount('🌿'), bot: invCount('🍾') }),
   lvFx: () => lvFx.map(m => ({ring: !!m.userData.ring, p: +((m.userData.t / m.userData.dur)).toFixed(2)})),
@@ -3246,7 +3248,7 @@ function tasteProfile(base){
   const wallM = mat(0xf0e6d0, false, { roughness: 0.9 });
   const capM = new THREE.MeshStandardMaterial({ color: 0xb5453a, roughness: 0.7 });
   const woodM = mat(0x7a4b28, false, { roughness: 0.9 });
-  const HW = 4.6, HD = 4.2, HH = 2.9, DOOR_W = 1.9;
+  const HW = 7.5, HD = 6.5, HH = 3.5, DOOR_W = 2.6; // 比例对齐樱花林大宅（15:13:7 的一半）
   const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || wallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); return mesh; };
   mk(HW, HH, 0.3, 0, HH / 2, HD / 2); // 后墙（+z）
   mk(0.3, HH, HD, -HW / 2, HH / 2, 0);
@@ -3254,26 +3256,26 @@ function tasteProfile(base){
   const fw = (HW - DOOR_W) / 2; // 前墙（-z，门洞朝蘑菇群）
   mk(fw, HH, 0.3, -(HW / 2 - fw / 2), HH / 2, -HD / 2);
   mk(fw, HH, 0.3, (HW / 2 - fw / 2), HH / 2, -HD / 2);
-  mk(DOOR_W, 0.9, 0.3, 0, HH - 0.45, -HD / 2);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(4.7, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM); // 蘑菇伞顶
+  mk(DOOR_W, 1.5, 0.3, 0, HH - 0.75, -HD / 2); // 门楣：门洞高2.0米
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(7.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM); // 蘑菇伞顶
   cap.position.y = HH; cap.scale.y = 0.55; cap.castShadow = true; g.add(cap);
   for (let i = 0; i < 8; i++) { // 伞顶白点
-    const phi = Math.random() * 1.15, th = Math.random() * Math.PI * 2, R = 4.7;
+    const phi = Math.random() * 1.15, th = Math.random() * Math.PI * 2, R = 7.6;
     const spot = new THREE.Mesh(new THREE.SphereGeometry(0.22 + Math.random() * 0.18, 8, 6), mat(0xf6f0e2, false, { roughness: 0.8 }));
     spot.position.set(Math.sin(phi) * Math.cos(th) * R * 0.98, HH + Math.cos(phi) * R * 0.55, Math.sin(phi) * Math.sin(th) * R * 0.98);
     g.add(spot);
   }
   // 柜台与酒架（吧台在屋内后侧，调酒师站在柜台后）
-  mk(3.2, 1.05, 0.7, 0, 0.55, 1.3, woodM); // 柜台
-  mk(3.0, 1.1, 0.25, 0, 1.6, HD / 2 - 0.35, woodM); // 贴后墙酒架
+  mk(4.2, 1.05, 0.8, 0, 0.55, 1.6, woodM); // 柜台
+  mk(4.0, 1.1, 0.25, 0, 1.9, HD / 2 - 0.35, woodM); // 贴后墙酒架
   const bottleCols = [0x4a7a5a, 0x8a5a2a, 0x5a6a8a, 0x9a4a3a];
   bottleCols.forEach((c, i) => {
     const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8), mat(c, false, { roughness: 0.35 }));
-    bt.position.set(-1.05 + i * 0.7, 2.25, HD / 2 - 0.35); bt.castShadow = true; g.add(bt);
+    bt.position.set(-1.5 + i * 0.95, 2.55, HD / 2 - 0.35); bt.castShadow = true; g.add(bt);
   });
-  for (const sx of [-1.0, 1.0]) { // 柜台前两只圆凳
+  for (const sx of [-1.3, 1.3]) { // 柜台前两只圆凳
     const st = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.62, 10), woodM);
-    st.position.set(sx, 0.31, 0.1); st.castShadow = true; g.add(st);
+    st.position.set(sx, 0.31, 0.2); st.castShadow = true; g.add(st);
   }
   // 调酒师（系统层NPC：可见、会说话，剧情永不提及）
   const bg = new THREE.Group();
@@ -3285,7 +3287,7 @@ function tasteProfile(base){
   const tophat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.26, 12), vestM); tophat.position.y = 2.0; bg.add(tophat);
   const mo = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), mat(0x4a3324, false, { roughness: 0.9 })); mo.position.set(0, 1.62, 0.22); bg.add(mo); // 小胡子
   for (const ax of [-0.36, 0.36]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8), vestM); arm.position.set(ax, 1.0, 0.1); arm.rotation.x = 0.5; bg.add(arm); }
-  bg.position.set(0, 0, 2.15); bg.rotation.y = Math.PI; g.add(bg); // 站柜台后，面朝门口
+  bg.position.set(0, 0, 2.6); bg.rotation.y = Math.PI; g.add(bg); // 站柜台后，面朝门口
   g.position.set(bx, by, bz);
   scene.add(g);
   // 墙体碰撞（门洞留空）+ 柜台碰撞（不进 staticColliders，避免画一圈标记环）
@@ -3298,7 +3300,7 @@ function tasteProfile(base){
   seg(HW / 2, -HD / 2, HW / 2, HD / 2);
   seg(-HW / 2, -HD / 2, -DOOR_W / 2, -HD / 2);
   seg(DOOR_W / 2, -HD / 2, HW / 2, -HD / 2);
-  houseCols.push({ x: bx, z: bz + 1.3, r: 1.15 }); // 柜台
+  houseCols.push({ x: bx, z: bz + 1.6, r: 1.35 }); // 柜台
 }
 
 // 原料刷新：每天在蘑菇林补 🍋×2 🌿×2，50%概率 🍾×1（基酒按价格倒数加权，贵酒稀有）
@@ -3883,13 +3885,32 @@ const peers = new Map();
 let mpSend = null, mpTick = 0, mpNick = '', mpRoom = null;
 window.__mpPeers = peers;
 const mpE = id => document.getElementById(id);
-const PEER_COLS = [0x5abf5a, 0x4a90d9, 0xe07a5f, 0xb56fff, 0x2aa8a8];
-function makePeerAvatar(col){
+function makePeerAvatar(cosId){
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.7, 6, 12), mat(col));
-  body.position.y = 0.95; body.castShadow = true; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(0xffe0c0, false, {roughness:0.6}));
-  head.position.y = 1.85; head.castShadow = true; g.add(head);
+  const c = COSTUMES.find(x => x.id === cosId) || null;
+  const t = c ? c.col : {cloth:CLOTH, clothD:CLOTH_D, gold:GOLD, hair:HAIR, skin:SKIN};
+  const pM = {
+    clothM: mat(t.cloth, false, {roughness:0.7}),
+    clothDM: mat(t.clothD, false, {roughness:0.75}),
+    goldM: mat(t.gold, false, {roughness:0.35, metalness:0.55}),
+    skinM: mat(t.skin, false, {roughness:0.6}),
+    hairM: mat(t.hair, false, {roughness:0.85}),
+  };
+  const bodyG2 = new THREE.Group(); g.add(bodyG2);
+  const torso2 = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.55, 8, 16), pM.clothM)); torso2.position.y = 1.42; torso2.scale.set(1, 1, 0.78); bodyG2.add(torso2);
+  for (const lx of [-0.27, 0.27]) { const leg = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.6, 6, 12), pM.clothDM)); leg.position.set(lx, 0.5, 0); bodyG2.add(leg); }
+  for (const ax of [-0.64, 0.64]) { const arm = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.5, 6, 12), pM.clothM)); arm.position.set(ax, 1.4, 0); bodyG2.add(arm); }
+  const headG2 = new THREE.Group(); headG2.position.y = 2.02; bodyG2.add(headG2);
+  const face2 = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), pM.skinM)); face2.position.y = 0.5; face2.scale.set(1, 0.97, 0.9); headG2.add(face2);
+  const bang2 = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12, 0, Math.PI*2, 0, Math.PI/2), pM.hairM)); bang2.position.set(0, 0.62, 0.12); bang2.scale.set(1.05, 0.75, 0.9); bang2.rotation.x = -0.35; headG2.add(bang2);
+  for (const [hx,hy,hz,s2] of [[0,1.0,0,0.6],[-0.44,0.8,0.1,0.42],[0.44,0.8,0.1,0.42],[0,0.76,-0.32,0.52]]) {
+    const hp = shadow(new THREE.Mesh(new THREE.SphereGeometry(s2, 12, 10), pM.hairM)); hp.position.set(hx, hy, hz); headG2.add(hp);
+  }
+  for (const s2 of [-1, 1]) {
+    const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), mat(0x3a2416, false, {roughness:0.25})); eye2.position.set(s2*0.23, 0.5, 0.52); eye2.scale.set(0.85, 1.15, 0.5); headG2.add(eye2);
+  }
+  if (c && c.fx) c.fx(pM);
+  if (c) c.build({h: headG2, b: bodyG2, ...pM});
   g.visible = false; scene.add(g);
   return g;
 }
@@ -3912,6 +3933,7 @@ function mpEnter(code){
       const isNew = !peers.has(pid);
       const p = peers.get(pid) || {x: d.x, z: d.z, f: d.f || 0, name: '', seen: 0, avatar: null};
       p.x = d.x; p.z = d.z; p.f = d.f || 0; p.name = (d.n || '岛民').slice(0, 8);
+      p.cos = (d.k || '').slice(0, 12);
       p.seen = performance.now(); peers.set(pid, p);
       if (isNew) { say(`👋 ${p.name} 加入了小岛！`); }
     });
@@ -4511,12 +4533,12 @@ function loop(){
     // 联机：每 0.1s 广播位置与动作，清理 6 秒未更新的伙伴
     if (mpSend) {
       mpTick += dt;
-      if (mpTick > 0.1) { mpTick = 0; mpSend({x: Math.round(pos.x*10)/10, z: Math.round(pos.z*10)/10, f: player.rotation.y, c: chopT > 0, n: mpNick}); }
+      if (mpTick > 0.1) { mpTick = 0; mpSend({x: Math.round(pos.x*10)/10, z: Math.round(pos.z*10)/10, f: player.rotation.y, c: chopT > 0, n: mpNick, k: curCos || ''}); }
       const pnow = performance.now();
       for (const [pid, p] of peers) if (pnow - p.seen > 6000) { if (p.avatar) scene.remove(p.avatar); peers.delete(pid); }
     }
     for (const p of peers.values()) {
-      if (!p.avatar) p.avatar = makePeerAvatar(PEER_COLS[peers.size % PEER_COLS.length]);
+      if (!p.avatar || p.avatarCos !== p.cos) { if (p.avatar) scene.remove(p.avatar); p.avatar = makePeerAvatar(p.cos); p.avatarCos = p.cos; }
       p.avatar.visible = true;
       p.avatar.position.set(p.x, groundHeightSafe(p.x, p.z) + 0.18, p.z);
       p.avatar.rotation.y = p.f;
@@ -4618,13 +4640,13 @@ function loop(){
             const wasBlob = natu.level < BLOB_LV;
             natu.fed = 0; natu.level++; playerHP = natuHP(natu.level); leveled = true;
             qSet('natuLv', natu.level); spawnNatuLevelFx(); updateNatuForm();
-            metamorph = wasBlob && natu.level >= BLOB_LV; // 九级蜕变：黑团变兔子
+            metamorph = wasBlob && natu.level >= BLOB_LV; // 五级蜕变：黑团变兔子
           }
           natu.sleeping = true; natu.sleepT = 40; // 吃完星星沉睡（睡梦中喂则刷新沉睡），玩家回血
           barBg.visible = barFill.visible = false;
           saveNatu();
           updateHud();
-          if (metamorph) natuSay('它周身星光炸开，蜕去了黑团的外壳，露出了真正的模样！（Lv9）', 5200);
+          if (metamorph) natuSay(`它周身星光炸开，蜕去了黑团的外壳，露出了真正的模样！（Lv${natu.level}）`, 5200);
           else if (leveled) natuSay(`它周身星光一闪，变强了！（Lv${natu.level}）继续喂它星星，它会一直成长`, 4200);
           else say(wasAsleep ? '它睡梦中把星星收下了…' : '它把星星收下了，蜷起来睡着了…');
         }
