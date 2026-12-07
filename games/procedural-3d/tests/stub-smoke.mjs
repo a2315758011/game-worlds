@@ -4563,5 +4563,25 @@ console.log('套件111：创作模板库');
   const ssrc=readFileSync(join(root,'dlc/sandbox.js'),'utf-8');
   ok(ssrc.includes('id="sbTpl"')&&ssrc.includes('templatePlacements(tpl, size)'),'新建地图区已接模板选择器与布置生成');
 }
+// ---------- 套件112：玩法优化0821 敌人机制图鉴（面板可查的机制汇总） ----------
+console.log('套件112：敌人机制图鉴');
+{
+  const t2=await import(new URL('../dlc/trial.js',import.meta.url));
+  ok(typeof t2.bestiaryEntries==='function','导出bestiaryEntries纯函数');
+  const es=t2.bestiaryEntries();
+  ok(Array.isArray(es)&&es.length===6,'图鉴含6条机制条目');
+  ok(es.every(e=>e.icon&&e.label&&e.detail),'条目均含图标/名称/说明');
+  // 数值与 combat.js 实现同源（弱点×2、破坏15%/×0.8、Boss 66%/33%、精英×5/×1.5）
+  ok(es.some(e=>e.detail.includes('伤害×2')),'弱点部位条目含双倍伤害');
+  ok(es.some(e=>e.detail.includes('15%')&&e.detail.includes('×0.8')),'可破坏弱点条目含阈值与减攻');
+  ok(es.some(e=>e.detail.includes('66%')&&e.detail.includes('33%')),'多阶段Boss条目含两档阈值');
+  ok(es.some(e=>e.detail.includes('生命×5')&&e.detail.includes('攻击×1.5')),'精英怪条目含放大倍率');
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  ok(csrc.includes('WEAK_BACK_MULT:2')&&csrc.includes('WEAK_BREAK_RATIO:0.15'),'图鉴数值与combat.js常量同源');
+  // 源码接入：面板渲染图鉴区块
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes('👾 敌人图鉴'),'面板存在敌人图鉴区块');
+  ok(tsrc.includes('bestiaryEntries().map'),'图鉴区块走纯函数渲染');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

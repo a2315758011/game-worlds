@@ -121,6 +121,17 @@ export function coinSources(st){
     {icon:'♻️',label:'装备回收',detail:'普通 +'+RUNE_RECYCLE.common+' / 稀有 +'+RUNE_RECYCLE.rare},
   ];
 }
+// 敌人机制图鉴（玩法优化0821）：把散在 combat.js 的敌人机制汇总成面板可查条目，数值与实现同源
+export function bestiaryEntries(){
+  return [
+    {icon:'⭐',label:'精英怪',detail:'生命×5、攻击×1.5、体型×1.6，每3波与阶段高潮出现'},
+    {icon:'🎯',label:'弱点部位',detail:'从怪物背后攻击伤害×2，绕后打最划算'},
+    {icon:'💥',label:'可破坏弱点',detail:'精英弱点承伤达最大生命15%即破坏，其攻击永久×0.8且不再吃双倍'},
+    {icon:'👹',label:'多阶段Boss',detail:'血量66%/33%两档变强（终档速度×1.5/攻击×1.3），转换有0.8秒停顿可喘息'},
+    {icon:'😨',label:'低血恐慌',detail:'普通怪残血会一次性后撤2.5秒，此时追击最安全（精英不适用）'},
+    {icon:'🌀',label:'波次词缀',detail:'第2波起每波随机1个（迅捷/坚韧/狂暴/丰饶），效果在波次预告播报'},
+  ];
+}
 function runeMult(st,kind){
   let m=1;
   for(const k of (Array.isArray(st&&st.runes)?st.runes:[])){ const r=RUNES[k]||RUNES_RARE[k]; m*=(r&&r[kind])||1; } // 词条自身系数（普通+稀有，0576）
@@ -657,6 +668,10 @@ function renderPanel(){
     '<div style="display:flex;gap:8px">'+rareCards+'</div>'+
     forgeHtml+
     '<div style="font-size:11px;color:'+(act.length?'#9fd48a':'#8a93a3')+';margin-top:4px">'+(act.length?('已触发共鸣：'+act.map(k=>RUNE_COMBOS[k].icon+' '+RUNE_COMBOS[k].name+'（'+RUNE_COMBOS[k].desc+'）').join('、')):'组合：锋利+轻快 / 锋利+坚韧 / 轻快+坚韧 / 三枚全套，各有共鸣加成')+'</div>';
+  // 敌人机制图鉴（玩法优化0821）：面板常驻可查，数值与 combat.js 实现同源
+  const bestHtml='<div style="margin:6px 0 2px;font-size:12px;color:#a8c4e2"><b>👾 敌人图鉴</b></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:3px 14px;font-size:11px;color:#8a93a3;line-height:1.6">'+
+    bestiaryEntries().map(s=>'<span>'+s.icon+' <b style="color:#a8b8c8">'+s.label+'</b> '+s.detail+'</span>').join('')+'</div>';
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
     '<span><span data-tutorial="1" style="cursor:pointer;color:#8ab8ff;margin-right:10px;font-size:12px">📖 教程</span><span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></span></div>'+
@@ -670,6 +685,7 @@ function renderPanel(){
     '<div style="margin:6px 0 2px;font-size:12px;color:#a8c4e2"><b>💰 试炼币来源</b></div>'+
     '<div style="display:flex;flex-wrap:wrap;gap:3px 14px;font-size:11px;color:#8a93a3;line-height:1.6">'+
     coinSources(st).map(s=>'<span>'+s.icon+' <b style="color:#a8b8c8">'+s.label+'</b> '+s.detail+'</span>').join('')+'</div>'+
+    bestHtml+
     '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
     // 波次挑战（玩法优化0281-0311）：可选挑战节奏，死亡即结束，纪录存本机
     '<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,120,90,.1);border:1px solid rgba(255,120,90,.3);border-radius:8px;padding:8px 10px;margin:8px 0">'+
