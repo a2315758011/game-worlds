@@ -258,6 +258,18 @@ export function upgradePreview(st,key){
   return null;
 }
 
+// 词条购买前后属性展示（玩法优化0631）：未拥有词条卡显示按当前Build（已镶词条+共鸣）试算的实战数值变化，只列受影响项；已拥有/非法键返回 null
+export function runePreview(st,key){
+  if(!(RUNES[key]||RUNES_RARE[key])||hasRune(st,key))return null;
+  const pct=v=>Math.round(v*100)+'%';
+  const names={dmg:'伤害',cd:'冷却',hp:'生命'};
+  const cur={dmg:runeMult(st,'dmg'),cd:runeMult(st,'cd'),hp:runeMult(st,'hp')};
+  const st2=Object.assign({},st,{runes:(Array.isArray(st&&st.runes)?st.runes:[]).concat(key)});
+  return ['dmg','cd','hp']
+    .map(k=>({label:names[k],cur:pct(cur[k]),next:pct(runeMult(st2,k))}))
+    .filter(x=>x.cur!==x.next);
+}
+
 // ---------- 波次挑战（玩法优化0281/0286/0291/0296/0301/0306/0311） ----------
 // 在试炼系统上叠加可选挑战节奏：预告→准备期→刷一波→清空结算→下一波，死亡或手动停止即结束。
 // 只用 combat 模块既有公开接口（combatSpawnOne/combatStats/combatDebug/makeBossCfg），不改刷怪内核。
@@ -566,10 +578,12 @@ function renderPanel(){
     const refund=RUNES_RARE[k]?RUNE_RECYCLE.rare:RUNE_RECYCLE.common;
     const armed=own&&recycleArm===k; // 装备回收（0596）：两步确认，第一次点进确认态，再点执行
     const sp=!own&&k===spKey, spCost=sp?specialPriceOf(k):0; // 0616 特惠态：未拥有且是今日特惠
+    const pv=!own?runePreview(st,k):null; // 0631 购买前后属性：未拥有卡显示按当前Build试算的实战变化
     return '<button type="button" data-rune="'+k+'" style="flex:1;border:1px solid '+(armed?'rgba(255,120,90,.8)':(sp?'rgba(255,200,80,.6)':border+(own?'.6)':'.2)')))+';border-radius:10px;padding:10px 6px;background:'+(own?(armed?'rgba(255,120,90,.15)':'rgba('+(rare?'190,120,255':'120,220,150')+',.12)'):(sp?'rgba(255,200,80,.1)':'rgba(255,255,255,.06)'))+';color:'+(own?(armed?'#ff9d80':(rare?'#d9a8ff':'#9fd48a')):'#e8eef6')+';cursor:pointer;text-align:center">'+
       '<div style="font-size:22px">'+r.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+r.name+'</b>'+(rare?' <span style="font-size:9px;color:#d9a8ff;border:1px solid rgba(190,120,255,.5);border-radius:4px;padding:0 3px">稀有</span>':'')+(sp?' <span style="font-size:9px;color:#ffd88a;border:1px solid rgba(255,200,80,.5);border-radius:4px;padding:0 3px">🏷️今日特惠</span>':'')+'</div>'+
       '<div style="font-size:11px;color:#a8c4e2">'+r.desc+'</div>'+
-      (own?(armed?'<div style="font-size:10px;color:#ff9d80;margin-top:2px">再点确认回收 +'+refund+'💰</div>':'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌 · ♻️回收 +'+refund+'💰</div>'):(sp?'<div style="font-size:10px;color:#ffd88a;margin-top:2px">🏷️ 特惠 💰'+spCost+'（原 '+cost+'）</div>':'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>'))+'</button>';
+      (own?(armed?'<div style="font-size:10px;color:#ff9d80;margin-top:2px">再点确认回收 +'+refund+'💰</div>':'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌 · ♻️回收 +'+refund+'💰</div>'):(sp?'<div style="font-size:10px;color:#ffd88a;margin-top:2px">🏷️ 特惠 💰'+spCost+'（原 '+cost+'）</div>':'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>'))+
+      (!own&&pv?'<div style="font-size:10px;color:#8fd0ff;margin-top:2px">实战 '+pv.map(x=>x.label+' '+x.cur+'→'+x.next).join(' · ')+'</div>':'')+'</button>';
   };
   const runeCards=Object.keys(RUNES).map(k=>runeCard(k,RUNE_COST,false)).join('');
   const rareCards=Object.keys(RUNES_RARE).map(k=>runeCard(k,RUNE_RARE_COST,true)).join('');

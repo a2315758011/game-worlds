@@ -4370,5 +4370,32 @@ console.log('套件103：每日轮换特惠');
   const s2=trial.newTrialState(); s2.coins=200;
   ok(trial.buyRune(s2,'fury')===true&&s2.coins===50,'不传价走原价扣150币');
 }
+// ---------- 套件104：词条购买前后属性展示（玩法优化0631未拥有词条卡实战预览） ----------
+console.log('套件104：词条购买前后属性展示');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 新档预览锋利：仅伤害 100%→108%，冷却/生命不变被过滤
+  const p1=trial.runePreview(trial.newTrialState(),'sharp');
+  ok(p1.length===1&&p1[0].label==='伤害'&&p1[0].cur==='100%'&&p1[0].next==='108%','新档锋利预览仅伤害 100%→108%');
+  // 已拥有返回 null；非法键返回 null
+  const so=trial.newTrialState(); so.runes=['sharp'];
+  ok(trial.runePreview(so,'sharp')===null&&trial.runePreview(trial.newTrialState(),'nope')===null,'已拥有与非法键返回null');
+  // 乘算叠加：已有锋利（108%）再买狂热 1.08×1.15=1.242→124%，仅伤害一项
+  const p3=trial.runePreview(so,'fury');
+  ok(p3.length===1&&p3[0].label==='伤害'&&p3[0].cur==='108%'&&p3[0].next==='124%','锋利档狂热预览 108%→124%');
+  // 共鸣联动：已有锋利再买轻快，0.92×0.95（疾风利刃）=0.874→87%，仅冷却一项
+  const p4=trial.runePreview(so,'swift');
+  ok(p4.length===1&&p4[0].label==='冷却'&&p4[0].cur==='100%'&&p4[0].next==='87%','锋利档轻快预览含共鸣 100%→87%');
+  // 全套+狂热：当前伤害 1.08×1.05（攻守兼备）×1.05（全套共鸣）=1.1907→119%，加狂热 ×1.15=1.369→137%；狂热只改伤害故仅一项
+  const s5=trial.newTrialState(); s5.runes=['sharp','swift','tough'];
+  const p5=trial.runePreview(s5,'fury');
+  ok(p5.length===1&&p5[0].label==='伤害'&&p5[0].cur==='119%'&&p5[0].next==='137%','全套档狂热预览含共鸣伤害 119%→137%');
+  // 生命词条：新档坚韧仅生命 100%→110%
+  const p6=trial.runePreview(trial.newTrialState(),'tough');
+  ok(p6.length===1&&p6[0].label==='生命'&&p6[0].cur==='100%'&&p6[0].next==='110%','新档坚韧预览仅生命 100%→110%');
+  // 面板接入：runeCard 未拥有卡调用 runePreview 渲染「实战」预览行
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes('const pv=!own?runePreview(st,k):null')&&tsrc.includes("实战 '+pv.map(x=>x.label+' '+x.cur+'→'+x.next)"),'词条卡接入购买前后实战预览行');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
