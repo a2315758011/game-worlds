@@ -48,4 +48,16 @@ wss.on('connection', ws => {
 
 function ITEMS_OK(k) { return ['tree','rock','house','torch','flower','lamp'].includes(k); }
 
+// 优雅退出：收到 SIGTERM/SIGINT（探针超时强杀、手动停止）时先关连接再退出，
+// 端口随 server.close() 自动释放，进程以退出码 0 结束，避免被误判为崩溃。
+function shutdown(sig) {
+  console.log('收到 ' + sig + '，正在优雅退出…');
+  for (const [w] of players) w.terminate();
+  wss.close();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 500).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 server.listen(PORT, () => console.log('游戏服务器已启动: 端口 ' + PORT));
