@@ -4301,5 +4301,28 @@ console.log('套件100：装备回收');
   const sum=trial.recycleRune(s4,'sharp')+trial.recycleRune(s4,'swift')+trial.recycleRune(s4,'tough');
   ok(sum===120&&s4.runes.length===0,'连枚回收三普通共返120币');
 }
+// ---------- 套件101：金币来源说明（玩法优化0601面板汇总收入途径） ----------
+console.log('套件101：金币来源说明');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 新档：五项来源齐全，贪婪无层时显示通用说明
+  const s0=trial.newTrialState();
+  const c0=trial.coinSources(s0);
+  ok(c0.length===5&&c0.map(x=>x.label).join()==='击杀怪物,波次通关,阶段目标,宗师里程碑,装备回收','五项来源齐全且顺序稳定');
+  ok(c0[0].detail.includes('贪婪天赋每层 +15%')&&!c0[0].detail.includes('层收益'),'无贪婪层时显示通用说明');
+  // 击杀文案与 killReward 公式同源：5+强度/20
+  ok(c0[0].detail.includes('5+强度/20')&&trial.killReward(100).coins===10,'击杀文案与奖励公式一致（强度100得10币）');
+  // 贪婪层联动：2层 → +30%，与 grantKill 实际乘算一致（10×1.3=13）
+  const s1=trial.newTrialState(); s1.perks.coin=2;
+  ok(trial.coinSources(s1)[0].detail.includes('贪婪天赋 2 层收益 +30%'),'贪婪2层文案显示+30%');
+  const before=trial.newTrialState(); before.perks.coin=2; before.coins=0;
+  trial.grantKill(before,100);
+  ok(before.coins===13,'贪婪2层实际击杀收益13币（10×1.3）');
+  // 波次/宗师/回收文案与数值函数同源
+  const c1=trial.coinSources(trial.newTrialState());
+  ok(c1[1].detail.includes('10+5×波数')&&c1[1].detail.includes('×1.5')&&trial.waveClearBonus(3,null)===25,'波次文案与通关奖励公式一致（第3波25币）');
+  ok(c1[3].detail.includes('每 50 杀 +100')&&trial.MASTERY_STEP===50&&trial.MASTERY_REWARD===100,'宗师文案与里程碑常量一致');
+  ok(c1[4].detail.includes('普通 +40 / 稀有 +75')&&trial.RUNE_RECYCLE.common===40&&trial.RUNE_RECYCLE.rare===75,'回收文案与回收定价一致');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

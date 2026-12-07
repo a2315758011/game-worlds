@@ -12,6 +12,7 @@
 // 装备打造系统（玩法优化0581）：击杀掉精铁，材料+试炼币在打造台随机打造未拥有的词条，获取词条的第二条路。
 // 装备对比面板（玩法优化0586）：武器卡显示按当前 Build 试算的实战伤害/冷却（含强化/专精/词条/封顶），换装前直接对比。
 // 装备回收（玩法优化0596）：已镶嵌词条可两步确认回收，按直购价五折返还试炼币（普通40/稀有75），共鸣自动重算。
+// 金币来源说明（玩法优化0601）：面板汇总展示全部试炼币获取途径与规则，收入构成一目了然。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -91,6 +92,17 @@ export function recycleRune(st,key){
 }
 // 当前已触发的组合键列表（全套共鸣与两两组合可同时生效）
 export function activeRunes(st){ return Object.keys(RUNE_COMBOS).filter(k=>RUNE_COMBOS[k].keys.every(r=>hasRune(st,r))); }
+// 金币来源说明（玩法优化0601）：汇总当前生效的全部试炼币获取途径，规则文案与实际数值函数同源
+export function coinSources(st){
+  const greedy=st&&st.perks&&st.perks.coin||0;
+  return [
+    {icon:'⚔️',label:'击杀怪物',detail:'按强度 5+强度/20'+(greedy>0?('，贪婪天赋 '+greedy+' 层收益 +'+(greedy*15)+'%'):'（贪婪天赋每层 +15%）')},
+    {icon:'🌊',label:'波次通关',detail:'基础 10+5×波数（丰饶词缀 ×1.5，神速 +15 / 无伤 +10）'},
+    {icon:'🎯',label:'阶段目标',detail:'累计击杀里程碑，一次性 50~800 试炼币'},
+    {icon:'🏆',label:'宗师里程碑',detail:'满级后每 '+MASTERY_STEP+' 杀 +'+MASTERY_REWARD},
+    {icon:'♻️',label:'装备回收',detail:'普通 +'+RUNE_RECYCLE.common+' / 稀有 +'+RUNE_RECYCLE.rare},
+  ];
+}
 function runeMult(st,kind){
   let m=1;
   for(const k of (Array.isArray(st&&st.runes)?st.runes:[])){ const r=RUNES[k]||RUNES_RARE[k]; m*=(r&&r[kind])||1; } // 词条自身系数（普通+稀有，0576）
@@ -562,6 +574,10 @@ function renderPanel(){
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:rgba(255,255,255,.12);border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#6fb648;box-shadow:0 0 6px rgba(140,220,110,.55)"></div></div>'+
     '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?('🎯 宗师之路：'+(st.mastery||0)+' 杀 · 下一里程碑还差 '+(MASTERY_STEP-(st.mastery||0)%MASTERY_STEP)+' 杀（每'+MASTERY_STEP+'杀 +'+MASTERY_REWARD+'💰）'):('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
+    // 金币来源说明（玩法优化0601）：全部试炼币获取途径与规则汇总展示
+    '<div style="margin:6px 0 2px;font-size:12px;color:#a8c4e2"><b>💰 试炼币来源</b></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:3px 14px;font-size:11px;color:#8a93a3;line-height:1.6">'+
+    coinSources(st).map(s=>'<span>'+s.icon+' <b style="color:#a8b8c8">'+s.label+'</b> '+s.detail+'</span>').join('')+'</div>'+
     '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
     // 波次挑战（玩法优化0281-0311）：可选挑战节奏，死亡即结束，纪录存本机
     '<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,120,90,.1);border:1px solid rgba(255,120,90,.3);border-radius:8px;padding:8px 10px;margin:8px 0">'+
