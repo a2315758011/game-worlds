@@ -4096,5 +4096,34 @@ console.log('套件94：成长方案重置（0556强化重置返还70%）');
   s3.coins=60;
   ok(trial.applyUpgrade(s3,'dmg')&&s3.upg.dmg===1,'重置后可重新购买强化');
 }
+// ---------- 套件95：武器类型差异（玩法优化0561三把武器伤害/冷却取舍可随时切换） ----------
+console.log('套件95：武器类型差异');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 武器表齐全：三把，系数各就位
+  ok(trial.WEAPONS&&Object.keys(trial.WEAPONS).length===3&&trial.WEAPONS.sword.dmg===1&&trial.WEAPONS.sword.cd===1&&trial.WEAPONS.hammer.dmg===1.25&&trial.WEAPONS.hammer.cd===1.2&&trial.WEAPONS.dagger.dmg===0.85&&trial.WEAPONS.dagger.cd===0.8,'武器表三把齐全（长剑1/1、重锤1.25/1.2、双刃0.85/0.8）');
+  // 新档默认长剑；未知武器键（老档）按长剑兜底
+  const s0=trial.newTrialState();
+  ok(s0.weapon==='sword'&&trial.weaponDmg({})===1&&trial.weaponCd({weapon:'xxx'})===1,'新档默认长剑且未知武器键兜底长剑');
+  // 切换：合法键生效、非法键拒绝
+  ok(trial.chooseWeapon(s0,'hammer')&&s0.weapon==='hammer','重锤切换生效');
+  ok(trial.chooseWeapon(s0,'axe')===false&&s0.weapon==='hammer','非法武器键拒绝且不改动');
+  // 重锤伤害加成：dmg1 基础 (1+0.10)×1.25=1.375
+  const s1={...trial.newTrialState(),upg:{dmg:1,hp:0,cd:0},weapon:'hammer'};
+  ok(Math.abs(trial.dmgMult(s1)-1.375)<1e-9,'重锤下伤害 1.1×1.25=1.375');
+  // 双刃冷却：cd1 基础 (1-0.08)×0.8=0.736
+  const s2={...trial.newTrialState(),upg:{dmg:0,hp:0,cd:1},weapon:'dagger'};
+  ok(Math.abs(trial.cdMult(s2)-0.736)<1e-9,'双刃下冷却 0.92×0.8=0.736');
+  // 封顶不变：极值Build+重锤仍被 ×2.5 封顶（(1+0.15×5)×1.24×1.25=2.7125 → 2.5）
+  const s3={...trial.newTrialState(),upg:{dmg:5,hp:0,cd:0},spec:'dmg',perks:{dmg:3,hp:0,cd:0,coin:0,xp:0},weapon:'hammer'};
+  ok(trial.dmgMult(s3)===2.5,'极值Build重锤伤害仍封顶2.5');
+  // 预览含武器：重锤新档伤害预览 当前 100%×1.25=125%，下一级 110%×1.25=137.5→138%
+  const pv=trial.upgradePreview({...trial.newTrialState(),weapon:'hammer'},'dmg');
+  ok(pv&&pv.cur==='125%'&&pv.next==='138%','重锤下属性预览含武器加成（125%→138%）');
+  // 重置不影响武器
+  const s4={...trial.newTrialState(),weapon:'dagger',upg:{dmg:1,hp:0,cd:0}};
+  trial.resetUpgrades(s4);
+  ok(s4.weapon==='dagger','重置强化不影响已选武器');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

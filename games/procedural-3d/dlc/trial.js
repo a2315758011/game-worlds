@@ -6,6 +6,7 @@
 // 满级后成长目标（玩法优化0546）：宗师之路——满级后击杀累计宗师点，每50杀发里程碑奖，长线不断档。
 // 属性变化预览（玩法优化0551）：强化按钮显示「当前→下一级」真实数值（含专精/天赋加成），买前看得见提升。
 // 成长方案重置（玩法优化0556）：三系强化可付费重置，返还已花费试炼币的 70%，选错路线有回头路；专精与天赋不受影响。
+// 武器类型差异（玩法优化0561）：长剑/重锤/双刃三把武器伤害与冷却各有取舍，可随时切换；伤害×2.5 封顶与冷却 0.5 下限不变，极值端武器收益收敛。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -41,6 +42,12 @@ export const SPECS={
 // 宗师之路（玩法优化0546）：满级后每 MASTERY_STEP 次击杀发一个里程碑奖 MASTERY_REWARD 试炼币
 export const MASTERY_STEP=50;
 export const MASTERY_REWARD=100;
+// 武器类型差异（玩法优化0561）：三把武器伤害/冷却各有取舍，可随时切换（新手友好，试错零成本）
+export const WEAPONS={
+  sword:{name:'长剑',icon:'⚔️',dmg:1,cd:1,desc:'均衡制式：伤害与冷却无修正'},
+  hammer:{name:'重锤',icon:'🔨',dmg:1.25,cd:1.2,desc:'重击流：技能伤害 +25%，冷却 +20%'},
+  dagger:{name:'双刃',icon:'🗡️',dmg:0.85,cd:0.8,desc:'迅捷流：技能伤害 -15%，冷却 -20%'},
+};
 // 升到 level+1 级所需经验（0521 优化曲线：30+20L+2L²，前期升级更快正反馈足，10级后逐步拉开长线目标）
 // 前5级 52/78/108/142/180 均快于旧线性曲线（60/100/140/180/220），20级累计约1.05万（旧8800，+20%）
 export function xpNeed(level){ return 30+20*level+2*level*level; }
@@ -55,7 +62,7 @@ export function killReward(maxhp){
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
     perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null,
-    mastery:0,masteryDone:0};
+    mastery:0,masteryDone:0,weapon:'sword'};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -125,11 +132,19 @@ export function chooseSpec(st,key){
   if(st.spec||!SPECS[key])return false;
   st.spec=key; return true;
 }
+// 切换武器（0561）：可随时切换，非法键返回 false；未知武器键（老档）按长剑兜底
+export function chooseWeapon(st,key){
+  if(!WEAPONS[key])return false;
+  st.weapon=key; return true;
+}
+export function weaponDmg(st){ return (WEAPONS[st&&st.weapon]||WEAPONS.sword).dmg; }
+export function weaponCd(st){ return (WEAPONS[st&&st.weapon]||WEAPONS.sword).cd; }
 // 强化真实数值（均有上限）：伤害×2.5 封顶、生命 300 封顶、冷却 -52% 封顶；天赋与商店乘算/叠加
 // 0531 专精：选中线每级效果 +50%（0.10→0.15 / 20→30 / 0.08→0.12），封顶不变
-export function dmgMult(st){ const per=st.spec==='dmg'?0.15:0.10; return Math.min(2.5,(1+per*st.upg.dmg)*(1+0.08*(st.perks&&st.perks.dmg||0))); }
+// 0561 武器：伤害/冷却系数乘算进最终值，封顶与下限仍作用于含武器的结果（极值端武器收益收敛，中盘差异明显）
+export function dmgMult(st){ const per=st.spec==='dmg'?0.15:0.10; return Math.min(2.5,(1+per*st.upg.dmg)*(1+0.08*(st.perks&&st.perks.dmg||0))*weaponDmg(st)); }
 export function hpMax(st){ const per=st.spec==='hp'?30:20; return Math.min(300,100+per*st.upg.hp+20*(st.perks&&st.perks.hp||0)); }
-export function cdMult(st){ const per=st.spec==='cd'?0.12:0.08; return Math.max(0.5,(1-per*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))); }
+export function cdMult(st){ const per=st.spec==='cd'?0.12:0.08; return Math.max(0.5,(1-per*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))*weaponCd(st)); }
 
 // 属性变化预览（玩法优化0551）：返回强化线「当前→下一级」真实数值（含专精/天赋加成与封顶），满级返回 null
 export function upgradePreview(st,key){
@@ -191,7 +206,8 @@ export function initTrial(ctx){
     if(saved&&typeof saved==='object'){ st={...newTrialState(),...saved,
       upg:{...newTrialState().upg,...(saved.upg||{})},
       perks:{...newTrialState().perks,...(saved.perks||{})}};
-      if(!SPECS[st.spec])st.spec=null; } // 0531 非法专精键清洗（老档无 spec 字段自然为 null）
+      if(!SPECS[st.spec])st.spec=null; // 0531 非法专精键清洗（老档无 spec 字段自然为 null）
+      if(!WEAPONS[st.weapon])st.weapon='sword'; } // 0561 非法/缺失武器键清洗为长剑（老档无需迁移）
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
@@ -207,7 +223,7 @@ export function onKill(maxhp,combo){ // combat.js 本地击杀回调：先挂起
 export function trialDiff(){ return stageDiff(st.stageDone); } // 提供给 combat.js 的刷怪难度
 export function cdMultLive(){ return cdMult(st); }             // 提供给主脚本 playSkill
 export function trialInfo(){ return {level:st.level,xp:st.xp,next:xpNeed(st.level),coins:st.coins,
-  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,mastery:st.mastery||0,masteryDone:st.masteryDone||0,
+  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,weapon:st.weapon,mastery:st.mastery||0,masteryDone:st.masteryDone||0,
   stageName:st.stageDone>=TRIAL_STAGES.length?'已通关':TRIAL_STAGES[st.stageDone].n}; }
 
 function applyUpgrades(){
@@ -218,7 +234,7 @@ function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
     perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec,
-    mastery:st.mastery,masteryDone:st.masteryDone})); }catch(e){}
+    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -425,6 +441,16 @@ function renderPanel(){
     specHtml='<div style="margin:10px 0 4px;font-size:12px;color:#b9a8ff"><b>🧬 职业专精（三选一，选定后永久生效不可更改）</b></div>'+
       '<div style="display:flex;gap:8px">'+cards+'</div>';
   }
+  // 武器类型差异（玩法优化0561）：三把武器随时切换，伤害/冷却各有取舍
+  const weaponCards=Object.keys(WEAPONS).map(k=>{
+    const w=WEAPONS[k], cur=st.weapon===k;
+    return '<button type="button" data-weapon="'+k+'" style="flex:1;border:1px solid '+(cur?'rgba(255,200,80,.6)':'rgba(255,255,255,.2)')+';border-radius:10px;padding:10px 6px;background:'+(cur?'rgba(255,200,80,.14)':'rgba(255,255,255,.06)')+';color:'+(cur?'#ffd88a':'#e8eef6')+';cursor:pointer;text-align:center">'+
+      '<div style="font-size:22px">'+w.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+w.name+'</b></div>'+
+      '<div style="font-size:11px;color:#a8c4e2">'+w.desc+'</div>'+
+      (cur?'<div style="font-size:10px;color:#ffd88a;margin-top:2px">使用中</div>':'')+'</button>';
+  }).join('');
+  const weaponHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>⚔️ 武器（随时切换，伤害与冷却各有取舍）</b></div>'+
+    '<div style="display:flex;gap:8px">'+weaponCards+'</div>';
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
     '<span id="trialClose" style="cursor:pointer;color:#8a93a3">✕</span></div>'+
@@ -444,6 +470,7 @@ function renderPanel(){
     '</div>'+
     perkHtml+
     specHtml+
+    weaponHtml+
     '<div style="margin:10px 0 4px;font-size:12px;color:#a8c4e2"><b>强化（试炼币购买，立即生效）</b></div>'+ups+
     (spentUpgrades(st)>0?'<div style="display:flex;justify-content:flex-end;margin:6px 0"><button type="button" id="trialReset" style="border:1px solid rgba(255,120,90,.4);border-radius:8px;padding:5px 10px;background:'+(resetArmed?'#d96b4f':'rgba(255,255,255,.08)')+';color:'+(resetArmed?'#fff':'#a8b8c8')+';font-size:11px;cursor:pointer">'+(resetArmed?'确认重置？返还 '+Math.floor(spentUpgrades(st)*RESET_REFUND)+' 💰（再点一次）':'🔄 重置强化（返还 '+Math.floor(spentUpgrades(st)*RESET_REFUND)+' 💰）')+'</button></div>':'')+
     '</div>';
@@ -452,6 +479,13 @@ function renderPanel(){
     b.onclick=()=>{
       const key=b.getAttribute('data-spec');
       if(chooseSpec(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast('🧬 '+SPECS[key].name+'已定型：'+SPECS[key].desc); }
+    };
+  });
+  // 武器切换（玩法优化0561）：点卡即换，伤害/冷却立即生效
+  panel.querySelectorAll('[data-weapon]').forEach(b=>{
+    b.onclick=()=>{
+      const key=b.getAttribute('data-weapon');
+      if(chooseWeapon(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(WEAPONS[key].icon+' 已切换为'+WEAPONS[key].name+'：'+WEAPONS[key].desc); }
     };
   });
   panel.querySelectorAll('[data-perk]').forEach(b=>{
@@ -483,5 +517,5 @@ function renderPanel(){
   };
 }
 // 供测试与调试
-export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec}; }
+export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon}; }
 export function trialTestReset(){ st=newTrialState(); wave=null; if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
