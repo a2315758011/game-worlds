@@ -58,9 +58,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   </div>
 </div>
 <script>
-setTimeout(function(){
-  if(!window.__lg30ok){var d=document.getElementById('loadfail');if(d)d.style.display='flex';}
-},9000);
+(function(){
+  var t0=Date.now();
+  var lfTimer=setInterval(function(){
+    var d=document.getElementById('loadfail');if(!d){clearInterval(lfTimer);return;}
+    if(window.__lg30ok){d.style.display='none';clearInterval(lfTimer);return;}
+    if(Date.now()-t0>9000)d.style.display='flex';
+  },1000);
+})();
 </script>
 
 <script type="module">
@@ -138,7 +143,7 @@ addEventListener('resize', ()=>{camera.aspect=innerWidth/innerHeight;camera.upda
 
 const ARENA = 72, GRID = 4;
 const mat = (c,e=0.55)=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:e});
-const box = (w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+const box = (w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),(c&&c.isMaterial)?c:mat(c));
 const V3 = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const dist2 = (a,b)=>{const dx=a.x-b.x,dz=a.z-b.z;return Math.sqrt(dx*dx+dz*dz);};
 
@@ -164,7 +169,7 @@ const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas
   const whites=['#d2dde4','#e8f0f4','#c8d6de','#e0eaf0','#d6e2ea'];
   for(let k=0;k<150;k++){
     g.fillStyle=whites[k%whites.length];
-    g.globalAlpha=.3+Math.random()*.3;
+    g.globalAlpha=.45+Math.random()*.35;
     g.beginPath();
     g.ellipse(Math.random()*512,Math.random()*512,14+Math.random()*46,10+Math.random()*30,Math.random()*3,0,7);
     g.fill();
@@ -178,7 +183,7 @@ const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas
     g.fill();
   }
   // 风吹雪痕笔触
-  g.strokeStyle='rgba(160,180,196,.4)';g.lineWidth=1.4;
+  g.strokeStyle='rgba(150,175,195,.55)';g.lineWidth=1.6;
   for(let k=0;k<300;k++){
     const x=Math.random()*512,y=Math.random()*512;
     g.beginPath();g.moveTo(x,y);g.lineTo(x+8+Math.random()*20,y+(Math.random()-.5)*6);g.stroke();
@@ -1086,8 +1091,6 @@ reset();
 updateHUD();
 tick();
 window.__lg30ok=true;
-window.__dbg={scene,camera,renderer,player,sun,ground};
-window.__errs=[];const _oe=console.error;console.error=(...a)=>{window.__errs.push(a.map(x=>String(x).slice(0,300)).join(' '));_oe(...a);};
 </script>
 </body>
 </html>
