@@ -12,7 +12,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1a120b;col
 canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) saturate(.88) brightness(.93) contrast(1.1)}
 #vig{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(15,8,4,.65) 100%)}
 #hud{position:fixed;left:14px;top:14px;z-index:2;padding:8px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a}
-#tip{position:fixed;right:14px;top:14px;z-index:2;padding:8px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10c8;font-size:11px;font-weight:700;color:#cbb684;text-shadow:0 1px 2px #000;text-align:right;box-shadow:0 2px 6px #000a}
+#tip{position:fixed;right:14px;top:14px;z-index:5;display:flex;flex-direction:column;align-items:flex-end}
+#tipQ{width:32px;height:32px;border-radius:50%;border:3px solid #120a05;background:#c8922ee8;color:#2a1c10;font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:0 2px 6px #000a;line-height:1}
+#tipBody{display:none;margin-top:8px;padding:8px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10f0;font-size:11px;font-weight:700;color:#cbb684;text-shadow:0 1px 2px #000;text-align:right;box-shadow:0 2px 6px #000a;max-width:min(78vw,420px)}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);padding:10px 16px;border:3px solid #120a05;border-radius:10px;background:#e8d5a3;color:#4a3418;font-size:13px;font-weight:850;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3;box-shadow:0 3px 8px #000c}
 #joy{position:fixed;left:22px;bottom:26px;width:112px;height:112px;border-radius:50%;background:#2a1c1055;border:2px solid #120a05;z-index:3;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#e8d5a3ee;border:3px solid #120a05;box-shadow:0 3px 0 #000}
@@ -113,7 +115,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭 · G 射箭 · F 钓鱼 · J 图鉴 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div>
+<div id="tip"><div id="tipQ">?</div><div id="tipBody">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭 · G 射箭 · F 钓鱼 · J 图鉴 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div></div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -3981,6 +3983,14 @@ let fpsShown = false, fpsFrames = 0, fpsLast = performance.now();
 const fpsToggle = () => { fpsShown = !fpsShown; fpsBox.style.display = fpsShown ? 'block' : 'none'; };
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'o' && !e.repeat) fpsToggle(); });
 fpsBtn.addEventListener('pointerdown', e => { e.preventDefault(); fpsToggle(); });
+// 右上角教程：点问号展开/收起
+{
+  const tipQ = document.getElementById('tipQ'), tipBody = document.getElementById('tipBody');
+  const toggleTip = () => { tipBody.style.display = tipBody.style.display === 'none' || !tipBody.style.display ? 'block' : 'none'; };
+  tipQ.addEventListener('click', e => { e.stopPropagation(); toggleTip(); });
+  tipQ.addEventListener('pointerdown', e => e.stopPropagation());
+  document.addEventListener('pointerdown', e => { if (tipBody.style.display === 'block' && !tipBody.contains(e.target)) tipBody.style.display = 'none'; });
+}
 
 // ---------- 主循环 ----------
 const clock = new THREE.Clock();
