@@ -567,6 +567,11 @@ export function validateMap(data) {
       }
     }
   }
+  // 球换位间隔（可选）：0~120 秒，0=不换位；缺省按10秒
+  if (data.reposSec !== undefined) {
+    if (typeof data.reposSec !== 'number' || !Number.isFinite(data.reposSec) || data.reposSec < 0 || data.reposSec > 120)
+      return '球换位间隔需在 0~120 秒之间（0=不换位）';
+  }
   return null; // 合法
 }
 

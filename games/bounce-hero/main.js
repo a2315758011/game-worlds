@@ -877,10 +877,11 @@ function loop(now) {
     }
   }
   }
-  // 每10秒弹珠在主人区域内随机换一次位（2026-12-05 用户定：卡住也不至于一直停在那）
+  // 弹珠在主人区域内随机换位：间隔可由地图配置（编辑器「球换位间隔」），0=不换位；老地图默认10秒
   if (cmapZones.length) {
+    const reposIv = (G.cmap && Number.isFinite(G.cmap.reposSec)) ? G.cmap.reposSec : 10;
     G.reposT += dt;
-    if (G.reposT >= 10) {
+    if (reposIv > 0 && G.reposT >= reposIv) {
       G.reposT = 0;
       for (const b of G.balls) {
         const zone = b.owner != null ? cmapZones[b.owner] : null;
