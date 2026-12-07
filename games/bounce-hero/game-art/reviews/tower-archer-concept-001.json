@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "assetId": "tower-archer",
+  "attemptId": "tower-archer-concept-001",
+  "status": "rejected-as-approved-master",
+  "provenance": {
+    "tool": "OpenAI image generation",
+    "file": "a_clean_transparent_background_3d_chibi_cartoon_ga.png",
+    "sha256": "75eac87455ac2d6d7c34290b7076050c2f5fd04920bfc14be70021f4d84a760e",
+    "dimensions": [
+      1254,
+      1254
+    ],
+    "format": "PNG RGBA"
+  },
+  "checks": {
+    "alphaChannel": "PASS",
+    "transparentPixels": 910237,
+    "nonzeroAlphaPixels": 662279,
+    "fullyOpaquePixels": 175,
+    "alphaBoundingBox": [
+      0,
+      17,
+      1242,
+      1226
+    ],
+    "safeMargin": "FAIL",
+    "silhouette": "VISUAL REVIEW NEEDED",
+    "animation": "NOT PRODUCED",
+    "editableLayers": "NOT PRODUCED",
+    "runtimeScale": "NOT TESTED"
+  },
+  "findings": [
+    "Alpha channel exists and transparent pixels are present.",
+    "Subject touches the left image boundary; safe margin and complete silhouette cannot be certified.",
+    "This is a single concept render, not a dynamic unit deliverable.",
+    "Do not use as Runtime sprite or Approved Master."
+  ],
+  "nextAction": "Regenerate the archer with explicit transparent safety margins, then create coherent Idle/Attack/Hurt/Death strips and separate editable layers before approval."
+}
