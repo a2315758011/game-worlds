@@ -105,8 +105,7 @@
   <div id="toolbar">
     <button id="toolPath" class="on">🚪 怪物路线</button>
     <button id="toolWall">🧱 墙壁</button>
-    <button id="toolTower">🟩 塔区</button>
-    <button id="toolPlayer">🧍 玩家区域</button>
+     <button id="toolPlayer">🧍 玩家区域</button>
     <button id="toolErase">🧽 擦除</button>
     <button id="undoBtn" disabled>↩ 撤销</button>
     <button id="redoBtn" disabled>↪ 重做</button>
@@ -412,14 +411,13 @@ cv.addEventListener('lostpointercapture', finishStroke);
 // 工具切换
 function setTool(t) {
   state.tool = t;
-  for (const [id, key] of [['toolPath','path'],['toolWall','wall'],['toolTower','tower'],['toolPlayer','player'],['toolErase','erase']])
+  for (const [id, key] of [['toolPath','path'],['toolWall','wall'],['toolPlayer','player'],['toolErase','erase']])
     $(id).classList.toggle('on', key === t);
   draw();
 }
 $('toolPath').onclick = () => setTool('path');
 $('toolWall').onclick = () => setTool('wall');
-$('toolTower').onclick = () => setTool('tower');
-$('toolPlayer').onclick = () => setTool('player');
+ $('toolPlayer').onclick = () => setTool('player');
 $('toolErase').onclick = () => setTool('erase');
 $('undoBtn').onclick = undo;
 $('redoBtn').onclick = redo;
