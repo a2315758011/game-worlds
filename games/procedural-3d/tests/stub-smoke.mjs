@@ -4397,5 +4397,25 @@ console.log('套件104：词条购买前后属性展示');
   const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
   ok(tsrc.includes('const pv=!own?runePreview(st,k):null')&&tsrc.includes("实战 '+pv.map(x=>x.label+' '+x.cur+'→'+x.next)"),'词条卡接入购买前后实战预览行');
 }
+// ---------- 套件105：环境危险预警（玩法优化0641波次预告播报词缀效果数值） ----------
+console.log('套件105：环境危险预警');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 词缀波预告：含图标+名称+效果说明，精英标记与数量齐全
+  const m1=trial.wavePrepMsg(3,7,'swift',true);
+  ok(m1.includes('第 3 波预告')&&m1.includes('7 只怪')&&m1.includes('（含精英）'),'精英波预告含波次/数量/精英');
+  ok(m1.includes('💨迅捷·词缀（怪物移速 +35%）'),'词缀预告含效果数值说明');
+  // 各词缀效果数值都进预告：坚韧/狂暴/丰饶
+  ok(trial.wavePrepMsg(2,5,'tough',false).includes('🛡️坚韧·词缀（怪物生命 +40%）'),'坚韧预告含生命加成');
+  ok(trial.wavePrepMsg(2,5,'frenzy',false).includes('💢狂暴·词缀（怪物攻击 +30%）'),'狂暴预告含攻击加成');
+  ok(trial.wavePrepMsg(2,5,'rich',false).includes('💰丰饶·词缀（通关奖励 +50%）'),'丰饶预告含奖励加成');
+  // 第1波无词缀：明示「无词缀」且不含词缀标记
+  const m2=trial.wavePrepMsg(1,5,null,false);
+  ok(m2.includes('无词缀')&&!m2.includes('词缀（'),'首波预告明示无词缀');
+  // 预告期角标接入：prep 分支含词缀效果说明，战斗分支保持原样
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes("'+an+'（'+AFFIXES[s.affix].desc+'）'"),'待战角标预告期接入词缀效果');
+  ok(tsrc.includes("C.toast(wavePrepMsg(wave.n,wave.quota,wave.affix,wave.elite))"),'nextWave 接入预告文案纯函数');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

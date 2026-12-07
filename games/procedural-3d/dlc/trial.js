@@ -15,6 +15,7 @@
 // 金币来源说明（玩法优化0601）：面板汇总展示全部试炼币获取途径与规则，收入构成一目了然。
 // 金币消耗出口（玩法优化0606）：试炼币兑换精铁衔接打造台，满级全词条后金币仍有去处；兑换价比直购贵，纯消耗无套利。
 // 每日轮换特惠（玩法优化0616）：每天按日期轮换一枚词条八折特惠，给玩家每天打开面板的理由；特惠价仍高于回收价，无买卖套利。
+// 环境危险预警（玩法优化0641）：波次预告与待战角标播报词缀效果数值，玩家提前知道这波危险在哪。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -415,14 +416,20 @@ export function stopWaves(reason){
   if(panel&&panel.style.display==='flex')renderPanel();
   return true;
 }
+// 环境危险预警（玩法优化0641）：波次预告 toast 与待战角标播报词缀效果数值，玩家提前知道这波危险在哪
+// 波次预告文案（玩法优化0641）：纯函数供测试；词缀带效果说明，无词缀明示「无词缀」
+export function wavePrepMsg(n,quota,affixKey,elite){
+  const a=affixKey&&AFFIXES[affixKey];
+  return '📢 第 '+n+' 波预告：'+quota+' 只怪'+(elite?'（含精英）':'')+' '
+    +(a?a.icon+a.name+'·词缀（'+a.desc+'）':'无词缀')+'，'+WAVE_PREP+' 秒后来袭';
+}
 function nextWave(){ // 进入下一波的预告期
   wave.n++;
   wave.affix=rollAffix(wave.n);
   wave.elite=isEliteWave(wave.n);
   wave.quota=waveCount(wave.n)+(wave.elite?1:0); // 精英波多刷 1 只精英
   wave.phase='prep'; wave.t=WAVE_PREP; wave.spawned=0; wave.spawnT=0; wave.elapsed=0;
-  const an=wave.affix?AFFIXES[wave.affix].icon+AFFIXES[wave.affix].name+'·':'';
-  C.toast('📢 第 '+wave.n+' 波预告：'+wave.quota+' 只怪'+(wave.elite?'（含精英）':'')+' '+(wave.affix?an+'词缀':'')+'，'+WAVE_PREP+' 秒后来袭');
+  C.toast(wavePrepMsg(wave.n,wave.quota,wave.affix,wave.elite));
 }
 function spawnOneWave(){ // 刷一只本波怪：基础配置套词缀与精英放大，走 combatSpawnOne 完整实战流程
   if(!lastBaseMon)return false;
@@ -475,7 +482,7 @@ function refreshWaveChip(){ // 0306 战斗中可见的剩余敌人数
   const s=waveState();
   const an=s.affix?AFFIXES[s.affix].icon+AFFIXES[s.affix].name:'';
   waveChip.innerHTML=s.phase==='prep'
-    ?('⚔️ 第 '+s.n+' 波 '+s.t+'s 后来袭 · '+s.quota+' 只'+(s.affix?' '+an:'')+(s.elite?' ⭐精英':''))
+    ?('⚔️ 第 '+s.n+' 波 '+s.t+'s 后来袭 · '+s.quota+' 只'+(s.affix?' '+an+'（'+AFFIXES[s.affix].desc+'）':'')+(s.elite?' ⭐精英':''))
     :('⚔️ 第 '+s.n+' 波 剩余 '+s.remain+' 只'+(s.affix?' '+an:'')+(s.elite?' ⭐精英':''));
 }
 
