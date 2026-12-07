@@ -39,13 +39,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <div id="hud"></div>
-<div id="tip">空手开局：捡树枝石块 → 🧰合成斧子镐子 → 砍树采石建营地<br>饿了要吃肉：打猎鹿群或湖边按 E 钓鱼，篝火旁烤熟，按 F 吃肉<br>夜里很冷：怪物和狼会追着你跑，用墙和箭塔护住营地</div>
+<div id="tip">空手开局：捡树枝石块 → 🧰合成斧子镐子石矛 → 砍树采石建营地<br>饿了要吃肉：打猎鹿群或冰湖边按 E 凿鱼，篝火旁烤熟，按 F 吃肉<br>雪夜危机：狼怕火、陷阱护营地，冰屋里休息回血更快</div>
 <div id="toast"></div>
 <button id="atk">攻击</button>
 <div id="btns">
   <button id="bCraft">🧰 合成（C）</button>
   <button id="bWall">🪵 建墙 ×0</button>
   <button id="bTower">🏹 建箭塔 ×0</button>
+  <button id="bTrap">⚙️ 布陷阱 ×0</button>
+  <button id="bIgloo">🏔️ 建冰屋 ×0</button>
   <button id="bEat">🍖 吃烤肉（F）</button>
 </div>
 <div id="craft"><div class="panel"><h3>🧰 合成公式</h3><div id="recipes"></div><button id="closeCraft">关闭</button></div></div>
@@ -86,17 +88,17 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.1;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc9d1);
-scene.fog = new THREE.Fog(0x9bc9d1, 60, 160);
+scene.background = new THREE.Color(0xcfe0ea);
+scene.fog = new THREE.Fog(0xcfe0ea, 60, 160);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 400);
-const sun = new THREE.DirectionalLight(0xffe9c0, 1.45); sun.position.set(40,60,25);
+const sun = new THREE.DirectionalLight(0xdfeaff, 1.35); sun.position.set(40,60,25);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85;sun.shadow.camera.far=220;
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias=-0.0004;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x6a7a4a, .75));
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x8898a8, .8));
 /* 夜空星星 */
 const starGeo=new THREE.BufferGeometry();
 {
@@ -106,6 +108,15 @@ const starGeo=new THREE.BufferGeometry();
 }
 const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:1.3,transparent:true,opacity:0,fog:false}));
 scene.add(stars);
+/* 飘雪 */
+const snowGeo=new THREE.BufferGeometry();
+{
+  const sv=[];
+  for(let i=0;i<360;i++){const a=Math.random()*6.28,r=Math.random()*85;sv.push(Math.cos(a)*r,Math.random()*40,Math.sin(a)*r);}
+  snowGeo.setAttribute('position',new THREE.Float32BufferAttribute(sv,3));
+}
+const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.55,transparent:true,opacity:.85}));
+scene.add(snow);
 addEventListener('resize', ()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 const ARENA = 72, GRID = 4;
@@ -126,38 +137,38 @@ function labelSprite(text, bg='#e2574c'){
   s.scale.set(6,6,1);return s;
 }
 
-/* ---------- 地面与风景（魔兽争霸3 洛丹伦夏季风格） ---------- */
+/* ---------- 地面与风景（魔兽争霸3 野外生存合作：雪原冰原风格） ---------- */
 const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
 {
   const g=grassCanvas.getContext('2d');
-  g.fillStyle='#5a8a3e';
+  g.fillStyle='#dde6ec';
   g.fillRect(0,0,512,512);
-  // 手绘风深浅草地斑块
-  const greens=['#4e7c36','#649444','#568a3c','#6e9c48','#4a7434'];
-  for(let k=0;k<160;k++){
-    g.fillStyle=greens[k%greens.length];
-    g.globalAlpha=.25+Math.random()*.3;
+  // 雪地深浅斑块
+  const whites=['#d2dde4','#e8f0f4','#c8d6de','#e0eaf0','#d6e2ea'];
+  for(let k=0;k<150;k++){
+    g.fillStyle=whites[k%whites.length];
+    g.globalAlpha=.3+Math.random()*.3;
     g.beginPath();
     g.ellipse(Math.random()*512,Math.random()*512,14+Math.random()*46,10+Math.random()*30,Math.random()*3,0,7);
     g.fill();
   }
   g.globalAlpha=1;
-  // 泥土小径斑块
-  for(let k=0;k<10;k++){
-    g.fillStyle='rgba(122,94,58,.35)';
+  // 露出的枯草与泥土
+  for(let k=0;k<12;k++){
+    g.fillStyle='rgba(150,130,96,.3)';
     g.beginPath();
-    g.ellipse(Math.random()*512,Math.random()*512,18+Math.random()*30,12+Math.random()*20,Math.random()*3,0,7);
+    g.ellipse(Math.random()*512,Math.random()*512,14+Math.random()*24,8+Math.random()*16,Math.random()*3,0,7);
     g.fill();
   }
-  // 草叶笔触
-  g.strokeStyle='rgba(38,78,30,.4)';g.lineWidth=1.4;
-  for(let k=0;k<520;k++){
+  // 风吹雪痕笔触
+  g.strokeStyle='rgba(160,180,196,.4)';g.lineWidth=1.4;
+  for(let k=0;k<300;k++){
     const x=Math.random()*512,y=Math.random()*512;
-    g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*4,y-4-Math.random()*6);g.stroke();
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+8+Math.random()*20,y+(Math.random()-.5)*6);g.stroke();
   }
-  // 亮色小点
-  g.fillStyle='rgba(190,220,120,.25)';
-  for(let k=0;k<260;k++)g.fillRect(Math.random()*512,Math.random()*512,2,2);
+  // 雪晶亮点
+  g.fillStyle='rgba(255,255,255,.85)';
+  for(let k=0;k<300;k++)g.fillRect(Math.random()*512,Math.random()*512,2,2);
 }
 const grassTex=new THREE.CanvasTexture(grassCanvas);
 grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(6,6);
@@ -166,17 +177,17 @@ const ground = new THREE.Mesh(new THREE.CylinderGeometry(ARENA+6,ARENA+6,2,48),
   new THREE.MeshStandardMaterial({map:grassTex,flatShading:true,roughness:.85}));
 ground.position.y=-1; ground.receiveShadow=true; scene.add(ground);
 
-/* 地图边缘：魔兽式悬崖圈 */
+/* 地图边缘：雪原悬崖圈 */
 {
   const cliff=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+7.5,ARENA+9,9,48,1,true),
-    new THREE.MeshStandardMaterial({color:0x6b5a48,flatShading:true,roughness:.95,side:THREE.DoubleSide}));
+    new THREE.MeshStandardMaterial({color:0x7a8494,flatShading:true,roughness:.95,side:THREE.DoubleSide}));
   cliff.position.y=3.2;scene.add(cliff);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(ARENA+9.5,ARENA+7.5,1.6,48),
-    new THREE.MeshStandardMaterial({color:0x5a6a4a,flatShading:true,roughness:.9}));
+    new THREE.MeshStandardMaterial({color:0xd8e4ea,flatShading:true,roughness:.9}));
   rim.position.y=8;scene.add(rim);
   for(let i=0;i<26;i++){
     const a=Math.random()*6.28;
-    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*1.4,0),mat(0x74624e));
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*1.4,0),mat(0x8a94a0));
     rock.position.set(Math.cos(a)*(ARENA+8.4),8.2,Math.sin(a)*(ARENA+8.4));
     rock.rotation.set(Math.random(),Math.random(),Math.random());scene.add(rock);
   }
@@ -222,7 +233,8 @@ for(let i=0;i<8;i++){
   scene.add(g);clouds.push({g,v:.3+Math.random()*.4});
 }
 // 小湖
-const pond=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.4,24),new THREE.MeshStandardMaterial({color:0x5fa8d8,flatShading:true,roughness:.2,transparent:true,opacity:.9}));
+// 冰封的湖（冰面可以凿冰钓鱼）
+const pond=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.4,24),new THREE.MeshStandardMaterial({color:0xa8cfe8,flatShading:true,roughness:.15,transparent:true,opacity:.95}));
 pond.position.set(26,.05,-24);scene.add(pond);
 // 花草
 const FLOWER_COLORS=[0xf2d14e,0xe2708a,0xd8703a,0xb07ad8,0xffffff];
@@ -241,19 +253,20 @@ const nodes=[];
 function addNode(type,x,z){
   const g=new THREE.Group();
   if(type==='wood'){
-    // 魔兽经典大树：外张树干 + 团状深绿树冠
+    // 雪原松树：深绿树冠 + 顶部积雪
     const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.42,.75,3.2,8),mat(0x5e3f24));
     trunk.position.y=1.6;g.add(trunk);
     const root1=box(.9,.5,.9,0x5e3f24);root1.position.set(.5,.25,.3);root1.rotation.z=.5;g.add(root1);
     const root2=box(.9,.5,.9,0x5e3f24);root2.position.set(-.5,.25,-.3);root2.rotation.z=-.5;g.add(root2);
-    const c1=new THREE.Mesh(new THREE.SphereGeometry(2.3,8,7),mat(0x2a5c2c));c1.position.y=4.6;c1.scale.y=.85;g.add(c1);
-    const c2=new THREE.Mesh(new THREE.SphereGeometry(1.7,8,7),mat(0x356e34));c2.position.set(1.1,5.6,.5);g.add(c2);
-    const c3=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,7),mat(0x356e34));c3.position.set(-1,5.4,-.6);g.add(c3);
-    const c4=new THREE.Mesh(new THREE.SphereGeometry(1.3,8,7),mat(0x4a8a3e));c4.position.set(.2,6.6,.2);g.add(c4);
+    const c1=new THREE.Mesh(new THREE.SphereGeometry(2.3,8,7),mat(0x2e4a38));c1.position.y=4.6;c1.scale.y=.85;g.add(c1);
+    const c2=new THREE.Mesh(new THREE.SphereGeometry(1.7,8,7),mat(0x3a5a44));c2.position.set(1.1,5.6,.5);g.add(c2);
+    const c3=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,7),mat(0x3a5a44));c3.position.set(-1,5.4,-.6);g.add(c3);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(1.35,8,7),mat(0xe8f0f4));cap.position.set(.2,6.7,.2);g.add(cap);
+    const cap2=new THREE.Mesh(new THREE.SphereGeometry(.8,8,7),mat(0xe8f0f4));cap2.position.set(1.1,6.3,.5);g.add(cap2);
     g.scale.setScalar(.9+Math.random()*.35);
   }else{
-    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),mat(0x9aa0a6));r.position.y=.9;r.scale.y=.75;g.add(r);
-    const r2=new THREE.Mesh(new THREE.DodecahedronGeometry(.7,0),mat(0x8a9298));r2.position.set(1.1,.35,.4);g.add(r2);
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5,0),mat(0x9aa6ae));r.position.y=.9;r.scale.y=.75;g.add(r);
+    const r2=new THREE.Mesh(new THREE.DodecahedronGeometry(.7,0),mat(0x8a969e));r2.position.set(1.1,.35,.4);g.add(r2);
   }
   g.position.set(x,0,z);g.rotation.y=Math.random()*6.28;scene.add(g);
   nodes.push({g,type,hp:3,alive:true,respawn:0,home:V3(x,0,z)});
@@ -370,8 +383,10 @@ for(let i=0;i<22;i++){
   const a=Math.random()*6.28,r=10+Math.random()*(ARENA-14);
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
   if(Math.hypot(x-26,z+24)<12)continue;
-  const bush=new THREE.Mesh(new THREE.SphereGeometry(.9+Math.random()*.7,7,6),mat(0x3e7a3a));
+  const bush=new THREE.Mesh(new THREE.SphereGeometry(.9+Math.random()*.7,7,6),mat(0x4a5a50));
   bush.position.set(x,.5,z);bush.scale.y=.7;scene.add(bush);
+  const snowCap=new THREE.Mesh(new THREE.SphereGeometry(.6+Math.random()*.4,7,6),mat(0xe8f0f4));
+  snowCap.position.set(x,1,z);snowCap.scale.y=.5;scene.add(snowCap);
 }
 for(let i=0;i<14;i++){
   const a=Math.random()*6.28,r=8+Math.random()*(ARENA-12);
@@ -468,15 +483,18 @@ let joystickId=null,joyStart=null,joyPos={x:0,y:0};
 const RECIPES=[
   {id:'axe',icon:'🪓',name:'斧子',cost:{rock:2,stick:2},desc:'装备后才能砍树获得木头'},
   {id:'pick',icon:'⛏️',name:'镐子',cost:{rock:4,stick:2},desc:'装备后才能采石获得石头'},
-  {id:'campfireItem',icon:'🔥',name:'篝火',cost:{stick:3,wood:2},desc:'放在身边取暖，旁边按 E 烤肉'},
+  {id:'spear',icon:'🔱',name:'石矛',cost:{stick:2,rock:2},desc:'装备后攻击大幅增强（18→30）'},
+  {id:'campfireItem',icon:'🔥',name:'篝火',cost:{stick:3,wood:2},desc:'取暖烤肉，夜里还能吓退狼群'},
   {id:'tentItem',icon:'⛺',name:'帐篷',cost:{hide:2,stick:3},desc:'帐篷旁休息慢慢回血'},
+  {id:'iglooItem',icon:'🏔️',name:'冰屋',cost:{rock:6},desc:'雪屋里取暖休息，回血更快'},
+  {id:'trapItem',icon:'⚙️',name:'陷阱',cost:{stick:2,rock:2},desc:'放在地上，怪物踩到受重创后消失'},
   {id:'plank',icon:'🪵',name:'木板',cost:{wood:2},desc:'最常用的建材'},
   {id:'brick',icon:'🧱',name:'石砖',cost:{stone:2},desc:'更坚固的建材'},
   {id:'wallItem',icon:'🛡️',name:'城墙',cost:{plank:2,brick:1},desc:'挡住怪物的墙，耐久 60'},
   {id:'towerItem',icon:'🏹',name:'箭塔',cost:{plank:2,brick:2},desc:'自动射箭的防御塔'},
 ];
 const COST_NAME={wood:'木',stone:'石',stick:'树枝',rock:'石块',hide:'兽皮',rawMeat:'生肉',cookedMeat:'烤肉',plank:'木板',brick:'石砖'};
-let res, inv, tools, wave, dayNum, phase, dayTimer, over, enemies, towers, walls, arrows, spawnQueue, spawnTimer;
+let res, inv, tools, wave, dayNum, phase, dayTimer, over, enemies, towers, walls, arrows, spawnQueue, spawnTimer, traps, igloos;
 let buildMode=null, ghost=null;
 
 function canCraft(cost){
@@ -508,10 +526,11 @@ function renderRecipes(){
       payCost(r.cost);
       if(r.id==='axe'){tools.axe=true;toast('🪓 斧子到手！现在可以砍树了');}
       else if(r.id==='pick'){tools.pick=true;toast('⛏️ 镐子到手！现在可以采石了');}
+      else if(r.id==='spear'){tools.spear=true;toast('🔱 石矛到手！攻击力大幅提升');}
       else inv[r.id]++;
-      if(r.id!=='axe'&&r.id!=='pick')toast(`合成成功：${r.name} ×1`);
+      if(!['axe','pick','spear'].includes(r.id))toast(`合成成功：${r.name} ×1`);
       renderRecipes();updateHUD();
-      if(r.id==='wallItem'||r.id==='towerItem'||r.id==='campfireItem'||r.id==='tentItem'){
+      if(r.id==='wallItem'||r.id==='towerItem'||r.id==='campfireItem'||r.id==='tentItem'||r.id==='trapItem'||r.id==='iglooItem'){
         toggleCraft();
         setBuildMode(r.id);
       }
@@ -533,9 +552,22 @@ function setBuildMode(kind){
   if(kind==='towerItem'&&inv.towerItem<1){toast('先在合成里造一座箭塔');return;}
   if(kind==='campfireItem'&&inv.campfireItem<1){toast('先在合成里造一堆篝火');return;}
   if(kind==='tentItem'&&inv.tentItem<1){toast('先在合成里造一顶帐篷');return;}
+  if(kind==='trapItem'&&inv.trapItem<1){toast('先在合成里造一个陷阱');return;}
+  if(kind==='iglooItem'&&inv.iglooItem<1){toast('先在合成里造一座冰屋');return;}
   buildMode=kind;
   if(ghost)scene.remove(ghost);
   ghost = kind==='wallItem'? box(3.6,3,1.2,0xc9b28a) : new THREE.Group();
+  if(kind==='trapItem'){
+    const plate=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.18,10),mat(0x8a9098));plate.position.y=.1;ghost.add(plate);
+    for(let i=0;i<5;i++){
+      const sp=new THREE.Mesh(new THREE.ConeGeometry(.13,.7,5),mat(0xd8dee4));
+      sp.position.set(Math.cos(i*1.256)*.7,.45,Math.sin(i*1.256)*.7);ghost.add(sp);
+    }
+  }
+  if(kind==='iglooItem'){
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,8,0,Math.PI*2,0,Math.PI/2),mat(0xe8f2f8));dome.position.y=0;ghost.add(dome);
+    const door=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,1.2,8,1,false,0,Math.PI),mat(0xcfe0ea));door.position.set(0,0,2.1);door.rotation.x=Math.PI/2;ghost.add(door);
+  }
   if(kind==='towerItem'){
     const t=box(2.4,4.4,2.4,0xbfb49e);t.position.y=2.2;ghost.add(t);
     const tr=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.8,4),mat(0xc0504a));tr.position.y=5.2;tr.rotation.y=Math.PI/4;ghost.add(tr);
@@ -583,6 +615,25 @@ function placeBuild(){
     inv.tentItem--;
     buildTent(p);
     toast('⛺ 帐篷搭好了！站在旁边休息会慢慢回血');
+  }else if(buildMode==='trapItem'){
+    inv.trapItem--;
+    const g=new THREE.Group();
+    const plate=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.18,10),mat(0x8a9098));plate.position.y=.1;g.add(plate);
+    for(let i=0;i<5;i++){
+      const sp=new THREE.Mesh(new THREE.ConeGeometry(.13,.7,5),mat(0xd8dee4));
+      sp.position.set(Math.cos(i*1.256)*.7,.45,Math.sin(i*1.256)*.7);g.add(sp);
+    }
+    g.position.set(p.x,0,p.z);scene.add(g);
+    traps.push({g});
+    toast('⚙️ 陷阱布好了！怪物和狼踩到会受重创');
+  }else if(buildMode==='iglooItem'){
+    inv.iglooItem--;
+    const g=new THREE.Group();
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,8,0,Math.PI*2,0,Math.PI/2),mat(0xe8f2f8));g.add(dome);
+    const door=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,1.2,8,1,false,0,Math.PI),mat(0xcfe0ea));door.position.set(0,0,2.1);door.rotation.x=Math.PI/2;g.add(door);
+    g.position.set(p.x,0,p.z);scene.add(g);
+    igloos.push({g});
+    toast('🏔️ 冰屋搭好了！雪夜里躲进去休息回血更快');
   }
   buildMode=null;if(ghost){scene.remove(ghost);ghost=null;}
   syncBtns();
@@ -661,7 +712,7 @@ function startNight(){
   spawnTimer=0;
   const wc=Math.min(4,1+Math.floor(wave/2));
   for(let i=0;i<wc;i++)makeWolf();
-  toast(`第 ${wave} 波怪物来袭！夜里变冷了，狼群也出动了（${wc} 头）`);
+  toast(`第 ${wave} 波怪物踏雪来袭！风雪夜变冷了，狼群也出动了（${wc} 头）`);
   document.getElementById('tip').style.display='none';
 }
 
@@ -675,10 +726,11 @@ function shootArrow(from,to,dmg){
 function playerAttack(){
   if(over||playerState.atkCd>0)return;
   playerState.atkCd=.5;
+  const dmg=tools.spear?30:18;
   let hit=false;
   for(const e of enemies){
     if(dist2(e.g.position,player.position)<3.2){
-      e.hp-=18;hit=true;
+      e.hp-=dmg;hit=true;
       e.g.position.add(e.g.position.clone().sub(player.position).setY(0).normalize().multiplyScalar(.8));
       if(e.hp<=0)killEnemy(e);
       break;
@@ -686,14 +738,14 @@ function playerAttack(){
   }
   if(!hit)for(const w of wolves){
     if(dist2(w.g.position,player.position)<3.2){
-      w.hp-=18;hit=true;
+      w.hp-=dmg;hit=true;
       if(w.hp<=0)killWolf(w);
       break;
     }
   }
   if(!hit)for(const d of deer){
     if(dist2(d.g.position,player.position)<3.2){
-      d.hp-=18;hit=true;
+      d.hp-=dmg;hit=true;
       if(d.hp<=0)killDeer(d);
       else toast('鹿受伤了，它会逃跑，追上去补一刀！');
       break;
@@ -732,7 +784,7 @@ function updateHUD(){
   const hp=Math.max(0,Math.ceil(playerState.hp));
   const hu=Math.max(0,Math.ceil(playerState.hunger));
   const tp=Math.max(0,Math.ceil(playerState.temp));
-  hud.innerHTML=`🪓${tools.axe?'✔':'✘'} ⛏️${tools.pick?'✔':'✘'} ｜ 🌿树枝 <b>${res.stick}</b> 🪨石块 <b>${res.rock}</b><br>`+
+  hud.innerHTML=`🪓${tools.axe?'✔':'✘'} ⛏️${tools.pick?'✔':'✘'} 🔱${tools.spear?'✔':'✘'} ｜ 🌿树枝 <b>${res.stick}</b> 🪨石块 <b>${res.rock}</b><br>`+
   `🪵木 <b>${res.wood}</b> 🪨石 <b>${res.stone}</b> ｜ 🪵板 <b>${inv.plank}</b> 🧱砖 <b>${inv.brick}</b> ｜ 🥩<b>${res.rawMeat}</b> 🍖<b>${res.cookedMeat}</b> 🐗皮 <b>${res.hide}</b><br>`+
   `🌊 第${dayNum}天·${phase==='day'?'白天':'黑夜第'+wave+'波'} ｜ ❤️ 生命 ${hp}/100`+
   `<div id="hpbar"><div id="hpfill" style="width:${hp}%"></div></div>`+
@@ -743,9 +795,13 @@ function updateHUD(){
 function syncBtns(){
   document.getElementById('bWall').textContent=`🪵 建墙 ×${inv.wallItem}`;
   document.getElementById('bTower').textContent=`🏹 建箭塔 ×${inv.towerItem}`;
+  document.getElementById('bTrap').textContent=`⚙️ 布陷阱 ×${inv.trapItem}`;
+  document.getElementById('bIgloo').textContent=`🏔️ 建冰屋 ×${inv.iglooItem}`;
   document.getElementById('bEat').textContent=`🍖 吃烤肉（F）×${res.cookedMeat}`;
   document.getElementById('bWall').disabled=inv.wallItem<1&&buildMode!=='wallItem';
   document.getElementById('bTower').disabled=inv.towerItem<1&&buildMode!=='towerItem';
+  document.getElementById('bTrap').disabled=inv.trapItem<1&&buildMode!=='trapItem';
+  document.getElementById('bIgloo').disabled=inv.iglooItem<1&&buildMode!=='iglooItem';
   document.getElementById('bEat').disabled=res.cookedMeat<1&&res.rawMeat<1;
 }
 
@@ -757,17 +813,28 @@ function tick(){
     /* 云飘动 */
     for(const c of clouds){c.g.position.x+=c.v*dt;if(c.g.position.x>90)c.g.position.x=-90;}
 
+    /* 飘雪下落 */
+    {
+      const sp=snow.geometry.attributes.position;
+      for(let i=0;i<sp.count;i++){
+        let y=sp.getY(i)-dt*3.2;
+        if(y<0)y=40;
+        sp.setY(i,y);
+      }
+      sp.needsUpdate=true;
+    }
+
     /* 昼夜 */
     if(phase==='day'){
       dayTimer-=dt;
       if(dayTimer<=0)startNight();
       sun.intensity=Math.min(1.3,sun.intensity+dt);
-      scene.background.lerp(new THREE.Color(0x9bc9d1),dt);
+      scene.background.lerp(new THREE.Color(0xcfe0ea),dt);
       scene.fog.color.copy(scene.background);
       stars.material.opacity=Math.max(0,stars.material.opacity-dt*.5);
     }else{
       sun.intensity=Math.max(.22,sun.intensity-dt*.8);
-      scene.background.lerp(new THREE.Color(0x2a3550),dt);
+      scene.background.lerp(new THREE.Color(0x1a2438),dt);
       scene.fog.color.copy(scene.background);
       stars.material.opacity=Math.min(.9,stars.material.opacity+dt*.4);
       if(spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){makeEnemy(spawnQueue.shift());spawnTimer=.9;}}
@@ -812,7 +879,7 @@ function tick(){
     playerState.hunger=Math.max(0,playerState.hunger-dt/3);
     if(playerState.hunger<=0)playerState.hp-=2*dt;
     const nearFire=campfires.some(f=>dist2(f.g.position,player.position)<7);
-    const nearTent=tents.some(t=>dist2(t.g.position,player.position)<5);
+    const nearTent=tents.some(t=>dist2(t.g.position,player.position)<5)||igloos.some(i=>dist2(i.g.position,player.position)<5);
     if(nearFire)playerState.temp=Math.min(100,playerState.temp+14*dt);
     else playerState.temp=Math.max(0,playerState.temp-(phase==='night'?2.4:0.6)*dt);
     if(playerState.temp<=0)playerState.hp-=1.5*dt;
@@ -843,9 +910,27 @@ function tick(){
     }
     if(deer.length<6&&Math.random()<dt*.15)makeDeer();
 
-    /* 狼 AI：夜里追着人咬 */
-    for(const w of wolves){
+    /* 狼 AI：夜里追着人咬，但怕火，也会踩陷阱 */
+    for(const w of [...wolves]){
       w.atkCd=Math.max(0,w.atkCd-dt);
+      /* 踩陷阱 */
+      let trapped=null;
+      for(const t of traps){if(dist2(t.g.position,w.g.position)<1.6){trapped=t;break;}}
+      if(trapped){
+        scene.remove(trapped.g);traps.splice(traps.indexOf(trapped),1);
+        w.hp-=40;toast('⚙️ 狼踩中了陷阱！-40 生命');
+        if(w.hp<=0)killWolf(w);
+        continue;
+      }
+      /* 怕火：篝火附近不敢靠近 */
+      let scared=null;
+      for(const f of campfires){if(dist2(f.g.position,w.g.position)<9){scared=f;break;}}
+      if(scared){
+        const away=w.g.position.clone().sub(scared.g.position).setY(0).normalize();
+        w.g.position.add(away.multiplyScalar(3.4*dt));
+        w.g.rotation.y=Math.atan2(away.x,away.z);
+        continue;
+      }
       const dir=player.position.clone().sub(w.g.position).setY(0);
       const d=dir.length();
       if(d>2.2){dir.normalize();w.g.position.add(dir.multiplyScalar(4.6*dt));w.g.rotation.y=Math.atan2(dir.x,dir.z);}
@@ -884,9 +969,18 @@ function tick(){
     if(stickCount<14&&Math.random()<dt*.4)spawnPickup('stick');
     if(rockCount<10&&Math.random()<dt*.4)spawnPickup('rock');
 
-    /* 敌人 AI：夜里追着猎人跑，被墙挡住就拆墙 */
+    /* 敌人 AI：夜里追着猎人跑，被墙挡住就拆墙，踩到陷阱受重创 */
     for(const e of [...enemies]){
       e.cd=Math.max(0,e.cd-dt);
+      /* 踩陷阱 */
+      let trapped=null;
+      for(const t of traps){if(dist2(t.g.position,e.g.position)<1.6){trapped=t;break;}}
+      if(trapped){
+        scene.remove(trapped.g);traps.splice(traps.indexOf(trapped),1);
+        e.hp-=40;toast('⚙️ 怪物踩中了陷阱！-40 生命');
+        if(e.hp<=0)killEnemy(e);
+        continue;
+      }
       let wallHit=null;
       for(const w of walls){if(dist2(w.g.position,e.g.position)<3){wallHit=w;break;}}
       if(wallHit){
@@ -930,6 +1024,8 @@ function tick(){
 document.getElementById('bCraft').onclick=toggleCraft;
 document.getElementById('bWall').onclick=()=>setBuildMode('wallItem');
 document.getElementById('bTower').onclick=()=>setBuildMode('towerItem');
+document.getElementById('bTrap').onclick=()=>setBuildMode('trapItem');
+document.getElementById('bIgloo').onclick=()=>setBuildMode('iglooItem');
 document.getElementById('bEat').onclick=eatMeat;
 document.getElementById('atk').onclick=playerAttack;
 document.getElementById('restart').onclick=reset;
@@ -944,11 +1040,14 @@ function reset(){
   for(const w of wolves)scene.remove(w.g);
   for(const f of campfires)scene.remove(f.g);
   for(const t of tents)scene.remove(t.g);
+  if(traps)for(const t of traps)scene.remove(t.g);
+  if(igloos)for(const i of igloos)scene.remove(i.g);
   deer.length=0;wolves.length=0;campfires.length=0;tents.length=0;
-  res={wood:0,stone:0,stick:0,rock:0,hide:0,rawMeat:0,cookedMeat:0};inv={plank:0,brick:0,wallItem:0,towerItem:0,campfireItem:0,tentItem:0};
-  tools={axe:false,pick:false};
+  if(traps)traps.length=0;if(igloos)igloos.length=0;
+  res={wood:0,stone:0,stick:0,rock:0,hide:0,rawMeat:0,cookedMeat:0};inv={plank:0,brick:0,wallItem:0,towerItem:0,campfireItem:0,tentItem:0,trapItem:0,iglooItem:0};
+  tools={axe:false,pick:false,spear:false};
   wave=0;dayNum=1;phase='day';dayTimer=60;over=false;
-  enemies=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;
+  enemies=[];towers=[];walls=[];arrows=[];spawnQueue=[];spawnTimer=0;traps=[];igloos=[];
   buildMode=null;
   player.position.set(-8,0,10);playerState.hp=100;playerState.atkCd=0;playerState.hunger=100;playerState.temp=100;
   for(let i=0;i<6;i++)makeDeer();
@@ -957,7 +1056,7 @@ function reset(){
   document.getElementById('over').style.display='none';
   document.getElementById('craft').style.display='none';
   document.getElementById('tip').style.display='block';
-  toast('空手开局！捡树枝石块合成工具，打猎钓鱼烤肉，在野外活下去');
+  toast('空手开局！捡树枝石块合成工具，打猎钓鱼烤肉，靠篝火熬过雪夜');
 }
 
 /* 阴影：除地面、云和水面外都投影 */
