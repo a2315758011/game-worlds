@@ -16,6 +16,7 @@
 // 金币消耗出口（玩法优化0606）：试炼币兑换精铁衔接打造台，满级全词条后金币仍有去处；兑换价比直购贵，纯消耗无套利。
 // 每日轮换特惠（玩法优化0616）：每天按日期轮换一枚词条八折特惠，给玩家每天打开面板的理由；特惠价仍高于回收价，无买卖套利。
 // 环境危险预警（玩法优化0641）：波次预告与待战角标播报词缀效果数值，玩家提前知道这波危险在哪。
+// 治疗药水（玩法优化0646）：30币一瓶回50血，战斗中按 H 或面板使用，波次挑战唯一的主动回血手段；只耗币不产币无套利。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -140,7 +141,7 @@ export function killReward(maxhp){
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
     perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null,
-    mastery:0,masteryDone:0,weapon:'sword',runes:[],mats:0};
+    mastery:0,masteryDone:0,weapon:'sword',runes:[],mats:0,potions:0};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -183,6 +184,20 @@ export function exchangeMats(st){
   if(!(st&&st.coins>=MATS_EXCHANGE.coins))return false;
   st.coins-=MATS_EXCHANGE.coins; st.mats=(st.mats||0)+MATS_EXCHANGE.mats;
   return {coins:MATS_EXCHANGE.coins,mats:MATS_EXCHANGE.mats};
+}
+// 治疗药水（玩法优化0646）：波次挑战唯一的主动回血手段——30币一瓶回50血，战斗中按 H 或面板使用；只耗币不产币，无套利
+export const POTION={cost:30,heal:50};
+export function buyPotion(st){ // 余额不足返回 false，成功扣费 +1 瓶
+  if(!(st&&st.coins>=POTION.cost))return false;
+  st.coins-=POTION.cost; st.potions=(st.potions||0)+1;
+  return {cost:POTION.cost};
+}
+export function usePotion(st,curHp,maxHp){ // 无药/满血/死亡/非法上限返回 null，成功 -1 瓶并返回实际可回复量（上限截断）
+  if(!(st&&(st.potions||0)>0))return null;
+  if(!(maxHp>0)||!(curHp>0)||curHp>=maxHp)return null;
+  const healed=Math.min(POTION.heal,maxHp-curHp);
+  st.potions--;
+  return {healed};
 }
 // 阶段奖励：按累计击杀补发未结算的阶段，stageDone 防重复触发
 export function grantStages(st,killsNow){
@@ -324,10 +339,17 @@ export function initTrial(ctx){
       if(!SPECS[st.spec])st.spec=null; // 0531 非法专精键清洗（老档无 spec 字段自然为 null）
       if(!WEAPONS[st.weapon])st.weapon='sword'; // 0561 非法/缺失武器键清洗为长剑（老档无需迁移）
       st.runes=Array.isArray(st.runes)?[...new Set(st.runes)].filter(k=>RUNES[k]||RUNES_RARE[k]):[]; // 0566 词条数组清洗：去重+剔除非法键（0576 起稀有键同样合法；老档无字段自然为空）
-      st.mats=Number(st.mats)||0; } // 0581 精铁数量清洗（老档无字段自然为0）
+      st.mats=Number(st.mats)||0; // 0581 精铁数量清洗（老档无字段自然为0）
+      st.potions=Math.max(0,Math.floor(Number(st.potions)||0)); } // 0646 药水持有数清洗（老档无字段自然为0）
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
+  // 治疗药水（玩法优化0646）：波次战斗中按 H 快速喝药（桩环境 document 可能无监听能力，守卫）
+  if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('keydown',e=>{
+    if(e.key!=='h'&&e.key!=='H')return;
+    if(!wave||wave.phase!=='fight')return;
+    drinkPotion();
+  });
   applyUpgrades();
   buildChip();
   if(!st.onboarded){ st.onboarded=true; showIntro=true; save(); setTimeout(openPanel,1200); }
@@ -351,7 +373,7 @@ function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
     perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec,
-    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon,runes:st.runes,mats:st.mats||0})); }catch(e){}
+    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon,runes:st.runes,mats:st.mats||0,potions:st.potions||0})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -430,6 +452,17 @@ function nextWave(){ // 进入下一波的预告期
   wave.quota=waveCount(wave.n)+(wave.elite?1:0); // 精英波多刷 1 只精英
   wave.phase='prep'; wave.t=WAVE_PREP; wave.spawned=0; wave.spawnT=0; wave.elapsed=0;
   C.toast(wavePrepMsg(wave.n,wave.quota,wave.affix,wave.elite));
+}
+// 喝药统一结算（玩法优化0646）：按当前 combatStats 结算实际回复量，经 combatHeal 落到战斗系统
+function drinkPotion(){
+  if(!C||!C.combat)return false;
+  const s=C.combat.combatStats();
+  const r=usePotion(st,s.hp,s.maxhp);
+  if(!r)return false;
+  const got=C.combat.combatHeal?C.combat.combatHeal(r.healed):0;
+  save(); refreshChip();
+  C.toast('🧪 喝下药水，回复 '+got+' 点生命（剩 '+(st.potions||0)+' 瓶）');
+  return true;
 }
 function spawnOneWave(){ // 刷一只本波怪：基础配置套词缀与精英放大，走 combatSpawnOne 完整实战流程
   if(!lastBaseMon)return false;
@@ -632,6 +665,12 @@ function renderPanel(){
       (wave?'<button type="button" data-wave="stop" style="border:0;border-radius:8px;padding:6px 12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer">停止</button>'
            :'<button type="button" data-wave="start" style="border:0;border-radius:8px;padding:6px 12px;background:#d96b4f;color:#fff;cursor:pointer">开始</button>')+
     '</div>'+
+    // 治疗药水（玩法优化0646）：波次战斗唯一的主动回血手段，30币一瓶回50血
+    '<div style="display:flex;gap:6px;align-items:center;background:rgba(110,220,140,.08);border:1px solid rgba(110,220,140,.25);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:12px">'+
+      '<div style="flex:1;color:#a8c4e2">🧪 <b>治疗药水</b> 持有 '+(st.potions||0)+' 瓶<div style="font-size:11px;color:#8a93a3">战斗中按 H 或点「使用」回复 '+POTION.heal+' 血（💰'+POTION.cost+'/瓶）</div></div>'+
+      '<button type="button" data-potion="use" style="border:0;border-radius:8px;padding:6px 12px;background:'+((st.potions||0)>0?'#4f9e6b':'rgba(255,255,255,.12)')+';color:#fff;cursor:'+((st.potions||0)>0?'pointer':'not-allowed')+'">使用</button>'+
+      '<button type="button" data-potion="buy" style="border:0;border-radius:8px;padding:6px 12px;background:'+(st.coins>=POTION.cost?'#d96b4f':'rgba(255,255,255,.12)')+';color:#fff;cursor:pointer">买 💰'+POTION.cost+'</button>'+
+    '</div>'+
     perkHtml+
     specHtml+
     weaponHtml+
@@ -696,6 +735,19 @@ function renderPanel(){
       if(ok){ save(); refreshChip(); renderPanel(); }
     };
   });
+  // 治疗药水（玩法优化0646）：买/用都在面板内完成，使用走 drinkPotion 统一结算
+  panel.querySelectorAll('[data-potion]').forEach(b=>{
+    b.onclick=()=>{
+      const act=b.getAttribute('data-potion');
+      if(act==='buy'){
+        if(buyPotion(st)){ save(); refreshChip(); renderPanel(); C.toast('🧪 买到 1 瓶治疗药水：-'+POTION.cost+'💰'); }
+        else C.toast('试炼币不足：药水 💰'+POTION.cost+'/瓶');
+      }else{
+        if(drinkPotion())renderPanel();
+        else C.toast((st.potions||0)>0?'现在用不上：满血或未在战斗':'没有药水了，先买一瓶');
+      }
+    };
+  });
   panel.querySelectorAll('[data-upg]').forEach(b=>{
     b.onclick=()=>{
       const key=b.getAttribute('data-upg');
@@ -713,5 +765,5 @@ function renderPanel(){
   };
 }
 // 供测试与调试
-export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon,runes:[...st.runes],mats:st.mats||0}; }
+export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon,runes:[...st.runes],mats:st.mats||0,potions:st.potions||0}; }
 export function trialTestReset(){ st=newTrialState(); wave=null; if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }

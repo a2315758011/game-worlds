@@ -4417,5 +4417,34 @@ console.log('套件105：环境危险预警');
   ok(tsrc.includes("'+an+'（'+AFFIXES[s.affix].desc+'）'"),'待战角标预告期接入词缀效果');
   ok(tsrc.includes("C.toast(wavePrepMsg(wave.n,wave.quota,wave.affix,wave.elite))"),'nextWave 接入预告文案纯函数');
 }
+// ---------- 套件106：治疗药水（玩法优化0646波次挑战主动回血手段） ----------
+console.log('套件106：治疗药水');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  ok(trial.POTION.cost===30&&trial.POTION.heal===50,'药水定价30币回50血');
+  // 买药：余额不足拒绝且状态不变；成功扣30币+1瓶
+  const s1=trial.newTrialState(); s1.coins=29;
+  ok(trial.buyPotion(s1)===false&&s1.coins===29&&(s1.potions||0)===0,'余额不足拒绝买药');
+  const s2=trial.newTrialState(); s2.coins=100;
+  ok(trial.buyPotion(s2)&&s2.coins===70&&(s2.potions||0)===1,'买药扣30币+1瓶');
+  // 用药：无药/满血/死亡返回 null
+  ok(trial.usePotion(trial.newTrialState(),50,100)===null,'无药使用返回null');
+  ok(trial.usePotion(s2,100,100)===null,'满血使用返回null');
+  ok(trial.usePotion(s2,0,100)===null,'死亡状态使用返回null');
+  // 半血回50：-1瓶 healed=50；超上限截断：90/100 回10
+  const r1=trial.usePotion(s2,50,100);
+  ok(r1&&r1.healed===50&&(s2.potions||0)===0,'半血用药回50并消耗1瓶');
+  const s3=trial.newTrialState(); s3.potions=2;
+  const r2=trial.usePotion(s3,90,100);
+  ok(r2&&r2.healed===10&&(s3.potions||0)===1,'上限截断只回10');
+  // 存档接入：newTrialState 含 potions:0，save 序列化与老档清洗接入
+  ok(trial.newTrialState().potions===0,'新档含药水持有数0');
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes('potions:st.potions||0')&&tsrc.includes('st.potions=Math.max(0,Math.floor(Number(st.potions)||0))'),'存档序列化与老档清洗接入');
+  // combat 侧接入：combatHeal 导出且 drinkPotion 经它结算
+  const csrc=readFileSync(join(root,'dlc/tower-defense/combat.js'),'utf-8');
+  ok(csrc.includes('export function combatHeal(n)'),'combat模块导出combatHeal回血接口');
+  ok(tsrc.includes('C.combat.combatHeal(r.healed)')&&tsrc.includes("e.key!=='h'&&e.key!=='H'"),'drinkPotion接入combatHeal且H键监听生效');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

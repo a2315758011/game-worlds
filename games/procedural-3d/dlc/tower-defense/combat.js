@@ -711,6 +711,12 @@ export function combatDebug(){
 export function combatStats(){ // 角色资料面板用：当前生命/上限/击杀数
   return {hp:Math.max(0,Math.round(playerHp)),maxhp:PLAYER_MAXHP,kills};
 }
+export function combatHeal(n){ // 玩法优化0646：治疗药水回血入口——只回血不改其他状态，返回实际回复量；死亡/无效值为 0
+  if(!(n>0)||playerHp<=0)return 0;
+  const before=playerHp;
+  playerHp=Math.min(PLAYER_MAXHP,playerHp+n);
+  return Math.round(playerHp-before);
+}
 export function combatTestSpawn(x,z){ // 测试钩子：直接注册一个出生点并立即刷一只
   registerBlock(x,z,C.myId);
   const b=spawnBlocks.get('s'+x.toFixed(1)+','+z.toFixed(1));
