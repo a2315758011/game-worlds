@@ -162,13 +162,24 @@ function refreshCmapZones() {
   cmapZones = G.cmap ? playerZones(G.cmap).filter(z => z.length) : [];
   cmapZoneSets = cmapZones.map(z => new Set(z.map(p => p.join(','))));
 }
+// 自己的区域是否还有空位（合作模式溢出判定用）
+function myZoneHasRoom() {
+  const z = cmapZoneSets[G.mp.myIdx];
+  if (!z) return false;
+  for (const k of z) {
+    const [c, r] = k.split(',').map(Number);
+    if (!G.blocks.some(b => b.col === c && b.row === r)) return true;
+  }
+  return false;
+}
 // 该格是否允许摆塔：画了玩家区域的地图，区域内任意格都能摆（球才撞得到）；
 // 其余情况限 towerCells（空=全场）
 function canPlaceAt(col, row) {
-  // 合作模式：只能摆进自己的区域，队友的地盘不能碰
+  // 合作模式：优先自己的区域；自己区域满了可溢出到队友区域（2026-12-07 用户反馈）
   if (G.mp.coop) {
     const z = cmapZoneSets[G.mp.myIdx];
-    return !!(z && z.has(col + ',' + row));
+    if (z && z.has(col + ',' + row)) return true;
+    return !myZoneHasRoom() && cmapZoneSets.some(zz => zz !== z && zz.has(col + ',' + row));
   }
   if (G.cmap && Array.isArray(G.cmap.playerAreas) && G.cmap.playerAreas.length) {
     if (cmapZoneSets.some(z => z.has(col + ',' + row))) return true;
@@ -219,19 +230,21 @@ pendingBar.addEventListener('click', e => {
 // 落位（抽卡/事件/合成奖励共用）：优先自己区域，返回 'field' | 'pending' | null（放不下）
 function placeCard(card) {
   if (G.blocks.length < MC() * MR()) {
-    // 有空格：自动放到随机空格。优先 P1 的区域（单机玩分区图，你就是P1），
-    // P1 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）；
-    // 合作模式只能放进自己的区域
-    const inP1 = [], inZone = [], empty = [], mine = [];
+    // 有空格：自动放到随机空格。优先自己的区域（单机=P1，双路线=本端 myIdx），
+    // 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）；
+    // 合作模式自己区域满了可溢出到队友区域（2026-12-07 用户反馈）
+    const ownIdx = G.mp.dual ? G.mp.myIdx : 0;
+    const ownZone = cmapZones.length ? cmapZones[ownIdx] : null;
+    const inOwn = [], inZone = [], empty = [], mine = [];
     for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
       if (G.blocks.some(b => b.col === c && b.row === rw) || !canPlaceAt(c, rw)) continue;
       const pt = { col: c, row: rw };
       mine.push(pt);
-      if (cmapZones.length && cmapZones[0] && cmapZones[0].some(p => p[0] === c && p[1] === rw)) inP1.push(pt);
+      if (ownZone && ownZone.some(p => p[0] === c && p[1] === rw)) inOwn.push(pt);
       else if (inAnyZone(c, rw)) inZone.push(pt);
       else empty.push(pt);
     }
-    const pool = G.mp.coop ? mine : (inP1.length ? inP1 : inZone.length ? inZone : empty);
+    const pool = G.mp.coop ? mine : (inOwn.length ? inOwn : inZone.length ? inZone : empty);
     const spot = pool[Math.floor(G.rng() * pool.length)];
     if (!spot) { G.pending.push(card); return 'pending'; }
     G.blocks.push({ ...spot, ...card, cd: 0 });
