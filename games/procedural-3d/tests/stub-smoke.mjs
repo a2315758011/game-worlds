@@ -4196,5 +4196,45 @@ console.log('套件97：装备稀有度层级');
   const s6={...trial.newTrialState(),upg:{dmg:5,hp:0,cd:0},spec:'dmg',perks:{dmg:3,hp:0,cd:0,coin:0,xp:0},weapon:'hammer',runes:['fury','sharp','swift','tough']};
   ok(trial.dmgMult(s6)===2.5,'极值Build狂热词条伤害仍封顶2.5');
 }
+// ---------- 套件98：装备打造系统（玩法优化0581精铁掉落+打造台） ----------
+console.log('套件98：装备打造系统');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 表齐全：普通 6铁+60币、稀有 10铁+75币
+  ok(trial.FORGE&&trial.FORGE.common.mats===6&&trial.FORGE.common.coins===60&&trial.FORGE.rare.mats===10&&trial.FORGE.rare.coins===75,'打造定价表普通6铁60币稀有10铁75币');
+  // 新档 mats 0
+  ok(trial.newTrialState().mats===0,'新档精铁为0');
+  // 击杀掉精铁：普通怪 hp120 掉1块、高强度怪 hp300 掉2块（老档无 mats 字段兼容）
+  const k0=trial.newTrialState();
+  const r0=trial.grantKill(k0,120);
+  ok(r0.mats===1&&k0.mats===1,'普通怪击杀掉1精铁');
+  const k1=trial.newTrialState();
+  const r1=trial.grantKill(k1,300);
+  ok(r1.mats===2&&k1.mats===2,'高强度怪击杀掉2精铁');
+  const k2={xp:0,level:1,coins:0,upg:{dmg:0,hp:0,cd:0},perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},runes:[]};
+  trial.grantKill(k2,120);
+  ok(k2.mats===1,'老档无mats字段击杀后兼容为1');
+  // 打造：非法档位拒绝、材料不足拒绝、余额不足拒绝
+  const s0=trial.newTrialState();
+  ok(trial.forgeRune(s0,'gem')===false,'非法打造档位拒绝');
+  const s1={...trial.newTrialState(),mats:5,coins:1000};
+  ok(trial.forgeRune(s1,'common')===false&&s1.mats===5&&s1.coins===1000,'精铁不足拒绝且不扣费');
+  const s2={...trial.newTrialState(),mats:10,coins:59};
+  ok(trial.forgeRune(s2,'rare')===false&&s2.mats===10&&s2.coins===59,'试炼币不足拒绝且不扣费');
+  // 成功：随机出一枚未拥有的普通词条，扣 6铁+60币
+  const s3={...trial.newTrialState(),mats:6,coins:100};
+  const key=trial.forgeRune(s3,'common');
+  ok(trial.RUNES[key]&&s3.mats===0&&s3.coins===40&&trial.hasRune(s3,key),'打造成功随机出普通词条扣6铁60币');
+  // 随机不变式：材料充足时反复打造直到普通词条全有（3枚），不重复
+  const s4={...trial.newTrialState(),mats:60,coins:600};
+  let n=0;
+  while(trial.forgeRune(s4,'common')!==false)n++;
+  ok(n===3&&s4.runes.length===3&&s4.runes.every(k=>trial.RUNES[k])&&s4.mats===42&&s4.coins===420,'反复打造至普通全有（3枚不重复，扣18铁180币）');
+  ok(trial.forgeRune(s4,'common')===false,'普通词条全有后打造拒绝');
+  // 稀有打造：出一枚稀有键
+  const s5={...trial.newTrialState(),mats:10,coins:75};
+  const key5=trial.forgeRune(s5,'rare');
+  ok(trial.RUNES_RARE[key5]&&s5.mats===0&&s5.coins===0,'打造稀有词条扣10铁75币');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

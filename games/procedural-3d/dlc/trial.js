@@ -8,6 +8,8 @@
 // 成长方案重置（玩法优化0556）：三系强化可付费重置，返还已花费试炼币的 70%，选错路线有回头路；专精与天赋不受影响。
 // 武器类型差异（玩法优化0561）：长剑/重锤/双刃三把武器伤害与冷却各有取舍，可随时切换；伤害×2.5 封顶与冷却 0.5 下限不变，极值端武器收益收敛。
 // 装备词条组合（玩法优化0566）：试炼币买断三种词条，集齐两两/全套组合触发共鸣加成，与强化/专精乘算联动。
+// 装备稀有度层级（玩法优化0576）：紫色稀有词条单价更高加成更强，不参与共鸣，与普通词条共用乘算管线。
+// 装备打造系统（玩法优化0581）：击杀掉精铁，材料+试炼币在打造台随机打造未拥有的词条，获取词条的第二条路。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -63,6 +65,8 @@ export const RUNES_RARE={
   tempo:{name:'时流',icon:'⏳',rare:true,dmg:1,   cd:0.85,hp:1,   desc:'技能冷却 -15%'},
   vital:{name:'活力',icon:'💗',rare:true,dmg:1,   cd:1,   hp:1.18,desc:'生命上限 +18%'},
 };
+// 装备打造系统（玩法优化0581）：打造台定价——材料+试炼币随机打造未拥有的词条，比直购省币
+export const FORGE={common:{mats:6,coins:60},rare:{mats:10,coins:75}};
 export const RUNE_COMBOS={
   gale:   {keys:['sharp','swift'],     name:'疾风利刃',icon:'🌪️',dmg:1,   cd:0.95,hp:1,   desc:'冷却再 -5%'},
   balance:{keys:['sharp','tough'],     name:'攻守兼备',icon:'⚖️',dmg:1.05,cd:1,   hp:1,   desc:'伤害再 +5%'},
@@ -100,7 +104,7 @@ export function killReward(maxhp){
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
     perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null,
-    mastery:0,masteryDone:0,weapon:'sword',runes:[]};
+    mastery:0,masteryDone:0,weapon:'sword',runes:[],mats:0};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -121,10 +125,21 @@ export function grantKill(st,maxhp){
   const cm=1+0.15*(st.perks&&st.perks.coin||0), xm=1+0.15*(st.perks&&st.perks.xp||0);
   const xp=Math.round(r.xp*xm), coins=Math.round(r.coins*cm);
   st.xp+=xp; st.coins+=coins;
+  const mats=1+((maxhp||100)>=300?1:0); // 0581 精铁掉落：普通怪1块，高强度怪（精英/Boss）2块
+  st.mats=(st.mats||0)+mats;
   let levels=0;
   while(st.level<MAX_LEVEL&&st.xp>=xpNeed(st.level)){ st.xp-=xpNeed(st.level); st.level++; levels++; }
   if(st.level>=MAX_LEVEL){ st.xp=Math.min(st.xp,xpNeed(MAX_LEVEL)-1); st.mastery=(st.mastery||0)+1; } // 0546 满级后经验封顶，击杀转宗师点
-  return {xp,coins,levels};
+  return {xp,coins,levels,mats};
+}
+// 打造词条（0581）：材料+试炼币随机打造该等级一枚未拥有的词条，成功返回键名；材料不足/余额不足/该等级已全有返回 false
+export function forgeRune(st,tier){
+  const cfg=FORGE[tier]; if(!cfg)return false;
+  const pool=Object.keys(tier==='rare'?RUNES_RARE:RUNES).filter(k=>!hasRune(st,k));
+  if(!pool.length||(st.mats||0)<cfg.mats||!(st.coins>=cfg.coins))return false;
+  const key=pool[Math.floor(Math.random()*pool.length)];
+  st.mats-=cfg.mats; st.coins-=cfg.coins; st.runes.push(key);
+  return key;
 }
 // 阶段奖励：按累计击杀补发未结算的阶段，stageDone 防重复触发
 export function grantStages(st,killsNow){
@@ -247,7 +262,8 @@ export function initTrial(ctx){
       perks:{...newTrialState().perks,...(saved.perks||{})}};
       if(!SPECS[st.spec])st.spec=null; // 0531 非法专精键清洗（老档无 spec 字段自然为 null）
       if(!WEAPONS[st.weapon])st.weapon='sword'; // 0561 非法/缺失武器键清洗为长剑（老档无需迁移）
-      st.runes=Array.isArray(st.runes)?[...new Set(st.runes)].filter(k=>RUNES[k]||RUNES_RARE[k]):[]; } // 0566 词条数组清洗：去重+剔除非法键（0576 起稀有键同样合法；老档无字段自然为空）
+      st.runes=Array.isArray(st.runes)?[...new Set(st.runes)].filter(k=>RUNES[k]||RUNES_RARE[k]):[]; // 0566 词条数组清洗：去重+剔除非法键（0576 起稀有键同样合法；老档无字段自然为空）
+      st.mats=Number(st.mats)||0; } // 0581 精铁数量清洗（老档无字段自然为0）
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
@@ -263,7 +279,7 @@ export function onKill(maxhp,combo){ // combat.js 本地击杀回调：先挂起
 export function trialDiff(){ return stageDiff(st.stageDone); } // 提供给 combat.js 的刷怪难度
 export function cdMultLive(){ return cdMult(st); }             // 提供给主脚本 playSkill
 export function trialInfo(){ return {level:st.level,xp:st.xp,next:xpNeed(st.level),coins:st.coins,
-  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,weapon:st.weapon,runes:[...st.runes],mastery:st.mastery||0,masteryDone:st.masteryDone||0,
+  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,weapon:st.weapon,runes:[...st.runes],mats:st.mats||0,mastery:st.mastery||0,masteryDone:st.masteryDone||0,
   stageName:st.stageDone>=TRIAL_STAGES.length?'已通关':TRIAL_STAGES[st.stageDone].n}; }
 
 function applyUpgrades(){
@@ -274,7 +290,7 @@ function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
     perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec,
-    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon,runes:st.runes})); }catch(e){}
+    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon,runes:st.runes,mats:st.mats||0})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -503,10 +519,19 @@ function renderPanel(){
   const runeCards=Object.keys(RUNES).map(k=>runeCard(k,RUNE_COST,false)).join('');
   const rareCards=Object.keys(RUNES_RARE).map(k=>runeCard(k,RUNE_RARE_COST,true)).join('');
   const act=activeRunes(st);
+  // 打造台（玩法优化0581）：击杀掉精铁，材料+试炼币随机打造未拥有的词条，比直购省币
+  const mats=st.mats||0;
+  const forgeBtn=(tier,label)=>{
+    const cfg=FORGE[tier], can=mats>=cfg.mats&&st.coins>=cfg.coins;
+    return '<button type="button" data-forge="'+tier+'" style="flex:1;border:1px solid rgba(255,216,138,'+(can?'.5)':'.2)')+';border-radius:10px;padding:8px 6px;background:'+(can?'rgba(255,216,138,.1)':'rgba(255,255,255,.04)')+';color:'+(can?'#ffd88a':'#8a93a3')+';cursor:pointer;text-align:center;font-size:11px">🔨 '+label+'<div style="margin-top:2px">💰'+cfg.coins+' + ⛓️'+cfg.mats+'精铁</div></button>';
+  };
+  const forgeHtml='<div style="margin:6px 0 0;font-size:12px;color:#ffd88a"><b>🔨 打造台（击杀掉精铁，随机打造一枚未拥有的词条，比直购省币）· 精铁 '+mats+'</b></div>'+
+    '<div style="display:flex;gap:8px;margin-top:4px">'+forgeBtn('common','打造普通词条')+forgeBtn('rare','打造稀有词条')+'</div>';
   const runeHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>💎 装备词条（买断永久生效，集齐组合触发共鸣）</b></div>'+
     '<div style="display:flex;gap:8px">'+runeCards+'</div>'+
     '<div style="margin:6px 0 0;font-size:12px;color:#d9a8ff"><b>🔮 稀有词条（加成更强，不参与共鸣）</b></div>'+
     '<div style="display:flex;gap:8px">'+rareCards+'</div>'+
+    forgeHtml+
     '<div style="font-size:11px;color:'+(act.length?'#9fd48a':'#8a93a3')+';margin-top:4px">'+(act.length?('已触发共鸣：'+act.map(k=>RUNE_COMBOS[k].icon+' '+RUNE_COMBOS[k].name+'（'+RUNE_COMBOS[k].desc+'）').join('、')):'组合：锋利+轻快 / 锋利+坚韧 / 轻快+坚韧 / 三枚全套，各有共鸣加成')+'</div>';
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
@@ -553,6 +578,16 @@ function renderPanel(){
       if(buyRune(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(R.icon+' '+R.name+'已镶嵌：'+R.desc); }
     };
   });
+  // 打造台（玩法优化0581）：材料+试炼币随机打造未拥有的词条，成功即生效
+  panel.querySelectorAll('[data-forge]').forEach(b=>{
+    b.onclick=()=>{
+      const tier=b.getAttribute('data-forge'), cfg=FORGE[tier];
+      const key=forgeRune(st,tier);
+      if(key){ const R=RUNES[key]||RUNES_RARE[key]; applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast('🔨 打造出 '+R.icon+' '+R.name+'：'+R.desc); }
+      else{ const left=Object.keys(tier==='rare'?RUNES_RARE:RUNES).filter(k=>!hasRune(st,k)).length;
+        C.toast(left?('材料不足：打造需要 💰'+cfg.coins+' + ⛓️'+cfg.mats+' 精铁（现有 '+(st.mats||0)+'）'):'该等级词条已全部拥有'); }
+    };
+  });
   panel.querySelectorAll('[data-perk]').forEach(b=>{
     b.onclick=()=>{
       const key=b.getAttribute('data-perk');
@@ -582,5 +617,5 @@ function renderPanel(){
   };
 }
 // 供测试与调试
-export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon,runes:[...st.runes]}; }
+export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon,runes:[...st.runes],mats:st.mats||0}; }
 export function trialTestReset(){ st=newTrialState(); wave=null; if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
