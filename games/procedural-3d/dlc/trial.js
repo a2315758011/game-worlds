@@ -3,6 +3,7 @@
 // 不涉及跨玩家归属，不改网络协议与存档格式（进度存独立 localStorage 键，仅本机有效）。
 // 经验升级曲线优化（玩法优化0521）：二次曲线前快后缓加速，老档 level/xp 口径自适应无需迁移。
 // 职业专精路线（玩法优化0531）：三条一次性专精对应三系强化线永久加成，与随机天赋池互补。
+// 满级后成长目标（玩法优化0546）：宗师之路——满级后击杀累计宗师点，每50杀发里程碑奖，长线不断档。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -35,6 +36,9 @@ export const SPECS={
   hp: {name:'守护者专精',icon:'❤️',desc:'体魄强化每级 +20 → +30 生命'},
   cd: {name:'迅捷专精',icon:'💨',desc:'冷却强化每级 -8% → -12%'},
 };
+// 宗师之路（玩法优化0546）：满级后每 MASTERY_STEP 次击杀发一个里程碑奖 MASTERY_REWARD 试炼币
+export const MASTERY_STEP=50;
+export const MASTERY_REWARD=100;
 // 升到 level+1 级所需经验（0521 优化曲线：30+20L+2L²，前期升级更快正反馈足，10级后逐步拉开长线目标）
 // 前5级 52/78/108/142/180 均快于旧线性曲线（60/100/140/180/220），20级累计约1.05万（旧8800，+20%）
 export function xpNeed(level){ return 30+20*level+2*level*level; }
@@ -48,7 +52,8 @@ export function killReward(maxhp){
 }
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
-    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null};
+    perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null,
+    mastery:0,masteryDone:0};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -71,7 +76,7 @@ export function grantKill(st,maxhp){
   st.xp+=xp; st.coins+=coins;
   let levels=0;
   while(st.level<MAX_LEVEL&&st.xp>=xpNeed(st.level)){ st.xp-=xpNeed(st.level); st.level++; levels++; }
-  if(st.level>=MAX_LEVEL) st.xp=Math.min(st.xp,xpNeed(MAX_LEVEL)-1); // 满级后经验不再积累
+  if(st.level>=MAX_LEVEL){ st.xp=Math.min(st.xp,xpNeed(MAX_LEVEL)-1); st.mastery=(st.mastery||0)+1; } // 0546 满级后经验封顶，击杀转宗师点
   return {xp,coins,levels};
 }
 // 阶段奖励：按累计击杀补发未结算的阶段，stageDone 防重复触发
@@ -79,6 +84,13 @@ export function grantStages(st,killsNow){
   const done=stageOf(killsNow); let bonus=0;
   while(st.stageDone<done&&st.stageDone<TRIAL_STAGES.length){ bonus+=TRIAL_STAGES[st.stageDone].coins; st.stageDone++; }
   st.coins+=bonus; return bonus;
+}
+// 宗师之路里程碑（0546）：满级后每 MASTERY_STEP 杀发 MASTERY_REWARD，masteryDone 防重复领取
+export function grantMastery(st){
+  const avail=Math.floor((st.mastery||0)/MASTERY_STEP), n=avail-(st.masteryDone||0);
+  if(n<=0)return 0;
+  st.masteryDone=avail;
+  return n*MASTERY_REWARD;
 }
 export function upgradeCost(key,curLv){
   const u=UPGRADES[key]; if(!u||curLv>=u.max)return null;
@@ -166,7 +178,7 @@ export function onKill(maxhp,combo){ // combat.js 本地击杀回调：先挂起
 export function trialDiff(){ return stageDiff(st.stageDone); } // 提供给 combat.js 的刷怪难度
 export function cdMultLive(){ return cdMult(st); }             // 提供给主脚本 playSkill
 export function trialInfo(){ return {level:st.level,xp:st.xp,next:xpNeed(st.level),coins:st.coins,
-  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,
+  totalKills:st.totalKills,stage:st.stageDone,spec:st.spec,mastery:st.mastery||0,masteryDone:st.masteryDone||0,
   stageName:st.stageDone>=TRIAL_STAGES.length?'已通关':TRIAL_STAGES[st.stageDone].n}; }
 
 function applyUpgrades(){
@@ -176,7 +188,8 @@ function applyUpgrades(){
 function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
-    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec})); }catch(e){}
+    perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec,
+    mastery:st.mastery,masteryDone:st.masteryDone})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -197,10 +210,12 @@ function reconcile(){
   }
   pend.length=0;
   const bonus=grantStages(st,st.totalKills);
+  const mBonus=grantMastery(st); if(mBonus>0)st.coins+=mBonus; // 0546 宗师里程碑奖
   if(levels>0){ st.pendingChoices+=levels; if(!st.offer&&st.pendingChoices>0)st.offer=sample3(); } // 玩法冲刺R4：升级发三选一券
   applyUpgrades(); save(); refreshChip();
   if(levels>0)C.toast('⬆️ 升到 Lv.'+st.level+'！打开 🏆 试炼面板选强化');
   if(cbBonus>0)C.toast('🔥 连击加成 +'+cbBonus+' 试炼币');
+  if(mBonus>0)C.toast('🎯 宗师之路：满级后第 '+st.masteryDone+' 个里程碑 +'+mBonus+' 试炼币');
   if(bonus>0){ C.toast('🏆 阶段完成：'+(TRIAL_STAGES[st.stageDone-1]||{}).n+' 奖励 '+bonus+' 试炼币');
     // 玩法冲刺R2：阶段完成刷出精英怪（高潮时刻），击倒拿大额经验与试炼币
     try{ if(C.combat&&C.combat.combatSpawnBoss){ C.combat.combatSpawnBoss(); C.toast('⚠️ 精英来袭！击倒它拿大奖'); } }catch(e){} }
@@ -385,7 +400,7 @@ function renderPanel(){
       '怎么玩：放置「怪物出生点」方块开战 → 击杀怪物得经验和试炼币（5秒内连续击杀有连击加成）→ 攒币在下面强化自己 → 完成阶段目标拿大奖并迎战精英。难度随阶段缓慢上升（封顶 1.7 倍），进度存在本机。</div>':'')+
     '<div style="display:flex;gap:8px;margin:8px 0">'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">等级 <b>Lv.'+st.level+'</b>/'+MAX_LEVEL+'<div style="height:8px;background:rgba(255,255,255,.12);border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:'+(st.level>=MAX_LEVEL?100:Math.round(st.xp/xpNeed(st.level)*100))+'%;background:#6fb648;box-shadow:0 0 6px rgba(140,220,110,.55)"></div></div>'+
-    '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?'已满级':('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
+    '<div style="font-size:11px;color:#8a93a3;margin-top:2px">'+(st.level>=MAX_LEVEL?('🎯 宗师之路：'+(st.mastery||0)+' 杀 · 下一里程碑还差 '+(MASTERY_STEP-(st.mastery||0)%MASTERY_STEP)+' 杀（每'+MASTERY_STEP+'杀 +'+MASTERY_REWARD+'💰）'):('距下一级还差 '+(xpNeed(st.level)-st.xp)+' 经验'))+'</div></div>'+
     '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px">试炼币<br><b style="font-size:16px">💰 '+st.coins+'</b><div style="font-size:11px;color:#8a93a3">累计击杀 '+st.totalKills+'</div></div></div>'+
     '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
     // 波次挑战（玩法优化0281-0311）：可选挑战节奏，死亡即结束，纪录存本机

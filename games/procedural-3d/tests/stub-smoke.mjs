@@ -4023,5 +4023,29 @@ console.log('套件91：职业专精路线（0531三选一一次性专精，强�
   const oldst={...trial.newTrialState(),spec:undefined};
   ok(oldst.spec==null&&trial.dmgMult({...oldst,upg:{dmg:1,hp:0,cd:0}})<1.15,'老档无 spec 字段按无专精处理');
 }
+console.log('套件92：满级后成长目标（0546宗师之路，每50杀里程碑+100）');
+{
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  ok(trial.MASTERY_STEP===50&&trial.MASTERY_REWARD===100,'宗师常量：每50杀 +100💰');
+  ok(trial.newTrialState().mastery===0&&trial.newTrialState().masteryDone===0,'新档宗师点为0');
+  // 未满级击杀不计宗师点
+  const low=trial.newTrialState();
+  trial.grantKill(low,240);
+  ok((low.mastery||0)===0&&low.level<trial.MAX_LEVEL,'未满级不计宗师点');
+  // 满级后：经验封顶不变，击杀转宗师点
+  const maxed=trial.newTrialState();
+  for(let i=0;i<400;i++)trial.grantKill(maxed,240);
+  ok(maxed.level===trial.MAX_LEVEL,'预置满级');
+  trial.grantKill(maxed,240);
+  ok(maxed.xp<=trial.xpNeed(trial.MAX_LEVEL)-1&&(maxed.mastery||0)>=1,'满级后经验仍封顶且击杀转宗师点');
+  // 里程碑结算：满50杀发100，重复调用不重复发
+  const m1={...trial.newTrialState(),level:trial.MAX_LEVEL,mastery:120,masteryDone:0};
+  const b1=trial.grantMastery(m1);
+  ok(b1===200&&m1.masteryDone===2,'120宗师点结算2个里程碑 +200💰');
+  ok(trial.grantMastery(m1)===0&&m1.masteryDone===2,'重复结算不重复发奖');
+  // 老档兼容：无 mastery/masteryDone 字段按0处理
+  const oldm={...trial.newTrialState(),mastery:undefined,masteryDone:undefined,level:trial.MAX_LEVEL};
+  ok((oldm.mastery||0)===0&&trial.grantMastery(oldm)===0,'老档无宗师字段按0处理');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
