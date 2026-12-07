@@ -208,6 +208,7 @@ const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), ma
 const HILLS = [
   {x:-16, z:-18, r:16, h:11},
   {x:20,  z:-22, r:10, h:7},
+  {x:-44, z:78,  r:40, h:10}, // 风车小屋山包：高出 10m，余弦弧坡度柔和可步行
 ];
 const R3_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]; // 风车小屋台地（与 REGIONS r3 保持一致）
 function r3PlateauH(x, z){ // 风车小屋地势高出一点点：台地内 0.25m
@@ -292,6 +293,9 @@ const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
 hill2.position.set(20, 0, -22); scene.add(hill2);
+const hill3 = makeHillMesh(40, 10, 0x4aa8a5); // 风车小屋山包实体：轮廓与 groundHeight 一致，颜色随地图主题
+hill3.material = hill2.material;
+hill3.position.set(-44, 0, 78); scene.add(hill3);
 // 湖水：水面沉到盆中（低于地面0.42米），着色器双层波纹 + 涟漪光斑
 const lakeTimeU = { value: 0 };
 const lakeGeo = new THREE.RingGeometry(0.01, 7.55, 48, 10);
@@ -2224,6 +2228,11 @@ wishPanel.innerHTML = '<div style="padding:22px 30px;border-radius:16px;backgrou
   + '<button id="wishGo" style="padding:10px 22px;border-radius:12px;border:none;background:#ffca3a;font-size:16px;font-weight:900;color:#5a4a1e">投星星 ⭐</button>'
   + '<button id="wishNo" style="padding:10px 22px;border-radius:12px;border:none;background:#e8dcc0;font-size:16px;font-weight:700;color:#5a4a1e">再想想</button></div></div>';
 document.body.appendChild(wishPanel);
+// 靠近许愿池的常驻提示：进入范围显示，离开隐藏
+const wishHint = document.createElement('div');
+wishHint.style.cssText = 'position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:8;display:none;padding:8px 18px;border-radius:999px;background:#fffdf0e6;border:2px solid #ffd76e;color:#5a4a1e;font-size:15px;font-weight:700;pointer-events:none';
+wishHint.textContent = '按 E 许愿 ⛽（也可按 F）';
+document.body.appendChild(wishHint);
 let wishN = 1;
 function wishShow(){ document.getElementById('wishNum').textContent = wishN; wishPanel.style.display = 'flex'; }
 function tryWish(){ // 在许愿池边按钓键打开；返回 false 表示不在池边
@@ -2270,6 +2279,8 @@ function chop(){
     say('在小蒲凳上坐下了，再按 E 起身 🍵');
     return;
   }
+  // 许愿池：靠近按 E 打开许愿面板（自选 1~10 颗投进去）
+  if (tryWish()) return;
   // 调酒屋柜台：靠近按 E 打开/关闭酒单（不需要斧头）
   if (Math.hypot(pos.x - BAR.x, pos.z - (BAR.z + 0.4)) < 2.4) { toggleBar(); return; }
   if (over || chopT > 0 || pickupT > 0) return;
@@ -3571,6 +3582,7 @@ function loop(){
     // ---- 仓库按钮显隐与丢弃物浮动 ----
     whBtnEl.style.display = nearWH() ? 'flex' : 'none';
     shopBtnEl.style.display = nearShop() ? 'flex' : 'none';
+    wishHint.style.display = (!over && wishPanel.style.display !== 'flex' && Math.hypot(pos.x, pos.z + 10) < 4.5) ? 'block' : 'none';
     if (!shopOpen && !shopHintShown && Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 9) { shopHintShown = true; say('星光商店到了！走近按 🏪 卖货、买镐子锄头和皮肤'); }
     // ---- 石头重生与庄稼生长 ----
     for (const r of rocks) if (r.dead) { r.respawnT -= dt; if (r.respawnT <= 0) { r.dead = false; r.mesh.visible = true; marksDirty = true; } }
