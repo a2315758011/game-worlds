@@ -75,6 +75,29 @@ main{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:0 24px 6
 .copy-path{position:absolute;top:10px;right:10px;z-index:3;padding:5px 11px;border:1px solid #ffffff55;border-radius:999px;background:#00000030;color:#fff;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(3px);transition:background .15s,transform .15s}
 .copy-path:hover{background:#00000048;transform:translateY(-1px)}
 .copy-path.copied{background:#2e9e5bcc;border-color:#ffffff88}
+.edit-toggle{height:42px;padding:0 14px;border:1px solid #e2ebee;border-radius:14px;background:#fff;color:#4c9fb8;font-weight:800;cursor:pointer}
+.edit-toggle.on{background:#4c9fb8;border-color:#4c9fb8;color:#fff}
+.card-edit{position:absolute;left:10px;top:10px;z-index:3;padding:5px 11px;border:1px solid #ffffff55;border-radius:999px;background:#00000030;color:#fff;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(3px)}
+.card-edit:hover{background:#00000048;transform:translateY(-1px)}
+.edit-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:none;align-items:center;gap:10px;max-width:92vw;padding:10px 14px;border-radius:16px;background:#35445a;color:#fff;box-shadow:0 12px 30px #0f1c2a55;font-size:13px;font-weight:700}
+.edit-bar.show{display:flex;flex-wrap:wrap;justify-content:center}
+.edit-bar input{min-width:210px;height:34px;border:1px solid #ffffff44;border-radius:10px;background:#ffffff18;color:#fff;padding:0 10px;outline:none}
+.edit-bar input::placeholder{color:#ffffff88}
+.edit-bar button{height:34px;padding:0 14px;border:none;border-radius:10px;font-weight:900;cursor:pointer}
+.edit-bar .save-btn{background:#55c873;color:#fff}
+.edit-bar .save-btn:disabled{opacity:.6;cursor:default}
+.edit-bar .discard-btn{background:#ffffff26;color:#fff}
+.modal{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:#0f1c2a66}
+.modal.show{display:grid}
+.modal-box{background:#fff;border-radius:18px;padding:20px;width:min(430px,92vw);display:grid;gap:11px;box-shadow:0 20px 50px #0f1c2a55}
+.modal-box h3{margin:0;font-size:17px;color:#394b60}
+.modal-box label{display:grid;gap:4px;font-size:12px;font-weight:800;color:#75849a}
+.modal-box input,.modal-box select,.modal-box textarea{width:100%;border:1px solid #dde8ec;border-radius:10px;padding:8px 10px;font:inherit;color:#35445a;outline:none;box-sizing:border-box}
+.modal-box textarea{resize:vertical;min-height:64px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.modal-actions button{height:36px;padding:0 16px;border:none;border-radius:10px;font-weight:900;cursor:pointer}
+.modal-actions .ok{background:#55c873;color:#fff}
+.modal-actions .cancel{background:#eef3f5;color:#5a6b7d}
 .world-body{display:flex;flex:1;flex-direction:column;gap:9px;padding:17px}
 .world-body h3{margin:0;font-size:18px;font-weight:900;line-height:1.4;color:#394b60}
 .world-creator{font-size:12px;color:#52b779;font-weight:800}
@@ -135,6 +158,7 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
       </div>
       <div class="tools">
         <label class="search-wrap"><span>⌕</span><input id="worldSearch" type="search" placeholder="搜索世界、作者或介绍…" autocomplete="off" aria-label="搜索世界"></label>
+        <button type="button" class="edit-toggle" id="editToggle" title="编辑世界信息，保存后直接提交回仓库">✏️ 编辑</button>
       </div>
     </div>
     <div id="worldGrid" aria-live="polite"><div class="empty-tip"><strong>正在整理冒险地图…</strong>世界马上就会出现</div></div>
@@ -145,6 +169,24 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
   </section>
 </main>
 <footer>原创游戏世界大厅 · 为创作者和玩家搭建的探索入口 · <a href="https://github.com/a2315758011/game-worlds">GitHub 项目</a></footer>
+<div class="edit-bar" id="editBar">
+  <span id="editBarText">暂无改动</span>
+  <input id="ghToken" type="password" placeholder="GitHub Token（首次填写，只存本机）" autocomplete="off">
+  <button type="button" class="save-btn" id="saveRepo">保存到仓库</button>
+  <button type="button" class="discard-btn" id="discardEdits">放弃</button>
+</div>
+<div class="modal" id="editModal">
+  <div class="modal-box">
+    <h3 id="editModalTitle">编辑世界</h3>
+    <label>名称<input id="fName" type="text"></label>
+    <label>创作者<input id="fCreator" type="text"></label>
+    <label>介绍<textarea id="fDesc"></textarea></label>
+    <label>图标（emoji）<input id="fIcon" type="text" placeholder="如 🏓"></label>
+    <label>封面配色<select id="fCover"></select></label>
+    <label>状态<select id="fStatus"><option value="open">开放中</option><option value="building">建设中</option></select></label>
+    <div class="modal-actions"><button type="button" class="cancel" id="editCancel">取消</button><button type="button" class="ok" id="editSave">保存</button></div>
+  </div>
+</div>
 <script>
 const COVERS = {
   grass:{icon:"🌳",a:"#8bdc9a",b:"#54c5b8"},
@@ -157,8 +199,23 @@ const COVERS = {
   candy:{icon:"🍭",a:"#ffb5d3",b:"#b9a2f4"}
 };
 let allWorlds=[];
+let originalWorlds=[];
+let editOn=false, dirty=false, editingId=null;
+const REPO="a2315758011/game-worlds";
 const grid=document.getElementById("worldGrid");
 const search=document.getElementById("worldSearch");
+const editToggle=document.getElementById("editToggle");
+const editBar=document.getElementById("editBar");
+const editBarText=document.getElementById("editBarText");
+const ghToken=document.getElementById("ghToken");
+const editModal=document.getElementById("editModal");
+ghToken.value=localStorage.getItem("gw_github_token")||"";
+function deepCopy(v){return JSON.parse(JSON.stringify(v))}
+function refreshBar(){
+  editBar.classList.toggle("show",editOn);
+  editToggle.classList.toggle("on",editOn);
+  editBarText.textContent=dirty?"有改动未保存到仓库":"暂无改动，点卡片上的 ✏️ 修改信息";
+}
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
@@ -181,7 +238,7 @@ function renderWorlds(){
     const REPO_BASE="https://github.com/a2315758011/game-worlds/blob/main/";
     const copyTarget=/^games\/.+/i.test(safeHref)?REPO_BASE+safeHref:safeHref;
     return `<article class="world-card">
-      <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}"><div class="cover-icon">${coverIcon}</div><button type="button" class="copy-path" data-copy="${escapeHtml(copyTarget)}" data-name="${escapeHtml(w.name||"未命名世界")}" title="复制仓库中游戏文件的准确位置，发给 AI 精准定位">📋 复制路径</button><div class="world-num">${escapeHtml(String(w.num??i+1))}号</div></div>
+      <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}"><div class="cover-icon">${coverIcon}</div>${editOn?`<button type="button" class="card-edit" data-id="${escapeHtml(w.id??String(i))}">✏️ 编辑</button>`:""}<button type="button" class="copy-path" data-copy="${escapeHtml(copyTarget)}" data-name="${escapeHtml(w.name||"未命名世界")}" title="复制仓库中游戏文件的准确位置，发给 AI 精准定位">📋 复制路径</button><div class="world-num">${escapeHtml(String(w.num??i+1))}号</div></div>
       <div class="world-body">
         <h3>${escapeHtml(w.name||"未命名世界")}</h3>
         <div class="world-creator">✦ ${escapeHtml(w.creator||"匿名创作者")} 的作品</div>
@@ -197,7 +254,9 @@ async function loadWorlds(){
     if(!res.ok)throw new Error("HTTP "+res.status);
     const data=await res.json();
     allWorlds=Array.isArray(data.worlds)?data.worlds:[];
+    originalWorlds=deepCopy(allWorlds);
     renderWorlds();
+    refreshBar();
   }catch(error){
     grid.innerHTML='<div class="empty-tip"><strong>世界地图暂时没有加载成功</strong>请检查网络后刷新页面。</div>';
     console.error("loadWorlds failed:",error);
@@ -205,6 +264,8 @@ async function loadWorlds(){
 }
 search.addEventListener("input",renderWorlds);
 grid.addEventListener("click",async event=>{
+  const editBtn=event.target.closest(".card-edit");
+  if(editBtn){openEditor(editBtn.dataset.id);return;}
   const btn=event.target.closest(".copy-path");
   if(!btn)return;
   const path=btn.dataset.copy||"";
@@ -229,6 +290,71 @@ grid.addEventListener("click",async event=>{
   btn.textContent=ok?"✓ 已复制":"✗ 复制失败";
   btn.classList.toggle("copied",ok);
   setTimeout(()=>{btn.textContent=original;btn.classList.remove("copied");},1600);
+});
+function openEditor(id){
+  const idx=allWorlds.findIndex((w,i)=>String(w.id??i)===String(id));
+  if(idx<0)return;
+  editingId=id;
+  const w=allWorlds[idx];
+  document.getElementById("editModalTitle").textContent=`编辑：${w.name||"未命名世界"}`;
+  document.getElementById("fName").value=w.name??"";
+  document.getElementById("fCreator").value=w.creator??"";
+  document.getElementById("fDesc").value=w.description??"";
+  document.getElementById("fIcon").value=w.icon??"";
+  const coverSel=document.getElementById("fCover");
+  coverSel.innerHTML=Object.keys(COVERS).map(k=>`<option value="${k}"${w.cover===k?" selected":""}>${k}</option>`).join("");
+  if(!COVERS[w.cover])coverSel.insertAdjacentHTML("afterbegin",`<option value="${escapeHtml(w.cover||"grass")}" selected>${escapeHtml(w.cover||"grass")}</option>`);
+  document.getElementById("fStatus").value=w.status==="open"?"open":"building";
+  editModal.classList.add("show");
+}
+document.getElementById("editCancel").addEventListener("click",()=>editModal.classList.remove("show"));
+editModal.addEventListener("click",e=>{if(e.target===editModal)editModal.classList.remove("show");});
+document.getElementById("editSave").addEventListener("click",()=>{
+  const idx=allWorlds.findIndex((w,i)=>String(w.id??i)===String(editingId));
+  if(idx<0)return;
+  const w=allWorlds[idx];
+  w.name=document.getElementById("fName").value.trim();
+  w.creator=document.getElementById("fCreator").value.trim();
+  w.description=document.getElementById("fDesc").value.trim();
+  const icon=document.getElementById("fIcon").value.trim();
+  if(icon)w.icon=icon;else delete w.icon;
+  w.cover=document.getElementById("fCover").value;
+  w.status=document.getElementById("fStatus").value;
+  dirty=true;
+  editModal.classList.remove("show");
+  renderWorlds();
+  refreshBar();
+});
+editToggle.addEventListener("click",()=>{editOn=!editOn;renderWorlds();refreshBar();});
+document.getElementById("discardEdits").addEventListener("click",()=>{
+  allWorlds=deepCopy(originalWorlds);dirty=false;
+  renderWorlds();refreshBar();
+});
+document.getElementById("saveRepo").addEventListener("click",async ()=>{
+  const token=ghToken.value.trim();
+  if(!token){ghToken.focus();editBarText.textContent="请先填 GitHub Token（需 Contents 读写权限）";return;}
+  localStorage.setItem("gw_github_token",token);
+  const saveBtn=document.getElementById("saveRepo");
+  saveBtn.disabled=true;editBarText.textContent="正在保存…";
+  try{
+    const headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"};
+    const meta=await fetch(`https://api.github.com/repos/${REPO}/contents/worlds.json`,{headers});
+    if(!meta.ok)throw new Error(meta.status===401?"Token 无效或没权限":"读取仓库失败 HTTP "+meta.status);
+    const sha=(await meta.json()).sha;
+    const json=JSON.stringify({worlds:allWorlds},null,2)+"\n";
+    const content=btoa(unescape(encodeURIComponent(json)));
+    const put=await fetch(`https://api.github.com/repos/${REPO}/contents/worlds.json`,{
+      method:"PUT",
+      headers:{...headers,"Content-Type":"application/json"},
+      body:JSON.stringify({message:"大厅编辑：更新世界信息（页面直接提交）",content,sha})
+    });
+    if(!put.ok)throw new Error("提交失败 HTTP "+put.status);
+    originalWorlds=deepCopy(allWorlds);dirty=false;
+    renderWorlds();refreshBar();
+    editBarText.textContent="✓ 已同步到仓库，大厅稍后自动刷新";
+  }catch(err){
+    editBarText.textContent="✗ "+(err&&err.message||"保存失败");
+  }finally{saveBtn.disabled=false;}
 });
 loadWorlds();
 </script>
