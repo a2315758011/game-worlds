@@ -83,7 +83,7 @@ await page.waitForSelector('#menu:not(.hide)', { timeout: 30000 });
 const menuBest = (await page.textContent('#menuBest')).trim();
 ok(menuBest.length > 0, `刷新后菜单显示历史战绩（${menuBest.slice(0, 40)}…）`);
 
-// ---------- 7. 编辑器：画路线+塔区→导出 ----------
+// ---------- 7. 编辑器：画路线→导出 ----------
 await page.goto(`${BASE}/editor.html`, { waitUntil: 'domcontentloaded', timeout: 90000 });
 await page.waitForSelector('#cv', { timeout: 30000 });
 await page.waitForTimeout(800);
@@ -92,11 +92,6 @@ const cellW = eb.width / 5, cellH = eb.height / 6;
 const cx = (c) => eb.x + cellW * (c + 0.5);
 const cy = (r) => eb.y + cellH * (r + 0.5);
 for (const [c, r] of [[0, 0], [0, 2], [0, 5], [2, 5], [4, 5]]) {
-  await page.mouse.click(cx(c), cy(r));
-  await page.waitForTimeout(120);
-}
-await page.click('#toolTower');
-for (const [c, r] of [[1, 1], [2, 1], [3, 1]]) {
   await page.mouse.click(cx(c), cy(r));
   await page.waitForTimeout(120);
 }
@@ -116,11 +111,12 @@ if (mapJson) {
   await page.waitForFunction(() => document.querySelector('#hudWave').textContent.includes('1/'), null, { timeout: 20000 });
   ok(true, '自定义关卡进入游戏并开出第1波');
   ok((await page.textContent('#hudBalls')).trim() === '1', `单球设定生效（HUD球数=${await page.textContent('#hudBalls')}）`);
-  // 开局金只够抽1次：抽卡应自动上场到塔区（fx 提示），不报错
+  // 开局金只够抽1次：抽卡应自动上场（fx 提示），不报错；战场收入会让金币不为0，校验买不起第二次
   const fx2 = page.waitForSelector('.gachaCard', { timeout: 8000 }).then(() => true).catch(() => false);
   await page.click('#gachaBtn');
   ok(await fx2, '自定义图抽卡自动上场');
-  ok(Number(await page.textContent('#hudGold')) === 0, `抽卡后金币归零（${await page.textContent('#hudGold')}）`);
+  const goldAfter = Number(await page.textContent('#hudGold'));
+  ok(goldAfter >= 0 && goldAfter < 25, `抽卡后金币不足再抽一次（${goldAfter}）`);
   // 观察怪沿自定义路径走 8 秒，无脚本错误、血量不异常清零（HUD生命格式为"当前/上限"）
   await page.waitForTimeout(8000);
   const life = Number((await page.textContent('#hudLife')).split('/')[0]);

@@ -88,7 +88,6 @@
   </div>
   <div id="toolbar">
     <button id="toolPath" class="on">🚪 怪物路线</button>
-    <button id="toolTower">🟩 塔区涂格</button>
     <button id="toolWall">🧱 墙壁</button>
     <button id="toolPlayer">🧍 玩家位置</button>
     <button id="toolErase">🧽 擦除</button>
@@ -100,6 +99,8 @@
   <div id="hint"></div>
   <div class="actions">
     <input id="nameInput" placeholder="地图名字" value="我的地图">
+    <span style="color:#94a3b8;font-size:13px">球换位(秒)</span>
+    <input id="reposInput" type="number" min="0" max="120" step="1" value="10" style="width:70px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.4);border-radius:8px;color:#e2e8f0;font-size:14px;padding:8px 10px;text-align:center">
     <button id="saveBtn">💾 保存</button>
     <button id="libBtn">📚 存入库</button>
     <button id="exportBtn">📤 导出</button>
@@ -357,12 +358,11 @@ cv.addEventListener('pointerup', () => { state.painting = false; saveDraft(); })
 // 工具切换
 function setTool(t) {
   state.tool = t;
-  for (const [id, key] of [['toolPath','path'],['toolTower','tower'],['toolWall','wall'],['toolPlayer','player'],['toolErase','erase']])
+  for (const [id, key] of [['toolPath','path'],['toolWall','wall'],['toolPlayer','player'],['toolErase','erase']])
     $(id).classList.toggle('on', key === t);
   draw();
 }
 $('toolPath').onclick = () => setTool('path');
-$('toolTower').onclick = () => setTool('tower');
 $('toolWall').onclick = () => setTool('wall');
 $('toolPlayer').onclick = () => setTool('player');
 $('toolErase').onclick = () => setTool('erase');
@@ -385,6 +385,8 @@ $('colMinus').onclick = () => chgCol(-1);
 $('colPlus').onclick = () => chgCol(1);
 $('rowMinus').onclick = () => chgRow(-1);
 $('rowPlus').onclick = () => chgRow(1);
+// 球换位间隔改动即存草稿
+$('reposInput').addEventListener('input', saveDraft);
 
 // 地图数据
 function mapData() {
@@ -404,6 +406,9 @@ function mapData() {
   // 双路线对战：画了玩家二路线才导出 path2（没画则游戏侧两条路共用 path）
   if (state.path2.length >= 2) d.path2 = state.path2.map(p => [...p]);
   if (areas.length) d.playerAreas = areas;
+  // 球换位间隔（秒）：0=不换位；留空按10秒
+  const rv = $('reposInput').value.trim();
+  if (rv !== '') d.reposSec = Math.max(0, Math.min(120, Math.round(+rv || 0)));
   return d;
 }
 function loadMap(d) {
@@ -422,6 +427,7 @@ function loadMap(d) {
   state.activePlayer = 0;
   state.activeRoute = 0;
   $('nameInput').value = d.name || '未命名地图';
+  $('reposInput').value = Number.isFinite(d.reposSec) ? d.reposSec : 10;
   resize();
 }
 function saveDraft() {
@@ -516,6 +522,11 @@ function validateMap(d) {
       for (let j = 0; j < d.players.length; j++)
         if (i !== j && zones[i].has(d.players[j].join(',')))
           return '玩家位置必须被墙隔开，各自独立区域';
+  }
+  // 球换位间隔（可选）：0~120 秒，0=不换位
+  if (d.reposSec !== undefined) {
+    if (typeof d.reposSec !== 'number' || !Number.isFinite(d.reposSec) || d.reposSec < 0 || d.reposSec > 120)
+      return '球换位间隔需在 0~120 秒之间（0=不换位）';
   }
   return null;
 }
