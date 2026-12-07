@@ -1,0 +1,27 @@
+{
+  "viewports": [
+    "1080x2400",
+    "1080x1920"
+  ],
+  "unitSizesPx": [
+    256,
+    128,
+    96,
+    64,
+    48
+  ],
+  "iconStressSizesPx": [
+    32,
+    24
+  ],
+  "checks": [
+    "alpha",
+    "silhouette",
+    "frame consistency",
+    "pivot stability",
+    "mobile readability",
+    "atlas bleed",
+    "Canvas rendering",
+    "performance at 10/50/100 visible units"
+  ]
+}
