@@ -29,6 +29,29 @@ export const BLOCK_TYPES = {
   medic:  { id: 'medic',  name: '医疗站', icon: '⚕️', rarity: 1, heal: 1, cls: 'support', color: '#34d399', desc: '被球撞到回复生命（每星+1）' },
   thor:   { id: 'thor',   name: '雷神', icon: '⚡', rarity: 2, dmg: 9, chain: 2, cls: 'mage', color: '#c084fc', desc: '雷击血量最高的怪并连锁2个' },
   missile:{ id: 'missile', name: '导弹', icon: '🚀', rarity: 2, dmg: 12, cls: 'ranger', color: '#f87171', desc: '追踪全场最近的怪，高伤害' },
+  // ---- 2026-12-07 球池扩容（用户定：借鉴球球英雄玩法框架，名字美术原创）----
+  boulder:{ id: 'boulder', name: '石弹手', icon: '🪨', rarity: 0, dmg: 7, kbDist: 0.8, cls: 'warrior', color: '#a8a29e', desc: '命中击退怪物0.8格' },
+  crossbow:{ id: 'crossbow', name: '弩手', icon: '🎯', rarity: 0, dmg: 9, crit: 0.2, critMult: 2, cls: 'ranger', color: '#f472b6', desc: '20%概率暴击（双倍伤害）' },
+  flame:  { id: 'flame',   name: '火苗', icon: '🔥', rarity: 0, dmg: 3, dotDps: 3, dotDur: 2, cls: 'mage', color: '#f97316', desc: '命中点燃：2秒持续烧伤' },
+  cat:    { id: 'cat',     name: '招财猫', icon: '🐱', rarity: 0, gold: 3, goldSteal: 1, cls: 'support', color: '#fde047', desc: '被撞产金；击杀额外+1金' },
+  drummer:{ id: 'drummer', name: '战鼓', icon: '🥁', rarity: 0, auraDmg: 1.15, cls: 'support', color: '#d97706', desc: '在场时全体伤害+15%（光环）' },
+  slingshot:{ id: 'slingshot', name: '弹弓', icon: '🪃', rarity: 0, dmg: 5, shots: 2, cls: 'ranger', color: '#84cc16', desc: '同时射击最近的2个怪' },
+  frost:  { id: 'frost',   name: '寒霜', icon: '🧊', rarity: 1, dmg: 4, slowF: 0.35, slowDur: 2.5, cls: 'mage', color: '#7dd3fc', desc: '命中减速65%持续2.5秒' },
+  hunter: { id: 'hunter',  name: '猎手', icon: '🏹', rarity: 1, dmg: 7, execThresh: 0.3, execMult: 2, cls: 'ranger', color: '#65a30d', desc: '血量低于30%的怪受伤翻倍' },
+  hammer: { id: 'hammer',  name: '巨锤', icon: '🔨', rarity: 1, dmg: 8, stunDur: 0.8, cls: 'warrior', color: '#d6d3d1', desc: '命中眩晕怪物0.8秒' },
+  vampire:{ id: 'vampire', name: '吸血蝠', icon: '🦇', rarity: 1, dmg: 5, lifesteal: 1, cls: 'warrior', color: '#be185d', desc: '命中回复1点生命（每星+1）' },
+  saber:  { id: 'saber',   name: '破甲', icon: '🗡️', rarity: 1, dmg: 6, vulnF: 1.25, vulnDur: 3, cls: 'ranger', color: '#e2e8f0', desc: '命中易伤：3秒内受伤+25%' },
+  merchant:{ id: 'merchant', name: '商人', icon: '🪙', rarity: 1, gold: 6, cls: 'support', color: '#fbbf24', desc: '被球撞到产出金币' },
+  nun:    { id: 'nun',     name: '修女', icon: '🕊️', rarity: 1, heal: 2, cls: 'support', color: '#a5f3fc', desc: '被球撞到回复生命（每星+2）' },
+  mortar: { id: 'mortar',  name: '臼炮', icon: '🧨', rarity: 1, dmg: 6, splashR: 1.8, cls: 'mage', color: '#f59e0b', desc: '轰击最近的怪并大范围溅射' },
+  reaper: { id: 'reaper',  name: '死神', icon: '⚰️', rarity: 2, dmg: 10, execThresh: 0.5, execMult: 2.5, cls: 'ranger', color: '#94a3b8', desc: '血量低于50%的怪受伤×2.5' },
+  dragonslayer:{ id: 'dragonslayer', name: '屠龙', icon: '🐲', rarity: 2, dmg: 9, bossMult: 2, cls: 'warrior', color: '#dc2626', desc: '对BOSS伤害翻倍' },
+  icedragon:{ id: 'icedragon', name: '冰龙', icon: '🐉', rarity: 2, dmg: 6, slowF: 0.3, splashR: 1.5, cls: 'mage', color: '#22d3ee', desc: '溅射寒息：命中减速70%' },
+  bomber: { id: 'bomber',  name: '轰炸手', icon: '💥', rarity: 2, dmg: 7, splashR: 2.2, cls: 'mage', color: '#f43f5e', desc: '超大范围溅射轰炸' },
+  berserker:{ id: 'berserker', name: '狂战', icon: '🪓', rarity: 2, dmg: 4, rageAdd: 0.15, cls: 'warrior', color: '#ea580c', desc: '每次攻击自身伤害永久+15%' },
+  fairy:  { id: 'fairy',   name: '妖精', icon: '🧚', rarity: 2, heal: 2, gold: 2, cls: 'support', color: '#f0abfc', desc: '被撞回血又产金' },
+  timemage:{ id: 'timemage', name: '时魔', icon: '⏳', rarity: 2, slowAura: 0.85, cls: 'mage', color: '#818cf8', desc: '在场时全场怪物减速15%（光环）' },
+  assassin:{ id: 'assassin', name: '刺客', icon: '🥷', rarity: 2, dmg: 8, crit: 0.35, critMult: 2.5, cls: 'ranger', color: '#525252', desc: '35%概率暴击（2.5倍伤害）' },
 };
 
 // ---------- 职业羁绊（2026-12-06 P0）：同职业在场越多加成越强，2/4两档 ----------
@@ -64,10 +87,22 @@ export const RARITY_WEIGHTS = [0.60, 0.32, 0.08];
 export const RARITY_NAMES = ['普通', '稀有', '史诗'];
 export const RARITY_COLORS = ['#94a3b8', '#38bdf8', '#fbbf24'];
 export const RARITY_TIERS = [
-  ['archer', 'bag'],
-  ['cannon', 'ice', 'poison', 'medic'],
-  ['thor', 'missile'],
+  ['archer', 'bag', 'boulder', 'crossbow', 'flame', 'cat', 'drummer', 'slingshot'],
+  ['cannon', 'ice', 'poison', 'medic', 'frost', 'hunter', 'hammer', 'vampire', 'saber', 'merchant', 'nun', 'mortar'],
+  ['thor', 'missile', 'reaper', 'dragonslayer', 'icedragon', 'bomber', 'berserker', 'fairy', 'timemage', 'assassin'],
 ];
+
+// ---------- 在场光环（2026-12-07 球池扩容）：战鼓增伤、时魔全场减速 ----------
+export function auraOpts(blocks) {
+  const o = { dmgMult: 1, slowAura: 1 };
+  for (const b of blocks) {
+    const t = BLOCK_TYPES[b.type];
+    if (!t) continue;
+    if (t.auraDmg) o.dmgMult *= t.auraDmg;
+    if (t.slowAura) o.slowAura *= t.slowAura;
+  }
+  return o;
+}
 
 // ---------- 可播种随机数（mulberry32，联机同种子同波次） ----------
 export function createRng(seed) {
@@ -412,6 +447,8 @@ export function tickMonsterEffects(m, dt) {
   let dot = 0;
   if (m.poisonT > 0) { m.poisonT -= dt; dot = (m.poisonDps || 0) * dt; }
   if (m.slowT > 0) { m.slowT -= dt; if (m.slowT <= 0) m.slowF = 1; }
+  if (m.stunT > 0) m.stunT -= dt; // 眩晕（2026-12-07 巨锤）：停走，由移动侧判断
+  if (m.vulnT > 0) { m.vulnT -= dt; if (m.vulnT <= 0) m.vulnF = 0; } // 易伤到期（2026-12-07 破甲）
   return dot;
 }
 
@@ -434,25 +471,27 @@ function nearestMonster(monsters, block) {
 export function fireBlock(block, monsters, opts = {}) {
   const t = BLOCK_TYPES[block.type];
   const ev = [];
-  if (block.type === 'bag') {
+  if (t.gold) {
     ev.push({ kind: 'gold', gold: Math.round(t.gold * block.star * (opts.goldMult || 1)), cell: block });
-    return ev;
   }
-  if (block.type === 'medic') {
+  if (t.heal) {
     ev.push({ kind: 'heal', amount: Math.round(t.heal * block.star * (opts.healMult || 1)), cell: block });
-    return ev;
   }
+  if (t.gold || t.heal) return ev; // 纯辅助球不出手
   const dmg = Math.round(blockDamage(block.type, block.star) * (opts.dmgMult || 1));
   // 暴击（致命一击遗物）：主目标伤害翻倍
   const critRoll = () => (opts.critChance && opts.rng && opts.rng() < opts.critChance ? 2 : 1);
   const alive = monsters.filter(m => m.hp > 0);
   if (!alive.length) return ev;
 
+  // 易伤乘数（2026-12-07 破甲）：目标在易伤期内受伤放大，全分支通用
+  const vulnM = (m) => (m.vulnT > 0 && m.vulnF ? m.vulnF : 1);
+
   if (block.type === 'archer' || block.type === 'ice' || block.type === 'poison' || block.type === 'missile') {
     const m = nearestMonster(alive, block);
     if (!m) return ev;
     const cm = critRoll();
-    const d = opts.damageHook ? opts.damageHook(m, dmg * cm, block.type, false) : dmg * cm;
+    const d = opts.damageHook ? opts.damageHook(m, dmg * cm * vulnM(m), block.type, false) : dmg * cm * vulnM(m);
     m.hp -= d;
     if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(m, block.type);
     if (block.type === 'ice') applySlow(m, Math.max(0.2, t.slowF - (opts.frostAdd || 0)), t.slowDur * (opts.effectMult || 1));
@@ -465,7 +504,7 @@ export function fireBlock(block, monsters, opts = {}) {
     for (const o of alive) {
       const d = Math.hypot(o.col - m.col, o.y - m.y);
       if (d <= splashR) {
-        const dd = opts.damageHook ? opts.damageHook(o, dmg, block.type, true) : dmg;
+        const dd = opts.damageHook ? opts.damageHook(o, dmg * vulnM(o), block.type, true) : dmg * vulnM(o);
         o.hp -= dd;
         if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(o, block.type);
         ev.push({ kind: 'hit', target: o, dmg: dd, fx: 'cannon' });
@@ -475,7 +514,7 @@ export function fireBlock(block, monsters, opts = {}) {
     let top = null;
     for (const m of alive) if (!top || m.hp > top.hp) top = m;
     const cm = critRoll();
-    const td = opts.damageHook ? opts.damageHook(top, dmg * cm, block.type, false) : dmg * cm;
+    const td = opts.damageHook ? opts.damageHook(top, dmg * cm * vulnM(top), block.type, false) : dmg * cm * vulnM(top);
     top.hp -= td;
     if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(top, block.type);
     ev.push({ kind: 'hit', target: top, dmg: td, crit: cm > 1, fx: 'thor' });
@@ -484,11 +523,55 @@ export function fireBlock(block, monsters, opts = {}) {
       .slice(0, t.chain + (opts.chainAdd || 0));
     const cd2 = Math.round(dmg * 0.6);
     for (const m of others) {
-      const cc = opts.damageHook ? opts.damageHook(m, cd2, block.type, false) : cd2;
+      const cc = opts.damageHook ? opts.damageHook(m, cd2 * vulnM(m), block.type, false) : cd2 * vulnM(m);
       m.hp -= cc;
       if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(m, block.type);
       ev.push({ kind: 'hit', target: m, dmg: cc, fx: 'thor-chain' });
     }
+  } else {
+    // ---- 2026-12-07 球池扩容：新球通用出手（数据驱动，按行为键组合） ----
+    // 单发打最近 / shots 多发打最近n个 / splashR 以最近怪为中心溅射；
+    // 状态词缀：crit暴击、exec斩杀、bossMult、stunDur眩晕、kbDist击退、
+    // slowF减速、dotDps燃烧、vulnF易伤、lifesteal吸血、goldSteal击杀加金、rageAdd成长
+    const distTo = (m) => Math.hypot(m.col - (block.col + 0.5), m.y - (block.row + 0.5));
+    const hitOne = (m, base, isSplash) => {
+      const rageM = 1 + (block._rage || 0);
+      let cm = 1;
+      if (t.crit && (opts.rng ? opts.rng() : Math.random()) < t.crit) cm = t.critMult || 2;
+      let d = base * rageM * cm;
+      if (t.bossMult && m.boss) d *= t.bossMult;
+      if (t.execThresh && m.hp / m.maxHp < t.execThresh) d *= t.execMult;
+      if (m.vulnT > 0 && m.vulnF) d *= m.vulnF;
+      d = opts.damageHook ? opts.damageHook(m, d, block.type, isSplash) : d;
+      m.hp -= d;
+      if (opts.onHitHook) block._cdPenalty = (block._cdPenalty || 0) + opts.onHitHook(m, block.type);
+      if (t.slowF) applySlow(m, Math.max(0.2, t.slowF - (opts.frostAdd || 0)), (t.slowDur || 2) * (opts.effectMult || 1));
+      if (t.dotDps) applyPoison(m, t.dotDps * block.star, (t.dotDur || 3) * (opts.effectMult || 1));
+      if (t.stunDur) m.stunT = Math.max(m.stunT || 0, t.stunDur * (opts.effectMult || 1));
+      if (t.kbDist) {
+        if (typeof m.dist === 'number') m.dist = Math.max(-0.6, m.dist - t.kbDist);
+        else m.y = Math.max(-0.6, m.y - t.kbDist);
+      }
+      if (t.vulnF) { m.vulnF = Math.max(m.vulnF || 0, t.vulnF); m.vulnT = Math.max(m.vulnT || 0, (t.vulnDur || 3) * (opts.effectMult || 1)); }
+      if (t.lifesteal) ev.push({ kind: 'heal', amount: Math.round(t.lifesteal * block.star), cell: block });
+      if (m.hp <= 0 && t.goldSteal) ev.push({ kind: 'killgold', gold: Math.round(t.goldSteal * block.star), cell: block });
+      ev.push({ kind: 'hit', target: m, dmg: d, crit: cm > 1, fx: block.type });
+    };
+    if (t.splashR) {
+      const center = nearestMonster(alive, block);
+      if (!center) return ev;
+      const r = t.splashR + (opts.splashAdd || 0);
+      for (const o of alive) {
+        if (Math.hypot(o.col - center.col, o.y - center.y) <= r) hitOne(o, dmg, true);
+      }
+    } else {
+      const targets = t.shots
+        ? alive.slice().sort((a, b) => distTo(a) - distTo(b)).slice(0, t.shots)
+        : [nearestMonster(alive, block)].filter(Boolean);
+      if (!targets.length) return ev;
+      for (const m of targets) hitOne(m, dmg, false);
+    }
+    if (t.rageAdd) block._rage = (block._rage || 0) + t.rageAdd;
   }
   return ev;
 }

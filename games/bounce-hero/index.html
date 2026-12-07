@@ -14,7 +14,7 @@
   }
   /* ---------- 顶部 HUD ---------- */
   #hud {
-    display: flex; justify-content: space-around; align-items: center;
+    display: flex; justify-content: space-around; align-items: center; flex-wrap: wrap; row-gap: 2px;
     padding: 6px 8px; background: linear-gradient(180deg, #101830, #0b1026);
     border-bottom: 1px solid rgba(148,163,184,0.2); font-size: 14px; flex-shrink: 0;
   }
@@ -94,10 +94,18 @@
   .overlay {
     position: fixed; inset: 0; z-index: 20;
     background: radial-gradient(ellipse at 50% 30%, rgba(79,70,229,0.25), rgba(7,11,24,0.96));
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
     text-align: center; padding: 20px;
   }
-  .overlay.hide { display: none; }
+  /* 内容超高时伪元素间距归零、内容顶起可滚动；不超高时保持垂直居中（2026-12-07 美术专场修复①） */
+  .overlay::before, .overlay::after { content: ''; margin: auto 0; }
+  /* 通用 hide：非弹层元素（如结算屏按钮）也能正确隐藏（2026-12-07 美术专场R2修复） */
+  .hide { display: none; }
+  /* 二级弹层（菜单/对局之上）：实底防透字，底层文字不再与弹层内容叠压（2026-12-07 美术专场修复②） */
+  #upgradeOv, #relicOv, #evoOv, #simOv, #libOv, #codexOv, #result {
+    background: radial-gradient(ellipse at 50% 30%, rgba(23,37,84,0.97), rgba(7,11,24,0.99));
+  }
   .overlay h1 {
     font-size: 42px; font-weight: 900; letter-spacing: 4px;
     background: linear-gradient(135deg, #fbbf24, #f43f5e, #38bdf8);
@@ -168,7 +176,7 @@
   #toast {
     position: fixed; top: 18%; left: 50%; transform: translateX(-50%) translateY(-8px);
     background: rgba(15,23,42,0.95); border: 1px solid rgba(251,191,36,0.5);
-    border-radius: 10px; padding: 10px 20px; font-size: 15px; z-index: 25;
+    border-radius: 10px; padding: 10px 20px; font-size: 15px; z-index: 18; /* 2026-12-07 r2修复③：降到弹层之下，toast 不再压住图鉴/强化等弹层内容 */
     opacity: 0; transition: all 0.25s ease; pointer-events: none;
     box-shadow: 0 0 20px rgba(0,0,0,0.5); max-width: 86vw; text-align: center;
   }

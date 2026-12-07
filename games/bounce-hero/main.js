@@ -4,7 +4,7 @@ import {
   MAX_STAR, BLOCK_COOLDOWN, WAVES_TOTAL, BLOCK_TYPES, RARITY_NAMES, RARITY_COLORS, RARITY_TIERS,
   createRng, isBossWave, waveMonsterHp, waveSpawnList, monsterSpeed, killGold, waveClearBonus, sellValue,
   rollGacha, stepBall, launchBall, canMerge, mergeResult, tickMonsterEffects, fireBlock,
-  BALL_SPEED,
+  BALL_SPEED, auraOpts,
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
   SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
   bossPhase, BOSS_ENRAGE_SPEED,
@@ -14,7 +14,7 @@ import {
 import {
   RELICS, offerRelics, LUCKY_MULT, rollLuckyCells,
   AFFIXES, evolveOptions, MAP_EVENTS, rollMapEvent, MERCHANT_COST, mergeBonus,
-  COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE,
+  COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE, CLASSES,
 } from './logic.js';
 import {
   ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST, EVENT_LIST, COMBO_LIST,
@@ -57,7 +57,7 @@ const G = {
   relics: [], relicOffer: null, featherUsed: false, vampCount: 0,
   luckyCells: [], evoChoice: null, mergeCount: 0,
   surgeNext: false, surgeActive: false, frenzyNext: false, endless: false,
-  mp: { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false },
+  mp: freshMp(),
   time: 0, reposT: 0,
   cmap: null, // 自定义地图（编辑器导入）：{cols,rows,path,towerCells,name}
   // 2026-12-06 敌军战术生态（OVERNIGHT-002）
@@ -359,7 +359,7 @@ canvas.addEventListener('pointerdown', e => {
     if (G.mp.coop) mpSend({ t: 'place', col, row, type: p.type, rarity: p.rarity, star: p.star });
     G.pending.splice(G.sel.idx, 1);
     G.sel = null; SFX.click(); updateHud();
-  } else if (hit && G.sel && G.sel.kind === 'block' && G.sel.ref !== hit && canMerge(G.sel.ref, hit)) {
+  } else if (hit && G.sel && G.sel.kind === 'block' && G.sel.ref !== hit && !hit.ghost && !G.sel.ref.ghost && canMerge(G.sel.ref, hit)) {
     // 合成：升1星；20%概率进化——单机/1V1二选一分支（2026-12-06 P1），合作沿用随机进化
     const res = mergeResult(G.sel.ref, hit, G.rng);
     const evolved = res.evolved;
@@ -379,7 +379,7 @@ canvas.addEventListener('pointerdown', e => {
       hit.type = res.type;
       if (evolved) { burst(col + 0.5, row + 0.5, '#f472b6', 22); toast(`✨ 随机进化！${BLOCK_TYPES[res.type].name} ★${res.star}`, 2000); }
     }
-    if (G.mp.coop) mpSend({ t: 'merge', col: hit.col, row: hit.row, star: hit.star, type: hit.type });
+    if (G.mp.coop) mpSend({ t: 'merge', col: hit.col, row: hit.row, star: hit.star, type: hit.type, rcol: G.sel.ref.col, rrow: G.sel.ref.row });
     G.blocks.splice(G.blocks.indexOf(G.sel.ref), 1);
     G.sel = null; SFX.merge();
     if (!evolved) burst(col + 0.5, row + 0.5, '#fbbf24', 14);
@@ -627,6 +627,8 @@ function spawnMonsters(list) {
   }
 }
 function updateMonsters(dt) {
+  // 在场光环（2026-12-07 球池扩容）：时魔全场减速
+  const auraSlow = auraOpts(G.blocks).slowAura;
   // 敌军行为推进（OVERNIGHT-002 G1/G6）：光环、治疗、召唤、隐身、BOSS阶段
   const beh = tickEnemies(G.monsters, dt, {
     rng: G.rng, wave: G.wave, monsters: G.monsters,
@@ -670,8 +672,10 @@ function updateMonsters(dt) {
     }
     const dot = tickMonsterEffects(m, dt);
     if (dot > 0) m.hp -= dot;
-    // 行走：用行为层合成的有效速度（光环/狂暴/事件加成）
-    const effRatio = m.speed ? (m._effSpeed || m.speed) / m.speed : 1;
+    // 行走：用行为层合成的有效速度（光环/狂暴/事件加成）；眩晕时停走（2026-12-07 巨锤）
+    const stunned = (m.stunT || 0) > 0;
+    const effRatio = m.speed ? ((m._effSpeed || m.speed) / m.speed) * auraSlow : 1;
+    if (!stunned) {
     if (G.cmap) {
       // 自定义地图：沿路径行走
       if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * effRatio * dt >= 0) {
@@ -693,6 +697,7 @@ function updateMonsters(dt) {
     } else {
       m.y += m.speed * (m.slowF ?? 1) * effRatio * dt;
     }
+    } // end !stunned
     if (m.hp <= 0) {
       // 死亡结算（OVERNIGHT-002）：复活词缀可原地起跳
       const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: G.blocks, monsters: G.monsters, wave: G.wave });
@@ -829,6 +834,8 @@ function loop(now) {
         if ((bl.stunT || 0) > 0) continue;
         // 职业羁绊 + 局内升级加成（2026-12-06 P0）
         const syn = synergyOpts(classCounts(G.blocks));
+        // 在场光环（2026-12-07 球池扩容）：战鼓增伤
+        syn.dmgMult *= auraOpts(G.blocks).dmgMult;
         syn.goldMult *= 1 + 0.2 * G.buffs.gold;
         syn.dmgMult *= 1 + 0.15 * G.buffs.dmg;
         // 幸运格（动态棋盘）与狂热事件（2026-12-06 P1）
@@ -875,6 +882,10 @@ function loop(now) {
               G.life = Math.min(G.lifeMax, G.life + f.amount);
               SFX.gold();
               floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
+            } else if (f.kind === 'killgold') {
+              // 击杀加金（2026-12-07 招财猫）
+              G.gold += f.gold;
+              floatText(bl.col + 0.5, bl.row, `+${f.gold}💰`, '#facc15');
             } else if (f.kind === 'hit') {
               SFX.hit();
               const m = f.target;
@@ -882,7 +893,7 @@ function loop(now) {
               if (f.crit) floatText(m.col, Math.max(0.3, m.y - 0.4), '💥暴击', '#f43f5e');
               if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);
               else if (f.fx === 'cannon') burst(m.col + 0.5, Math.max(0.2, m.y), '#fb923c', 12, 0.5);
-              else beam(bl, m, f.fx === 'ice' ? '#38bdf8' : f.fx === 'poison' ? '#a3e635' : f.fx === 'missile' ? '#f87171' : '#4ade80');
+              else beam(bl, m, (BLOCK_TYPES[f.fx] && BLOCK_TYPES[f.fx].color) || '#4ade80');
               if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
             }
           }
@@ -1083,6 +1094,15 @@ function makeTowerSprite(id) {
     const w = s * 0.24;
     rr(g, -w / 2, -s * 0.55, w, s * 1.1, w * 0.4); g.fill();
     rr(g, -s * 0.55, -w / 2, s * 1.1, w, w * 0.4); g.fill();
+  } else { // 2026-12-07 r2修复②：新塔统一徽章底板——暗色圆盘+类型色环，emoji 收敛为徽章图形，与手绘老塔同版面不再风格断层
+    const R = cell * 0.30;
+    g.fillStyle = 'rgba(15,23,42,0.78)';
+    g.beginPath(); g.arc(0, cell * 0.02, R, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = t.color; g.lineWidth = Math.max(1.5, cell * 0.045);
+    g.beginPath(); g.arc(0, cell * 0.02, R, 0, Math.PI * 2); g.stroke();
+    g.font = `${Math.round(cell * 0.34)}px serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t.icon, 0, cell * 0.04);
   }
   g.restore();
   return c;
@@ -1205,8 +1225,9 @@ function makeEtypeSprite(etype) {
   g.drawImage(base, 0, 0, cell, cell);
   g.strokeStyle = t.color; g.lineWidth = Math.max(2, cell * 0.06);
   g.beginPath(); g.arc(cell / 2, cell / 2, cell * 0.44, 0, Math.PI * 2); g.stroke();
-  g.font = `${cell * 0.3}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(t.icon, cell * 0.82, cell * 0.2);
+  // 2026-12-07 r2修复①：角标内移缩小留边距——emoji 字形上缘不再越出精灵画布被削平
+  g.font = `${cell * 0.26}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(t.icon, cell * 0.78, cell * 0.27);
   return c;
 }
 
@@ -1904,17 +1925,21 @@ function mpConnect(room, onMsg) {
 function mpSend(o) {
   if (G.mp.client && G.mp.on) G.mp.client.publish('bhero/' + G.mp.room, JSON.stringify({ ...o, from: MY_ID }));
 }
+// 联机状态统一出口：7 处复制粘贴的字面量收敛成一个构造函数，新增字段只改这里
+function freshMp() {
+  return { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+}
 function mpLeave() {
   mpSend({ t: 'leave' });
   try { G.mp.client && G.mp.client.end(true); } catch (e) {}
-  G.mp = { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+  G.mp = freshMp();
 }
 $('mpCreateBtn').onclick = async () => {
   SFX.click();
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { ...freshMp(), on: true, room, isHost: true, client };
     $('mpStatus').textContent = `房间码 ${room} · 等待对手加入…`;
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1934,7 +1959,7 @@ $('coopCreateBtn').onclick = async () => {
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: true, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: map, snapT: 0, started: false };
+    G.mp = { ...freshMp(), on: true, room, isHost: true, client, coop: true, coopMap: map };
     $('mpStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true, coop: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1945,7 +1970,7 @@ $('indCreateBtn').onclick = async () => {
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: true, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { ...freshMp(), on: true, room, isHost: true, client, coopInd: true };
     $('mpStatus').textContent = `独立棋盘合作 ${room} · 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1972,7 +1997,7 @@ $('dualCreateBtn').onclick = async () => {
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: true, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, dual: true, mateDead: false, myIdx: 0, coopMap: map, snapT: 0, started: false };
+    G.mp = { ...freshMp(), on: true, room, isHost: true, client, dual: true, coopMap: map };
     $('mpStatus').textContent = `双路线对战 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -1983,7 +2008,7 @@ $('mpJoinBtn').onclick = async () => {
   if (!room) { $('mpStatus').textContent = '先输入房间码'; return; }
   try {
     const client = await mpConnect(room, mpOnMsg);
-    G.mp = { on: true, room, isHost: false, oppLife: null, oppWave: null, client, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+    G.mp = { ...freshMp(), on: true, room, client };
     mpSend({ t: 'join' });
     $('mpStatus').textContent = `已加入 ${room}，等待开始…`;
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
@@ -2023,14 +2048,20 @@ function mpOnMsg(msg) {
   } else if (msg.t === 'dual') {
     // 双路线对战（2026-12-06 用户定）：房主发图与种子，本端是玩家二，走 path2
     G.mp.dual = true; G.mp.myIdx = 1;
-    G.cmap = msg.map; refreshCmapZones();
+    // 联机地图先过本地校验，坏图回退内置对称竞技场，防止坏数据炸渲染循环
+    if (validateMap(msg.map)) { toast('房主地图数据有问题，已用默认竞技场', 2200); G.cmap = DUAL_MAP; }
+    else G.cmap = msg.map;
+    refreshCmapZones();
     G.rng = createRng(msg.seed);
     G.waveSeed = msg.seed;
     $('mpStatus').textContent = '已加入双路线对战房间！';
     setTimeout(startGame, 600);
   } else if (msg.t === 'coop') {
     G.mp.coop = true; G.mp.myIdx = 1;
-    G.cmap = msg.map; refreshCmapZones();
+    // 联机地图先过本地校验，坏图回退内置合作地图，防止坏数据炸渲染循环
+    if (validateMap(msg.map)) { toast('房主地图数据有问题，已用默认合作地图', 2200); G.cmap = COOP_MAP; }
+    else G.cmap = msg.map;
+    refreshCmapZones();
     G.rng = createRng(msg.seed);
     G.waveSeed = msg.seed;
     $('mpStatus').textContent = '已加入合作房间！';
@@ -2074,6 +2105,11 @@ function mpOnMsg(msg) {
   } else if (msg.t === 'merge' && G.mp.coop) {
     const g = G.blocks.find(b => b.ghost && b.col === msg.col && b.row === msg.row);
     if (g) { g.star = msg.star; if (msg.type) g.type = msg.type; }
+    // 合成会消耗掉一座塔：同步删除对手屏幕上被消耗的幽灵塔，避免残留幻影挡球
+    if (Number.isInteger(msg.rcol) && Number.isInteger(msg.rrow)) {
+      const ri = G.blocks.findIndex(b => b.ghost && b.col === msg.rcol && b.row === msg.rrow);
+      if (ri >= 0) G.blocks.splice(ri, 1);
+    }
   } else if (msg.t === 'fire' && G.mp.coop && G.mp.isHost) {
     coopHostApplyFire(msg);
   } else if (msg.t === 'skill' && G.mp.coop && G.mp.isHost) {
@@ -2101,7 +2137,7 @@ function coopHostApplyFire(msg) {
   const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
   const fxs = fireBlock(bl, G.monsters, synergyOpts(classCounts(G.blocks)));
   for (const f of fxs) {
-    if (f.kind === 'gold') continue; // 钱袋产出归队友自己，本地已加
+    if (f.kind === 'gold' || f.kind === 'killgold') continue; // 金币产出归队友自己，本地已加
     if (f.kind === 'heal') {
       G.life = Math.min(START_LIFE, G.life + f.amount);
       floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
@@ -2111,7 +2147,7 @@ function coopHostApplyFire(msg) {
       const m = f.target; m.hitT = 0.12;
       if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);
       else if (f.fx === 'cannon') burst(m.col + 0.5, Math.max(0.2, m.y), '#fb923c', 12, 0.5);
-      else beam(bl, m, f.fx === 'ice' ? '#38bdf8' : f.fx === 'poison' ? '#a3e635' : f.fx === 'missile' ? '#f87171' : '#4ade80');
+      else beam(bl, m, (BLOCK_TYPES[f.fx] && BLOCK_TYPES[f.fx].color) || '#4ade80');
       if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
     }
   }
@@ -2120,6 +2156,7 @@ function coopHostApplyFire(msg) {
 function coopClientMonsters(dt) {
   for (const m of G.monsters) {
     tickMonsterEffects(m, dt);
+    if ((m.stunT || 0) > 0) { if (m.hitT > 0) m.hitT -= dt; continue; } // 眩晕停走（表现同步）
     if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * dt >= 0) {
       stepPathMonster(m, dt, myRoute());
     } else {

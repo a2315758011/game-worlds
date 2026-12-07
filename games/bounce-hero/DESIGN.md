@@ -76,3 +76,12 @@
 - 自动游玩测试：tests/playtest.mjs 内置浏览器真跑3局（2026-12-05 用户要求），每局校验零报错/塔出手击杀/落位优先级/弹珠不越区/波次推进，3/3 PASS。
 - 端到端：tests/e2e.mjs 全流程 PASS 零报错。
 - 联机：MQTT 公共 broker，需两台真机实测房间创建/加入/同波次/胜负判定 —— **待真机验收**。
+
+## 球池扩容（2026-12-07）：30球
+- 用户定调：借鉴球球英雄的玩法框架（稀有度/合成/职业分工），名字、文案、美术全部原创。
+- 新增22球，行为键全部数据驱动（BLOCK_TYPES），攻击解析集中在 fireBlock：
+  暴击 crit/critMult、斩杀 execThresh/execMult、对BOSS bossMult、眩晕 stunDur、
+  击退 kbDist、多发 shots、吸血 lifesteal、易伤 vulnF/vulnDur、成长 rageAdd、
+  增伤光环 auraDmg、全场减速光环 slowAura、击杀加金 goldSteal。
+- 光环（战鼓/时魔）走在场即生效通道，不进冷却；易伤与减速/中毒同用怪物状态槽。
+- 平衡锚点：普通≈弓手/钱袋档，稀有≈炮手/冰法档，史诗≈雷神/导弹档；详见 BALANCE.md。

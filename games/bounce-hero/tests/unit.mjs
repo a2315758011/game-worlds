@@ -11,7 +11,7 @@ import {
   AFFIXES, AFFIX_WAVE, AFFIX_CHANCE, rollAffix,
   evolveOptions, MAP_EVENTS, EVENT_CHANCE, rollMapEvent, mergeBonus,
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_STEP, DD_RANGE,
-  applySlow, applyPoison, tickMonsterEffects, fireBlock,
+  applySlow, applyPoison, tickMonsterEffects, fireBlock, auraOpts,
   validateMap, pathLength, stepPathMonster, pathSpawnList, playerZones, routeFor,
 } from '../logic.js';
 
@@ -461,7 +461,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
     if (r.star !== 2) badStar++;
     if (r.evolved) {
       evolved++;
-      if (r.type !== 'bag') badType++; // 弓手(普通)只能进化成钱袋
+      if (!RARITY_TIERS[0].includes(r.type) || r.type === 'archer') badType++; // 进化只在同稀有度内
     } else if (r.type !== 'archer') badType++;
   }
   eq(badStar, 0, '合成后星数+1');
@@ -584,10 +584,11 @@ console.log('== 方块攻击：自定义地图小数列 ==');
     ok(opts.every(o => BLOCK_TYPES[o].rarity === BLOCK_TYPES[t].rarity), '分支与原类型同稀有度');
     ok(new Set(opts).size === 2, '两个分支不重复');
   }
-  // 普通层只有2种：进化只剩1个分支
+  // 普通层扩容后（2026-12-07 球池30球）：进化二选一
   const opts0 = evolveOptions('archer', rng);
-  eq(opts0.length, 1, '普通层进化分支=1（另一头是钱袋）');
-  eq(opts0[0], 'bag', '弓手进化分支=钱袋');
+  eq(opts0.length, 2, '普通层进化分支=2');
+  ok(!opts0.includes('archer'), '分支不含原类型');
+  ok(opts0.every(o => BLOCK_TYPES[o].rarity === 0), '分支与原类型同稀有度');
 }
 
 // == 2026-12-06 P1：地图事件 ==
@@ -681,6 +682,149 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   const m3 = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   const e3 = fireBlock(arch, [m3], { critChance: 1, rng: () => 0 });
   ok(e3[0].crit && m3.hp === 1000 - blockDamage('archer', 1) * 2, '必暴时伤害×2');
+}
+
+// == 2026-12-07：球池扩容到30球与新行为键 ==
+{
+  console.log('\n== 30球池完整性 ==');
+  eq(Object.keys(BLOCK_TYPES).length, 30, '球池总数=30');
+  const all = RARITY_TIERS.flat();
+  eq(all.length, 30, '稀有度池总数=30');
+  ok(new Set(all).size === 30, '稀有度池无重复');
+  ok(Object.keys(BLOCK_TYPES).every(id => all.includes(id)), '每种球都进了稀有度池');
+  for (const [id, t] of Object.entries(BLOCK_TYPES)) {
+    ok(RARITY_TIERS[t.rarity].includes(id), `${t.name} 在自己的稀有度池`);
+  }
+}
+{
+  console.log('\n== 新行为键：暴击（弩手/刺客） ==');
+  const bl = { col: 2, row: 5, type: 'crossbow', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const e1 = fireBlock(bl, [m], { rng: () => 0.1 });
+  ok(e1[0].crit && m.hp === 1000 - 9 * 2, '弩手暴击双倍伤害');
+  const m2 = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const e2 = fireBlock(bl, [m2], { rng: () => 0.9 });
+  ok(!e2[0].crit && m2.hp === 1000 - 9, '弩手未暴击正常伤害');
+}
+{
+  console.log('\n== 新行为键：斩杀（猎手/死神） ==');
+  const bl = { col: 2, row: 5, type: 'hunter', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m]);
+  eq(m.hp, 100 - 7 * 2, '猎手对低血怪（<30%）伤害翻倍');
+  const m2 = { col: 2, y: 3, hp: 900, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m2]);
+  eq(m2.hp, 900 - 7, '满血怪不吃斩杀');
+}
+{
+  console.log('\n== 新行为键：BOSS倍伤（屠龙） ==');
+  const bl = { col: 2, row: 5, type: 'dragonslayer', star: 1, cd: 0 };
+  const boss = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, boss: true };
+  fireBlock(bl, [boss]);
+  eq(boss.hp, 1000 - 9 * 2, '屠龙对BOSS伤害翻倍');
+  const normal = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [normal]);
+  eq(normal.hp, 1000 - 9, '普通怪不吃BOSS倍伤');
+}
+{
+  console.log('\n== 新行为键：眩晕（巨锤） ==');
+  const bl = { col: 2, row: 5, type: 'hammer', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m]);
+  ok(m.stunT > 0.79 && m.stunT <= 0.81, '巨锤命中眩晕0.8秒');
+  tickMonsterEffects(m, 0.9);
+  ok(m.stunT <= 0, '眩晕随时间消退');
+}
+{
+  console.log('\n== 新行为键：击退（石弹手） ==');
+  const bl = { col: 2, row: 5, type: 'boulder', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, dist: 5 };
+  fireBlock(bl, [m]);
+  eq(m.dist, 5 - 0.8, '石弹手击退0.8格');
+}
+{
+  console.log('\n== 新行为键：多重射击（弹弓） ==');
+  const bl = { col: 2, row: 5, type: 'slingshot', star: 1, cd: 0 };
+  const a = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const b = { col: 2, y: 4, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const c = { col: 2, y: 5, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [a, b, c]);
+  eq(ev.length, 2, '弹弓一次打2个目标');
+  eq(c.hp, 100 - 5, '第1近目标掉血');
+  eq(b.hp, 100 - 5, '第2近目标掉血');
+  eq(a.hp, 100, '第3近目标不受影响');
+}
+{
+  console.log('\n== 新行为键：吸血（吸血蝠） ==');
+  const bl = { col: 2, row: 5, type: 'vampire', star: 2, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [m]);
+  ok(ev.some(e => e.kind === 'heal' && e.amount === 2), '吸血蝠2星命中回2血');
+}
+{
+  console.log('\n== 新行为键：易伤（破甲） ==');
+  const bl = { col: 2, row: 5, type: 'saber', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m]);
+  ok(m.vulnT > 0 && m.vulnF === 1.25, '破甲命中上易伤');
+  const bl2 = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
+  fireBlock(bl2, [m]);
+  near(m.hp, 1000 - 6 - 6 * 1.25, 1e-9, '易伤目标受伤+25%');
+}
+{
+  console.log('\n== 新行为键：成长（狂战） ==');
+  const bl = { col: 2, row: 5, type: 'berserker', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 10000, maxHp: 10000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m]);
+  eq(m.hp, 10000 - 4, '狂战首次攻击正常伤害');
+  fireBlock(bl, [m]);
+  near(m.hp, 10000 - 4 - 4 * 1.15, 1e-9, '狂战第二次攻击+15%');
+}
+{
+  console.log('\n== 新行为键：光环（战鼓/时魔） ==');
+  near(auraOpts([{ type: 'drummer' }]).dmgMult, 1.15, 1e-9, '战鼓光环增伤15%');
+  eq(auraOpts([{ type: 'drummer' }]).slowAura, 1, '战鼓不影响速度');
+  near(auraOpts([{ type: 'timemage' }]).slowAura, 0.85, 1e-9, '时魔光环全场减速15%');
+  eq(auraOpts([]).dmgMult, 1, '无光环时倍率=1');
+  // 光环经 fireBlock 生效
+  const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m], { dmgMult: auraOpts([{ type: 'drummer' }]).dmgMult });
+  eq(m.hp, 100 - Math.round(6 * 1.15), '战鼓光环经fireBlock放大伤害');
+}
+{
+  console.log('\n== 新行为键：击杀加金（招财猫）与燃烧（火苗） ==');
+  const cat = { col: 2, row: 5, type: 'cat', star: 1, cd: 0 };
+  const evG = fireBlock(cat, []);
+  eq(evG[0].kind, 'gold', '招财猫被撞产金');
+  eq(evG[0].gold, 3, '招财猫1星产3金');
+  const bl = { col: 2, row: 5, type: 'flame', star: 1, cd: 0 };
+  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(bl, [m]);
+  ok(m.poisonDps === 3 && m.poisonT === 2, '火苗点燃2秒持续烧伤');
+}
+{
+  console.log('\n== 新球：溅射与减速（轰炸手/冰龙/寒霜） ==');
+  const bl = { col: 2, row: 5, type: 'bomber', star: 1, cd: 0 };
+  const near1 = { col: 2, y: 4.2, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const far = { col: 0, y: 0.5, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  const ev = fireBlock(bl, [near1, far]);
+  eq(ev.length, 1, '轰炸手只命中范围内的怪');
+  eq(near1.hp, 100 - 7, '轰炸手伤害正确');
+  const ice = { col: 1, row: 5, type: 'frost', star: 1, cd: 0 };
+  const m = { col: 1, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
+  fireBlock(ice, [m]);
+  ok(Math.abs(m.slowF - 0.35) < 1e-9, '寒霜命中减速65%');
+}
+{
+  console.log('\n== 新球：辅助双效果（妖精/修女/商人） ==');
+  const fairy = { col: 2, row: 5, type: 'fairy', star: 1, cd: 0 };
+  const ev = fireBlock(fairy, []);
+  ok(ev.some(e => e.kind === 'gold' && e.gold === 2), '妖精被撞产2金');
+  ok(ev.some(e => e.kind === 'heal' && e.amount === 2), '妖精被撞回2血');
+  const nun = { col: 2, row: 5, type: 'nun', star: 1, cd: 0 };
+  const ev2 = fireBlock(nun, []);
+  eq(ev2[0].amount, 2, '修女被撞回2血');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
