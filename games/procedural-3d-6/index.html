@@ -64,7 +64,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #bagBtn{position:fixed;left:14px;top:384px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#3a6a8ae8;font-size:13px;font-weight:900;color:#eaf4ff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #cosBtn{position:fixed;left:14px;top:436px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#8a4a8ae8;font-size:13px;font-weight:900;color:#f4eaff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #whBtn{position:fixed;right:26px;bottom:244px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#c8922ee8;color:#2a1c10;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:none}
-#bagPanel,#whPanel,#barPanel,#cosPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+#shopBtn{position:fixed;right:26px;bottom:300px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#4a9a5ce8;color:#f4fff4;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:0 1px 2px #000}
+#bagPanel,#whPanel,#barPanel,#cosPanel,#shopPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+.stabs{display:flex;gap:8px;margin-bottom:10px}
+.stab{flex:1;padding:8px;border:2px solid #6a543a;border-radius:8px;background:#1a120b;color:#a89268;font-size:13px;font-weight:900;cursor:pointer}
+.stab.on{background:#c8922e;color:#2a1c10;border-color:#120a05}
+#shopCoins{font-size:13px;font-weight:900;color:#e8c86a;margin-bottom:8px}
+.pit .pp{font-size:11px;font-weight:900;color:#e8c86a;align-self:center;margin-right:2px}
+.pinfo{flex:1;min-width:0;text-align:left}
+.pinfo .pn{font-size:12px;font-weight:900;color:#e8d5a3}
+.pinfo .pd{font-size:10px;color:#a89268;line-height:1.4;margin-top:2px}
+.pit.wide{width:100%;display:flex;align-items:center;gap:8px;text-align:left}
+.cosit .cp{font-size:10px;font-weight:900;color:#e8c86a;margin-top:2px}
+.cosit.locked{opacity:.75}
 .cosit{width:88px;background:#1a120b;border:2px solid #6a543a;border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer}
 .cosit .ce{font-size:26px;line-height:1.2}
 .cosit .cn{font-size:11px;font-weight:900;color:#e8d5a3;margin-top:2px}
@@ -100,7 +112,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角</div>
+<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -130,9 +142,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <div id="bagBtn">🎒 背包</div>
 <div id="cosBtn">👗 装扮</div>
 <div id="whBtn">📦 仓库</div>
+<div id="shopBtn">🏪 商店</div>
 <div id="bagPanel"><div class="pcard"><h3>🎒 背包</h3><div id="bagHint"></div><div id="bagGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 B</div></div></div>
 <div id="cosPanel"><div class="pcard"><h3>👗 装扮间</h3><div id="cosGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 P</div></div></div>
 <div id="whPanel"><div class="pcard wh"><h3>📦 仓库</h3><div class="pcols"><div><div class="ptitle">背包（点「存入」）</div><div id="whBagGrid" class="pgrid"></div></div><div><div class="ptitle">仓库（点「取出」）</div><div id="whGrid" class="pgrid"></div></div></div><div class="pfoot">点空白处关闭 · 快捷键 R</div></div></div>
+<div id="shopPanel"><div class="pcard"><h3>🏪 星光商店</h3><div id="shopCoins"></div><div class="stabs"><button class="stab on" data-tab="sell">💰 出售</button><button class="stab" data-tab="buy">🛒 购买</button></div><div id="shopBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 卖货赚金币，金币买装备和皮肤</div></div></div>
 <div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
 <div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
@@ -485,6 +499,30 @@ const WH_POS = {x: -18, z: 30};
   staticColliders.push({x: WH_POS.x, z: WH_POS.z, r: 2.6});
 }
 
+// ---------- 商店小屋：卖货换金币，金币买装备和皮肤 ----------
+const SHOP_POS = {x: 12, z: 38};
+{
+  const shG = new THREE.Group();
+  const shBody = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.6, 3.2), mat(0xb8823f, false, {roughness:0.9}));
+  shBody.position.y = 1.3; shBody.castShadow = true; shG.add(shBody);
+  const shRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.6, 4), mat(0xc9543f, false, {roughness:0.8}));
+  shRoof.position.y = 3.4; shRoof.rotation.y = Math.PI/4; shRoof.castShadow = true; shG.add(shRoof);
+  const awn = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.7), mat(0xe8b04a));
+  awn.position.set(0, 2.4, 2.2); awn.rotation.x = 0.2; shG.add(awn);
+  const awnStripe = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.15, 0.5), mat(0xd8604a));
+  awnStripe.position.set(0, 2.41, 1.85); awnStripe.rotation.x = 0.2; shG.add(awnStripe);
+  const shCounter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.0, 0.5), mat(0x8a5a2a));
+  shCounter.position.set(0, 0.5, 2.3); shCounter.castShadow = true; shG.add(shCounter);
+  const sc = document.createElement('canvas'); sc.width = 128; sc.height = 64;
+  const sg = sc.getContext('2d'); sg.fillStyle = '#4a9a5c'; sg.fillRect(0, 0, 128, 64);
+  sg.fillStyle = '#fff8e8'; sg.font = 'bold 42px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('商店', 64, 34);
+  const shSign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(sc)}));
+  shSign.position.set(0, 2.95, 1.66); shG.add(shSign);
+  shG.position.set(SHOP_POS.x, groundHeight(SHOP_POS.x, SHOP_POS.z), SHOP_POS.z);
+  scene.add(shG);
+  staticColliders.push({x: SHOP_POS.x, z: SHOP_POS.z, r: 2.6});
+}
+
 
 
 let seed = 20261204;
@@ -497,7 +535,7 @@ for (let i = 0; i < 14; i++) {
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + rnd()*1.1, 1), mat(0x9aa3a8));
   rock.position.set(x, groundHeight(x, z) + 0.5, z); rock.rotation.set(rnd()*3, rnd()*3, rnd()*3);
   rock.castShadow = true; rock.receiveShadow = true;
-  scene.add(rock); rocks.push({x, z, r: 1.3});
+  scene.add(rock); rocks.push({x, z, r: 1.3, mesh: rock, dead: false, respawnT: 0});
 }
 
 // ---------- 草坪：浅草色地块铺满全岛 + 草丛 ----------
@@ -778,6 +816,8 @@ axeInHand.visible = false; armRP.add(axeInHand);
 
 // ---------- 装扮系统：10 套服装（P 键或「装扮」按钮打开） ----------
 // 每套 = 材质换色（+ 特殊材质效果）+ 头部/身体配件；配件按需构建并缓存，切换时只做显隐
+// 皮肤改为商店购买解锁（黑衣小侠默认拥有）；价格见 COSTUME_PRICES
+const COSTUME_PRICES = { dog:80, cat:80, fox:120, cow:100, frog:100, astro:260, wizard:260, bee:150, ghost:200, robot:300 };
 const cosAcc = {}; // id -> {h, b}
 function cosPart(parent){ const g = new THREE.Group(); parent.add(g); g.visible = false; return g; }
 const COSTUMES = [
@@ -870,6 +910,7 @@ function resetCosMats(){
 let curCos = null;
 function applyCostume(id){
   const c = COSTUMES.find(x => x.id === id) || null;
+  if (c && !ownedCos.includes(id)) { say(`还没拥有「${c.name}」，去商店买吧 🏪`); renderCosPanel(); return; }
   curCos = c ? c.id : null;
   resetCosMats();
   const t = c ? c.col : null;
@@ -887,7 +928,10 @@ function applyCostume(id){
 let cosOpen = false;
 function renderCosPanel(){
   let h = '<div class="cosit" data-cos=""><div class="ce">🖤</div><div class="cn">黑衣小侠</div></div>';
-  for (const c of COSTUMES) h += `<div class="cosit${curCos === c.id ? ' on' : ''}" data-cos="${c.id}"><div class="ce">${c.emoji}</div><div class="cn">${c.name}</div></div>`;
+  for (const c of COSTUMES) {
+    const owned = ownedCos.includes(c.id);
+    h += `<div class="cosit${curCos === c.id ? ' on' : ''}${owned ? '' : ' locked'}" data-cos="${c.id}"><div class="ce">${c.emoji}</div><div class="cn">${c.name}</div>${owned ? '' : `<div class="cp">💰${COSTUME_PRICES[c.id] || 100}</div>`}</div>`;
+  }
   document.getElementById('cosGrid').innerHTML = h;
 }
 function toggleCos(open){
@@ -898,7 +942,7 @@ function toggleCos(open){
 const cosPanel = document.getElementById('cosPanel');
 cosPanel.addEventListener('pointerdown', e => {
   const it = e.target.closest('.cosit');
-  if (it) { e.stopPropagation(); applyCostume(it.dataset.cos); return; }
+  if (it) { e.stopPropagation(); const id = it.dataset.cos; if (id && !ownedCos.includes(id)) buyCostume(id); else applyCostume(id); return; }
   if (e.target === cosPanel) toggleCos(false);
 });
 document.getElementById('cosBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleCos(); });
@@ -1104,7 +1148,7 @@ const markGeo = new THREE.RingGeometry(0.82, 1.0, 28);
 const markMat = new THREE.MeshBasicMaterial({color:0x1c2e1c, transparent:true, opacity:0.32, depthWrite:false});
 const markData = [];
 for (const t of trees) markData.push({x:t.x, z:t.z, r:t.r + 0.6, t});
-for (const r of rocks) markData.push({x:r.x, z:r.z, r:r.r + 0.5, t:null});
+for (const r of rocks) markData.push({x:r.x, z:r.z, r:r.r + 0.5, t:null, rock:r});
 for (const c of staticColliders) markData.push({x:c.x, z:c.z, r:c.r + 0.5, t:null});
 const markIM = new THREE.InstancedMesh(markGeo, markMat, markData.length);
 scene.add(markIM);
@@ -1114,7 +1158,7 @@ _q.setFromEuler(_e);
 function updateMarks(){
   for (let i = 0; i < markData.length; i++) {
     const d = markData[i];
-    const rr = (d.t && d.t.falling > 0) ? 0.0001 : d.r; // 树倒下后标记随之消失
+    const rr = d.rock ? (d.rock.dead ? 0.0001 : d.r) : ((d.t && d.t.falling > 0) ? 0.0001 : d.r); // 树倒下/石头被挖后标记随之消失
     _m4.compose(_p.set(d.x, groundHeight(d.x, d.z) + 0.065, d.z), _q, _s.set(rr, rr, 1));
     markIM.setMatrixAt(i, _m4);
   }
@@ -1599,6 +1643,126 @@ whPanel.addEventListener('pointerdown', e => {
   }
   if (e.target === whPanel) toggleWh(false);
 });
+
+// ---------- 商店系统：卖货赚金币，金币买装备（镐子/锄头）和皮肤 ----------
+const nearShop = () => Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 5.5;
+const SELL_PRICES = { '🪵':2, '🌸':4, '⭐':10, '🍎':3, '🫐':2, '🍖':5, '🍢':8, '🍰':12, '🟢':3, '🟠':6, '🍋':3, '🌿':4, '🍾':15, '🔥':4, '🩹':5, '🪨':5, '💎':30, '🥕':8 };
+const TOOL_ICONS = ['🪓','🪙','⛏️','🌾']; // 工具不回收
+const EQUIP = [
+  { id:'pick', icon:'⛏️', name:'镐子', price:120, desc:'对着石头按 E：敲出石头，运气好还有宝石' },
+  { id:'hoe', icon:'🌾', name:'锄头', price:100, desc:'对着空地按 E：开垦种胡萝卜，熟了按 E 收' },
+];
+let shopOpen = false, shopTab = 'sell';
+let shopHintShown = false; // 首次走近商店提示一次
+const shopPanel = document.getElementById('shopPanel');
+const shopBtnEl = document.getElementById('shopBtn');
+function renderShop(){
+  document.getElementById('shopCoins').textContent = `💰 金币：${coins}`;
+  const body = document.getElementById('shopBody');
+  if (shopTab === 'sell') {
+    let h = '';
+    for (const it of inv) {
+      if (TOOL_ICONS.includes(it.icon)) continue;
+      const p = SELL_PRICES[it.icon] || 1;
+      h += `<div class="pit"><div class="pic">${it.icon}<span class="n">${it.count}</span></div><div class="pbtns"><span class="pp">💰${p}</span><button data-act="sell" data-icon="${it.icon}">卖1</button></div></div>`;
+    }
+    body.innerHTML = h || '<div class="pempty">背包里没有能卖的东西，去岛上转转吧</div>';
+  } else {
+    let h = '';
+    for (const eq of EQUIP) {
+      const owned = ownedTools[eq.id];
+      h += `<div class="pit wide"><div class="pic">${eq.icon}</div><div class="pinfo"><div class="pn">${eq.name}</div><div class="pd">${eq.desc}</div></div><div class="pbtns">${owned ? '<span class="pp">已拥有</span>' : `<span class="pp">💰${eq.price}</span><button data-act="buytool" data-id="${eq.id}">买</button>`}</div></div>`;
+    }
+    for (const c of COSTUMES) {
+      const owned = ownedCos.includes(c.id);
+      h += `<div class="pit wide"><div class="pic">${c.emoji}</div><div class="pinfo"><div class="pn">皮肤 · ${c.name}</div></div><div class="pbtns">${owned ? '<span class="pp">已拥有</span>' : `<span class="pp">💰${COSTUME_PRICES[c.id] || 100}</span><button data-act="buycos" data-id="${c.id}">买</button>`}</div></div>`;
+    }
+    body.innerHTML = h;
+  }
+}
+function buyCostume(id){
+  const c = COSTUMES.find(x => x.id === id); if (!c) return;
+  if (ownedCos.includes(id)) { applyCostume(id); return; }
+  const p = COSTUME_PRICES[id] || 100;
+  if (coins < p) { say('金币不够，先卖点东西吧 💰'); return; }
+  coins -= p; ownedCos.push(id); saveNatu(); updateHud();
+  say(`买到新皮肤「${c.name}」！${c.emoji}`);
+  applyCostume(id);
+}
+function toggleShop(open){
+  if (!nearShop()) { say('要走到商店小屋旁才能打开 🏪'); return; }
+  shopOpen = open === undefined ? !shopOpen : open;
+  shopPanel.style.display = shopOpen ? 'flex' : 'none';
+  if (shopOpen) { bagOpen = false; bagPanel.style.display = 'none'; whOpen = false; whPanel.style.display = 'none'; cosOpen = false; cosPanel.style.display = 'none'; renderShop(); }
+}
+shopPanel.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('button');
+  if (btn) {
+    e.stopPropagation();
+    if (btn.classList.contains('stab')) { shopTab = btn.dataset.tab; shopPanel.querySelectorAll('.stab').forEach(b => b.classList.toggle('on', b === btn)); renderShop(); return; }
+    const act = btn.dataset.act;
+    if (act === 'sell') {
+      const icon = btn.dataset.icon;
+      if (invCount(icon) > 0) { invRemove(icon, 1); coins += (SELL_PRICES[icon] || 1); saveNatu(); updateHud(); renderShop(); say(`卖掉 ${icon}，赚了 💰${SELL_PRICES[icon] || 1}`); }
+    }
+    else if (act === 'buytool') {
+      const eq = EQUIP.find(x => x.id === btn.dataset.id);
+      if (eq && !ownedTools[eq.id]) {
+        if (coins >= eq.price) { coins -= eq.price; ownedTools[eq.id] = true; saveNatu(); updateHud(); renderShop(); say(`买下${eq.name}！${eq.icon} ${eq.id === 'pick' ? '对着石头按 E 试试' : '对着空地按 E 试试'}`); }
+        else say('金币不够，先卖点东西吧 💰');
+      }
+    }
+    else if (act === 'buycos') { buyCostume(btn.dataset.id); if (shopOpen) renderShop(); }
+    return;
+  }
+  if (e.target === shopPanel) toggleShop(false);
+});
+shopBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleShop(); });
+
+// ---------- 镐子挖矿：石头敲掉得石头，概率出宝石，一段时间后重生 ----------
+function mineRock(rk){
+  rk.dead = true; rk.mesh.visible = false; rk.respawnT = 90; marksDirty = true;
+  if (invAdd('🪨')) {
+    if (Math.random() < 0.3 && invAdd('💎')) say('敲开石头：🪨 和一颗闪亮的宝石 💎！');
+    else say('敲开石头，得到 🪨');
+  } else say('背包满啦，石头拿不动了 🎒');
+}
+
+// ---------- 锄头种田：空地开垦种胡萝卜，约45秒成熟，按 E 收获 ----------
+const crops = [];
+function buildCrop(x, z){
+  const g = new THREE.Group();
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20), new THREE.MeshStandardMaterial({color:0x4a3020, roughness:1}));
+  soil.rotation.x = -Math.PI/2; soil.position.y = 0.03; g.add(soil);
+  const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), mat(0x3f9a3c, true));
+  sprout.position.y = 0.3; sprout.scale.setScalar(0.2); g.add(sprout);
+  const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 8), mat(0xe87830, true));
+  carrot.rotation.x = Math.PI; carrot.position.y = 0.14; carrot.visible = false; g.add(carrot);
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 6), mat(0x4fae4a, true));
+  leaves.position.y = 0.5; leaves.visible = false; g.add(leaves);
+  g.position.set(x, groundHeightSafe(x, z), z);
+  scene.add(g);
+  return { x, z, g, sprout, carrot, leaves, grow: 0, ready: false };
+}
+function tryTill(){
+  if (crops.length >= 12) { say('田都种满了，先收一波再说 🥕'); return; }
+  const x = pos.x, z = pos.z;
+  if (Math.hypot(x, z) > ISLAND_R - 4) { say('岛边沙地种不了，找块草地吧'); return; }
+  if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 1.5) { say('水边太湿了，往远处走走'); return; }
+  for (const t of trees) if (!t.falling && Math.hypot(x - t.x, z - t.z) < 2.2) { say('离树太近，换块空地'); return; }
+  for (const r of rocks) if (!r.dead && Math.hypot(x - r.x, z - r.z) < 2.2) { say('离石头太近，换块空地'); return; }
+  for (const c of staticColliders) if (Math.hypot(x - c.x, z - c.z) < c.r + 1.2) { say('这里种不了，离建筑太近了'); return; }
+  for (const c of crops) if (Math.hypot(x - c.x, z - c.z) < 1.6) { say('这块地已经种上了'); return; }
+  crops.push(buildCrop(x, z));
+  say('锄头翻好地，种下胡萝卜 🥕 等它长大吧');
+}
+function harvestCrop(c){
+  const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+  if (invAdd('🥕', n)) {
+    scene.remove(c.g); crops.splice(crops.indexOf(c), 1);
+    say(`胡萝卜丰收！🥕×${n}`);
+  } else say('背包满啦，胡萝卜先留在地里 🎒');
+}
 document.getElementById('bagBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleBag(); });
 whBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleWh(); });
 addEventListener('keydown', e => {
@@ -1697,15 +1861,20 @@ let natu = { onboardingDone: false, level: 1, fed: 0 };
 let regionExplored = {};
 let constDays = 0, constipated = false; // 便秘：饱腹感>80 连续累计满5个游戏日触发
 
+// ---------- 商店经济状态：金币 / 已购皮肤 / 已购装备（随存档持久化） ----------
+let coins = 0;
+let ownedCos = []; // 已购皮肤 id（黑衣小侠无需购买）
+let ownedTools = { pick: false, hoe: false }; // ⛏️镐子 / 🌾锄头
+
 // ---------- 调酒屋状态（前置声明：saveNatu 需要序列化它们） ----------
 let barIdx = { base: 1, citrus: 1, herb: 1 }; // 现实指数：基酒/柑橘/草本，每7个游戏日更新，单次≤±15%
 let barIdxDay = 1; // 上次指数更新的游戏日
 let bottleQueue = []; // 捡到的基酒瓶对应的酒单id队列（先进先出）
 const BAR = { x: 74, z: 78 }; // 调酒屋位置：蘑菇林密处（发光蘑菇群东南侧，避开9米蘑菇群）
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); } } catch(e) {}
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe }; } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
@@ -1830,6 +1999,7 @@ function updateNatuLevelFx(dt){
   }
 }
 window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; pos.z = z; }, giveStar: n => invAdd('⭐', n || 1),
+  giveCoins: n => { coins += (n || 10); updateHud(); }, shopState: () => ({ coins, ownedTools: { ...ownedTools }, ownedCos: [...ownedCos] }), giveTools: () => { ownedTools.pick = true; ownedTools.hoe = true; updateHud(); },
   giveBar: (nL, nH, baseId) => { for (let i = 0; i < (nL || 0); i++) invAdd('🍋', 1); for (let i = 0; i < (nH || 0); i++) invAdd('🌿', 1); if (baseId) { invAdd('🍾', 1); bottleQueue.push(baseId); } },
   barInfo: () => ({ open: barOpen, idx: { ...barIdx }, queue: [...bottleQueue], stars: invCount('⭐'), lemon: invCount('🍋'), herb: invCount('🌿'), bot: invCount('🍾') }),
   lvFx: () => lvFx.map(m => ({ring: !!m.userData.ring, p: +((m.userData.t / m.userData.dur)).toFixed(2)})),
@@ -2085,7 +2255,7 @@ function updateMeters(){
 }
 updateMeters();
 function updateHud(){
-  hud.textContent = `它 Lv.${natu.level} · 喂 ${natu.fed}/${starsNeeded(natu.level)}⭐ · 🌸${flowerPicked}/3 · ⏱${Math.round((performance.now() - t0)/1000)}秒 · ${hasGoldAxe ? '🪙' : hasAxe ? '🪓' : '…'}`;
+  hud.textContent = `它 Lv.${natu.level} · 喂 ${natu.fed}/${starsNeeded(natu.level)}⭐ · 🌸${flowerPicked}/3 · 💰${coins} · ⏱${Math.round((performance.now() - t0)/1000)}秒 · ${hasGoldAxe ? '🪙' : hasAxe ? '🪓' : '…'}`;
 }
 function chop(){
   // 坐着时按 E 起身；靠近蒲凳按 E 坐下（面朝茶几）——都不要求带斧头
@@ -2102,7 +2272,7 @@ function chop(){
   }
   // 调酒屋柜台：靠近按 E 打开/关闭酒单（不需要斧头）
   if (Math.hypot(pos.x - BAR.x, pos.z - (BAR.z + 0.4)) < 2.4) { toggleBar(); return; }
-  if (over || !hasAxe || chopT > 0 || pickupT > 0) return;
+  if (over || chopT > 0 || pickupT > 0) return;
   // 身边有影子怪时优先反击
   let mb = null, mbd = 2.6;
   for (const m of monsters) {
@@ -2110,6 +2280,7 @@ function chop(){
     if (d < mbd) { mbd = d; mb = m; }
   }
   if (mb) {
+    if (!hasAxe) { say('空手打不过影子怪，先找把斧头 🪓'); return; }
     chopT = 0.55;
     mb.hp -= 25; mb.flashT = 0.12; mb.scale.setScalar(1.25);
     if (mb.hp <= 0) killMonster(mb, '打跑了影子怪，掉下一颗星星 ⭐');
@@ -2123,6 +2294,7 @@ function chop(){
     if (d < bbd) { bbd = d; bb = b; }
   }
   if (bb) {
+    if (!hasAxe) { say('空手打不过熊，先找把斧头 🪓'); return; }
     chopT = 0.55;
     bb.hp--; bb.flashT = 0.12; bb.scale.setScalar(1.2);
     if (bb.hp <= 0) killBear(bb);
@@ -2136,6 +2308,7 @@ function chop(){
     if (d < sbd) { sbd = d; sb = s; }
   }
   if (sb) {
+    if (!hasAxe) { say('空手打不爆史莱姆，先找把斧头 🪓'); return; }
     chopT = 0.55;
     sb.hp--; sb.flashT = 0.12; sb.scale.setScalar(1.25);
     if (sb.hp <= 0) killSlime(sb);
@@ -2174,7 +2347,36 @@ function chop(){
     const d = Math.hypot(t.x - pos.x, t.z - pos.z);
     if (d < bd) { bd = d; best = t; }
   }
-  if (!best) { say('附近没有树，走近一点'); return; }
+  if (!best) {
+    // 没树：镐子挖石 → 收庄稼 → 锄头开垦
+    let rk = null, rkd = 2.4;
+    for (const r of rocks) {
+      if (r.dead) continue;
+      const d = Math.hypot(r.x - pos.x, r.z - pos.z);
+      if (d < rkd) { rkd = d; rk = r; }
+    }
+    if (rk) {
+      if (!ownedTools.pick) { say('石头硬邦邦的，去商店买把镐子吧 ⛏️'); return; }
+      chopT = 0.55;
+      mineRock(rk);
+      return;
+    }
+    let cr = null, crd = 2.2;
+    for (const c of crops) {
+      const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+      if (d < crd) { crd = d; cr = c; }
+    }
+    if (cr) {
+      if (cr.ready) harvestCrop(cr);
+      else say(`胡萝卜还在长（${Math.round(cr.grow * 100)}%），拔苗可不行`);
+      return;
+    }
+    if (ownedTools.hoe) { tryTill(); return; }
+    if (!hasAxe) say('附近没有能互动的东西：树要斧头，石头要镐子，空地要锄头');
+    else say('附近没有树，走近一点');
+    return;
+  }
+  if (!hasAxe) { say('看到树了，但手里没斧头 🪓'); return; }
   chopT = 0.55;
   best.chops++; best.shake = 0.25;
   const need = hasGoldAxe ? 1 : 3;
@@ -3368,6 +3570,15 @@ function loop(){
     updateCampfires(dt, now);
     // ---- 仓库按钮显隐与丢弃物浮动 ----
     whBtnEl.style.display = nearWH() ? 'flex' : 'none';
+    shopBtnEl.style.display = nearShop() ? 'flex' : 'none';
+    if (!shopOpen && !shopHintShown && Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 9) { shopHintShown = true; say('星光商店到了！走近按 🏪 卖货、买镐子锄头和皮肤'); }
+    // ---- 石头重生与庄稼生长 ----
+    for (const r of rocks) if (r.dead) { r.respawnT -= dt; if (r.respawnT <= 0) { r.dead = false; r.mesh.visible = true; marksDirty = true; } }
+    for (const c of crops) if (!c.ready) {
+      c.grow = Math.min(1, c.grow + dt / 45);
+      c.sprout.scale.setScalar(0.2 + c.grow * 0.9);
+      if (c.grow >= 1) { c.ready = true; c.carrot.visible = true; c.leaves.visible = true; }
+    }
     for (const d of drops) { d.t += dt * 2.2; d.g.position.y = groundHeight(d.g.position.x, d.g.position.z) + 0.55 + Math.sin(d.t) * 0.08; }
     if (!barOpen && Math.hypot(pos.x - BAR.x, pos.z - BAR.z) < 9 && performance.now() - (window.__barHintT || 0) > 30000) { window.__barHintT = performance.now(); say('蘑菇调酒屋到了，走到柜台按 E 看酒单 🍄'); }
     // ---- 影子怪：晚上出没，白天消散 ----
@@ -3548,7 +3759,7 @@ function loop(){
       if (!onBoat && !onIslet && d > ISLAND_R - 1.5) blocked = true;
       if (nz > 143.2 && nz < 148.8 && !onBoat) blocked = true; // 河水不可步行，需造小船过河
       for (const t of trees) if (!t.falling && Math.hypot(nx - t.x, nz - t.z) < t.r + 0.6) blocked = true;
-      for (const r of rocks) if (Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿
+      for (const r of rocks) if (!r.dead && Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿（被挖掉的重生前不挡路）
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
       for (const c of houseCols) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true; // 房屋墙体实体
       if (Math.hypot(nx - 14, nz - 16) < 8.3 && !onBoat && !onIslet) blocked = true; // 湖盆不可行走（含下沉池壁）
