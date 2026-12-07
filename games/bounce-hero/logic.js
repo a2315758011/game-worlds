@@ -655,6 +655,11 @@ export function validateMap(data) {
     if (typeof data.reposSec !== 'number' || !Number.isFinite(data.reposSec) || data.reposSec < 0 || data.reposSec > 120)
       return '球换位间隔需在 0~120 秒之间（0=不换位）';
   }
+  // 初始金币（可选）：10~1000
+  if (data.startGold !== undefined) {
+    if (!Number.isInteger(data.startGold) || data.startGold < 10 || data.startGold > 1000)
+      return '初始金币需在 10~1000 之间';
+  }
   return null; // 合法
 }
 

@@ -1606,7 +1606,9 @@ function toast(msg, dur = 1800) {
 
 // ---------- 开始 / 结束 ----------
 function resetGame() {
-  G.life = START_LIFE; G.lifeMax = START_LIFE; G.gold = START_GOLD; G.wave = 0;
+  G.life = START_LIFE; G.lifeMax = START_LIFE; G.wave = 0;
+  // 自定义地图可指定初始金币（10~1000），没带则用默认
+  G.gold = (G.cmap && Number.isFinite(G.cmap.startGold)) ? G.cmap.startGold : START_GOLD;
   G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = []; G.trails = [];
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
   // 2026-12-06 P0：SP/升级/施压计数每局清零；P1：遗物/事件/合成计数同步清零

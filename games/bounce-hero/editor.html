@@ -43,7 +43,10 @@
   .sizeRow button { width: 34px; height: 30px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.4); background: rgba(15,23,42,0.9); color: #e2e8f0; font-size: 16px; cursor: pointer; }
   .sizeRow b { color: #fbbf24; min-width: 52px; text-align: center; }
   #cv { border-radius: 8px; box-shadow: 0 0 24px rgba(56,189,248,0.15); touch-action: none; background: #0b1026; }
-  #hint { color: #64748b; font-size: 12.5px; margin: 8px 0 10px; text-align: center; min-height: 18px; max-width: 560px; line-height: 1.6; }
+  #hint { color: #64748b; font-size: 12.5px; margin: 8px 0 4px; text-align: center; min-height: 18px; max-width: 560px; line-height: 1.6; }
+  #valid { font-size: 12.5px; margin: 2px 0 10px; text-align: center; min-height: 18px; max-width: 560px; line-height: 1.6; }
+  #valid.good { color: #4ade80; }
+  #valid.bad { color: #fbbf24; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 560px; }
   .actions button {
     border: none; border-radius: 10px; font-size: 14px; font-weight: bold;
@@ -97,10 +100,13 @@
   <div id="playerPicker"></div>
   <canvas id="cv"></canvas>
   <div id="hint"></div>
+  <div id="valid"></div>
   <div class="actions">
     <input id="nameInput" placeholder="地图名字" value="我的地图">
     <span style="color:#94a3b8;font-size:13px">球换位(秒)</span>
     <input id="reposInput" type="number" min="0" max="120" step="1" value="10" style="width:70px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.4);border-radius:8px;color:#e2e8f0;font-size:14px;padding:8px 10px;text-align:center">
+    <span style="color:#94a3b8;font-size:13px">初始金币</span>
+    <input id="goldInput" type="number" min="10" max="1000" step="5" value="25" style="width:70px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.4);border-radius:8px;color:#e2e8f0;font-size:14px;padding:8px 10px;text-align:center">
     <button id="saveBtn">💾 保存</button>
     <button id="libBtn">📚 存入库</button>
     <button id="exportBtn">📤 导出</button>
@@ -243,6 +249,16 @@ function draw() {
   };
   $('hint').textContent = hints[state.tool];
   renderPicker();
+  updateValid();
+}
+
+// 实时校验：每次重绘后同步显示当前地图能不能保存
+function updateValid() {
+  const err = validateMap(mapData());
+  const el = $('valid');
+  if (!el) return;
+  if (err) { el.textContent = '⚠️ 还不能保存：' + err; el.className = 'bad'; }
+  else { el.textContent = '✅ 地图合法，可以保存/存库/试玩'; el.className = 'good'; }
 }
 
 // 玩家编号选择条：玩家位置工具激活时显示，选中哪个就放哪个玩家；路线工具激活时显示画谁的路线
@@ -387,6 +403,11 @@ $('rowMinus').onclick = () => chgRow(-1);
 $('rowPlus').onclick = () => chgRow(1);
 // 球换位间隔改动即存草稿
 $('reposInput').addEventListener('input', saveDraft);
+$('goldInput').addEventListener('input', () => {
+  const v = $('goldInput').value.trim();
+  if (v !== '' && Math.round(+v || 0) > 1000) $('goldInput').value = 1000; // 超限当场归位，显示与实际一致
+  saveDraft(); draw();
+});
 
 // 地图数据
 function mapData() {
@@ -409,6 +430,9 @@ function mapData() {
   // 球换位间隔（秒）：0=不换位；留空按10秒
   const rv = $('reposInput').value.trim();
   if (rv !== '') d.reposSec = Math.max(0, Math.min(120, Math.round(+rv || 0)));
+  // 初始金币：留空按默认25
+  const gv = $('goldInput').value.trim();
+  if (gv !== '') d.startGold = Math.max(10, Math.min(1000, Math.round(+gv || 0)));
   return d;
 }
 function loadMap(d) {
@@ -428,6 +452,7 @@ function loadMap(d) {
   state.activeRoute = 0;
   $('nameInput').value = d.name || '未命名地图';
   $('reposInput').value = Number.isFinite(d.reposSec) ? d.reposSec : 10;
+  $('goldInput').value = Number.isFinite(d.startGold) ? d.startGold : 25;
   resize();
 }
 function saveDraft() {
@@ -528,6 +553,11 @@ function validateMap(d) {
     if (typeof d.reposSec !== 'number' || !Number.isFinite(d.reposSec) || d.reposSec < 0 || d.reposSec > 120)
       return '球换位间隔需在 0~120 秒之间（0=不换位）';
   }
+  // 初始金币（可选）：10~1000
+  if (d.startGold !== undefined) {
+    if (!Number.isInteger(d.startGold) || d.startGold < 10 || d.startGold > 1000)
+      return '初始金币需在 10~1000 之间';
+  }
   return null;
 }
 
@@ -547,6 +577,7 @@ $('libBtn').onclick = () => {
   try { lib = JSON.parse(localStorage.getItem('bhero_maps_v1')) || []; } catch (e) {}
   if (!Array.isArray(lib)) lib = [];
   const i = lib.findIndex(m => m.name === d.name);
+  if (i >= 0 && !confirm(`关卡库里已有「${d.name}」，覆盖它？`)) return;
   if (i >= 0) lib[i] = d; else lib.push(d);
   try { localStorage.setItem('bhero_maps_v1', JSON.stringify(lib)); } catch (e) {}
   saveDraft();
