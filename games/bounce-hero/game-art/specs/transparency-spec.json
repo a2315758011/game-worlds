@@ -1,0 +1,36 @@
+{
+  "runtimeRequiredAlpha": [
+    "tower",
+    "enemy",
+    "boss",
+    "projectile",
+    "effect",
+    "icon",
+    "weapon",
+    "prop"
+  ],
+  "opaqueAllowed": [
+    "background",
+    "map",
+    "board-art",
+    "production-sheet",
+    "qa-preview"
+  ],
+  "format": "PNG RGBA",
+  "hardFail": [
+    "missing alpha when required",
+    "alpha channel all opaque",
+    "background fringe",
+    "insufficient transparent padding",
+    "silhouette clipped"
+  ],
+  "pipeline": [
+    "preserve provider-output.png",
+    "inspect alpha",
+    "remove background only when safe",
+    "write RGBA master",
+    "alpha QA",
+    "mobile QA",
+    "runtime QA"
+  ]
+}
