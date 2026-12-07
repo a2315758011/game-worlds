@@ -22,7 +22,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #jump{position:fixed;right:26px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#8a6a3ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000}
 #chop{position:fixed;right:112px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#6a4a2ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none}
 #fish{position:fixed;right:198px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#4a6a3ae8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none}
-#barTalk{position:fixed;right:284px;bottom:44px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#8a5230e8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none;box-sizing:border-box;align-items:center;justify-content:center;text-align:center;line-height:1.3}
+#barTalk{position:fixed;left:0;top:0;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#8a5230e8;color:#f4e6c0;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;text-shadow:0 1px 2px #000;display:none;box-sizing:border-box;align-items:center;justify-content:center;text-align:center;line-height:1.3;transform:translate(-50%,-100%);pointer-events:auto}
 #clock{position:fixed;right:14px;top:70px;z-index:2;padding:6px 12px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a}
 #meters{position:fixed;left:14px;top:64px;z-index:2;display:flex;flex-direction:row;gap:8px}
 .meter{width:46px;height:46px;position:relative;filter:drop-shadow(0 2px 4px #000a)}
@@ -4104,8 +4104,8 @@ function loop(){
           document.getElementById('win').style.display = 'flex';
         }
       }
-      // 那兔保护：醒着且怪在身边时自动反击（剧情不提及，只是默默保护）
-      if (natuG.visible && !natu.sleeping && m.atkCd <= 0) {
+      // 那兔保护：醒着且怪在身边时自动反击（剧情不提及，只是默默保护）；NATU_ATTACK_OFF 时一并关闭
+      if (!NATU_ATTACK_OFF && natuG.visible && !natu.sleeping && m.atkCd <= 0) {
         const ndx2 = m.position.x - natuG.position.x, ndz2 = m.position.z - natuG.position.z;
         if (Math.hypot(ndx2, ndz2) < 9) {
           m.atkCd = 1; m.hp -= natuHP(natu.level);
@@ -4433,7 +4433,17 @@ function loop(){
       }
     }
     fishBtn.style.display = Math.hypot(pos.x - 14, pos.z - 16) < 10 ? 'block' : 'none';
-    barTalkBtn.style.display = Math.hypot(pos.x - BAR.x, pos.z - BAR.z) < 8 ? 'flex' : 'none'; // 进屋可见「与调酒师对话」按键
+    { // 「与调酒师对话」按键悬浮在调酒师头顶（世界坐标投影到屏幕，出视野时贴边）
+      const bd = Math.hypot(pos.x - BAR.x, pos.z - BAR.z);
+      if (bd < 8 && !barOpen) {
+        const v = new THREE.Vector3(BAR.x, groundHeight(BAR.x, BAR.z) + 2.35, BAR.z + 2.6).project(camera);
+        if (v.z < 1) {
+          barTalkBtn.style.display = 'flex';
+          barTalkBtn.style.left = Math.max(45, Math.min(innerWidth - 45, (v.x * 0.5 + 0.5) * innerWidth)) + 'px';
+          barTalkBtn.style.top = Math.max(45, Math.min(innerHeight - 45, (-v.y * 0.5 + 0.5) * innerHeight)) + 'px';
+        } else barTalkBtn.style.display = 'none';
+      } else barTalkBtn.style.display = 'none';
+    }
     // 树：摇曳 + 砍树摇晃与倒下
     for (const t of trees) {
       if (t.falling < 1) t.crown.rotation.z = Math.sin(now/700 + t.sway) * 0.025 * windAmp;
