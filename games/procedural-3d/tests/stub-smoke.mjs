@@ -4125,5 +4125,42 @@ console.log('套件95：武器类型差异');
   trial.resetUpgrades(s4);
   ok(s4.weapon==='dagger','重置强化不影响已选武器');
 }
+// ---------- 套件96：装备词条组合（玩法优化0566买断词条+组合共鸣） ----------
+console.log('套件96：装备词条组合');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 表齐全：三种词条、四组共鸣、单价80
+  ok(trial.RUNES&&Object.keys(trial.RUNES).length===3&&trial.RUNE_COST===80&&trial.RUNE_COMBOS&&Object.keys(trial.RUNE_COMBOS).length===4,'词条表三种、组合表四组、单价80');
+  // 新档无词条：hasRune false，三个共鸣乘数兜底为1
+  const s0=trial.newTrialState();
+  ok(Array.isArray(s0.runes)&&s0.runes.length===0&&!trial.hasRune(s0,'sharp')&&trial.runeDmgMult({})===1&&trial.runeCdMult({})===1&&trial.runeHpMult({runes:'x'})===1,'新档无词条且无词条档兜底乘数1');
+  // 购买：非法键拒绝、余额不足拒绝、成功扣费80、重复购买拒绝
+  ok(trial.buyRune(s0,'gem')===false,'非法词条键拒绝');
+  const s1={...trial.newTrialState(),coins:79};
+  ok(trial.buyRune(s1,'sharp')===false&&s1.coins===79,'试炼币不足拒绝且不扣费');
+  const s2={...trial.newTrialState(),coins:100};
+  ok(trial.buyRune(s2,'sharp')&&s2.coins===20&&trial.hasRune(s2,'sharp'),'购买锋利成功扣费80');
+  ok(trial.buyRune(s2,'sharp')===false&&s2.coins===20,'重复购买同一词条拒绝');
+  // 单词条属性：锋利伤害1.08、轻快冷却0.92、坚韧生命110
+  ok(Math.abs(trial.dmgMult({...trial.newTrialState(),runes:['sharp']})-1.08)<1e-9,'锋利伤害 1×1.08=1.08');
+  ok(Math.abs(trial.cdMult({...trial.newTrialState(),runes:['swift']})-0.92)<1e-9,'轻快冷却 1×0.92=0.92');
+  ok(trial.hpMax({...trial.newTrialState(),runes:['tough']})===110,'坚韧生命 100×1.10=110');
+  // 两两组合：锋利+轻快只触发疾风利刃，冷却 0.92×0.95=0.874
+  const s3={...trial.newTrialState(),runes:['sharp','swift']};
+  ok(JSON.stringify(trial.activeRunes(s3))==='["gale"]'&&Math.abs(trial.cdMult(s3)-0.874)<1e-9,'锋利+轻快触发疾风利刃冷却0.874');
+  // 全套：两两+全套同时生效（乘算叠加）伤害1.08×1.05²=1.1907、冷却0.92×0.95²=0.8303、生命round(100×1.1×1.05²)=121
+  const s4={...trial.newTrialState(),runes:['sharp','swift','tough']};
+  ok(trial.activeRunes(s4).length===4&&Math.abs(trial.dmgMult(s4)-1.1907)<1e-9&&Math.abs(trial.cdMult(s4)-0.8303)<1e-9&&trial.hpMax(s4)===121,'全套共鸣四组同触（1.1907/0.8303/121）');
+  // 封顶不变：极值Build+全套伤害仍 ×2.5 封顶
+  const s5={...trial.newTrialState(),upg:{dmg:5,hp:0,cd:0},spec:'dmg',perks:{dmg:3,hp:0,cd:0,coin:0,xp:0},weapon:'hammer',runes:['sharp','swift','tough']};
+  ok(trial.dmgMult(s5)===2.5,'极值Build全套词条伤害仍封顶2.5');
+  // 重置不影响词条
+  const s6={...trial.newTrialState(),upg:{dmg:1,hp:0,cd:0},runes:['tough']};
+  trial.resetUpgrades(s6);
+  ok(s6.upg.dmg===0&&JSON.stringify(s6.runes)==='["tough"]','重置强化不影响已购词条');
+  // 预览联动：锋利下伤害预览 108%→119%（1.08→1.1×1.08=1.188→119%）
+  const pv=trial.upgradePreview({...trial.newTrialState(),runes:['sharp']},'dmg');
+  ok(pv&&pv.cur==='108%'&&pv.next==='119%','锋利下属性预览含词条加成（108%→119%）');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
