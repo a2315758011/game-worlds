@@ -1,0 +1,20 @@
+{
+  "sizes": [
+    1024,
+    2048
+  ],
+  "powerOfTwo": true,
+  "trimTransparent": true,
+  "paddingPx": 2,
+  "extrudePx": 1,
+  "rotateSprites": false,
+  "metadata": [
+    "sourceRect",
+    "anchor",
+    "pivot",
+    "frameDuration",
+    "assetId"
+  ],
+  "bossAtlas": "separate atlas allowed",
+  "compression": "WebP/PNG fallback for browser Canvas; keep RGBA PNG masters"
+}
