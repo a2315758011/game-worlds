@@ -1534,9 +1534,9 @@ window.__questsDebug = {
 function useItemByIcon(icon){
   if (icon === '🍰') {
     invRemove('🍰', 1);
-    hunger = Math.min(100, hunger + 40);
+    hunger = Math.min(100, hunger + 45);
     updateMeters(); qAdd('eat');
-    say('吃下樱花饼，饱腹感 +40% 🍰');
+    say('吃下樱花饼，饱腹感 +45% 🍰');
   } else if (icon === '🍎') {
     invRemove('🍎', 1);
     hunger = Math.min(100, hunger + 15);
