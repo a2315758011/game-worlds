@@ -1,0 +1,31 @@
+{
+  "mode": "dynamic",
+  "confirmedByUser": true,
+  "unitContract": "Approved Master -> production sheet -> editable layers -> animation strips -> frame extraction -> alpha/silhouette/mobile/animation QA -> runtime atlas -> engine export",
+  "minimumActions": {
+    "stationary": [
+      "idle",
+      "attack/trigger/cast/heal",
+      "hurt",
+      "death"
+    ],
+    "moving": [
+      "idle",
+      "walk",
+      "attack",
+      "hurt",
+      "death"
+    ],
+    "boss": [
+      "idle",
+      "walk",
+      "attack",
+      "hurt",
+      "death",
+      "phase-1",
+      "phase-2",
+      "phase-3",
+      "skill-cast"
+    ]
+  }
+}
