@@ -63,9 +63,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #mpInfo{margin-top:10px;font-size:12px;font-weight:700;color:#c8a86a;word-break:break-all;line-height:1.6}
 #bagBtn{position:fixed;left:14px;top:384px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#3a6a8ae8;font-size:13px;font-weight:900;color:#eaf4ff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #cosBtn{position:fixed;left:14px;top:436px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#8a4a8ae8;font-size:13px;font-weight:900;color:#f4eaff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
+#dexBtn{position:fixed;left:14px;top:488px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#3a8a6ae8;font-size:13px;font-weight:900;color:#eafff4;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #whBtn{position:fixed;right:26px;bottom:244px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#c8922ee8;color:#2a1c10;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:none}
 #shopBtn{position:fixed;right:26px;bottom:300px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#4a9a5ce8;color:#f4fff4;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:0 1px 2px #000}
-#bagPanel,#whPanel,#barPanel,#cosPanel,#shopPanel,#cookPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+#bagPanel,#whPanel,#barPanel,#cosPanel,#shopPanel,#cookPanel,#dexPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
 .stabs{display:flex;gap:8px;margin-bottom:10px}
 .stab{flex:1;padding:8px;border:2px solid #6a543a;border-radius:8px;background:#1a120b;color:#a89268;font-size:13px;font-weight:900;cursor:pointer}
 .stab.on{background:#c8922e;color:#2a1c10;border-color:#120a05}
@@ -112,7 +113,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭 · G 射箭 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div>
+<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭 · G 射箭 · F 钓鱼 · J 图鉴 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -141,6 +142,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 </div></div>
 <div id="bagBtn">🎒 背包</div>
 <div id="cosBtn">👗 装扮</div>
+<div id="dexBtn">📖 图鉴</div>
 <div id="whBtn">📦 仓库</div>
 <div id="shopBtn">🏪 商店</div>
 <div id="bagPanel"><div class="pcard"><h3>🎒 背包</h3><div id="bagHint"></div><div id="bagGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 B</div></div></div>
@@ -148,6 +150,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <div id="whPanel"><div class="pcard wh"><h3>📦 仓库</h3><div class="pcols"><div><div class="ptitle">背包（点「存入」）</div><div id="whBagGrid" class="pgrid"></div></div><div><div class="ptitle">仓库（点「取出」）</div><div id="whGrid" class="pgrid"></div></div></div><div class="pfoot">点空白处关闭 · 快捷键 R</div></div></div>
 <div id="shopPanel"><div class="pcard"><h3>🏪 星光商店</h3><div id="shopCoins"></div><div class="stabs"><button class="stab on" data-tab="sell">💰 出售</button><button class="stab" data-tab="buy">🛒 购买</button></div><div id="shopBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 卖货赚金币，金币买装备和皮肤</div></div></div>
 <div id="cookPanel"><div class="pcard"><h3>🔥 篝火厨房</h3><div id="cookHint" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div id="cookBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 厨具在商店有卖，厨具越好能做的菜越多</div></div></div>
+<div id="dexPanel"><div class="pcard"><h3>📖 钓鱼图鉴</h3><div id="dexProgress" style="font-size:12px;font-weight:900;color:#ffd76e;margin-bottom:8px"></div><div id="dexBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 不同季节、昼夜和水域出没的鱼不同，集齐有大奖</div></div></div>
 <div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
 <div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
@@ -209,7 +212,6 @@ const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), ma
 const HILLS = [
   {x:-16, z:-18, r:16, h:11},
   {x:20,  z:-22, r:10, h:7},
-  {x:-44, z:78,  r:40, h:10}, // 风车小屋山包：高出 10m，余弦弧坡度柔和可步行
 ];
 const R3_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]; // 风车小屋台地（与 REGIONS r3 保持一致）
 function r3PlateauH(x, z){ // 风车小屋地势高出一点点：台地内 0.25m
@@ -294,9 +296,6 @@ const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
 hill2.position.set(20, 0, -22); scene.add(hill2);
-const hill3 = makeHillMesh(40, 10, 0x4aa8a5); // 风车小屋山包实体：轮廓与 groundHeight 一致，颜色随地图主题
-hill3.material = hill2.material;
-hill3.position.set(-44, 0, 78); scene.add(hill3);
 // 湖水：水面沉到盆中（低于地面0.42米），着色器双层波纹 + 涟漪光斑
 const lakeTimeU = { value: 0 };
 const lakeGeo = new THREE.RingGeometry(0.01, 7.55, 48, 10);
@@ -1575,6 +1574,12 @@ function useItemByIcon(icon){
     hunger = Math.min(100, hunger + 35);
     updateMeters(); qAdd('eat');
     say('番茄沙拉清爽解腻，饱腹感 +35% 🥗');
+  } else if (FISH_SPECIES.find(x => x.icon === icon)) {
+    const f = FISH_SPECIES.find(x => x.icon === icon);
+    invRemove(icon, 1);
+    hunger = Math.min(100, hunger + f.hunger);
+    updateMeters(); qAdd('eat');
+    say(`${f.name}真鲜！饱腹感 +${f.hunger}% ${f.icon}`);
   } else if (icon === '🔥') {
     invRemove('🔥', 1);
     placeCampfire();
@@ -1598,7 +1603,7 @@ invEl.addEventListener('pointerdown', e => {
 // ---------- 背包面板：打开背包，使用 / 丢弃 / 存入仓库 ----------
 const bagPanel = document.getElementById('bagPanel'), whPanel = document.getElementById('whPanel');
 const whBtnEl = document.getElementById('whBtn');
-const USABLE = ['🍰','🍎','🫐','🍖','🍢','🔥','🩹','🥩','🍲','🥣','🥗'];
+const USABLE = ['🍰','🍎','🫐','🍖','🍢','🔥','🩹','🥩','🍲','🥣','🥗','🐟','🐠','🐡','🦐','🦀','🐙','🦈','🐋'];
 let bagOpen = false, whOpen = false;
 function renderBagPanel(){
   const grid = document.getElementById('bagGrid');
@@ -1673,7 +1678,7 @@ whPanel.addEventListener('pointerdown', e => {
 
 // ---------- 商店系统：卖货赚金币，金币买装备（镐子/锄头）和皮肤 ----------
 const nearShop = () => Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 5.5;
-const SELL_PRICES = { '🪵':2, '🌸':4, '⭐':10, '🍎':3, '🫐':2, '🍖':5, '🍢':8, '🍰':12, '🟢':3, '🟠':6, '🍋':3, '🌿':4, '🍾':15, '🔥':4, '🩹':5, '🪨':5, '💎':30, '🥕':8, '🍅':12, '🌽':15, '🎃':20, '🥩':15, '🍲':25, '🥣':20, '🥗':12, '🪶':4 };
+const SELL_PRICES = { '🪵':2, '🌸':4, '⭐':10, '🍎':3, '🫐':2, '🍖':5, '🍢':8, '🍰':12, '🟢':3, '🟠':6, '🍋':3, '🌿':4, '🍾':15, '🔥':4, '🩹':5, '🪨':5, '💎':30, '🥕':8, '🍅':12, '🌽':15, '🎃':20, '🥩':15, '🍲':25, '🥣':20, '🥗':12, '🪶':4, '🐟':6, '🐠':14, '🦐':14, '🐡':16, '🦀':16, '🐙':22, '🦈':40, '🐋':99 };
 const TOOL_ICONS = ['🪓','🪙','⛏️','🌾','🏹','🍳','🫕']; // 工具与厨具不回收
 const EQUIP = [
   { id:'pick', icon:'⛏️', name:'镐子', price:120, desc:'对着石头按 E：敲出石头，运气好还有宝石' },
@@ -2213,11 +2218,13 @@ let ownedTools = { pick: false, hoe: false }; // ⛏️镐子 / 🌾锄头
 let barIdx = { base: 1, citrus: 1, herb: 1 }; // 现实指数：基酒/柑橘/草本，每7个游戏日更新，单次≤±15%
 let barIdxDay = 1; // 上次指数更新的游戏日
 let bottleQueue = []; // 捡到的基酒瓶对应的酒单id队列（先进先出）
+let fishDex = {};        // 图鉴：{鱼种id: 累计条数}（声明前置：存档载入需要）
+let dexRewardGiven = false; // 集齐奖励只发一次
 const BAR = { x: 74, z: 78 }; // 调酒屋位置：蘑菇林密处（发光蘑菇群东南侧，避开9米蘑菇群）
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe, bow: !!s.ownedTools.bow, pan: !!s.ownedTools.pan, pot: !!s.ownedTools.pot }; if (s.seedPouch && typeof s.seedPouch === 'object') { for (const k of Object.keys(seedPouch)) if (typeof s.seedPouch[k] === 'number') seedPouch[k] = Math.max(0, s.seedPouch[k] | 0); } } } catch(e) {}
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe, bow: !!s.ownedTools.bow, pan: !!s.ownedTools.pan, pot: !!s.ownedTools.pot }; if (s.seedPouch && typeof s.seedPouch === 'object') { for (const k of Object.keys(seedPouch)) if (typeof s.seedPouch[k] === 'number') seedPouch[k] = Math.max(0, s.seedPouch[k] | 0); } if (s.fishDex && typeof s.fishDex === 'object') { for (const k of Object.keys(s.fishDex)) if (typeof s.fishDex[k] === 'number' && s.fishDex[k] > 0) fishDex[k] = Math.min(9999, s.fishDex[k] | 0); } if (s.dexRewardGiven) dexRewardGiven = true; } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools, seedPouch })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools, seedPouch, fishDex, dexRewardGiven })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
@@ -2549,9 +2556,79 @@ function tryFish(){
       reelFly = 0; reelStar.visible = true; reelStar.userData.src = s;
     }
     else if (constipated) { constipated = false; constDays = 0; saveNatu(); say('把鱼放回了水里，肚子舒服多了 💧'); }
-    else { hunger = Math.min(100, hunger + 40); updateMeters(); qAdd('fish'); qAdd('eat'); say('钓到一条鱼，美餐一顿 🐟'); }
+    else {
+      // 钓上真鱼：按季节/时段/水域抽鱼种，收录进钓鱼图鉴
+      const water = nearLake ? 'lake' : 'river';
+      const f = rollFish(water);
+      const first = !fishDex[f.id];
+      fishDex[f.id] = (fishDex[f.id] || 0) + 1;
+      splashAt(bp.x, bp.z, 6);
+      if (invAdd(f.icon)) {
+        qAdd('fish');
+        say(first ? `📖 图鉴新收录！钓到了${f.name} ${f.icon}` : `钓到${f.name} ${f.icon}，收进背包了`);
+      } else {
+        hunger = Math.min(100, hunger + f.hunger); updateMeters(); qAdd('fish'); qAdd('eat');
+        say(first ? `📖 图鉴新收录！${f.name} ${f.icon} 太大背包放不下，当场美餐一顿` : `${f.name} ${f.icon} 太大背包放不下，美餐一顿`);
+      }
+      saveNatu();
+      if (first) checkDexComplete();
+    }
   }
 }
+
+// ---------- 钓鱼图鉴：8 种鱼按季节/时段/水域出没，集齐奖励 500 金币 ----------
+const FISH_SPECIES = [
+  { id:'minnow',  icon:'🐟', name:'小银鱼',   w:50, sell:6,  hunger:35, hint:'随时能钓到的常见鱼，湖里河边都有' },
+  { id:'coral',   icon:'🐠', name:'珊瑚鲫',   w:20, sell:14, hunger:45, season:0, hint:'春天在湖里出没' },
+  { id:'shrimp',  icon:'🦐', name:'湖虾',     w:20, sell:14, hunger:30, season:1, hint:'夏天在湖里出没' },
+  { id:'puffer',  icon:'🐡', name:'河豚',     w:20, sell:16, hunger:35, season:2, water:'river', hint:'秋天的河里才有' },
+  { id:'crab',    icon:'🦀', name:'雪蟹',     w:20, sell:16, hunger:40, season:3, hint:'冬天的水里才有' },
+  { id:'octopus', icon:'🐙', name:'夜光章鱼', w:12, sell:22, hunger:45, night:true, hint:'只在夜里上钩' },
+  { id:'shark',   icon:'🦈', name:'湖心霸主', w:5,  sell:40, hunger:60, water:'lake', hint:'湖的深处藏着它' },
+  { id:'kun',     icon:'🐋', name:'传说巨鲲', w:1,  sell:99, hunger:80, hint:'可遇不可求的传说之鱼' },
+];
+function rollFish(water){
+  const si = seasonIdx(), night = dayT >= 2/3;
+  const pool = FISH_SPECIES.filter(f => {
+    if (f.season !== undefined && f.season !== si) return false;
+    if (f.water && f.water !== water) return false;
+    if (f.night && !night) return false;
+    return true;
+  });
+  const total = pool.reduce((a, f) => a + f.w, 0);
+  let r = Math.random() * total;
+  for (const f of pool) { r -= f.w; if (r <= 0) return f; }
+  return pool[pool.length - 1];
+}
+function checkDexComplete(){
+  if (dexRewardGiven) return;
+  if (FISH_SPECIES.every(f => fishDex[f.id])) {
+    dexRewardGiven = true; coins += 500; saveNatu(); updateHud();
+    say('🏆 钓鱼图鉴集齐啦！奖励 500 金币！');
+  }
+}
+const dexPanel = document.getElementById('dexPanel');
+let dexOpen = false;
+function renderDex(){
+  const got = FISH_SPECIES.filter(f => fishDex[f.id]).length;
+  document.getElementById('dexProgress').textContent = `收集进度：${got} / ${FISH_SPECIES.length}` + (dexRewardGiven ? ' · 🏆 已集齐' : '');
+  let h = '';
+  for (const f of FISH_SPECIES) {
+    const n = fishDex[f.id] || 0;
+    h += n
+      ? `<div class="pit wide"><div class="pic">${f.icon}</div><div class="pinfo"><div class="pn">${f.name}</div><div class="pd">已钓 ${n} 条 · 卖价 💰${f.sell} · 吃了回饱 ${f.hunger}%</div></div></div>`
+      : `<div class="pit wide" style="opacity:.6"><div class="pic">❓</div><div class="pinfo"><div class="pn">还没钓到过</div><div class="pd">${f.hint}</div></div></div>`;
+  }
+  document.getElementById('dexBody').innerHTML = h;
+}
+function toggleDex(open){
+  dexOpen = open === undefined ? !dexOpen : open;
+  dexPanel.style.display = dexOpen ? 'flex' : 'none';
+  if (dexOpen) { bagOpen = false; bagPanel.style.display = 'none'; renderDex(); }
+}
+dexPanel.addEventListener('pointerdown', e => { if (e.target === dexPanel) toggleDex(false); });
+document.getElementById('dexBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleDex(); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'j') toggleDex(); });
 
 // ---------- 许愿池：投星星许愿，25% 概率翻倍（自选 1~10 颗） ----------
 const wishPanel = document.createElement('div');
@@ -2567,11 +2644,6 @@ wishPanel.innerHTML = '<div style="padding:22px 30px;border-radius:16px;backgrou
   + '<button id="wishGo" style="padding:10px 22px;border-radius:12px;border:none;background:#ffca3a;font-size:16px;font-weight:900;color:#5a4a1e">投星星 ⭐</button>'
   + '<button id="wishNo" style="padding:10px 22px;border-radius:12px;border:none;background:#e8dcc0;font-size:16px;font-weight:700;color:#5a4a1e">再想想</button></div></div>';
 document.body.appendChild(wishPanel);
-// 靠近许愿池的常驻提示：进入范围显示，离开隐藏
-const wishHint = document.createElement('div');
-wishHint.style.cssText = 'position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:8;display:none;padding:8px 18px;border-radius:999px;background:#fffdf0e6;border:2px solid #ffd76e;color:#5a4a1e;font-size:15px;font-weight:700;pointer-events:none';
-wishHint.textContent = '按 E 许愿 ⛽（也可按 F）';
-document.body.appendChild(wishHint);
 let wishN = 1;
 function wishShow(){ document.getElementById('wishNum').textContent = wishN; wishPanel.style.display = 'flex'; }
 function tryWish(){ // 在许愿池边按钓键打开；返回 false 表示不在池边
@@ -2618,8 +2690,6 @@ function chop(){
     say('在小蒲凳上坐下了，再按 E 起身 🍵');
     return;
   }
-  // 许愿池：靠近按 E 打开许愿面板（自选 1~10 颗投进去）
-  if (tryWish()) return;
   // 调酒屋柜台：靠近按 E 打开/关闭酒单（不需要斧头）
   if (Math.hypot(pos.x - BAR.x, pos.z - (BAR.z + 0.4)) < 2.4) { toggleBar(); return; }
   if (over || chopT > 0 || pickupT > 0) return;
@@ -3919,7 +3989,6 @@ function loop(){
     // ---- 仓库按钮显隐与丢弃物浮动 ----
     whBtnEl.style.display = nearWH() ? 'flex' : 'none';
     shopBtnEl.style.display = nearShop() ? 'flex' : 'none';
-    wishHint.style.display = (!over && wishPanel.style.display !== 'flex' && Math.hypot(pos.x, pos.z + 10) < 4.5) ? 'block' : 'none';
     if (!shopOpen && !shopHintShown && Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 9) { shopHintShown = true; say('星光商店到了！走近按 🏪 卖货、买镐子锄头和皮肤'); }
     // ---- 石头重生与庄稼生长 ----
     for (const r of rocks) if (r.dead) { r.respawnT -= dt; if (r.respawnT <= 0) { r.dead = false; r.mesh.visible = true; marksDirty = true; } }
