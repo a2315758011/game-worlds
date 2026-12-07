@@ -4271,5 +4271,35 @@ console.log('套件99：装备对比面板');
   const c4=trial.weaponCompare(s4);
   ok(c4[0].cd==='50%'&&c4[1].cd==='50%'&&c4[2].cd==='50%','冷却下限后三武器同为50%');
 }
+// ---------- 套件100：装备回收（玩法优化0596已镶嵌词条两步确认回收） ----------
+console.log('套件100：装备回收');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 定价：直购五折（普通80→40、稀有150→75），低于任何获取成本（打造60币+铁）无套利
+  ok(trial.RUNE_RECYCLE.common===40&&trial.RUNE_RECYCLE.rare===75,'回收定价 普通40/稀有75');
+  // 未拥有回收返回 false
+  const s0=trial.newTrialState();
+  ok(trial.recycleRune(s0,'sharp')===false,'未拥有词条回收返回false');
+  // 回收普通词条：+40 且从 runes 移除
+  const s1=trial.newTrialState(); s1.coins=100; s1.runes=['sharp'];
+  const got1=trial.recycleRune(s1,'sharp');
+  ok(got1===40&&s1.coins===140&&s1.runes.length===0&&!trial.hasRune(s1,'sharp'),'回收锋利返40币并移除');
+  // 回收稀有词条：+75
+  const s2=trial.newTrialState(); s2.coins=0; s2.runes=['fury'];
+  const got2=trial.recycleRune(s2,'fury');
+  ok(got2===75&&s2.coins===75&&s2.runes.length===0,'回收狂热返75币');
+  // 回收后可重新购买（退出机制闭环）
+  ok(trial.buyRune(s1,'sharp')===true&&trial.hasRune(s1,'sharp')&&s1.coins===140-80,'回收后可重新购买锋利');
+  // 回收 sharp 后疾风利刃共鸣自动消失：cd 0.92×0.95=0.874→87% 变为 0.92→92%
+  const s3=trial.newTrialState(); s3.runes=['sharp','swift'];
+  const cdWith=trial.weaponCompare(s3)[0].cd;
+  trial.recycleRune(s3,'sharp');
+  const cdAfter=trial.weaponCompare(s3)[0].cd;
+  ok(cdWith==='87%'&&cdAfter==='92%','回收后疾风利刃共鸣自动重算 87%→92%');
+  // 连枚回收：三普通全回收共 +120
+  const s4=trial.newTrialState(); s4.coins=0; s4.runes=['sharp','swift','tough'];
+  const sum=trial.recycleRune(s4,'sharp')+trial.recycleRune(s4,'swift')+trial.recycleRune(s4,'tough');
+  ok(sum===120&&s4.runes.length===0,'连枚回收三普通共返120币');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

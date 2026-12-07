@@ -11,6 +11,7 @@
 // 装备稀有度层级（玩法优化0576）：紫色稀有词条单价更高加成更强，不参与共鸣，与普通词条共用乘算管线。
 // 装备打造系统（玩法优化0581）：击杀掉精铁，材料+试炼币在打造台随机打造未拥有的词条，获取词条的第二条路。
 // 装备对比面板（玩法优化0586）：武器卡显示按当前 Build 试算的实战伤害/冷却（含强化/专精/词条/封顶），换装前直接对比。
+// 装备回收（玩法优化0596）：已镶嵌词条可两步确认回收，按直购价五折返还试炼币（普通40/稀有75），共鸣自动重算。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -80,6 +81,13 @@ export function buyRune(st,key){
   const cost=RUNES[key]?RUNE_COST:(RUNES_RARE[key]?RUNE_RARE_COST:0);
   if(!cost||hasRune(st,key)||!(st.coins>=cost))return false;
   st.coins-=cost; st.runes.push(key); return true;
+}
+// 装备回收（玩法优化0596）：已镶嵌词条按直购价五折返还（低于任何获取成本，无套利空间），移除后共鸣自动重算
+export const RUNE_RECYCLE={common:40,rare:75};
+export function recycleRune(st,key){
+  if(!hasRune(st,key))return false;
+  const price=RUNES_RARE[key]?RUNE_RECYCLE.rare:RUNE_RECYCLE.common;
+  st.runes=st.runes.filter(r=>r!==key); st.coins+=price; return price;
 }
 // 当前已触发的组合键列表（全套共鸣与两两组合可同时生效）
 export function activeRunes(st){ return Object.keys(RUNE_COMBOS).filter(k=>RUNE_COMBOS[k].keys.every(r=>hasRune(st,r))); }
@@ -442,7 +450,8 @@ function refreshChip(){
   chip.title='个人试炼：点开看目标、奖励与强化';
 }
 let resetArmed=false; // 0556 重置两步确认：第一次点变确认态，再点执行，防误触
-function openPanel(){ if(!panel)buildPanel(); panel.style.display='flex'; resetArmed=false; renderPanel(); }
+let recycleArm=null;  // 0596 回收两步确认：记录当前处于确认态的词条键，openPanel 时复位
+function openPanel(){ if(!panel)buildPanel(); panel.style.display='flex'; resetArmed=false; recycleArm=null; renderPanel(); }
 function closePanel(){ if(panel)panel.style.display='none'; showIntro=false; }
 function buildPanel(){
   panel=document.createElement('div');
@@ -520,10 +529,12 @@ function renderPanel(){
   const runeCard=(k,cost,rare)=>{
     const r=RUNES[k]||RUNES_RARE[k], own=hasRune(st,k);
     const border=rare?'rgba(190,120,255,':'rgba(120,220,150,';
-    return '<button type="button" data-rune="'+k+'"'+(own?' disabled':'')+' style="flex:1;border:1px solid '+border+(own?'.6)':'.2)')+';border-radius:10px;padding:10px 6px;background:'+(own?('rgba('+(rare?'190,120,255':'120,220,150')+',.12)'):'rgba(255,255,255,.06)')+';color:'+(own?(rare?'#d9a8ff':'#9fd48a'):'#e8eef6')+';cursor:'+(own?'default':'pointer')+';text-align:center">'+
+    const refund=RUNES_RARE[k]?RUNE_RECYCLE.rare:RUNE_RECYCLE.common;
+    const armed=own&&recycleArm===k; // 装备回收（0596）：两步确认，第一次点进确认态，再点执行
+    return '<button type="button" data-rune="'+k+'" style="flex:1;border:1px solid '+(armed?'rgba(255,120,90,.8)':border+(own?'.6)':'.2)'))+';border-radius:10px;padding:10px 6px;background:'+(own?(armed?'rgba(255,120,90,.15)':'rgba('+(rare?'190,120,255':'120,220,150')+',.12)'):'rgba(255,255,255,.06)')+';color:'+(own?(armed?'#ff9d80':(rare?'#d9a8ff':'#9fd48a')):'#e8eef6')+';cursor:pointer;text-align:center">'+
       '<div style="font-size:22px">'+r.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+r.name+'</b>'+(rare?' <span style="font-size:9px;color:#d9a8ff;border:1px solid rgba(190,120,255,.5);border-radius:4px;padding:0 3px">稀有</span>':'')+'</div>'+
       '<div style="font-size:11px;color:#a8c4e2">'+r.desc+'</div>'+
-      (own?'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌</div>':'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>')+'</button>';
+      (own?(armed?'<div style="font-size:10px;color:#ff9d80;margin-top:2px">再点确认回收 +'+refund+'💰</div>':'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌 · ♻️回收 +'+refund+'💰</div>'):'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>')+'</button>';
   };
   const runeCards=Object.keys(RUNES).map(k=>runeCard(k,RUNE_COST,false)).join('');
   const rareCards=Object.keys(RUNES_RARE).map(k=>runeCard(k,RUNE_RARE_COST,true)).join('');
@@ -580,11 +591,18 @@ function renderPanel(){
       if(chooseWeapon(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(WEAPONS[key].icon+' 已切换为'+WEAPONS[key].name+'：'+WEAPONS[key].desc); }
     };
   });
-  // 词条购买（玩法优化0566/0576）：点卡买断（普通80/稀有150），属性立即生效并可能触发共鸣
+  // 词条购买/回收（玩法优化0566/0576/0596）：未拥有点卡买断（普通80/稀有150）；已拥有两步确认回收，返还五折试炼币
   panel.querySelectorAll('[data-rune]').forEach(b=>{
     b.onclick=()=>{
       const key=b.getAttribute('data-rune'), R=RUNES[key]||RUNES_RARE[key];
-      if(buyRune(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(R.icon+' '+R.name+'已镶嵌：'+R.desc); }
+      if(hasRune(st,key)){
+        if(recycleArm===key){
+          const got=recycleRune(st,key);
+          recycleArm=null;
+          if(got){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast('♻️ 已回收 '+R.icon+' '+R.name+'：+'+got+' 试炼币'); }
+        }else{ recycleArm=key; renderPanel(); }
+      }
+      else if(buyRune(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(R.icon+' '+R.name+'已镶嵌：'+R.desc); }
     };
   });
   // 打造台（玩法优化0581）：材料+试炼币随机打造未拥有的词条，成功即生效
