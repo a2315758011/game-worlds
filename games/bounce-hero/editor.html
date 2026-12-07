@@ -149,7 +149,7 @@ const state = {
   areas: [],  // 每个玩家一块涂出来的区域（Set of 'c,r'），areas[i] = 玩家(i+1)的区域
   activePlayer: 0,  // 当前选中的玩家编号（0=玩家一）
   activeRoute: 0,  // 双路线对战：当前在画哪条路线（0=玩家一路线，1=玩家二路线）
-  painting: false, name: '我的地图',
+  painting: false, paintMode: 'paint', name: '我的地图',
 };
 let cell = 48;
 let history = [];
@@ -345,9 +345,10 @@ function applyTool(pos, viaDrag = false) {
     else if (idx >= 0 && idx < route.length - 1) route.splice(idx + 1);
     else if (idx < 0) viaDrag ? addPathWalk(pos, route) : route.push(pos);
   } else if (state.tool === 'tower') {
-    state.tower.has(key) && !state.painting ? state.tower.delete(key) : state.tower.add(key);
+    if (state.paintMode === 'erase') state.tower.delete(key);
+    else state.tower.add(key);
   } else if (state.tool === 'wall') {
-    if (state.walls.has(key) && !state.painting) state.walls.delete(key);
+    if (state.paintMode === 'erase') state.walls.delete(key);
     else if (!state.walls.has(key)) {
       state.walls.add(key);
       // 墙压在玩家位置/区域上时移除，避免冲突
@@ -359,8 +360,8 @@ function applyTool(pos, viaDrag = false) {
     // 选中的玩家涂自己的区域：拖动涂格，点已涂格擦除，涂到别人的格子改判给当前玩家
     if (!state.areas[state.activePlayer]) state.areas[state.activePlayer] = new Set();
     const mine = state.areas[state.activePlayer];
-    if (mine.has(key) && !state.painting) {
-      mine.delete(key); // 再点一次擦掉
+    if (state.paintMode === 'erase') {
+      mine.delete(key);
     } else if (!mine.has(key)) {
       state.walls.delete(key);
       state.areas.forEach((a, i) => { if (i !== state.activePlayer && a) a.delete(key); });
@@ -380,10 +381,18 @@ function applyTool(pos, viaDrag = false) {
   draw();
 }
 cv.addEventListener('pointerdown', e => {
+  const pos = cellAt(e);
+  const key = pos ? pos[0] + ',' + pos[1] : '';
   state.painting = true;
   strokeBefore = JSON.stringify(mapData());
+  if (state.tool === 'tower') state.paintMode = state.tower.has(key) ? 'erase' : 'paint';
+  else if (state.tool === 'wall') state.paintMode = state.walls.has(key) ? 'erase' : 'paint';
+  else if (state.tool === 'player') {
+    const mine = state.areas[state.activePlayer];
+    state.paintMode = mine && mine.has(key) ? 'erase' : 'paint';
+  } else state.paintMode = 'paint';
   cv.setPointerCapture(e.pointerId);
-  applyTool(cellAt(e), false);
+  applyTool(pos, false);
 });
 cv.addEventListener('pointermove', e => {
   if (!state.painting) return;
