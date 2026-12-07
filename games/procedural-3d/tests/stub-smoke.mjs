@@ -4493,5 +4493,39 @@ console.log('套件108：可破坏弱点');
   ok(Math.ceil(1200*0.15)===180,'1200血精英弱点破坏需累计180伤');
   ok(Math.round(39*1.3*0.8)===41,'破坏后阶段3攻击=round(39×1.3×0.8)=41');
 }
+// ---------- 套件109：批次5 Boss挑战0276 Boss复挑战（死亡后一键再战） ----------
+console.log('套件109：Boss复挑战');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 纯函数：按钮文案
+  ok(trial.waveStartLabel(trial.newTrialState())==='开始','新档按钮文案为「开始」');
+  ok(trial.waveStartLabel({waveRetry:true})==='再战','复挑战标记下按钮文案为「再战」');
+  ok(trial.waveStartLabel(null)==='开始','空状态守卫返回「开始」');
+  ok(trial.newTrialState().waveRetry===false,'新档复挑战标记为false');
+  // 行为：死亡置标记、再开清除、手动停止不置（桩环境 document+localStorage，onboarded 预置避免开场定时器）
+  const ctx2d=new Proxy({},{get:()=>()=>{},set:()=>true});
+  const docStub={createElement:()=>({style:{},getContext:()=>ctx2d,appendChild:()=>{},querySelector:()=>null,innerHTML:''}),body:{appendChild:()=>{}}};
+  const realDoc=globalThis.document, realLs=globalThis.localStorage;
+  globalThis.document=docStub;
+  globalThis.localStorage={getItem:()=>JSON.stringify({onboarded:true}),setItem:()=>{},removeItem:()=>{}};
+  try{
+    trial.initTrial({combat:{combatStats:()=>({kills:0})},toast:()=>{}});
+    ok(trial.startWaves()===true,'桩环境波次挑战可开启');
+    ok(trial.stopWaves('down')===true&&trial.trialDebug().waveRetry===true,'死亡结束置复挑战标记');
+    trial.startWaves();
+    ok(trial.trialDebug().waveRetry===false,'再开新挑战清除标记');
+    trial.stopWaves('manual');
+    ok(trial.trialDebug().waveRetry===false,'手动停止不置复挑战标记');
+  }finally{
+    if(realDoc!==undefined)globalThis.document=realDoc; else delete globalThis.document;
+    if(realLs!==undefined)globalThis.localStorage=realLs; else delete globalThis.localStorage;
+  }
+  // 源码接入：死亡toast提示、存档序列化与老档清洗、按钮渲染、调试钩子
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes('点「再战」从第 1 波重开'),'死亡toast附复挑战提示');
+  ok(tsrc.includes('waveRetry:!!st.waveRetry')&&tsrc.includes('st.waveRetry=!!st.waveRetry'),'存档序列化与老档清洗接入');
+  ok(tsrc.includes("'+waveStartLabel(st)+'")&&!tsrc.includes('cursor:pointer">开始</button>'),'面板按钮文案走waveStartLabel');
+  ok(/potions:st\.potions\|\|0,waveRetry:!!st\.waveRetry\}; \}/.test(tsrc),'调试钩子回传waveRetry');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

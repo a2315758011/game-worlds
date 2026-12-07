@@ -17,6 +17,7 @@
 // 每日轮换特惠（玩法优化0616）：每天按日期轮换一枚词条八折特惠，给玩家每天打开面板的理由；特惠价仍高于回收价，无买卖套利。
 // 环境危险预警（玩法优化0641）：波次预告与待战角标播报词缀效果数值，玩家提前知道这波危险在哪。
 // 治疗药水（玩法优化0646）：30币一瓶回50血，战斗中按 H 或面板使用，波次挑战唯一的主动回血手段；只耗币不产币无套利。
+// Boss复挑战（玩法优化0276）：波次挑战死亡后按钮变「再战」，一键从第1波重开，死亡 toast 附提示；手动停止不触发。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -141,7 +142,7 @@ export function killReward(maxhp){
 export function newTrialState(){
   return {xp:0,level:1,coins:0,seenKills:0,totalKills:0,stageDone:0,upg:{dmg:0,hp:0,cd:0},
     perks:{dmg:0,hp:0,cd:0,coin:0,xp:0},pendingChoices:0,offer:null,onboarded:false,waveBest:0,spec:null,
-    mastery:0,masteryDone:0,weapon:'sword',runes:[],mats:0,potions:0};
+    mastery:0,masteryDone:0,weapon:'sword',runes:[],mats:0,potions:0,waveRetry:false};
 }
 // 三选一发牌：从天赋池随机抽3个不重复的
 export function sample3(){
@@ -340,7 +341,8 @@ export function initTrial(ctx){
       if(!WEAPONS[st.weapon])st.weapon='sword'; // 0561 非法/缺失武器键清洗为长剑（老档无需迁移）
       st.runes=Array.isArray(st.runes)?[...new Set(st.runes)].filter(k=>RUNES[k]||RUNES_RARE[k]):[]; // 0566 词条数组清洗：去重+剔除非法键（0576 起稀有键同样合法；老档无字段自然为空）
       st.mats=Number(st.mats)||0; // 0581 精铁数量清洗（老档无字段自然为0）
-      st.potions=Math.max(0,Math.floor(Number(st.potions)||0)); } // 0646 药水持有数清洗（老档无字段自然为0）
+      st.potions=Math.max(0,Math.floor(Number(st.potions)||0)); // 0646 药水持有数清洗（老档无字段自然为0）
+      st.waveRetry=!!st.waveRetry; } // 0276 复挑战标记清洗（老档无字段自然为false）
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
@@ -373,7 +375,7 @@ function save(){
   try{ localStorage.setItem(LS_KEY,JSON.stringify({xp:st.xp,level:st.level,coins:st.coins,
     seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:st.upg,
     perks:st.perks,pendingChoices:st.pendingChoices,offer:st.offer,onboarded:st.onboarded,waveBest:st.waveBest,spec:st.spec,
-    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon,runes:st.runes,mats:st.mats||0,potions:st.potions||0})); }catch(e){}
+    mastery:st.mastery,masteryDone:st.masteryDone,weapon:st.weapon,runes:st.runes,mats:st.mats||0,potions:st.potions||0,waveRetry:!!st.waveRetry})); }catch(e){}
 }
 // 对账发奖：只有 combatStats().kills 前进才结算（挂起队列仅提供怪物强度明细；
 // 无击杀前进时丢弃挂起——没有怪、没打死，就绝无虚假进度）
@@ -422,6 +424,7 @@ export function waveState(){ // 供 UI 与测试读取
 export function startWaves(){
   if(!C||!C.combat)return false;
   if(wave)return false;
+  st.waveRetry=false; // 0276 开新挑战即清复挑战标记
   wave={n:0,phase:'prep',t:1,quota:0,spawned:0,spawnT:0,affix:null,elite:false,startHp:0,elapsed:0,base:null};
   buildWaveChip();
   nextWave(); // 直接进入第1波预告期（n=0 → n=1，配额/词缀/精英在 nextWave 统一判定）
@@ -432,11 +435,16 @@ export function stopWaves(reason){
   if(!wave)return false;
   const n=wave.n>0?wave.n:(st.waveBest||0);
   if(wave.n>0&&(reason==='down'||reason==='manual'))C.toast(reason==='down'
-    ?'⚔️ 波次挑战结束：倒在第 '+wave.n+' 波，最高纪录 '+(st.waveBest||0)+' 波'
+    ?'⚔️ 波次挑战结束：倒在第 '+wave.n+' 波，最高纪录 '+(st.waveBest||0)+' 波（点「再战」从第 1 波重开）'
     :'⚔️ 波次挑战已停止：坚持到第 '+wave.n+' 波，最高纪录 '+(st.waveBest||0)+' 波');
+  if(reason==='down')st.waveRetry=true; // 0276 死亡后置复挑战标记，面板按钮变「再战」
   wave=null; refreshWaveChip();
   if(panel&&panel.style.display==='flex')renderPanel();
   return true;
+}
+// Boss复挑战（玩法优化0276）：按钮文案纯函数——死亡后「再战」，其余「开始」
+export function waveStartLabel(stt){
+  return stt&&stt.waveRetry?'再战':'开始';
 }
 // 环境危险预警（玩法优化0641）：波次预告 toast 与待战角标播报词缀效果数值，玩家提前知道这波危险在哪
 // 波次预告文案（玩法优化0641）：纯函数供测试；词缀带效果说明，无词缀明示「无词缀」
@@ -663,7 +671,7 @@ function renderPanel(){
       '<div><div>⚔️ <b>波次挑战</b>'+(st.waveBest>0?' <span style="font-size:11px;color:#ffb89e">最高纪录 '+(st.waveBest||0)+' 波</span>':'')+'</div>'+
       '<div style="font-size:11px;color:#a8b8c8">怪物一波波来袭（每3波含精英、第2波起随机词缀），清波得试炼币，无伤/神速有额外奖</div></div>'+
       (wave?'<button type="button" data-wave="stop" style="border:0;border-radius:8px;padding:6px 12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer">停止</button>'
-           :'<button type="button" data-wave="start" style="border:0;border-radius:8px;padding:6px 12px;background:#d96b4f;color:#fff;cursor:pointer">开始</button>')+
+           :'<button type="button" data-wave="start" style="border:0;border-radius:8px;padding:6px 12px;background:#d96b4f;color:#fff;cursor:pointer">'+waveStartLabel(st)+'</button>')+
     '</div>'+
     // 治疗药水（玩法优化0646）：波次战斗唯一的主动回血手段，30币一瓶回50血
     '<div style="display:flex;gap:6px;align-items:center;background:rgba(110,220,140,.08);border:1px solid rgba(110,220,140,.25);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:12px">'+
@@ -765,5 +773,5 @@ function renderPanel(){
   };
 }
 // 供测试与调试
-export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon,runes:[...st.runes],mats:st.mats||0,potions:st.potions||0}; }
+export function trialDebug(){ return {level:st.level,xp:st.xp,coins:st.coins,seenKills:st.seenKills,totalKills:st.totalKills,stageDone:st.stageDone,upg:{...st.upg},spec:st.spec,weapon:st.weapon,runes:[...st.runes],mats:st.mats||0,potions:st.potions||0,waveRetry:!!st.waveRetry}; }
 export function trialTestReset(){ st=newTrialState(); wave=null; if(C)C._pending=[]; try{localStorage.removeItem(LS_KEY);}catch(e){} }
