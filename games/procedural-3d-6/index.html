@@ -59,6 +59,25 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #mpCreate{background:#5a7a3a;color:#f4e6c0}#mpJoin{background:#3a5a7a;color:#f4e6c0}
 #mpClose{background:#ffffff22;color:#e8d5a3;flex:0 0 44px !important}
 #mpInfo{margin-top:10px;font-size:12px;font-weight:700;color:#c8a86a;word-break:break-all;line-height:1.6}
+#bagBtn{position:fixed;left:14px;top:384px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#3a6a8ae8;font-size:13px;font-weight:900;color:#eaf4ff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
+#whBtn{position:fixed;right:26px;bottom:244px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#c8922ee8;color:#2a1c10;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:none}
+#bagPanel,#whPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+.pcard{width:min(92vw,420px);max-height:80vh;overflow-y:auto;background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:16px;color:#e8d5a3;box-shadow:0 4px 16px #000}
+.pcard h3{margin:0 0 8px;font-size:18px;color:#c8922e}
+#bagHint{font-size:11px;color:#a89268;margin-bottom:8px}
+.pgrid{display:flex;flex-wrap:wrap;gap:8px}
+.pit{width:88px;background:#1a120b;border:2px solid #6a543a;border-radius:10px;padding:6px;text-align:center}
+.pic{font-size:24px;position:relative;height:30px}
+.pic .n{position:absolute;right:2px;bottom:-2px;font-size:10px;font-weight:900;color:#e8d5a3}
+.pbtns{display:flex;gap:4px;justify-content:center;margin-top:4px}
+.pbtns button{padding:3px 8px;border:2px solid #120a05;border-radius:6px;background:#c8922e;color:#2a1c10;font-size:11px;font-weight:900;cursor:pointer}
+.pempty{font-size:12px;color:#a89268;padding:8px}
+.pfoot{margin-top:10px;font-size:11px;color:#a89268;text-align:center}
+.pcols{display:flex;gap:12px}
+.pcols>div{flex:1;min-width:0}
+.ptitle{font-size:12px;color:#c8a86a;margin-bottom:6px;font-weight:900}
+.pcard.wh{width:min(94vw,560px)}
+@media (max-width:420px){.pcols{flex-direction:column}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
@@ -74,7 +93,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼 · Q 拾取/摘果 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓 · 拖屏转视角</div>
+<div id="tip">电脑：WASD 移动 · 空格跳 · E 砍树 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮跳 / 砍 / 拾 / 钓 · 拖屏转视角</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -100,6 +119,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
  </div>
  <div id="mpInfo">创建后把 4 位房间码告诉朋友，或把带 ?room= 的链接发给对方，即可同岛游玩。</div>
 </div></div>
+<div id="bagBtn">🎒 背包</div>
+<div id="whBtn">📦 仓库</div>
+<div id="bagPanel"><div class="pcard"><h3>🎒 背包</h3><div id="bagHint"></div><div id="bagGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 B</div></div></div>
+<div id="whPanel"><div class="pcard wh"><h3>📦 仓库</h3><div class="pcols"><div><div class="ptitle">背包（点「存入」）</div><div id="whBagGrid" class="pgrid"></div></div><div><div class="ptitle">仓库（点「取出」）</div><div id="whGrid" class="pgrid"></div></div></div><div class="pfoot">点空白处关闭 · 快捷键 R</div></div></div>
 <div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
 <script type="module">
 window.__gameErrors = [];
@@ -431,6 +454,25 @@ for (let i = 0; i < 5; i++) {
 }
 fountain.position.set(0, 0, -10); scene.add(fountain);
 let lastWish = -99999;
+// ---------- 仓库小屋：岛上的存储点，走近可打开仓库 ----------
+const WH_POS = {x: -18, z: 30};
+{
+  const whG = new THREE.Group();
+  const whBody = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.7, 3.4), mat(0x8a6238, false, {roughness:0.9}));
+  whBody.position.y = 1.35; whBody.castShadow = true; whG.add(whBody);
+  const whRoof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.7, 4), mat(0x5a3a22, false, {roughness:0.8}));
+  whRoof.position.y = 3.5; whRoof.rotation.y = Math.PI/4; whRoof.castShadow = true; whG.add(whRoof);
+  const whDoor = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.14), mat(0x4a2f18));
+  whDoor.position.set(0, 0.9, 1.72); whG.add(whDoor);
+  const sc = document.createElement('canvas'); sc.width = 128; sc.height = 64;
+  const sg = sc.getContext('2d'); sg.fillStyle = '#c8922e'; sg.fillRect(0, 0, 128, 64);
+  sg.fillStyle = '#2a1c10'; sg.font = 'bold 42px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('仓库', 64, 34);
+  const whSign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(sc)}));
+  whSign.position.set(0, 2.5, 1.76); whG.add(whSign);
+  whG.position.set(WH_POS.x, groundHeight(WH_POS.x, WH_POS.z), WH_POS.z);
+  scene.add(whG);
+  staticColliders.push({x: WH_POS.x, z: WH_POS.z, r: 2.6});
+}
 
 
 
@@ -974,6 +1016,45 @@ function invRemove(icon, n){
 function invCount(icon){ return inv.reduce((a, it) => a + (it.icon === icon ? it.count : 0), 0); }
 renderInv();
 
+// ---------- 仓库存储：24 格，与背包同样叠加规则，随存档持久化 ----------
+const WH_SLOTS = 24;
+const wh = [];
+function whAdd(icon, n = 1){
+  for (const it of wh) if (it.icon === icon && it.count + n <= STACK_MAX) { it.count += n; return true; }
+  if (wh.length >= WH_SLOTS || n > STACK_MAX) return false;
+  wh.push({icon, count: n}); return true;
+}
+function whRemove(icon, n){
+  let need = n;
+  for (let i = wh.length - 1; i >= 0 && need > 0; i--) {
+    if (wh[i].icon !== icon) continue;
+    const take = Math.min(wh[i].count, need);
+    wh[i].count -= take; need -= take;
+    if (wh[i].count <= 0) wh.splice(i, 1);
+  }
+}
+const nearWH = () => Math.hypot(pos.x - WH_POS.x, pos.z - WH_POS.z) < 5.5;
+
+// ---------- 丢弃物：丢在地上的东西，走近按 Q 捡回来 ----------
+const drops = [];
+const dropTexCache = {};
+function dropTexture(icon){
+  if (dropTexCache[icon]) return dropTexCache[icon];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.font = '46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(icon, 32, 34);
+  return dropTexCache[icon] = new THREE.CanvasTexture(c);
+}
+function dropItem(icon, n){
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: dropTexture(icon), transparent: true}));
+  sp.scale.set(0.7, 0.7, 1);
+  const a = Math.random() * Math.PI * 2, r = 1.1 + Math.random() * 0.9;
+  const dx = pos.x + Math.cos(a) * r, dz = pos.z + Math.sin(a) * r;
+  sp.position.set(dx, groundHeight(dx, dz) + 0.55, dz);
+  scene.add(sp);
+  drops.push({icon, count: n, g: sp, t: Math.random() * 6});
+}
+
 // ---------- 合成：3×🌸 樱花饼（饱腹+40）；🟢+🪵 止血粘液（回血35%） ----------
 const craftBtn = document.getElementById('craftBtn');
 const healBtn = document.getElementById('healBtn');
@@ -1257,46 +1338,134 @@ window.__questsDebug = {
   set: (stat, v) => { qSet(stat, v); return qDone.size; },
   info: () => ({total: QUESTS.length, done: qDone.size, pending: [...qPending], cats: QCATS.map(([c, n]) => [c, QUESTS.filter(q => q.cat === c).length])}),
 };
+function useItemByIcon(icon){
+  if (icon === '🍰') {
+    invRemove('🍰', 1);
+    hunger = Math.min(100, hunger + 40);
+    updateMeters(); qAdd('eat');
+    say('吃下樱花饼，饱腹感 +40% 🍰');
+  } else if (icon === '🍎') {
+    invRemove('🍎', 1);
+    hunger = Math.min(100, hunger + 15);
+    updateMeters(); qAdd('eat');
+    say('咔嚓一口苹果，饱腹感 +15% 🍎');
+  } else if (icon === '🫐') {
+    invRemove('🫐', 1);
+    hunger = Math.min(100, hunger + 8);
+    updateMeters(); qAdd('eat');
+    say('甜甜的浆果，饱腹感 +8% 🫐');
+  } else if (icon === '🍖') {
+    invRemove('🍖', 1);
+    hunger = Math.min(100, hunger + 25);
+    updateMeters(); qAdd('eat');
+    say('肉干真香，饱腹感 +25% 🍖');
+  } else if (icon === '🍢') {
+    invRemove('🍢', 1);
+    hunger = Math.min(100, hunger + 50);
+    updateMeters(); qAdd('eat');
+    say('烤肉滋滋响，大快朵颐 +50% 🍢');
+  } else if (icon === '🔥') {
+    invRemove('🔥', 1);
+    placeCampfire();
+  } else if (icon === '🩹') {
+    invRemove('🩹', 1);
+    playerHP = Math.min(natuHP(natu.level), playerHP + natuHP(natu.level) * 0.35);
+    updateMeters();
+    say('涂上止血粘液，伤口愈合了 🩹');
+  } else return false;
+  return true;
+}
 invEl.addEventListener('pointerdown', e => {
   const slot = e.target.closest('.slot');
   if (!slot) return;
   const idx = [...invEl.children].indexOf(slot);
   const it = inv[idx];
   if (!it) return;
-  if (it.icon === '🍰') {
-    invRemove('🍰', 1);
-    hunger = Math.min(100, hunger + 40);
-    updateMeters(); qAdd('eat');
-    say('吃下樱花饼，饱腹感 +40% 🍰');
-  } else if (it.icon === '🍎') {
-    invRemove('🍎', 1);
-    hunger = Math.min(100, hunger + 15);
-    updateMeters(); qAdd('eat');
-    say('咔嚓一口苹果，饱腹感 +15% 🍎');
-  } else if (it.icon === '🫐') {
-    invRemove('🫐', 1);
-    hunger = Math.min(100, hunger + 8);
-    updateMeters(); qAdd('eat');
-    say('甜甜的浆果，饱腹感 +8% 🫐');
-  } else if (it.icon === '🍖') {
-    invRemove('🍖', 1);
-    hunger = Math.min(100, hunger + 25);
-    updateMeters(); qAdd('eat');
-    say('肉干真香，饱腹感 +25% 🍖');
-  } else if (it.icon === '🍢') {
-    invRemove('🍢', 1);
-    hunger = Math.min(100, hunger + 50);
-    updateMeters(); qAdd('eat');
-    say('烤肉滋滋响，大快朵颐 +50% 🍢');
-  } else if (it.icon === '🔥') {
-    invRemove('🔥', 1);
-    placeCampfire();
-  } else if (it.icon === '🩹') {
-    invRemove('🩹', 1);
-    playerHP = Math.min(natuHP(natu.level), playerHP + natuHP(natu.level) * 0.35);
-    updateMeters();
-    say('涂上止血粘液，伤口愈合了 🩹');
+  useItemByIcon(it.icon);
+});
+
+// ---------- 背包面板：打开背包，使用 / 丢弃 / 存入仓库 ----------
+const bagPanel = document.getElementById('bagPanel'), whPanel = document.getElementById('whPanel');
+const whBtnEl = document.getElementById('whBtn');
+const USABLE = ['🍰','🍎','🫐','🍖','🍢','🔥','🩹'];
+let bagOpen = false, whOpen = false;
+function renderBagPanel(){
+  const grid = document.getElementById('bagGrid');
+  const canStore = nearWH();
+  let h = '';
+  for (const it of inv) {
+    h += `<div class="pit"><div class="pic">${it.icon}<span class="n">${it.count}</span></div><div class="pbtns">`
+      + (USABLE.includes(it.icon) ? `<button data-act="use" data-icon="${it.icon}">用</button>` : '')
+      + `<button data-act="drop" data-icon="${it.icon}">丢</button>`
+      + (canStore ? `<button data-act="store" data-icon="${it.icon}">存</button>` : '')
+      + `</div></div>`;
   }
+  grid.innerHTML = h || '<div class="pempty">背包空空的，去岛上转转吧</div>';
+  document.getElementById('bagHint').textContent = canStore ? '📦 在仓库旁：可以把东西存进仓库' : '走到仓库小屋旁可以存东西';
+}
+function toggleBag(open){
+  bagOpen = open === undefined ? !bagOpen : open;
+  bagPanel.style.display = bagOpen ? 'flex' : 'none';
+  if (bagOpen) { whOpen = false; whPanel.style.display = 'none'; renderBagPanel(); }
+}
+bagPanel.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('button');
+  if (btn) {
+    e.stopPropagation();
+    const icon = btn.dataset.icon;
+    if (btn.dataset.act === 'use') useItemByIcon(icon);
+    else if (btn.dataset.act === 'drop') {
+      if (invCount(icon) > 0) { invRemove(icon, 1); dropItem(icon, 1); say(`把 ${icon} 丢在了地上，按 Q 捡回来`); }
+    }
+    else if (btn.dataset.act === 'store') {
+      if (invCount(icon) > 0 && whAdd(icon)) { invRemove(icon, 1); saveNatu(); say(`${icon} 存进仓库了`); }
+      else if (invCount(icon) > 0) say('仓库满啦，先取点出来吧');
+    }
+    renderBagPanel();
+    return;
+  }
+  if (e.target === bagPanel) toggleBag(false);
+});
+
+// ---------- 仓库面板：存入 / 取出 ----------
+function renderWhPanel(){
+  let bh = '';
+  for (const it of inv) bh += `<div class="pit"><div class="pic">${it.icon}<span class="n">${it.count}</span></div><div class="pbtns"><button data-act="store" data-icon="${it.icon}">存入</button></div></div>`;
+  document.getElementById('whBagGrid').innerHTML = bh || '<div class="pempty">背包空空的</div>';
+  let sh = '';
+  for (const it of wh) sh += `<div class="pit"><div class="pic">${it.icon}<span class="n">${it.count}</span></div><div class="pbtns"><button data-act="take" data-icon="${it.icon}">取出</button></div></div>`;
+  document.getElementById('whGrid').innerHTML = sh || '<div class="pempty">仓库还是空的</div>';
+}
+function toggleWh(open){
+  if (!nearWH()) { say('要走到仓库小屋旁才能打开 📦'); return; }
+  whOpen = open === undefined ? !whOpen : open;
+  whPanel.style.display = whOpen ? 'flex' : 'none';
+  if (whOpen) { bagOpen = false; bagPanel.style.display = 'none'; renderWhPanel(); }
+}
+whPanel.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('button');
+  if (btn) {
+    e.stopPropagation();
+    const icon = btn.dataset.icon;
+    if (btn.dataset.act === 'store') {
+      if (invCount(icon) > 0 && whAdd(icon)) { invRemove(icon, 1); saveNatu(); renderWhPanel(); }
+      else if (invCount(icon) > 0) say('仓库满啦，先取点出来吧');
+    }
+    else if (btn.dataset.act === 'take') {
+      if (invAdd(icon)) { whRemove(icon, 1); saveNatu(); renderWhPanel(); }
+      else say('背包满啦，腾个格子 🎒');
+    }
+    return;
+  }
+  if (e.target === whPanel) toggleWh(false);
+});
+document.getElementById('bagBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleBag(); });
+whBtnEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleWh(); });
+addEventListener('keydown', e => {
+  if (over) return;
+  const k = e.key.toLowerCase();
+  if (k === 'b') toggleBag();
+  if (k === 'r') toggleWh();
 });
 
 // ---------- 操作 ----------
@@ -1365,10 +1534,10 @@ const natuAtk = lv => 2000 + Math.pow(2, lv) + 200 * lv; // 攻击与血量同�
 let natu = { onboardingDone: false, level: 1, fed: 0 };
 let regionExplored = {};
 let constDays = 0, constipated = false; // 便秘：饱腹感>80 连续累计满5个游戏日触发
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } } } catch(e) {}
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })) })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })) })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
@@ -1871,6 +2040,13 @@ function pickNear(){
   if (over) return;
   if (paperPending) { pickPaper(); return; }
   let gotN = 0, full = false;
+  // 丢在地上的东西：优先捡回来
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    if (Math.hypot(d.g.position.x - pos.x, d.g.position.z - pos.z) > PICK_R) continue;
+    if (!invAdd(d.icon, d.count)) { full = true; continue; }
+    scene.remove(d.g); drops.splice(i, 1); gotN++;
+  }
   for (const s of stars) {
     if (!s.visible) continue;
     if (Math.hypot(s.position.x - pos.x, s.position.z - pos.z) > PICK_R) continue;
@@ -2748,6 +2924,9 @@ function loop(){
     }
     // ---- 篝火燃烧 ----
     updateCampfires(dt, now);
+    // ---- 仓库按钮显隐与丢弃物浮动 ----
+    whBtnEl.style.display = nearWH() ? 'flex' : 'none';
+    for (const d of drops) { d.t += dt * 2.2; d.g.position.y = groundHeight(d.g.position.x, d.g.position.z) + 0.55 + Math.sin(d.t) * 0.08; }
     // ---- 影子怪：晚上出没，白天消散 ----
     if (dayT >= 2/3) { if (monsters.length === 0) spawnMonsters(); }
     else if (monsters.length) clearMonsters();
