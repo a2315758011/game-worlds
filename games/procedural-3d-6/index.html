@@ -63,7 +63,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #mpInfo{margin-top:10px;font-size:12px;font-weight:700;color:#c8a86a;word-break:break-all;line-height:1.6}
 #bagBtn{position:fixed;left:14px;top:384px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#3a6a8ae8;font-size:13px;font-weight:900;color:#eaf4ff;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #whBtn{position:fixed;right:26px;bottom:244px;width:74px;height:44px;border-radius:12px;border:3px solid #120a05;background:#c8922ee8;color:#2a1c10;font-size:14px;font-weight:900;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer;text-shadow:none}
-#bagPanel,#whPanel,#barPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+#bagPanel,#whPanel,#barPanel,#cosPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805cc}
+.cosit{width:88px;background:#1a120b;border:2px solid #6a543a;border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer}
+.cosit .ce{font-size:26px;line-height:1.2}
+.cosit .cn{font-size:11px;font-weight:900;color:#e8d5a3;margin-top:2px}
+.cosit.on{border-color:#c8922e;background:#3a2a14;box-shadow:0 0 8px #c8922e88}
 .pcard{width:min(92vw,420px);max-height:80vh;overflow-y:auto;background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:16px;color:#e8d5a3;box-shadow:0 4px 16px #000}
 .pcard h3{margin:0 0 8px;font-size:18px;color:#c8922e}
 #bagHint{font-size:11px;color:#a89268;margin-bottom:8px}
@@ -95,7 +99,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · E 砍树 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 拖屏转视角</div>
+<div id="tip">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树 · F 钓鱼 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角</div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -123,8 +127,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
  <div id="mpInfo">创建后把 4 位房间码告诉朋友，或把带 ?room= 的链接发给对方，即可同岛游玩。</div>
 </div></div>
 <div id="bagBtn">🎒 背包</div>
+<div id="cosBtn">👗 装扮</div>
 <div id="whBtn">📦 仓库</div>
 <div id="bagPanel"><div class="pcard"><h3>🎒 背包</h3><div id="bagHint"></div><div id="bagGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 B</div></div></div>
+<div id="cosPanel"><div class="pcard"><h3>👗 装扮间</h3><div id="cosGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 P</div></div></div>
 <div id="whPanel"><div class="pcard wh"><h3>📦 仓库</h3><div class="pcols"><div><div class="ptitle">背包（点「存入」）</div><div id="whBagGrid" class="pgrid"></div></div><div><div class="ptitle">仓库（点「取出」）</div><div id="whGrid" class="pgrid"></div></div></div><div class="pfoot">点空白处关闭 · 快捷键 R</div></div></div>
 <div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
 <div id="win"><div class="card"><h2 id="winTitle">星光小岛</h2><p id="winTime"></p><p>星光小岛欢迎你再回来～</p><button onclick="location.reload()">再玩一次</button></div></div>
@@ -768,6 +774,134 @@ const ihHead = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.12, 0.14, 10, 1,
 ihHead.position.set(0.14, 0.66, 0); ihHead.rotation.z = Math.PI/2; ihHead.rotation.y = Math.PI/2; axeInHand.add(ihHead);
 axeInHand.position.set(0, -0.9, 0.12); axeInHand.rotation.x = 0.4;
 axeInHand.visible = false; armRP.add(axeInHand);
+
+// ---------- 装扮系统：10 套服装（P 键或「装扮」按钮打开） ----------
+// 每套 = 材质换色（+ 特殊材质效果）+ 头部/身体配件；配件按需构建并缓存，切换时只做显隐
+const cosAcc = {}; // id -> {h, b}
+function cosPart(parent){ const g = new THREE.Group(); parent.add(g); g.visible = false; return g; }
+const COSTUMES = [
+  { id:'dog', name:'柴柴犬', emoji:'🐕',
+    col:{cloth:0xd2732f, clothD:0xa85a1e, gold:0x8a5a33, hair:0x7a4a22, skin:0xffe0c0},
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      for (const s of [-1,1]) { const ear = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.16,10,10), clothM)); ear.position.set(s*0.55,0.85,-0.05); ear.scale.set(0.6,1.2,0.5); ear.rotation.z = s*0.5; h.add(ear); }
+      const tail = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.16,0.07,8,14,Math.PI*1.2), clothM)); tail.position.set(0,1.15,-0.62); tail.rotation.x = 0.5; b.add(tail);
+      return {h,b}; } },
+  { id:'cat', name:'喵喵侠', emoji:'🐱',
+    col:{cloth:0x6a6a78, clothD:0x4e4e5c, gold:0xc9a24b, hair:0x3a3a46, skin:0xffe0c0},
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      for (const s of [-1,1]) { const ear = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.18,0.34,8), clothM)); ear.position.set(s*0.38,1.28,0); ear.rotation.z = -s*0.25; h.add(ear); }
+      const tail = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.7,6,10), clothM)); tail.position.set(0,1.15,-0.6); tail.rotation.x = 1.0; b.add(tail);
+      return {h,b}; } },
+  { id:'fox', name:'小狐狸', emoji:'🦊',
+    col:{cloth:0xe07830, clothD:0xb85818, gold:0xfff0dd, hair:0xe07830, skin:0xffe0c0},
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      for (const s of [-1,1]) {
+        const ear = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.2,0.42,8), clothM)); ear.position.set(s*0.4,1.3,0); ear.rotation.z = -s*0.2; h.add(ear);
+        const tip = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.09,0.16,8), clothDM)); tip.position.set(s*0.44,1.48,0); tip.rotation.z = -s*0.2; h.add(tip);
+      }
+      const tail = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.22,0.85,10), clothM)); tail.position.set(0,1.2,-0.75); tail.rotation.x = -1.2; b.add(tail);
+      const tip2 = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10), clothDM)); tip2.position.set(0,1.32,-1.12); b.add(tip2);
+      return {h,b}; } },
+  { id:'cow', name:'奶牛装', emoji:'🐄',
+    col:{cloth:0xf2ede4, clothD:0x2a2a2e, gold:0xe8a8b8, hair:0x2a2a2e, skin:0xffe0c0},
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      for (const s of [-1,1]) {
+        const horn = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,8), goldM)); horn.position.set(s*0.34,1.22,0); horn.rotation.z = -s*0.5; h.add(horn);
+        const ear = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10), clothM)); ear.position.set(s*0.62,0.95,0); ear.scale.set(1,0.6,0.7); h.add(ear);
+      }
+      const tail = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.045,0.6,6,8), clothM)); tail.position.set(0,1.1,-0.62); tail.rotation.x = 0.35; b.add(tail);
+      const tuft = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8), clothDM)); tuft.position.set(0,0.78,-0.72); b.add(tuft);
+      return {h,b}; } },
+  { id:'frog', name:'青蛙装', emoji:'🐸',
+    col:{cloth:0x4a9a3c, clothD:0x38782c, gold:0xd8e86a, hair:0x38782c, skin:0xffe0c0},
+    build(){ const h = cosPart(headG);
+      for (const s of [-1,1]) {
+        const bulb = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12), clothM)); bulb.position.set(s*0.3,1.18,0.1); h.add(bulb);
+        const pup = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,10), mat(0x1a1a10,false,{roughness:0.3})); pup.position.set(s*0.3,1.22,0.26); h.add(pup);
+      }
+      return {h,b:null}; } },
+  { id:'astro', name:'星际宇航员', emoji:'🚀',
+    col:{cloth:0xe8e8f0, clothD:0xc0c4cc, gold:0xd8b04a, hair:0xe8e8f0, skin:0xffe0c0},
+    build(){ const h = cosPart(headG);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85,20,16), mat(0xcfe8ff,false,{transparent:true,opacity:0.22,roughness:0.1,metalness:0.1})); dome.position.y = 0.5; h.add(dome);
+      const ant = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.24,6), goldM)); ant.position.set(0.3,1.5,0); h.add(ant);
+      const ball = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.05,8,8), goldM)); ball.position.set(0.3,1.64,0); h.add(ball);
+      return {h,b:null}; } },
+  { id:'wizard', name:'星辰法师', emoji:'🧙',
+    col:{cloth:0x5a3a9a, clothD:0x43287a, gold:0xf0d060, hair:0x2a1c3a, skin:0xffe0c0},
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      const hat = shadow(new THREE.Mesh(new THREE.ConeGeometry(0.42,0.9,12), clothM)); hat.position.set(0,1.55,0); hat.rotation.z = 0.12; h.add(hat);
+      const brim = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.66,0.06,16), clothM)); brim.position.set(0,1.08,0); h.add(brim);
+      const star = new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8), goldM); star.position.set(0.1,1.7,0.38); h.add(star);
+      const cape = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.9,1.1,0.06), clothDM)); cape.position.set(0,1.35,-0.5); cape.rotation.x = 0.12; b.add(cape);
+      return {h,b}; } },
+  { id:'bee', name:'小蜜蜂', emoji:'🐝',
+    col:{cloth:0xf2c230, clothD:0x2a2418, gold:0x2a2418, hair:0x2a2418, skin:0xffe0c0},
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      for (const s of [-1,1]) {
+        const wing = new THREE.Mesh(new THREE.SphereGeometry(0.34,12,12), mat(0xffffff,false,{transparent:true,opacity:0.45,roughness:0.2})); wing.position.set(s*0.42,1.75,-0.3); wing.scale.set(1,0.35,0.7); wing.rotation.z = s*0.4; b.add(wing);
+        const ant = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.3,6), clothDM)); ant.position.set(s*0.15,1.5,0.15); ant.rotation.z = -s*0.4; h.add(ant);
+        const ball = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8), clothDM)); ball.position.set(s*0.24,1.64,0.15); h.add(ball);
+      }
+      return {h,b}; } },
+  { id:'ghost', name:'小幽灵', emoji:'👻',
+    col:{cloth:0xeaf2ff, clothD:0xd0dcf0, gold:0xc0c8e0, hair:0xeaf2ff, skin:0xeaf2ff},
+    fx(){ for (const m of [clothM, clothDM, skinM, hairM]) { m.transparent = true; m.opacity = 0.82; } },
+    build(){ const h = cosPart(headG);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.3,0.045,8,20), goldM); halo.position.set(0,1.62,0); halo.rotation.x = Math.PI/2; h.add(halo);
+      return {h,b:null}; } },
+  { id:'robot', name:'铁皮机器人', emoji:'🤖',
+    col:{cloth:0x9aa8b8, clothD:0x6a7888, gold:0xd84848, hair:0x9aa8b8, skin:0xb8c4d0},
+    fx(){ for (const m of [clothM, clothDM]) { m.metalness = 0.6; m.roughness = 0.35; } },
+    build(){ const h = cosPart(headG), b = cosPart(bodyG);
+      const ant = shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.3,6), goldM)); ant.position.set(0,1.55,0); h.add(ant);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,10), new THREE.MeshBasicMaterial({color:0xff4030})); bulb.position.set(0,1.72,0); h.add(bulb);
+      const light = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.04,12), new THREE.MeshBasicMaterial({color:0x60e0ff})); light.position.set(0,1.42,0.41); light.rotation.x = Math.PI/2; b.add(light);
+      return {h,b}; } },
+];
+function resetCosMats(){
+  skinM.color.setHex(SKIN); skinM.roughness = 0.6; skinM.metalness = 0; skinM.transparent = false; skinM.opacity = 1;
+  clothM.color.setHex(CLOTH); clothM.roughness = 0.7; clothM.metalness = 0; clothM.transparent = false; clothM.opacity = 1;
+  clothDM.color.setHex(CLOTH_D); clothDM.roughness = 0.75; clothDM.metalness = 0; clothDM.transparent = false; clothDM.opacity = 1;
+  goldM.color.setHex(GOLD); goldM.roughness = 0.35; goldM.metalness = 0.55; goldM.transparent = false; goldM.opacity = 1;
+  hairM.color.setHex(HAIR); hairM.roughness = 0.85; hairM.metalness = 0; hairM.transparent = false; hairM.opacity = 1;
+}
+let curCos = null;
+function applyCostume(id){
+  const c = COSTUMES.find(x => x.id === id) || null;
+  curCos = c ? c.id : null;
+  resetCosMats();
+  const t = c ? c.col : null;
+  if (t) { skinM.color.setHex(t.skin); clothM.color.setHex(t.cloth); clothDM.color.setHex(t.clothD); goldM.color.setHex(t.gold); hairM.color.setHex(t.hair); }
+  if (c && c.fx) c.fx();
+  for (const key of Object.keys(cosAcc)) { if (cosAcc[key].h) cosAcc[key].h.visible = false; if (cosAcc[key].b) cosAcc[key].b.visible = false; }
+  if (c) {
+    if (!cosAcc[c.id]) cosAcc[c.id] = c.build();
+    if (cosAcc[c.id].h) cosAcc[c.id].h.visible = true;
+    if (cosAcc[c.id].b) cosAcc[c.id].b.visible = true;
+  }
+  say(c ? '换上「' + c.name + '」！' + c.emoji : '换回黑衣小侠 🖤');
+  renderCosPanel();
+}
+let cosOpen = false;
+function renderCosPanel(){
+  let h = '<div class="cosit" data-cos=""><div class="ce">🖤</div><div class="cn">黑衣小侠</div></div>';
+  for (const c of COSTUMES) h += `<div class="cosit${curCos === c.id ? ' on' : ''}" data-cos="${c.id}"><div class="ce">${c.emoji}</div><div class="cn">${c.name}</div></div>`;
+  document.getElementById('cosGrid').innerHTML = h;
+}
+function toggleCos(open){
+  cosOpen = open === undefined ? !cosOpen : open;
+  cosPanel.style.display = cosOpen ? 'flex' : 'none';
+  if (cosOpen) { bagOpen = false; bagPanel.style.display = 'none'; whOpen = false; whPanel.style.display = 'none'; renderCosPanel(); }
+}
+const cosPanel = document.getElementById('cosPanel');
+cosPanel.addEventListener('pointerdown', e => {
+  const it = e.target.closest('.cosit');
+  if (it) { e.stopPropagation(); applyCostume(it.dataset.cos); return; }
+  if (e.target === cosPanel) toggleCos(false);
+});
+document.getElementById('cosBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleCos(); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat) toggleCos(); });
 
 scene.add(player);
 const pos = new THREE.Vector3(0, 0, 26);
@@ -3192,7 +3326,7 @@ fpsBtn.style.cssText = 'position:fixed;right:14px;top:112px;z-index:9;padding:4p
 document.body.appendChild(fpsBtn);
 let fpsShown = false, fpsFrames = 0, fpsLast = performance.now();
 const fpsToggle = () => { fpsShown = !fpsShown; fpsBox.style.display = fpsShown ? 'block' : 'none'; };
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat) fpsToggle(); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'o' && !e.repeat) fpsToggle(); });
 fpsBtn.addEventListener('pointerdown', e => { e.preventDefault(); fpsToggle(); });
 
 // ---------- 主循环 ----------
