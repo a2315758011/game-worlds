@@ -4047,5 +4047,27 @@ console.log('套件92：满级后成长目标（0546宗师之路，每50杀里�
   const oldm={...trial.newTrialState(),mastery:undefined,masteryDone:undefined,level:trial.MAX_LEVEL};
   ok((oldm.mastery||0)===0&&trial.grantMastery(oldm)===0,'老档无宗师字段按0处理');
 }
+console.log('套件93：属性变化预览（0551当前→下一级真实数值）');
+{
+  const trial=await import('file://'+join(root,'dlc/trial.js'));
+  // 新档三线预览：无专精无天赋时 伤害100%→110%、生命100→120、冷却100%→92%
+  const s0=trial.newTrialState();
+  const pD=trial.upgradePreview(s0,'dmg'), pH=trial.upgradePreview(s0,'hp'), pC=trial.upgradePreview(s0,'cd');
+  ok(pD&&pD.label==='伤害'&&pD.cur==='100%'&&pD.next==='110%','伤害预览 100%→110%');
+  ok(pH&&pH.label==='生命'&&pH.cur==='100'&&pH.next==='120','生命预览 100→120');
+  ok(pC&&pC.label==='冷却'&&pC.cur==='100%'&&pC.next==='92%','冷却预览 100%→92%');
+  // 预览含专精加成：狂战士专精下伤害下一级 115%
+  const s1={...trial.newTrialState(),spec:'dmg'};
+  ok(trial.upgradePreview(s1,'dmg').next==='115%','专精下伤害预览 110%→115%');
+  // 预览含天赋加成：贪婪系伤害天赋1层时 119%→130%（1.1×1.08 与 1.2×1.08）
+  const s2={...trial.newTrialState(),perks:{dmg:1,hp:0,cd:0,coin:0,xp:0},upg:{dmg:1,hp:0,cd:0}};
+  const p2=trial.upgradePreview(s2,'dmg');
+  ok(p2.cur==='119%'&&p2.next==='130%','天赋加成计入预览 119%→130%');
+  // 满级返回 null（无预览行）
+  const s3={...trial.newTrialState(),upg:{dmg:5,hp:0,cd:0}};
+  ok(trial.upgradePreview(s3,'dmg')===null&&trial.upgradePreview(s3,'hp')!==null,'满级线返回null其余线正常');
+  // 非法键返回 null
+  ok(trial.upgradePreview(s0,'coin')===null&&trial.upgradePreview(s0,'xx')===null,'非法键返回null');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

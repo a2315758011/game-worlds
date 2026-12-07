@@ -4,6 +4,7 @@
 // 经验升级曲线优化（玩法优化0521）：二次曲线前快后缓加速，老档 level/xp 口径自适应无需迁移。
 // 职业专精路线（玩法优化0531）：三条一次性专精对应三系强化线永久加成，与随机天赋池互补。
 // 满级后成长目标（玩法优化0546）：宗师之路——满级后击杀累计宗师点，每50杀发里程碑奖，长线不断档。
+// 属性变化预览（玩法优化0551）：强化按钮显示「当前→下一级」真实数值（含专精/天赋加成），买前看得见提升。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -111,6 +112,16 @@ export function chooseSpec(st,key){
 export function dmgMult(st){ const per=st.spec==='dmg'?0.15:0.10; return Math.min(2.5,(1+per*st.upg.dmg)*(1+0.08*(st.perks&&st.perks.dmg||0))); }
 export function hpMax(st){ const per=st.spec==='hp'?30:20; return Math.min(300,100+per*st.upg.hp+20*(st.perks&&st.perks.hp||0)); }
 export function cdMult(st){ const per=st.spec==='cd'?0.12:0.08; return Math.max(0.5,(1-per*st.upg.cd)*(1-0.06*(st.perks&&st.perks.cd||0))); }
+
+// 属性变化预览（玩法优化0551）：返回强化线「当前→下一级」真实数值（含专精/天赋加成与封顶），满级返回 null
+export function upgradePreview(st,key){
+  if(!UPGRADES[key]||st.upg[key]>=UPGRADES[key].max)return null;
+  const nxt={...st,upg:{...st.upg,[key]:st.upg[key]+1}};
+  if(key==='dmg')return {label:'伤害',cur:Math.round(dmgMult(st)*100)+'%',next:Math.round(dmgMult(nxt)*100)+'%'};
+  if(key==='hp')return {label:'生命',cur:String(hpMax(st)),next:String(hpMax(nxt))};
+  if(key==='cd')return {label:'冷却',cur:Math.round(cdMult(st)*100)+'%',next:Math.round(cdMult(nxt)*100)+'%'};
+  return null;
+}
 
 // ---------- 波次挑战（玩法优化0281/0286/0291/0296/0301/0306/0311） ----------
 // 在试炼系统上叠加可选挑战节奏：预告→准备期→刷一波→清空结算→下一波，死亡或手动停止即结束。
@@ -355,9 +366,11 @@ function renderPanel(){
     const u=UPGRADES[k],lv=st.upg[k],cost=upgradeCost(k,lv);
     const pips='●'.repeat(lv)+'○'.repeat(u.max-lv);
     const afford=cost!=null&&st.coins>=cost;
+    const pv=upgradePreview(st,k); // 0551 买前看得见：当前→下一级真实数值
     return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;margin:4px 0">'+
       '<div><div>'+u.icon+' <b>'+u.name+'</b> <span style="color:#8a93a3;font-size:11px">'+pips+'</span></div>'+
-      '<div style="font-size:11px;color:#8a93a3">'+u.desc+'（上限 '+u.max+' 级）</div></div>'+
+      '<div style="font-size:11px;color:#8a93a3">'+u.desc+'（上限 '+u.max+' 级）</div>'+
+      (pv?'<div style="font-size:11px;color:#ffd88a;margin-top:2px">'+pv.label+' '+pv.cur+' → <b style="color:#9fd48a">'+pv.next+'</b></div>':'')+'</div>'+
       (cost==null?'<span style="color:#9fd48a;font-size:12px">已满级</span>':
         '<button type="button" data-upg="'+k+'" '+(afford?'':'disabled style="opacity:.45"')+
         ' style="border:0;border-radius:8px;padding:6px 12px;background:'+(afford?'#6fb648':'rgba(255,255,255,.14)')+';color:#fff;cursor:'+(afford?'pointer':'default')+'">'+cost+' 💰</button>')+
