@@ -1,4 +1,4 @@
-// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501/0506/0511，大世界/沙盒通用）
+// dlc/explore.js — 区域探索进度+探索激励（玩法优化0401/0411/0416/0421/0426/0431/0436/0441/0446/0451/0456/0461/0486/0481/0491/0496/0501/0506/0511/0516，大世界/沙盒通用）
 // 世界按 200×200 米划区域，以出生点为中心 11×11=121 格为探索图；
 // 玩家到访即点亮，首次发现 toast 并得金币奖励（0411，需经济包在场，缺省只提示）；
 // 场上常驻随机宝箱点位（0416），走近开箱得金币，开完在别处刷新，引导四处探索；
@@ -18,6 +18,7 @@
 // 分支任务（0501）：每次从任务池随机出2个候选供选其一，完成后发奖并刷新下一组候选；
 // 任务追踪标记（0506）：自动追踪进行中的任务目标（分支已接项优先，其次任务链当前步），热图对应格橙框闪烁+面板追踪行；
 // 限时世界事件·晶簇潮（0511）：事件池新增第三种限时事件，60秒内采集金币×3并立即补满场上资源节点；
+// 隐藏成就（0516）：六项不预告的成就目标（开箱/采集/精英/点亮/合成/稀有），达成即揭示并发奖，已解锁持久防重复；
 // 进度存本机（localStorage，键 gw3d_explore_v1）；宝箱为会话内刷新不落盘。图外（远离出生点）不记录，防炸档。
 
 export const EX_CELL = 200;               // 区域边长（米）
@@ -69,6 +70,15 @@ export const EX_BRANCH_POOL = [           // 0501：分支任务池（每次随�
   { type: 'elite', label: '击杀1只精英目标', need: 1, coin: 80 },
 ];
 export const EX_BRANCH_N = 2;             // 0501：每次提供的分支任务候选数
+export const EX_ACHV_KEY = 'gw3d_explore_achv_v1'; // 0516：隐藏成就已解锁存档键（持久防重复领奖）
+export const EX_ACHV = [                  // 0516：隐藏成就（不预告，达成即揭示；stat=计数维度，found 用点亮总数）
+  { id: 'chest3', label: '藏宝猎人', desc: '累计开启3个宝箱', stat: 'chest', need: 3, coin: 30 },
+  { id: 'res10', label: '晶簇收藏家', desc: '累计采集10次资源', stat: 'res', need: 10, coin: 30 },
+  { id: 'elite2', label: '精英猎手', desc: '累计击杀2只精英目标', stat: 'elite', need: 2, coin: 50 },
+  { id: 'found60', label: '地图绘制师', desc: '点亮60个区域', stat: 'found', need: 60, coin: 60 },
+  { id: 'synth1', label: '炼金初成', desc: '合成1次能量晶石', stat: 'synth', need: 1, coin: 20 },
+  { id: 'rare1', label: '欧皇时刻', desc: '采集1次稀有晶簇', stat: 'rare', need: 1, coin: 40 },
+];
 
 // 纯逻辑：世界坐标 → 区域序号（floor 除法，负坐标正确）
 export function regionKey(x, z) {
@@ -223,6 +233,8 @@ let elite = null;      // 0491：当前精英目标 {grp,x,z,hp,until}（会话�
 let nextEliteAt = EX_ELITE_EVERY; // 0491：下次精英目标刷新时刻（tick 秒数）
 let chain = null;       // 0496：当前任务链 {idx,count,cycles}（会话态，不落盘）
 let branch = null;      // 0501：分支任务 {options:[候选], active:已选任务|null}（会话态，不落盘）
+let achv = null;        // 0516：隐藏成就 {unlocked:[已解锁id]}（持久态缓存，initExplore 重读）
+let achvStat = null;    // 0516：隐藏成就会话计数 {chest,res,elite,synth,rare}（found 用 count() 实时值）
 
 function count() { return Object.keys(found).length; }
 function save() { try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(found)); } catch (e) {} }
@@ -302,6 +314,35 @@ function branchProgress(type) {
   if (typeof C.addCoin === 'function') C.addCoin(t.coin);
   if (C.toast) C.toast(`🎯 分支任务完成：${t.label} +${t.coin}金币`);
   rollBranches(); // 完成后刷新下一组候选
+}
+
+// 0516：隐藏成就——读已解锁清单（非法清洗为合法 id 集合）并落盘
+function loadAchv() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(EX_ACHV_KEY) || 'null'); } catch (e) { raw = null; }
+  const valid = new Set(EX_ACHV.map(a => a.id));
+  const arr = Array.isArray(raw) ? raw.filter(id => typeof id === 'string' && valid.has(id)) : [];
+  achv = { unlocked: [...new Set(arr)] };
+  saveAchv();
+}
+function saveAchv() { try { localStorage.setItem(EX_ACHV_KEY, JSON.stringify(achv.unlocked)); } catch (e) {} }
+// 0516：成就维度计数后检查——达标的未解锁项即揭示发奖（隐藏成就不预告，解锁时才展示内容）
+function achvProgress(type) {
+  if (!achvStat || !(type in achvStat)) return;
+  achvStat[type]++;
+  checkAchv();
+}
+function checkAchv() {
+  if (!achv) return;
+  for (const a of EX_ACHV) {
+    if (achv.unlocked.includes(a.id)) continue;
+    const val = a.stat === 'found' ? count() : (achvStat[a.stat] || 0);
+    if (val < a.need) continue;
+    achv.unlocked.push(a.id);
+    saveAchv();
+    if (typeof C.addCoin === 'function') C.addCoin(a.coin);
+    if (C.toast) C.toast(`🏅 隐藏成就解锁：${a.label}（${a.desc}）+${a.coin}金币`);
+  }
 }
 
 // 0416：生成一个宝箱网格（金身深盖小箱；bonus 神秘宝箱用亮金身，会话内不落盘）
@@ -401,6 +442,7 @@ function doSynth() {
   shards -= EX_SHARD_COST;
   if (typeof C.addCoin === 'function') C.addCoin(EX_SYNTH_COIN);
   if (C.toast) C.toast(`⚗️ 晶石碎片×${EX_SHARD_COST}合成能量晶石 +${EX_SYNTH_COIN}金币`);
+  achvProgress('synth'); // 0516：合成成就计数
   refreshUI();
   return true;
 }
@@ -458,7 +500,7 @@ function tickElite(p) {
   elite = null; scheduleNextElite();
   if (typeof C.addCoin === 'function') C.addCoin(EX_ELITE_COIN);
   if (C.toast) C.toast(`🏆 精英目标已击杀！+${EX_ELITE_COIN}金币`);
-  chainProgress('elite'); branchProgress('elite'); // 0496/0501：任务链与分支任务击杀计数
+  chainProgress('elite'); branchProgress('elite'); achvProgress('elite'); // 0496/0501/0516：任务链、分支任务与成就击杀计数
 }
 
 export function initExplore(ctx) {
@@ -471,6 +513,8 @@ export function initExplore(ctx) {
   loadDaily(); // 0481：今日悬赏（跨日自动重置）
   chain = { idx: 0, count: 0, cycles: 0 }; // 0496：任务链会话态，进场从第一环第一步开始
   rollBranches(); // 0501：分支任务会话态，进场先出一组候选
+  achvStat = { chest: 0, res: 0, elite: 0, synth: 0, rare: 0, found: 0 }; // 0516：成就计数会话态（found 仅作通道，判定用点亮总数）
+  loadAchv(); // 0516：已解锁成就持久缓存
   buildUI();
   rareCell = rareZonePick(Math.random); // 0451：每会话随机一个稀有资源区格
   ensureChests(); // 0416：进场铺宝箱（无场景环境时静默跳过）
@@ -508,6 +552,8 @@ export function initExplore(ctx) {
       return { ...t, cells: [...trackCells(t.type, chests, resNodes, elite, ue)] };
     };
     G.__exploreDebug.pickBranch = i => pickBranch(i); // 0501：调试/E2E用，与面板分支按钮同路
+    G.__exploreAchv = () => achv ? { unlocked: [...achv.unlocked], stat: { ...achvStat } } : null; // 0516：只读隐藏成就进度
+    G.__exploreDebug.forceAchv = type => achvProgress(type); // 0516：调试/E2E用，直接注入成就计数
   } catch (e) {}
   return { tick, getExploreData }; // 接线方持有 API（漏返回会让主循环 tick 永远不跑）
 }
@@ -532,6 +578,7 @@ export function tick() {
   if (daily) { daily.found++; checkDaily(); } // 0481：悬赏点亮计数
   branchProgress('found'); // 0501：分支任务点亮计数
   checkTask(); // 0486：探索任务档位检查
+  achvProgress('found'); // 0516：点亮成就计数（用点亮总数判定）
   tickChests(p);
   tickRes(p);
   tickElite(p);
@@ -551,7 +598,7 @@ function tickChests(p) {
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(`🎁 开启宝箱 +${coin}金币${(c.bonus || (evt && evt.type === 'frenzy')) ? '（双倍）' : ''}`);
     if (daily) { daily.chest++; checkDaily(); } // 0481：悬赏开箱计数
-    chainProgress('chest'); branchProgress('chest'); // 0496/0501：任务链与分支任务开箱计数
+    chainProgress('chest'); branchProgress('chest'); achvProgress('chest'); // 0496/0501/0516：任务链、分支任务与成就开箱计数
     if (C.scene && c.grp) C.scene.remove(c.grp);
     chests.splice(i, 1);
     if (c.bonus && evt && evt.type === 'surge') { evt = null; nextEventAt = tickCount + EX_EVENT_EVERY; } // 神秘宝箱开出即结束事件
@@ -579,7 +626,8 @@ function tickRes(p) {
     if (typeof C.addCoin === 'function') C.addCoin(coin);
     if (C.toast) C.toast(r.rare ? `🌿 采集稀有资源 +${coin}金币${(evt && evt.type === 'rush') ? '（晶簇潮×3）' : ''}` : `🌿 采集资源 +${coin}金币${(evt && evt.type === 'rush') ? '（晶簇潮×3）' : ''}`);
     if (daily) { daily.res++; checkDaily(); } // 0481：悬赏采集计数
-    chainProgress('res'); branchProgress('res'); // 0496/0501：任务链与分支任务采集计数
+    chainProgress('res'); branchProgress('res'); achvProgress('res'); // 0496/0501/0516：任务链、分支任务与成就采集计数
+    if (r.rare) achvProgress('rare'); // 0516：稀有采集成就计数（仅稀有晶簇）
     if (C.scene && r.grp) C.scene.remove(r.grp);
     resNodes.splice(i, 1);
     resRespawnAt.push(tickCount + EX_RESPAWN_SEC); // 0446：延迟刷新（区别于宝箱即时刷新）
@@ -679,6 +727,9 @@ function refreshUI() {
       const wait = track.type === 'elite' && !elite ? '（等待精英出现）' : '';
       html += `<div>🎯 追踪：${track.label}${wait}（热图🟠闪烁框）</div>`;
     }
+    if (achv) { // 0516：隐藏成就只报数量不报内容，达成即揭示（保持隐藏性质）
+      html += `<div>🏅 隐藏成就：已解锁 ${achv.unlocked.length}/${EX_ACHV.length}${achv.unlocked.length ? '（达成即揭示）' : '（继续探索，达成即揭示）'}</div>`;
+    }
     if (shards >= EX_SHARD_COST) html += `<button id="exSynthBtn" style="margin-top:3px;padding:4px 10px;border-radius:8px;border:1.5px solid #d8c2f0;background:#f5effd;color:#7a4fd0;font-size:12px;font-weight:700;cursor:pointer">🔨 合成能量晶石 +${EX_SYNTH_COIN}金币</button>`; // 0461：碎片够可合成
     // 0436：快捷传送按钮（需接线方提供 setPlayer；冷却中显示剩余秒数并禁用）
     if (typeof C.setPlayer === 'function' && nc) {
@@ -707,6 +758,7 @@ export function disposeExplore() {
   elite = null; nextEliteAt = EX_ELITE_EVERY; // 0491：精英为会话态，重进后按正常节奏重新刷新
   chain = null; // 0496：任务链为会话态，清场置空（重进从第一环重新开始）
   branch = null; // 0501：分支任务为会话态，清场置空（重进重新出候选）
+  achv = null; achvStat = null; // 0516：成就计数为会话态清场置空（已解锁为持久态缓存，initExplore 重读覆盖）
   lastRegion = null; // 区域判定为会话态，残留键会让新会话首个 tick 漏点亮
   C = null;
 }

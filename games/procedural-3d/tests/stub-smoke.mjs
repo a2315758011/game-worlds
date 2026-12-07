@@ -3929,5 +3929,46 @@ console.log('套件88：限时世界事件·晶簇潮');
   ex.disposeExplore();
   ok(globalThis.__exploreEvent()===null,'清场后事件置空');
 }
+console.log('套件89：隐藏成就目标');
+{
+  const ex=await import(new URL('../dlc/explore.js',import.meta.url));
+  ok(ex.EX_ACHV_KEY==='gw3d_explore_achv_v1'&&ex.EX_ACHV.length===6,'成就常量（存档键+6项成就）');
+  const store=new Map([['gw3d_explore_v1','{}']]);
+  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  class Grp{constructor(){this.userData={};this.children=[];this.position={set(){}};this.rotation={y:0}}add(m){this.children.push(m)}}
+  const THREE={Group:Grp,Mesh:class{constructor(){this.userData={};this.position={set(){}}}},OctahedronGeometry:class{},CylinderGeometry:class{},BoxGeometry:class{},MeshLambertMaterial:class{}};
+  const scene={add(){},remove(){}};
+  ex.disposeExplore?.();
+  let px=1e6,pz=1e6; const coins=[]; const toasts=[]; // 图外站位避免点亮干扰
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  ok(globalThis.__exploreAchv().unlocked.length===0,'进场成就全未解锁');
+  // 开箱成就：3次开箱解锁藏宝猎人
+  globalThis.__exploreDebug.forceAchv('chest'); globalThis.__exploreDebug.forceAchv('chest');
+  globalThis.__exploreDebug.forceAchv('chest');
+  let a=globalThis.__exploreAchv();
+  ok(a.unlocked.includes('chest3')&&coins.includes(ex.EX_ACHV[0].coin)&&toasts.join('').includes('隐藏成就解锁'),'开3箱解锁藏宝猎人+发奖+揭示提示');
+  const before=coins.length;
+  globalThis.__exploreDebug.forceAchv('chest');
+  a=globalThis.__exploreAchv();
+  ok(a.unlocked.filter(x=>x==='chest3').length===1&&coins.length===before,'已解锁成就重复计数不重复发奖');
+  // 点亮成就：判定用点亮总数而非计数通道（未点亮不解锁）
+  globalThis.__exploreDebug.forceAchv('found');
+  ok(!globalThis.__exploreAchv().unlocked.includes('found60'),'点亮成就按点亮总数判定未达标不解锁');
+  // 稀有/精英/合成成就
+  globalThis.__exploreDebug.forceAchv('rare');
+  ok(globalThis.__exploreAchv().unlocked.includes('rare1'),'采1次稀有晶簇解锁欧皇时刻');
+  globalThis.__exploreDebug.forceAchv('elite'); globalThis.__exploreDebug.forceAchv('elite');
+  ok(globalThis.__exploreAchv().unlocked.includes('elite2'),'击杀2精英解锁精英猎手');
+  globalThis.__exploreDebug.forceAchv('synth');
+  ok(globalThis.__exploreAchv().unlocked.includes('synth1'),'合成1次晶石解锁炼金初成');
+  // 存档清洗与重进不重复领奖：预置含非法项的档位重进
+  ex.disposeExplore();
+  ok(globalThis.__exploreAchv()===null,'清场后成就状态置空');
+  store.set(ex.EX_ACHV_KEY,JSON.stringify(['rare1','bogus',123]));
+  const c2=coins.length; // 重进前金币数（含稀有/精英/合成成就合法发奖）
+  ex.initExplore({toast:m=>toasts.push(m),getPlayer:()=>[px,pz],THREE,scene,addCoin:n=>coins.push(n),isWalkable:()=>true,groundY:()=>0});
+  a=globalThis.__exploreAchv();
+  ok(a.unlocked.length===1&&a.unlocked[0]==='rare1'&&coins.length===c2,'重进清洗非法档位且不重复发奖');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
