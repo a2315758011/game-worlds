@@ -1087,6 +1087,7 @@ updateHUD();
 tick();
 window.__lg30ok=true;
 window.__dbg={scene,camera,renderer,player,sun,ground};
+window.__errs=[];const _oe=console.error;console.error=(...a)=>{window.__errs.push(a.map(x=>String(x).slice(0,300)).join(' '));_oe(...a);};
 </script>
 </body>
 </html>
