@@ -250,7 +250,7 @@ function renderWorlds(){
 }
 async function loadWorlds(){
   try{
-    const res=await fetch("worlds.json",{cache:"no-store"});
+    const res=await fetch("worlds.json?t="+Date.now(),{cache:"no-store"});
     if(!res.ok)throw new Error("HTTP "+res.status);
     const data=await res.json();
     allWorlds=Array.isArray(data.worlds)?data.worlds:[];
