@@ -75,7 +75,7 @@ ok(!!d && d.path.length === 2, '试玩跳转前保存完整地图数据');
 ok(errors.length === 0, '页面无运行时异常', JSON.stringify(errors.slice(0, 3)));
 
 console.log('=== 地图编辑器核心交互回归 ===');
-console.log(results.join('\\n'));
+console.log(results.join('\n'));
 console.log(fails ? 'FAIL (' + fails + ')' : 'EDITOR OVERHAUL PASS');
 await browser.close();
 process.exit(fails ? 1 : 0);
