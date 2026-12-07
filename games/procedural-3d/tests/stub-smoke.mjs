@@ -4162,5 +4162,39 @@ console.log('套件96：装备词条组合');
   const pv=trial.upgradePreview({...trial.newTrialState(),runes:['sharp']},'dmg');
   ok(pv&&pv.cur==='108%'&&pv.next==='119%','锋利下属性预览含词条加成（108%→119%）');
 }
+// ---------- 套件97：装备稀有度层级（玩法优化0576紫色稀有词条） ----------
+console.log('套件97：装备稀有度层级');
+{
+  const trial=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 表齐全：三种稀有词条、单价150、不进普通组合表
+  ok(trial.RUNES_RARE&&Object.keys(trial.RUNES_RARE).length===3&&trial.RUNE_RARE_COST===150,'稀有词条表三种、单价150');
+  ok(Object.keys(trial.RUNE_COMBOS).every(k=>trial.RUNE_COMBOS[k].keys.every(r=>!trial.RUNES_RARE[r])),'稀有词条不参与任何共鸣组合');
+  // 购买：非法键拒绝、余额不足拒绝、成功扣费150、重复购买拒绝
+  const s0=trial.newTrialState();
+  ok(trial.buyRune(s0,'fury')===false,'新档余额不足购买稀有词条拒绝');
+  const s1={...trial.newTrialState(),coins:149};
+  ok(trial.buyRune(s1,'fury')===false&&s1.coins===149,'稀有词条149币不足拒绝且不扣费');
+  const s2={...trial.newTrialState(),coins:200};
+  ok(trial.buyRune(s2,'fury')&&s2.coins===50&&trial.hasRune(s2,'fury'),'购买狂热成功扣费150');
+  ok(trial.buyRune(s2,'fury')===false&&s2.coins===50,'重复购买同一稀有词条拒绝');
+  ok(trial.buyRune({...trial.newTrialState(),coins:300},'gem')===false,'稀有入口下非法键仍拒绝');
+  // 单词条属性：狂热伤害1.15、时流冷却0.85、活力生命118
+  ok(Math.abs(trial.dmgMult({...trial.newTrialState(),runes:['fury']})-1.15)<1e-9,'狂热伤害 1×1.15=1.15');
+  ok(Math.abs(trial.cdMult({...trial.newTrialState(),runes:['tempo']})-0.85)<1e-9,'时流冷却 1×0.85=0.85');
+  ok(trial.hpMax({...trial.newTrialState(),runes:['vital']})===118,'活力生命 100×1.18=118');
+  // 稀有+普通+全套共鸣乘算叠加（两两组合与全套同时生效）：fury+sharp+swift+tough 伤害 1.15×1.08×1.05²=1.369305
+  const s3={...trial.newTrialState(),runes:['fury','sharp','swift','tough']};
+  ok(trial.activeRunes(s3).length===4&&Math.abs(trial.dmgMult(s3)-1.369305)<1e-9,'狂热+全套共鸣伤害1.369305');
+  // 时流+轻快+全套冷却 0.85×0.92×0.95²=0.705755；活力+坚韧+全套生命 round(100×1.18×1.1×1.05²)=143
+  const s4={...trial.newTrialState(),runes:['tempo','swift','sharp','tough']};
+  ok(Math.abs(trial.cdMult(s4)-0.705755)<1e-9,'时流+全套共鸣冷却0.705755');
+  const s5={...trial.newTrialState(),runes:['vital','tough','sharp','swift']};
+  ok(trial.hpMax(s5)===143,'活力+全套共鸣生命143');
+  // 稀有词条不改变共鸣触发：仅买稀有无任何共鸣
+  ok(trial.activeRunes({...trial.newTrialState(),runes:['fury','tempo','vital']}).length===0,'三枚稀有词条不触发任何共鸣');
+  // 封顶不变：极值Build+狂热+全套伤害仍 ×2.5 封顶
+  const s6={...trial.newTrialState(),upg:{dmg:5,hp:0,cd:0},spec:'dmg',perks:{dmg:3,hp:0,cd:0,coin:0,xp:0},weapon:'hammer',runes:['fury','sharp','swift','tough']};
+  ok(trial.dmgMult(s6)===2.5,'极值Build狂热词条伤害仍封顶2.5');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

@@ -56,6 +56,13 @@ export const RUNES={
   swift:{name:'轻快',icon:'💨',dmg:1,   cd:0.92,hp:1,   desc:'技能冷却 -8%'},
   tough:{name:'坚韧',icon:'🛡️',dmg:1,   cd:1,   hp:1.10,desc:'生命上限 +10%'},
 };
+// 装备稀有度层级（玩法优化0576）：紫色稀有词条，单价更高、加成更强，不参与普通词条共鸣
+export const RUNE_RARE_COST=150;
+export const RUNES_RARE={
+  fury:{name:'狂热',icon:'🔥',rare:true,dmg:1.15,cd:1,   hp:1,   desc:'技能伤害 +15%'},
+  tempo:{name:'时流',icon:'⏳',rare:true,dmg:1,   cd:0.85,hp:1,   desc:'技能冷却 -15%'},
+  vital:{name:'活力',icon:'💗',rare:true,dmg:1,   cd:1,   hp:1.18,desc:'生命上限 +18%'},
+};
 export const RUNE_COMBOS={
   gale:   {keys:['sharp','swift'],     name:'疾风利刃',icon:'🌪️',dmg:1,   cd:0.95,hp:1,   desc:'冷却再 -5%'},
   balance:{keys:['sharp','tough'],     name:'攻守兼备',icon:'⚖️',dmg:1.05,cd:1,   hp:1,   desc:'伤害再 +5%'},
@@ -63,16 +70,17 @@ export const RUNE_COMBOS={
   full:   {keys:['sharp','swift','tough'],name:'全套共鸣',icon:'✨',dmg:1.05,cd:0.95,hp:1.05,desc:'三项再各 +5%'},
 };
 export function hasRune(st,key){ return Array.isArray(st&&st.runes)&&st.runes.includes(key); }
-// 购买词条：非法键/已拥有/试炼币不足返回 false，成功扣费并镶嵌
+// 购买词条（普通+稀有共用入口，0576）：非法键/已拥有/试炼币不足返回 false，成功扣费并镶嵌
 export function buyRune(st,key){
-  if(!RUNES[key]||hasRune(st,key)||!(st.coins>=RUNE_COST))return false;
-  st.coins-=RUNE_COST; st.runes.push(key); return true;
+  const cost=RUNES[key]?RUNE_COST:(RUNES_RARE[key]?RUNE_RARE_COST:0);
+  if(!cost||hasRune(st,key)||!(st.coins>=cost))return false;
+  st.coins-=cost; st.runes.push(key); return true;
 }
 // 当前已触发的组合键列表（全套共鸣与两两组合可同时生效）
 export function activeRunes(st){ return Object.keys(RUNE_COMBOS).filter(k=>RUNE_COMBOS[k].keys.every(r=>hasRune(st,r))); }
 function runeMult(st,kind){
   let m=1;
-  for(const k of (Array.isArray(st&&st.runes)?st.runes:[])) m*=(RUNES[k]&&RUNES[k][kind])||1; // 词条自身系数
+  for(const k of (Array.isArray(st&&st.runes)?st.runes:[])){ const r=RUNES[k]||RUNES_RARE[k]; m*=(r&&r[kind])||1; } // 词条自身系数（普通+稀有，0576）
   return activeRunes(st).reduce((acc,k)=>acc*RUNE_COMBOS[k][kind],m); // 再乘组合共鸣系数
 }
 export function runeDmgMult(st){ return runeMult(st,'dmg'); }
@@ -239,7 +247,7 @@ export function initTrial(ctx){
       perks:{...newTrialState().perks,...(saved.perks||{})}};
       if(!SPECS[st.spec])st.spec=null; // 0531 非法专精键清洗（老档无 spec 字段自然为 null）
       if(!WEAPONS[st.weapon])st.weapon='sword'; // 0561 非法/缺失武器键清洗为长剑（老档无需迁移）
-      st.runes=Array.isArray(st.runes)?[...new Set(st.runes)].filter(k=>RUNES[k]):[]; } // 0566 词条数组清洗：去重+剔除非法键（老档无字段自然为空）
+      st.runes=Array.isArray(st.runes)?[...new Set(st.runes)].filter(k=>RUNES[k]||RUNES_RARE[k]):[]; } // 0566 词条数组清洗：去重+剔除非法键（0576 起稀有键同样合法；老档无字段自然为空）
   }catch(e){}
   // 对齐本会话击杀计数基线（kills 每次进页从 0 开始，历史累计另存 totalKills）
   st.seenKills=C.combat?C.combat.combatStats().kills:0;
@@ -483,17 +491,22 @@ function renderPanel(){
   }).join('');
   const weaponHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>⚔️ 武器（随时切换，伤害与冷却各有取舍）</b></div>'+
     '<div style="display:flex;gap:8px">'+weaponCards+'</div>';
-  // 装备词条组合（玩法优化0566）：买断词条，集齐组合触发共鸣
-  const runeCards=Object.keys(RUNES).map(k=>{
-    const r=RUNES[k], own=hasRune(st,k);
-    return '<button type="button" data-rune="'+k+'"'+(own?' disabled':'')+' style="flex:1;border:1px solid '+(own?'rgba(120,220,150,.6)':'rgba(255,255,255,.2)')+';border-radius:10px;padding:10px 6px;background:'+(own?'rgba(120,220,150,.12)':'rgba(255,255,255,.06)')+';color:'+(own?'#9fd48a':'#e8eef6')+';cursor:'+(own?'default':'pointer')+';text-align:center">'+
-      '<div style="font-size:22px">'+r.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+r.name+'</b></div>'+
+  // 装备词条组合（玩法优化0566）：买断词条，集齐组合触发共鸣；稀有词条行（0576）：紫色边框，不参与共鸣
+  const runeCard=(k,cost,rare)=>{
+    const r=RUNES[k]||RUNES_RARE[k], own=hasRune(st,k);
+    const border=rare?'rgba(190,120,255,':'rgba(120,220,150,';
+    return '<button type="button" data-rune="'+k+'"'+(own?' disabled':'')+' style="flex:1;border:1px solid '+border+(own?'.6)':'.2)')+';border-radius:10px;padding:10px 6px;background:'+(own?('rgba('+(rare?'190,120,255':'120,220,150')+',.12)'):'rgba(255,255,255,.06)')+';color:'+(own?(rare?'#d9a8ff':'#9fd48a'):'#e8eef6')+';cursor:'+(own?'default':'pointer')+';text-align:center">'+
+      '<div style="font-size:22px">'+r.icon+'</div><div style="font-size:13px;margin:3px 0"><b>'+r.name+'</b>'+(rare?' <span style="font-size:9px;color:#d9a8ff;border:1px solid rgba(190,120,255,.5);border-radius:4px;padding:0 3px">稀有</span>':'')+'</div>'+
       '<div style="font-size:11px;color:#a8c4e2">'+r.desc+'</div>'+
-      (own?'<div style="font-size:10px;color:#9fd48a;margin-top:2px">已镶嵌</div>':'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+RUNE_COST+'</div>')+'</button>';
-  }).join('');
+      (own?'<div style="font-size:10px;color:'+(rare?'#d9a8ff':'#9fd48a')+';margin-top:2px">已镶嵌</div>':'<div style="font-size:10px;color:#ffd88a;margin-top:2px">💰 '+cost+'</div>')+'</button>';
+  };
+  const runeCards=Object.keys(RUNES).map(k=>runeCard(k,RUNE_COST,false)).join('');
+  const rareCards=Object.keys(RUNES_RARE).map(k=>runeCard(k,RUNE_RARE_COST,true)).join('');
   const act=activeRunes(st);
   const runeHtml='<div style="margin:10px 0 4px;font-size:12px;color:#ffd88a"><b>💎 装备词条（买断永久生效，集齐组合触发共鸣）</b></div>'+
     '<div style="display:flex;gap:8px">'+runeCards+'</div>'+
+    '<div style="margin:6px 0 0;font-size:12px;color:#d9a8ff"><b>🔮 稀有词条（加成更强，不参与共鸣）</b></div>'+
+    '<div style="display:flex;gap:8px">'+rareCards+'</div>'+
     '<div style="font-size:11px;color:'+(act.length?'#9fd48a':'#8a93a3')+';margin-top:4px">'+(act.length?('已触发共鸣：'+act.map(k=>RUNE_COMBOS[k].icon+' '+RUNE_COMBOS[k].name+'（'+RUNE_COMBOS[k].desc+'）').join('、')):'组合：锋利+轻快 / 锋利+坚韧 / 轻快+坚韧 / 三枚全套，各有共鸣加成')+'</div>';
   panel.innerHTML='<div style="width:min(420px,92vw);max-height:82vh;overflow:auto;background:rgba(15,22,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px;font-size:13px;color:#e8eef6;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">🏆 个人试炼</b>'+
@@ -533,11 +546,11 @@ function renderPanel(){
       if(chooseWeapon(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(WEAPONS[key].icon+' 已切换为'+WEAPONS[key].name+'：'+WEAPONS[key].desc); }
     };
   });
-  // 词条购买（玩法优化0566）：点卡买断，属性立即生效并可能触发共鸣
+  // 词条购买（玩法优化0566/0576）：点卡买断（普通80/稀有150），属性立即生效并可能触发共鸣
   panel.querySelectorAll('[data-rune]').forEach(b=>{
     b.onclick=()=>{
-      const key=b.getAttribute('data-rune');
-      if(buyRune(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(RUNES[key].icon+' '+RUNES[key].name+'已镶嵌：'+RUNES[key].desc); }
+      const key=b.getAttribute('data-rune'), R=RUNES[key]||RUNES_RARE[key];
+      if(buyRune(st,key)){ applyUpgrades(); save(); refreshChip(); renderPanel(); C.toast(R.icon+' '+R.name+'已镶嵌：'+R.desc); }
     };
   });
   panel.querySelectorAll('[data-perk]').forEach(b=>{
