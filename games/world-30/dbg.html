@@ -1091,6 +1091,9 @@ reset();
 updateHUD();
 tick();
 window.__lg30ok=true;window.__dbg={scene,camera,renderer,player,sun,ground,nodes,chests};
+window.__errLog=[];window.addEventListener('error',e=>{window.__errLog.push(String(e.message)+' @'+e.filename+':'+e.lineno+':'+e.colno);});
+const _raf=window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame=fn=>_raf(t=>{try{fn(t)}catch(err){window.__errLog.push('TICK: '+(err&&err.stack||String(err)).slice(0,500));}});
 </script>
 </body>
 </html>
