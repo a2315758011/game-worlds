@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "bounce-hero",
+  "title": "弹球英雄｜Q版3D质感2D美术规范",
+  "mode": "dynamic",
+  "renderStyle": "stylized-3d-look-2d-render",
+  "visualNorthStar": "玩具级Q版3D造型，以2D透明贴图/帧动画呈现；轮廓清楚、体积明确、材质有层次，适配手机小尺寸。",
+  "camera": {
+    "view": "2D正交俯视略带前侧体积感",
+    "perspective": "orthographic; no perspective drift between frames",
+    "lighting": "upper-left soft key + lower-right bounce fill",
+    "shadow": "soft contact shadow, consistent direction",
+    "outline": "subtle warm/dark colored rim; avoid thick black cartoon outline"
+  },
+  "proportions": {
+    "units": "compact toy-like proportions",
+    "headBody": "角色头部/主体略夸张，结构简洁",
+    "silhouette": "每个单位在48px仍可凭轮廓辨识",
+    "detail": "大形优先，避免微小噪点与过密纹理"
+  },
+  "materials": {
+    "primary": "painted resin / soft vinyl toy",
+    "metal": "rounded satin metal with restrained highlights",
+    "magic": "translucent luminous glass/gem",
+    "organic": "smooth stylized skin, scales, fur or chitin; no photoreal pores"
+  },
+  "palette": {
+    "base": "#172033",
+    "board": "#26344A",
+    "friendly": "#56D6A2",
+    "enemy": "#F06A63",
+    "rare": "#47B8F2",
+    "epic": "#F4C45E",
+    "heal": "#62D6A4",
+    "poison": "#A6D65B",
+    "ice": "#73D7F4",
+    "lightning": "#C69BFF",
+    "gold": "#F5C65B"
+  },
+  "contrast": "friendly units use readable cool/green/gold accents; enemies use warm red/orange/purple; rarity and gameplay state must remain distinguishable without relying on hue alone.",
+  "animation": {
+    "timing": "snappy, elastic, readable; no camera movement",
+    "loop": "idle loops seamlessly",
+    "consistency": "same silhouette, scale, lighting, palette and pivot across all frames",
+    "required": "Idle; Attack; Hurt; Death; Walk only for moving units; Boss adds phase/skill/cast"
+  },
+  "production": {
+    "sheetRatio": "16:9 default; 21:9 only for wide bosses; separate editable layers and frame strips",
+    "runtime": "trimmed transparent RGBA PNG frames; pack separately into 1024²/2048² atlas",
+    "deviceQA": "1080x2400 portrait reference viewport; also test 1080x1920",
+    "minimumReadable": "48px gameplay unit; UI icon target 32px and 24px stress check"
+  },
+  "transparency": "All runtime units, projectiles, props, FX and icons must have real alpha. Backgrounds and board art may be opaque.",
+  "forbidden": [
+    "pixel art",
+    "photorealism",
+    "flat emoji replacement",
+    "uncontrolled perspective or camera drift",
+    "frame-to-frame costume/color changes",
+    "baked background in runtime sprites",
+    "tiny high-frequency surface noise",
+    "unapproved logos or copyrighted characters"
+  ],
+  "approvalGate": "No animation batch before the corresponding Approved Master is accepted. Every runtime sprite must pass alpha, silhouette, mobile-size and frame-consistency QA."
+}
