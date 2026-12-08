@@ -4650,5 +4650,21 @@ console.log('套件116：全岛野花点缀层');
   ok(html.includes("sharedMat('wild.petal.'+color"),'花瓣材质按色共享（不逐花新建材质）');
 }
 
+// ---------- 套件117：美术线第8轮 全岛指路牌（源码结构断言） ----------
+console.log('套件117：全岛指路牌');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('const signposts=[]; // 全岛指路牌'),'指路牌为纯装饰独立数组');
+  ok(!html.includes("register(gp,'指路牌')")&&html.includes('world.add(gp); signposts.push(gp); return gp;'),'指路牌不注册进 pickables（不污染选中/统计/橡皮擦）');
+  ok(html.includes('for(const o of signposts){world.remove(o);disposeObject(o);}'),'指路牌随 clearDynamic 一并清理（重建世界不残留堆积）');
+  ok(html.includes('function signYaw(x,z,tx,tz){ return Math.atan2(tx-x,tz-z); }'),'木牌指向按目标坐标计算偏航角');
+  ok(html.includes("makeSignpost(5.6,8.6,[{text:'村子',tx:0,tz:-1.3},{text:'密林',tx:-24,tz:-24},{text:'岩场',tx:24,tz:-24}]);"),'广场东侧指路牌（村子/密林/岩场）');
+  ok(html.includes("makeSignpost(4.2,-3.4,[{text:'广场',tx:0,tz:4.6},{text:'密林',tx:-24,tz:-24},{text:'岩场',tx:24,tz:-24}]);"),'村口指路牌（广场/密林/岩场）');
+  ok(html.includes('if(fx*(0-x)+fz*(4.6-z)<0){ label.position.z=-.028; label.rotation.y=Math.PI; } else label.position.z=.028;'),'文字面自动朝广场来向（背面镜像字规避）');
+  ok(html.includes("c2.font='bold 40px sans-serif'")&&html.includes('tex.colorSpace=THREE.SRGBColorSpace;'),'牌面文字画布渲染+sRGB色彩空间');
+  ok(html.includes('gp.matrixAutoUpdate=false; gp.updateMatrix();'),'指路牌静态矩阵（手机性能）');
+  ok(html.includes('window.__signposts=()=>signposts.length;'),'E2E计数钩子已接');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
