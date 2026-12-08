@@ -1,4 +1,4 @@
-// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）/ 高空积云（远景层次）
+// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）/ 高空积云与云影（远景层次）
 // 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch,onRain})
 // 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
 // 约束：不改 index.html、不改其他模块；雨的渲染统一由 quick-fun 承担（onRain 钩子通知开关）；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
@@ -347,12 +347,25 @@ export function initWeatherPlus(ctx){
     g.userData.spd=0.5+Math.random()*0.4; // 缓慢东移，远慢于玩法节奏
     scene.add(g); clouds.push(g);
   }
+  // 云影：贴地软阴影跟随云的水平位置，地面光线随云移动产生层次
+  const cloudShadows=[];
+  for(const g of clouds){
+    const s=new THREE.Mesh(
+      new THREE.PlaneGeometry(16,10),
+      new THREE.MeshBasicMaterial({color:0x223322,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide})
+    );
+    s.rotation.x=-Math.PI/2;
+    s.position.set(g.position.x,0.06,g.position.z);
+    scene.add(s); cloudShadows.push(s);
+  }
   function tickClouds(dt){
     const off=inSandbox();
-    for(const g of clouds){
-      g.visible=!off;
+    for(let i=0;i<clouds.length;i++){
+      const g=clouds[i], s=cloudShadows[i];
+      g.visible=!off; s.visible=!off;
       if(off)continue;
       g.position.x=cloudWrap(g.position.x+g.userData.spd*dt,CLOUD_RANGE);
+      s.position.x=g.position.x; s.position.z=g.position.z;
     }
   }
 

@@ -179,13 +179,17 @@ ok(Number.isNaN(wp.cloudWrap(NaN,90))&&wp.cloudWrap(5,0)===5&&wp.cloudWrap(5,-1)
   const clds=scene.children.filter(o=>o.isGroup&&o.position.y>=19&&o.position.y<=23);
   ok(clds.length===4,'手机档积云4组（高度19~23米）');
   clds.forEach(g=>ok(g.children.length>=1&&g.children.every(m=>m.isMesh&&m.material.opacity===0.5),'积云由半透明白色面片拼合'));
-  const x0=clds[0].position.x;
+  const shds=scene.children.filter(o=>o.isMesh&&o.material.color&&o.material.color.getHex()===0x223322);
+  ok(shds.length===4&&shds.every(s=>Math.abs(s.position.y-0.06)<1e-9),'云影4片贴地（y=0.06）与云一一对应');
+  ok(shds.every(s=>s.material.opacity===0.12),'云影低透明度软阴影（0.12）');
+  const x0=clds[0].position.x, sx0=shds[0].position.x, sz0=shds[0].position.z;
   api.tick(1);
   const dx=clds[0].position.x-x0;
   ok(dx>0.4&&dx<1.0,`漂移速度0.5~0.9米/秒（实际 ${dx.toFixed(2)}）`);
+  ok(Math.abs(shds[0].position.x-clds[0].position.x)<1e-9&&Math.abs(shds[0].position.z-sz0)<1e-9&&Math.abs(shds[0].position.x-sx0)>0.4,'云影跟随云水平位置移动');
   globalThis.window={__sbSaveNow:1};
   api.tick(1/60);
-  ok(clds.every(g=>!g.visible),'沙盒地图积云自动关闭');
+  ok(clds.every(g=>!g.visible)&&shds.every(s=>!s.visible),'沙盒地图积云与云影自动关闭');
   globalThis.window=undefined;
 }
 {
