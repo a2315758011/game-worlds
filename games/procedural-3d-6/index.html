@@ -53,7 +53,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
 #bars{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 .hpbar{position:absolute;width:46px;height:6px;background:#120a05d0;border:1px solid #120a05;border-radius:3px;overflow:hidden;transform:translateX(-50%);display:none}
 .hpbar .fill{height:100%;width:100%;border-radius:2px}
-#mpTag{position:fixed;left:14px;top:260px;z-index:2;padding:4px 10px;border:2px solid #120a05;border-radius:8px;background:#8a6a3ae8;font-size:11px;font-weight:850;color:#f4e6c0;display:none}
+#mpTag{cursor:pointer;position:fixed;left:14px;top:260px;z-index:2;padding:4px 10px;border:2px solid #120a05;border-radius:8px;background:#8a6a3ae8;font-size:11px;font-weight:850;color:#f4e6c0;display:none}
 #mpPanel{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0e0805e0}
 #mpPanel .card{width:min(88vw,340px);background:#2a1c10;border:3px solid #8a6a3a;border-radius:14px;padding:16px;color:#e8d5a3;box-shadow:0 4px 16px #000}
 #mpPanel h3{margin:0 0 10px;font-size:18px;color:#c8922e}
@@ -61,6 +61,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
 #mpPanel input{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border:2px solid #6a543a;border-radius:8px;background:#1a120b;color:#e8d5a3;font-weight:700;font-size:14px}
 #mpPanel .row{display:flex;gap:8px;margin-top:8px}
 #mpPanel .row button{flex:1;padding:9px;border:2px solid #120a05;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer}
+#mpPublic,#mpCopy{background:#544335;color:#f4e6c0}
 #mpCreate{background:#5a7a3a;color:#f4e6c0}#mpJoin{background:#3a5a7a;color:#f4e6c0}
 #mpClose{background:#ffffff22;color:#e8d5a3;flex:0 0 44px !important}
 #mpInfo{margin-top:10px;font-size:12px;font-weight:700;color:#c8a86a;word-break:break-all;line-height:1.6}
@@ -130,7 +131,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
 <canvas id="mini" width="120" height="120"></canvas>
 <div id="bigMap"><canvas id="bigCv" width="480" height="480"></canvas></div>
 <button id="mpBtn">🌐 联机</button>
-<div id="mpTag"></div>
+<button id="mpTag" type="button" aria-label="打开联机房间面板"></button>
 <div id="mpPanel"><div class="card">
  <h3>🌐 联机同玩</h3>
  <label>你的昵称</label>
@@ -142,7 +143,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
   <button id="mpJoin">加入房间</button>
   <button id="mpClose">✕</button>
  </div>
- <div id="mpInfo">创建后把 4 位房间码告诉朋友，或把带 ?room= 的链接发给对方，即可同岛游玩。</div>
+ <div class="row"><button id="mpPublic">公共房间</button><button id="mpCopy">复制邀请链接</button></div>
+ <div id="mpInfo" role="status">正在自动加入公共房间…</div>
 </div></div>
 <div id="bagBtn">🎒 背包</div>
 <div id="cosBtn">👗 装扮</div>
@@ -230,21 +232,32 @@ const mat = (c, f=false, extra={}) => new THREE.MeshStandardMaterial({color:c, f
 const box = (w,h,d,c,f=false) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c,f));
 
 // ---------- 地形高度：山丘斜坡的落脚高度（人物与场景物体共用，余弦弧形轮廓） ----------
+const SY = { x: -67, z: -60, scale: 3, width: 24, depth: 20 };
+const JAPANESE_GARDEN = { x: -109, z: -16, buildingScale: 1.10, waterScale: 1.05 };
+const WINDMILL = { x: -40, z: 80 };
+const WINDMILL_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]];
+const SAKURA_POLY = [[-162,-162],[-30,-162],[-30,-24],[-84,12],[-24,36],[-30,108],[-162,108]];
+const SAKURA_HILL = { x: JAPANESE_GARDEN.x - 12, z: JAPANESE_GARDEN.z - 10, r: 6.5, h: 4.6 };
+const HILL_PAVILION = { x:SAKURA_HILL.x, z:SAKURA_HILL.z, width:5.4, depth:4.8, deck:4.68 };
 const HILLS = [
+  SAKURA_HILL,
   {x:-16, z:-18, r:16, h:11},
   {x:20,  z:-22, r:10, h:7},
 ];
-const R3_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]; // 风车小屋台地（与 REGIONS r3 保持一致）
-function r3PlateauH(x, z){ // 风车小屋地势高出一点点：台地内 0.25m
-  return inPoly(x, z, R3_POLY) ? 0.25 : 0;
-}
 function groundHeight(x, z){
   let h = 0;
   for (const hl of HILLS) {
     const d = Math.hypot(x - hl.x, z - hl.z);
     if (d < hl.r) h = Math.max(h, hl.h * (Math.cos(d / hl.r * Math.PI) + 1) / 2);
   }
-  return Math.max(h, r3PlateauH(x, z));
+  const edge = Math.min(SY.width * SY.scale / 2 - Math.abs(x - SY.x),
+                        SY.depth * SY.scale / 2 - Math.abs(z - SY.z));
+  const court = 0.62 * THREE.MathUtils.clamp((edge + 2) / 3, 0, 1);
+  const hillEdge=Math.min(HILL_PAVILION.width/2-Math.abs(x-HILL_PAVILION.x),
+    HILL_PAVILION.depth/2-Math.abs(z-HILL_PAVILION.z));
+  const approach=THREE.MathUtils.clamp((hillEdge+1.8)/1.8,0,1);
+  const pavilion=(HILL_PAVILION.deck-h)*approach+h;
+  return Math.max(h, court, pavilion);
 }
 
 // ---------- 小岛 ----------
@@ -369,6 +382,8 @@ function makeHillMesh(r, h, color){
 }
 const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
+const sakuraHill = makeHillMesh(SAKURA_HILL.r, SAKURA_HILL.h, 0x82ab56);
+sakuraHill.position.set(SAKURA_HILL.x, 0, SAKURA_HILL.z); scene.add(sakuraHill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
 hill2.position.set(20, 0, -22); scene.add(hill2);
 // 湖水：水面沉到盆中（低于地面0.42米），着色器双层波纹 + 涟漪光斑
@@ -425,8 +440,10 @@ function makePalm(px, pz){
 }
 // 樱花树与棕榈树干也是实体：加入静态碰撞，禁止人物穿模
 const staticColliders = [];
-[[123,51],[96,105],[-117,69],[-75,-117],[51,-129],[18,135]].forEach(([px, pz]) => staticColliders.push({x:px, z:pz, r:0.5}));
-[[123,51],[96,105],[-117,69],[-75,-117],[51,-129],[18,135]].forEach(([px,pz]) => makePalm(px, pz));
+for (const [x, z] of [[123,51],[96,105],[51,-129],[18,135]]) {
+  staticColliders.push({x,z,r:0.5});
+  makePalm(x,z);
+}
 { // 躺椅 ×2
   for (const [cx3, cz3, rot] of [[124.8, 55.2, 0.6], [127.2, 52.8, 2.4]]) {
     const chair = new THREE.Group();
@@ -438,30 +455,80 @@ const staticColliders = [];
   }
 }
 // 2) 樱花树林：粉樱树（可砍，掉落樱花与树脂）+ 飘落花瓣
-const CHERRY = [[-52,-72],[-88,-52],[-64,-44],[-46,-52],[-80,-72],[-58,-84],[-72,-36]]; // (-70,-60) 让位给日式木屋
+const CHERRY = [
+  [-75,-117],[-83,-97],[-59,-100],[-44,-95],[-111,-67],[-109,-46],[-35,-22],
+  ...[[-17,-8],[-17,-3],[-8,-13],[-8,5],[10,8],[17,9],[-16,-2],
+    [22,-13],[-26,-7],[-15,19],[10,22],[-20,11],[1,-13],[26,12]].map(([x,z]) =>
+    [JAPANESE_GARDEN.x+x,JAPANESE_GARDEN.z+z]),
+  [-63,-46],[-78,-57],[-56,-57],[-79,-36],[-55,-36],
+  [-117,69],[-113,53],[-104,85],[-93,94],[-92,73],[-79,64],[-70,54],[-56,61],
+  [-60,75],[-54,88],[-49,95],[-36,94],[-32,85],[-37,67],[-52,69],[-111,96],[-115,36]
+];
 const cherryEntries = [];
-for (const [cx4, cz4] of CHERRY) {
+function makeCherryTree(cx4, cz4) {
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 3.2, 10), mat(0x6e4a3a, false, {roughness:0.95}));
   trunk.position.y = 1.6; trunk.castShadow = true; g.add(trunk);
   const crown = new THREE.Group(); crown.position.y = 0.4; g.add(crown);
-  const pinks = [0xffb7d5, 0xff9ec6, 0xffc8e0];
-  for (let l = 0; l < 4; l++) {
-    const blob = new THREE.Mesh(new THREE.SphereGeometry(1.15 + Math.random()*0.5, 12, 10), mat(pinks[l % 3], false, {roughness:0.9}));
-    blob.position.set((Math.random()-0.5)*1.6, 3.4 + Math.random()*1.3, (Math.random()-0.5)*1.6);
-    blob.castShadow = true; crown.add(blob);
+  const pinks = [0xffb7d5, 0xf08db7, 0xffd4e4, 0xffa4c8].map(c => mat(c, false, {roughness:0.9}));
+  const gardenTree = Math.abs(cx4-JAPANESE_GARDEN.x)<29 && Math.abs(cz4-JAPANESE_GARDEN.z)<23;
+  const blossoms = gardenTree ? new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.37,1),
+    mat(0xffffff,false,{roughness:0.9}),50) : null;
+  const budPose = gardenTree ? new THREE.Object3D() : null;
+  if (blossoms) crown.add(blossoms);
+  const branchMat = trunk.material;
+  for (let l = 0; l < 5; l++) {
+    const a = l * Math.PI * 2 / 5;
+    const x = Math.cos(a) * 1.48, z = Math.sin(a) * 1.48;
+    const y = 3.7 + 0.30 * Math.sin(l * 4);
+    fwRod(g, [0, 1.62 + l * 0.13, 0], [x, y - 0.15, z], 0.135, branchMat);
+    for (let j = 0; j < 2; j++) {
+      const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(j ? 0.82 : 1.18, 1), pinks[(l + j) % pinks.length]);
+      blob.position.set(x * (j ? 1.22 : 0.75), y + j * 0.38, z * (j ? 1.22 : 0.75));
+      blob.scale.set(1.32, 0.83, 1.16);
+      blob.castShadow = true; crown.add(blob);
+      if (blossoms) for (let k=0;k<5;k++) {
+        const angle=k*Math.PI*2/5+j;
+        budPose.position.set(blob.position.x+Math.cos(angle)*(0.92-0.2*j),
+          blob.position.y+0.43+0.26*Math.sin(k*2.9),
+          blob.position.z+Math.sin(angle)*(0.85-0.15*j));
+        budPose.scale.set(1.35,0.83,1.22);
+        budPose.rotation.y=angle;
+        budPose.updateMatrix();
+        const i=l*10+j*5+k;
+        blossoms.setMatrixAt(i,budPose.matrix);
+        blossoms.setColorAt(i,pinks[(l+k+2)%4].color);
+      }
+    }
   }
+  const top = fwMesh(crown, new THREE.IcosahedronGeometry(1.3, 1), pinks[2], 0, 4.45, 0);
+  top.scale.set(1.21, 0.71, 1.17);
   g.position.set(cx4, groundHeight(cx4, cz4), cz4); const cs = 0.9 + Math.random()*0.5; g.scale.setScalar(cs);
   g.rotation.y = Math.random()*Math.PI*2;
   scene.add(g);
   cherryEntries.push({group:g, crown, sway: Math.random()*Math.PI*2, x:cx4, z:cz4, r:0.9*cs, baseS:cs, baseY: groundHeight(cx4, cz4), starTree:false, chops:0, falling:0, shake:0, vanish:0, cherry:true});
 }
-CHERRY.forEach(([cx4, cz4]) => staticColliders.push({x:cx4, z:cz4, r:0.55}));
+CHERRY.forEach(([x, z]) => makeCherryTree(x, z));
 const petalGeo = new THREE.BufferGeometry();
-const petalArr = new Float32Array(120*3);
-for (let i = 0; i < 120; i++) { petalArr[i*3] = -70 + (Math.random()-0.5)*44; petalArr[i*3+1] = Math.random()*7; petalArr[i*3+2] = -60 + (Math.random()-0.5)*44; }
+const petalArr = new Float32Array(240*3);
+for (let i = 0; i < 240; i++) { petalArr[i*3] = -70 + (Math.random()-0.5)*44; petalArr[i*3+1] = Math.random()*7; petalArr[i*3+2] = -60 + (Math.random()-0.5)*44; }
 petalGeo.setAttribute('position', new THREE.BufferAttribute(petalArr, 3));
-const petals = new THREE.Points(petalGeo, new THREE.PointsMaterial({color:0xffc0da, size:0.22, transparent:true, opacity:0.85}));
+const petalCanvas = document.createElement('canvas');
+petalCanvas.width = petalCanvas.height = 32;
+const petalCtx = petalCanvas.getContext('2d');
+petalCtx.fillStyle = '#fff';
+petalCtx.beginPath();
+petalCtx.moveTo(6, 24);
+petalCtx.bezierCurveTo(2, 15, 13, 4, 23, 5);
+petalCtx.lineTo(22, 11);
+petalCtx.lineTo(28, 9);
+petalCtx.bezierCurveTo(30, 21, 14, 28, 6, 24);
+petalCtx.fill();
+const petals = new THREE.Points(petalGeo, new THREE.PointsMaterial({
+  map:new THREE.CanvasTexture(petalCanvas), color:0xffb3d5, size:0.32,
+  transparent:true, depthWrite:false, opacity:0.92, alphaTest:0.06
+}));
+petals.frustumCulled = false;
 scene.add(petals);
 // 3) 雪山双峰：雪顶 + 融雪小溪
 const snowCap1 = new THREE.Mesh(new THREE.ConeGeometry(5.4, 4.4, 10), mat(0xf7fbff, false, {roughness:0.6}));
@@ -532,8 +599,9 @@ const cabinBody = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 5), mat(0xa8794a));
 const cabinRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), mat(0x8a5230)); cabinRoof.position.y = 5.3; cabinRoof.rotation.y = Math.PI/4; cabinRoof.castShadow = true; cabin.add(cabinRoof);
 const cabinDoor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2, 0.12), mat(0x6e4326)); cabinDoor.position.set(0, 1, 2.55); cabin.add(cabinDoor);
 const cabinWin = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.12), new THREE.MeshBasicMaterial({color:0xffd98a})); cabinWin.position.set(1.8, 2.4, 2.55); cabin.add(cabinWin);
-cabin.position.set(-40, groundHeight(-40, 80), 80); cabin.rotation.y = -0.5; scene.add(cabin);
+cabin.position.set(WINDMILL.x, groundHeight(WINDMILL.x, WINDMILL.z), WINDMILL.z); cabin.rotation.y = -0.5; scene.add(cabin);
 const millTower = new THREE.Mesh(new THREE.ConeGeometry(1.9, 9, 8), mat(0xd8cbb2)); millTower.position.set(-48, groundHeight(-48, 76) + 4.5, 76); millTower.castShadow = true; scene.add(millTower);
+staticColliders.push({x:WINDMILL.x,z:WINDMILL.z,r:2.28},{x:-48,z:76,r:1.75});
 const windmillBlades = new THREE.Group();
 for (let b = 0; b < 4; b++) {
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.4, 0.12), mat(0xf6f2ea));
@@ -764,6 +832,15 @@ for (let i = 0; i < 26; i++) {
   g.position.set(x, groundHeight(x, z), z);
   const s = 0.8 + rnd()*0.8; g.scale.setScalar(s);
   g.rotation.y = rnd()*Math.PI*2;
+  if (inPoly(x, z, SAKURA_POLY)) {
+    const orchard = inPoly(x, z, WINDMILL_POLY);
+    const nearMill = Math.hypot(x - WINDMILL.x, z - WINDMILL.z) < 8 || Math.hypot(x + 48, z - 76) < 4;
+    const nearRide = Math.hypot(x - FW.x, z - FW.z) < 10;
+    const nearBuildings = (Math.abs(x - SY.x) < 41 && Math.abs(z - SY.z) < 35)
+      || (Math.abs(x - JAPANESE_GARDEN.x - 4) < 33 && Math.abs(z - JAPANESE_GARDEN.z) < 21);
+    if (orchard ? !nearMill && !nearRide : !nearBuildings) makeCherryTree(x, z);
+    continue;
+  }
   scene.add(g);
   trees.push({group:g, crown, sway: rnd()*Math.PI*2, x, z, r:1.1*s, baseS:s, baseY: groundHeight(x, z), starTree:false, chops:0, falling:0, shake:0, vanish:0});
 }
@@ -1485,7 +1562,7 @@ qLadder('combat','killMon',['影怪克星','夜巡者','暗影猎手','破影人
 qLadder('combat','killSlime',['啪叽','黏液猎人','软刀子','弹弹乐','果冻终结者','啵啵','咕噜','Q弹克星','黏黏怪手','史莱姆之友','软乎','弹力','咕啾','啵咕','黏团'],15,1,1,'打爆 {n} 只史莱姆');
 qLadder('combat','killBear',['熊出没','赶熊人','蜂蜜守卫','林间勇士','熊抱终结者','拍拍熊','熊心壮志','与熊共舞','熊霸克星','森林之王'],10,1,1,'打跑 {n} 头熊');
 qLadder('explore','walk',['漫步','远行','环岛','踏浪','云游','足迹','千里','行者','漫游','天涯'],10,200,400,'累计行走 {n} 米');
-const Q_LANDMARKS = [['lh','灯塔',138,36],['mill','风车小屋',-40,80],['fount','许愿池',0,-10],['fall','瀑布水潭',-16,-6],['mush','发光蘑菇林',60,60],['cherry','樱花林',-67,-60],['peak','雪山双峰',-16,-18],['dock','木码头',144,39.6],['lake','湖边',14,16],['sign','桥头路牌',0,144]];
+const Q_LANDMARKS = [['lh','灯塔',138,36],['mill','风车小屋',-40,80],['fount','许愿池',0,-10],['fall','瀑布水潭',-16,-6],['mush','发光蘑菇林',60,60],['cherry','樱花林',JAPANESE_GARDEN.x,JAPANESE_GARDEN.z],['peak','雪山双峰',-16,-18],['dock','木码头',144,39.6],['lake','湖边',14,16],['sign','桥头路牌',0,144]];
 for (const [lid, lname] of Q_LANDMARKS) {
   qOne('explore','lm_' + lid,1, lname + '·初访','第一次走到' + lname,['🍎',1]);
   qOne('explore','lm_' + lid,5, lname + '·重游','在' + lname + '驻足 5 次',['🍰',1]);
@@ -2994,6 +3071,7 @@ function updateHud(){
 function chop(){
   // 坐着时按 E 起身；靠近蒲凳按 E 坐下（面朝茶几）——都不要求带斧头
   if (sitState) { sitState = null; return; }
+  if (!over && interactSakura()) return;
   let ub = null, ubd = 2.1;
   for (const c of cushions) {
     const d = Math.hypot(c.x - pos.x, c.z - pos.z);
@@ -3150,7 +3228,7 @@ function chop(){
     say(`砍中！再砍 ${need - best.chops} 下`);
   }
 }
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e') chop(); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e' && !e.repeat) chop(); });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'f') { if (!pickPaper() && !tryWish()) tryFish(); } });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'q') pickNear(); });
 const chopBtn = document.getElementById('chop');
@@ -3238,8 +3316,7 @@ document.getElementById('pick').addEventListener('pointerdown', e => { e.prevent
 // ---------- 区域划分（地理边界，不碰剧本；区域名来自已有地名） ----------
 const REGIONS = [
   {id:'r1', name:'山丘',    poly:[[-30,-162],[54,-162],[54,-24],[24,24],[-24,36],[-30,-24]]},
-  {id:'r2', name:'樱花林',  poly:[[-162,-162],[-30,-162],[-30,-24],[-84,12],[-162,36]]},
-  {id:'r3', name:'风车小屋', poly:[[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]]},
+  {id:'r2', name:'樱花林', poly:SAKURA_POLY},
   {id:'r4', name:'蘑菇林',  poly:[[-24,36],[24,24],[66,12],[90,72],[36,108],[-30,108]]},
   {id:'r5', name:'灯塔',    poly:[[54,-162],[162,-162],[162,108],[90,72],[66,12],[54,-24]]},
   {id:'r6', name:'对岸小岛', poly:[[-162,108],[-30,108],[36,108],[90,72],[162,108],[162,162],[-162,162]]},
@@ -3256,7 +3333,7 @@ function regionAt(x, z){
   }
   return null;
 }
-// ---------- 区域地皮：樱花林粉、灯塔青砖（带青苔）、风车小屋木地板（贴在地面之上） ----------
+// ---------- 区域地皮：樱花林与风车小屋共用粉色地皮，灯塔铺青砖（贴在地面之上） ----------
 const GROUND_Y = 0.05; // 区域地皮贴在地面之上（沙滩层已与地面齐平）
 { // 湖边一圈绿草地（环形，露出湖水；内缘接到湖盆外沿）
   const gp = new THREE.Mesh(new THREE.RingGeometry(8.3, 11.5, 40), new THREE.MeshStandardMaterial({color:0x4a9a4e, roughness:0.95}));
@@ -3286,25 +3363,6 @@ function brickTexture(){ // 青砖：青灰砖块 + 深缝
   // 淡淡的青苔：绿色半透明斑块
   c.fillStyle = 'rgba(96,140,80,0.26)';
   for (let i = 0; i < 14; i++) { c.beginPath(); c.ellipse(Math.random()*128, Math.random()*128, 3 + Math.random()*8, 2 + Math.random()*5, Math.random()*3, 0, 7); c.fill(); }
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-function plankTexture(){ // 木板：横向板条 + 木纹
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#9a6a3a'; c.fillRect(0, 0, 128, 128);
-  for (let row = 0; row < 4; row++) {
-    const y = row * 32;
-    c.fillStyle = row % 2 ? '#a4763f' : '#936434'; c.fillRect(0, y, 128, 30);
-    c.strokeStyle = '#6e4a26'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(0, y + 31); c.lineTo(128, y + 31); c.stroke();
-    c.strokeStyle = 'rgba(110,74,38,0.5)'; c.lineWidth = 1;
-    for (let g2 = 0; g2 < 3; g2++) {
-      const gy = y + 6 + g2 * 9 + Math.random()*3;
-      c.beginPath(); c.moveTo(0, gy);
-      for (let x = 0; x <= 128; x += 16) c.lineTo(x, gy + Math.sin(x/20 + row)*1.6);
-      c.stroke();
-    }
-  }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺在沙面上（shape y 取 -z，抵消旋转后的 z 镜像）
@@ -3368,15 +3426,6 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
     return cv; })());
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
   regionPatch(REGIONS.find(r => r.id === 'r4').poly, new THREE.MeshStandardMaterial({map:t, roughness:0.95}));
-}
-{ // 风车小屋：地势抬高 0.25m 的木地板平台（groundHeight 同步垫高，倒角边缘更柔和）
-  const shape = new THREE.Shape(R3_POLY.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const geo = new THREE.ExtrudeGeometry(shape, {depth: 0.17, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.08, bevelSegments: 3});
-  const t = plankTexture(); t.repeat.set(0.25, 0.25); t.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:t, roughness:0.9}));
-  mesh.rotation.x = -Math.PI/2; mesh.position.y = 0;
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  scene.add(mesh);
 }
 { // 小岛与陆地之间的河：河水 + 两岸泥滩（造小船才能过河）
   const riverWater = new THREE.Mesh(new THREE.PlaneGeometry(340, 5.6), new THREE.MeshStandardMaterial({color: 0x3f9fd0, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92}));
@@ -3481,11 +3530,12 @@ const houses = [];
 const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画一圈障碍标记环）
 
 // ---------- 四合院：真实建筑美术版（曲面瓦顶+斗拱椽飞+PBR 材质，可穿门进院） ----------
-const SY = { x: -110, z: -110 };
+let gardenRoof;
+const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: [] };
 {
-  const W = 24, D = 20;
+  const W = SY.width, D = SY.depth, S = SY.scale;
   const wx = SY.x, wz = SY.z;
-  const baseY = groundHeight(SY.x, SY.z);
+  const baseY = 0;
   const syG = new THREE.Group();
 
   // ===== 画质分档：0 低(流畅/LITE) 1 中 2 高；?syq= 可覆盖 =====
@@ -3773,7 +3823,8 @@ const SY = { x: -110, z: -110 };
     const prof = s => rise * Math.pow(Math.max(s, 0), 1.45) + lift * Math.pow(1 - s, 3);
     const surf = (x, z) => {
       const sz = Math.abs(z) / hd, sx = (Math.abs(x) - rHalf) / (hw - rHalf);
-      return prof(1 - Math.max(sz, Math.max(0, sx)));
+      const corner = o.glaze ? 0.50 * Math.pow(Math.abs(x)/hw,6) * Math.pow(sz,4) : 0;
+      return prof(1 - Math.max(sz, Math.max(0, sx))) + corner;
     };
     const g = new THREE.Group();
     // 板瓦曲面底板
@@ -3785,7 +3836,7 @@ const SY = { x: -110, z: -110 };
     }
     for (let i = 0; i < s1; i++) for (let j = 0; j < s2; j++) {
       const a = i * (s2 + 1) + j, b = a + s2 + 1;
-      idx.push(a, b, a + 1, b, b + 1, a + 1);
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
     const bg = new THREE.BufferGeometry();
     bg.setIndex(idx);
@@ -3796,7 +3847,7 @@ const SY = { x: -110, z: -110 };
     base.castShadow = base.receiveShadow = true;
     g.add(base);
     // 筒瓦：前后主坡半圆管阵列（行距 0.30 搭接，列距 0.26）
-    if (SYQ >= 1) {
+    if (SYQ >= 1 || o.glaze) {
       const step = SYQ === 2 ? 0.26 : 0.34, rStep = 0.30;
       const spots = [];
       for (let x = -hw + 0.12; x <= hw - 0.12; x += step) {
@@ -3878,6 +3929,41 @@ const SY = { x: -110, z: -110 };
     return g;
   }
 
+  const glazeCanvas=document.createElement('canvas');
+  glazeCanvas.width=glazeCanvas.height=128;
+  const glazePaint=glazeCanvas.getContext('2d');
+  for (let row=0;row<8;row++) {
+    for (let column=0;column<8;column++) {
+      const x=column*16,y=row*16;
+      const shade=glazePaint.createLinearGradient(x,y,x+16,y);
+      shade.addColorStop(0,'#8796b5');
+      shade.addColorStop(0.27,'#c4d0e7');
+      shade.addColorStop(0.62,'#a3b0cb');
+      shade.addColorStop(1,'#647492');
+      glazePaint.fillStyle=shade;
+      glazePaint.fillRect(x,y,16,16);
+      glazePaint.fillStyle='rgba(29,36,63,0.42)';
+      glazePaint.fillRect(x,y+15,16,1);
+    }
+  }
+  const glazeMap=new THREE.CanvasTexture(glazeCanvas);
+  glazeMap.colorSpace=THREE.SRGBColorSpace;
+  glazeMap.wrapS=glazeMap.wrapT=THREE.RepeatWrapping;
+  glazeMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  gardenRoof = (w, d, options) => {
+    const roof = syRoof(w, d, {...options, glaze: true});
+    const glaze = new THREE.MeshPhysicalMaterial({
+      color:0x505c77, roughness:0.34, metalness:0.12,
+      clearcoat:0.58, clearcoatRoughness:0.28, envMap:envTex, envMapIntensity:0.58
+    });
+    roof.traverse(o => { if (o.isMesh) o.material = glaze; });
+    roof.children[0].material=new THREE.MeshPhysicalMaterial({
+      color:0x64738e,map:glazeMap,roughness:0.39,clearcoat:0.58,
+      clearcoatRoughness:0.31,envMap:envTex,envMapIntensity:0.52
+    });
+    return roof;
+  };
+
   // ===== 斗拱：坐斗 + 交叉拱臂 + 散斗（模板克隆） =====
   const douM = syMat(woodPBR, 1, 1, { color: 0x8c5a30 });
   function dougong() {
@@ -3916,10 +4002,12 @@ const SY = { x: -110, z: -110 };
   slab.position.y = 0.07; slab.receiveShadow = true; syG.add(slab);
 
   // ===== 院墙（南墙留门洞）+ 瓦檐墙帽 =====
-  const wallM = syMat(brickPBR, 23, 2.2);
+  const wallM = syMat(plasterPBR, 15, 2.2, {color:0xead6c3});
   const wall = (w2, d2, px, pz) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w2, 2.3, d2), wallM);
     m.position.set(px, 1.29, pz); m.castShadow = m.receiveShadow = true; syG.add(m);
+    fwMesh(syG, new THREE.BoxGeometry(w2 + 0.04, 0.62, d2 + 0.04),
+      syMat(brickPBR, 10, 0.52), px, 0.45, pz).receiveShadow = true;
     const cap = new THREE.Mesh(new THREE.BoxGeometry(w2 + 0.2, 0.14, d2 + 0.2), syMat(roofPBR, w2 / 2, 0.5));
     cap.position.set(px, 2.5, pz); cap.castShadow = true; syG.add(cap);
   };
@@ -4085,20 +4173,57 @@ const SY = { x: -110, z: -110 };
     const wat = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.06, 14), new THREE.MeshStandardMaterial({ color: 0x5aa8c8, roughness: 0.12, envMap: envTex, envMapIntensity: 1.2 }));
     wat.position.set(sx * 9.6, 1.1, -3.4); syG.add(wat);
   }
-  // 门口石碑（小地图上也有标记）
-  const stele = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.7, 0.3), syMat(stonePBR, 1, 2));
-  stele.position.set(SY.x + W / 2 + 2.6, groundHeight(SY.x + W / 2 + 2.6, SY.z + D / 2 + 2.5) + 0.85, SY.z + D / 2 + 2.5);
-  stele.castShadow = true; scene.add(stele);
-  staticColliders.push({ x: SY.x + W / 2 + 2.6, z: SY.z + D / 2 + 2.5, r: 0.5 });
+  // 朱漆双扇门向院内开启，门柱间保留完整的通行宽度。
+  const goldM = mat(0xe3b762, false, {metalness:0.55, roughness:0.35});
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 2, 0.16, D / 2);
+    const panel = fwMesh(pivot, new THREE.BoxGeometry(1.96, 2.12, 0.14), doorM, -side * 0.99, 1.06, 0);
+    panel.castShadow = true;
+    for (const row of [0.45, 0.84, 1.23, 1.62])
+      for (const col of [0.42, 0.83, 1.24, 1.65])
+        fwMesh(pivot, new THREE.SphereGeometry(0.052, 8, 6), goldM, -side * col, row, 0.075);
+    syG.add(pivot);
+    courtyardGate.leaves.push({pivot, side});
+  }
+  const seal = fwMesh(syG, new THREE.CylinderGeometry(2.1, 2.1, 0.025, 48),
+    mat(0x887e90, false, {roughness:0.9}), 0, 0.218, 2.5);
+  seal.receiveShadow = true;
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * 2 / 5;
+    const petal = fwMesh(syG, new THREE.SphereGeometry(1, 16, 8), mat(0xeeb0c2),
+      Math.sin(a) * 0.91, 0.23, 2.5 + Math.cos(a) * 0.91);
+    petal.scale.set(0.42, 0.015, 0.72);
+    petal.rotation.y = a;
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-4.4, -0.4, 5.6, 8.5]) {
+      fwMesh(syG, new THREE.CylinderGeometry(0.07, 0.12, 0.92, 8), redM, side * 2.35, 0.66, z);
+      fwMesh(syG, new THREE.BoxGeometry(0.33, 0.3, 0.33), lanM, side * 2.35, 1.22, z);
+      fwMesh(syG, new THREE.ConeGeometry(0.31, 0.23, 4), tileMat, side * 2.35, 1.47, z).rotation.y = Math.PI/4;
+    }
+    const walkRoof = syRoof(5.1, 1.55, {rise:0.65, lift:0.2, overhang:0.35});
+    walkRoof.rotation.y = Math.PI/2;
+    walkRoof.position.set(side * 7.7, 2.2, -4.1);
+    syG.add(walkRoof);
+    for (const dx of [-0.76, 0.76])
+      for (const z of [-6.3, -3.8, -1.9])
+        fwMesh(syG, new THREE.CylinderGeometry(0.095, 0.12, 2, 10), redM, side * 7.7 + dx, 1.2, z);
+  }
 
   syG.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.uv && !o.geometry.attributes.uv2) o.geometry.setAttribute('uv2', o.geometry.attributes.uv); });
   syG.position.set(wx, baseY, wz);
+  syG.scale.setScalar(S);
   scene.add(syG);
 
-  // ===== 碰撞：院墙（门洞留空）+ 正房（门留空）+ 厢房实体 =====
+  // 院墙保留门洞，正房及厢房用完整墙体碰撞。
   const seg = (x1, z1, x2, z2) => {
-    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
-    for (let i = 0; i <= n; i++) houseCols.push({ x: wx + x1 + (x2 - x1) * i / n, z: wz + z1 + (z2 - z1) * i / n, r: 0.35 });
+    const len = Math.hypot(x2 - x1, z2 - z1) * S;
+    const n = Math.max(1, Math.ceil(len / 0.8));
+    for (let i = 0; i <= n; i++) houseCols.push({
+      x: wx + (x1 + (x2 - x1) * i / n) * S,
+      z: wz + (z1 + (z2 - z1) * i / n) * S, r: 0.8
+    });
   };
   seg(-W/2, -D/2, W/2, -D/2);
   seg(-W/2, D/2, -2.0, D/2);
@@ -4108,17 +4233,16 @@ const SY = { x: -110, z: -110 };
   seg(hx - HW/2, hz - HD/2, hx + HW/2, hz - HD/2);
   seg(hx - HW/2, hz - HD/2, hx - HW/2, hz + HD/2);
   seg(hx + HW/2, hz - HD/2, hx + HW/2, hz + HD/2);
-  seg(hx - HW/2, hz + HD/2, hx - 0.85, hz + HD/2);
-  seg(hx + 0.85, hz + HD/2, hx + HW/2, hz + HD/2);
+  seg(hx - HW/2, hz + HD/2, hx + HW/2, hz + HD/2);
   for (const sx of [-1, 1]) {
     const wx2 = sx * 7.7, wz2 = 1.2;
     seg(wx2 - 1.8, wz2 - 3.3, wx2 + 1.8, wz2 - 3.3);
     seg(wx2 - 1.8, wz2 + 3.3, wx2 + 1.8, wz2 + 3.3);
-    seg(wx2 + sx * 1.8, wz2 - 3.3, wx2 + sx * 1.8, wz2 + 3.3);
+    for (const face of [-1, 1]) seg(wx2 + face * 1.8, wz2 - 3.3, wx2 + face * 1.8, wz2 + 3.3);
   }
   // 清走院落范围内的树和石头
-  const inRect = (x, z) => Math.abs(x - SY.x) < W / 2 + 2.5 && Math.abs(z - SY.z) < D / 2 + 2.5;
-  for (let i = trees.length - 1; i >= 0; i--) if (inRect(trees[i].x, trees[i].z)) { scene.remove(trees[i].group); trees.splice(i, 1); }
+  const inRect = (x, z) => Math.abs(x - SY.x) < W * S / 2 + 3 && Math.abs(z - SY.z) < D * S / 2 + 5;
+  for (let i = trees.length - 1; i >= 0; i--) if (!trees[i].cherry && inRect(trees[i].x, trees[i].z)) { scene.remove(trees[i].group); trees.splice(i, 1); }
   for (let i = rocks.length - 1; i >= 0; i--) if (inRect(rocks[i].x, rocks[i].z)) { scene.remove(rocks[i].mesh); rocks.splice(i, 1); }
 }
 // ---------- 蘑菇林调酒屋：密林中的蘑菇小屋 + 调酒师（系统层玩法，剧情永不提及） ----------
@@ -4428,10 +4552,10 @@ barPanel.addEventListener('pointerdown', e => {
   const HW = 5, HD = 4.4, HH = 3, DOOR_W = 2.2; // 门洞 2.2m，保证走得进去
   const spots = [[-90, 63], [-114, 81], [-63, 93]];
   for (const [hx, hz] of spots) {
-    if (!regionAt(hx, hz) || regionAt(hx, hz).id !== 'r3') continue;
+    if (!inPoly(hx, hz, WINDMILL_POLY)) continue;
     if(Math.hypot(hx-FW.x,hz-FW.z)<20)continue;
     if (Math.hypot(hx + 40, hz - 80) < 22) continue; // 避开原风车小屋
-    if (trees.some(t => Math.hypot(t.x - hx, t.z - hz) < 9)) continue;
+    if (trees.some(t => Math.hypot(t.x - hx, t.z - hz) < 3.7)) continue;
     if (houses.some(h => Math.hypot(h.x - hx, h.z - hz) < 20)) continue;
     const g = new THREE.Group();
     const mk = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallM); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
@@ -4469,18 +4593,59 @@ barPanel.addEventListener('pointerdown', e => {
 }
 
 // ---------- 樱花林日式大木屋：推门可入，里面空荡荡 ----------
-const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, hd: 6.5}; // 进屋镜头状态 + 屋檐灯笼
+function makeGardenWood() {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  for (let i=0;i<8;i++) {
+    const x=i*32;
+    ctx.fillStyle=['#aa7251','#b9845d','#a46a4a','#ae7653'][i%4];
+    ctx.fillRect(x,0,32,256);
+    ctx.fillStyle='#69402f';
+    ctx.fillRect(x,0,2,256);
+    for (let j=1;j<6;j++) {
+      ctx.strokeStyle=j%2?'#e4ad78':'#875135';
+      ctx.globalAlpha=0.33;
+      ctx.beginPath();
+      for (let y=0;y<=256;y+=8) {
+        const v=x+j*5+1.9*Math.sin(y/20+j*1.45+i);
+        if(y===0) ctx.moveTo(v,y); else ctx.lineTo(v,y);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
+  return canvas;
+}
+
+const jpHouse = {
+  fade:0, meshes:[], lanterns:[], jx:JAPANESE_GARDEN.x, jz:JAPANESE_GARDEN.z,
+  hw:7.5*JAPANESE_GARDEN.buildingScale, hd:6.5*JAPANESE_GARDEN.buildingScale
+}; // 进屋镜头状态 + 屋檐灯笼
 {
   const jx = jpHouse.jx, jz = jpHouse.jz;
   const pillarM = mat(0x4a3222, false, {roughness:0.85});
-  const jWallM = mat(0xf7f2e8, false, {roughness:0.9});
+  const woodGrain = new THREE.CanvasTexture(makeGardenWood());
+  woodGrain.colorSpace = THREE.SRGBColorSpace;
+  const jWallM = mat(0xe1bc9a, false, {map:woodGrain, roughness:0.78});
   const jFloorM = mat(0x9a6a3a, false, {roughness:0.9});
-  const jRoofM = mat(0x37424d, false, {roughness:0.7, side:THREE.DoubleSide});
   const HW2 = 15, HD2 = 13, HH2 = 7, DOOR2 = 3.5; // 15×13m 大宅，墙高7，屋顶到12m
   const g = new THREE.Group();
+  const scale = JAPANESE_GARDEN.buildingScale;
+  g.scale.set(scale,1,scale);
   const mk = (w, h, d, x, y, z, m) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || jWallM); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); jpHouse.meshes.push(mesh); return mesh; };
+  for (const side of [-1, 1]) {
+    const x=side*4.4;
+    const lanternM=mat(0xffd184,false,{emissive:0xff9f42,emissiveIntensity:0.62});
+    const lantern=fwMesh(g,new THREE.SphereGeometry(0.47,14,9),lanternM,x,3.15,7.1);
+    lantern.scale.y=1.26;
+    jpHouse.lanterns.push(lantern);
+    for (const y of [2.58,3.72])
+      fwMesh(g,new THREE.CylinderGeometry(0.27,0.29,0.09,12),pillarM,x,y,7.1);
+    fwMesh(g,new THREE.CylinderGeometry(0.025,0.025,1.13,6),pillarM,x,4.27,7.1);
+  }
   const jFloor = mk(HW2, 0.12, HD2, 0, 0.06, 0, jFloorM); // 木地板（与地面齐平，不绊脚）
-  jpHouse.meshes.shift(); // 地板保持实心不淡出
+  jpHouse.meshes.splice(jpHouse.meshes.indexOf(jFloor),1); // 地板保持实心不淡出
   mk(HW2, HH2, 0.3, 0, HH2/2 + 0.12, -HD2/2);         // 后墙
   // 左右墙：每侧前后各一扇大镂空窗（真窗洞，木格通透可看穿）
   const WW = 4.4, WS = 1.0, WT = 4.6;                 // 窗洞宽 / 窗台高 / 窗顶高
@@ -4514,11 +4679,87 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, HH2 + 0.3, 10), pillarM);
     col.position.set(px, (HH2 + 0.3)/2, pz); col.castShadow = true; g.add(col); jpHouse.meshes.push(col);
   }
-  // 屋顶：双层飞檐（下檐宽出很多，日式大屋顶），总高到 12m
-  const roofLow = new THREE.Mesh(new THREE.ConeGeometry(16.7, 2.4, 4), jRoofM);
-  roofLow.position.y = HH2 + 1.2; roofLow.rotation.y = Math.PI/4; roofLow.castShadow = true; g.add(roofLow); jpHouse.meshes.push(roofLow);
-  const roofTop = new THREE.Mesh(new THREE.ConeGeometry(11.6, 4.4, 4), jRoofM);
-  roofTop.position.y = HH2 + 2.8; roofTop.rotation.y = Math.PI/4; roofTop.castShadow = true; g.add(roofTop); jpHouse.meshes.push(roofTop);
+  const roof = gardenRoof(HW2, HD2, {rise:3.5, lift:0.64, overhang:1.12});
+  roof.position.y = HH2 + 0.12;
+  g.add(roof);
+  // 上枋盖住瓦顶底面和木墙之间的高度差，梁下保留窗洞与门口。
+  for (const side of [-1,1]) {
+    mk(HW2+0.15,0.83,0.29,0,HH2+0.44,side*HD2/2,pillarM);
+    mk(0.29,0.83,HD2-0.20,side*HW2/2,HH2+0.44,0,pillarM);
+  }
+  roof.traverse(o => { if (o.isMesh) jpHouse.meshes.push(o); });
+  // 唐破风门檐的正面弧线向中央拱起，在两端回翘。
+  const gableHalf=3.05;
+  const gableY=u=>4.72+1.62*Math.exp(-3.75*u*u)+0.27*Math.pow(Math.abs(u),6);
+  const ridgePoints=[], lowerPoints=[], gablePos=[], gableUV=[], gableIdx=[];
+  for (let i=0;i<=32;i++) {
+    const u=i/16-1, x=u*gableHalf, y=gableY(u);
+    ridgePoints.push(new THREE.Vector3(x,y,8.94));
+    lowerPoints.push(new THREE.Vector3(x,y-0.17,8.96));
+    gablePos.push(x,y,8.94,x,y+0.59,6.79);
+    gableUV.push(i/10,0,i/10,0.9);
+    if(i<32) gableIdx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+  }
+  const gableGeo=new THREE.BufferGeometry();
+  gableGeo.setAttribute('position',new THREE.Float32BufferAttribute(gablePos,3));
+  gableGeo.setAttribute('uv',new THREE.Float32BufferAttribute(gableUV,2));
+  gableGeo.setIndex(gableIdx);
+  gableGeo.computeVertexNormals();
+  const hoodM=roof.children[0].material.clone();
+  hoodM.side=THREE.DoubleSide;
+  const hood=fwMesh(g,gableGeo,hoodM,0,0,0);
+  hood.castShadow=true;
+  jpHouse.meshes.push(hood);
+  function gableTrim(points,radius,material) {
+    const curve=new THREE.CatmullRomCurve3(points);
+    jpHouse.meshes.push(fwMesh(g,new THREE.TubeGeometry(curve,48,radius,7,false),material,0,0,0));
+  }
+  gableTrim(ridgePoints,0.14,hoodM);
+  gableTrim(lowerPoints,0.085,jFloorM);
+  for (let i=0;i<=16;i++) {
+    const u=i/8-1,x=u*gableHalf,y=gableY(u);
+    fwRod(g,[x,y-0.24,8.76],[x,y+0.23,7.05],0.041,pillarM);
+  }
+  const crest=mat(0xf5c078,false,{metalness:0.27,roughness:0.52});
+  for (let i=0;i<5;i++) {
+    const angle=i*Math.PI*2/5;
+    const petal=fwMesh(g,new THREE.SphereGeometry(0.14,10,7),crest,
+      Math.sin(angle)*0.21,5.88+Math.cos(angle)*0.21,8.91);
+    petal.scale.set(0.78,1.48,0.20);
+    petal.rotation.z=-angle;
+    jpHouse.meshes.push(petal);
+  }
+
+  const paperM = mat(0xffdfb6, false, {emissive:0xffb668, emissiveIntensity:0.24});
+  for (const side of [-1, 1]) {
+    const x = side * 4.65;
+    mk(4.9, 4.05, 0.24, x, 3.04, 6.68, pillarM);
+    mk(4.58, 3.72, 0.18, x, 3.04, 6.82, paperM);
+    for (let i = -3; i <= 3; i++) mk(0.09, 3.72, 0.08, x + i * 0.57, 3.04, 6.94, pillarM);
+    for (let i = -2; i <= 2; i++) mk(4.58, 0.08, 0.08, x, 3.04 + i * 0.58, 6.94, pillarM);
+  }
+  const veranda = fwMesh(g,new THREE.BoxGeometry(16.5,0.28,2.72),jFloorM,0,0.18,7.64);
+  veranda.receiveShadow = true;
+  // 外廊有横木栏杆，中间踏步正对门口，人物可从砂庭走进屋内。
+  for (const side of [-1,1]) {
+    for (const x of [2.45,4.2,6.15,8.08]) {
+      mk(0.17,0.96,0.20,side*x,0.72,8.78,pillarM);
+      houseCols.push({x:jx+scale*side*x,z:jz+scale*8.78,r:0.20});
+    }
+    for (const y of [0.61,1.08]) mk(5.72,0.11,0.17,side*5.26,y,8.78,pillarM);
+    for (let i=0;i<=8;i++) houseCols.push({x:jx+side*(2.35+i*0.78)*scale,z:jz+8.78*scale,r:0.22});
+    for (const x of [3.2,7.1])
+      fwMesh(g,new THREE.BoxGeometry(0.69,0.23,0.60),mat(0x94898a),side*x,0.12,8.18);
+  }
+  for (let i=0;i<3;i++) {
+    const step=fwMesh(g,new THREE.BoxGeometry(3.85,0.14+i*0.007,0.44),jFloorM,0,0.05+i*0.077,9.79-i*0.42);
+    step.receiveShadow=true;
+  }
+  for (const side of [-1, 1]) {
+    mk(1.26, 0.76, 0.08, side * 0.68, 3.05, 6.76, mat(0xe98ca8));
+    const blossom = fwMesh(g, new THREE.CircleGeometry(0.14, 6), mat(0xffe3ea), side * 0.68, 3.05, 6.81);
+    jpHouse.meshes.push(blossom);
+  }
   // 门口一对石灯笼
   for (const side of [-1, 1]) {
     const lan = new THREE.Group();
@@ -4579,40 +4820,57 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   lampBulb.position.set(-3.5, HH2 - 0.8, -2.5); g.add(lampBulb);
   const lampLight = new THREE.PointLight(0xffd9a0, 14, 20, 1.6);
   lampLight.position.set(-3.5, HH2 - 0.9, -2.5); g.add(lampLight);
-  // 屋前枯山水庭院：白砂耙纹 + 石组 + 木边框
+  // 屋前枯山水庭院：浅砂、同心耙纹与苔石
   const kare = new THREE.Group();
-  const gravel = new THREE.Mesh(new THREE.BoxGeometry(11, 0.06, 4.6), mat(0xdcd9cc, false, {roughness:1}));
-  gravel.position.set(0, 0.03, 5.7); gravel.receiveShadow = true; kare.add(gravel);
-  const rakeM = mat(0xc9c5b6, false, {roughness:1});
-  for (let i = 0; i < 12; i++) {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.02, 0.07), rakeM);
-    line.position.set(0, 0.065, 3.7 + i * 0.36); kare.add(line);
+  kare.scale.set(1.05,1,1.02);
+  const gravel = fwMesh(kare,new THREE.CylinderGeometry(1,1,0.08,48),
+    mat(0xe8cfb2,false,{roughness:1}),0,0.07,11.07);
+  gravel.scale.set(6.25,1,2);
+  gravel.receiveShadow=true;
+  const rakeM=mat(0xbda38e,false,{roughness:1});
+  const grain=new THREE.TorusGeometry(1,0.014,5,48);
+  for (const x of [-2.9,2.35]) {
+    for (let ring=1;ring<=6;ring++) {
+      const line=fwMesh(kare,grain,rakeM,x,0.116,11.07);
+      line.rotation.x=-Math.PI/2;
+      line.scale.set(ring*0.45,ring*0.30,1);
+    }
   }
-  const rockM = mat(0x9a9a94, false, {roughness:0.95});
-  for (const [rx, rz, rs] of [[-2.4, 5.1, 0.5], [0.7, 6.4, 0.36], [2.6, 4.9, 0.28]]) {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockM);
-    rock.position.set(rx, rs * 0.45, rz); rock.scale.y = 0.7; rock.castShadow = true; kare.add(rock);
+  const rockM=mat(0x898589,false,{roughness:0.95});
+  const mossM=mat(0x788c43,false,{roughness:0.94});
+  for (const [x,z,size] of [[-2.9,8.65,0.73],[-2.1,8.9,0.34],[2.38,8.65,0.59],[3.02,8.37,0.28]]) {
+    const rock=fwMesh(kare,new THREE.DodecahedronGeometry(size),rockM,x,size*0.54,z+2.42);
+    rock.rotation.y=x;
+    rock.castShadow=true;
+    const moss=fwMesh(kare,new THREE.DodecahedronGeometry(size*0.78),mossM,x+0.09,size*0.95,z+2.38);
+    moss.scale.y=0.28;
   }
-  const borderM = mat(0x5a3a26, false, {roughness:0.9});
-  for (const [bw, bd, bx, bz] of [[11.3, 0.14, 0, 3.36], [11.3, 0.14, 0, 8.04], [0.14, 4.8, -5.58, 5.7], [0.14, 4.8, 5.58, 5.7]]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.18, bd), borderM);
-    b.position.set(bx, 0.09, bz); b.castShadow = true; kare.add(b);
-  }
-  kare.position.set(jx, groundHeight(jx, jz), jz + 3.4); // 房子变大后庭院外移，不压前墙
+  kare.position.set(jx,groundHeight(jx,jz),jz);
   scene.add(kare);
+  // 石阶旁的纸灯和低矮花丛提供前景，保留中央入口。
+  for (const side of [-1,1]) {
+    const x=jx+side*4.25,z=jz+10.2;
+    const stone=mat(0x8e8686,false,{roughness:0.9});
+    fwMesh(scene,new THREE.BoxGeometry(0.72,0.19,0.71),stone,x,0.10,z);
+    fwMesh(scene,new THREE.CylinderGeometry(0.17,0.27,0.76,6),stone,x,0.55,z);
+    fwMesh(scene,new THREE.BoxGeometry(0.54,0.48,0.54),
+      mat(0xffdc9a,false,{emissive:0xffa031,emissiveIntensity:0.63}),x,1.07,z);
+    fwMesh(scene,new THREE.ConeGeometry(0.57,0.40,4),stone,x,1.50,z).rotation.y=Math.PI/4;
+    houseCols.push({x,z,r:0.34});
+  }
   // 屋檐灯笼：挂在檐下，晚上自动点亮
   const eLanM = mat(0xffe6b0, false, {emissive:0xffc46b, emissiveIntensity:0.15});
   const stringM = mat(0x4a3222, false, {roughness:1});
-  for (const [lx, lz] of [[-8.3, 11.6], [-2.8, 11.6], [2.8, 11.6], [8.3, 11.6], [-11.6, 0], [11.6, 0]]) {
+  for (const [lx, lz] of [[-7.3, 7.45], [-2.3, 7.45], [2.3, 7.45], [7.3, 7.45], [-8.05, 0], [8.05, 0]]) {
     const str = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 6), stringM);
     str.position.set(lx, HH2 - 0.1, lz); g.add(str);
-    const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 10), eLanM);
-    lan.position.set(lx, HH2 - 0.41, lz); g.add(lan); jpHouse.lanterns.push(lan);
+    const lan = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8), eLanM);
+    lan.position.set(lx, HH2 - 0.62, lz); g.add(lan); jpHouse.lanterns.push(lan);
   }
   // 沿墙布碰撞点（门洞留空），屋里空荡荡随便逛
   const seg2 = (x1, z1, x2, z2) => {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
-    for (let i = 0; i <= n; i++) houseCols.push({x: jx + x1 + (x2 - x1) * i / n, z: jz + z1 + (z2 - z1) * i / n, r: 0.3});
+    for (let i = 0; i <= n; i++) houseCols.push({x: jx + scale*(x1 + (x2 - x1) * i / n), z: jz + scale*(z1 + (z2 - z1) * i / n), r: 0.34});
   };
   seg2(-HW2/2, -HD2/2, HW2/2, -HD2/2);
   seg2(-HW2/2, -HD2/2, -HW2/2, HD2/2);
@@ -4620,10 +4878,382 @@ const jpHouse = {fade: 0, meshes: [], lanterns: [], jx: -67, jz: -60, hw: 7.5, h
   seg2(-HW2/2, HD2/2, -DOOR2/2, HD2/2);
   seg2(DOOR2/2, HD2/2, HW2/2, HD2/2);
 }
+const sakuraStreams = [];
+const sakuraVisitors = [];
+const sakuraInteract = document.createElement('button');
+sakuraInteract.type = 'button';
+sakuraInteract.style.cssText = 'position:fixed;left:50%;bottom:158px;transform:translateX(-50%);z-index:12;padding:9px 15px;border:1px solid #f7c1d2;border-radius:12px;background:#432934;color:#fff1f6;font:inherit;touch-action:manipulation';
+sakuraInteract.hidden = true;
+document.body.append(sakuraInteract);
+sakuraInteract.addEventListener('click', () => { if (!over) interactSakura(); });
+
+{
+  const wood = mat(0x824d36);
+  const trim = mat(0x533342);
+  const pale = mat(0xffdeb9, false, {emissive:0xffa558, emissiveIntensity:0.26});
+  const stone = mat(0x9c9093);
+  const moss = mat(0x789a4e);
+  const root = new THREE.Group();
+  scene.add(root);
+  const block = (group, x, y, z, w, h, d, m) => {
+    const part = fwMesh(group, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+    part.receiveShadow = true;
+    return part;
+  };
+  const lamp = (g, x, z, y = 0) => {
+    block(g, x, y + 0.39, z, 0.3, 0.78, 0.3, stone);
+    block(g, x, y + 0.89, z, 0.49, 0.34, 0.49, pale);
+    fwMesh(g, new THREE.ConeGeometry(0.47, 0.3, 4), trim, x, y + 1.21, z).rotation.y = Math.PI/4;
+    houseCols.push({x, z, r:0.24});
+  };
+
+  // 保留樱花林的粉色地皮，在溪内以草苔和砂石塑出小院。
+  for (const [x,z,w,d] of [[-10,-1,7.3,9],[-11,9,4.1,3.8],[12,7,7,4.1],[19,-2,3.1,5.6]]) {
+    const meadow=fwMesh(root,new THREE.CylinderGeometry(1,1,0.044,30),moss,
+      jpHouse.jx+x,0.078,jpHouse.jz+z);
+    meadow.scale.set(w,1,d);
+    meadow.receiveShadow=true;
+  }
+  // 小屋东侧是开敞茶亭和有瓦廊，门前留出通向溪桥的空间。
+  const annex = new THREE.Group();
+  const teaScale = JAPANESE_GARDEN.buildingScale;
+  annex.position.set(jpHouse.jx + 14.8, 0, jpHouse.jz+0.35);
+  annex.scale.set(teaScale,1,teaScale);
+  root.add(annex);
+  block(annex, 0, 0.13, 0, 9.6, 0.24, 8.1, wood);
+  block(annex, 0, 1.85, -3.68, 9.2, 3.5, 0.18, wood);
+  block(annex, 0, 1.91, -3.56, 8.5, 2.8, 0.1, pale);
+  for (const x of [-4.48, 4.48]) {
+    for (const z of [-3.66, 0, 3.62]) block(annex, x, 2.12, z, 0.24, 4, 0.24, trim);
+    for (const z of [-2.2, 1.85]) block(annex, x, 0.6, z, 0.15, 0.73, 2.8, wood);
+    fwMesh(annex, new THREE.SphereGeometry(0.31, 12, 8), pale, x * 0.83, 3.62, 3.61);
+  }
+  const shojiRing = fwMesh(annex, new THREE.TorusGeometry(1.13, 0.076, 10, 32), trim, 0, 2.04, -3.47);
+  shojiRing.castShadow = true;
+  for (const v of [-0.65, -0.33, 0, 0.33, 0.65]) {
+    const chord = 2 * Math.sqrt(1.11 ** 2 - v ** 2);
+    block(annex, v, 2.04, -3.46, 0.055, chord, 0.06, trim);
+    block(annex, 0, 2.04 + v, -3.45, chord, 0.055, 0.06, trim);
+  }
+  for (const x of [-3.7, 3.7]) {
+    const lantern=fwMesh(annex,new THREE.SphereGeometry(0.39,14,10),pale,x,2.95,4);
+    lantern.scale.y=1.20;
+    fwMesh(annex,new THREE.CylinderGeometry(0.025,0.025,0.63,6),trim,x,3.67,4);
+  }
+  const teaLight=new THREE.PointLight(0xffc078,13,11,1.8);
+  teaLight.position.set(0,3.1,2.1);
+  annex.add(teaLight);
+  const annexRoof = gardenRoof(9.5, 7.6, {rise:2.05, lift:0.35, overhang:0.8});
+  annexRoof.position.y = 4.13;
+  annex.add(annexRoof);
+  for (const side of [-1,1]) {
+    block(annex,0,4.12,side*3.67,9.29,1.14,0.24,trim);
+    block(annex,side*4.48,4.12,0,0.24,1.14,7.35,trim);
+  }
+  block(annex, -0.4, 0.65, -1.4, 2.6, 0.14, 1.35, trim);
+  block(annex, -0.4, 0.38, -1.4, 0.42, 0.51, 0.42, wood);
+  for (const x of [-1.05, -0.36, 0.48])
+    fwMesh(annex, new THREE.CylinderGeometry(0.16, 0.12, 0.23, 12), pale, x, 0.84, -1.45);
+  const teaCollider = (x,z,r) => houseCols.push({x:annex.position.x+x*teaScale,z:annex.position.z+z*teaScale,r});
+  for (let x = -4.5; x <= 4.6; x += 0.55) teaCollider(x, -3.68, 0.2);
+  for (const x of [-4.5, 4.5])
+    for (let z = -3.5; z <= 3.7; z += 0.6) teaCollider(x, z, 0.2);
+  teaCollider(-0.4, -1.4, 1);
+
+  const walkway=new THREE.Group();
+  walkway.position.set(jpHouse.jx+9.5,0,jpHouse.jz+5.5);
+  root.add(walkway);
+  const corridor=gardenRoof(5.2,3.05,{rise:0.73,lift:0.27,overhang:0.48});
+  corridor.position.y=3.65;
+  walkway.add(corridor);
+  for (const z of [-1.42,1.42]) block(walkway,0,3.74,z,5.45,0.77,0.24,trim);
+  for (const x of [-2.6,2.6]) block(walkway,x,3.74,0,0.24,0.77,2.84,trim);
+  block(walkway,0,0.18,0,6.45,0.29,3.18,wood);
+  for (const x of [-2.6,0,2.6]) {
+    for (const z of [-1.42,1.42]) {
+      block(walkway,x,1.94,z,0.20,3.39,0.20,trim);
+      fwRod(walkway,[x,2.78,z],[x+(x>0?-0.55:0.55),3.47,z],0.09,wood);
+    }
+  }
+  for (const y of [0.71,1.13]) block(walkway,0,y,-1.42,5.17,0.11,0.14,wood);
+  for (const x of [-1.23,1.23]) fwMesh(walkway,new THREE.SphereGeometry(0.25,12,8),pale,x,2.92,1.39);
+
+  for (const [x,z] of [[-7,11],[5,10],[15,8],[-13,7],[20,2],[-10,2]]) lamp(root, jpHouse.jx+x, jpHouse.jz+z);
+
+  // 山顶小亭与岸边花草延续参考图的木作和叠石轮廓。
+  const pavilion = new THREE.Group();
+  const {x:hillX,z:hillZ,width:deckW,depth:deckD,deck} = HILL_PAVILION;
+  pavilion.position.set(hillX,deck-0.23,hillZ);
+  root.add(pavilion);
+  block(pavilion,0,0.10,0,deckW,0.26,deckD,wood);
+  for (const x of [-2.42,2.42]) for (const z of [-2.06,2.06]) {
+    block(pavilion,x,1.77,z,0.21,3.1,0.21,trim);
+    houseCols.push({x:hillX+x,z:hillZ+z,r:0.22});
+  }
+  for (const z of [-2.06,2.06]) block(pavilion,0,3.40,z,5.12,0.86,0.24,trim);
+  for (const x of [-2.42,2.42]) block(pavilion,x,3.40,0,0.25,0.86,4.19,trim);
+  const hillRoof=gardenRoof(5.08,4.35,{rise:1.20,lift:0.25,overhang:0.46});
+  hillRoof.position.y=3.38;
+  pavilion.add(hillRoof);
+  fwMesh(pavilion,new THREE.SphereGeometry(0.24,12,8),pale,0,2.71,0);
+  block(pavilion,0,0.57,-1.79,3.52,0.15,0.51,trim);
+  for (const x of [-1.35,1.35]) block(pavilion,x,0.35,-1.79,0.22,0.43,0.42,wood);
+  for (let i=0;i<6;i++) {
+    const z=hillZ+deckD/2+0.34+i*0.66;
+    const y=groundHeight(hillX,z);
+    block(root,hillX,y+0.04,z,2.49,0.13,0.61,stone).rotation.y=Math.sin(i)*0.06;
+  }
+
+  const flowerBeds=[[-14,-7],[-15,5],[-12,9],[-5,10],[-4,13],[3,12],[6,11],
+    [12,10],[16,8],[21,5],[22,-2],[16,-6],[-18,-4],[-17,9],[-6,14]];
+  const leaves=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),mat(0x688638),flowerBeds.length*9);
+  const blooms=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),mat(0xffffff),flowerBeds.length*9);
+  const flowers=[0xffb1ca,0xffd9dc,0xc79bef,0xfcdfb4].map(c=>new THREE.Color(c));
+  const flowerPose=new THREE.Object3D();
+  flowerBeds.forEach(([dx,dz],bed)=>{
+    for (let j=0;j<9;j++) {
+      const a=j*2.39996+bed, spread=0.34*Math.sqrt(j);
+      const x=jpHouse.jx+dx+Math.sin(a)*spread,z=jpHouse.jz+dz+Math.cos(a)*spread;
+      const y=groundHeight(x,z), height=0.27+0.14*Math.sin(j*2.5)**2;
+      const i=bed*9+j;
+      flowerPose.position.set(x,y+height*0.45,z);
+      flowerPose.scale.set(0.16,height*0.71,0.13);
+      flowerPose.rotation.set(0,0,0.28*Math.sin(a));
+      flowerPose.updateMatrix();
+      leaves.setMatrixAt(i,flowerPose.matrix);
+      flowerPose.position.y=y+height+0.09;
+      flowerPose.scale.set(0.15,0.081,0.13);
+      flowerPose.updateMatrix();
+      blooms.setMatrixAt(i,flowerPose.matrix);
+      blooms.setColorAt(i,flowers[(bed+j)%flowers.length]);
+    }
+  });
+  root.add(leaves,blooms);
+
+  // 用闭合溪道围合主屋、茶亭和枯山水；桥、岸石和漂流物沿同一条曲线布置。
+  const gx = jpHouse.jx, gz = jpHouse.jz;
+  const channels = [[-19,-7],[-15,-15.5],[-6,-14],[5,-11],[16,-10],[23,-7],[24,1],
+    [23,9],[19,14],[9,15],[-2,15],[-13,14],[-19,9],[-21,1]];
+  const creek = new THREE.CatmullRomCurve3(channels.map(([x,z]) => new THREE.Vector3(gx+x*JAPANESE_GARDEN.waterScale,0,gz+z*JAPANESE_GARDEN.waterScale)), true);
+  const foam = mat(0xe1fff7, false, {emissive:0x81d3d3, emissiveIntensity:0.38});
+  const floating = mat(0xffb4d1, false, {side:THREE.DoubleSide});
+  const current = new THREE.MeshPhysicalMaterial({color:0x40b6bf, roughness:0.25, metalness:0.1,
+    clearcoat:0.7, side:THREE.DoubleSide});
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const samples = 168;
+  const points = Array.from({length:samples}, (_, i) => creek.getPointAt(i/samples));
+  const normals = points.map((p,i) => {
+    const tangent = points[(i+1)%samples].clone().sub(points[(i+samples-1)%samples]).normalize();
+    return new THREE.Vector3(-tangent.z,0,tangent.x);
+  });
+  const bridges = [[-8,15],[24,5],[-20,5]].map(([x,z]) =>
+    points.reduce((best,p,i) => Math.hypot(p.x-gx-x,p.z-gz-z) < Math.hypot(points[best].x-gx-x,points[best].z-gz-z) ? i : best, 0));
+  const nearBridge = i => bridges.some(b => Math.min(Math.abs(i-b),samples-Math.abs(i-b)) <= 2);
+  const width = i => 1.67 + Math.sin(i*0.15)*0.22;
+  const verts = [], faces = [];
+  const bankRocks = [[], []];
+  for (let i=0; i<=samples; i++) {
+    const k=i%samples, p=points[k], n=normals[k], w=width(k);
+    const y=groundHeight(p.x,p.z)+0.13;
+    verts.push(p.x-n.x*w,y,p.z-n.z*w,p.x+n.x*w,y,p.z+n.z*w);
+    if (i<samples) faces.push(i*2,i*2+2,i*2+1,i*2+1,i*2+2,i*2+3);
+    if (i%2 === 0 && i<samples && !nearBridge(k)) {
+      for (const side of [-1,1]) {
+        const x=p.x+n.x*w*side, z=p.z+n.z*w*side;
+        bankRocks[i%6===0?0:1].push({x,z,i});
+      }
+    }
+  }
+  const placement=new THREE.Object3D();
+  bankRocks.forEach((rocks,index)=>{
+    const bank=new THREE.InstancedMesh(rockGeo,index===0?moss:stone,rocks.length);
+    rocks.forEach(({x,z,i},j)=>{
+      placement.position.set(x,groundHeight(x,z)+0.22,z);
+      placement.scale.set(0.52+0.20*Math.sin(i*0.9)**2,0.33+0.22*Math.cos(i)**2,0.6);
+      placement.rotation.y=i*0.72;
+      placement.updateMatrix();
+      bank.setMatrixAt(j,placement.matrix);
+    });
+    bank.receiveShadow=true;
+    root.add(bank);
+  });
+  const riverGeo=new THREE.BufferGeometry();
+  riverGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  riverGeo.setIndex(faces);
+  riverGeo.computeVertexNormals();
+  root.add(new THREE.Mesh(riverGeo,current));
+
+  for (const index of bridges) {
+    const p=points[index], n=normals[index];
+    const bridge=new THREE.Group();
+    bridge.position.set(p.x,groundHeight(p.x,p.z),p.z);
+    bridge.rotation.y=Math.atan2(-n.z,n.x);
+    root.add(bridge);
+    for (let i=-6; i<=6; i++) {
+      const y=0.07+Math.cos(i/6*Math.PI/2)*0.27;
+      block(bridge,i*0.43,y,0,0.425,0.14,3.7,i%2?wood:trim);
+    }
+    for (const side of [-1,1]) {
+      for (const dx of [-2.6,-1.3,0,1.3,2.6])
+        block(bridge,dx,0.57+0.15*Math.cos(dx/2.6*Math.PI/2),side*1.82,0.16,1.02,0.17,trim);
+      for (let i=-5; i<5; i++) {
+        const x=(i+0.5)*0.52;
+        const rail=block(bridge,x,0.96+0.30*Math.cos(x/2.6*Math.PI/2),side*1.82,0.54,0.12,0.15,wood);
+        rail.rotation.z=-0.18*Math.sin(x/2.6*Math.PI/2);
+      }
+    }
+  }
+
+  // 山脚叠石瀑布把水引到绕屋的溪道。
+  const fallX=gx-14.5*JAPANESE_GARDEN.waterScale, fallZ=gz-13.3*JAPANESE_GARDEN.waterScale;
+  for (const [dx,dz,w,h] of [[-1.2,1,1.3,1.65],[1.15,0.9,1.2,1.28],[-1.5,-0.1,0.95,0.68],[1.3,-0.1,1.1,0.60]]) {
+    const x=fallX+dx,z=fallZ+dz;
+    const rock=fwMesh(root,rockGeo,stone,x,groundHeight(x,z)+h*0.44,z);
+    rock.scale.set(w,h,0.85);
+  }
+  const fallBase=groundHeight(fallX,fallZ);
+  for (let i=0; i<12; i++) {
+    const x=fallX-0.91+i*0.165;
+    const ribbon=block(root,x,fallBase+0.83,fallZ+0.2,0.14,1.67,0.07,i%3===0?foam:current);
+    ribbon.rotation.x=-0.24;
+  }
+  const drops=Array.from({length:18},(_,i)=>fwMesh(root,new THREE.SphereGeometry(0.055,6,5),foam,
+    fallX+Math.sin(i*4.2)*0.92,fallBase,fallZ));
+
+  const driftGeo=new THREE.SphereGeometry(1,7,5);
+  const flow=Array.from({length:90},(_,i)=>{
+    const petal=i%3!==0;
+    const mesh=fwMesh(root,driftGeo,petal?floating:foam,0,0,0);
+    mesh.scale.set(petal?0.144:0.053,0.015,petal?0.078:0.49);
+    return {mesh,petal,phase:(i*0.6180339)%1,side:Math.sin(i*3.7)*1.03};
+  });
+  sakuraStreams.push({
+    blocks(x,z) {
+      if (x<gx-26 || x>gx+29 || z<gz-20 || z>gz+20) return false;
+      let nearest=0, distance=Infinity;
+      for (let i=0;i<samples;i++) {
+        const dd=(x-points[i].x)**2+(z-points[i].z)**2;
+        if (dd<distance) { nearest=i; distance=dd; }
+      }
+      return distance<(width(nearest)+0.16)**2 && !nearBridge(nearest);
+    },
+    update(now) {
+      for (const {mesh,petal,phase,side} of flow) {
+        const k=((phase+now*0.000012)%1)*samples, i=Math.floor(k), next=(i+1)%samples;
+        const f=k-i, p=points[i], q=points[next], n=normals[i];
+        const x=p.x+(q.x-p.x)*f+n.x*side, z=p.z+(q.z-p.z)*f+n.z*side;
+        mesh.position.set(x,groundHeight(x,z)+0.17,z);
+        mesh.rotation.y=petal?now*0.0013+phase*20:Math.atan2(q.x-p.x,q.z-p.z);
+      }
+      drops.forEach((drop,i)=>{
+        const progress=(now*0.0019+i/18)%1;
+        drop.position.y=fallBase+1.66*(1-progress);
+        drop.position.z=fallZ+0.02-progress*0.45;
+      });
+    }
+  });
+
+  // 沿木桥接入别院，外侧石径通向四合院正门。
+  const front=points[bridges[0]], east=points[bridges[1]];
+  for (let i=0;i<7;i++) {
+    const x=front.x+(gx-front.x)*i/7, z=front.z-2.9-i*0.75;
+    block(root,x,groundHeight(x,z)+0.08,z,1.35,0.09,0.7,stone).rotation.y=Math.sin(i)*0.3;
+  }
+  const trail=new THREE.CatmullRomCurve3([
+    [east.x+3.6,east.z],[gx+33,gz+6],[SY.x+4,courtyardGate.z+14],[SY.x,courtyardGate.z+5]
+  ].map(([x,z])=>new THREE.Vector3(x,0,z)));
+  for (let i=0;i<=34;i++) {
+    const p=trail.getPointAt(i/34), v=trail.getTangentAt(i/34);
+    block(root,p.x,groundHeight(p.x,p.z)+0.08,p.z,1.72,0.085,0.74,stone).rotation.y=Math.atan2(v.x,v.z)+Math.sin(i)*0.23;
+  }
+  for (let i = 0; i < 10; i++) {
+    const z = courtyardGate.z + 2 + i * 1.05;
+    const x = SY.x + i * 0.34;
+    block(root, x, groundHeight(x, z) + 0.09, z, 5.8, 0.11, 1.02, stone);
+  }
+  // 清出庭园与入口的步行路线，保留樱树。
+  const gardenFootprint = (x, z) => (x > jpHouse.jx-26 && x < jpHouse.jx+29 && z > jpHouse.jz-16 && z < jpHouse.jz+20)
+    || (Math.abs(x - SY.x) < 7 && z > courtyardGate.z && z < courtyardGate.z + 14);
+  for (let i = trees.length - 1; i >= 0; i--) {
+    const t = trees[i];
+    if (!t.cherry && gardenFootprint(t.x, t.z)) { scene.remove(t.group); trees.splice(i, 1); }
+  }
+  for (let i = rocks.length - 1; i >= 0; i--) {
+    const r = rocks[i];
+    if (gardenFootprint(r.x, r.z)) { scene.remove(r.mesh); rocks.splice(i, 1); }
+  }
+
+  function visitor(x, z, name, color, lines) {
+    const g = new THREE.Group();
+    g.position.set(x, groundHeight(x, z) + 0.16, z);
+    root.add(g);
+    const cloth = mat(color);
+    const skin = mat(0xf4bb9a);
+    const hair = mat(0x41292d);
+    fwMesh(g, new THREE.CylinderGeometry(0.31, 0.56, 1.18, 12), cloth, 0, 0.64, 0);
+    fwMesh(g, new THREE.CylinderGeometry(0.39, 0.42, 0.19, 12), pale, 0, 0.73, 0);
+    fwMesh(g, new THREE.SphereGeometry(0.32, 14, 10), skin, 0, 1.44, 0);
+    fwMesh(g, new THREE.SphereGeometry(0.33, 14, 10), hair, 0, 1.6, -0.09);
+    for (const side of [-1, 1]) {
+      fwMesh(g, new THREE.SphereGeometry(0.035, 8, 6), hair, side*0.1, 1.46, 0.29);
+      const sleeve = fwMesh(g, new THREE.CylinderGeometry(0.14, 0.2, 0.5, 10), cloth, side*0.36, 0.98, 0.07);
+      sleeve.rotation.z = side * 0.28;
+    }
+    houseCols.push({x,z,r:0.52});
+    sakuraVisitors.push({x,z,g,name,lines,next:0});
+  }
+  visitor(jpHouse.jx+16.8, jpHouse.jz+2.9, '茶屋主人', 0xbb5575, ['欢迎来别院。穿过木桥，就能沿溪赏樱。', '后面的小山也开满了樱花，那里能看到整座茶亭。']);
+  visitor(SY.x - 3.15, courtyardGate.z + 3.4, '守院人', 0x54638b, ['四合院在身后。走到朱漆大门前按 E 开门，沿石板路进院。', '庭院中央有樱花石雕，左右两边是厢房与游廊。']);
+}
+
+function nearestSakuraAction() {
+  let target = Math.abs(pos.x - SY.x) < 5.3 && Math.abs(pos.z - courtyardGate.z) < 3.8 ? courtyardGate : null;
+  let nearest = target ? Math.hypot(pos.x - SY.x, pos.z - courtyardGate.z) : 3.1;
+  for (const npc of sakuraVisitors) {
+    const dist = Math.hypot(pos.x - npc.x, pos.z - npc.z);
+    if (dist < nearest && dist < 3.1) { target = npc; nearest = dist; }
+  }
+  return target;
+}
+
+function interactSakura() {
+  const target = nearestSakuraAction();
+  if (!target) return false;
+  if (target === courtyardGate) {
+    if (target.open && Math.abs(pos.z - target.z) < 1.2) {
+      say('先离开门槛，再关门。');
+      return true;
+    }
+    target.open = !target.open;
+    say(target.open ? '院门打开了，可以沿石板路进院。' : '院门关上了。');
+  } else {
+    target.g.rotation.y = Math.atan2(pos.x - target.x, pos.z - target.z);
+    say(`${target.name}：${target.lines[target.next]}`);
+    target.next = (target.next + 1) % target.lines.length;
+  }
+  return true;
+}
+
+function updateSakuraGarden(dt, now) {
+  const target = nearestSakuraAction();
+  sakuraInteract.hidden = over || !target;
+  if (target) {
+    const label = target === courtyardGate ? (target.open ? '关闭院门' : '打开院门') : `和${target.name}交谈`;
+    const caption = `E · ${label}`;
+    if (sakuraInteract.textContent !== caption) sakuraInteract.textContent = caption;
+  }
+  for (const {pivot, side} of courtyardGate.leaves)
+    pivot.rotation.y = THREE.MathUtils.lerp(pivot.rotation.y, courtyardGate.open ? -side * Math.PI/2 : 0, Math.min(1, dt * 6));
+  for (const stream of sakuraStreams) stream.update(now);
+}
+
 function houseDoorDist(h){ return Math.hypot(pos.x - h.x, pos.z - (h.z + 2.2)); }
 
 // 蒲凳位置（世界坐标）：供坐下交互判定
-const cushions = [{x: jpHouse.jx - 2.8, z: jpHouse.jz - 4.4}, {x: jpHouse.jx + 2.8, z: jpHouse.jz - 4.4}];
+const cushions = [-2.8,2.8].map(x=>({
+  x:jpHouse.jx+x*JAPANESE_GARDEN.buildingScale,
+  z:jpHouse.jz-4.4*JAPANESE_GARDEN.buildingScale
+}));
 
 // ---------- 宝箱：每天每间房 55% 概率刷一个，开了就没了，次日再刷 ----------
 const chests = [];
@@ -4649,7 +5279,7 @@ function refreshChests(){
     } else h.chest = null;
   }
   // 樱花林大宅屋内常驻宝箱：每天刷新一个，开了次日再补（垫高 0.12 落在木地板上）
-  const jc = makeChest(jpHouse.jx - 6.2, jpHouse.jz - 5.6);
+  const jc = makeChest(jpHouse.jx - 6.2*JAPANESE_GARDEN.buildingScale, jpHouse.jz - 5.6*JAPANESE_GARDEN.buildingScale);
   jc.g.position.y += 0.12;
   chests.push(jc);
 }
@@ -4837,6 +5467,16 @@ function drawMiniTo(ctx, size, now){
     ctx.fillStyle = '#e8d8ff'; ctx.beginPath(); ctx.arc(px, py, 1.5*s, 0, 7); ctx.fill();
   }
   {const [fx,fy]=w2mS(FW.x,FW.z);ctx.fillStyle='#ffd58a';ctx.strokeStyle='#573c29';ctx.lineWidth=s;ctx.beginPath();ctx.arc(fx,fy,3*s,0,Math.PI*2);ctx.fill();ctx.stroke();if(size>=300){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('摩天轮',fx,fy-9*s);}}
+  if (regionExplored.r2) {
+    ctx.textAlign = 'center';
+    ctx.font = `${Math.max(8, 10*s)}px sans-serif`;
+    for (const [x, z, label] of [[SY.x, courtyardGate.z, '四合院'], [jpHouse.jx, jpHouse.jz, '日式别院'], [WINDMILL.x, WINDMILL.z, '风车小屋']]) {
+      const [mx, my] = w2mS(x, z);
+      ctx.fillStyle = '#a04463';
+      ctx.beginPath(); ctx.arc(mx, my, 2.7*s, 0, Math.PI*2); ctx.fill();
+      if (size >= 300) ctx.fillText(label, mx, my - 5*s);
+    }
+  }
   ctx.fillStyle = '#b06cff'; // 联机伙伴（紫点）
   for (const p of peers.values()) { const [px, py] = w2mS(p.x, p.z); ctx.fillRect(px-1.5*s, py-1.5*s, 3*s, 3*s); }
   const [plx, ply] = w2mS(pos.x, pos.z);
@@ -4902,7 +5542,7 @@ bigMap.addEventListener('pointerdown', () => { bigMapOpen = false; bigMap.style.
 
 // ---------- 联机（Trystero P2P） ----------
 const peers = new Map();
-let mpSend = null, mpTick = 0, mpNick = '', mpRoom = null;
+let mpSend = null, mpNick = '', mpRoom = null;
 window.__mpPeers = peers;
 const mpE = id => document.getElementById(id);
 function makePeerAvatar(cosId){
@@ -4934,49 +5574,216 @@ function makePeerAvatar(cosId){
   g.visible = false; scene.add(g);
   return g;
 }
-mpE('mpBtn').onclick = () => mpE('mpPanel').style.display = 'flex';
-mpE('mpClose').onclick = () => mpE('mpPanel').style.display = 'none';
-mpE('mpName').value = localStorage.getItem('mpName') || '';
-function mpEnter(code){
-  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-  if (code.length < 4) { mpE('mpInfo').textContent = '请输入 4 位房间码'; return; }
-  const nick = (mpE('mpName').value.trim() || '岛民' + (100 + Math.random()*900 | 0)).slice(0, 8);
-  localStorage.setItem('mpName', nick); mpNick = nick;
-  mpE('mpInfo').textContent = '正在连接联机节点…';
-  import('https://esm.sh/trystero@0.21.6/mqtt').then(mod => {
-    if (mpRoom) { try { mpRoom.leave(); } catch(e) {} peers.clear(); }
-    const room = mod.joinRoom({appId: 'starlight-island-3d-mp'}, code);
-    mpRoom = room;
-    const [send, get] = room.makeAction('st');
-    mpSend = send;
-    get((d, pid) => {
-      const isNew = !peers.has(pid);
-      const p = peers.get(pid) || {x: d.x, z: d.z, f: d.f || 0, name: '', seen: 0, avatar: null};
-      p.x = d.x; p.z = d.z; p.f = d.f || 0; p.name = (d.n || '岛民').slice(0, 8);
-      p.cos = (d.k || '').slice(0, 12);
-      p.seen = performance.now(); peers.set(pid, p);
-      if (isNew) { say(`👋 ${p.name} 加入了小岛！`); }
+const PUBLIC_ROOM = 'ISLE';
+const ROOM_PATTERN = /^[A-Z0-9]{4}$/;
+const MP_RELAYS = [
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
+];
+let mpCode = '', mpRequest = 0, mpModule = null, mpPendingRoom = null;
+const MP_PROTOCOL = 'starlight-island-3d-mp/v2';
+const MP_ID = crypto.randomUUID();
+let mpSequence = 0;
+
+function connectIslandRoom(mqtt, code, onState, onLeave) {
+  const topic = `${MP_PROTOCOL}/${code}/state`;
+  const connected = new Set();
+  let ended = false, settle;
+  const ready = new Promise(resolve => { settle = resolve; });
+  const ordering = new Map();
+  const links = MP_RELAYS.map(url => {
+    const client = mqtt.connect(url, {
+      clientId:`isle-${crypto.randomUUID().slice(0,18)}`,
+      protocolVersion:4, clean:true, connectTimeout:7000, reconnectPeriod:2800, resubscribe:false
     });
-    room.onPeerJoin(() => { say('🤝 有伙伴连上了！'); });
-    room.onPeerLeave(pid => { const p = peers.get(pid); if (p) { say(`👋 ${p.name} 离开了小岛`); if (p.avatar) scene.remove(p.avatar); } peers.delete(pid); });
-    mpE('mpPanel').style.display = 'none';
-    mpE('mpTag').style.display = 'block'; mpE('mpTag').textContent = `🌐 房间 ${code}`;
-    mpE('mpInfo').textContent = `已加入房间 ${code}！把链接 ?room=${code} 发给朋友即可一起玩。进度（星星/木头）各自独立。`;
-    say('🌐 联机成功，和小伙伴同岛啦！');
-  }).catch(() => { mpE('mpInfo').textContent = '❌ 联机节点连接失败，请检查网络后重试。'; });
+    client.on('connect', () => {
+      if (ended) return;
+      client.subscribe(topic,{qos:0},(error, granted) => {
+        if (!ended && !error && granted?.[0]?.qos === 0) {
+          connected.add(client);
+          settle(true);
+        }
+      });
+    });
+    client.on('close', () => connected.delete(client));
+    client.on('offline', () => connected.delete(client));
+    client.on('error', () => connected.delete(client));
+    client.on('message',(address,bytes) => {
+      if (ended || address!==topic || bytes.length>768) return;
+      let packet;
+      try { packet=JSON.parse(bytes.toString()); } catch { return; }
+      if (!packet || typeof packet.id!=='string' || packet.id.length!==36 || packet.id===MP_ID
+        || !Number.isSafeInteger(packet.seq) || packet.seq<0) return;
+      if ((ordering.get(packet.id)?.seq ?? -1)>=packet.seq) return;
+      ordering.set(packet.id,{seq:packet.seq,seen:Date.now()});
+      if (packet.leave===true) onLeave(packet.id);
+      else onState(packet.state,packet.id);
+    });
+    return client;
+  });
+  const timeout=setTimeout(()=>settle(false),14000);
+  function publish(packet) {
+    const body=JSON.stringify({id:MP_ID,seq:++mpSequence,...packet});
+    for (const client of connected) if (client.connected) client.publish(topic,body,{qos:0,retain:false});
+  }
+  return {
+    ready:ready.finally(()=>clearTimeout(timeout)),
+    online:()=>connected.size>0,
+    send(state) {
+      if (ended) return;
+      publish({state});
+      if (mpSequence%60===0) {
+        const now=Date.now();
+        for (const [id,packet] of ordering) if (now-packet.seen>60000) ordering.delete(id);
+      }
+    },
+    leave() {
+      if (ended) return;
+      publish({leave:true});
+      ended=true;
+      settle(false);
+      for (const client of links) client.end(!client.connected);
+      connected.clear();
+    }
+  };
+}
+
+
+const mpPanel = mpE('mpPanel');
+const mpTag = mpE('mpTag');
+const mpInfo = mpE('mpInfo');
+const mpInput = mpE('mpCode');
+
+function mpRoomLabel() {
+  const label = mpCode === PUBLIC_ROOM ? '公共房间' : `房间 ${mpCode}`;
+  const ready = mpRoom?.online();
+  const text = mpRoom ? `🌐 ${label} · ${ready || peers.size ? peers.size + 1 : '连接中'}`
+    : `🌐 ${mpCode ? '重试联机' : '联机连接中'}`;
+  if (mpTag.textContent !== text) mpTag.textContent = text;
+}
+function mpRemovePeer(id) {
+  const p = peers.get(id);
+  if (p?.avatar) scene.remove(p.avatar);
+  peers.delete(id);
+}
+function mpOpen() {
+  mpPanel.style.display = 'flex';
+  if (!mpCode) mpInfo.textContent = '正在自动进入公共房间，也可以创建房间或输入房间码。';
+}
+mpE('mpBtn').onclick = mpTag.onclick = mpOpen;
+mpE('mpClose').onclick = () => { mpPanel.style.display = 'none'; };
+mpPanel.addEventListener('click', e => { if (e.target === mpPanel) mpPanel.style.display = 'none'; });
+mpPanel.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Escape') mpPanel.style.display = 'none';
+  if (e.key === 'Enter' && e.target === mpInput) mpE('mpJoin').click();
+});
+try { mpE('mpName').value = localStorage.getItem('mpName') || ''; } catch {}
+function mpName() {
+  const input=mpE('mpName');
+  const nick=(input.value.trim() || mpNick || '岛民' + (100 + Math.random()*900 | 0)).slice(0,8);
+  input.value=nick;
+  try { localStorage.setItem('mpName',nick); } catch {}
+  return nick;
+}
+mpE('mpName').onchange = () => { mpNick=mpName(); };
+
+async function mpEnter(rawCode, manual = false) {
+  const code = rawCode.trim().toUpperCase();
+  if (!ROOM_PATTERN.test(code)) {
+    mpInfo.textContent = '请输入 4 位英文字母或数字。';
+    return;
+  }
+  if (mpRoom?.online() && mpCode === code) {
+    mpNick = mpName();
+    mpPanel.style.display = 'none';
+    return;
+  }
+  const request = ++mpRequest;
+  mpPendingRoom?.leave();
+  mpPendingRoom = null;
+  mpInfo.textContent = '正在连接联机节点…';
+  mpTag.style.display = 'block';
+  mpTag.textContent = '🌐 联机连接中';
+  try {
+    mpModule ??= import('https://esm.sh/mqtt@5.17.0').catch(error => {
+      mpModule = null;
+      throw error;
+    });
+    const mod = await mpModule;
+    if (request !== mpRequest) return;
+    const room = connectIslandRoom(mod.default,code,(data,id) => {
+      if (room !== mpRoom || !data || !Number.isFinite(data.x) || !Number.isFinite(data.z)
+        || Math.abs(data.x)>WORLD || Math.abs(data.z)>WORLD) return;
+      const name = typeof data.n === 'string' ? data.n.slice(0,8) : '岛民';
+      const p = peers.get(id) || {};
+      Object.assign(p,{x:data.x,z:data.z,f:Number.isFinite(data.f)?data.f:0, name,
+        cos:typeof data.k==='string'?data.k.slice(0,12):'',seen:performance.now()});
+      peers.set(id,p);
+    },id => {
+      if (room !== mpRoom) return;
+      mpRemovePeer(id);
+      mpRoomLabel();
+    });
+    mpPendingRoom = room;
+    const connected = await room.ready;
+    if (request !== mpRequest) { room.leave(); return; }
+    mpPendingRoom = null;
+    if (!connected) { room.leave(); throw new Error('No MQTT relay subscription'); }
+    mpRoom?.leave();
+    mpRoom = room;
+    mpCode = code;
+    mpNick = mpName();
+    for (const id of peers.keys()) mpRemovePeer(id);
+    mpSend = room.send;
+    mpInput.value = code;
+    const url = new URL(location.href);
+    if (code === PUBLIC_ROOM) url.searchParams.delete('room');
+    else url.searchParams.set('room',code);
+    if (manual) history.replaceState(null,'',url);
+    mpInfo.textContent = code===PUBLIC_ROOM ? '已选公共房间。可留在这里，或创建房间邀请好友。'
+      : `已选房间 ${code}。可复制邀请链接，也可把房间码发给好友。`;
+    if (manual) mpPanel.style.display = 'none';
+    mpRoomLabel();
+    mpBroadcast();
+  } catch (error) {
+    if (request !== mpRequest) return;
+    console.error('Island multiplayer connection failed',error);
+    mpCode ||= code;
+    mpInfo.textContent = '联机连接失败。请从联机面板重试公共房间或重新加入。';
+    mpRoomLabel();
+  }
+}
+function mpBroadcast() {
+  if (mpSend) mpSend({x:Math.round(pos.x*10)/10,z:Math.round(pos.z*10)/10,
+    f:player.rotation.y,c:chopT>0,n:mpNick,k:curCos||''});
 }
 mpE('mpCreate').onclick = () => {
-  let c = ''; const ch = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  for (let i = 0; i < 4; i++) c += ch[Math.random()*ch.length | 0];
-  mpE('mpCode').value = c; mpEnter(c);
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), n => alphabet[n%alphabet.length]).join('');
+  mpEnter(code,true);
 };
-mpE('mpJoin').onclick = () => {
-  const c = mpE('mpCode').value.trim().toUpperCase();
-  if (!c) { mpE('mpInfo').textContent = '请先输入 4 位房间码'; return; }
-  mpEnter(c);
+mpE('mpJoin').onclick = () => mpEnter(mpInput.value,true);
+mpE('mpPublic').onclick = () => mpEnter(PUBLIC_ROOM,true);
+mpE('mpCopy').onclick = async () => {
+  if (!mpRoom) { mpInfo.textContent='请先连接房间。'; return; }
+  const url = new URL(location.href);
+  url.searchParams.set('room',mpCode);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    mpInfo.textContent='邀请链接已复制。';
+  } catch { mpInfo.textContent=url.href; }
 };
-const urlRoom = new URLSearchParams(location.search).get('room');
-if (urlRoom) setTimeout(() => mpEnter(urlRoom), 600);
+setInterval(() => {
+  mpBroadcast();
+  const now = performance.now();
+  for (const [id,p] of peers) if (now-p.seen > 20000) mpRemovePeer(id);
+},160);
+setInterval(mpRoomLabel,650);
+addEventListener('pagehide',e=>{ if(!e.persisted) { mpPendingRoom?.leave(); mpRoom?.leave(); } });
+const urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+mpEnter(ROOM_PATTERN.test(urlRoom) ? urlRoom : PUBLIC_ROOM);
 
 // ---------- FPS 显示（P 键切换，性能核验用） ----------
 const fpsBox = document.createElement('div');
@@ -5246,6 +6053,8 @@ function loop(){
       for (const r of rocks) if (!r.dead && Math.hypot(nx - r.x, nz - r.z) < r.r + 0.5) blocked = true; // 石头实体：不再允许跳穿（被挖掉的重生前不挡路）
       for (const c of staticColliders) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true;
       for (const c of houseCols) if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.5) blocked = true; // 房屋墙体实体
+      if (!courtyardGate.open && Math.abs(nx - SY.x) < 6 && Math.abs(nz - courtyardGate.z) < 0.8) blocked = true;
+      if (sakuraStreams.some(stream => stream.blocks(nx, nz))) blocked = true;
       if (Math.hypot(nx - 14, nz - 16) < 8.3 && !onBoat && !onIslet) blocked = true; // 湖盆不可行走（含下沉池壁）
       if (!blocked) { pos.x = nx; pos.z = nz; qWalkAdd(Math.hypot(dx, dz)); }
       player.rotation.y = Math.atan2(dx, dz);
@@ -5525,11 +6334,18 @@ function loop(){
       if (s.position.distanceTo(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z)) < 1.7) collectStar(s);
     }
     // ---- 场景动画 ----
+    updateSakuraGarden(dt, now);
     { // 樱花花瓣飘落
       const arr = petalGeo.attributes.position.array;
       for (let i = 0; i < arr.length; i += 3) {
         arr[i+1] -= dt*2.2; arr[i] += Math.sin(now/1000 + i)*0.012;
-        if (arr[i+1] < 0.1) { arr[i+1] = 6 + Math.random()*4; arr[i] = -70 + (Math.random()-0.5)*44; arr[i+2] = -60 + (Math.random()-0.5)*44; }
+        if (arr[i+1] < groundHeight(arr[i], arr[i+2]) + 0.12) {
+          const [x,z,w,d] = i % 9 === 0 ? [SY.x,SY.z,62,51]
+            : i % 5 === 0 ? [-64,WINDMILL.z,70,48] : [jpHouse.jx+5,jpHouse.jz,53,36];
+          arr[i+1] = 8 + Math.random()*5;
+          arr[i] = x + (Math.random()-0.5)*w;
+          arr[i+2] = z + (Math.random()-0.5)*d;
+        }
       }
       petalGeo.attributes.position.needsUpdate = true;
     }
@@ -5566,6 +6382,11 @@ function loop(){
       regionTick = 0;
       const cr = regionAt(pos.x, pos.z);
       if (cr && !regionExplored[cr.id]) { regionExplored[cr.id] = true; qAdd('rg_' + cr.id); saveNatu(); }
+      if (!regionExplored.r3 && inPoly(pos.x, pos.z, WINDMILL_POLY)) {
+        regionExplored.r3 = true;
+        qAdd('rg_r3');
+        saveNatu();
+      }
       qGrantPending();
       for (const [lid, , lx, lz] of Q_LANDMARKS) {
         if (Math.hypot(pos.x - lx, pos.z - lz) < 12 && now - (qLmLast[lid] || 0) > 30000) { qLmLast[lid] = now; qAdd('lm_' + lid); }
@@ -5579,13 +6400,6 @@ function loop(){
       if (sp.visible) sp.rotation.y = Math.atan2(pos.x - sp.position.x, pos.z - sp.position.z);
     }
     drawMini(now);
-    // 联机：每 0.1s 广播位置与动作，清理 6 秒未更新的伙伴
-    if (mpSend) {
-      mpTick += dt;
-      if (mpTick > 0.1) { mpTick = 0; mpSend({x: Math.round(pos.x*10)/10, z: Math.round(pos.z*10)/10, f: player.rotation.y, c: chopT > 0, n: mpNick, k: curCos || ''}); }
-      const pnow = performance.now();
-      for (const [pid, p] of peers) if (pnow - p.seen > 6000) { if (p.avatar) scene.remove(p.avatar); peers.delete(pid); }
-    }
     for (const p of peers.values()) {
       if (!p.avatar || p.avatarCos !== p.cos) { if (p.avatar) scene.remove(p.avatar); p.avatar = makePeerAvatar(p.cos); p.avatarCos = p.cos; }
       p.avatar.visible = true;
@@ -5730,7 +6544,7 @@ function loop(){
   }
   // 夜晚屋檐灯笼点亮
   {
-    const glow = 0.15 + (1 - bright) * 1.1;
+    const glow = 0.39 + (1 - bright) * 1.06;
     for (const m of jpHouse.lanterns) m.material.emissiveIntensity = glow;
   }
   // 相机跟随
@@ -5741,8 +6555,8 @@ function loop(){
   // 进屋后镜头锁在屋内：不穿墙不出顶，转动视角只看到屋内
   let camInside = false;
   if (jpHouse.fade > 0.05) {
-    cx = Math.max(jpHouse.jx - 6.9, Math.min(jpHouse.jx + 6.9, cx));
-    cz = Math.max(jpHouse.jz - 5.9, Math.min(jpHouse.jz + 5.9, cz));
+    cx = THREE.MathUtils.clamp(cx,jpHouse.jx-jpHouse.hw+0.6,jpHouse.jx+jpHouse.hw-0.6);
+    cz = THREE.MathUtils.clamp(cz,jpHouse.jz-jpHouse.hd+0.6,jpHouse.jz+jpHouse.hd-0.6);
     cy = Math.min(pos.y + 6.4, cy);
     camInside = true;
   }
