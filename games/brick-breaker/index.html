@@ -97,7 +97,7 @@ const arm=new THREE.Group();arm.position.set(k*.32,.96,0);g.add(arm);arm.rotatio
 }
 return {g,limbs};
 }
-const hero=pandaGirl();hero.g.scale.setScalar(1.45);const marker=mesh(new THREE.TorusGeometry(.65,.045,8,40),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.8}),0,.045,0,hero.g);marker.rotation.x=-Math.PI/2;
+const hero=pandaGirl();hero.g.scale.setScalar(.75);const marker=mesh(new THREE.TorusGeometry(.78,.045,8,40),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.8}),0,.045,0,hero.g);marker.rotation.x=-Math.PI/2;
 const npcs=[[-5.6,-5.1,red,'guard'],[5,-4.9,blue,'guard'],[-3,-1.9,cream,'merchant'],[3,-1.8,leaf,'resident'],[-6,-2.3,wood,'resident'],[5,-2.6,cream,'merchant'],[1,-5.4,red,'resident']].map(([x,z,c,r],i)=>({...person(x,z,c,r),x,z,phase:i*1.7,role:r}));
 function lantern(x,z){cyl(x,.65,z,.055,.08,1.3,wood,6);box(x,1.34,z,.25,.32,.25,gold);box(x,1.34,z,.18,.24,.27,mat(0xffdc8a,{emissive:0xffa640,emissiveIntensity:.45}));cone(x,1.57,z,.21,.19,rockDark,4)}
 for(const x of [-5,-2.5,2.5,5])lantern(x,-2.35);
@@ -115,10 +115,33 @@ const ground=new THREE.Group();scene.add(ground);ground.position.y=-19;
 const groundGrass=mat(0x91b65b),dirt=mat(0xbca477),water=mat(0x52a8c5,{roughness:.35}),roofBrown=mat(0x94543c);
 box(0,-.65,0,150,1.3,150,groundGrass,ground);
 function groundTree(x,z,k){cyl(x,.6*k,z,.13*k,.22*k,1.2*k,wood,6,ground);cone(x,1.8*k,z,.9*k,2.5*k,pine,6,ground);cone(x,2.7*k,z,.65*k,1.8*k,pine2,6,ground)}
-function house(x,z,k){box(x,.85*k,z,2.5*k,1.7*k,2*k,cream,ground);const r=cyl(x,2*k,z,0,1.85*k,1.2*k,roofBrown,4,ground);r.rotation.y=Math.PI/4;box(x,.53*k,z+1.01*k,.55*k,1.06*k,.07,wood,ground);box(x-.75*k,1.1*k,z+1.02*k,.4*k,.45*k,.08,blue,ground);box(x+.75*k,1.1*k,z+1.02*k,.4*k,.45*k,.08,blue,ground)}
+const houseWalls=[],houseRoofs=[];
+function house(x,z,k){
+ const h=new THREE.Group();ground.add(h);h.position.set(x,0,z);
+ const w=6*k,d=5.4*k,H=3.6*k,t=.22*k,door=1.65*k,dh=2.45*k;
+ function b(x,y,z,a,b,c,m,p=h){return mesh(new THREE.BoxGeometry(a,b,c),m,x,y,z,p)}
+ function wall(x0,z0,a,c,y=H/2,height=H){b(x0,y,z0,a,height,c,cream);if(y-height/2<1.8)houseWalls.push({x:x+x0,z:z+z0,a:a/2,c:c/2})}
+ b(0,.035,0,w,.07,d,wood);
+ wall(-w/2+t/2,0,t,d);wall(w/2-t/2,0,t,d);wall(0,-d/2+t/2,w,t);
+ const side=(w-door)/2;
+ wall(-(door+side)/2,d/2-t/2,side,t);wall((door+side)/2,d/2-t/2,side,t);
+ wall(0,d/2-t/2,door,t,(H+dh)/2,H-dh);
+ for(const q of [-1,1]){b(q*(door/2+.06),dh/2,d/2+.03,.12,dh,.18,wood);b(q*w*.32,H*.58,d/2+.025,.85*k,1.05*k,.06,blue);b(q*w*.32,H*.58,d/2+.065,.07,1.05*k,.07,wood)}
+ b(0,dh,d/2+.03,door+.24,.14,.18,wood);
+ const roof=new THREE.Group();h.add(roof);const rise=1.65*k,half=w/2+.28*k;
+ for(const q of [-1,1]){const r=b(q*half/2,H+rise/2,0,Math.hypot(half,rise),.18*k,d+.55*k,roofBrown,roof);r.rotation.z=-q*Math.atan2(rise,half)}
+ for(const q of [-1,1]){const shape=new THREE.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(0,rise);shape.closePath();const m=mesh(new THREE.ShapeGeometry(shape),cream,0,H,q*d/2,roof);if(q<0)m.rotation.y=Math.PI}
+ houseRoofs.push({roof,x,z,w,d});
+ // Interior: bed, table, chair and storage.
+ b(-w*.29,.30,-d*.22,1.35*k,.55,2.15*k,wood);b(-w*.29,.63,-d*.22,1.28*k,.15,2.05*k,ivoryHouse);b(-w*.29,.76,-d*.36,1.1*k,.18,.55*k,cream);b(-w*.29,.73,-d*.12,1.3*k,.12,1.15*k,blue);
+ b(w*.28,.82,-d*.20,1.25*k,.14,1.05*k,wood);for(const a of [-1,1])for(const c of [-1,1])b(w*.28+a*.48*k,.39,-d*.20+c*.37*k,.10,.78,.10,wood);
+ b(w*.29,.42,d*.13,.62,.15,.62,wood);b(w*.29,.73,d*.13+.26,.62,.65,.10,wood);
+ b(w*.30,.55,-d*.38,1.25*k,1.1,.52*k,wood);
+}
+const ivoryHouse=mat(0xfff4df);
 box(-21,.025,0,3,.05,105,dirt,ground);box(0,.03,12,105,.06,3,dirt,ground);
-for(let i=0;i<9;i++)house(-29+(i%3)*7,18+Math.floor(i/3)*7,.9+rng(i,55)*.35);
-for(let i=0;i<100;i++){let x=-68+rng(i,72)*136,z=-68+rng(i,83)*136;if(Math.abs(x+21)<4||Math.abs(z-12)<4||(x>-34&&x<-10&&z>14&&z<38)||(x>16&&x<43&&z>-22&&z<5))continue;groundTree(x,z,.8+rng(i,91)*1.2)}
+for(let i=0;i<9;i++)house(-34+(i%3)*11,22+Math.floor(i/3)*11,1+rng(i,55)*.15);
+for(let i=0;i<100;i++){let x=-68+rng(i,72)*136,z=-68+rng(i,83)*136;if(Math.abs(x+21)<4||Math.abs(z-12)<4||(x>-39&&x<-7&&z>17&&z<49)||(x>16&&x<43&&z>-22&&z<5))continue;groundTree(x,z,.8+rng(i,91)*1.2)}
 for(let i=0;i<14;i++){let x=-65+i*10,z=58;const m=mesh(new THREE.ConeGeometry(8+rng(i,61)*5,10+rng(i,62)*12,5),rock,x,5,z,ground);m.rotation.y=i}
 const lake=mesh(new THREE.CylinderGeometry(12,12,.08,18),water,30,.06,-9,ground);lake.scale.z=.72;
 for(let i=0;i<16;i++){const a=i*Math.PI/8;mesh(new THREE.DodecahedronGeometry(.65,0),stone,30+12*Math.cos(a),.35,-9+8.7*Math.sin(a),ground)}
@@ -131,7 +154,7 @@ const travel=document.createElement('button');travel.textContent='前往地面�
 function switchLayer(){onGround=!onGround;const parent=onGround?ground:island;parent.add(hero.g);hero.g.position.set(0,0,onGround?12:-3.2);const p=hero.g.getWorldPosition(new THREE.Vector3());controls.target.copy(p).add(new THREE.Vector3(0,1.4,0));camera.position.copy(controls.target).add(new THREE.Vector3(7,9,-13));controls.update();travel.textContent=onGround?'返回天空岛':'前往地面大陆';document.querySelector('#tip strong').textContent=onGround?'地面大陆 · 森林村庄':'天空双城 · 悬浮岛'}
 travel.onclick=switchLayer;addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat){const p=hero.g.position;if(Math.hypot(p.x,p.z-(onGround?12:-.7))<2.5)switchLayer()}});
 
-function actors(t,dt){let x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));let moving=!!(x||z);if(moving){const forward=camera.position.clone().sub(controls.target);forward.y=0;forward.normalize();const right=new THREE.Vector3(forward.z,0,-forward.x);const v=right.multiplyScalar(x).add(forward.multiplyScalar(z)).normalize();const nx=THREE.MathUtils.clamp(hero.g.position.x+v.x*dt*(onGround?5:3.4),onGround?-70:-6.1,onGround?70:5.8),nz=THREE.MathUtils.clamp(hero.g.position.z+v.z*dt*(onGround?5:3.4),onGround?-70:-5.5,onGround?70:2.2);if(!onGround||((nx-30)**2/144+(nz+9)**2/75>1.05)){hero.g.position.x=nx;hero.g.position.z=nz;}hero.g.rotation.y=Math.atan2(v.x,v.z)}gait(hero,t,moving);for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
+function actors(t,dt){let x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));let moving=!!(x||z);if(moving){const forward=camera.position.clone().sub(controls.target);forward.y=0;forward.normalize();const right=new THREE.Vector3(forward.z,0,-forward.x);const v=right.multiplyScalar(x).add(forward.multiplyScalar(z)).normalize();const nx=THREE.MathUtils.clamp(hero.g.position.x+v.x*dt*(onGround?5:3.4),onGround?-70:-6.1,onGround?70:5.8),nz=THREE.MathUtils.clamp(hero.g.position.z+v.z*dt*(onGround?5:3.4),onGround?-70:-5.5,onGround?70:2.2);if(!onGround||(((nx-30)**2/144+(nz+9)**2/75>1.05)&&!houseWalls.some(w=>Math.abs(nx-w.x)<w.a+.32&&Math.abs(nz-w.z)<w.c+.32))){hero.g.position.x=nx;hero.g.position.z=nz;}hero.g.rotation.y=Math.atan2(v.x,v.z)}gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
 
 island.scale.set(1.65,1,1.65);camera.position.set(9,12,-18);controls.target.set(0,1,-4);controls.update();let time=0,lastFrame=performance.now();function animate(){requestAnimationFrame(animate);const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;time+=dt;const oldHero=hero.g.position.clone();actors(time,dt);const follow=hero.g.position.clone().sub(oldHero);follow.x*=onGround?1:island.scale.x;follow.z*=onGround?1:island.scale.z;camera.position.add(follow);controls.target.add(follow);clouds.position.x=Math.sin(time*.14)*.32;island.position.y=Math.sin(time*.25)*.10;controls.update();renderer.render(scene,camera)}animate();const initialPos=camera.position.clone(),initialTarget=controls.target.clone();document.getElementById('reset').addEventListener('click',()=>{const p=hero.g.getWorldPosition(new THREE.Vector3());controls.target.set(p.x,p.y+1.4,p.z);camera.position.copy(controls.target).add(new THREE.Vector3(9,11,-14));controls.update()});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});document.getElementById('loading').classList.add('hide');
 }
