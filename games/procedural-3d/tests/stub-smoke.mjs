@@ -4698,5 +4698,21 @@ console.log('套件119：岩场石阵');
   ok(html.includes('gp.matrixAutoUpdate=false; gp.updateMatrix();')&&html.includes('window.__stonecircle=()=>stonecircle.length;'),'静态矩阵（手机性能）+E2E计数钩子已接');
 }
 
+// ---------- 套件120：美术线第11轮 密林古树（源码结构断言） ----------
+console.log('套件120：密林古树');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('const ancienttrees=[]; // 密林古树'),'古树为纯装饰独立数组');
+  ok(!html.includes("register(gp,'古树')")&&html.includes('world.add(gp); ancienttrees.push(gp); return gp;'),'古树不注册进 pickables（不污染选中/统计/橡皮擦）');
+  ok(html.includes('for(const o of ancienttrees){world.remove(o);disposeObject(o);}'),'古树随 clearDynamic 一并清理（重建世界不残留堆积）');
+  ok(html.includes('makeAncientTree(-24,-24);'),'古树落在密林中心（与指路牌密林指向一致）');
+  ok(html.includes('if(Math.hypot(x+24,z+24)<2.8) continue;'),'密林撒树对古树落点避让（判断在 rand 之后不扰动种子序列）');
+  ok(html.includes("new THREE.CylinderGeometry(.34,.52,2.7,8)"),'粗树干（普通树约2倍粗，古树体量）');
+  ok(html.includes("'at.crown1'")&&html.includes("'at.crown2'")&&html.includes("'at.crown3'"),'三层树冠（leaf1/leaf2 交替，层次感）');
+  ok(html.includes('const a=i*Math.PI/2+.4;'),'根部裸石固定角度环绕（无随机数）');
+  ok(html.includes("sharedGeo('at.trunk'")&&html.includes("sharedGeo('at.root'"),'古树几何走共享缓存（重建世界不泄漏）');
+  ok(html.includes('gp.matrixAutoUpdate=false; gp.updateMatrix();')&&html.includes('window.__ancienttrees=()=>ancienttrees.length;'),'静态矩阵（手机性能）+E2E计数钩子已接');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
