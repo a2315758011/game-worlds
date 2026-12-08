@@ -116,7 +116,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
 <button id="healBtn" style="display:none">🩹 合成止血粘液</button>
 <button id="fireBtn" style="display:none">🔥 搭篝火</button>
 <div id="bars"></div>
-<div id="tip"><div id="tipQ">?</div><div id="tipBody">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭/喂食 · G 射箭 · F 钓鱼 · J 图鉴 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备</div></div>
+<div id="tip"><div id="tipQ">?</div><div id="tipBody">电脑：WASD 移动 · 空格跳 · C 冲刺 · P 装扮 · E 砍树/挖石/种地/做饭/喂食 · G 射箭 · F 钓鱼 · J 图鉴 · Q 拾取/摘果 · B 背包 · R 仓库 · 鼠标拖动转视角<br>手机：左摇杆移动 · 右侧按钮冲 / 跳 / 砍 / 拾 / 钓 · 左侧「装扮」换装 · 拖屏转视角 · 商店小屋旁按「🏪 商店」卖货买装备；「🏡 家园」页买装饰和生物窝，驯服的伙伴可入住产礼物</div></div>
 <div id="clock">第1天 · 上午</div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
@@ -152,7 +152,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
 <div id="bagPanel"><div class="pcard"><h3>🎒 背包</h3><div id="bagHint"></div><div id="bagGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 B</div></div></div>
 <div id="cosPanel"><div class="pcard"><h3>👗 装扮间</h3><div id="cosGrid" class="pgrid"></div><div class="pfoot">点空白处关闭 · 快捷键 P</div></div></div>
 <div id="whPanel"><div class="pcard wh"><h3>📦 仓库</h3><div class="pcols"><div><div class="ptitle">背包（点「存入」）</div><div id="whBagGrid" class="pgrid"></div></div><div><div class="ptitle">仓库（点「取出」）</div><div id="whGrid" class="pgrid"></div></div></div><div class="pfoot">点空白处关闭 · 快捷键 R</div></div></div>
-<div id="shopPanel"><div class="pcard"><h3>🏪 星光商店</h3><div id="shopCoins"></div><div class="stabs"><button class="stab on" data-tab="sell">💰 出售</button><button class="stab" data-tab="buy">🛒 购买</button></div><div id="shopBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 卖货赚金币，金币买装备和皮肤</div></div></div>
+<div id="shopPanel"><div class="pcard"><h3>🏪 星光商店</h3><div id="shopCoins"></div><div class="stabs"><button class="stab on" data-tab="sell">💰 出售</button><button class="stab" data-tab="buy">🛒 购买</button><button class="stab" data-tab="home">🏡 家园</button></div><div id="shopBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 卖货赚金币，金币买装备和皮肤</div></div></div>
 <div id="cookPanel"><div class="pcard"><h3>🔥 篝火厨房</h3><div id="cookHint" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div id="cookBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 厨具在商店有卖，厨具越好能做的菜越多</div></div></div>
 <div id="dexPanel"><div class="pcard"><h3>📖 图鉴</h3><div id="dexProgress" style="font-size:12px;font-weight:900;color:#ffd76e;margin-bottom:8px"></div><div id="dexBody" class="pgrid"></div><div class="pfoot">点空白处关闭 · 鱼按季节昼夜出没，集齐有大奖；陆地生物要喂熟才收录</div></div></div>
 <div id="barPanel"><div class="pcard"><h3>🍄 蘑菇林调酒屋</h3><div id="barIdxLine" style="font-size:11px;color:#a89268;margin-bottom:8px"></div><div class="ptitle">卖原料换星星</div><div id="barSellGrid" class="pgrid"></div><div class="ptitle" style="margin-top:10px">调酒（酒瓶+柠檬+草本，调好直接卖给调酒师）</div><div id="barMixArea"></div><div id="barResult"></div><div class="ptitle" style="margin-top:10px">买酒（星星换基酒，回去自己调）</div><div id="barBuyArea"></div><div class="ptitle" style="margin-top:10px">酒单（33款基酒 · 现实参考价）</div><div id="barMenuGrid" class="pgrid"></div><div class="pfoot">点空白处关闭</div></div></div>
@@ -1779,10 +1779,20 @@ const shopBtnEl = document.getElementById('shopBtn');
 function renderShop(){
   document.getElementById('shopCoins').textContent = `💰 金币：${coins}`;
   const body = document.getElementById('shopBody');
-  if (shopTab === 'sell') {
+
+  if (shopTab === 'home') {
+    const sc = homeScore();
+    let h = `<div class="ptitle" style="width:100%">🏡 家园繁荣度：${sc}（${Math.floor(sc / 20)} 级）</div>`;
+    h += '<div class="pd" style="width:100%;color:#a89268;font-size:11px;margin-bottom:4px">装饰与入住的伙伴提升繁荣度，升级奖金币；装饰买后在空草地按 E 摆放</div>';
+    for (const [icon, d] of Object.entries(HOME_DECO)) {
+      const dsc = d.kind === 'nest' ? `驯服的${d.beast === 'deer' ? '小鹿' : '野猪'}走近按 E 入住，定期带回礼物` : '摆在家园里好看，提升繁荣度';
+      h += `<div class="pit wide"><div class="pic">${icon}</div><div class="pinfo"><div class="pn">${d.name}</div><div class="pd">${dsc} · 背包还有 ${invCount(icon)} 件</div></div><div class="pbtns"><span class="pp">💰${d.price}</span><button data-act="buyhome" data-id="${icon}">买</button></div></div>`;
+    }
+    body.innerHTML = h;
+  } else if (shopTab === 'sell') {
     let h = '';
     for (const it of inv) {
-      if (TOOL_ICONS.includes(it.icon)) continue;
+      if (TOOL_ICONS.includes(it.icon) || HOME_ICONS.includes(it.icon)) continue;
       const p = SELL_PRICES[it.icon] || 1;
       h += `<div class="pit"><div class="pic">${it.icon}<span class="n">${it.count}</span></div><div class="pbtns"><span class="pp">💰${p}</span><button data-act="sell" data-icon="${it.icon}">卖1</button></div></div>`;
     }
@@ -1840,6 +1850,13 @@ shopPanel.addEventListener('pointerdown', e => {
       const icon = btn.dataset.id, s = SEEDS[icon];
       if (s && coins >= s.seedPrice) { coins -= s.seedPrice; seedPouch[icon] = (seedPouch[icon] || 0) + 1; saveNatu(); updateHud(); renderShop(); say(`${s.name}种子装进种子袋了 ${icon}（共 ${seedPouch[icon]} 包）`); }
       else say('金币不够，先卖点东西吧 💰');
+    }
+    else if (act === 'buyhome') {
+      const icon = btn.dataset.id, d = HOME_DECO[icon];
+      if (d && coins >= d.price) {
+        if (invAdd(icon, 1)) { coins -= d.price; saveNatu(); updateHud(); renderShop(); say(`买下${d.name} ${icon}！走到空草地按 E 摆放`); }
+        else say('背包满啦，先腾个位置 🎒');
+      } else say('金币不够，先卖点东西吧 💰');
     }
     else if (act === 'buycos') { buyCostume(btn.dataset.id); if (shopOpen) renderShop(); }
     return;
@@ -1962,6 +1979,7 @@ function spawnBeasts(){
 function hitBeast(b, dmg, fromX, fromZ){
   if (b.dead) return;
   if (b.trust > 0) { b.trust = 0; b.fedN = 0; b.state = b.type === 'deer' ? 'flee' : 'charge'; say(`${BEAST_INFO[b.type].name}被打伤了，对你的信任清零了…`); }
+  if (b.nest) { b.nest.r = null; b.nest.beast = null; b.nest = null; updateHomeLevel(); }
   b.hp -= dmg; b.flashT = 0.15;
   // 击退：受击冲量沿攻击方向衰减
   const d = Math.max(0.1, Math.hypot(b.g.position.x - fromX, b.g.position.z - fromZ));
@@ -1994,10 +2012,14 @@ function updateBeasts(dt, now){
     if (b.state === 'follow') { /* 已驯服：只跟着玩家，不再受惊 */ }
     else if (b.type === 'deer' && pd < (b.trust >= 100 ? 0 : 2.2)) b.state = 'flee';
     else if (b.type === 'boar' && b.state === 'charge') { /* 被打后才会冲，不再主动顶人 */ }
-    else if (b.state !== 'wander' && b.timer <= 0) { b.state = 'wander'; }
+    else if (b.state !== 'wander' && b.state !== 'home' && b.timer <= 0) { b.state = 'wander'; }
     let speed = 0;
     if (b.state === 'follow') {
       if (pd > 3) { b.dir = Math.atan2(pos.x - px, pos.z - pz); speed = b.evo ? 3.4 : 2.8; }
+    } else if (b.state === 'home') { // 入住家园：在窝边溜达，不离太远
+      const nd = Math.hypot(px - b.nest.x, pz - b.nest.z);
+      if (nd > 2.4) { b.dir = Math.atan2(b.nest.x - px, b.nest.z - pz); speed = 1.2; }
+      else { if (b.timer <= 0) { b.timer = 2 + Math.random() * 3; b.dir = Math.random() * Math.PI * 2; } speed = 0.7; }
     } else if (b.state === 'flee') {
       b.dir = Math.atan2(px - pos.x, pz - pos.z); speed = 4.2;
       if (b.timer <= 0) b.timer = 1.2;
@@ -2054,7 +2076,7 @@ function feedBeast(b){
   b.fedN++; b.trust = Math.min(100, b.trust + 34);
   spawnHeart(b.g.position.x, b.g.position.y + 1.6, b.g.position.z);
   if (b.trust >= 100) {
-    b.state = 'follow';
+    if (b.state !== 'home') b.state = 'follow';
     if (!beastDex[b.type]) { beastDex[b.type] = 1; say(`📖 图鉴新收录！${BEAST_INFO[b.type].name}完全信任你了，以后跟着你散步`); }
     else say(`${BEAST_INFO[b.type].name}开心地蹭了蹭你，它跟定你了`);
     if (!b.evo && b.fedN >= 8) evolveBeast(b); // P1：喂熟后再喂 5 次进化
@@ -2068,6 +2090,143 @@ function evolveBeast(b){
   beastDex[b.type] = 2;
   for (let i = 0; i < 6; i++) spawnHeart(b.g.position.x + (Math.random() - 0.5) * 1.4, b.g.position.y + 1.2 + Math.random() * 0.8, b.g.position.z + (Math.random() - 0.5) * 1.4);
   say(`✨ ${BEAST_INFO[b.type].name}进化成了${BEAST_INFO[b.type].evo}！体型更大，跟得更紧了`);
+  saveNatu();
+}
+
+
+// ---------- P2 家园经营：装饰摆放、伙伴入住生物窝、定期产礼物、家园繁荣度 ----------
+const HOME_DECO = {
+  '🚧': { name: '木栅栏', price: 15, kind: 'deco' },
+  '🌷': { name: '花坛', price: 30, kind: 'deco' },
+  '🏮': { name: '石灯笼', price: 25, kind: 'deco' },
+  '🪑': { name: '木凳', price: 20, kind: 'deco' },
+  '⛺': { name: '小鹿窝', price: 120, kind: 'nest', beast: 'deer' },
+  '🛖': { name: '野猪窝', price: 120, kind: 'nest', beast: 'boar' },
+};
+const HOME_ICONS = Object.keys(HOME_DECO);
+const NEST_GIFT = { deer: ['🌸', '⭐'], boar: ['🌿', '💎'] }; // [未进化, 进化后]
+const NEST_GIFT_TIME = 90; // 每只入住伙伴的产礼间隔（秒）
+let homeItems = []; // {icon,x,z,g,r,re,pt,gift,beast}
+let homeLevel = 0;
+const emojiTexCache = {};
+function emojiTex(e){
+  if (emojiTexCache[e]) return emojiTexCache[e];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.font = '44px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 32, 34);
+  return emojiTexCache[e] = new THREE.CanvasTexture(c);
+}
+function buildHomeMesh(icon){
+  const g = new THREE.Group();
+  const woodM2 = mat(0x8a5a33), stoneM2 = mat(0x9a948a);
+  if (icon === '🚧') { // 木栅栏
+    for (const px of [-0.55, 0.55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), woodM2); p.position.set(px, 0.45, 0); p.castShadow = true; g.add(p); }
+    for (const ry of [0.35, 0.7]) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.08), woodM2); r.position.set(0, ry, 0); r.castShadow = true; g.add(r); }
+  } else if (icon === '🌷') { // 花坛
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 1.2), mat(0x6a4a30)); bed.position.y = 0.12; bed.castShadow = true; g.add(bed);
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 1.05), mat(0x3d2a18)); soil.position.y = 0.26; g.add(soil);
+    const fcol = [0xf06a9a, 0xf7c948, 0xe86a5a, 0xc77dd8];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.5, fx = Math.cos(a) * 0.35, fz = Math.sin(a) * 0.35;
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 5), mat(0x4a8a3c)); st.position.set(fx, 0.32, fz); g.add(st);
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat(fcol[i % 4], true)); f.position.set(fx, 0.44, fz); g.add(f);
+    }
+  } else if (icon === '🏮') { // 石灯笼
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.5), stoneM2); base.position.y = 0.1; base.castShadow = true; g.add(base);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.7, 8), stoneM2); post.position.y = 0.55; post.castShadow = true; g.add(post);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), new THREE.MeshStandardMaterial({ color: 0xf7e6b0, emissive: 0xffb84d, emissiveIntensity: 0.55, roughness: 0.6 })); lamp.position.y = 1.02; g.add(lamp);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.2, 4), stoneM2); cap.position.y = 1.27; cap.rotation.y = Math.PI / 4; cap.castShadow = true; g.add(cap);
+  } else if (icon === '🪑') { // 木凳
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.09, 0.45), woodM2); seat.position.y = 0.42; seat.castShadow = true; g.add(seat);
+    for (const [lx, lz] of [[-0.36, -0.14], [0.36, -0.14], [-0.36, 0.14], [0.36, 0.14]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 0.08), woodM2); leg.position.set(lx, 0.2, lz); g.add(leg); }
+  } else { // ⛺ 小鹿窝 / 🛖 野猪窝
+    const isDeer = icon === '⛺';
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.5, 10), mat(isDeer ? 0x7a9a58 : 0x8a6a48)); base.position.y = 0.25; base.castShadow = true; g.add(base);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.85, 10), mat(isDeer ? 0x5a7a42 : 0x6a4a30)); roof.position.y = 0.92; roof.castShadow = true; g.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.06), new THREE.MeshStandardMaterial({ color: 0x241812, roughness: 1 })); door.position.set(0, 0.2, 0.92); g.add(door);
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 6, 12), mat(isDeer ? 0x4a8a3c : 0x5a4028)); wreath.position.set(0, 0.62, 0.9); g.add(wreath);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.1, 10), mat(0xc9b28a)); bowl.position.set(0.75, 0.05, 0.75); g.add(bowl);
+  }
+  return g;
+}
+function homeScore(){
+  let s = 0;
+  for (const it of homeItems) s += HOME_DECO[it.icon].kind === 'nest' ? 5 : 2;
+  for (const it of homeItems) if (it.r) s += 8;
+  return s;
+}
+function updateHomeLevel(){
+  const lv = Math.floor(homeScore() / 20);
+  if (lv > homeLevel) { const reward = lv * 50; coins += reward; updateHud(); say(`🏡 家园繁荣度升到 ${lv} 级！奖励 ${reward} 金币`); }
+  homeLevel = lv;
+}
+function addHomeItem(icon, x, z, r, re){
+  const g = buildHomeMesh(icon);
+  g.position.set(x, groundHeightSafe(x, z), z);
+  scene.add(g);
+  const item = { icon, x, z, g, r: r || null, re: re || 0, pt: 0, gift: null, beast: null };
+  if (item.r) spawnResident(item);
+  homeItems.push(item);
+  return item;
+}
+function placeHome(icon){
+  const d = HOME_DECO[icon];
+  const x = pos.x, z = pos.z;
+  if (Math.hypot(x, z) > ISLAND_R - 4) { say('岛边沙地放不稳，找块草地吧'); return; }
+  if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 1.5) { say('水边太湿了，往远处走走'); return; }
+  for (const t of trees) if (!t.falling && Math.hypot(x - t.x, z - t.z) < 2.2) { say('离树太近，换块空地'); return; }
+  for (const r of rocks) if (!r.dead && Math.hypot(x - r.x, z - r.z) < 2.2) { say('离石头太近，换块空地'); return; }
+  for (const c of staticColliders) if (Math.hypot(x - c.x, z - c.z) < c.r + 1.2) { say('离建筑太近了，换块空地'); return; }
+  for (const c of crops) if (Math.hypot(x - c.x, z - c.z) < 1.6) { say('会踩坏庄稼，换块空地'); return; }
+  for (const h of homeItems) if (Math.hypot(x - h.x, z - h.z) < 1.8) { say('这里已经摆过了，分开一点'); return; }
+  if (homeItems.length >= 24) { say('家园已经满满当当啦（最多 24 件）'); return; }
+  invRemove(icon, 1);
+  const item = addHomeItem(icon, x, z);
+  item.g.rotation.y = Math.atan2(pos.x - x, pos.z - z); // 门朝向玩家
+  say(`摆好了${d.name} ${icon}${d.kind === 'nest' ? '，驯服的伙伴走近按 E 就能入住' : ''}，家园更热闹了`);
+  updateHomeLevel(); saveNatu();
+}
+function spawnResident(item){
+  const type = item.r;
+  const g = buildBeastMesh(type);
+  g.position.set(item.x + 1.1, groundHeightSafe(item.x + 1.1, item.z + 0.6), item.z + 0.6);
+  if (item.re) g.scale.setScalar(1.3);
+  scene.add(g);
+  const b = { g, type, hp: type === 'deer' ? 2 : 4, state: 'home', dir: Math.random() * Math.PI * 2, timer: 1, flashT: 0, dead: 0, kx: 0, kz: 0, atkCd: 0, dieT: 0, trust: 100, fedN: 8, baseScale: item.re ? 1.3 : 1, evo: item.re ? 1 : 0, nest: item };
+  beasts.push(b);
+  item.beast = b;
+}
+function moveInBeast(it, b){
+  it.r = b.type; it.re = b.evo ? 1 : 0; it.pt = 0; it.beast = b;
+  b.state = 'home'; b.nest = it;
+  b.g.position.x = it.x + 1.1; b.g.position.z = it.z + 0.6;
+  spawnHeart(it.x, it.g.position.y + 1.4, it.z);
+  say(`${BEAST_INFO[b.type].name}住进${HOME_DECO[it.icon].name}了！它会定期带礼物回来 🎁`);
+  updateHomeLevel(); saveNatu();
+}
+function updateHome(dt){
+  for (const it of homeItems) {
+    if (HOME_DECO[it.icon].kind !== 'nest') continue;
+    if (it.beast && it.beast.dead) { it.r = null; it.beast = null; updateHomeLevel(); }
+    if (it.r && !it.gift) {
+      it.pt += dt;
+      if (it.pt >= NEST_GIFT_TIME) {
+        it.pt = 0;
+        const gicon = NEST_GIFT[it.r][it.re ? 1 : 0];
+        const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(gicon), transparent: true, depthWrite: false }));
+        m.scale.setScalar(0.55);
+        scene.add(m);
+        it.gift = { m, icon: gicon };
+        say(`${BEAST_INFO[it.r].name}带礼物回来了，去窝边按 E 收下 🎁`);
+      }
+    }
+    if (it.gift) it.gift.m.position.set(it.x, it.g.position.y + 1.8 + Math.sin(performance.now() / 400) * 0.12, it.z);
+  }
+}
+function collectGift(it){
+  if (!invAdd(it.gift.icon, 1)) { say('背包满啦，先腾个位置再来收 🎒'); return; }
+  say(`收到${BEAST_INFO[it.r].name}的礼物 ${it.gift.icon}！它在家里过得很好`);
+  scene.remove(it.gift.m); it.gift = null; it.pt = 0;
+  spawnHeart(it.x, it.g.position.y + 1.4, it.z);
   saveNatu();
 }
 
@@ -2346,10 +2505,10 @@ let bottleQueue = []; // 捡到的基酒瓶对应的酒单id队列（先进先�
 let fishDex = {};        // 图鉴：{鱼种id: 累计条数}（声明前置：存档载入需要）
 let dexRewardGiven = false; // 集齐奖励只发一次
 const BAR = { x: 60, z: 61 }; // 调酒屋位置：蘑菇林正中间（发光蘑菇群环绕四周）
-try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe, bow: !!s.ownedTools.bow, pan: !!s.ownedTools.pan, pot: !!s.ownedTools.pot }; if (s.seedPouch && typeof s.seedPouch === 'object') { for (const k of Object.keys(seedPouch)) if (typeof s.seedPouch[k] === 'number') seedPouch[k] = Math.max(0, s.seedPouch[k] | 0); } if (s.fishDex && typeof s.fishDex === 'object') { for (const k of Object.keys(s.fishDex)) if (typeof s.fishDex[k] === 'number' && s.fishDex[k] > 0) fishDex[k] = Math.min(9999, s.fishDex[k] | 0); } if (s.beastDex && typeof s.beastDex === 'object') { for (const k of Object.keys(s.beastDex)) if (k === 'deer' || k === 'boar') beastDex[k] = Math.min(99, s.beastDex[k] | 0 || 1); } if (s.dexRewardGiven) dexRewardGiven = true; } } catch(e) {}
+try { const s = JSON.parse(localStorage.getItem(NATU_KEY)); if (s && typeof s === 'object') { natu = { ...natu, ...s }; if (s.regions && typeof s.regions === 'object') regionExplored = s.regions; if (typeof s.constDays === 'number') constDays = s.constDays; if (s.constipated) constipated = true; if (Array.isArray(s.inv)) { inv.length = 0; for (const it of s.inv) { if (it && it.icon) inv.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (Array.isArray(s.wh)) { wh.length = 0; for (const it of s.wh) { if (it && it.icon) wh.push({ icon: it.icon, count: Math.min(STACK_MAX, it.count|0) || 1 }); } } if (s.barIdx && typeof s.barIdx === 'object') barIdx = { base: +s.barIdx.base || 1, citrus: +s.barIdx.citrus || 1, herb: +s.barIdx.herb || 1 }; if (typeof s.barIdxDay === 'number') barIdxDay = s.barIdxDay; if (Array.isArray(s.bottleQueue)) bottleQueue = s.bottleQueue.filter(x => typeof x === 'string').slice(0, 99); if (typeof s.coins === 'number') coins = Math.max(0, s.coins | 0); if (Array.isArray(s.ownedCos)) ownedCos = s.ownedCos.filter(x => typeof x === 'string').slice(0, 20); if (s.ownedTools && typeof s.ownedTools === 'object') ownedTools = { pick: !!s.ownedTools.pick, hoe: !!s.ownedTools.hoe, bow: !!s.ownedTools.bow, pan: !!s.ownedTools.pan, pot: !!s.ownedTools.pot }; if (s.seedPouch && typeof s.seedPouch === 'object') { for (const k of Object.keys(seedPouch)) if (typeof s.seedPouch[k] === 'number') seedPouch[k] = Math.max(0, s.seedPouch[k] | 0); } if (s.fishDex && typeof s.fishDex === 'object') { for (const k of Object.keys(s.fishDex)) if (typeof s.fishDex[k] === 'number' && s.fishDex[k] > 0) fishDex[k] = Math.min(9999, s.fishDex[k] | 0); } if (s.beastDex && typeof s.beastDex === 'object') { for (const k of Object.keys(s.beastDex)) if (k === 'deer' || k === 'boar') beastDex[k] = Math.min(99, s.beastDex[k] | 0 || 1); } if (s.dexRewardGiven) dexRewardGiven = true; if (Array.isArray(s.home)) { for (const h of s.home.slice(0, 24)) if (h && HOME_DECO[h.i] && typeof h.x === 'number' && typeof h.z === 'number') addHomeItem(h.i, h.x, h.z, h.r || null, h.re || 0); homeLevel = Math.floor(homeScore() / 20); } } } catch(e) {}
 window.__invLoaded = true; renderInv(); // 背包持久化：载入完成后恢复背包并允许后续变更写档（v3 旧档无 inv 字段时 inv 保持为空，兼容）
 natu.sleeping = false; natu.sleepT = 0;
-function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools, seedPouch, fishDex, beastDex, dexRewardGiven })); } catch(e) {} }
+function saveNatu(){ try { localStorage.setItem(NATU_KEY, JSON.stringify({ v: 4, onboardingDone: natu.onboardingDone, level: natu.level, fed: natu.fed, regions: regionExplored, constDays: Math.round(constDays), constipated, inv: inv.map(it => ({ icon: it.icon, count: it.count })), wh: wh.map(it => ({ icon: it.icon, count: it.count })), barIdx, barIdxDay, bottleQueue, coins, ownedCos, ownedTools, seedPouch, fishDex, beastDex, dexRewardGiven, home: homeItems.map(it => ({ i: it.icon, x: +it.x.toFixed(2), z: +it.z.toFixed(2), r: it.r || 0, re: it.re || 0 })) })); } catch(e) {} }
 let playerHP = natuHP(natu.level); // 玩家血量与那兔血量实时同步
 let hunger = 100; // 饥饿值：随时间下降，钓鱼吃饭回复
 
@@ -2501,6 +2660,9 @@ window.__natuDebug = { natu, spawnNatu, pickPaper, tp: (x, z) => { pos.x = x; po
   spawnSlime: (x, z) => spawnSlime(x, z),
   chests: () => chests.map(c => ({x:c.x, z:c.z, opened:c.opened, d:+Math.hypot(c.x-pos.x, c.z-pos.z).toFixed(1)})),
   houses: () => houses.map(h => ({x:h.x, z:h.z, chest:!!h.chest})),
+  homeInfo: () => ({ items: homeItems.map(it => ({ i: it.icon, x: +it.x.toFixed(1), z: +it.z.toFixed(1), r: it.r, gift: !!it.gift })), score: homeScore(), lv: homeLevel }),
+  giveHome: (icon, n) => invAdd(icon, n || 1),
+  produceNow: () => { let n = 0; for (const it of homeItems) if (it.r && !it.gift) { it.pt = NEST_GIFT_TIME; n++; } return n; },
   hp: () => ({player: Math.round(playerHP), max: natuHP(natu.level), mon: monsters.map(m => m.hp)}),
   anim: () => ({armR:+armRP.rotation.x.toFixed(3), armL:+armLP.rotation.x.toFixed(3), body:+bodyG.rotation.x.toFixed(3), chopT:+chopT.toFixed(3), fishB:+fishBlend.toFixed(2), legL:+legLP.rotation.x.toFixed(3), sit: sitState ? {x:+sitState.x.toFixed(2), baseY:+sitState.baseY.toFixed(2)} : null}),
   jp: () => ({fade:+jpHouse.fade.toFixed(2), n:jpHouse.meshes.length, op:+(jpHouse.meshes[0]?.material.opacity??1).toFixed(2), cam:[camera.position.x, camera.position.y, camera.position.z].map(v=>+v.toFixed(2))}),
@@ -2844,6 +3006,30 @@ function chop(){
     else say(`挥斧击中了影子怪！${mb.hp > 25 ? `还剩 ${mb.hp} 血` : '再来一下！'}`);
     return;
   }
+
+  // P2 家园：先收窝边礼物，再让驯服的伙伴入住空窝
+  let gn = null, gnd = 2.4;
+  for (const it of homeItems) {
+    if (!it.gift) continue;
+    const d = Math.hypot(it.x - pos.x, it.z - pos.z);
+    if (d < gnd) { gnd = d; gn = it; }
+  }
+  if (gn) { collectGift(gn); return; }
+  let en = null, end2 = 2.4;
+  for (const it of homeItems) {
+    if (it.r || HOME_DECO[it.icon].kind !== 'nest') continue;
+    const d = Math.hypot(it.x - pos.x, it.z - pos.z);
+    if (d < end2) { end2 = d; en = it; }
+  }
+  if (en) {
+    let tb = null, tbd = 3.2;
+    for (const b of beasts) {
+      if (b.dead || b.trust < 100 || b.state === 'home' || HOME_DECO[en.icon].beast !== b.type) continue;
+      const d = Math.hypot(b.g.position.x - pos.x, b.g.position.z - pos.z);
+      if (d < tbd) { tbd = d; tb = b; }
+    }
+    if (tb) { moveInBeast(en, tb); return; }
+  }
   // 身边有熊时优先反击（三斧打跑）
   let bb = null, bbd = 2.8;
   for (const b of bears) {
@@ -2929,6 +3115,8 @@ function chop(){
       else say(`胡萝卜还在长（${Math.round(cr.grow * 100)}%），拔苗可不行`);
       return;
     }
+    const heldHome = HOME_ICONS.find(ic => invCount(ic) > 0);
+    if (heldHome) { placeHome(heldHome); return; }
     if (ownedTools.hoe) { tryTill(); return; }
     if (!hasAxe) say('附近没有能互动的东西：树要斧头，石头要镐子，空地要锄头');
     else say('附近没有树，走近一点');
@@ -4846,6 +5034,7 @@ function loop(){
     for (const d of drops) { d.t += dt * 2.2; d.g.position.y = groundHeight(d.g.position.x, d.g.position.z) + 0.55 + Math.sin(d.t) * 0.08; }
     // ---- 野兽与箭矢 ----
     updateBeasts(dt, now);
+    updateHome(dt);
     updateHearts(dt);
     updateArrows(dt);
     if (arrowCd > 0) arrowCd -= dt;
