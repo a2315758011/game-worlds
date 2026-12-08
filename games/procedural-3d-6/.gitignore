@@ -1,0 +1,4 @@
+__pycache__/
+.nfs*
+*.bak*
+.snapshots/
