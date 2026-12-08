@@ -440,14 +440,23 @@ export function threatStars(n) { return '★'.repeat(Math.max(1, Math.min(5, n))
 
 // ---------- 敌人行为推进（每帧由 main 调用；ctx 提供表现钩子） ----------
 // ctx: { rng, wave, spawn(list), toast, fx: {heal,shield,summon,stealth,stun,telegraph}, stunTower(col,row,dur), cmap }
-// 返回表现事件数组。光环每帧重算进 m._aura，供伤害结算读取。
+// 返回表现事件数组。光环定期重算进 m._aura，供伤害结算读取。
+// 性能修复④（2026-12-08）：光环距离计算O(n²)，后期召唤/分裂怪+指挥官同屏几十只是「越到后面越卡」次因；
+// 改为怪物集合变化或每0.2秒重算一次，期间新怪用默认值，视觉与结算误差不可感知
+let _auraT = 0, _prevAliveKey = null;
 export function tickEnemies(monsters, dt, ctx) {
   const ev = [];
   const alive = monsters.filter(m => m.hp > 0);
+  _auraT += dt;
+  let aliveKey = '';
+  for (const m of alive) aliveKey += (m.id || 0) + ',';
+  const recomputeAura = _prevAliveKey === null || aliveKey !== _prevAliveKey || _auraT >= 0.2;
+  if (recomputeAura) { _auraT = 0; _prevAliveKey = aliveKey; }
   // 光环预计算（两段式：先全部初始化，再统一施加，避免顺序依赖）
   for (const m of alive) {
-    m._auraSpeed = 1; m._auraRegen = 0; m._jam = 1; m._jamActive = false;
+    if (recomputeAura || m._auraSpeed === undefined) { m._auraSpeed = 1; m._auraRegen = 0; m._jam = 1; m._jamActive = false; }
   }
+  if (recomputeAura) {
   for (const m of alive) {
     const t = ENEMY_TYPES[m.etype];
     if (t && t.cmdAura) {
@@ -467,6 +476,7 @@ export function tickEnemies(monsters, dt, ctx) {
         if (Math.hypot(o.col - m.col, o.y - m.y) <= t.jamAura.r) o._jam *= t.jamAura.dmg;
       }
     }
+  }
   }
   for (let i = monsters.length - 1; i >= 0; i--) {
     const m = monsters[i];

@@ -108,7 +108,8 @@ function beep(freq, dur = 0.08, type = 'square', vol = 0.12, slide = 0) {
   } catch (e) { /* 音频不可用则静默 */ }
 }
 const SFX = {
-  bounce: () => beep(220, 0.04, 'square', 0.05),
+  // 性能修复②（2026-12-08）：弹跳音效限频50ms——此前每次bounce都新建振荡器，速度buff后每秒上百个音频节点
+  bounce: () => { const now = performance.now(); if (now - (SFX._lastBounce || 0) < 50) return; SFX._lastBounce = now; beep(220, 0.04, 'square', 0.05); },
   hit: () => beep(520, 0.06, 'triangle', 0.1, -200),
   gold: () => { beep(880, 0.06, 'sine', 0.1); setTimeout(() => beep(1320, 0.08, 'sine', 0.1), 60); },
   gacha: () => { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'triangle', 0.1), i * 80)); },
@@ -128,22 +129,28 @@ function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.sav
 
 // ---------- HUD ----------
 function gachaCost() { return Math.max(GACHA_COST_MIN, GACHA_COST - 5 * G.buffs.gacha); }
+// HUD脏检查（2026-12-08 性能修复①：此前每帧重写textContent+innerHTML，实测DOM变更1000+次/秒是手机越玩越卡主因；
+// 改为值不变不碰DOM）
+const _hudCache = new Map();
+function hudText(el, v) { if (_hudCache.get(el) !== v) { _hudCache.set(el, v); el.textContent = v; } }
+function hudHTML(el, v) { if (_hudCache.get(el) !== v) { _hudCache.set(el, v); el.innerHTML = v; } }
 function updateHud() {
-  hud.life.textContent = `${G.life}/${G.lifeMax}`;
-  hud.gold.textContent = G.gold;
-  hud.sp.textContent = Math.floor(G.sp);
-  hud.wave.textContent = G.wave === 0 ? '-' : `${G.wave}${G.endless ? '/♾️' : '/' + WAVES_TOTAL}`;
-  hud.balls.textContent = G.balls.length;
-  hud.opp.textContent = G.mp.coop ? '合作' : G.mp.on
+  hudText(hud.life, `${G.life}/${G.lifeMax}`);
+  hudText(hud.gold, String(G.gold));
+  hudText(hud.sp, String(Math.floor(G.sp)));
+  hudText(hud.wave, G.wave === 0 ? '-' : `${G.wave}${G.endless ? '/♾️' : '/' + WAVES_TOTAL}`);
+  hudText(hud.balls, String(G.balls.length));
+  hudText(hud.opp, G.mp.coop ? '合作' : G.mp.on
     ? `${G.mp.oppLife === null ? '?' : G.mp.oppLife}${G.mp.oppWave != null ? '·W' + G.mp.oppWave : ''}`
-    : '-';
+    : '-');
   // 不再用 disabled（点了没反应没提示）：保持可点，点了弹提示说明原因，仅视觉变灰
   $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX));
-  $('gachaBtn').innerHTML = `🎲 抽卡<small>💰${gachaCost()}</small>`;
+  hudHTML($('gachaBtn'), `🎲 抽卡<small>💰${gachaCost()}</small>`);
   // SP技能按钮
   for (const id of Object.keys(SKILLS)) {
     const btn = $('skill_' + id);
-    if (btn) btn.disabled = G.sp < SKILLS[id].cost || G.screen !== 'playing';
+    const dis = G.sp < SKILLS[id].cost || G.screen !== 'playing';
+    if (btn && btn.disabled !== dis) btn.disabled = dis;
   }
   renderPending();
 }
@@ -200,7 +207,15 @@ function buffedLaunch(rng, zone) {
 }
 
 // ---------- 待选栏 ----------
+// 性能修复①配套（2026-12-08）：待选栏签名不变不重建（此前每帧innerHTML清空重建）
+let _pendingSig = '';
+function pendingSignature() {
+  return JSON.stringify([G.pending, G.sel && G.sel.kind === 'pending' ? G.sel.idx : -1]);
+}
 function renderPending() {
+  const sig = pendingSignature();
+  if (sig === _pendingSig) return;
+  _pendingSig = sig;
   pendingBar.innerHTML = '';
   G.pending.forEach((p, i) => {
     const chip = document.createElement('div');
@@ -815,7 +830,8 @@ function loop(now) {
   const chillK = G.chillT > 0 ? 0.7 : 1;
   const maxMove = BALL_SPEED * (1 + 0.08 * G.buffs.speed) * dt * chillK;
   const sub = Math.max(1, Math.ceil(maxMove / 0.2));
-  const sdt = (dt / sub) * chillK;
+  // 性能修复③（2026-12-08 bug修正）：chillK已在maxMove里乘过一次，sdt再乘一次实际减速0.49（51%）非设计值30%
+  const sdt = dt / sub;
   for (let s = 0; s < sub; s++) {
   for (const b of G.balls) {
     const evs = stepBall(b, sdt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
