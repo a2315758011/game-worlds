@@ -169,6 +169,25 @@ ok(typeof wp.cloudWrap==='function','导出 cloudWrap 回绕纯函数');
 ok(wp.cloudWrap(95,90)===-85&&wp.cloudWrap(-95,90)===85,'越界从另一侧回绕（±90）');
 ok(wp.cloudWrap(0,90)===0&&wp.cloudWrap(89,90)===89&&wp.cloudWrap(90,90)===-90,'区间内不动，上边界落回 -half');
 ok(Number.isNaN(wp.cloudWrap(NaN,90))&&wp.cloudWrap(5,0)===5&&wp.cloudWrap(5,-1)===5,'非法入参原样返回');
+
+// ---------- 云影贴地：地形高度纯逻辑/同源校验/场景接线（美术线第5轮自主打磨） ----------
+ok(typeof wp.cloudShadowY==='function','导出 cloudShadowY 贴地高度纯函数');
+ok(Math.abs(wp.cloudShadowY(0,4.6)-0.09)<1e-9,'出生广场压平区云影高度 0.09（地面0.03+偏移0.06）');
+{
+  const x=10,z=20,expect=0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9)+0.06;
+  ok(Math.abs(wp.cloudShadowY(x,z)-expect)<1e-12,'一般地形点按 groundY 公式+0.06 贴地');
+}
+ok(wp.cloudShadowY(NaN,5)===0.06&&wp.cloudShadowY(5,Infinity)===0.06&&wp.cloudShadowY(undefined,undefined)===0.06,'非法入参安全回退 0.06');
+{
+  // 同源校验：weather-plus 复刻公式与 index.html groundY 公式逐字一致（炊烟坐标对位同款模式）
+  const html2=readFileSync(join(root,'index.html'),'utf-8');
+  const wsrc2=readFileSync(join(root,'dlc','weather-plus.js'),'utf-8');
+  const FORMULA='0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9)';
+  ok(html2.includes('function groundY(x,z)')&&html2.includes(FORMULA),'index.html groundY 地形公式未漂移（云影对位依据）');
+  ok(wsrc2.includes(FORMULA),'weather-plus 云影公式与 index.html groundY 同源');
+  ok(wsrc2.includes('cloudShadowY(g.position.x,g.position.z)'),'云影创建即按地形贴地');
+  ok(wsrc2.includes('s.position.y=cloudShadowY(s.position.x,s.position.z)'),'云影漂移时贴地高度跟随更新');
+}
 {
   // 场景级：积云组数量/高度/漂移/沙盒关闭
   const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0xcfe4ea,40,140);
@@ -180,13 +199,14 @@ ok(Number.isNaN(wp.cloudWrap(NaN,90))&&wp.cloudWrap(5,0)===5&&wp.cloudWrap(5,-1)
   ok(clds.length===4,'手机档积云4组（高度19~23米）');
   clds.forEach(g=>ok(g.children.length>=1&&g.children.every(m=>m.isMesh&&m.material.opacity===0.5),'积云由半透明白色面片拼合'));
   const shds=scene.children.filter(o=>o.isMesh&&o.material.color&&o.material.color.getHex()===0x223322);
-  ok(shds.length===4&&shds.every(s=>Math.abs(s.position.y-0.06)<1e-9),'云影4片贴地（y=0.06）与云一一对应');
+  ok(shds.length===4&&shds.every(s=>Math.abs(s.position.y-wp.cloudShadowY(s.position.x,s.position.z))<1e-9),'云影4片按地形贴地（cloudShadowY）与云一一对应');
   ok(shds.every(s=>s.material.opacity===0.12),'云影低透明度软阴影（0.12）');
   const x0=clds[0].position.x, sx0=shds[0].position.x, sz0=shds[0].position.z;
   api.tick(1);
   const dx=clds[0].position.x-x0;
   ok(dx>0.4&&dx<1.0,`漂移速度0.5~0.9米/秒（实际 ${dx.toFixed(2)}）`);
   ok(Math.abs(shds[0].position.x-clds[0].position.x)<1e-9&&Math.abs(shds[0].position.z-sz0)<1e-9&&Math.abs(shds[0].position.x-sx0)>0.4,'云影跟随云水平位置移动');
+  ok(Math.abs(shds[0].position.y-wp.cloudShadowY(shds[0].position.x,shds[0].position.z))<1e-9,'漂移后云影贴地高度随新位置更新');
   globalThis.window={__sbSaveNow:1};
   api.tick(1/60);
   ok(clds.every(g=>!g.visible)&&shds.every(s=>!s.visible),'沙盒地图积云与云影自动关闭');

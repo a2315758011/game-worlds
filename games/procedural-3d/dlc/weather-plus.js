@@ -1,4 +1,4 @@
-// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）/ 高空积云与云影（远景层次）
+// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）/ 高空积云与云影（远景层次，云影贴地随地形起伏）
 // 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch,onRain})
 // 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
 // 约束：不改 index.html、不改其他模块；雨的渲染统一由 quick-fun 承担（onRain 钩子通知开关）；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
@@ -14,6 +14,15 @@ export function fogFactor(on, t, dt){
 export function lightningGap(intensity){
   const g=Math.max(0.1,Math.min(1,intensity));
   return 0.8+Math.random()*2.7*(1-g*0.6);
+}
+
+// ---------- 纯逻辑：云影贴地高度（复刻 index.html groundY 地形公式 + 0.06 贴地偏移） ----------
+// index.html groundY 为模块内函数无法直接引用，此处按公式复刻；测试断言两处公式同源。
+// 已知差异：dirtCells 挖土修正依赖 index.html 运行时状态无法复刻，仅影响 |x|>45 或 |z|>45 的边缘挖土区，偏差可接受。
+export function cloudShadowY(x,z){
+  if(!Number.isFinite(x)||!Number.isFinite(z))return 0.06;
+  if(Math.hypot(x,z-4.6)<4.4)return 0.09; // 出生广场压平区（0.03 地面 + 0.06 偏移，与 index.html 同步）
+  return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9)+0.06;
 }
 
 // ---------- 纯逻辑：天气叠加规则（雪/雾/雷暴/流星可叠加；雷暴自动带雨） ----------
@@ -355,7 +364,7 @@ export function initWeatherPlus(ctx){
       new THREE.MeshBasicMaterial({color:0x223322,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide})
     );
     s.rotation.x=-Math.PI/2;
-    s.position.set(g.position.x,0.06,g.position.z);
+    s.position.set(g.position.x,cloudShadowY(g.position.x,g.position.z),g.position.z);
     scene.add(s); cloudShadows.push(s);
   }
   function tickClouds(dt){
@@ -366,6 +375,7 @@ export function initWeatherPlus(ctx){
       if(off)continue;
       g.position.x=cloudWrap(g.position.x+g.userData.spd*dt,CLOUD_RANGE);
       s.position.x=g.position.x; s.position.z=g.position.z;
+      s.position.y=cloudShadowY(s.position.x,s.position.z); // 贴地跟随地形起伏，避免坡地穿插/悬空
     }
   }
 
