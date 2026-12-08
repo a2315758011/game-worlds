@@ -620,6 +620,14 @@ function makeTuft(x,z){
   m.position.set(x,groundY(x,z)+.13,z); m.rotation.y=rand()*3; m.castShadow=false;
   return register(m,'草簇');
 }
+const pebbles=[]; // 近景碎石：纯装饰不进 pickables（不污染选中/统计/橡皮擦），随 clearDynamic 一并清理
+function makePebble(x,z,scale=1){
+  const mesh=new THREE.Mesh(sharedGeo('rock',()=>new THREE.DodecahedronGeometry(.55,0)),mats.rock);
+  mesh.position.set(x,groundY(x,z)+.08*scale,z); mesh.scale.set(scale*1.2,scale*.7,scale);
+  mesh.rotation.set(rand(),rand()*3,rand()*3); mesh.castShadow=false;
+  mesh.matrixAutoUpdate=false; mesh.updateMatrix();
+  world.add(mesh); pebbles.push(mesh); return mesh;
+}
 const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatShading:true});
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
@@ -647,6 +655,8 @@ function makeSpawnBlock(x,z,scale=1){
 function clearDynamic(){
   for(const o of [...pickables]){world.remove(o);disposeObject(o);}
   pickables.length=0; selected=null;
+  for(const o of pebbles){world.remove(o);disposeObject(o);}
+  pebbles.length=0;
 }
 function disposeObject(o){
   o.traverse?.(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();});
@@ -701,6 +711,22 @@ function buildWorld(){
     if(Math.hypot(rx,rz-4)<2.2) continue;
     if(Math.hypot(rx-24,rz+24)<5.5) continue; // 露头区不重复撒
     makeRock(rx,rz,.45+rand()*.8);
+  }
+  // 近景细节层（美术线第6轮·近中远层次收尾）：全岛小草簇与贴地碎石，手机档减量；追加在既有散布后不扰动种子序列
+  const TUFT_N=isTouch?50:90, PEBBLE_N=isTouch?25:40;
+  for(let i=0;i<TUFT_N;i++){
+    const gx=(rand()*2-1)*42, gz=(rand()*2-1)*42;
+    if(Math.hypot(gx,gz-4.6)<5) continue; // 广场周围留空
+    if(Math.hypot(gx,gz-4)<2.8) continue; // 地面传送阵周围留空
+    if(Math.abs(gx)<4 && gz>-4 && gz<2) continue; // 村子让路
+    makeTuft(gx,gz);
+  }
+  for(let i=0;i<PEBBLE_N;i++){
+    const px=(rand()*2-1)*42, pz=(rand()*2-1)*42;
+    if(Math.hypot(px,pz-4.6)<5) continue;
+    if(Math.hypot(px,pz-4)<2.8) continue;
+    if(Math.abs(px)<4 && pz>-4 && pz<2) continue;
+    makePebble(px,pz,.16+rand()*.18); // 碎石：远小于露头岩石，纯贴地细节
   }
   updateStats(); toast('世界已重新生成');
   try{ ensureCastle(); }catch(e){}

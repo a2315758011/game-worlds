@@ -4622,5 +4622,18 @@ console.log('套件114：极端数值测试');
   // 经验曲线极端等级：单调递增且有限
   ok(t4.xpNeed(0)===30&&t4.xpNeed(999)>t4.xpNeed(998)&&Number.isFinite(t4.xpNeed(9999)),'经验曲线极端等级单调递增且有限');
 }
+// ---------- 套件115：美术线第6轮 全岛近景细节层（草簇+碎石，源码结构断言） ----------
+console.log('套件115：全岛近景细节层');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('const TUFT_N=isTouch?50:90, PEBBLE_N=isTouch?25:40;'),'近景层手机档减量（草簇50/碎石25，桌面90/40）');
+  ok(html.includes('makeTuft(gx,gz)')&&html.includes('makePebble(px,pz,.16+rand()*.18)'),'全岛草簇与碎石走既有纯函数生成');
+  ok(html.includes('if(Math.hypot(gx,gz-4.6)<5) continue;')&&html.includes('if(Math.hypot(px,pz-4.6)<5) continue;'),'广场周围留空避让');
+  ok(html.includes('if(Math.hypot(gx,gz-4)<2.8) continue;')&&html.includes('if(Math.abs(px)<4 && pz>-4 && pz<2) continue;'),'传送阵与村子让路避让');
+  ok(html.includes('const pebbles=[]; // 近景碎石：纯装饰不进 pickables'),'碎石为纯装饰独立数组');
+  ok(!html.includes('register(mesh,\'碎石\')')&&html.includes('world.add(mesh); pebbles.push(mesh); return mesh;'),'碎石不注册进 pickables（不污染选中/统计/橡皮擦）');
+  ok(html.includes('for(const o of pebbles){world.remove(o);disposeObject(o);}'),'碎石随 clearDynamic 一并清理（重建世界不残留堆积）');
+  ok(html.includes('mesh.position.set(x,groundY(x,z)+.08*scale,z);'),'碎石贴地（groundY+偏移）');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
