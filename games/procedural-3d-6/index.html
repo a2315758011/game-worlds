@@ -162,12 +162,28 @@ window.__gameErrors = [];
 window.onerror = (m, s, l, c, e) => { window.__gameErrors.push(String(m)); };
 const THREE = await import('three');
 
-// ---------- 流畅模式：低配设备/软件渲染降分辨率降帧（?lite=1 或自动检测无GPU） ----------
-const LITE = new URLSearchParams(location.search).has('lite') || (() => {
-  try { const c = document.createElement('canvas');
-    return !(c.getContext('webgl2') || c.getContext('webgl'));
-  } catch(e) { return false; }
+// ---------- 自适应画质：识别软件 WebGL / 低配移动设备，不把“有 WebGL”误判成“跑得动” ----------
+const GPU_PROFILE = (() => {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return {available:false, renderer:'', vendor:'', software:true};
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+    const vendor = String(ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR) || '');
+    const fastCanvas = document.createElement('canvas');
+    const fastGL = fastCanvas.getContext('webgl2', {failIfMajorPerformanceCaveat:true}) || fastCanvas.getContext('webgl', {failIfMajorPerformanceCaveat:true});
+    const software = !fastGL || /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer + ' ' + vendor);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    fastGL?.getExtension('WEBGL_lose_context')?.loseContext();
+    return {available:true, renderer, vendor, software};
+  } catch(e) { return {available:false, renderer:'', vendor:'', software:true}; }
 })();
+const mobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const lowPowerMobile = mobileDevice && ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4);
+const LITE = new URLSearchParams(location.search).has('lite') || !GPU_PROFILE.available || GPU_PROFILE.software || lowPowerMobile;
+window.__renderQuality = LITE ? 'lite' : 'full';
+window.__renderGpu = GPU_PROFILE.renderer || GPU_PROFILE.vendor || 'unknown';
 // 帧率上限：跳帧时重新排队，避免游戏主循环停摆
 if (LITE) {
   const _raf = requestAnimationFrame.bind(window);
@@ -181,8 +197,9 @@ if (LITE) {
 // ---------- 渲染器：软阴影 + 电影色调 ----------
 const renderer = new THREE.WebGLRenderer({antialias:!LITE});
 if (LITE) renderer.setPixelRatio(0.75); else renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-const VIEW_W = () => LITE ? Math.min(innerWidth, 640) : innerWidth;
-const VIEW_H = () => LITE ? Math.min(innerHeight, 400) : innerHeight;
+// LITE 仅降低像素密度，仍保持完整视口尺寸和手机竖屏比例。
+const VIEW_W = () => innerWidth;
+const VIEW_H = () => innerHeight;
 renderer.setSize(VIEW_W(), VIEW_H());
 renderer.shadowMap.enabled = !LITE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -643,12 +660,13 @@ transformed.z += wSway * 0.6 * (transformed.y + 0.25);
 `);
 };
 const tuftXf = [];
-for (let i = 0; i < 18000; i++) {
+const GRASS_CLUMPS = LITE ? 3600 : 18000;
+for (let i = 0; i < GRASS_CLUMPS; i++) {
   const a = rnd()*Math.PI*2, r = 6 + rnd()*(ISLAND_R-10);
   const x = Math.cos(a)*r, z = Math.sin(a)*r;
   if (Math.hypot(x-14, z-16) < 8.5) continue; // 湖里不长草
   const gh = groundHeight(x, z);
-  const blades = 2 + Math.floor(rnd()*2);
+  const blades = LITE ? 1 : 2 + Math.floor(rnd()*2);
   const start = tuftXf.length;
   for (let b = 0; b < blades; b++) {
     tuftXf.push({
@@ -669,7 +687,7 @@ const tuftIM = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftXf.length);
     tuftIM.setMatrixAt(i, m4);
   });
 }
-tuftIM.receiveShadow = true;
+tuftIM.receiveShadow = !LITE;
 scene.add(tuftIM);
 
 // ---------- 昼夜循环 + 天气 ----------
@@ -3261,7 +3279,7 @@ const SY = { x: -110, z: -110 };
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
-    return { map: T(cA, true), normalMap: T(nc), roughnessMap: T(cR), aoMap: T(cO) };
+    return { _id: spec._id || ('pbr-' + size), map: T(cA, true), normalMap: T(nc), roughnessMap: T(cR), aoMap: T(cO) };
   }
   // 按尺寸克隆贴图组并设平铺次数（同参数复用材质）
   const _tc = {};
