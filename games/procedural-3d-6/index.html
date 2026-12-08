@@ -237,8 +237,8 @@ const JAPANESE_GARDEN = { x: -109, z: -16, buildingScale: 1.10, waterScale: 1.05
 const WINDMILL = { x: -40, z: 80 };
 const WINDMILL_POLY = [[-162,36],[-84,12],[-24,36],[-30,108],[-162,108]];
 const SAKURA_POLY = [[-162,-162],[-30,-162],[-30,-24],[-84,12],[-24,36],[-30,108],[-162,108]];
-const SAKURA_HILL = { x: JAPANESE_GARDEN.x - 12, z: JAPANESE_GARDEN.z - 10, r: 6.5, h: 4.6 };
-const HILL_PAVILION = { x:SAKURA_HILL.x, z:SAKURA_HILL.z, width:5.4, depth:4.8, deck:4.68 };
+const SAKURA_HILL = { x: JAPANESE_GARDEN.x - 12, z: JAPANESE_GARDEN.z - 17, r: 11.5, h: 8.2 };
+const HILL_PAVILION = { x:SAKURA_HILL.x, z:SAKURA_HILL.z, width:7.2, depth:6, deck:8.28 };
 const HILLS = [
   SAKURA_HILL,
   {x:-16, z:-18, r:16, h:11},
@@ -255,7 +255,7 @@ function groundHeight(x, z){
   const court = 0.62 * THREE.MathUtils.clamp((edge + 2) / 3, 0, 1);
   const hillEdge=Math.min(HILL_PAVILION.width/2-Math.abs(x-HILL_PAVILION.x),
     HILL_PAVILION.depth/2-Math.abs(z-HILL_PAVILION.z));
-  const approach=THREE.MathUtils.clamp((hillEdge+1.8)/1.8,0,1);
+  const approach=THREE.MathUtils.clamp((hillEdge+2.8)/2.8,0,1);
   const pavilion=(HILL_PAVILION.deck-h)*approach+h;
   return Math.max(h, court, pavilion);
 }
@@ -382,8 +382,28 @@ function makeHillMesh(r, h, color){
 }
 const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
-const sakuraHill = makeHillMesh(SAKURA_HILL.r, SAKURA_HILL.h, 0x82ab56);
-sakuraHill.position.set(SAKURA_HILL.x, 0, SAKURA_HILL.z); scene.add(sakuraHill);
+// Summit terrace and approach use the same surface as the walking controller.
+const sakuraHillGeo = new THREE.RingGeometry(0.001, SAKURA_HILL.r, 64, 32);
+sakuraHillGeo.rotateX(-Math.PI/2);
+{
+  const points=sakuraHillGeo.attributes.position;
+  const color=new THREE.Color();
+  const colors=new Float32Array(points.count*3);
+  for (let i=0;i<points.count;i++) {
+    const x=points.getX(i),z=points.getZ(i);
+    const h=groundHeight(SAKURA_HILL.x+x,SAKURA_HILL.z+z);
+    const beneathDeck=Math.abs(x)<HILL_PAVILION.width/2+0.12 && Math.abs(z)<HILL_PAVILION.depth/2+0.12;
+    points.setY(i,beneathDeck ? Math.min(h,HILL_PAVILION.deck-0.065) : h+0.035);
+    color.setHSL(0.235+0.015*Math.sin(x),0.31+0.09*Math.sin(z*0.95+x*0.6),0.37+h*0.018);
+    color.toArray(colors,i*3);
+  }
+  sakuraHillGeo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  sakuraHillGeo.computeVertexNormals();
+}
+const sakuraHill=new THREE.Mesh(sakuraHillGeo,mat(0xffffff,false,{vertexColors:true,roughness:0.96}));
+sakuraHill.position.set(SAKURA_HILL.x,0,SAKURA_HILL.z);
+sakuraHill.castShadow=sakuraHill.receiveShadow=true;
+scene.add(sakuraHill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
 hill2.position.set(20, 0, -22); scene.add(hill2);
 // 湖水：水面沉到盆中（低于地面0.42米），着色器双层波纹 + 涟漪光斑
@@ -457,7 +477,7 @@ for (const [x, z] of [[123,51],[96,105],[51,-129],[18,135]]) {
 // 2) 樱花树林：粉樱树（可砍，掉落樱花与树脂）+ 飘落花瓣
 const CHERRY = [
   [-75,-117],[-83,-97],[-59,-100],[-44,-95],[-111,-67],[-109,-46],[-35,-22],
-  ...[[-17,-8],[-17,-3],[-8,-13],[-8,5],[10,8],[17,9],[-16,-2],
+  ...[[-17,-8],[-17,-3],[-7,-16],[-17,-21],[-7,-21],[-8,5],[10,8],[17,9],[-16,-2],
     [22,-13],[-26,-7],[-15,19],[10,22],[-20,11],[1,-13],[26,12]].map(([x,z]) =>
     [JAPANESE_GARDEN.x+x,JAPANESE_GARDEN.z+z]),
   [-63,-46],[-78,-57],[-56,-57],[-79,-36],[-55,-36],
@@ -3827,6 +3847,34 @@ const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: 
       return prof(1 - Math.max(sz, Math.max(0, sx))) + corner;
     };
     const g = new THREE.Group();
+    if (o.support) {
+      const {width,depth,bottom,material} = o.support;
+      const corners=[[-width/2,-depth/2],[-width/2,depth/2],[width/2,depth/2],[width/2,-depth/2]];
+      const verts=[], uv=[], faces=[];
+      for(let side=0;side<4;side++) {
+        const [x0,z0]=corners[side], [x1,z1]=corners[(side+1)%4];
+        const length=Math.hypot(x1-x0,z1-z0), segments=Math.ceil(length*8);
+        const base=verts.length/3;
+        for(let i=0;i<=segments;i++) {
+          const t=i/segments,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;
+          const y=surf(x,z)+0.055;
+          verts.push(x,bottom,z,x,y,z);
+          uv.push(t,0,t,1);
+          if(i<segments) { const a=base+i*2; faces.push(a,a+2,a+1,a+1,a+2,a+3); }
+        }
+      }
+      const join=new THREE.BufferGeometry();
+      join.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+      join.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      join.setIndex(faces);
+      join.computeVertexNormals();
+      const skin=material.clone();
+      skin.side=THREE.DoubleSide;
+      const support=new THREE.Mesh(join,skin);
+      support.name='courtyard-roof-support';
+      support.castShadow=support.receiveShadow=true;
+      g.add(support);
+    }
     // 板瓦曲面底板
     const s1 = SYQ === 0 ? 16 : 30, s2 = SYQ === 0 ? 8 : 14;
     const pos = [], uvs = [], idx = [];
@@ -4009,7 +4057,7 @@ const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: 
     fwMesh(syG, new THREE.BoxGeometry(w2 + 0.04, 0.62, d2 + 0.04),
       syMat(brickPBR, 10, 0.52), px, 0.45, pz).receiveShadow = true;
     const cap = new THREE.Mesh(new THREE.BoxGeometry(w2 + 0.2, 0.14, d2 + 0.2), syMat(roofPBR, w2 / 2, 0.5));
-    cap.position.set(px, 2.5, pz); cap.castShadow = true; syG.add(cap);
+    cap.position.set(px, 2.475, pz); cap.castShadow = true; syG.add(cap);
   };
   wall(W, 0.55, 0, -D / 2);
   wall(W / 2 - 2.0, 0.55, -(2.0 + (W / 2 - 2.0) / 2), D / 2);
@@ -4026,7 +4074,8 @@ const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: 
   }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.42, 0.62), redM);
   lintel.position.set(0, 2.62, D / 2); lintel.castShadow = true; syG.add(lintel);
-  const gateRoof = syRoof(5.4, 1.7, { rise: 0.85, lift: 0.14, overhang: 0.5 });
+  const gateRoof = syRoof(5.4,1.7,{rise:0.85,lift:0.14,overhang:0.5,
+    support:{width:4.98,depth:0.61,bottom:2.80-2.86,material:redM}});
   gateRoof.position.set(0, 2.86, D / 2); syG.add(gateRoof);
   const pc = document.createElement('canvas'); pc.width = 256; pc.height = 96;
   const pg = pc.getContext('2d'); pg.fillStyle = '#1d1d24'; pg.fillRect(0, 0, 256, 96);
@@ -4077,7 +4126,8 @@ const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: 
     const wf = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.14), redM);
     wf.position.set(hx + sx, 2.6, hz + HD / 2 + 0.1); syG.add(wf);
   }
-  const mainRoof = syRoof(HW + 0.3, HD + 0.3, { rise: 1.6, lift: 0.22, overhang: 0.75 });
+  const mainRoof = syRoof(HW+0.3,HD+0.3,{rise:1.6,lift:0.22,overhang:0.75,
+    support:{width:HW-0.015,depth:HD-0.015,bottom:3.13-3.18,material:redM}});
   mainRoof.position.set(hx, 3.18, hz); syG.add(mainRoof);
 
   // ===== 东西厢房：同款构造 =====
@@ -4096,7 +4146,8 @@ const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: 
     const wwin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 1.0), winM);
     wwin.position.set(wx2 - sx * 1.86, 1.62, wz2 - 2.2); syG.add(wwin);
     lattice(wx2 - sx * 1.9, 1.62, wz2 - 2.2, 0.9, 1.0, false);
-    const wr = syRoof(WW + 0.3, WD + 0.3, { rise: 1.15, lift: 0.18, overhang: 0.6 });
+    const wr = syRoof(WW+0.3,WD+0.3,{rise:1.15,lift:0.18,overhang:0.6,
+      support:{width:WW-0.015,depth:WD-0.015,bottom:2.70-2.76,material:redM}});
     wr.position.set(wx2, 2.76, wz2); syG.add(wr);
   }
 
@@ -4202,7 +4253,12 @@ const courtyardGate = { z: SY.z + SY.depth * SY.scale / 2, open: false, leaves: 
       fwMesh(syG, new THREE.BoxGeometry(0.33, 0.3, 0.33), lanM, side * 2.35, 1.22, z);
       fwMesh(syG, new THREE.ConeGeometry(0.31, 0.23, 4), tileMat, side * 2.35, 1.47, z).rotation.y = Math.PI/4;
     }
-    const walkRoof = syRoof(5.1, 1.55, {rise:0.65, lift:0.2, overhang:0.35});
+    for (const dx of [-0.76,0.76])
+      fwMesh(syG,new THREE.BoxGeometry(0.24,0.26,5.05),redM,side*7.7+dx,2.21,-4.1);
+    for (const z of [-6.62,-1.58])
+      fwMesh(syG,new THREE.BoxGeometry(1.73,0.26,0.22),redM,side*7.7,2.21,z);
+    const walkRoof = syRoof(5.1,1.55,{rise:0.65,lift:0.2,overhang:0.35,
+      support:{width:5.05,depth:1.68,bottom:0.065,material:redM}});
     walkRoof.rotation.y = Math.PI/2;
     walkRoof.position.set(side * 7.7, 2.2, -4.1);
     syG.add(walkRoof);
@@ -4986,22 +5042,34 @@ sakuraInteract.addEventListener('click', () => { if (!over) interactSakura(); })
   pavilion.position.set(hillX,deck-0.23,hillZ);
   root.add(pavilion);
   block(pavilion,0,0.10,0,deckW,0.26,deckD,wood);
-  for (const x of [-2.42,2.42]) for (const z of [-2.06,2.06]) {
+  const postX=deckW/2-0.30,postZ=deckD/2-0.28;
+  for (const x of [-postX,postX]) for (const z of [-postZ,postZ]) {
     block(pavilion,x,1.77,z,0.21,3.1,0.21,trim);
     houseCols.push({x:hillX+x,z:hillZ+z,r:0.22});
   }
-  for (const z of [-2.06,2.06]) block(pavilion,0,3.40,z,5.12,0.86,0.24,trim);
-  for (const x of [-2.42,2.42]) block(pavilion,x,3.40,0,0.25,0.86,4.19,trim);
-  const hillRoof=gardenRoof(5.08,4.35,{rise:1.20,lift:0.25,overhang:0.46});
+  for (const z of [-postZ,postZ]) block(pavilion,0,3.47,z,deckW-0.30,1.0,0.24,trim);
+  for (const x of [-postX,postX]) block(pavilion,x,3.47,0,0.25,1.0,deckD-0.42,trim);
+  for (const x of [-postX,postX]) {
+    block(pavilion,x,1.06,0,0.14,0.14,postZ*2,wood);
+    for(let j=-4;j<=4;j++) block(pavilion,x,0.63,j*0.60,0.10,0.88,0.10,wood);
+  }
+  block(pavilion,0,1.06,-postZ,postX*2,0.14,0.14,wood);
+  for (let j=-5;j<=5;j++) block(pavilion,j*0.57,0.63,-postZ,0.10,0.88,0.10,wood);
+  for (const x of [-1.65,1.65])
+    fwMesh(pavilion,new THREE.SphereGeometry(0.25,12,8),pale,x,2.79,postZ);
+  const hillRoof=gardenRoof(deckW-0.32,deckD-0.45,{rise:1.38,lift:0.30,overhang:0.54});
   hillRoof.position.y=3.38;
   pavilion.add(hillRoof);
   fwMesh(pavilion,new THREE.SphereGeometry(0.24,12,8),pale,0,2.71,0);
   block(pavilion,0,0.57,-1.79,3.52,0.15,0.51,trim);
   for (const x of [-1.35,1.35]) block(pavilion,x,0.35,-1.79,0.22,0.43,0.42,wood);
-  for (let i=0;i<6;i++) {
-    const z=hillZ+deckD/2+0.34+i*0.66;
-    const y=groundHeight(hillX,z);
-    block(root,hillX,y+0.04,z,2.49,0.13,0.61,stone).rotation.y=Math.sin(i)*0.06;
+  for (let i=0;i<14;i++) {
+    const z=hillZ+deckD/2+0.34+i*0.63;
+    const x=hillX+0.23*Math.sin(i*0.55);
+    const y=groundHeight(x,z);
+    const tread=block(root,x,y+0.10,z,2.9,0.13,0.58,stone);
+    tread.rotation.x=-Math.atan2(groundHeight(x,z+0.28)-groundHeight(x,z-0.28),0.56);
+    tread.rotation.y=Math.sin(i)*0.04;
   }
 
   const flowerBeds=[[-14,-7],[-15,5],[-12,9],[-5,10],[-4,13],[3,12],[6,11],
@@ -5032,7 +5100,7 @@ sakuraInteract.addEventListener('click', () => { if (!over) interactSakura(); })
 
   // 用闭合溪道围合主屋、茶亭和枯山水；桥、岸石和漂流物沿同一条曲线布置。
   const gx = jpHouse.jx, gz = jpHouse.jz;
-  const channels = [[-19,-7],[-15,-15.5],[-6,-14],[5,-11],[16,-10],[23,-7],[24,1],
+  const channels = [[-21,-7],[-24,-17],[-20,-27],[-12,-29],[-4,-27],[-1,-20],[0,-14],[5,-11],[16,-10],[23,-7],[24,1],
     [23,9],[19,14],[9,15],[-2,15],[-13,14],[-19,9],[-21,1]];
   const creek = new THREE.CatmullRomCurve3(channels.map(([x,z]) => new THREE.Vector3(gx+x*JAPANESE_GARDEN.waterScale,0,gz+z*JAPANESE_GARDEN.waterScale)), true);
   const foam = mat(0xe1fff7, false, {emissive:0x81d3d3, emissiveIntensity:0.38});
@@ -5042,6 +5110,7 @@ sakuraInteract.addEventListener('click', () => { if (!over) interactSakura(); })
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const samples = 168;
   const points = Array.from({length:samples}, (_, i) => creek.getPointAt(i/samples));
+  const bounds=new THREE.Box3().setFromPoints(points).expandByScalar(3);
   const normals = points.map((p,i) => {
     const tangent = points[(i+1)%samples].clone().sub(points[(i+samples-1)%samples]).normalize();
     return new THREE.Vector3(-tangent.z,0,tangent.x);
@@ -5129,7 +5198,7 @@ sakuraInteract.addEventListener('click', () => { if (!over) interactSakura(); })
   });
   sakuraStreams.push({
     blocks(x,z) {
-      if (x<gx-26 || x>gx+29 || z<gz-20 || z>gz+20) return false;
+      if (x<bounds.min.x || x>bounds.max.x || z<bounds.min.z || z>bounds.max.z) return false;
       let nearest=0, distance=Infinity;
       for (let i=0;i<samples;i++) {
         const dd=(x-points[i].x)**2+(z-points[i].z)**2;
