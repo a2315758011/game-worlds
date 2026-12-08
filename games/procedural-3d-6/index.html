@@ -2214,6 +2214,124 @@ function updateBeasts(dt, now){
   }
 }
 
+// ---------- NPC 乐乐：粉发双马尾少女，站在商店附近，走近按 E 聊天 ----------
+const LELE_POS = { x: 5, z: 33 };
+let lele = null, leleHintShown = false;
+const LELE_LINES = [
+  '乐乐：欢迎来到星光小岛～今天想做什么呀？',
+  '乐乐：小鹿爱吃苹果 🍎，野猪爱吃胡萝卜 🥕，喂熟了会跟你回家哦',
+  '乐乐：商店新进了家园装饰，把小岛打扮得漂漂亮亮吧！',
+  '乐乐：晚上影子怪会出来捣乱，别离篝火太远～',
+  '乐乐：和你在一起，小岛好像都更亮了一点 ✨'
+];
+let leleLine = 0;
+function leleTalk(){ say(LELE_LINES[leleLine]); leleLine = (leleLine + 1) % LELE_LINES.length; }
+function buildLeleMesh(){
+  const g = new THREE.Group();
+  const skinM = mat(0xffe6d8), hairM = mat(0xf2b3c3), hairM2 = mat(0xe69ab0),
+        topM = mat(0xf4bcc0), creamM = mat(0xfff2e0), skirtM = mat(0x92aac6),
+        frillM = mat(0xf4d4dc), whiteM = mat(0xf7f4f0), shoeM = mat(0xa87858);
+  // 腿（白袜）与棕鞋
+  for (const lx of [-0.11, 0.11]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.065, 0.62, 8), whiteM);
+    leg.position.set(lx, 0.34, 0); leg.castShadow = true; g.add(leg);
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), shoeM);
+    shoe.scale.set(1, 0.6, 1.5); shoe.position.set(lx, 0.06, 0.05); shoe.castShadow = true; g.add(shoe);
+  }
+  // 裙子：白衬里 + 牛仔蓝裙摆 + 粉色荷叶边 + 腰带
+  const under = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.33, 0.1, 12), whiteM);
+  under.position.y = 0.66; g.add(under);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 0.3, 12), skirtM);
+  skirt.position.y = 0.8; skirt.castShadow = true; g.add(skirt);
+  const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.36, 0.07, 12), frillM);
+  frill.position.y = 0.665; g.add(frill);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 12), mat(0x6a7484));
+  belt.position.y = 0.94; g.add(belt);
+  // 粉色上衣 + 奶油色图案
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.32, 12), topM);
+  top.position.y = 1.12; top.castShadow = true; g.add(top);
+  for (const [dx, dy, dz] of [[-0.07, 1.16, 0.15], [0.02, 1.1, 0.17], [0.1, 1.15, 0.12]]) {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), creamM);
+    dot.position.set(dx, dy, dz); g.add(dot);
+  }
+  // 手臂（袖口白边 + 手）
+  for (const ax of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.4, 8), skinM);
+    arm.position.set(ax * 0.24, 1.08, 0); arm.rotation.z = ax * 0.18; arm.castShadow = true; g.add(arm);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.07, 8), whiteM);
+    cuff.position.set(ax * 0.27, 0.92, 0); cuff.rotation.z = ax * 0.18; g.add(cuff);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skinM);
+    hand.position.set(ax * 0.29, 0.87, 0); g.add(hand);
+  }
+  // 头（含五官与头发，整体可独立摆动）
+  const headG = new THREE.Group(); headG.position.y = 1.42; g.add(headG);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 14), skinM);
+  head.scale.set(1, 0.96, 0.94); head.castShadow = true; headG.add(head);
+  for (const ex of [-1, 1]) { // 红棕色大眼 + 高光 + 腮红
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0x6e3434 }));
+    eye.scale.set(0.8, 1.3, 0.4); eye.position.set(ex * 0.105, -0.02, 0.248); headG.add(eye);
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    hl.position.set(ex * 0.085, 0.01, 0.274); headG.add(hl);
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf6a8b4, transparent: true, opacity: 0.55 }));
+    blush.scale.set(1, 0.55, 0.3); blush.position.set(ex * 0.185, -0.09, 0.247); headG.add(blush);
+  }
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), new THREE.MeshBasicMaterial({ color: 0xd4707e }));
+  mouth.scale.set(1.4, 0.7, 0.4); mouth.position.set(0, -0.13, 0.257); headG.add(mouth);
+  // 头发：发盖 + 刘海 + 脸侧发绺 + 双马尾（白色发圈）+ 呆毛
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.295, 16, 14), hairM);
+  hairCap.scale.set(1.03, 1, 0.98); hairCap.position.set(0, 0.04, -0.045); headG.add(hairCap);
+  for (let i = -2; i <= 2; i++) {
+    const bang = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 6), hairM2);
+    bang.position.set(i * 0.1, 0.1, 0.2); bang.rotation.x = 0.45; headG.add(bang);
+  }
+  for (const sx of [-1, 1]) {
+    const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.5, 6), hairM2);
+    strand.position.set(sx * 0.26, -0.28, 0.1); strand.rotation.z = sx * 0.08; headG.add(strand);
+  }
+  const tails = [];
+  for (const sx of [-1, 1]) {
+    const tie = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), whiteM);
+    tie.position.set(sx * 0.24, 0.16, -0.08); headG.add(tie);
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.045, 0.95, 8), hairM);
+    tail.geometry.translate(0, -0.475, 0); // 从发圈垂下
+    tail.position.set(sx * 0.26, 0.1, -0.12); tail.rotation.z = sx * 0.22; tail.rotation.x = -0.08;
+    tail.castShadow = true; headG.add(tail); tails.push(tail);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), hairM);
+    tip.position.y = -0.95; tail.add(tip);
+  }
+  const ahoge = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.14, 6), hairM2);
+  ahoge.position.set(0, 0.32, -0.02); ahoge.rotation.z = 0.3; headG.add(ahoge);
+  // 名牌
+  const nameCv = document.createElement('canvas'); nameCv.width = 128; nameCv.height = 64;
+  const nc = nameCv.getContext('2d');
+  nc.fillStyle = 'rgba(42,28,16,0.78)';
+  if (nc.roundRect) { nc.beginPath(); nc.roundRect(8, 8, 112, 44, 12); nc.fill(); } else nc.fillRect(8, 8, 112, 44);
+  nc.fillStyle = '#ffd9e0'; nc.font = 'bold 30px sans-serif'; nc.textAlign = 'center'; nc.textBaseline = 'middle'; nc.fillText('乐乐', 64, 31);
+  const nameSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nameCv), transparent: true, depthWrite: false }));
+  nameSp.scale.set(0.9, 0.45, 1); nameSp.position.y = 2.05; g.add(nameSp);
+  return { g, headG, tails };
+}
+function spawnLele(){
+  const m = buildLeleMesh();
+  m.g.position.set(LELE_POS.x, groundHeightSafe(LELE_POS.x, LELE_POS.z), LELE_POS.z);
+  m.g.scale.setScalar(1.28);
+  scene.add(m.g);
+  staticColliders.push({ x: LELE_POS.x, z: LELE_POS.z, r: 0.5 });
+  lele = { g: m.g, headG: m.headG, tails: m.tails };
+  window.__lele = lele;
+}
+spawnLele();
+function updateLele(dt, now){
+  if (!lele) return;
+  const t = now * 0.001;
+  lele.headG.position.y = 1.42 + Math.sin(t * 2.2) * 0.012; // 呼吸
+  for (let i = 0; i < lele.tails.length; i++) lele.tails[i].rotation.x = 0.1 + Math.sin(t * 1.8 + i * 2.1) * 0.12; // 马尾轻摆
+  const dx = pos.x - lele.g.position.x, dz = pos.z - lele.g.position.z;
+  if (Math.hypot(dx, dz) < 6) { // 近处转身看玩家
+    const dy0 = Math.atan2(Math.sin(Math.atan2(dx, dz) - lele.g.rotation.y), Math.cos(Math.atan2(dx, dz) - lele.g.rotation.y));
+    lele.g.rotation.y += dy0 * Math.min(1, dt * 5);
+  }
+}
 // ---------- P0 喂食系统：靠近野兽按 E 喂对食物涨信任，满 100 收录图鉴并跟随 ----------
 const heartTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '48px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('💗', 32, 34); return new THREE.CanvasTexture(c); })();
 const hearts = [];
@@ -3153,6 +3271,8 @@ function chop(){
   }
   // 调酒屋柜台：靠近按 E 打开/关闭酒单（不需要斧头）
   if (Math.hypot(pos.x - BAR.x, pos.z - (BAR.z + 0.4)) < 2.4) { toggleBar(); return; }
+  // 乐乐NPC：靠近按 E 聊天
+  if (lele && Math.hypot(pos.x - lele.g.position.x, pos.z - lele.g.position.z) < 2.2) { leleTalk(); return; }
   if (over || chopT > 0 || pickupT > 0) return;
   // 身边有影子怪时优先反击
   let mb = null, mbd = 2.6;
@@ -5965,6 +6085,7 @@ function loop(){
     whBtnEl.style.display = nearWH() ? 'flex' : 'none';
     shopBtnEl.style.display = nearShop() ? 'flex' : 'none';
     if (!shopOpen && !shopHintShown && Math.hypot(pos.x - SHOP_POS.x, pos.z - SHOP_POS.z) < 9) { shopHintShown = true; say('星光商店到了！走近按 🏪 卖货、买镐子锄头和皮肤'); }
+    if (!leleHintShown && Math.hypot(pos.x - LELE_POS.x, pos.z - LELE_POS.z) < 7) { leleHintShown = true; say('粉头发的乐乐在朝你挥手！走近按 E 聊聊天 👋'); }
     // ---- 石头重生与庄稼生长 ----
     for (const r of rocks) if (r.dead) { r.respawnT -= dt; if (r.respawnT <= 0) { r.dead = false; r.mesh.visible = true; marksDirty = true; } }
     for (const c of crops) if (!c.ready) {
@@ -5976,6 +6097,7 @@ function loop(){
     for (const d of drops) { d.t += dt * 2.2; d.g.position.y = groundHeight(d.g.position.x, d.g.position.z) + 0.55 + Math.sin(d.t) * 0.08; }
     // ---- 野兽与箭矢 ----
     updateBeasts(dt, now);
+    updateLele(dt, now);
     updateHome(dt);
     updateHearts(dt);
     updateArrows(dt);
