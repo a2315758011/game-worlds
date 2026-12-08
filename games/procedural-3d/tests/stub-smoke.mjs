@@ -4583,5 +4583,21 @@ console.log('套件112：敌人机制图鉴');
   ok(tsrc.includes('👾 敌人图鉴'),'面板存在敌人图鉴区块');
   ok(tsrc.includes('bestiaryEntries().map'),'图鉴区块走纯函数渲染');
 }
+// ---------- 套件113：玩法优化0901 连续通关奖励（整波清空连击递增） ----------
+console.log('套件113：连续通关奖励');
+{
+  const t3=await import(new URL('../dlc/trial.js',import.meta.url));
+  ok(typeof t3.waveStreakBonus==='function','导出waveStreakBonus纯函数');
+  ok(t3.waveStreakBonus(0)===0&&t3.waveStreakBonus(1)===0,'首波与空连击无奖励');
+  ok(t3.waveStreakBonus(2)===5&&t3.waveStreakBonus(3)===10,'第2波起每波+5递增');
+  ok(t3.waveStreakBonus(7)===30&&t3.waveStreakBonus(99)===30,'连击奖励封顶30');
+  ok(t3.waveStreakBonus(null)===0,'空档位安全返回0');
+  // 源码接线：结算递增/超时清零、面板展示与来源说明同源
+  const tsrc=readFileSync(join(root,'dlc/trial.js'),'utf-8');
+  ok(tsrc.includes('st.clearStreak=(st.clearStreak||0)+1; else st.clearStreak=0;'),'整波清空递增、超时清零已接入结算');
+  ok(tsrc.includes('waveStreakBonus(st.clearStreak)'),'结算奖励走纯函数');
+  ok(tsrc.includes('连续通关每波再+5💰（封顶+30）'),'面板波次区含连击规则说明');
+  ok(tsrc.includes('连续通关每波+5封顶+30'),'金币来源说明与规则同源');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

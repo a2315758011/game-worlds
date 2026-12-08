@@ -19,6 +19,7 @@
 // 治疗药水（玩法优化0646）：30币一瓶回50血，战斗中按 H 或面板使用，波次挑战唯一的主动回血手段；只耗币不产币无套利。
 // Boss复挑战（玩法优化0276）：波次挑战死亡后按钮变「再战」，一键从第1波重开，死亡 toast 附提示；手动停止不触发。
 // 随时重看教程（玩法优化0836）：面板标题栏📖按钮切换教程区块显隐，教程文案抽纯函数 tutorialText。
+// 连续通关奖励（玩法优化0901）：整波清空连击递增，每波+5💰封顶+30，超时未清空清零；面板波次区展示当前连击。
 const LS_KEY='gw3d_trial_v1';
 
 // ---------- 可解释的数值表（纯函数，供测试提取） ----------
@@ -115,7 +116,7 @@ export function coinSources(st){
   const greedy=st&&st.perks&&st.perks.coin||0;
   return [
     {icon:'⚔️',label:'击杀怪物',detail:'按强度 5+强度/20'+(greedy>0?('，贪婪天赋 '+greedy+' 层收益 +'+(greedy*15)+'%'):'（贪婪天赋每层 +15%）')},
-    {icon:'🌊',label:'波次通关',detail:'基础 10+5×波数（丰饶词缀 ×1.5，神速 +15 / 无伤 +10）'},
+    {icon:'🌊',label:'波次通关',detail:'基础 10+5×波数（丰饶词缀 ×1.5，神速 +15 / 无伤 +10，连续通关每波+5封顶+30）'},
     {icon:'🎯',label:'阶段目标',detail:'累计击杀里程碑，一次性 50~800 试炼币'},
     {icon:'🏆',label:'宗师里程碑',detail:'满级后每 '+MASTERY_STEP+' 杀 +'+MASTERY_REWARD},
     {icon:'♻️',label:'装备回收',detail:'普通 +'+RUNE_RECYCLE.common+' / 稀有 +'+RUNE_RECYCLE.rare},
@@ -336,6 +337,8 @@ export function waveClearBonus(w,affixKey){ // 波通关基础奖（0296/0311 �
   const base=10+5*w;
   return Math.round(base*((affixKey&&AFFIXES[affixKey]&&AFFIXES[affixKey].reward)||1));
 }
+// 连续通关奖励（玩法优化0901）：整波清空连击递增，第2波起每波+5💰封顶+30，超时未清空清零（纯函数供测试）
+export function waveStreakBonus(streak){ return Math.max(0,Math.min((streak||0)-1,6))*5; }
 
 // ---------- 运行时 ----------
 let C=null;            // {combat,toast}
@@ -517,6 +520,10 @@ function waveTick(dt){
       let msg='✅ 第 '+wave.n+' 波通关 +'+bonus+'💰';
       if(fast){ bonus+=15; msg+='（神速 +15💰）'; } // 0291 额外目标：限时清波
       if(cleared&&hpNow>=wave.startHp){ bonus+=10; msg+='（无伤 +10💰）'; } // 0311 无伤通关奖励
+      // 连续通关奖励（玩法优化0901）：整波清空连击递增，第2波起每波+5💰封顶+30；超时未清空连击清零
+      if(cleared)st.clearStreak=(st.clearStreak||0)+1; else st.clearStreak=0;
+      const stk=waveStreakBonus(st.clearStreak);
+      if(stk>0){ bonus+=stk; msg+='（连续'+st.clearStreak+'波 +'+stk+'💰）'; }
       st.coins+=bonus; st.waveBest=Math.max(st.waveBest||0,wave.n); save(); refreshChip();
       C.toast(msg+' · 最高纪录 '+(st.waveBest||0)+' 波');
       nextWave();
@@ -689,8 +696,8 @@ function renderPanel(){
     '<div style="margin:6px 0;font-size:12px;color:#a8c4e2"><b>阶段目标</b></div>'+rows+
     // 波次挑战（玩法优化0281-0311）：可选挑战节奏，死亡即结束，纪录存本机
     '<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,120,90,.1);border:1px solid rgba(255,120,90,.3);border-radius:8px;padding:8px 10px;margin:8px 0">'+
-      '<div><div>⚔️ <b>波次挑战</b>'+(st.waveBest>0?' <span style="font-size:11px;color:#ffb89e">最高纪录 '+(st.waveBest||0)+' 波</span>':'')+'</div>'+
-      '<div style="font-size:11px;color:#a8b8c8">怪物一波波来袭（每3波含精英、第2波起随机词缀），清波得试炼币，无伤/神速有额外奖</div></div>'+
+      '<div><div>⚔️ <b>波次挑战</b>'+(st.waveBest>0?' <span style="font-size:11px;color:#ffb89e">最高纪录 '+(st.waveBest||0)+' 波</span>':'')+(st.clearStreak>1?' <span style="font-size:11px;color:#ffd88a">连续通关 '+st.clearStreak+' 波</span>':'')+'</div>'+
+      '<div style="font-size:11px;color:#a8b8c8">怪物一波波来袭（每3波含精英、第2波起随机词缀），清波得试炼币，无伤/神速有额外奖，连续通关每波再+5💰（封顶+30）</div></div>'+
       (wave?'<button type="button" data-wave="stop" style="border:0;border-radius:8px;padding:6px 12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer">停止</button>'
            :'<button type="button" data-wave="start" style="border:0;border-radius:8px;padding:6px 12px;background:#d96b4f;color:#fff;cursor:pointer">'+waveStartLabel(st)+'</button>')+
     '</div>'+
