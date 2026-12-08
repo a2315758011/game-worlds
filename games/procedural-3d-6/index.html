@@ -1906,7 +1906,7 @@ function harvestCrop(c){
 const beasts = [];
 // P0 生物信任与喂养：小鹿爱吃🍎、野猪爱吃🥕，喂对食物涨信任，满 100 收录图鉴并跟随
 const BEAST_FOOD = { deer: '🍎', boar: '🥕' };
-const BEAST_INFO = { deer: { name: '小鹿' }, boar: { name: '野猪' } };
+const BEAST_INFO = { deer: { name: '小鹿', evo: '灵鹿' }, boar: { name: '野猪', evo: '铁鬃野猪' } };
 let beastDex = {}; // 已收录 { deer: 1, boar: 1 }
 const deerFurM = mat(0xb88450, true), boarFurM = mat(0x6a4a38, true);
 function buildBeastMesh(type){
@@ -1947,7 +1947,7 @@ function spawnBeast(type, x, z){
   g.position.set(x, groundHeightSafe(x, z), z);
   scene.add(g);
   beasts.push({ g, type, hp: type === 'deer' ? 2 : 4, state: 'wander', dir: Math.random() * Math.PI * 2,
-    timer: 1 + Math.random() * 3, flashT: 0, dead: 0, kx: 0, kz: 0, atkCd: 0, dieT: 0, trust: 0, fedN: 0 });
+    timer: 1 + Math.random() * 3, flashT: 0, dead: 0, kx: 0, kz: 0, atkCd: 0, dieT: 0, trust: 0, fedN: 0, baseScale: 1, evo: 0 });
 }
 function spawnBeasts(){
   const want = { deer: 3, boar: 2 };
@@ -1997,7 +1997,7 @@ function updateBeasts(dt, now){
     else if (b.state !== 'wander' && b.timer <= 0) { b.state = 'wander'; }
     let speed = 0;
     if (b.state === 'follow') {
-      if (pd > 3) { b.dir = Math.atan2(pos.x - px, pos.z - pz); speed = 2.8; }
+      if (pd > 3) { b.dir = Math.atan2(pos.x - px, pos.z - pz); speed = b.evo ? 3.4 : 2.8; }
     } else if (b.state === 'flee') {
       b.dir = Math.atan2(px - pos.x, pz - pos.z); speed = 4.2;
       if (b.timer <= 0) b.timer = 1.2;
@@ -2027,7 +2027,7 @@ function updateBeasts(dt, now){
     b.g.position.y = groundHeightSafe(b.g.position.x, b.g.position.z);
     b.g.rotation.y = b.dir;
     // 受击闪白：材质临时提亮由 flashT 控制太复杂，用缩放抖动代替
-    b.g.scale.setScalar(b.flashT > 0 ? 1.12 : 1);
+    b.g.scale.setScalar((b.baseScale || 1) * (b.flashT > 0 ? 1.12 : 1));
   }
 }
 
@@ -2057,9 +2057,18 @@ function feedBeast(b){
     b.state = 'follow';
     if (!beastDex[b.type]) { beastDex[b.type] = 1; say(`📖 图鉴新收录！${BEAST_INFO[b.type].name}完全信任你了，以后跟着你散步`); }
     else say(`${BEAST_INFO[b.type].name}开心地蹭了蹭你，它跟定你了`);
+    if (!b.evo && b.fedN >= 8) evolveBeast(b); // P1：喂熟后再喂 5 次进化
   } else say(`${BEAST_INFO[b.type].name}吃掉了${food}，信任 ${b.trust}/100`);
   saveNatu();
   return true;
+}
+// P1 成长进化：喂熟后再喂 5 次进化——体型变大、改名、跟得更紧，图鉴收录进化形态
+function evolveBeast(b){
+  b.evo = 1; b.baseScale = 1.3; b.g.scale.setScalar(1.3);
+  beastDex[b.type] = 2;
+  for (let i = 0; i < 6; i++) spawnHeart(b.g.position.x + (Math.random() - 0.5) * 1.4, b.g.position.y + 1.2 + Math.random() * 0.8, b.g.position.z + (Math.random() - 0.5) * 1.4);
+  say(`✨ ${BEAST_INFO[b.type].name}进化成了${BEAST_INFO[b.type].evo}！体型更大，跟得更紧了`);
+  saveNatu();
 }
 
 // ---------- 猎弓：按 G 射箭，箭矢走抛物线（重力弹道），命中野兽造成击退 ----------
@@ -2744,7 +2753,7 @@ function renderDex(){
   h += '<div class="ptitle" style="margin-top:10px">🐾 陆地生物</div>';
   for (const t of ['deer', 'boar']) {
     h += beastDex[t]
-      ? `<div class="pit wide"><div class="pic">${t === 'deer' ? '🦌' : '🐗'}</div><div class="pinfo"><div class="pn">${BEAST_INFO[t].name}</div><div class="pd">已驯服 · 爱吃 ${BEAST_FOOD[t]} · 会跟着你散步</div></div></div>`
+      ? `<div class="pit wide"><div class="pic">${t === 'deer' ? '🦌' : '🐗'}</div><div class="pinfo"><div class="pn">${beastDex[t] >= 2 ? BEAST_INFO[t].evo : BEAST_INFO[t].name}</div><div class="pd">${beastDex[t] >= 2 ? '已进化 · 体型更大跑得更快，继续喂食保持感情' : '已驯服 · 继续喂 5 次可进化'}</div></div></div>`
       : `<div class="pit wide" style="opacity:.6"><div class="pic">❓</div><div class="pinfo"><div class="pn">还没驯服过</div><div class="pd">带上 ${BEAST_FOOD[t]} 靠近它按 E 喂食，喂 3 次就熟了</div></div></div>`;
   }
   document.getElementById('dexBody').innerHTML = h;
