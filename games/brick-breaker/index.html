@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>天空双城 · 悬浮岛</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,'Microsoft YaHei',sans-serif;background:linear-gradient(#fff0d3 20%,#cfdefb 75%,#a5c8f6);color:#32475b}canvas{display:block}#tip{position:fixed;left:18px;top:18px;padding:13px 18px;background:#fff9;border:1px solid #fff;border-radius:15px;backdrop-filter:blur(10px);box-shadow:0 10px 28px #71829b30;pointer-events:none}#tip strong{display:block;font-size:17px;margin-bottom:5px}#tip small{font-size:12px;opacity:.75}#reset{position:fixed;right:20px;top:20px;background:#fffadf;color:#495666;border:1px solid #fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #40506020}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#647284;background:#fcf2dd}#loading.hide{display:none}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body><div id="loading">正在构筑天空岛…</div><div id="tip"><strong>☁ 天空双城 · 低多边形悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>天空双城 · 悬浮岛</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,'Microsoft YaHei',sans-serif;background:linear-gradient(#fff0d3 20%,#cfdefb 75%,#a5c8f6);color:#32475b}canvas{display:block}#tip{position:fixed;left:18px;top:18px;padding:13px 18px;background:#fff9;border:1px solid #fff;border-radius:15px;backdrop-filter:blur(10px);box-shadow:0 10px 28px #71829b30;pointer-events:none}#tip strong{display:block;font-size:17px;margin-bottom:5px}#tip small{font-size:12px;opacity:.75}#reset{position:fixed;right:20px;top:20px;background:#fffadf;color:#495666;border:1px solid #fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #40506020}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#647284;background:#fcf2dd}#loading.hide{display:none}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body><div id="loading">正在构筑天空岛…</div><div id="tip"><strong>☁ 天空双城 · 悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
 async function boot(){
 let THREE,OrbitControls;
 for(const url of ['https://esm.sh/three@0.161.0','https://cdn.jsdelivr.net/npm/three@0.161.0/+esm','https://unpkg.com/three@0.161.0/build/three.module.js']){
@@ -11,24 +11,59 @@ OrbitControls=SimpleControls;
 
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xeaf0ee);scene.fog=new THREE.Fog(0xeaf0ee,75,180);
 const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.1,200);camera.position.set(18,19,-28);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.55;document.body.append(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;document.body.append(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.15,0);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=16;controls.maxDistance=60;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.28;
-scene.add(new THREE.HemisphereLight(0xdceeff,0x586b52,2.25));const sun=new THREE.DirectionalLight(0xffedba,3.2);sun.position.set(-12,25,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.normalBias=.02;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xdceeff,0x586b52,1.65));const sun=new THREE.DirectionalLight(0xffedcf,2.8);sun.position.set(-12,25,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.normalBias=.02;scene.add(sun);
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true,...extra});
 const grass=mat(0xa7be56),grassBright=mat(0xc9d16a),grassDeep=mat(0x78934e),rock=mat(0x4b6664),rockMid=mat(0x607676),rockDark=mat(0x334e5b),stone=mat(0xb2b0a0),stoneLight=mat(0xd2cbb0),gold=mat(0xdfac50),goldLight=mat(0xf6cf6b),blue=mat(0x426698),blueRoof=mat(0x355489),red=mat(0xa85a36),wood=mat(0x815e3d),pine=mat(0x477a4c),pine2=mat(0x679251),path=mat(0xd3c88a);
+function grain(seed, contrast, repeat){
+ const canvas=document.createElement('canvas');
+ canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d');
+ const pixels=ctx.createImageData(128,128);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const i=(y*128+x)*4;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const patches=Math.sin(x*Math.PI/16)*Math.cos(y*Math.PI/32)+Math.sin((x+y)*Math.PI/32)*.65;
+  const value=222+contrast*(patches+(seed/4294967296-.5)*1.7);
+  pixels.data.set([value,value,value,255],i);
+ }
+ ctx.putImageData(pixels,0,0);
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.setScalar(repeat);
+ texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ return texture;
+}
+const stoneGrain=grain(5,18,1);
+const grassGrain=grain(37,17,1);
+grass.map=grassGrain;
+rock.map=stoneGrain;
+stone.map=stoneGrain;
 const island=new THREE.Group();scene.add(island);const mesh=(geo,m,x=0,y=0,z=0,parent=island)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o};
-function prism(points,top,bottom,topmat=grass,side=rock){if(points.reduce((a,p,i)=>{const q=points[(i+1)%points.length];return a+p[0]*q[1]-q[0]*p[1]},0)<0)points=[...points].reverse();const n=points.length;const pos=[],idx=[];for(const [x,z] of points){pos.push(x,top,z)}for(const [x,z] of points){pos.push(x,bottom,z)}for(let i=1;i<n-1;i++)idx.push(0,i+1,i);const roofTriangles=n-2;for(let i=0;i<n;i++){let j=(i+1)%n;idx.push(i,n+j,j,i,n+i,n+j)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.addGroup(0,roofTriangles*3,0);g.addGroup(roofTriangles*3,n*6,1);g.computeVertexNormals();mesh(g,[topmat,side]);return g}
+function prism(points,top,bottom,topmat=grass,side=rock){if(points.reduce((a,p,i)=>{const q=points[(i+1)%points.length];return a+p[0]*q[1]-q[0]*p[1]},0)<0)points=[...points].reverse();const n=points.length;const pos=[],idx=[];for(const [x,z] of points){pos.push(x,top,z)}for(const [x,z] of points){pos.push(x,bottom,z)}for(let i=1;i<n-1;i++)idx.push(0,i+1,i);const roofTriangles=n-2;for(let i=0;i<n;i++){let j=(i+1)%n;idx.push(i,n+j,j,i,n+i,n+j)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+const uv=[];
+for(let layer=0;layer<2;layer++)for(const [x,z] of points)uv.push(x*.42,z*.42+layer*.27);
+g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.addGroup(0,roofTriangles*3,0);g.addGroup(roofTriangles*3,n*6,1);g.computeVertexNormals();mesh(g,[topmat,side]);return g}
 function polygonRock(points,top,bottom){prism(points,top,bottom,grass,rock);const center=points.reduce((s,p)=>[s[0]+p[0]/points.length,s[1]+p[1]/points.length],[0,0]);let a=[];for(let i=0;i<points.length;i++){const p=points[i],q=points[(i+1)%points.length];const mx=(p[0]+q[0])*.5,mz=(p[1]+q[1])*.5;const dy=bottom-1.1-(i%3)*.42;a.push(p[0],top-.06,p[1],q[0],top-.06,q[1],mx*.63+center[0]*.37,dy,mz*.63+center[1]*.37)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();mesh(g,rockDark)}
 const mainOutline=[[-14,-5.1],[-12,-8.1],[-7,-9.7],[-2,-9.1],[2,-9.6],[8,-8.1],[13,-5.2],[14,0],[12.9,5.8],[9.5,8.6],[4,8.3],[-1,9.2],[-7.6,7.6],[-13.4,3.4],[-14.6,-1.0]];polygonRock(mainOutline,0,-2.8);
 const cliffs=[{p:[[-14,-4.4],[-14,0],[-11,2],[-9,1],[-10,-4]],h:3.8,b:-3.5},{p:[[-8,4],[-7,8],[-2.9,9.9],[-1.3,6.3],[-3,3.5]],h:6.3,b:-2.5},{p:[[-1.4,5.5],[1,8.5],[4.7,8.5],[5.7,5.5],[3.9,4.3]],h:8.3,b:-2.4},{p:[[4.9,5.5],[8.7,8.9],[12,7.2],[11.4,3.8],[8,3.5]],h:7.3,b:-2.6},{p:[[-13,-8],[-8.9,-8.7],[-7.4,-6],[-10,-4.8]],h:2.4,b:-3.3},{p:[[10,-6.9],[13,-4.8],[13.4,-1.3],[11,-1.1],[9.5,-4.5]],h:2.3,b:-3.2}];cliffs.forEach(x=>polygonRock(x.p,x.h,x.b));
 function box(x,y,z,w,h,d,m,p=island){return mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p)}function cyl(x,y,z,r1,r2,h,m,s=8,p=island){return mesh(new THREE.CylinderGeometry(r1,r2,h,s),m,x,y,z,p)}function cone(x,y,z,r,h,m,s=5,p=island){return mesh(new THREE.ConeGeometry(r,h,s),m,x,y,z,p)}
-function tree(x,z,s=1,y=0){cyl(x,y+.4*s,z,.10*s,.15*s,.8*s,wood,5);cone(x,y+1.04*s,z,.58*s,1.42*s,(Math.sin(x*7+z)>0?pine:pine2),5);cone(x,y+1.58*s,z,.45*s,1.1*s,pine,5)}
+function tree(x,z,s=1,y=0,parent=island){
+ cyl(x,y+.48*s,z,.073*s,.148*s,.96*s,wood,8,parent);
+ for(let tier=0;tier<4;tier++){
+  const crown=cone(x+Math.sin(x+z+tier)*.035*s,y+(1.01+tier*.285)*s,z,
+   (.58-tier*.099)*s,(1.35-tier*.131)*s,tier%3===0?pine2:pine,11,parent);
+  crown.rotation.y=x+tier*.37;
+ }
+}
 function tower(x,z,height=3.2,r=.72,roof=blueRoof){cyl(x,height/2,z,r,r*1.12,height,stone,7);cyl(x,height+.12,z,r*1.18,r*1.15,.30,gold,8);cone(x,height+.85,z,r*1.1,1.35,roof,5);cyl(x,height*.72,z,.18,.18,.1,rockDark,7)}
 function wall(x,z,angle,length=5,h=1.75){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;island.add(g);box(0,h*.5,0,length,h,.65,stone,g);box(0,h+.13,0,length+.13,.26,.78,gold,g);for(let q=-length/2+.35;q<length/2;q+=.88)box(q,h+.42,0,.53,.38,.73,stoneLight,g)}
 function castle(side){if(side==='right'){tower(8.7,-3.8,5.4,1.13);tower(10.2,-2.7,7.5,1.38);tower(12.1,-4.55,3.8,.75);box(9.75,2.05,-4.1,4.25,4,2.65,stone);box(10.1,4.45,-4.1,2.6,.7,2.7,stoneLight);cone(10.1,6.15,-4.1,1.87,3.1,blueRoof,5);tower(6.3,-4.1,2.8,.58);tower(6.55,-7.05,2.1,.65);wall(7.45,-6.35,.21,4.3,1.45);wall(5.85,-5.4,.9,3.1,1.55);box(10,1.75,-6.1,1.2,1.95,.10,rockDark);box(10,1.78,-6.04,.66,1.45,.1,wood);for(let i=0;i<3;i++)box(8.5+i*.65,3.48,-6.13,.35,.2,.35,goldLight)}else{tower(-10.9,-3.8,4.6,1,red);tower(-11.9,-6.1,2.5,.65,red);tower(-6.7,-5.7,2.3,.74,red);wall(-9,-6.55,-.22,5.3,1.65);wall(-7.1,-4.4,.68,3.65,1.8);box(-9.25,1.6,-5.55,2.7,2.4,1.9,stone);cone(-9.3,3.6,-5.55,1.7,2.6,red,5);box(-10.9,2.7,-3.1,.7,.65,.1,goldLight)}}castle('left');castle('right');
 function flag(x,y,z,color){const pole=cyl(x,y+.82,z,.055,.055,1.7,wood,7);const f=mesh(new THREE.BufferGeometry(),color,x,y+1.4,z);const v=new Float32Array([0,0,0,1,.08,0,1,-.48,.06,0,0,0,1,-.48,.06,0,-.42,0]);f.geometry.setAttribute('position',new THREE.BufferAttribute(v,3));f.geometry.computeVertexNormals();f.material.side=THREE.DoubleSide}flag(10.2,8.75,-4.1,blue);flag(12.1,5,-4.55,blue);flag(-10.9,6.3,-3.8,red);
 function walkway(){const pts=[[-7.2,-5.35],[-4,-4.1],[0,-3.3],[3.5,-3.9],[6.5,-5.1]];for(let k=0;k<pts.length-1;k++){const [x,z]=pts[k],[xx,zz]=pts[k+1];let v=new THREE.Vector3(xx-x,0,zz-z);const len=v.length();const obj=box((x+xx)/2,.06,(z+zz)/2,len,.11,1.12,path);obj.rotation.y=-Math.atan2(zz-z,xx-x)}const ring=cyl(.1,.08,-3.65,1.55,1.55,.13,stoneLight,12);cyl(.1,.16,-3.65,1.12,1.12,.06,goldLight,12);cyl(.1,.21,-3.65,.8,.8,.045,path,12)}walkway();
-const rng=(a,b)=>{let x=Math.sin(a*27.21+b*47.57)*43758.545;return x-Math.floor(x)};for(let i=0;i<83;i++){const x=-13+rng(i,3)*26,z=-8+rng(i,9)*16;if(Math.abs(z+4.2)<2||((x>5&&z<-2.2)||(x<-7&&z<-3)))continue;let y=0;if(x>-5&&x<3&&z>4)y=6.4;if(x>4.5&&z>3)y=7.4;if(x<-10&&z>0)y=3.8;if(y===0&&rng(i,7)>.45)continue;tree(x,z,.42+rng(i,4)*.6,y)}
+const rng=(a,b)=>{let x=Math.sin(a*27.21+b*47.57)*43758.545;return x-Math.floor(x)};for(let i=0;i<83;i++){const x=-13+rng(i,3)*26,z=-8+rng(i,9)*16;if(Math.abs(z+4.2)<2||(Math.abs(x)<6.6&&z>-.55&&z<4.18)||((x>5&&z<-2.2)||(x<-7&&z<-3)))continue;let y=0;if(x>-5&&x<3&&z>4)y=6.4;if(x>4.5&&z>3)y=7.4;if(x<-10&&z>0)y=3.8;if(y===0&&rng(i,7)>.45)continue;tree(x,z,.42+rng(i,4)*.6,y)}
 function crystal(x,z,y=0){const g=new THREE.Group();g.position.set(x,y,z);island.add(g);cone(0,1,0,.65,2.1,blue,5,g);cone(.6,.56,.2,.29,1.1,blueRoof,5,g)}crystal(-1.7,8.1,6.25);crystal(1.3,7.4,8.3);
 // Camps, crates and scattered ruins
 for(const [x,z] of [[-8.2,-7.5],[-7.3,-7.45],[7.35,-5.7],[8.3,-5.25]]){box(x,.3,z,.68,.6,.65,wood);box(x,.65,z,.7,.08,.72,gold)}
@@ -36,74 +71,261 @@ cone(-6.4,.55,-7.2,1.1,1.5,red,4);cone(7.35,.55,-6.9,.9,1.35,blue,4);
 // background clouds
 const clouds=new THREE.Group();scene.add(clouds);const cloudMat=mat(0xffffff,{transparent:true,opacity:.78,depthWrite:false});function cloud(x,y,z,s){const c=new THREE.Group();c.position.set(x,y,z);c.scale.setScalar(s);clouds.add(c);for(const [xx,yy,zz,rr] of [[0,0,0,1.35],[-1.12,-.1,0,.9],[1.1,.12,0,1.05],[.35,.45,0,1]]){let o=mesh(new THREE.IcosahedronGeometry(rr,1),cloudMat,xx,yy,zz,c);o.castShadow=false}}cloud(-18,-.4,7,1.5);cloud(16,3,-12,1.7);cloud(-15,9,-13,2);cloud(13,-2,11,1.6);cloud(0,-5,-8,1.8);
 
-const cream=mat(0xf3e1c4),skin=mat(0xe5b18b),hair=mat(0x493629),boots=mat(0x493d38),heroBlue=mat(0x355f9e),steel=mat(0x9baeb7),leaf=mat(0x91ad4b);
-function person(x,z,coat,role){
- const g=new THREE.Group();island.add(g);g.position.set(x,0,z);
- const part=(geo,m,x,y,z,p=g)=>mesh(geo,m,x,y,z,p);
- part(new THREE.CylinderGeometry(.25,.34,.56,6),coat,0,.89,0);
- part(new THREE.BoxGeometry(.52,.10,.36),boots,0,.66,0);
- part(new THREE.IcosahedronGeometry(.235,1),skin,0,1.43,0);
- part(new THREE.SphereGeometry(.24,8,5,0,Math.PI*2,0,Math.PI*.56),hair,0,1.48,0);
+const cream=mat(0xf3e1c4), boots=mat(0x403331), steel=mat(0xa0adb2,{metalness:.45}), leaf=mat(0x91ad4b);
+const smooth=(color,roughness=.76)=>mat(color,{roughness,flatShading:false});
+const ivory=smooth(0xfff2e0), charcoal=smooth(0x302b32), blonde=smooth(0xe9bd7f), hairShade=smooth(0xc99b65);
+const face=smooth(0xffcdb0), rose=smooth(0xec9c87), eyeDark=smooth(0x202429,.31), iris=smooth(0x559c8c,.3);
+const glint=new THREE.MeshBasicMaterial({color:0xfff8ee}), trim=smooth(0xc5a279), skirt=smooth(0x373544);
+const sphere=new THREE.SphereGeometry(1,20,14);
+function oval(p,m,x,y,z,a,b,c){
+ const o=mesh(sphere,m,x,y,z,p);
+ o.scale.set(a,b,c);
+ return o;
+}
+function thread(p,m,coords,r=.012){
+ const curve=new THREE.CatmullRomCurve3(coords.map(v=>new THREE.Vector3(...v)));
+ return mesh(new THREE.TubeGeometry(curve,Math.max(8,coords.length*3),r,5),m,0,0,0,p);
+}
+function limb(parent,x,y){
+ const joint=new THREE.Group();
+ joint.position.set(x,y,0);
+ parent.add(joint);
+ return joint;
+}
+function person(x,z,coat,role,variant,parent=island){
+ const g=new THREE.Group();
+ parent.add(g);
+ g.position.set(x,0,z);
+ if(parent===island)g.scale.set(1/1.65,1,1/1.65);
+ const complexion=[face,smooth(0xd5a280),smooth(0xa56d52)][variant%3];
+ const hairColor=smooth([0x473127,0x9d532e,0x302727,0x8a6c4e][variant%4]);
+ oval(g,coat,0,.88,0,.29,.32,.19);
+ oval(g,complexion,0,1.16,0,.105,.15,.105);
+ oval(g,complexion,0,1.43,.015,.227,.242,.2);
+ oval(g,hairColor,0,1.545,-.045,.231,.17,.18);
+ oval(g,complexion,0,1.413,.21,.035,.035,.035);
+ oval(g,boots,0,1.345,.195,.054,.012,.017);
+ for(const side of [-1,1]){
+  oval(g,complexion,side*.218,1.42,0,.048,.075,.048);
+  oval(g,hairColor,side*.18,1.51,.045,.061,.149,.11).rotation.z=side*.2;
+  oval(g,ivory,side*.086,1.465,.186,.052,.041,.025);
+  oval(g,eyeDark,side*.086,1.465,.207,.029,.033,.014);
+  oval(g,glint,side*.086-.009,1.48,.221,.008,.008,.004);
+  oval(g,hairColor,side*.089,1.525,.18,.055,.014,.02).rotation.z=side*.15;
+  oval(g,trim,side*.088,1.13,.138,.104,.051,.04).rotation.z=side*.42;
+ }
+ oval(g,boots,0,.69,0,.27,.061,.181);
+ box(0,.69,.178,.1,.078,.035,gold,g);
+ for(let j=0;j<3;j++)oval(g,gold,0,1.04-j*.095,.188,.021,.023,.012);
  const limbs=[];
  for(const side of [-1,1]){
-  const leg=new THREE.Group();leg.position.set(side*.14,.63,0);g.add(leg);part(new THREE.BoxGeometry(.19,.42,.20),boots,0,-.21,0,leg);part(new THREE.BoxGeometry(.22,.16,.34),boots,0,-.48,.07,leg);limbs.push(leg);
-  const arm=new THREE.Group();arm.position.set(side*.32,1.1,0);g.add(arm);part(new THREE.BoxGeometry(.17,.37,.19),coat,0,-.17,0,arm);part(new THREE.IcosahedronGeometry(.105,0),skin,0,-.39,0,arm);limbs.push(arm);
-  part(new THREE.BoxGeometry(.055,.055,.025),boots,side*.085,1.46,.217);
+  const leg=limb(g,side*.139,.65);
+  oval(leg,boots,0,-.204,0,.103,.238,.102);
+  oval(leg,boots,0,-.52,.062,.12,.129,.174);
+  oval(leg,trim,0,-.394,.023,.111,.035,.113);
+  limbs.push(leg);
+  const arm=limb(g,side*.251,1.08);
+  arm.rotation.z=side*.16;
+  oval(arm,coat,0,-.162,0,.112,.225,.119);
+  oval(arm,role==='guard'?steel:trim,0,-.31,.01,.104,.057,.107);
+  oval(arm,complexion,0,-.39,.014,.077,.087,.074);
+  if(role==='guard')oval(arm,steel,0,-.035,0,.164,.112,.142);
+  limbs.push(arm);
  }
- if(role==='hero'||role==='guard'){part(new THREE.BoxGeometry(.58,.15,.36),steel,0,1.12,0);part(new THREE.BoxGeometry(.38,.07,.39),gold,0,.69,0);part(new THREE.BoxGeometry(.09,.65,.09),steel,.43,.72,.12);part(new THREE.BoxGeometry(.23,.07,.13),gold,.43,.43,.12)}
- if(role==='hero'){const cape=part(new THREE.BoxGeometry(.49,.63,.055),heroBlue,0,.84,-.23);cape.rotation.x=-.13;part(new THREE.BoxGeometry(.13,.15,.05),gold,0,1.02,.2)}
- if(role==='merchant')part(new THREE.CylinderGeometry(.31,.34,.12,8),cream,0,1.65,0);
+ if(role==='guard'){
+  oval(g,steel,0,1.588,-.021,.252,.182,.207);
+  oval(g,steel,0,1.549,.151,.241,.05,.091);
+  oval(g,coat,0,1.675,-.03,.039,.096,.139);
+  oval(g,steel,0,.92,.153,.19,.172,.074);
+  oval(g,gold,0,.94,.219,.055,.06,.022);
+ }else if(role==='merchant'){
+  oval(g,trim,0,1.615,.019,.355,.047,.28);
+  oval(g,cream,0,1.64,-.025,.229,.143,.2);
+  oval(g,coat,0,1.617,-.023,.235,.041,.205);
+  oval(g,boots,.22,.755,-.075,.145,.165,.091);
+  thread(g,trim,[[-.2,1.11,.08],[-.094,1.025,.175],[.053,.876,.182],[.224,.766,.068]],.024);
+ }else{
+  const accessory=[blue,red,leaf,cream][variant%4];
+  oval(g,accessory,0,1.1,.153,.201,.067,.082);
+  oval(g,accessory,.117,.969,.178,.064,.131,.024).rotation.z=.24;
+  if(variant%2===0)oval(g,hairColor,.175,1.57,-.16,.126,.137,.12);
+ }
  return {g,limbs};
 }
 function pandaGirl(){
-const g=new THREE.Group();island.add(g);g.position.set(0,0,-3.2);
-const ivory=mat(0xfff5e7),black=mat(0x343238),blond=mat(0xe8c68e),face=mat(0xffd6bd),blush=mat(0xf49b91),iris=mat(0x469e98),pupil=mat(0x142a30),white=mat(0xffffff),trim=mat(0xc9a574),skirt=mat(0x343a50);
-function oval(p,m,x,y,z,a,b,c){const o=mesh(new THREE.SphereGeometry(1,24,16),m,x,y,z,p);o.scale.set(a,b,c);return o}
-function block(p,m,x,y,z,a,b,c){return mesh(new THREE.BoxGeometry(a,b,c),m,x,y,z,p)}
-const head=new THREE.Group();head.position.y=1.55;g.add(head);
-oval(head,ivory,0,.16,-.12,.65,.69,.55);
-for(const k of [-1,1]){oval(head,ivory,k*.49,.68,-.08,.25,.27,.17);oval(head,black,k*.49,.68,.055,.18,.19,.055)}
-oval(head,face,0,-.02,.13,.52,.48,.42);
-for(const k of [-1,1]){
-oval(head,face,k*.49,-.04,.13,.11,.17,.12);
-oval(head,white,k*.205,-.035,.478,.18,.205,.065);
-oval(head,iris,k*.205,-.035,.524,.151,.18,.047);
-oval(head,pupil,k*.205,-.018,.557,.116,.143,.032);
-oval(head,white,k*.205-.035,.045,.585,.042,.045,.016);
-oval(head,white,k*.205+.05,-.095,.579,.018,.02,.01);
-oval(head,blush,k*.32,-.21,.445,.13,.065,.035);
-oval(head,black,k*.19,.46,.32,.105,.14,.045).rotation.z=k*.5;
-for(let j=0;j<3;j++){const b=oval(head,blond,k*(.48+j*.075),-.25-j*.17,-.015,.15,.18,.15);b.rotation.z=k*.42}
-oval(head,black,k*.65,-.69,.01,.12,.055,.12);
-oval(head,blond,k*.71,-.82,.015,.15,.18,.13);
+ const g=new THREE.Group();
+ island.add(g);
+ g.position.set(0,0,-3.2);
+ // Normalize to the villagers' standing height and cancel the island's horizontal stretch.
+ g.scale.set(.715/1.65,.715,.715/1.65);
+ const head=limb(g,0,1.56);
+ oval(head,ivory,0,.12,-.108,.612,.662,.546);
+ for(const side of [-1,1]){
+  oval(head,ivory,side*.48,.682,-.111,.221,.242,.159);
+  oval(head,charcoal,side*.485,.681,.009,.157,.172,.049);
+ }
+ oval(head,face,0,-.085,.166,.501,.408,.405);
+ oval(head,blonde,0,.255,.239,.48,.356,.29);
+ for(const side of [-1,1]){
+  oval(head,face,side*.469,-.106,.177,.104,.148,.102);
+  oval(head,rose,side*.502,-.09,.236,.05,.088,.041);
+  oval(head,rose,side*.285,-.219,.488,.126,.054,.033).rotation.z=side*.13;
+  oval(head,eyeDark,side*.196,-.044,.492,.151,.165,.063).rotation.z=side*.15;
+  oval(head,ivory,side*.196,-.059,.518,.136,.145,.052);
+  oval(head,iris,side*.196,-.055,.546,.115,.129,.043);
+  oval(head,eyeDark,side*.196,-.04,.574,.084,.099,.028);
+  oval(head,glint,side*.196-.029,.01,.599,.028,.031,.01);
+  oval(head,glint,side*.196+.04,-.101,.581,.012,.014,.008);
+  oval(head,hairShade,side*.234,.151,.505,.083,.022,.021).rotation.z=side*.18;
+  oval(head,charcoal,side*.172,.507,.341,.09,.116,.033).rotation.z=side*.55;
+  oval(head,blonde,side*.402,.104,.397,.139,.292,.125).rotation.z=side*.28;
+  for(let j=0;j<3;j++){
+   oval(head,blonde,side*(.437+.078*j),-.329-.123*j,-.035,.154,.162,.139).rotation.z=side*.46;
+  }
+  oval(head,charcoal,side*.646,-.657,-.031,.132,.052,.114).rotation.z=side*.52;
+  oval(head,blonde,side*.726,-.754,-.023,.144,.149,.12).rotation.z=side*.46;
+  thread(head,hairShade,[[side*.681,-.669,.056],[side*.744,-.746,.095],[side*.756,-.823,.049]],.009);
+ }
+ oval(head,charcoal,0,.472,.425,.064,.033,.023);
+ oval(head,rose,0,-.159,.566,.047,.031,.035);
+ thread(head,boots,[[-.051,-.264,.516],[0,-.276,.533],[.051,-.264,.516]],.009);
+ for(let j=0;j<5;j++){
+  const x=(j-2)*.13;
+  oval(head,blonde,x,.253,.461,.121,.223-Math.abs(x)*.16,.137).rotation.z=.19-x*.78;
+  thread(head,hairShade,[[x-.037,.408,.534],[x-.015,.271,.592],[x+.018,.126+Math.abs(x)*.15,.545]],.007);
+ }
+ oval(g,face,0,1.095,0,.133,.16,.127);
+ oval(g,charcoal,0,.772,0,.361,.378,.239);
+ oval(g,ivory,0,.545,.205,.112,.051,.047);
+ oval(g,trim,0,.778,.222,.095,.275,.045);
+ for(const side of [-1,1]){
+  oval(g,trim,side*.163,1.036,.153,.19,.108,.127).rotation.z=side*.22;
+  oval(g,trim,side*.147,1.037,-.142,.181,.092,.106);
+  const pocket=box(side*.2,.659,.2,.15,.148,.052,charcoal,g);
+  pocket.rotation.z=side*.09;
+  box(side*.2,.707,.232,.124,.014,.013,gold,g).rotation.z=side*.09;
+  thread(g,gold,[[0,.974,.304],[side*.119,1.028,.298],[side*.131,.931,.295],[0,.974,.304],[side*.055,.877,.285],[side*.082,.819,.263]]);
+  oval(g,gold,side*.083,.822,.268,.024,.028,.019);
+ }
+ oval(g,gold,0,.974,.31,.041,.04,.022);
+ for(let j=0;j<3;j++)oval(g,gold,0,.802-j*.082,.266,.022,.022,.014);
+ oval(g,gold,.206,.795,.241,.051,.052,.024);
+ for(const side of [-1,1])oval(g,gold,.206+side*.032,.834,.241,.018,.019,.016);
+ const pleats=[];
+ const indices=[];
+ const count=64;
+ for(let j=0;j<=count;j++){
+  const a=j*Math.PI*2/count;
+  const fold=[0,.016,.011,-.014][j%4];
+  pleats.push(Math.sin(a)*(.413+fold),.345,Math.cos(a)*(.271+fold),
+    Math.sin(a)*(.289+fold*.45),.585,Math.cos(a)*(.217+fold*.45));
+  if(j<count){const i=j*2;indices.push(i,i+2,i+1,i+1,i+2,i+3)}
+ }
+ const hem=new THREE.BufferGeometry();
+ hem.setAttribute('position',new THREE.Float32BufferAttribute(pleats,3));
+ hem.setIndex(indices);
+ hem.computeVertexNormals();
+ mesh(hem,skirt,0,0,0,g);
+ const limbs=[];
+ for(const side of [-1,1]){
+  const leg=limb(g,side*.17,.43);
+  oval(leg,face,0,-.101,0,.105,.161,.108);
+  oval(leg,ivory,0,-.236,.029,.145,.078,.149);
+  oval(leg,ivory,0,-.319,.065,.145,.108,.168);
+  oval(leg,charcoal,0,-.385,.065,.153,.046,.176);
+  thread(leg,gold,[[-.071,-.29,.207],[0,-.262,.235],[.068,-.291,.212],[0,-.306,.235],[-.071,-.29,.207]],.01);
+  limbs.push(leg);
+  const arm=limb(g,side*.303,.967);
+  arm.rotation.z=side*.55;
+  oval(arm,charcoal,0,-.156,0,.144,.22,.143);
+  oval(arm,trim,0,-.312,0,.13,.063,.125);
+  oval(arm,face,0,-.366,.018,.086,.083,.084);
+  oval(arm,face,-side*.053,-.355,.057,.044,.044,.038);
+  limbs.push(arm);
+ }
+ return {g,limbs};
 }
-oval(head,black,0,.44,.41,.07,.045,.035);
-oval(head,face,0,-.14,.545,.055,.045,.04);
-oval(head,mat(0x995e56),0,-.26,.49,.066,.012,.018);
-for(let j=0;j<7;j++){const x=(j-3)*.126;const b=oval(head,blond,x,.27-Math.abs(x)*.17,.43,.115,.29,.15);b.rotation.z=-x*.85}
-for(const k of [-1,1])oval(head,blond,k*.45,.05,.29,.13,.34,.19).rotation.z=k*.25;
-oval(g,face,0,1.04,0,.14,.17,.13);
-oval(g,black,0,.79,0,.37,.37,.25);
-block(g,trim,0,.78,.245,.11,.43,.045);
-for(const k of [-1,1]){oval(g,trim,k*.18,1.04,.18,.19,.11,.12);oval(g,black,k*.20,.91,.29,.10,.065,.04).rotation.z=k*.45;block(g,black,k*.20,.68,.235,.17,.17,.045);block(g,trim,k*.20,.76,.265,.12,.022,.02)}
-oval(g,trim,0,.94,.33,.055,.05,.035);
-for(let j=0;j<3;j++)oval(g,gold,0,.84-j*.11,.28,.025,.025,.014);
-mesh(new THREE.CylinderGeometry(.29,.43,.27,24),skirt,0,.49,0,g);
-for(let j=0;j<16;j++){const a=j*Math.PI/8;const p=block(g,skirt,Math.sin(a)*.36,.48,Math.cos(a)*.36,.075,.25,.075);p.rotation.y=a}
-const limbs=[];
-for(const k of [-1,1]){
-const leg=new THREE.Group();leg.position.set(k*.17,.43,0);g.add(leg);oval(leg,face,0,-.11,0,.105,.16,.105);oval(leg,ivory,0,-.29,.045,.15,.16,.19);oval(leg,black,0,-.39,.065,.155,.065,.20);oval(leg,trim,0,-.25,.22,.075,.035,.018);limbs.push(leg);
-const arm=new THREE.Group();arm.position.set(k*.32,.96,0);g.add(arm);arm.rotation.z=k*.25;oval(arm,black,k*.06,-.16,0,.15,.23,.15);oval(arm,trim,k*.09,-.32,0,.135,.075,.13);oval(arm,face,k*.10,-.39,0,.085,.085,.09);limbs.push(arm);
-}
-return {g,limbs};
-}
-const hero=pandaGirl();hero.g.scale.setScalar(.75);const marker=mesh(new THREE.TorusGeometry(.78,.045,8,40),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.8}),0,.045,0,hero.g);marker.rotation.x=-Math.PI/2;
-const npcs=[[-5.6,-5.1,red,'guard'],[5,-4.9,blue,'guard'],[-3,-1.9,cream,'merchant'],[3,-1.8,leaf,'resident'],[-6,-2.3,wood,'resident'],[5,-2.6,cream,'merchant'],[1,-5.4,red,'resident']].map(([x,z,c,r],i)=>({...person(x,z,c,r),x,z,phase:i*1.7,role:r}));
+const hero=pandaGirl();
+const marker=mesh(new THREE.TorusGeometry(.77,.027,7,48),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.65}),0,.032,0,hero.g);
+marker.rotation.x=-Math.PI/2;
+const npcs=[[-5.6,-5.1,red,'guard'],[5,-4.9,blue,'guard'],[-3,-1.9,cream,'merchant'],[3,-1.8,leaf,'resident'],[-6,-2.3,wood,'resident'],[5,-2.6,cream,'merchant'],[1,-5.4,red,'resident']].map(([x,z,c,r],i)=>({...person(x,z,c,r,i),x,z,phase:i*1.7,role:r}));
 function lantern(x,z){cyl(x,.65,z,.055,.08,1.3,wood,6);box(x,1.34,z,.25,.32,.25,gold);box(x,1.34,z,.18,.24,.27,mat(0xffdc8a,{emissive:0xffa640,emissiveIntensity:.45}));cone(x,1.57,z,.21,.19,rockDark,4)}
 for(const x of [-5,-2.5,2.5,5])lantern(x,-2.35);
+const pool={x:0,z:2.06,w:11.8,d:2.95,rim:.23};
+const poolStone=mat(0xc8b59e,{map:stoneGrain});
+const grout=mat(0x88948f), tileDark=mat(0x39796f), basin=mat(0x94cfbb);
+const poolWater=mat(0x76ded4,{roughness:.19,metalness:.12,transparent:true,opacity:.79,depthWrite:false});
+const rippleTime={value:0};
+poolWater.onBeforeCompile=shader=>{
+ shader.uniforms.rippleTime=rippleTime;
+ shader.vertexShader='varying vec2 poolUV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npoolUV = uv;');
+ shader.fragmentShader='varying vec2 poolUV; uniform float rippleTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 refraction = poolUV * vec2(82.0, 29.0);
+ float a = sin(refraction.x + sin(refraction.y * 0.5 + rippleTime) * 1.4 + rippleTime * 1.2);
+ float b = sin(refraction.y * 1.1 + refraction.x * 0.27 - rippleTime * 1.7);
+ float glimmer = pow(0.5 + 0.5 * (a * 0.54 + b * 0.46), 8.0);
+ diffuseColor.rgb *= 0.76 + 0.23 * (a * 0.5 + 0.5) + 0.15 * (b * 0.5 + 0.5);
+ diffuseColor.rgb += vec3(0.16, 0.25, 0.22) * glimmer;`);
+};
+function buildPool(){
+ const {x,z,w,d,rim}=pool;
+ const terrace=new THREE.Group();
+ island.add(terrace);
+ terrace.position.set(x,0,z);
+ box(0,.065,0,w+1.25,.13,d+1.04,grout,terrace);
+ box(0,.164,0,w,.068,d,basin,terrace);
+ for(let i=0;i<28;i++){
+  const px=-w/2+(i+.5)*w/28;
+  box(px,.201,0,.01,.008,d,tileDark,terrace);
+  for(const side of [-1,1])box(px,.305,side*(d/2-rim/2),w/28-.018,.34,rim,poolStone,terrace);
+ }
+ for(let j=0;j<8;j++){
+  const pz=-d/2+(j+.5)*d/8;
+  box(0,.201,pz,w,.008,.01,tileDark,terrace);
+  for(const side of [-1,1])box(side*(w/2-rim/2),.304,pz,rim,.338,d/8-.017,poolStone,terrace);
+ }
+ for(const side of [-1,1]){
+  box(0,.256,side*(d/2-rim-.016),w-rim*2,.086,.032,tileDark,terrace);
+  box(side*(w/2-rim-.016),.256,0,.032,.086,d-rim*2,tileDark,terrace);
+ }
+ const surface=mesh(new THREE.PlaneGeometry(w-rim*2,d-rim*2),poolWater,0,.333,0,terrace);
+ surface.rotation.x=-Math.PI/2;
+ surface.castShadow=false;
+ surface.renderOrder=2;
+ for(let i=0;i<3;i++)box(w/2-.48-i*.28,.224-i*.022,-.66,.3,.055,.84,basin,terrace);
+ for(const dz of [-.99,-.33,.33,.99]){
+  box(-w/2+.3,.249,dz,.05,.065,.18,steel,terrace);
+ }
+ for(const bx of [-4.35,4.35]){
+  box(bx,.35,-d/2-.33,.94,.11,.24,wood,terrace);
+  for(const dx of [-.32,.32])box(bx+dx,.211,-d/2-.33,.085,.22,.19,stone,terrace);
+ }
+ for(const px of [-5.75,5.75])lantern(px,-.11);
+}
+buildPool();
+
+// Seeded verge vegetation, kept outside paths and the pool terrace.
+const blades=new THREE.InstancedMesh(new THREE.ConeGeometry(.055,.33,3),mat(0x678d40),260);
+const dummy=new THREE.Object3D();
+let planted=0;
+for(let i=0;i<520&&planted<260;i++){
+ const x=-10.8+rng(i,95)*21.6,z=-7.7+rng(i,98)*12;
+ if(Math.abs(z+3.9)<1.65||(Math.abs(x)<6.65&&z>-.6&&z<4.1)||(Math.abs(x)<1.7&&z>-3.2&&z<.65))continue;
+ dummy.position.set(x,.12,z);
+ dummy.rotation.set((rng(i,5)-.5)*.42,i*2.4,(rng(i,8)-.5)*.45);
+ dummy.scale.setScalar(.43+rng(i,16)*.84);
+ dummy.updateMatrix();
+ blades.setMatrixAt(planted,dummy.matrix);
+ blades.setColorAt(planted,new THREE.Color().setHSL(.19+rng(i,12)*.058,.28+rng(i,11)*.29,.43));
+ planted++;
+}
+blades.count=planted;
+blades.receiveShadow=true;
+island.add(blades);
+
 function stall(x,z,m){box(x,.43,z,1.35,.16,.72,wood);for(const dx of [-.59,.59])for(const dz of [-.29,.29])box(x+dx,.73,z+dz,.08,1.46,.08,wood);const roof=box(x,1.51,z,1.52,.13,.94,m);roof.rotation.x=.12;for(let i=0;i<4;i++)box(x-.48+i*.32,.62,z,.22,.18,.24,i%2?red:goldLight)}
 stall(-4.2,-6.3,red);stall(3.9,-6.1,blue);
-for(let i=0;i<24;i++){const x=-6+rng(i,31)*12,z=-1+rng(i,42)*2.8;const o=mesh(new THREE.DodecahedronGeometry(.12+rng(i,2)*.15,0),stone,x,.10,z);o.scale.y=.6;}
+for(let i=0;i<24;i++){const x=-6+rng(i,31)*12,z=-1+rng(i,42)*2.8;if(x>-6.52&&x<6.52&&z>pool.z-pool.d/2-.58)continue;const o=mesh(new THREE.DodecahedronGeometry(.12+rng(i,2)*.15,0),stone,x,.10,z);o.scale.y=.6;}
 for(let i=0;i<12;i++){const x=-6+i*1.1;box(x,.12,-3.3+.28*Math.sin(i),.74,.10,.77,i%3===0?stoneLight:path)}
 const keys=new Set();const keymap={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 addEventListener('keydown',e=>{const k=keymap[e.key.toLowerCase()]||e.key.toLowerCase();if('wasd'.includes(k)&&k.length===1){e.preventDefault();keys.add(k)}});
@@ -112,9 +334,11 @@ document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preven
 function gait(p,t,moving){p.limbs.forEach((l,i)=>l.rotation.x=moving?Math.sin(t*9)*(i===0||i===3?1:-1)*.48:0)}
 
 const ground=new THREE.Group();scene.add(ground);ground.position.y=-19;
-const groundGrass=mat(0x91b65b),dirt=mat(0xbca477),water=mat(0x52a8c5,{roughness:.35}),roofBrown=mat(0x94543c);
+const groundGrass=mat(0x91b65b,{map:grassGrain.clone()}),dirt=mat(0xbca477),water=mat(0x52a8c5,{roughness:.35}),roofBrown=mat(0x94543c);
+groundGrass.map.repeat.setScalar(58);
+groundGrass.map.needsUpdate=true;
 box(0,-.65,0,150,1.3,150,groundGrass,ground);
-function groundTree(x,z,k){cyl(x,.6*k,z,.13*k,.22*k,1.2*k,wood,6,ground);cone(x,1.8*k,z,.9*k,2.5*k,pine,6,ground);cone(x,2.7*k,z,.65*k,1.8*k,pine2,6,ground)}
+function groundTree(x,z,k){tree(x,z,1.46*k,0,ground)}
 const houseWalls=[],houseRoofs=[];
 function house(x,z,k){
  const h=new THREE.Group();ground.add(h);h.position.set(x,0,z);
@@ -147,16 +371,38 @@ const lake=mesh(new THREE.CylinderGeometry(12,12,.08,18),water,30,.06,-9,ground)
 for(let i=0;i<16;i++){const a=i*Math.PI/8;mesh(new THREE.DodecahedronGeometry(.65,0),stone,30+12*Math.cos(a),.35,-9+8.7*Math.sin(a),ground)}
 for(let i=0;i<6;i++){box(-5+i*2,.07,24,1.5,.12,7,dirt,ground);for(let j=0;j<5;j++)cone(-5+i*2,.3,21+j*1.3,.27,.5,leaf,5,ground)}
 function portal(parent,x,z){cyl(x,.15,z,1.45,1.55,.3,stoneLight,12,parent);const ring=mesh(new THREE.TorusGeometry(1.05,.12,8,32),mat(0x7fe7ff,{emissive:0x38bfff,emissiveIntensity:1}),x,1.25,z,parent);box(x-1.2,.8,z,.25,1.6,.3,stone,parent);box(x+1.2,.8,z,.25,1.6,.3,stone,parent)}
-portal(ground,0,12);portal(island,0,-.7);
+portal(ground,0,12);portal(island,0,-1.23);
 let onGround=false;
-const lowerNPCs=[[-24,15],[-19,18],[-27,26],[-13,12],[5,12]].map(([x,z],i)=>{const n=person(x,z,i%2?cream:leaf,'resident');ground.add(n.g);n.g.position.set(x,0,z);return {...n,x,z,phase:i*1.3}});
+const lowerNPCs=[[-24,15],[-19,18],[-27,26],[-13,12],[5,12]].map(([x,z],i)=>{const n=person(x,z,i%2?cream:leaf,i===2?'merchant':'resident',i+7,ground);return {...n,x,z,phase:i*1.3}});
 const travel=document.createElement('button');travel.textContent='前往地面大陆';travel.style.cssText='position:fixed;right:20px;top:72px;z-index:6;padding:12px;border:1px solid white;border-radius:12px;background:#fffadf;cursor:pointer';document.body.append(travel);
-function switchLayer(){onGround=!onGround;const parent=onGround?ground:island;parent.add(hero.g);hero.g.position.set(0,0,onGround?12:-3.2);const p=hero.g.getWorldPosition(new THREE.Vector3());controls.target.copy(p).add(new THREE.Vector3(0,1.4,0));camera.position.copy(controls.target).add(new THREE.Vector3(7,9,-13));controls.update();travel.textContent=onGround?'返回天空岛':'前往地面大陆';document.querySelector('#tip strong').textContent=onGround?'地面大陆 · 森林村庄':'天空双城 · 悬浮岛'}
-travel.onclick=switchLayer;addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat){const p=hero.g.position;if(Math.hypot(p.x,p.z-(onGround?12:-.7))<2.5)switchLayer()}});
+function switchLayer(){onGround=!onGround;const parent=onGround?ground:island;parent.add(hero.g);hero.g.scale.set(.715/(onGround?1:1.65),.715,.715/(onGround?1:1.65));hero.g.position.set(0,0,onGround?12:-3.2);const p=hero.g.getWorldPosition(new THREE.Vector3());controls.target.copy(p).add(new THREE.Vector3(0,1.4,0));camera.position.copy(controls.target).add(new THREE.Vector3(5,12,onGround?-13:14));controls.update();travel.textContent=onGround?'返回天空岛':'前往地面大陆';document.querySelector('#tip strong').textContent=onGround?'地面大陆 · 森林村庄':'天空双城 · 悬浮岛'}
+travel.onclick=switchLayer;addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat){const p=hero.g.position;if(Math.hypot(p.x,p.z-(onGround?12:-1.23))<2.5)switchLayer()}});
 
-function actors(t,dt){let x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));let moving=!!(x||z);if(moving){const forward=camera.position.clone().sub(controls.target);forward.y=0;forward.normalize();const right=new THREE.Vector3(forward.z,0,-forward.x);const v=right.multiplyScalar(x).add(forward.multiplyScalar(z)).normalize();const nx=THREE.MathUtils.clamp(hero.g.position.x+v.x*dt*(onGround?5:3.4),onGround?-70:-6.1,onGround?70:5.8),nz=THREE.MathUtils.clamp(hero.g.position.z+v.z*dt*(onGround?5:3.4),onGround?-70:-5.5,onGround?70:2.2);if(!onGround||(((nx-30)**2/144+(nz+9)**2/75>1.05)&&!houseWalls.some(w=>Math.abs(nx-w.x)<w.a+.32&&Math.abs(nz-w.z)<w.c+.32))){hero.g.position.x=nx;hero.g.position.z=nz;}hero.g.rotation.y=Math.atan2(v.x,v.z)}gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
+function canWalk(x,z){
+ if(!onGround)return Math.abs(x-pool.x)>=pool.w/2+.24||Math.abs(z-pool.z)>=pool.d/2+.24;
+ return (x-30)**2/144+(z+9)**2/75>1.05 &&
+  !houseWalls.some(w=>Math.abs(x-w.x)<w.a+.32&&Math.abs(z-w.z)<w.c+.32);
+}
+function actors(t,dt){
+ const x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));
+ let moving=false;
+ if(x||z){
+  const forward=camera.position.clone().sub(controls.target);
+  forward.y=0;
+  forward.normalize();
+  const right=new THREE.Vector3(forward.z,0,-forward.x);
+  const v=right.multiplyScalar(x).addScaledVector(forward,z).normalize();
+  const p=hero.g.position;
+  const speed=dt*(onGround?5:3.4);
+  const nx=THREE.MathUtils.clamp(p.x+v.x*speed,onGround?-70:-6.55,onGround?70:6.55);
+  const nz=THREE.MathUtils.clamp(p.z+v.z*speed,onGround?-70:-5.5,onGround?70:3.48);
+  if(nx!==p.x&&canWalk(nx,p.z)){p.x=nx;moving=true}
+  if(nz!==p.z&&canWalk(p.x,nz)){p.z=nz;moving=true}
+  hero.g.rotation.y=Math.atan2(v.x,v.z);
+ }
+ gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
 
-island.scale.set(1.65,1,1.65);camera.position.set(9,12,-18);controls.target.set(0,1,-4);controls.update();let time=0,lastFrame=performance.now();function animate(){requestAnimationFrame(animate);const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;time+=dt;const oldHero=hero.g.position.clone();actors(time,dt);const follow=hero.g.position.clone().sub(oldHero);follow.x*=onGround?1:island.scale.x;follow.z*=onGround?1:island.scale.z;camera.position.add(follow);controls.target.add(follow);clouds.position.x=Math.sin(time*.14)*.32;island.position.y=Math.sin(time*.25)*.10;controls.update();renderer.render(scene,camera)}animate();const initialPos=camera.position.clone(),initialTarget=controls.target.clone();document.getElementById('reset').addEventListener('click',()=>{const p=hero.g.getWorldPosition(new THREE.Vector3());controls.target.set(p.x,p.y+1.4,p.z);camera.position.copy(controls.target).add(new THREE.Vector3(9,11,-14));controls.update()});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});document.getElementById('loading').classList.add('hide');
+island.scale.set(1.65,1,1.65);camera.position.set(5,14,10);controls.target.set(0,1,-3.45);controls.update();let time=0,lastFrame=performance.now();function animate(){requestAnimationFrame(animate);const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;time+=dt;rippleTime.value=time;const oldHero=hero.g.position.clone();actors(time,dt);const follow=hero.g.position.clone().sub(oldHero);follow.x*=onGround?1:island.scale.x;follow.z*=onGround?1:island.scale.z;camera.position.add(follow);controls.target.add(follow);clouds.position.x=Math.sin(time*.14)*.32;island.position.y=Math.sin(time*.25)*.10;controls.update();renderer.render(scene,camera)}animate();const initialPos=camera.position.clone(),initialTarget=controls.target.clone();document.getElementById('reset').addEventListener('click',()=>{const p=hero.g.getWorldPosition(new THREE.Vector3());controls.target.set(p.x,p.y+1.4,p.z);camera.position.copy(controls.target).add(new THREE.Vector3(5,13,onGround?-14:15));controls.update()});addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});document.getElementById('loading').classList.add('hide');
 }
 boot().catch(e=>{console.error(e);const l=document.getElementById('loading');l.style.zIndex=100;l.innerHTML='<div style="text-align:center;padding:24px">3D 场景加载失败，请检查网络或浏览器 WebGL 支持。<br><button onclick="location.reload()" style="margin:20px;padding:12px 24px">重新加载</button></div>'});
 </script></body></html>
