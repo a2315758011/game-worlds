@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>天空双城 · 悬浮岛</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,'Microsoft YaHei',sans-serif;background:linear-gradient(#fff0d3 20%,#cfdefb 75%,#a5c8f6);color:#32475b}canvas{display:block}#tip{position:fixed;left:18px;top:18px;padding:13px 18px;background:#fff9;border:1px solid #fff;border-radius:15px;backdrop-filter:blur(10px);box-shadow:0 10px 28px #71829b30;pointer-events:none}#tip strong{display:block;font-size:17px;margin-bottom:5px}#tip small{font-size:12px;opacity:.75}#reset{position:fixed;right:20px;top:20px;background:#fffadf;color:#495666;border:1px solid #fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #40506020}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#647284;background:#fcf2dd}#loading.hide{display:none}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body><div id="loading">正在构筑天空岛…</div><div id="tip"><strong>☁ 天空双城 · 悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>天空之城 · 河谷奇遇</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,'Microsoft YaHei',sans-serif;background:linear-gradient(#fff0d3 20%,#cfdefb 75%,#a5c8f6);color:#32475b}canvas{display:block}#tip{position:fixed;left:18px;top:18px;padding:13px 18px;background:#fff9;border:1px solid #fff;border-radius:15px;backdrop-filter:blur(10px);box-shadow:0 10px 28px #71829b30;pointer-events:none}#tip strong{display:block;font-size:17px;margin-bottom:5px}#tip small{font-size:12px;opacity:.75}#reset{position:fixed;right:20px;top:20px;background:#fffadf;color:#495666;border:1px solid #fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #40506020}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#647284;background:#fcf2dd}#loading.hide{display:none}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body><div id="loading">正在构筑天空岛…</div><div id="tip"><strong>☁ 天空双城 · 悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
 async function boot(){
 let THREE,OrbitControls;
 for(const url of ['https://esm.sh/three@0.161.0','https://cdn.jsdelivr.net/npm/three@0.161.0/+esm','https://unpkg.com/three@0.161.0/build/three.module.js']){
@@ -10,7 +10,6 @@ constructor(camera,el){this.camera=camera;this.target=new THREE.Vector3();let la
 OrbitControls=SimpleControls;
 
 const worldExpansion=3;
-const islandWidthScale=1.65*worldExpansion;
 const groundSize=150*worldExpansion;
 const groundLimit=groundSize/2-3;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xeaf0ee);scene.fog=new THREE.Fog(0xeaf0ee,115,375);
@@ -46,13 +45,6 @@ grass.map=grassGrain;
 rock.map=stoneGrain;
 stone.map=stoneGrain;
 const island=new THREE.Group();scene.add(island);const mesh=(geo,m,x=0,y=0,z=0,parent=island)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o};
-function prism(points,top,bottom,topmat=grass,side=rock){if(points.reduce((a,p,i)=>{const q=points[(i+1)%points.length];return a+p[0]*q[1]-q[0]*p[1]},0)<0)points=[...points].reverse();const n=points.length;const pos=[],idx=[];for(const [x,z] of points){pos.push(x,top,z)}for(const [x,z] of points){pos.push(x,bottom,z)}for(let i=1;i<n-1;i++)idx.push(0,i+1,i);const roofTriangles=n-2;for(let i=0;i<n;i++){let j=(i+1)%n;idx.push(i,n+j,j,i,n+i,n+j)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-const uv=[];
-for(let layer=0;layer<2;layer++)for(const [x,z] of points)uv.push(x*.42,z*.42+layer*.27);
-g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.addGroup(0,roofTriangles*3,0);g.addGroup(roofTriangles*3,n*6,1);g.computeVertexNormals();mesh(g,[topmat,side]);return g}
-function polygonRock(points,top,bottom){prism(points,top,bottom,grass,rock);const center=points.reduce((s,p)=>[s[0]+p[0]/points.length,s[1]+p[1]/points.length],[0,0]);let a=[];for(let i=0;i<points.length;i++){const p=points[i],q=points[(i+1)%points.length];const mx=(p[0]+q[0])*.5,mz=(p[1]+q[1])*.5;const dy=bottom-1.1-(i%3)*.42;a.push(p[0],top-.06,p[1],q[0],top-.06,q[1],mx*.63+center[0]*.37,dy,mz*.63+center[1]*.37)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();mesh(g,rockDark)}
-const mainOutline=[[-14,-5.1],[-12,-8.1],[-7,-9.7],[-2,-9.1],[2,-9.6],[8,-8.1],[13,-5.2],[14,0],[12.9,5.8],[9.5,8.6],[4,8.3],[-1,9.2],[-7.6,7.6],[-13.4,3.4],[-14.6,-1.0]];polygonRock(mainOutline,0,-2.8);
-const cliffs=[{p:[[-14,-4.4],[-14,0],[-11,2],[-9,1],[-10,-4]],h:3.8,b:-3.5},{p:[[-8,4],[-7,8],[-2.9,9.9],[-1.3,6.3],[-3,3.5]],h:6.3,b:-2.5},{p:[[-1.4,5.5],[1,8.5],[4.7,8.5],[5.7,5.5],[3.9,4.3]],h:8.3,b:-2.4},{p:[[4.9,5.5],[8.7,8.9],[12,7.2],[11.4,3.8],[8,3.5]],h:7.3,b:-2.6},{p:[[-13,-8],[-8.9,-8.7],[-7.4,-6],[-10,-4.8]],h:2.4,b:-3.3},{p:[[10,-6.9],[13,-4.8],[13.4,-1.3],[11,-1.1],[9.5,-4.5]],h:2.3,b:-3.2}];cliffs.forEach(x=>polygonRock(x.p,x.h,x.b));
 function box(x,y,z,w,h,d,m,p=island){return mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p)}function cyl(x,y,z,r1,r2,h,m,s=8,p=island){return mesh(new THREE.CylinderGeometry(r1,r2,h,s),m,x,y,z,p)}function cone(x,y,z,r,h,m,s=5,p=island){return mesh(new THREE.ConeGeometry(r,h,s),m,x,y,z,p)}
 function tree(x,z,s=1,y=0,parent=island){
  cyl(x,y+.48*s,z,.073*s,.148*s,.96*s,wood,8,parent);
@@ -62,16 +54,7 @@ function tree(x,z,s=1,y=0,parent=island){
   crown.rotation.y=x+tier*.37;
  }
 }
-function tower(x,z,height=3.2,r=.72,roof=blueRoof){cyl(x,height/2,z,r,r*1.12,height,stone,7);cyl(x,height+.12,z,r*1.18,r*1.15,.30,gold,8);cone(x,height+.85,z,r*1.1,1.35,roof,5);cyl(x,height*.72,z,.18,.18,.1,rockDark,7)}
-function wall(x,z,angle,length=5,h=1.75){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;island.add(g);box(0,h*.5,0,length,h,.65,stone,g);box(0,h+.13,0,length+.13,.26,.78,gold,g);for(let q=-length/2+.35;q<length/2;q+=.88)box(q,h+.42,0,.53,.38,.73,stoneLight,g)}
-function castle(side){if(side==='right'){tower(8.7,-3.8,5.4,1.13);tower(10.2,-2.7,7.5,1.38);tower(12.1,-4.55,3.8,.75);box(9.75,2.05,-4.1,4.25,4,2.65,stone);box(10.1,4.45,-4.1,2.6,.7,2.7,stoneLight);cone(10.1,6.15,-4.1,1.87,3.1,blueRoof,5);tower(6.3,-4.1,2.8,.58);tower(6.55,-7.05,2.1,.65);wall(7.45,-6.35,.21,4.3,1.45);wall(5.85,-5.4,.9,3.1,1.55);box(10,1.75,-6.1,1.2,1.95,.10,rockDark);box(10,1.78,-6.04,.66,1.45,.1,wood);for(let i=0;i<3;i++)box(8.5+i*.65,3.48,-6.13,.35,.2,.35,goldLight)}else{tower(-10.9,-3.8,4.6,1,red);tower(-11.9,-6.1,2.5,.65,red);tower(-6.7,-5.7,2.3,.74,red);wall(-9,-6.55,-.22,5.3,1.65);wall(-7.1,-4.4,.68,3.65,1.8);box(-9.25,1.6,-5.55,2.7,2.4,1.9,stone);cone(-9.3,3.6,-5.55,1.7,2.6,red,5);box(-10.9,2.7,-3.1,.7,.65,.1,goldLight)}}castle('left');castle('right');
-function flag(x,y,z,color){const pole=cyl(x,y+.82,z,.055,.055,1.7,wood,7);const f=mesh(new THREE.BufferGeometry(),color,x,y+1.4,z);const v=new Float32Array([0,0,0,1,.08,0,1,-.48,.06,0,0,0,1,-.48,.06,0,-.42,0]);f.geometry.setAttribute('position',new THREE.BufferAttribute(v,3));f.geometry.computeVertexNormals();f.material.side=THREE.DoubleSide}flag(10.2,8.75,-4.1,blue);flag(12.1,5,-4.55,blue);flag(-10.9,6.3,-3.8,red);
-function walkway(){const pts=[[-7.2,-5.35],[-4,-4.1],[0,-3.3],[3.5,-3.9],[6.5,-5.1]];for(let k=0;k<pts.length-1;k++){const [x,z]=pts[k],[xx,zz]=pts[k+1];let v=new THREE.Vector3(xx-x,0,zz-z);const len=v.length();const obj=box((x+xx)/2,.06,(z+zz)/2,len,.11,1.12,path);obj.rotation.y=-Math.atan2(zz-z,xx-x)}const ring=cyl(.1,.08,-3.65,1.55,1.55,.13,stoneLight,12);cyl(.1,.16,-3.65,1.12,1.12,.06,goldLight,12);cyl(.1,.21,-3.65,.8,.8,.045,path,12)}walkway();
-const rng=(a,b)=>{let x=Math.sin(a*27.21+b*47.57)*43758.545;return x-Math.floor(x)};for(let i=0;i<83;i++){const x=-13+rng(i,3)*26,z=-8+rng(i,9)*16;if(Math.abs(z+4.2)<2||(Math.abs(x)<6.6&&z>-.55&&z<4.18)||((x>5&&z<-2.2)||(x<-7&&z<-3)))continue;let y=0;if(x>-5&&x<3&&z>4)y=6.4;if(x>4.5&&z>3)y=7.4;if(x<-10&&z>0)y=3.8;if(y===0&&rng(i,7)>.45)continue;tree(x,z,.42+rng(i,4)*.6,y)}
-function crystal(x,z,y=0){const g=new THREE.Group();g.position.set(x,y,z);island.add(g);cone(0,1,0,.65,2.1,blue,5,g);cone(.6,.56,.2,.29,1.1,blueRoof,5,g)}crystal(-1.7,8.1,6.25);crystal(1.3,7.4,8.3);
-// Camps, crates and scattered ruins
-for(const [x,z] of [[-8.2,-7.5],[-7.3,-7.45],[7.35,-5.7],[8.3,-5.25]]){box(x,.3,z,.68,.6,.65,wood);box(x,.65,z,.7,.08,.72,gold)}
-cone(-6.4,.55,-7.2,1.1,1.5,red,4);cone(7.35,.55,-6.9,.9,1.35,blue,4);
+const rng=(a,b)=>{const x=Math.sin(a*27.21+b*47.57)*43758.545;return x-Math.floor(x)};
 // background clouds
 const clouds=new THREE.Group();scene.add(clouds);const cloudMat=mat(0xffffff,{transparent:true,opacity:.78,depthWrite:false});function cloud(x,y,z,s){const c=new THREE.Group();c.position.set(x,y,z);c.scale.setScalar(s);clouds.add(c);for(const [xx,yy,zz,rr] of [[0,0,0,1.35],[-1.12,-.1,0,.9],[1.1,.12,0,1.05],[.35,.45,0,1]]){let o=mesh(new THREE.IcosahedronGeometry(rr,1),cloudMat,xx,yy,zz,c);o.castShadow=false}}cloud(-18,-.4,7,1.5);cloud(16,3,-12,1.7);cloud(-15,9,-13,2);cloud(13,-2,11,1.6);cloud(0,-5,-8,1.8);
 
@@ -100,7 +83,6 @@ function person(x,z,coat,role,variant,parent=island){
  const g=new THREE.Group();
  parent.add(g);
  g.position.set(x,0,z);
- if(parent===island)g.scale.set(1/islandWidthScale,1,1/islandWidthScale);
  const complexion=[face,smooth(0xd5a280),smooth(0xa56d52)][variant%3];
  const hairColor=smooth([0x473127,0x9d532e,0x302727,0x8a6c4e][variant%4]);
  oval(g,coat,0,.88,0,.29,.32,.19);
@@ -159,9 +141,8 @@ function person(x,z,coat,role,variant,parent=island){
 function pandaGirl(){
  const g=new THREE.Group();
  island.add(g);
- g.position.set(0,0,-3.2);
- // Normalize to the villagers' standing height and cancel the island's horizontal stretch.
- g.scale.set(.715/islandWidthScale,.715,.715/islandWidthScale);
+ g.position.set(0,0,0);
+ g.scale.setScalar(.715);
  const head=limb(g,0,1.56);
  oval(head,ivory,0,.12,-.108,.612,.662,.546);
  for(const side of [-1,1]){
@@ -252,10 +233,7 @@ function pandaGirl(){
 const hero=pandaGirl();
 const marker=mesh(new THREE.TorusGeometry(.77,.027,7,48),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.65}),0,.032,0,hero.g);
 marker.rotation.x=-Math.PI/2;
-const npcs=[[-5.6,-5.1,red,'guard'],[5,-4.9,blue,'guard'],[-3,-1.9,cream,'merchant'],[3,-1.8,leaf,'resident'],[-6,-2.3,wood,'resident'],[5,-2.6,cream,'merchant'],[1,-5.4,red,'resident']].map(([x,z,c,r],i)=>({...person(x,z,c,r,i),x,z,phase:i*1.7,role:r}));
-function lantern(x,z){cyl(x,.65,z,.055,.08,1.3,wood,6);box(x,1.34,z,.25,.32,.25,gold);box(x,1.34,z,.18,.24,.27,mat(0xffdc8a,{emissive:0xffa640,emissiveIntensity:.45}));cone(x,1.57,z,.21,.19,rockDark,4)}
-for(const x of [-5,-2.5,2.5,5])lantern(x,-2.35);
-const pool={x:0,z:2.06,w:11.8,d:2.95,rim:.23};
+const pool={x:0,z:49.3,w:40,d:6.3,rim:.24,floor:1,y:7};
 const poolStone=mat(0xc8b59e,{map:stoneGrain});
 const grout=mat(0x88948f), tileDark=mat(0x39796f), basin=mat(0x94cfbb);
 const poolWater=mat(0x76ded4,{roughness:.19,metalness:.12,transparent:true,opacity:.79,depthWrite:false});
@@ -275,7 +253,7 @@ function buildPool(){
  const {x,z,w,d,rim}=pool;
  const terrace=new THREE.Group();
  island.add(terrace);
- terrace.position.set(x,0,z);
+ terrace.position.set(x,pool.y,z);
  box(0,.065,0,w+1.25,.13,d+1.04,grout,terrace);
  box(0,.164,0,w,.068,d,basin,terrace);
  for(let i=0;i<28;i++){
@@ -304,33 +282,10 @@ function buildPool(){
   box(bx,.35,-d/2-.33,.94,.11,.24,wood,terrace);
   for(const dx of [-.32,.32])box(bx+dx,.211,-d/2-.33,.085,.22,.19,stone,terrace);
  }
- for(const px of [-5.75,5.75])lantern(px,-.11);
+
 }
 buildPool();
 
-// Seeded verge vegetation, kept outside paths and the pool terrace.
-const blades=new THREE.InstancedMesh(new THREE.ConeGeometry(.055,.33,3),mat(0x678d40),260);
-const dummy=new THREE.Object3D();
-let planted=0;
-for(let i=0;i<520&&planted<260;i++){
- const x=-10.8+rng(i,95)*21.6,z=-7.7+rng(i,98)*12;
- if(Math.abs(z+3.9)<1.65||(Math.abs(x)<6.65&&z>-.6&&z<4.1)||(Math.abs(x)<1.7&&z>-3.2&&z<.65))continue;
- dummy.position.set(x,.12,z);
- dummy.rotation.set((rng(i,5)-.5)*.42,i*2.4,(rng(i,8)-.5)*.45);
- dummy.scale.setScalar(.43+rng(i,16)*.84);
- dummy.updateMatrix();
- blades.setMatrixAt(planted,dummy.matrix);
- blades.setColorAt(planted,new THREE.Color().setHSL(.19+rng(i,12)*.058,.28+rng(i,11)*.29,.43));
- planted++;
-}
-blades.count=planted;
-blades.receiveShadow=true;
-island.add(blades);
-
-function stall(x,z,m){box(x,.43,z,1.35,.16,.72,wood);for(const dx of [-.59,.59])for(const dz of [-.29,.29])box(x+dx,.73,z+dz,.08,1.46,.08,wood);const roof=box(x,1.51,z,1.52,.13,.94,m);roof.rotation.x=.12;for(let i=0;i<4;i++)box(x-.48+i*.32,.62,z,.22,.18,.24,i%2?red:goldLight)}
-stall(-4.2,-6.3,red);stall(3.9,-6.1,blue);
-for(let i=0;i<24;i++){const x=-6+rng(i,31)*12,z=-1+rng(i,42)*2.8;if(x>-6.52&&x<6.52&&z>pool.z-pool.d/2-.58)continue;const o=mesh(new THREE.DodecahedronGeometry(.12+rng(i,2)*.15,0),stone,x,.10,z);o.scale.y=.6;}
-for(let i=0;i<12;i++){const x=-6+i*1.1;box(x,.12,-3.3+.28*Math.sin(i),.74,.10,.77,i%3===0?stoneLight:path)}
 const keys=new Set();const keymap={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 addEventListener('keydown',e=>{const k=keymap[e.key.toLowerCase()]||e.key.toLowerCase();if('wasd'.includes(k)&&k.length===1){e.preventDefault();keys.add(k)}});
 addEventListener('keyup',e=>keys.delete(keymap[e.key.toLowerCase()]||e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
@@ -478,7 +433,6 @@ for(let i=0;i<16;i++){const a=i*Math.PI/8;mesh(new THREE.DodecahedronGeometry(.6
 function portal(parent,x,z){cyl(x,.15,z,1.45,1.55,.3,stoneLight,12,parent);const ring=mesh(new THREE.TorusGeometry(1.05,.12,8,32),mat(0x7fe7ff,{emissive:0x38bfff,emissiveIntensity:1}),x,1.25,z,parent);box(x-1.2,.8,z,.25,1.6,.3,stone,parent);box(x+1.2,.8,z,.25,1.6,.3,stone,parent)}
 const villageStart={x:-17,z:16};
 const groundGate={x:-12,z:12};
-const skyGate={x:0,z:-1.23};
 const ticketPrice=300;
 const maxHealth=4;
 const saveSlot='sky-island-expedition-v1';
@@ -604,7 +558,6 @@ const treasures=forestSpots.map(spot=>{
 });
 
 portal(ground,groundGate.x,groundGate.z);
-portal(island,skyGate.x,skyGate.z);
 let onGround=true;
 let villageOverview=false;
 const lowerNPCs=[[-24,15],[-19,18],[-27,26],[-13,12],[5,12]].map(([x,z],i)=>{const n=person(x,z,i%2?cream:leaf,i===2?'merchant':'resident',i+7,ground);return {...n,x,z,phase:i*1.3}});
@@ -1055,7 +1008,7 @@ animal('hen',-4.6,29.7,4);animal('hen',-7.8,25.7,5.2);animal('hen',-6.3,34,3.4);
 const meadowFog=scene.fog;
 const overviewHaze=new THREE.Fog(0xeaf0ee,185,380);
 const forestHaze=new THREE.Fog(0x9baca7,12,56);
-const skyDay=new THREE.Color(0xeaf0ee),skyNight=new THREE.Color(0x222d49);
+const skyDay=new THREE.Color(0xeaf0ee),cloudDay=new THREE.Color(0xaacfee),skyNight=new THREE.Color(0x222d49);
 const fogDay=new THREE.Color(0xaebeb4),fogNight=new THREE.Color(0x2a3348);
 const sunDay=new THREE.Color(0xffedcf),sunNight=new THREE.Color(0xaabcfb);
 const cycleSeconds=180;
@@ -1073,13 +1026,13 @@ function updateWorldLife(time){
  const p=hero.g.position;
  const forest=onGround&&!villageOverview&&p.z>54&&p.z<169&&p.x>-90&&p.x<52;
  scene.fog=villageOverview?overviewHaze:forest?forestHaze:meadowFog;
- scene.background.copy(skyNight).lerp(skyDay,daylight);
- scene.fog.color.copy(forest?fogNight:skyNight).lerp(forest?fogDay:skyDay,daylight);
+ scene.background.copy(skyNight).lerp(onGround?skyDay:cloudDay,daylight);
+ scene.fog.color.copy(forest?fogNight:skyNight).lerp(forest?fogDay:onGround?skyDay:cloudDay,daylight);
  hemisphere.intensity=.76+daylight*.89;
  sun.intensity=.53+daylight*2.27;
  sun.color.copy(sunNight).lerp(sunDay,daylight);
- sun.target.position.set(0,onGround?ground.position.y:0,forest?p.z:0);
- sun.position.copy(sun.target.position).add(new THREE.Vector3(-12,28,16));
+ sun.target.position.set(0,onGround?ground.position.y:15,forest?p.z:0);
+ sun.position.copy(sun.target.position).add(new THREE.Vector3(-17,onGround?28:59,21));
  for(const material of litWindows)material.emissiveIntensity=.31+(1-daylight)*1.16;
  dock.rotor.rotation.z=time*.72;
  villageMills.forEach((mill,i)=>{mill.rotation.z=time*(.48+i*.07)+i});
@@ -1099,6 +1052,528 @@ let bellMarker;
 const rancher=person(-11.9,25.7,leaf,'resident',11,ground);
 const ferryman=person(shore.x+2.5,shore.z+3.82,blue,'merchant',10,ground);
 ferryman.g.position.y=.18;
+const skyLevels=[
+ {name:'工匠与仓储区',radius:69,h:0},
+ {name:'农业与水利区',radius:58,h:7},
+ {name:'居民生活区',radius:44,h:14},
+ {name:'商业与行政区',radius:34,h:21},
+ {name:'贵族生活区',radius:25,h:28},
+ {name:'神殿与王宫区',radius:16,h:35}
+];
+const skyStay={x:0,z:64};
+let skyFloor=0;
+const skyWhite=mat(0xe9debf,{map:stoneGrain});
+const skyEdge=mat(0xffebcc);
+const skyMortar=mat(0xcabfa3);
+const skyShade=mat(0x7e7973);
+const skyLawn=mat(0x829858);
+const skyPaving=mat(0xcdbb9b);
+const amber=mat(0xb77b3d,{metalness:.24,roughness:.45});
+const domeGold=mat(0xd69c43,{metalness:.2,roughness:.42});
+const skyTerra=mat(0xb37947);
+const skyGlass=mat(0x46737f,{roughness:.43,metalness:.18});
+const skyTextiles=mat(0x6d97a4);
+const skyWater=poolWater.clone();
+skyWater.color.set(0x77b9da);
+skyWater.opacity=.9;
+skyWater.side=THREE.DoubleSide;
+skyWater.onBeforeCompile=poolWater.onBeforeCompile;
+const skyRooms=[];
+const skySolids=[];
+const skyShips=[];
+const skyFalls=[];
+const skyBridge={x:52,z:0,r:6.7,near:42};
+const skyGate={x:1,z:65.5};
+const skyProps=skyLevels.map(()=>{const g=new THREE.Group();island.add(g);return g});
+function cityPivot(parent,x,y,z,angle=0){
+ const g=new THREE.Group();
+ g.position.set(x,y,z);
+ g.rotation.y=angle;
+ parent.add(g);
+ return g;
+}
+function cityColumn(g,x,z,h,r=.33){
+ cyl(x,h*.5,z,r*.86,r,h,skyWhite,9,g);
+ for(const y of [.12,h-.12])cyl(x,y,z,r*1.35,r*1.35,.22,skyEdge,9,g);
+}
+function cityArch(g,w,h,y,z){
+ const arch=new THREE.Shape();
+ const r=w/2, spring=h-r-.25;
+ arch.moveTo(-r-.24,0);arch.lineTo(-r-.24,spring);
+ arch.absarc(0,spring,r+.24,Math.PI,0,true);
+ arch.lineTo(r+.24,0);arch.lineTo(r,0);arch.lineTo(r,spring);
+ arch.absarc(0,spring,r,0,Math.PI,false);
+ arch.lineTo(-r,0);arch.closePath();
+ return mesh(new THREE.ExtrudeGeometry(arch,{depth:.26,steps:1,curveSegments:10,bevelEnabled:false}),skyEdge,0,y,z,g);
+}
+function stoneArcade(g,w,h,deckWidth){
+ const r=w/2,spring=h-r-.25;
+ const s=new THREE.Shape();
+ const half=deckWidth/2;
+ s.moveTo(-half,0);s.lineTo(-r,0);s.lineTo(-r,spring);
+ s.absarc(0,spring,r,Math.PI,0,true);
+ s.lineTo(r,0);s.lineTo(half,0);s.lineTo(half,h+.45);s.lineTo(-half,h+.45);s.closePath();
+ mesh(new THREE.ExtrudeGeometry(s,{depth:.68,steps:1,curveSegments:10,bevelEnabled:false}),skyWhite,0,0,-.32,g);
+ cityArch(g,w,h,0,.34);
+}
+function archedWindow(g,x,y,z,w,h,material=skyGlass){
+ const shape=new THREE.Shape();
+ shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(w/2,h-w/2);
+ shape.absarc(0,h-w/2,w/2,0,Math.PI,false);
+ shape.closePath();
+ mesh(new THREE.ShapeGeometry(shape,10),material,x,y,z,g);
+ box(x,y+.08,z+.035,w+.21,.15,.18,skyEdge,g);
+}
+function cityDome(g,r,y,material){
+ const cap=mesh(new THREE.SphereGeometry(r,28,12,0,Math.PI*2,0,Math.PI/2),material,0,y,0,g);
+ cap.scale.y=.83;
+ cyl(0,y-.03,0,r+.21,r+.21,.26,skyEdge,24,g);
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,coords=[];
+  for(let j=0;j<=6;j++){
+   const p=j*Math.PI/12;
+   coords.push([Math.cos(a)*Math.cos(p)*r,y+Math.sin(p)*r*.83+.033,Math.sin(a)*Math.cos(p)*r]);
+  }
+  thread(g,amber,coords,.045);
+ }
+ cyl(0,y+r*.83+.26,0,.085,.16,.52,amber,8,g);
+ oval(g,domeGold,0,y+r*.83+.62,0,.13,.18,.13);
+}
+function cityTower(parent,x,z,h,r){
+ const g=cityPivot(parent,x,0,z);
+ cyl(0,h*.46,0,r*.94,r,h*.92,skyWhite,14,g);
+ for(const y of [.18,h*.36,h*.69,h*.88])cyl(0,y,0,r*1.1,r*1.1,.22,skyEdge,14,g);
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3,window=cityPivot(g,Math.sin(a)*r*.99,0,Math.cos(a)*r*.99,a);
+  archedWindow(window,0,h*.48,0,r*.47,h*.19);
+  archedWindow(window,0,h*.73,0,r*.48,h*.13);
+ }
+ cyl(0,h*.94,0,r*.76,r*1.05,.46,skyMortar,14,g);
+ cityDome(g,r*.87,h+.18,amber);
+}
+function cityTree(parent,x,z,size,seed){
+ const g=cityPivot(parent,x,0,z,seed);
+ cyl(0,size*.52,0,.1*size,.17*size,size*1.04,wood,7,g);
+ const greens=[pine,pine2,skyLawn];
+ for(let i=0;i<4;i++){
+  const a=i*2.39;
+  const canopy=mesh(new THREE.IcosahedronGeometry(size*(i===3?.74:.63),1),
+   greens[(seed+i)%3],i===3?0:Math.cos(a)*size*.42,size*(1.23+i*.13),
+   i===3?0:Math.sin(a)*size*.42,g);
+  canopy.scale.set(1,.88+i*.06,1);
+ }
+}
+function cityRoof(g,w,d,y,m=skyTerra){
+ const rise=w*.245;
+ for(const side of [-1,1]){
+  const panel=box(side*w/4,y+rise/2,0,Math.hypot(w/2,rise),.2,d,m,g);
+  panel.rotation.z=-side*Math.atan2(rise,w/2);
+  for(const z of [-d/2,d/2])box(side*w/4,y+rise/2+.02,z,Math.hypot(w/2,rise),.145,.15,skyEdge,g).rotation.z=panel.rotation.z;
+ }
+ box(0,y+rise+.07,0,.2,.16,d+.06,m,g);
+}
+function cityHouse(parent,x,z,angle,w=4.9,d=3.35){
+ const g=cityPivot(parent,x,0,z,angle);
+ box(0,1.62,0,w,3.24,d,skyWhite,g);
+ box(0,.18,0,w+.22,.31,d+.19,skyMortar,g);
+ box(0,2.94,0,w+.23,.18,d+.2,skyEdge,g);
+ for(const side of [-1,1]){
+  archedWindow(g,side*w*.29,1.5,d/2+.027,.69,.95);
+  box(side*w*.29,1.44,d/2+.17,.85,.18,.29,skyMortar,g);
+  for(let j=0;j<3;j++)oval(g,j%2?pine2:leaf,side*w*.29+(j-1)*.21,1.59,d/2+.22,.17,.14,.16);
+ }
+ archedWindow(g,0,.16,d/2+.038,.88,1.65);
+ cityRoof(g,w+.46,d+.51,3.22);
+ box(-w*.27,3.91,-d*.19,.44,1.51,.44,skyMortar,g);
+ box(-w*.27,4.66,-d*.19,.59,.16,.59,skyEdge,g);
+}
+function cityRingGeometry(inner,outer){
+ const vertices=[],uv=[],idx=[],steps=96;
+ for(let i=0;i<=steps;i++){
+  const a=i*Math.PI*2/steps;
+  for(const r of [inner,outer]){
+   const x=Math.cos(a)*r,z=Math.sin(a)*r;
+   vertices.push(x,0,z);uv.push(x*.12,z*.12);
+  }
+  if(i){const k=i*2;idx.push(k-2,k,k-1,k-1,k,k+1)}
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ g.setIndex(idx);g.computeVertexNormals();
+ return g;
+}
+function cityCliff(parent,r,height){
+ const rings=[[r,0],[r*.96,-height*.23],[r*.68,-height*.68],[r*.29,-height]];
+ const vertices=[],colors=[],uv=[];
+ const facets=[0x797d73,0x939084,0x656c69,0x827a6c,0xa59b89].map(c=>new THREE.Color(c));
+ const segments=23;
+ const corners=rings.map(([radius,y],ring)=>Array.from({length:segments},(_,i)=>{
+  const angle=i*Math.PI*2/segments;
+  const scale=.86+rng(i+ring*30,412)*.24;
+  return [Math.cos(angle)*radius*scale,y-(ring?rng(i,477)*height*.13:0),Math.sin(angle)*radius*scale];
+ }));
+ function face(points,color){
+  for(const p of points){vertices.push(...p);colors.push(color.r,color.g,color.b);uv.push(p[0]*.09,p[1]*.11+p[2]*.02)}
+ }
+ for(let j=1;j<rings.length;j++)for(let i=0;i<segments;i++){
+  const n=(i+1)%segments,a=corners[j-1],b=corners[j];
+  face([a[i],a[n],b[i]],facets[(i+j)%facets.length]);
+  face([a[n],b[n],b[i]],facets[(i+2*j)%facets.length]);
+ }
+ for(let i=0;i<segments;i++)face([corners[3][i],corners[3][(i+1)%segments],[0,-height*1.2,0]],facets[i%5]);
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geo.computeVertexNormals();
+ mesh(geo,mat(0xffffff,{vertexColors:true,side:THREE.DoubleSide}),0,0,0,parent);
+}
+function cityRail(g,r,start,end){
+ const count=Math.max(2,Math.ceil((end-start)*r/4));
+ for(let i=0;i<count;i++){
+  const a=start+(end-start)*(i+.5)/count;
+  const segment=cityPivot(g,Math.sin(a)*r,.0,Math.cos(a)*r,a);
+  const length=(end-start)*r/count;
+  box(0,.55,0,length+.08,.15,.26,skyEdge,segment);
+  box(-length*.48,.3,0,.28,.64,.32,skyWhite,segment);
+  for(const x of [-length*.23,length*.15])box(x,.27,0,.11,.54,.15,skyWhite,segment);
+  batchVillageMeshes(segment);
+ }
+}
+function makeTerrace(floor){
+ const t=skyLevels[floor],parent=skyProps[floor],r=t.radius;
+ parent.position.y=t.h;
+ if(floor===0)cityCliff(parent,r-1,27);
+ const depth=floor?7.05:3.05;
+ cyl(0,-depth/2,0,r,r-.49,depth,skyMortar,96,parent);
+ cyl(0,-.184,0,r-.04,r-.04,.4,skyLawn,96,parent);
+ cyl(0,-.39,0,r+.13,r+.13,.22,skyEdge,96,parent);
+ cyl(0,-depth+.45,0,r-.12,r-.12,.24,skyWhite,96,parent);
+ const next=skyLevels[floor+1]?.radius??0.05;
+ mesh(cityRingGeometry(r-4.25,r-.65),skyPaving,0,.028,0,parent);
+ if(floor<5)mesh(cityRingGeometry(next+.58,next+2.15),skyPaving,0,.029,0,parent);
+ const paving=mesh(cityRingGeometry(r-3.35,r-1.74),skyEdge,0,.034,0,parent);
+ paving.receiveShadow=true;
+ const count=Math.max(13,Math.round(r*.53));
+ for(let i=0;i<count;i++){
+  const a=(i+.5)*Math.PI*2/count;
+  const g=cityPivot(parent,Math.sin(a)*(r-.19),floor?-5.7:-2.49,Math.cos(a)*(r-.19),a);
+  const width=floor?Math.min(3.5,r*.2):2;
+  archedWindow(g,0,0,.17,width,floor?3.8:1.59,skyShade);
+  cityArch(g,width,floor?4.03:1.79,0,.19);
+  box(-width*.78,floor?1.87:.78,.15,.53,floor?4.85:1.84,.54,skyWhite,g);
+  if(i%3===0){
+   for(let j=0;j<5;j++)oval(g,j%2?pine2:pine,width*.7+Math.sin(j)*.37,(floor?5.25:2.23)-j*.28,.42+j*.069,.36,.32,.26);
+  }
+  batchVillageMeshes(g);
+ }
+ if(floor===2){cityRail(parent,r-.41,0,Math.PI/2-.06);cityRail(parent,r-.41,Math.PI/2+.06,Math.PI*2)}
+ else cityRail(parent,r-.41,0,Math.PI*2);
+}
+function skyLiftPosition(floor){
+ const r=skyLevels[floor].radius-3.1;
+ return {x:-r*.6,z:r*.8};
+}
+function cityLift(floor){
+ const {x,z}=skyLiftPosition(floor),g=cityPivot(skyProps[floor],x,0,z,-.64);
+ cyl(0,.086,0,1.78,1.78,.172,skyWhite,18,g);
+ cyl(0,.185,0,1.28,1.28,.043,skyGlass,18,g);
+ for(const side of [-1,1])cityColumn(g,side*1.16,-.45,2.65,.18);
+ cityArch(g,1.98,2.88,0,-.63);
+ box(0,2.96,-.48,2.9,.19,.72,skyWhite,g);
+ markerLabel(skyProps[floor],x,3.7,z-.2,'云城升降梯');
+}
+function cityWaterfall(angle,high,low){
+ const a=skyLevels[high],b=skyLevels[low];
+ const parent=cityPivot(island,0,0,0,angle);
+ const r0=a.radius+.42, r1=b.radius+.3, end=b.h-.15;
+ const pos=[-.92,a.h+.2,r0,.92,a.h+.2,r0,-1.23,end+1,r0+.65,1.23,end+1,r0+.65,
+  -1.23,end+.05,r1,1.23,end+.05,r1,-1.35,end-5,r1+.51,1.35,end-5,r1+.51];
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,0,.65,1,.65,0,.24,1,.24,0,0,1,0],2));
+ g.setIndex([0,2,1,1,2,3,2,4,3,3,4,5,4,6,5,5,6,7]);g.computeVertexNormals();
+ const water=mesh(g,skyWater,0,0,0,parent);water.castShadow=false;water.renderOrder=3;
+ box(0,a.h+.11,r0-1.1,2.5,.3,2.7,skyMortar,parent);
+ box(0,b.h+.04,r1-2.82,3.4,.11,4.9,skyGlass,parent);
+ for(let i=0;i<5;i++){
+  const foam=oval(parent,skyEdge,(i-2)*.45,b.h+.13,r0+.55,.26,.085,.3);
+  foam.castShadow=false;
+  skyFalls.push({foam,z:r0+.55,i});
+ }
+ skySolids.push({floor:low,x:Math.sin(angle)*(r1-2.8),z:Math.cos(angle)*(r1-2.8),r:2.45});
+}
+function cityFountain(floor,x,z){
+ const g=cityPivot(skyProps[floor],x,0,z);
+ cyl(0,.18,0,3.2,3.27,.36,skyWhite,24,g);
+ cyl(0,.405,0,2.89,2.89,.085,skyWater,24,g).castShadow=false;
+ cyl(0,.722,0,.43,.57,.88,skyWhite,12,g);
+ cyl(0,1.18,0,1.05,.42,.19,skyEdge,18,g);
+ cyl(0,1.285,0,.94,.94,.041,skyWater,18,g).castShadow=false;
+ oval(g,skyEdge,0,1.73,0,.19,.42,.19);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  thread(g,skyWater,[[0,2.07,0],[Math.cos(a)*.61,2.13,Math.sin(a)*.61],
+   [Math.cos(a)*1.36,1.65,Math.sin(a)*1.36],[Math.cos(a)*2.12,.46,Math.sin(a)*2.12]],.026);
+ }
+ skySolids.push({floor,x,z,r:3.39});
+}
+function cityVilla(floor,x,z,library=false){
+ const parent=skyProps[floor];
+ const g=cityPivot(parent,x,0,z);
+ g.userData.skyRoom=true;
+ const w=library?8.2:11.2,d=library?5.3:6.2,h=3.68,door=1.72;
+ box(0,.074,0,w,.148,d,skyWhite,g);
+ for(let i=0;i<9;i++)box(-w*.445+i*w*.111,.16,0,w*.105,.034,d-.08,i%3?trim:wood,g);
+ for(const side of [-1,1]){
+  box(side*w/2,h/2,0,.25,h,d,skyWhite,g);
+  box(side*(w+door)/4,h/2,d/2,(w-door)/2,h,.26,skyWhite,g);
+ }
+ box(0,3.26,d/2,door, .82,.26,skyWhite,g);
+ cityArch(g,door,2.88,0,d/2+.14);
+ for(let i=0;i<3;i++){
+  const p=cityPivot(g,(i-1)*w/3,0,-d/2,Math.PI);
+  stoneArcade(p,w*.255,3.04,w/3);
+ }
+ box(0,.14,-d/2-.88,w+.1,.28,1.64,skyWhite,g);
+ box(0,.82,-d/2-1.61,w+.03,.16,.166,skyEdge,g);
+ for(let i=0;i<10;i++)box(-w*.46+i*w*.102,.47,-d/2-1.61,.13,.72,.14,skyWhite,g);
+ const roof=cityPivot(g,0,0,0);
+ cityRoof(roof,w+.58,d+.5,h);
+ for(const z0 of [-1.9,0,1.9])box(0,h-.11,z0,w,.18,.22,wood,roof);
+ for(const side of [-1,1]){
+  const lamp=cyl(side*w*.21,2.81,0,.17,.27,.29,domeGold,10,g);
+  lamp.castShadow=false;
+  oval(g,windowGlow,side*w*.21,2.65,0,.127,.12,.13);
+  cyl(side*w*.21,3.18,0,.022,.022,.61,wood,6,g);
+ }
+ box(-w*.24,.2,d*.03,w*.39,.032,d*.51,skyTextiles,g);
+ box(w*.25,.2,-d*.16,w*.35,.031,d*.42,skyTextiles,g);
+ if(library){
+  for(const x0 of [-w*.37,w*.37])for(const z0 of [-1.15,1.18]){
+   box(x0,1.21,z0,.84,2.38,1.67,wood,g);
+   for(let shelf=0;shelf<4;shelf++){
+    const y=.44+shelf*.5;
+    box(x0,y,z0,.93,.13,1.62,trim,g);
+    for(let j=0;j<7;j++)box(x0+(x0<0?.46:-.46),y+.22,z0-.66+j*.21,.09,.29,.14,[skyTextiles,skyTerra,ivory,domeGold][(shelf+j)%4],g);
+   }
+  }
+ }else{
+  box(-w*.34,.61,.47,2.08,.63,.81,ivory,g);
+  box(-w*.34,.96,.12,2.08,.54,.19,ivory,g);
+  for(const side of [-1,1]){
+   box(-w*.34+side*.85,.83,.49,.33,.29,.9,ivory,g);
+   box(-w*.34+side*.51,.94,.36,.31,.28,.26,skyTextiles,g).rotation.z=side*.24;
+  }
+  box(-w*.23,.47,1.61,1.14,.41,.59,wood,g);
+  box(w*.31,.52,-1.18,1.85,.66,1.36,wood,g);
+  box(w*.31,.9,-1.18,1.77,.17,1.27,ivory,g);
+  box(w*.51-.63,1.01,-1.52,1.11,.15,.38,ivory,g);
+  box(w*.31,1,-.91,1.76,.11,.51,skyTextiles,g);
+  box(w*.37,.65,1.9,1.32,1.2,.78,skyTextiles,g);
+  box(w*.37,1.28,1.9,1.42,.16,.94,skyWhite,g);
+  cyl(w*.37,1.34,1.9,.24,.21,.09,steel,12,g);
+  box(-w*.47,.65,-1.36,.18,.89,1.52,wood,g);
+  oval(g,ivory,-w*.335,.41,-1.77,.63,.27,.91);
+  oval(g,skyTextiles,-w*.335,.611,-1.77,.495,.085,.744);
+  thread(g,amber,[[-w*.335,.65,-2.42],[-w*.335,.91,-2.42],[-w*.335,.92,-2.25]],.032);
+  for(const y of [1.42,1.86]){
+   box(w*.48,y,1.91,.26,.105,1.34,wood,g);
+   for(let j=0;j<4;j++)cyl(w*.466,y+.14,1.45+j*.23,.073,.09,.2,j%2?skyTerra:ivory,7,g);
+  }
+  for(const z0 of [.15,1.24]){
+   box(-w*.48,1.94,z0,.12,.78,.64,wood,g);
+   box(-w*.471,1.94,z0,.143,.61,.49,skyTextiles,g);
+  }
+ }
+ box(0,.84,-.61,1.38,.16,.79,wood,g);
+ for(const sx of [-1,1])for(const sz of [-1,1])box(sx*.53,.47,-.61+sz*.28,.11,.68,.11,wood,g);
+ for(const a of [-1,1]){
+  cyl(a*w*.37,.33,-d/2-.88,.22,.17,.61,skyTerra,9,g);
+  for(let j=0;j<4;j++)oval(g,j%2?leaf:pine2,a*w*.37+(j-1.5)*.11,.72+j*.078,-d/2-.88,.22,.25,.23);
+ }
+ skyRooms.push({floor,x,z,w,d,door,roof});
+ markerLabel(parent,x,h+1.8,z+d/2,library?'云顶图书馆':'云窗住宅');
+ batchVillageMeshes(roof);batchVillageMeshes(g);
+}
+function cityPalace(){
+ const g=cityPivot(skyProps[5],0,0,-3.1);
+ cyl(0,.34,0,8.4,8.8,.68,skyWhite,28,g);
+ cyl(0,2.2,-.63,6,6.24,3.7,skyWhite,24,g);
+ cyl(0,4.04,-.64,6.42,6.42,.33,skyEdge,26,g);
+ cyl(0,5.71,-.69,4.71,5.06,3.16,skyWhite,24,g);
+ const dome=cityPivot(g,0,0,-.69);
+ for(let i=0;i<14;i++){
+  const a=i*Math.PI*2/14;
+  const p=cityPivot(dome,Math.sin(a)*4.82,0,Math.cos(a)*4.82,a);
+  archedWindow(p,0,4.64,.14,.7,1.78,i%3===0?skyTextiles:skyGlass);
+  cityColumn(p,-.53,0,6.99,.13);
+ }
+ cityDome(dome,4.97,7.3,domeGold);
+ for(const side of [-1,1]){
+  cityTower(g,side*7.25,-2.02,8.75,1.36);
+  cityTower(g,side*5.32,3.18,6.85,1.04);
+  cityColumn(g,side*2.38,5.95,3.85,.32);
+  cityColumn(g,side*.9,5.96,3.85,.28);
+ }
+ archedWindow(g,0,.57,5.72,2.59,3.18);
+ cityArch(g,2.52,3.4,.47,5.72);
+ box(0,4.06,5.36,6.2,.27,2.2,skyWhite,g);
+ for(let i=0;i<5;i++)box(0,.08+i*.116,8.6-i*.4,6.19,.17+i*.14,.46,skyWhite,g);
+ skySolids.push({floor:5,x:0,z:-3.1,r:8.22});
+}
+function citySatellite(x,z,r,level,connected=false){
+ const g=cityPivot(island,x,skyLevels[level].h,z);
+ cityCliff(g,r,8.5);
+ cyl(0,-.29,0,r,r-.4,.58,skyLawn,20,g);
+ if(!connected)cityTower(g,0,0,4.1,1.05);
+ else{
+  cityTree(g,2,-2,1.23,4);
+  cityTree(g,1.4,2.25,1.14,7);
+  cyl(0,.03,0,2.5,2.5,.06,skyPaving,14,g);
+ }
+}
+function cityBridge(){
+ const g=cityPivot(island,44,skyLevels[2].h,0,Math.PI/2);
+ box(0,.106,2.4,3.6,.235,8.6,skyWhite,g);
+ for(const x of [-1.76,1.76]){
+  box(x,.68,2.4,.2,.16,8.5,skyEdge,g);
+  const arch=cityPivot(g,x,-3.01,2.55,Math.PI/2);
+  stoneArcade(arch,6.1,3.55,8.2);
+  for(let i=0;i<8;i++)box(x,.378,-1.63+i*1.15,.14,.54,.14,skyWhite,g);
+ }
+}
+function cityShip(x,y,z,phase){
+ const g=cityPivot(island,x,y,z);
+ oval(g,skyEdge,0,0,0,4.85,1.65,1.8);
+ for(let i=0;i<6;i++){
+  const u=2*Math.PI*i/6,points=[];
+  for(let j=0;j<=10;j++){
+   const a=j*Math.PI/10;
+   points.push([Math.cos(a)*4.85,Math.sin(a)*Math.cos(u)*1.66,Math.sin(a)*Math.sin(u)*1.81]);
+  }
+  thread(g,amber,points,.039);
+ }
+ box(0,-2.45,0,2.82,.55,.99,wood,g);
+ for(const x0 of [-1.24,1.24])for(const z0 of [-.43,.43]){
+  beam(g,[x0,-2.28,z0],[x0*1.65,-1.07,z0*2.1],.025,wood);
+  oval(g,domeGold,x0,-2.46,z0,.39,.23,.23);
+ }
+ box(-4.05,0,0,1.64,.14,2.35,skyTerra,g);
+ skyShips.push({g,x,y,z,phase});
+}
+function batchSkyTerrace(g){
+ g.updateWorldMatrix(true,true);
+ const staticMeshes=[];
+ const visit=node=>{
+  if(node.userData.skyRoom)return;
+  if(node.isMesh){
+   if(node.parent!==g&&!node.material.transparent)staticMeshes.push(node);
+  }else for(const child of node.children)visit(child);
+ };
+ visit(g);
+ for(const part of staticMeshes)g.attach(part);
+ batchVillageMeshes(g,g.children.filter(part=>!part.material?.transparent));
+}
+function skyCity(){
+ for(let i=0;i<skyLevels.length;i++){
+  makeTerrace(i);cityLift(i);
+ }
+ for(let floor=0;floor<5;floor++){
+  const r=skyLevels[floor].radius-(floor===1?5.3:4.1);
+  for(let i=0;i<14-floor;i++){
+   const angle=(i+.21)*Math.PI*2/(14-floor);
+   const x=Math.sin(angle)*r,z=Math.cos(angle)*r;
+   if(z>0&&Math.abs(x)<(floor===1?24:11)||Math.abs(x-skyLiftPosition(floor).x)<5&&Math.abs(z-skyLiftPosition(floor).z)<5)continue;
+   if(floor===2&&(x>0&&Math.abs(z)<8||x<-11&&z>28))continue;
+   if(floor===4&&(Math.abs(x)<7&&z>0||x<-7&&z>16))continue;
+   if(i%4===1)cityTower(skyProps[floor],x,z,4.8+floor*.47,.86);
+   else if(i%3===0)cityTree(skyProps[floor],x,z,.98+(i%3)*.13,i);
+   else cityHouse(skyProps[floor],x,z,angle);
+   skySolids.push({floor,x,z,r:i%4===1?1.2:i%3===0?.62:2.45});
+  }
+ }
+ for(let floor=0;floor<5;floor++){
+  const parent=skyProps[floor],upper=skyLevels[floor+1].radius;
+  const beds=Math.round(upper*.62);
+  for(let i=0;i<beds;i++){
+   const a=(i+rng(i,83)*.46)*Math.PI*2/beds;
+   const r=upper+2.55+rng(i,16)*.85,x=Math.sin(a)*r,z=Math.cos(a)*r;
+   if(z>0&&Math.abs(x)<(floor===1?23:floor===2?12:9)||floor===2&&x>0&&Math.abs(z)<6)continue;
+   cityTree(parent,x,z,.87+rng(i,47)*.63,i%7);
+   if(i%3===0){
+    cyl(x,.16,z,.75,.85,.32,skyMortar,8,parent);
+    for(let j=0;j<3;j++)oval(parent,j%2?skyTerra:goldLight,x+(j-1)*.44,.39,z+.7,.12,.1,.12);
+   }
+  }
+ }
+ for(const [x,z] of [[-10,61],[14,61],[20,59],[25,55]]){
+  box(x,.49,z,1.32,.98,1.08,wood,skyProps[0]);
+  box(x,1.003,z,1.45,.13,1.2,trim,skyProps[0]);
+  cityTree(skyProps[0],x+2.3,z,1,5);
+ }
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+  const x=side*(27+i*1.41),z=40-i*.9;
+  box(x,.033,z,1.33,.065,4.8,skyMortar,skyProps[1]);
+  for(let j=0;j<7;j++)cone(x,.22,z-1.89+j*.62,.19,.38,j%2?leaf:goldLight,5,skyProps[1]);
+ }
+ for(const [floor,x,z] of [[3,2,29],[4,15,15]])cityFountain(floor,x,z);
+ for(const [x,z] of [[-6,28],[11,25],[15,23]]){
+  const g=cityPivot(skyProps[3],x,0,z);
+  box(0,.66,0,2.31,.25,.86,wood,g);
+  for(const side of [-1,1])box(side*.94,1.22,-.29,.11,2.44,.12,wood,g);
+  for(let i=0;i<7;i++)box(-.87+i*.29,2.27,0,.285,.12,1.12,i%2?ivory:skyTerra,g).rotation.x=.18;
+  for(let i=0;i<4;i++)oval(g,i%2?leaf:goldLight,-.73+i*.43,.86,0,.14,.12,.13);
+ }
+ cityVilla(2,-5.4,39.0);
+ cityVilla(4,1.3,20.18,true);
+ cityPalace();
+ citySatellite(52,0,6.7,2,true);
+ citySatellite(-69,-37,6.5,0);
+ citySatellite(55,-46,5.4,1);
+ citySatellite(-40,-53,4.4,2);
+ cityBridge();
+ cityWaterfall(.43,4,3);
+ cityWaterfall(.8,3,2);
+ cityWaterfall(2.03,2,1);
+ cityWaterfall(-1.08,1,0);
+ cityShip(51,39,22,.5);cityShip(-54,23,-26,2.4);
+ for(const [x,y,z,k] of [[-40,-12,19,6],[32,-8,23,7],[-33,-3,-23,7],[32,3,-31,5.6],[22,-18,35,5.7],[-25,-18,35,4.8]])cloud(x,y,z,k);
+ for(const [i,g] of skyProps.entries()){
+  batchSkyTerrace(g);
+  markerLabel(island,0,skyLevels[i].h+4.8,skyLevels[i].radius-1,skyLevels[i].name);
+ }
+}
+skyCity();
+function skyWalk(x,z){
+ const radius=Math.hypot(x,z), current=skyLevels[skyFloor], next=skyLevels[skyFloor+1];
+ const bridge=skyFloor===2&&((x>skyBridge.near&&x<skyBridge.x+1&&Math.abs(z)<1.54)
+  ||Math.hypot(x-skyBridge.x,z-skyBridge.z)<skyBridge.r-.42);
+ if(!bridge&&(radius>current.radius-.52||(next&&radius<next.radius+.46)))return false;
+ if(skyFloor===pool.floor&&Math.abs(x-pool.x)<pool.w/2+.21&&Math.abs(z-pool.z)<pool.d/2+.21)return false;
+ if(skySolids.some(o=>o.floor===skyFloor&&Math.hypot(x-o.x,z-o.z)<o.r))return false;
+ for(const room of skyRooms){
+  if(room.floor!==skyFloor)continue;
+  const dx=Math.abs(x-room.x),dz=z-room.z;
+  if(Math.abs(dx-room.w/2)<.33&&Math.abs(dz)<room.d/2+.24)return false;
+  if(dx<room.w/2+.24&&Math.abs(dz-room.d/2)<.32&&dx>(room.door/2-.24))return false;
+  if(dx<room.w/2+.24&&Math.abs(dz+room.d/2+1.68)<.3)return false;
+ }
+ return true;
+}
+
+portal(island,skyGate.x,skyGate.z);
+const npcs=[
+ [0,-6,64,red,'guard'],[0,8,64,blue,'guard'],
+ [1,-11,54.4,cream,'merchant'],[2,.7,40,leaf,'resident'],
+ [3,-4.6,29.7,wood,'resident'],[4,7.3,19,cream,'merchant'],
+ [5,-4.5,9.6,red,'resident']
+].map(([floor,x,z,coat,role],i)=>{
+ const model=person(x,z,coat,role,i);
+ model.g.position.y=skyLevels[floor].h;
+ return {...model,x,z,floor,phase:i*1.7,role};
+});
 const conversations=[
  {npc:rancher,name:'牧场主阿禾',talk(){
   if(expedition.bellReturned)return '谢谢你把铃铛找回来。那只小羊听见铃声，就会跟着我回草棚。';
@@ -1127,7 +1602,7 @@ for(const [i,npc] of lowerNPCs.entries()){
 }
 for(const npc of npcs){
  conversations.push({npc,name:npc.role==='guard'?'浮岛守卫':npc.role==='merchant'?'集市商人':'浮岛居民',
-  talk:()=>npc.role==='guard'?'池边的石板路可以绕到两端，回大陆时就在传送门前停一下。':npc.role==='merchant'?'累了就去水池边坐坐吧。你上岛的门票或钥匙以后还可以再用。':'山村入夜时，这里的池水也会把天空的颜色映下来。'});
+  talk:()=>npc.role==='guard'?'沿外圈石栏走，可以找到升降梯。回大陆请先到工匠与仓储区的传送门。':npc.role==='merchant'?'水利区有大水池，居民区西边有云窗住宅。门票或钥匙以后还可以再用。':'山村入夜时，这里的池水也会把天空的颜色映下来。'});
 }
 const dialog=document.createElement('section');
 dialog.hidden=true;
@@ -1139,7 +1614,7 @@ closeDialog.textContent='结束对话';closeDialog.style.cssText='border:0;borde
 speech.style.cssText='margin:8px 0 12px;line-height:1.55';
 dialog.append(speaker,speech,closeDialog);
 document.body.append(dialog);
-closeDialog.onclick=()=>{dialog.hidden=true;keys.clear()};
+closeDialog.onclick=()=>{dialog.hidden=true;liftOptions.hidden=true;keys.clear()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.hidden)closeDialog.click()});
 function speak(conversation){
  keys.clear();
@@ -1149,13 +1624,46 @@ function speak(conversation){
  dialog.hidden=false;
  closeDialog.focus();
 }
+const liftOptions=document.createElement('div');
+liftOptions.hidden=true;
+liftOptions.style.cssText='margin:10px 0;flex-wrap:wrap;gap:8px';
+dialog.insertBefore(liftOptions,closeDialog);
+function nearLift(p){
+ if(onGround)return false;
+ const lift=skyLiftPosition(skyFloor);
+ return distanceTo(p,lift.x,lift.z)<2.75;
+}
+function selectSkyFloor(floor){
+ skyFloor=floor;
+ const lift=skyLiftPosition(floor);
+ placeHero(island,lift);
+ document.querySelector('#tip strong').textContent='天空之城 · '+skyLevels[floor].name;
+}
+function openLift(){
+ keys.clear();
+ notice.hidden=true;
+ speaker.textContent='云城升降梯';
+ speech.textContent='选择要前往的城区。';
+ liftOptions.replaceChildren();
+ liftOptions.hidden=false;
+ for(const [i,level] of skyLevels.entries()){
+  const button=document.createElement('button');
+  button.textContent=`${i+1} 层 · ${level.name}`;
+  button.style.cssText='display:inline-block;margin:3px;padding:6px 8px;border:1px solid #e0d4b5;border-radius:8px;background:#efe3c8;color:#263934;cursor:pointer';
+  button.disabled=i===skyFloor;
+  button.onclick=()=>{closeDialog.click();selectSkyFloor(i)};
+  liftOptions.append(button);
+ }
+ dialog.hidden=false;
+ (liftOptions.querySelector('button:not(:disabled)')??closeDialog).focus();
+}
 function nearbyConversation(p){
  const parent=onGround?ground:island;
- const radius=onGround?2.8:2.8/island.scale.x;
+ const radius=2.8;
  let nearest, best=radius;
  for(const conversation of conversations){
   const npc=conversation.npc.g;
-  if(npc.parent!==parent)continue;
+  if(npc.parent!==parent||(!onGround&&conversation.npc.floor!==skyFloor))continue;
   const d=distanceTo(p,npc.position.x,npc.position.z);
   if(d<best){nearest=conversation;best=d}
  }
@@ -1209,41 +1717,45 @@ function refreshStatus(){
 function focusHero(){
  villageOverview=false;
  island.visible=true;
+ ground.visible=true;
  camera.fov=39;
  camera.updateProjectionMatrix();
  const p=hero.g.getWorldPosition(new THREE.Vector3());
  controls.target.copy(p).add(new THREE.Vector3(0,1.1,0));
- camera.position.copy(controls.target).add(new THREE.Vector3(4,8,onGround?-14:16));
+camera.position.copy(controls.target).add(new THREE.Vector3(5,onGround?8:10,onGround?-14:15));
  controls.update();
 }
 function placeHero(parent,position){
  parent.add(hero.g);
- const scale=.715/(parent===island?island.scale.x:1);
- hero.g.scale.set(scale,.715,scale);
- hero.g.position.set(position.x,0,position.z);
+ hero.g.scale.setScalar(.715);
+ hero.g.position.set(position.x,parent===island?skyLevels[skyFloor].h:0,position.z);
  hero.g.rotation.y=0;
  focusHero();
 }
 function enterLayer(groundSide){
  onGround=groundSide;
- placeHero(onGround?ground:island,onGround?{x:groundGate.x,z:groundGate.z+1.7}:{x:0,z:-3.2});
- document.querySelector('#tip strong').textContent=onGround?'森林村庄 · 地面大陆':'天空双城 · 悬浮岛';
+ skyFloor=0;
+ placeHero(onGround?ground:island,onGround?{x:groundGate.x,z:groundGate.z+1.7}:skyStay);
+ document.querySelector('#tip strong').textContent=onGround?'森林村庄 · 地面大陆':'天空之城 · '+skyLevels[0].name;
+ if(!onGround)showNotice('沿外圈向左走到升降梯，可以前往其余五层。');
+
 }
 function nearbyChest(p){
  return onGround&&treasures.find(s=>!expedition.opened.has(s.id)&&distanceTo(p,s.x,s.z)<3.2);
 }
 function atGate(p){
  const gate=onGround?groundGate:skyGate;
- return distanceTo(p,gate.x,gate.z)<(onGround?3.4:1.4);
+ return (onGround||skyFloor===0)&&distanceTo(p,gate.x,gate.z)<(onGround?3.4:2.1);
 }
 function updateAction(){
  const p=hero.g.position;
- const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p);
+ const chest=nearbyChest(p), gate=atGate(p), lift=nearLift(p), opportunity=opportunityAt(p);
  const conversation=gate?null:nearbyConversation(p);
- travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||opportunity||conversation);
+ travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||lift||opportunity||conversation);
  if(travel.hidden)return;
  let label;
- if(chest)label='打开宝箱';
+ if(lift)label='使用升降梯';
+ else if(chest)label='打开宝箱';
  else if(opportunity)label=opportunity==='bell'?'捡起铜铃':'打开暗匣';
  else if(conversation)label='交谈 · '+conversation.name;
  else if(!onGround)label='返回地面';
@@ -1254,6 +1766,7 @@ function updateAction(){
 function interact(){
  if(!dialog.hidden)return;
  const p=hero.g.position;
+ if(nearLift(p)){openLift();return}
  const chest=nearbyChest(p);
  if(chest){
   expedition.opened.add(chest.id);
@@ -1318,7 +1831,7 @@ function updateMonsters(time,dt){
 }
 
 function canWalk(x,z){
- if(!onGround)return Math.abs(x-pool.x)>=pool.w/2+.24||Math.abs(z-pool.z)>=pool.d/2+.24;
+ if(!onGround)return skyWalk(x,z);
  if(Math.abs(x-pasture.x)<pasture.w/2+.28&&Math.abs(z-pasture.z)<pasture.d/2+.28)return false;
  if(Math.abs(x-shore.x)<2.64&&z>shore.z-2.12&&z<shore.z+2.04)return false;
  const banks=riverBanks(z);
@@ -1339,9 +1852,9 @@ function actors(t,dt){
   const right=new THREE.Vector3(forward.z,0,-forward.x);
   const v=right.multiplyScalar(x).addScaledVector(forward,z).normalize();
   const p=hero.g.position;
-  const speed=dt*(onGround?9.5:2.38);
-  const nx=THREE.MathUtils.clamp(p.x+v.x*speed,onGround?-groundLimit:-6.55,onGround?groundLimit:6.55);
-  const nz=THREE.MathUtils.clamp(p.z+v.z*speed,onGround?-groundLimit:-5.5,onGround?groundLimit:3.48);
+  const speed=dt*(onGround?9.5:10.8);
+  const nx=THREE.MathUtils.clamp(p.x+v.x*speed,-groundLimit,groundLimit);
+  const nz=THREE.MathUtils.clamp(p.z+v.z*speed,-groundLimit,groundLimit);
   if(nx!==p.x&&canWalk(nx,p.z)){p.x=nx;moving=true}
   if(nz!==p.z&&canWalk(p.x,nz)){p.z=nz;moving=true}
   hero.g.rotation.y=Math.atan2(v.x,v.z);
@@ -1350,10 +1863,13 @@ function actors(t,dt){
  const dockFloor=Math.abs(p.x-deck.x)<deck.w/2&&Math.abs(p.z-deck.z)<deck.d/2;
  const banks=onGround?riverBanks(p.z):null;
  const bridgeFloor=banks&&p.x>banks[0]-1.34&&p.x<banks[1]+1.34&&bridgeCrossings.some(z=>Math.abs(z-p.z)<1.69);
- p.y=onGround?(dockFloor?.18:bridgeFloor?.135:0):0;
+ p.y=onGround?(dockFloor?.18:bridgeFloor?.135:0):skyLevels[skyFloor].h;
+ for(const room of skyRooms){
+  room.roof.visible=onGround||skyFloor!==room.floor||Math.abs(p.x-room.x)>room.w/2||Math.abs(p.z-room.z)>room.d/2;
+ }
+
  gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
 
-island.scale.set(islandWidthScale,1,islandWidthScale);
 for(const cloud of clouds.children){cloud.position.x*=worldExpansion;cloud.position.z*=worldExpansion;}
 placeHero(ground,villageStart);
 document.querySelector('#tip strong').textContent='森林村庄 · 地面大陆';
@@ -1371,9 +1887,16 @@ function setOverviewProjection(){
 overviewButton.onclick=()=>{
  if(villageOverview){focusHero();return}
  villageOverview=true;
- island.visible=false;
- controls.target.set(-6,ground.position.y,16);
- camera.position.set(5,ground.position.y+125,108);
+ island.visible=!onGround;
+ ground.visible=onGround;
+ if(onGround){
+  controls.target.set(-6,ground.position.y,16);
+  camera.position.set(5,ground.position.y+125,108);
+ }else{
+  controls.target.set(0,10,0);
+  camera.position.set(84,69,143);
+ }
+
  setOverviewProjection();
  controls.update();
 };
@@ -1387,14 +1910,21 @@ function animate(){
  const oldHero=hero.g.position.clone();
  actors(time,dt);
  const follow=hero.g.position.clone().sub(oldHero);
- if(!onGround){follow.x*=island.scale.x;follow.z*=island.scale.z;}
  camera.position.add(follow);
  controls.target.add(follow);
  updateWorldLife(time);
+ for(const ship of skyShips){
+  ship.g.position.set(ship.x+Math.sin(time*.17+ship.phase)*8,ship.y+Math.sin(time*.49+ship.phase)*1.1,ship.z+Math.sin(time*.1+ship.phase)*5);
+  ship.g.rotation.y=.28+Math.sin(time*.14+ship.phase)*.24;
+ }
+ for(const {foam,z,i} of skyFalls){
+  foam.position.z=z+Math.sin(time*1.8+i)*.22;
+  foam.scale.y=.061+Math.sin(time*3+i)*.022;
+ }
+
  updateMonsters(time,dt);
  updateAction();
- overviewButton.hidden=!onGround;
- const overviewLabel=villageOverview?'返回角色视角':'村庄鸟瞰';
+ const overviewLabel=villageOverview?'返回角色视角':onGround?'村庄鸟瞰':'天空城鸟瞰';
  if(overviewButton.textContent!==overviewLabel)overviewButton.textContent=overviewLabel;
  clouds.position.x=Math.sin(time*.14)*.32;
  island.position.y=Math.sin(time*.25)*.10;
