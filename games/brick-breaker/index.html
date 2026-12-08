@@ -252,7 +252,8 @@ addEventListener('keyup',e=>keys.delete(keymap[e.key.toLowerCase()]||e.key.toLow
 document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.key)});
 function gait(p,t,moving){p.limbs.forEach((l,i)=>l.rotation.x=moving?Math.sin(t*9)*(i===0||i===3?1:-1)*.48:0)}
 
-const ground=new THREE.Group();scene.add(ground);ground.position.y=-19*worldExpansion;
+const islandClearance=19*worldExpansion*3;
+const ground=new THREE.Group();scene.add(ground);ground.position.y=-islandClearance;
 const groundGrass=mat(0x859660,{map:grain(37,7,1)}),dirt=mat(0xb0a085),water=mat(0x52a8c5,{roughness:.35}),roofBrown=mat(0x94543c);
 groundGrass.map.repeat.setScalar(28*worldExpansion);
 groundGrass.map.needsUpdate=true;
@@ -310,17 +311,22 @@ riverSurface.castShadow=false;
 
 function groundTree(x,z,k){tree(x,z,1.46*k,0,ground)}
 const houseWalls=[],houseRoofs=[];
+const islandHouseWalls=[],islandHouseRoofs=[];
 const homePlaster=[mat(0xc5b38e),mat(0xab8966),mat(0x98745a),mat(0xcab99b)];
 const homeRoofs=[mat(0xc9a24f),roofBrown,mat(0x57473a),mat(0xb78c4d)];
 const homeBeam=mat(0x50392e);
 const homeStone=mat(0x726b60);
 const villageGlass=mat(0x82a4a0,{roughness:.52});
-function house(x,z,k,variant){
- const h=new THREE.Group();ground.add(h);h.position.set(x,0,z);
+function house(x,z,k,variant,parent=ground){
+ const isGround=parent===ground;
+ const walls=isGround?houseWalls:islandHouseWalls;
+ const roofs=isGround?houseRoofs:islandHouseRoofs;
+ const h=new THREE.Group();parent.add(h);h.position.set(x,0,z);
+ if(!isGround)h.userData.skyRoom=true;
  const w=6*k,d=(variant%2?5.65:5.15)*k,H=(variant%3===1?3.75:3.35)*k,t=.22*k,door=1.65*k,dh=2.45*k;
  const plaster=homePlaster[variant%homePlaster.length], shingles=homeRoofs[variant%homeRoofs.length];
  function b(x,y,z,a,b,c,m,p=h){return mesh(new THREE.BoxGeometry(a,b,c),m,x,y,z,p)}
- function wall(x0,z0,a,c,y=H/2,height=H){b(x0,y,z0,a,height,c,plaster);if(y-height/2<1.8)houseWalls.push({x:x+x0,z:z+z0,a:a/2,c:c/2})}
+ function wall(x0,z0,a,c,y=H/2,height=H){b(x0,y,z0,a,height,c,plaster);if(y-height/2<1.8)walls.push({x:x+x0,z:z+z0,a:a/2,c:c/2})}
  b(0,.035,0,w,.07,d,wood);
  wall(-w/2+t/2,0,t,d);wall(w/2-t/2,0,t,d);wall(0,-d/2+t/2,w,t);
  const side=(w-door)/2;
@@ -371,7 +377,7 @@ function house(x,z,k,variant){
   awning.rotation.x=.29;
   for(const side of [-1,1])b(side*(door/2+.37),1.18,d/2+1,.13,2.37,.13,homeBeam);
  }
- houseRoofs.push({roof,x,z,w,d});
+ roofs.push({roof,x,z,w,d});
  // Interior: bed, table, chair and storage.
  b(-w*.29,.30,-d*.22,1.35*k,.55,2.15*k,wood);b(-w*.29,.63,-d*.22,1.28*k,.15,2.05*k,ivoryHouse);b(-w*.29,.76,-d*.36,1.1*k,.18,.55*k,cream);b(-w*.29,.73,-d*.12,1.3*k,.12,1.15*k,blue);
  b(w*.28,.82,-d*.20,1.25*k,.14,1.05*k,wood);for(const a of [-1,1])for(const c of [-1,1])b(w*.28+a*.48*k,.39,-d*.20+c*.37*k,.10,.78,.10,wood);
@@ -1615,12 +1621,20 @@ function blueGardenCity(){
  formalPlaza();
  palaceHall();
  islandGate();
- const houses=[[-59,5,.29],[-60,-13,.63],[-52,-25,.28],[-40,-34,-.17],[-27,-34,-.25],[-39,-8,-.48],[-30,-13,.46],[-42,7,.15]];
- houses.forEach(([x,z,a],i)=>{
-  cityHouse(garden,x,z,a,6+(i%3)*.37,4.73);
-  skySolids.push({x,z,a:3.43,c:2.54,angle:a});
-  flowers(garden,x+3.5,z+2.9,5,1.16,i+11);
- });
+ const homes=[
+  [-59,5,1.03,0,'花商米拉'],[-60,-13,.98,1,'园丁芬恩'],[-52,-25,1.04,2,'磨坊主诺拉'],
+  [-40,-34,1.08,3,'岛民贝琪'],[-27,-34,.96,4,'木匠费尔'],[-39,-8,.95,5,'岛民伊芙'],
+  [-30,-13,1.06,6,'巡园员塔莉'],[-42,7,1,7,'面包师塞拉']
+ ];
+ for(const [x,z,scale,variant,owner] of homes){
+  house(x,z,scale,variant,garden);
+  const {roof,d}=islandHouseRoofs.at(-1);
+  batchVillageMeshes(roof);
+  batchVillageMeshes(roof.parent);
+  flowers(garden,x+3.5,z+2.9,5,1.16,variant+11);
+  const sign=markerLabel(garden,x,2.25,z+d/2+.5,owner+'的家');
+  sign.scale.multiplyScalar(.61);
+ }
  cityVilla(0,-23,0);
  greenhouse();
  gardenFields();
@@ -1668,6 +1682,7 @@ for(const [x,y,z,k] of [[-29,-11,23,7.6],[27,-10,28,8.3],[-32,2,-21,6.9],[31,-7,
 function skyWalk(x,z){
  if(Math.hypot(x/kingdomStretch,z)>kingdomRadius-1.64)return false;
  if(insideLake(x,z)&&!insideBridge(x,z))return false;
+ if(islandHouseWalls.some(w=>Math.abs(x-w.x)<w.a+.32&&Math.abs(z-w.z)<w.c+.32))return false;
  if(skySolids.some(o=>{
   const dx=x-o.x,dz=z-o.z;
   if(o.r)return Math.hypot(dx,dz)<o.r+.22;
@@ -1734,7 +1749,7 @@ const skyPeople=[
  {x:-32,z:13.8,role:'resident',name:'岛民 贝琪',coat:cream,
   line:'大家常在喷泉边见面。西边带小阳台和拱窗的就是云窗住宅，你可以进去看看。'},
  {x:-51,z:-16.8,role:'resident',name:'木匠 费尔',coat:trim,
-  line:'民居的蓝瓦由我来修。前两天我刚替夜巡守卫换过城门上的木横梁。'},
+  line:'住家的尖顶和木梁都是照地面村庄的样式盖的。前两天我刚替夜巡守卫换过城门上的木横梁。'},
  {x:25.2,z:14.9,role:'resident',name:'岛民 伊芙',coat:petal[2],
   line:'那棵柳树长在池塘中央。从北边的桥看过去，正好能看到它的倒影。'},
  {x:27.5,z:39.5,role:'resident',name:'巡园员 塔莉',coat:leaf,
@@ -2010,6 +2025,9 @@ function actors(t,dt){
  p.y=onGround?(dockFloor?.18:bridgeFloor?.135:0):insideBridge(p.x,p.z)?.22+.69*Math.cos((p.x-pondBridge.x)*Math.PI/pondBridge.w)**2:inSkyRoom?.18:0;
  for(const room of skyRooms){
   room.roof.visible=onGround||Math.abs(p.x-room.x)>room.w/2||Math.abs(p.z-room.z)>room.d/2;
+ }
+ for(const home of islandHouseRoofs){
+  home.roof.visible=onGround||Math.abs(p.x-home.x)>=home.w/2||Math.abs(p.z-home.z)>=home.d/2;
  }
 
  gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){const nx=n.x+Math.sin(t*.65+n.phase)*.71,nz=n.z+Math.cos(t*.65+n.phase)*.33;if(skyWalk(nx,nz)){n.g.position.x=nx;n.g.position.z=nz;}n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
