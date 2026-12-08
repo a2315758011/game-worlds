@@ -17,7 +17,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0xeaf0ee);scene.f
 const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.1,590);camera.position.set(18,19,-28);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;document.body.append(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.15,0);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=16;controls.maxDistance=60;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.28;
-scene.add(new THREE.HemisphereLight(0xdceeff,0x586b52,1.65));const sun=new THREE.DirectionalLight(0xffedcf,2.8);sun.position.set(-12,25,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.normalBias=.02;scene.add(sun);
+const hemisphere=new THREE.HemisphereLight(0xdceeff,0x586b52,1.65);scene.add(hemisphere);const sun=new THREE.DirectionalLight(0xffedcf,2.8);sun.position.set(-12,25,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true,...extra});
 const grass=mat(0xa7be56),grassBright=mat(0xc9d16a),grassDeep=mat(0x78934e),rock=mat(0x4b6664),rockMid=mat(0x607676),rockDark=mat(0x334e5b),stone=mat(0xb2b0a0),stoneLight=mat(0xd2cbb0),gold=mat(0xdfac50),goldLight=mat(0xf6cf6b),blue=mat(0x426698),blueRoof=mat(0x355489),red=mat(0xa85a36),wood=mat(0x815e3d),pine=mat(0x477a4c),pine2=mat(0x679251),path=mat(0xd3c88a);
 function grain(seed, contrast, repeat){
@@ -369,9 +369,15 @@ function house(x,z,k){
 const ivoryHouse=mat(0xfff4df);
 box(-17,.025,0,3,.05,105,dirt,ground);box(0,.03,12,groundSize-14,.06,3,dirt,ground);
 for(let i=0;i<9;i++)house(-34+(i%3)*11,22+Math.floor(i/3)*11,1+rng(i,55)*.15);
-for(let i=0;i<100;i++){let x=-68+rng(i,72)*136,z=-68+rng(i,83)*136;if(Math.abs(x+17)<4||Math.abs(z-12)<4||(x>-39&&x<-7&&z>17&&z<49)||(x>16&&x<43&&z>-22&&z<5))continue;groundTree(x,z,.8+rng(i,91)*1.2)}
+for(let i=0;i<100;i++){let x=-68+rng(i,72)*136,z=-68+rng(i,83)*136;if((x>-13&&x<1&&z>21&&z<37)||Math.abs(x+17)<4||Math.abs(z-12)<4||(x>-39&&x<-7&&z>17&&z<49)||(x>16&&x<43&&z>-22&&z<5))continue;groundTree(x,z,.8+rng(i,91)*1.2)}
 for(let i=0;i<14;i++){let x=-65+i*10,z=58;if(Math.abs(x+21)<17)continue;const m=mesh(new THREE.ConeGeometry(8+rng(i,61)*5,10+rng(i,62)*12,5),rock,x,5,z,ground);m.rotation.y=i}
-const lake=mesh(new THREE.CylinderGeometry(12,12,.08,18),water,30,.06,-9,ground);lake.scale.z=.72;
+const lakeWater=poolWater.clone();
+lakeWater.color.set(0x43c0b9);
+lakeWater.onBeforeCompile=poolWater.onBeforeCompile;
+const lake=mesh(new THREE.CylinderGeometry(12,12,.08,48),lakeWater,30,.06,-9,ground);
+lake.scale.z=.72;
+lake.castShadow=false;
+lake.renderOrder=2;
 for(let i=0;i<16;i++){const a=i*Math.PI/8;mesh(new THREE.DodecahedronGeometry(.65,0),stone,30+12*Math.cos(a),.35,-9+8.7*Math.sin(a),ground)}
 for(let i=0;i<6;i++){box(-5+i*2,.07,24,1.5,.12,7,dirt,ground);for(let j=0;j<5;j++)cone(-5+i*2,.3,21+j*1.3,.27,.5,leaf,5,ground)}
 function portal(parent,x,z){cyl(x,.15,z,1.45,1.55,.3,stoneLight,12,parent);const ring=mesh(new THREE.TorusGeometry(1.05,.12,8,32),mat(0x7fe7ff,{emissive:0x38bfff,emissiveIntensity:1}),x,1.25,z,parent);box(x-1.2,.8,z,.25,1.6,.3,stone,parent);box(x+1.2,.8,z,.25,1.6,.3,stone,parent)}
@@ -387,6 +393,10 @@ const expedition={
  coins:Number.isSafeInteger(saved?.coins)?Math.max(0,saved.coins):0,
  key:saved?.key===true,
  ticket:saved?.ticket===true,
+ bellQuest:saved?.bellQuest===true,
+ hasBell:saved?.hasBell===true,
+ bellReturned:saved?.bellReturned===true,
+ cabinLoot:saved?.cabinLoot===true,
  opened:new Set(Array.isArray(saved?.opened)?saved.opened:[]),
  health:maxHealth
 };
@@ -420,7 +430,7 @@ for(let i=0;i<1050&&forestCount<620;i++){
  const z=-204+rng(i,151)*409;
  const inForest=x>-82&&x<43&&z>52&&z<157;
  if(!inForest&&((Math.abs(x)<69&&Math.abs(z)<68)||rng(i,1419)>.53))continue;
- if(inForest&&(Math.abs(x+21)<2.9||
+ if(inForest&&(Math.hypot(x+31,z-144)<6.2||Math.abs(x+21)<2.9||
   forestSpots.some(s=>distanceTo(s,x,z)<4)||
   forestPath.some(([ax,az,bx,bz])=>{
    const fraction=THREE.MathUtils.clamp(((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2),0,1);
@@ -502,6 +512,380 @@ portal(island,skyGate.x,skyGate.z);
 let onGround=true;
 const lowerNPCs=[[-24,15],[-19,18],[-27,26],[-13,12],[5,12]].map(([x,z],i)=>{const n=person(x,z,i%2?cream:leaf,i===2?'merchant':'resident',i+7,ground);return {...n,x,z,phase:i*1.3}});
 
+// Shoreline buildings and pasture use the same scale as the village homes.
+const shore={x:30,z:-1.5};
+const deck={x:30,z:-.6,w:10,d:7.4};
+const cabin={x:-31,z:144,w:6,d:5};
+const pasture={x:-6,z:29,w:11,d:13};
+const coral=smooth(0xc37765), plank=mat(0xc69559,{map:stoneGrain});
+const roofSlate=smooth(0x566975), paintedWood=smooth(0xa4ad9a);
+const oldWood=mat(0x302729,{map:stoneGrain});
+const litWindows=[];
+function warmLight(color=0xffbf70){
+ const material=mat(color,{emissive:color,emissiveIntensity:.27});
+ litWindows.push(material);
+ return material;
+}
+const windowGlow=warmLight();
+function beam(parent,a,b,r,material){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b);
+ const middle=start.clone().lerp(end,.5);
+ const part=cyl(middle.x,middle.y,middle.z,r,r,start.distanceTo(end),material,7,parent);
+ part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.sub(start).normalize());
+ return part;
+}
+function houseRoof(g,w,d,eave,rise,m,edging){
+ const half=w/2;
+ for(const side of [-1,1]){
+  const angle=-side*Math.atan2(rise,half);
+  const length=Math.hypot(half,rise);
+  const roof=box(side*half/2,eave+rise/2,0,length,.23,d,m,g);
+  roof.rotation.z=angle;
+  for(const z of [-d/2+.08,d/2-.08]){
+   box(side*half/2,eave+rise/2+.04,z,length+.15,.21,.22,edging,g).rotation.z=angle;
+  }
+  for(let i=1;i<8;i++){
+   const u=i/8;
+   box(side*half*u,eave+rise*(1-u)+.16,0,.034,.05,d-.27,edging,g);
+  }
+  const panel=new THREE.Shape();
+  panel.moveTo(-half,0);panel.lineTo(half,0);panel.lineTo(0,rise);panel.closePath();
+  const end=mesh(new THREE.ShapeGeometry(panel),edging,0,eave,side*d*.47,g);
+  if(side<0)end.rotation.y=Math.PI;
+ }
+ box(0,eave+rise+.04,0,.22,.16,d+.12,edging,g);
+}
+function railing(g,x,z,dx,dz,count,y){
+ const posts=[];
+ for(let i=0;i<=count;i++){
+  const px=x+dx*i/count,pz=z+dz*i/count;
+  box(px,y-.31,pz,.145,.82,.145,paintedWood,g);
+  posts.push([px,y,pz]);
+ }
+ for(let i=1;i<posts.length;i++){
+  const a=posts[i-1],b=posts[i];
+  thread(g,trim,[a,[(a[0]+b[0])/2,y-.16,(a[2]+b[2])/2],b],.034);
+ }
+}
+function buildWaterhouse(){
+ const g=new THREE.Group();
+ ground.add(g);
+ g.position.set(shore.x,0,shore.z);
+ for(let i=0;i<16;i++){
+  box(-4.69+i*.625,.095,.9,.604,.17,7.4,i%3?plank:wood,g);
+ }
+ for(const x of [-4.7,4.7])for(const z of [-2.5,.55,4.35]){
+  box(x,.06,z,.3,1.38,.32,paintedWood,g);
+  box(x,.71,z,.34,.13,.36,cream,g);
+ }
+ for(const x of [-4.6,4.6])box(x,-.19,.9,.23,.21,7.23,wood,g);
+ // Leave the middle of the bank-side rail open for the footbridge.
+ railing(g,-4.7,4.41,3.05,0,3,.77);
+ railing(g,1.65,4.41,3.05,0,3,.77);
+ railing(g,4.7,-2.65,0,7.06,5,.77);
+ railing(g,-4.7,-2.65,0,7.06,5,.77);
+ for(let i=0;i<9;i++)box(0,.055,4.65+i*.42,2.8,.11,.405,plank,g);
+ railing(g,-1.36,4.57,0,3.44,3,.68);
+ railing(g,1.36,4.57,0,3.44,3,.68);
+
+ box(0,1.57,-.09,4.75,2.8,3.61,coral,g);
+ box(0,.24,-.09,4.88,.18,3.8,paintedWood,g);
+ for(const x of [-2.39,2.39])for(const z of [-1.93,1.74])box(x,1.61,z,.21,2.9,.21,paintedWood,g);
+ for(const z of [-1.93,1.74])box(0,2.88,z,4.87,.2,.19,trim,g);
+ houseRoof(g,5.65,4.5,3.05,1.35,roofSlate,coral);
+ box(-1.4,3.98,-1.12,.63,2.27,.63,coral,g);
+ box(-1.4,5.08,-1.12,.8,.18,.79,cream,g);
+ box(-1.4,5.18,-1.12,.43,.07,.43,oldWood,g);
+ box(-.76,.99,1.77,1.15,1.65,.13,oldWood,g);
+ box(-.76,.99,1.845,.91,1.46,.065,plank,g);
+ oval(g,gold,-.46,.93,1.896,.059,.055,.035);
+ for(const z of [-.97,.93]){
+  const frame=cyl(2.39,1.93,z,.345,.345,.083,trim,24,g);
+  frame.rotation.z=Math.PI/2;
+  cyl(2.44,1.93,z,.245,.245,.06,windowGlow,24,g).rotation.z=Math.PI/2;
+  box(2.482,1.93,z,.03,.49,.043,wood,g);
+ }
+ box(1.21,1.77,1.756,1.19,.79,.13,cream,g);
+ box(1.21,1.77,1.837,.98,.61,.04,windowGlow,g);
+ box(1.21,1.77,1.867,.05,.62,.036,wood,g);
+ for(let i=0;i<8;i++){
+  const slat=box(-2+i*.32,2.29,2.24,.32,.13,1.21,i%3===1?trim:ivory,g);
+  slat.rotation.x=.29;
+ }
+ const rotor=new THREE.Group();
+ rotor.position.set(-1.4,4.91,-.7);
+ g.add(rotor);
+ cyl(0,0,0,.17,.17,.34,wood,14,rotor).rotation.x=Math.PI/2;
+ for(let i=0;i<4;i++){
+  const blade=new THREE.Group();blade.rotation.z=Math.PI*i/2;rotor.add(blade);
+  box(0,.75,0,.08,1.51,.075,wood,blade);
+  for(let j=0;j<6;j++)box(.17,.68+j*.135,0,.35,.042,.055,gold,blade);
+  box(.32,1.02,0,.038,.79,.053,trim,blade);
+ }
+ box(3.37,1.24,-.49,1.78,.17,3.85,plank,g);
+ for(const z of [-2.22,1.24])box(4.08,.65,z,.17,1.25,.17,paintedWood,g);
+ railing(g,4.2,-2.19,0,3.47,4,1.78);
+ for(let i=0;i<6;i++)box(3.39,.29+i*.17,2.98-i*.29,1.12,.15,.33,plank,g);
+ for(let i=0;i<5;i++)box(-2.7,.09-i*.12,-2.94-i*.29,1.24,.13,.33,plank,g);
+ for(const [x,z] of [[-3.6,2.4],[.65,2.35],[1.5,2.35],[3.35,-1.48]]){
+  box(x,.31,z,.74,.26,.59,wood,g);
+  box(x,.47,z,.83,.085,.67,plank,g);
+  for(let i=0;i<6;i++)oval(g,i%2?gold:leaf,x+(i%3-1)*.21,.53,z+(i>2?.13:-.13),.097,.09,.102);
+ }
+ for(const [x,z] of [[-3.8,-1.4],[3.9,.28]]){
+  cyl(x,.51,z,.31,.34,.68,wood,12,g);
+  for(const y of [.32,.69])cyl(x,y,z,.344,.344,.061,steel,12,g);
+ }
+ for(const x of [-2.58,2.58]){
+  beam(g,[x,2.67,1.57],[x,2.67,2.13],.057,wood);
+  box(x,2.44,2.11,.18,.22,.18,windowGlow,g);
+  cone(x,2.59,2.11,.15,.13,wood,4,g);
+ }
+ const boat=new THREE.Group();
+ boat.position.set(5.1,.13,-2.1);boat.rotation.y=-.34;g.add(boat);
+ oval(boat,wood,0,0,0,.62,.25,1.44);
+ oval(boat,oldWood,0,.156,0,.47,.107,1.18);
+ for(const z of [-.52,.52])box(0,.237,z,.84,.084,.19,plank,boat);
+ return {rotor,boat};
+}
+const dock=buildWaterhouse();
+box(shore.x,.02,9.1,2.7,.04,4.1,track,ground);
+
+function buildBlackCabin(){
+ const g=new THREE.Group();
+ ground.add(g);
+ g.position.set(cabin.x,0,cabin.z);
+ const w=cabin.w,d=cabin.d;
+ const violet=warmLight(0xb591e4);
+ box(0,.065,0,w,.13,d,oldWood,g);
+ box(0,1.45,-d/2,w,2.9,.21,oldWood,g);
+ for(const side of [-1,1]){
+  box(side*w/2,1.45,0,.22,2.9,d,oldWood,g);
+  box(side*1.99,1.45,d/2,2.04,2.9,.23,oldWood,g);
+  box(side*1.9,1.83,d/2+.13,.74,.75,.09,violet,g);
+  box(side*1.9,1.83,d/2+.185,.085,.78,.07,wood,g);
+  for(let i=0;i<6;i++)box(side*2.98,.28+i*.435,0,.12,.046,d,wood,g);
+ }
+ box(0,2.60,d/2,1.96,.59,.25,oldWood,g);
+ box(0,.065,d/2+.39,1.9,.13,.77,stone,g);
+ const roof=new THREE.Group();g.add(roof);
+ houseRoof(roof,6.75,5.8,2.98,1.45,rockDark,oldWood);
+ box(-2.13,3.58,-1.08,.7,2,.67,rock,g);
+ box(-2.13,4.61,-1.08,.89,.14,.83,rockDark,g);
+ box(.82,.41,-1.38,1.18,.66,.82,wood,g);
+ box(.82,.77,-1.38,1.23,.14,.84,steel,g);
+ box(.82,.59,-.94,.17,.21,.05,gold,g);
+ box(-1.43,.75,-1.23,.87,.17,.81,wood,g);
+ cyl(-1.43,.39,-1.23,.09,.15,.75,wood,7,g);
+ box(-1.43,.905,-1.23,.47,.119,.37,trim,g).rotation.y=.2;
+ markerLabel(ground,cabin.x,3.8,cabin.z+3.2,'迷雾森林 · 黑屋');
+ houseWalls.push(
+  {x:cabin.x,z:cabin.z-d/2,a:w/2,c:.11},
+  ...[-1,1].flatMap(side=>[
+   {x:cabin.x+side*w/2,z:cabin.z,a:.11,c:d/2},
+   {x:cabin.x+side*1.99,z:cabin.z+d/2,a:1.02,c:.12}
+  ])
+ );
+ houseRoofs.push({roof,x:cabin.x,z:cabin.z,w,d});
+}
+buildBlackCabin();
+
+function buildPasture(){
+ const {x,z,w,d}=pasture;
+ const g=new THREE.Group();ground.add(g);g.position.set(x,0,z);
+ box(0,.028,0,w,.056,d,mat(0x8eaa61,{map:grassGrain}),g);
+ const fence=(x,z,dx,dz)=>{
+  const length=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx);
+  for(const y of [.36,.77])box(x+dx/2,y,z+dz/2,length,.115,.12,plank,g).rotation.y=yaw;
+  const posts=Math.ceil(length/1.85);
+  for(let i=0;i<=posts;i++)box(x+dx*i/posts,.47,z+dz*i/posts,.16,.94,.16,wood,g);
+ };
+ fence(-w/2,-d/2,w,0);
+ fence(-w/2,d/2,w,0);
+ fence(-w/2,-d/2,0,d);
+ fence(w/2,-d/2,0,d);
+ box(-3.6,.34,-4.9,1.78,.22,.72,wood,g);
+ box(-3.6,.463,-4.9,1.53,.08,.59,water,g);
+ for(let i=0;i<3;i++)box(3.88,.24+i*.32,4.92,.96,.42,.72,gold,g);
+ markerLabel(ground,x,2.1,z-d/2,'阿禾的牧场');
+}
+buildPasture();
+
+const animals=[];
+const wool=smooth(0xf1e8d8), cowBrown=smooth(0x684432);
+function animal(kind,x,z,phase){
+ const g=new THREE.Group();ground.add(g);
+ const cow=kind==='cow',chicken=kind==='hen';
+ const body=chicken?trim:wool;
+ if(chicken){
+  oval(g,body,0,.36,0,.23,.22,.28);
+  oval(g,ivory,0,.45,-.17,.165,.17,.15).rotation.x=-.4;
+  oval(g,body,0,.58,.18,.139,.145,.12);
+  oval(g,gold,0,.562,.296,.062,.05,.076);
+  oval(g,red,0,.719,.181,.078,.071,.042);
+ }else{
+  oval(g,body,0,.82,0,cow?.48:.41,cow?.44:.37,cow?.78:.58);
+  if(cow){
+   oval(g,cowBrown,-.36,.91,-.28,.15,.29,.33);
+   oval(g,cowBrown,.37,.82,.21,.13,.29,.29);
+  }else for(const side of [-1,1])for(let i=0;i<3;i++)
+   oval(g,wool,side*.26,.98,-.31+i*.28,.245,.29,.3);
+  const front=cow?.64:.5;
+  oval(g,cow?ivory:boots,0,.99,front,.27,.27,.27);
+  oval(g,cow?rose:boots,0,.864,front+.195,.27,.137,.15);
+  for(const side of [-1,1]){
+   oval(g,cow?cowBrown:boots,side*.24,1.06,front,.16,.075,.08);
+   if(cow)cone(side*.17,1.26,front,.053,.2,trim,9,g).rotation.z=-side*.35;
+  }
+ }
+ const feet=[];
+ for(const side of [-1,1]){
+  oval(g,eyeDark,side*(chicken?.092:.152),chicken?.615:1.04,chicken?.252:(cow?.86:.72),.038,.039,.035);
+  for(const dz of chicken?[0]:[-.36,.36]){
+   const leg=limb(g,side*(chicken?.08:.23),chicken?.26:.53);
+   leg.position.z=dz;
+   cyl(0,chicken?-.113:-.247,0,chicken?.028:.065,chicken?.03:.081,chicken?.23:.46,chicken?gold:boots,8,leg);
+   feet.push(leg);
+  }
+ }
+ animals.push({g,x,z,phase,feet});
+}
+animal('cow',-8.2,29,0);animal('cow',-4.7,31,.9);
+animal('sheep',-7.8,32.2,2.3);animal('sheep',-5,26.3,1.6);
+animal('hen',-4.6,29.7,4);animal('hen',-7.8,25.7,5.2);animal('hen',-6.3,34,3.4);
+
+const meadowFog=scene.fog;
+const forestHaze=new THREE.Fog(0x9baca7,12,56);
+const skyDay=new THREE.Color(0xeaf0ee),skyNight=new THREE.Color(0x222d49);
+const fogDay=new THREE.Color(0xaebeb4),fogNight=new THREE.Color(0x2a3348);
+const sunDay=new THREE.Color(0xffedcf),sunNight=new THREE.Color(0xaabcfb);
+const cycleSeconds=180;
+let daylight=1;
+const clockLabel=document.createElement('small');
+clockLabel.style.display='block';
+document.querySelector('#tip').append(clockLabel);
+function updateWorldLife(time){
+ const hour=(9+time*24/cycleSeconds)%24;
+ const minute=Math.floor((hour%1)*60);
+ const elevation=Math.sin((hour-6)*Math.PI/12);
+ daylight=THREE.MathUtils.smoothstep(elevation,-.16,.33);
+ const clock=`${hour>=6&&hour<18?'白天':'夜晚'} ${String(Math.floor(hour)).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+ if(clockLabel.textContent!==clock)clockLabel.textContent=clock;
+ const p=hero.g.position;
+ const forest=onGround&&p.z>54&&p.z<169&&p.x>-90&&p.x<52;
+ scene.fog=forest?forestHaze:meadowFog;
+ scene.background.copy(skyNight).lerp(skyDay,daylight);
+ scene.fog.color.copy(forest?fogNight:skyNight).lerp(forest?fogDay:skyDay,daylight);
+ hemisphere.intensity=.76+daylight*.89;
+ sun.intensity=.53+daylight*2.27;
+ sun.color.copy(sunNight).lerp(sunDay,daylight);
+ sun.target.position.set(0,onGround?ground.position.y:0,forest?p.z:0);
+ sun.position.copy(sun.target.position).add(new THREE.Vector3(-12,28,16));
+ for(const material of litWindows)material.emissiveIntensity=.31+(1-daylight)*1.16;
+ dock.rotor.rotation.z=time*.72;
+ dock.boat.position.y=.13+Math.sin(time*1.65)*.039;
+ dock.boat.rotation.z=Math.sin(time*.9)*.045;
+ for(const a of animals){
+  const phase=time*.66+a.phase;
+  a.g.position.set(a.x+Math.sin(phase)*.88,0,a.z+Math.cos(phase)*.62);
+  a.g.rotation.y=Math.atan2(Math.cos(phase)*.88,-Math.sin(phase)*.62);
+  a.feet.forEach((leg,i)=>leg.rotation.x=Math.sin(time*5+a.phase)*(i%2?.22:-.22));
+ }
+}
+
+const bellSite={x:36,z:1.2};
+const bellMesh=cyl(bellSite.x,.2,bellSite.z,.09,.23,.29,gold,14,ground);
+let bellMarker;
+const rancher=person(-11.9,25.7,leaf,'resident',11,ground);
+const ferryman=person(shore.x+2.5,shore.z+3.82,blue,'merchant',10,ground);
+ferryman.g.position.y=.18;
+const conversations=[
+ {npc:rancher,name:'牧场主阿禾',talk(){
+  if(expedition.bellReturned)return '谢谢你把铃铛找回来。那只小羊听见铃声，就会跟着我回草棚。';
+  if(expedition.hasBell){
+   expedition.bellReturned=true;expedition.coins+=60;
+   saveExpedition();refreshStatus();
+   return '就是这只铜铃！收下 60 金币吧。下次路过，我带你认认新来的两只小鸡。';
+  }
+  expedition.bellQuest=true;saveExpedition();syncBell();
+  return '我的小羊昨天跑到地面水池边，把铜铃弄丢了。去风车木屋东侧的岸边找找，带回来我付你 60 金币。';
+ }},
+ {npc:ferryman,name:'水屋掌柜岑舟',talk(){
+  return expedition.cabinLoot?'你找到了守林人的暗匣。那间黑屋现在还能用来歇脚，别站在门外等天亮。':'从村后进迷雾森林，到了岔路往西，再沿林脊走。最深处有一座黑屋，门朝小路开。旧守林人在里面留了一只暗匣。';
+ }}
+];
+const villagerLines=[
+ ['村民小满','从我们村后那条土路一直向前，就到迷雾森林。雾里看不远，跟着小路走最稳当。'],
+ ['木匠老松','村口的传送门通往浮岛。钥匙能免费开启，攒够 300 金币也可以买门票。'],
+ ['行商梨安','森林里藏着好几箱金币。怪物跑得快，但离开它的地盘，它就会掉头。'],
+ ['向导青石','要找浮岛钥匙，就到森林最深处找箱子。金色的门票和钥匙，带着任意一样就够。'],
+ ['村民知夏','沿这条横路走到水边，你会看见粉墙、灰瓦和风车。水屋掌柜认识从前的守林人。']
+];
+for(const [i,npc] of lowerNPCs.entries()){
+ const [name,line]=villagerLines[i];
+ conversations.push({npc,name,talk:()=>line});
+}
+for(const npc of npcs){
+ conversations.push({npc,name:npc.role==='guard'?'浮岛守卫':npc.role==='merchant'?'集市商人':'浮岛居民',
+  talk:()=>npc.role==='guard'?'池边的石板路可以绕到两端，回大陆时就在传送门前停一下。':npc.role==='merchant'?'累了就去水池边坐坐吧。你上岛的门票或钥匙以后还可以再用。':'山村入夜时，这里的池水也会把天空的颜色映下来。'});
+}
+const dialog=document.createElement('section');
+dialog.hidden=true;
+dialog.setAttribute('role','dialog');
+dialog.setAttribute('aria-label','NPC 对话');
+dialog.style.cssText='position:fixed;left:50%;bottom:82px;transform:translateX(-50%);width:min(440px,82vw);z-index:8;background:#253931f5;color:#fff4d6;border:1px solid #fff4d688;border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #101a2280';
+const speaker=document.createElement('strong'),speech=document.createElement('p'),closeDialog=document.createElement('button');
+closeDialog.textContent='结束对话';closeDialog.style.cssText='border:0;border-radius:8px;padding:7px 12px;background:#eee0b8;color:#2c3a31;cursor:pointer';
+speech.style.cssText='margin:8px 0 12px;line-height:1.55';
+dialog.append(speaker,speech,closeDialog);
+document.body.append(dialog);
+closeDialog.onclick=()=>{dialog.hidden=true;keys.clear()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.hidden)closeDialog.click()});
+function speak(conversation){
+ keys.clear();
+ notice.hidden=true;
+ speaker.textContent=conversation.name;
+ speech.textContent=conversation.talk();
+ dialog.hidden=false;
+ closeDialog.focus();
+}
+function nearbyConversation(p){
+ const parent=onGround?ground:island;
+ const radius=onGround?2.8:2.8/island.scale.x;
+ let nearest, best=radius;
+ for(const conversation of conversations){
+  const npc=conversation.npc.g;
+  if(npc.parent!==parent)continue;
+  const d=distanceTo(p,npc.position.x,npc.position.z);
+  if(d<best){nearest=conversation;best=d}
+ }
+ return nearest;
+}
+function syncBell(){
+ const visible=expedition.bellQuest&&!expedition.hasBell;
+ bellMesh.visible=visible;
+ if(visible&&!bellMarker)bellMarker=markerLabel(ground,bellSite.x,1.26,bellSite.z,'走失的铜铃');
+ if(bellMarker)bellMarker.visible=visible;
+}
+syncBell();
+function opportunityAt(p){
+ if(!onGround)return null;
+ if(bellMesh.visible&&distanceTo(p,bellSite.x,bellSite.z)<2.2)return 'bell';
+ const insideCabin=Math.abs(p.x-cabin.x)<cabin.w/2-.13&&Math.abs(p.z-cabin.z)<cabin.d/2-.13;
+ if(insideCabin&&!expedition.cabinLoot&&distanceTo(p,cabin.x+.82,cabin.z-1.38)<1.5)return 'cache';
+ return null;
+}
+function claimOpportunity(opportunity){
+ if(opportunity==='bell'){
+  expedition.hasBell=true;syncBell();
+  showNotice('捡到小羊的铜铃。带回村里的牧场。');
+ }else{
+  expedition.cabinLoot=true;expedition.coins+=70;
+  showNotice('打开守林人暗匣，找到 70 金币。');
+ }
+ saveExpedition();refreshStatus();
+}
+
 const status=document.createElement('small');
 document.querySelector('#tip').append(status);
 const travel=document.createElement('button');
@@ -550,12 +934,21 @@ function atGate(p){
 }
 function updateAction(){
  const p=hero.g.position;
- travel.hidden=!nearbyChest(p)&&!atGate(p);
+ const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p);
+ const conversation=gate?null:nearbyConversation(p);
+ travel.hidden=!dialog.hidden||!(chest||gate||opportunity||conversation);
  if(travel.hidden)return;
- const label=nearbyChest(p)?'打开宝箱':!onGround?'返回地面':expedition.key||expedition.ticket?'登上浮岛':expedition.coins>=ticketPrice?'购买门票并登岛 · 300 金币':'查看登岛条件';
+ let label;
+ if(chest)label='打开宝箱';
+ else if(opportunity)label=opportunity==='bell'?'捡起铜铃':'打开暗匣';
+ else if(conversation)label='交谈 · '+conversation.name;
+ else if(!onGround)label='返回地面';
+ else if(expedition.key||expedition.ticket)label='登上浮岛';
+ else label=expedition.coins>=ticketPrice?'购买门票并登岛 · 300 金币':'查看登岛条件';
  if(travel.textContent!==label)travel.textContent=label;
 }
 function interact(){
+ if(!dialog.hidden)return;
  const p=hero.g.position;
  const chest=nearbyChest(p);
  if(chest){
@@ -566,6 +959,10 @@ function interact(){
   refreshStatus();
   saveExpedition();
   showNotice(chest.coins?`找到 ${chest.coins} 金币`:'找到天空岛钥匙，回村口即可登岛');
+ }else if(opportunityAt(p)){
+  claimOpportunity(opportunityAt(p));
+ }else if(!atGate(p)&&nearbyConversation(p)){
+  speak(nearbyConversation(p));
  }else if(atGate(p)){
   if(!onGround){enterLayer(true);return}
   if(!expedition.key&&!expedition.ticket){
@@ -586,7 +983,7 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)interact(
 
 let hitCooldown=0;
 function updateMonsters(time,dt){
- if(!onGround)return;
+ if(!onGround||!dialog.hidden)return;
  hitCooldown=Math.max(0,hitCooldown-dt);
  const p=hero.g.position;
  for(const {monster:m} of treasures){
@@ -618,13 +1015,16 @@ function updateMonsters(time,dt){
 
 function canWalk(x,z){
  if(!onGround)return Math.abs(x-pool.x)>=pool.w/2+.24||Math.abs(z-pool.z)>=pool.d/2+.24;
- return (x-30)**2/144+(z+9)**2/75>1.05 &&
-  !houseWalls.some(w=>Math.abs(x-w.x)<w.a+.32&&Math.abs(z-w.z)<w.c+.32);
+ if(Math.abs(x-pasture.x)<pasture.w/2+.28&&Math.abs(z-pasture.z)<pasture.d/2+.28)return false;
+ if(Math.abs(x-shore.x)<2.64&&z>shore.z-2.12&&z<shore.z+2.04)return false;
+ const onDeck=Math.abs(x-deck.x)<deck.w/2-.32&&Math.abs(z-deck.z)<deck.d/2-.34;
+ const overWater=(x-30)**2/144+(z+9)**2/75<=1.05;
+ return (!overWater||onDeck)&&!houseWalls.some(w=>Math.abs(x-w.x)<w.a+.32&&Math.abs(z-w.z)<w.c+.32);
 }
 function actors(t,dt){
  const x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));
  let moving=false;
- if(x||z){
+ if(dialog.hidden&&(x||z)){
   const forward=camera.position.clone().sub(controls.target);
   forward.y=0;
   forward.normalize();
@@ -638,6 +1038,7 @@ function actors(t,dt){
   if(nz!==p.z&&canWalk(p.x,nz)){p.z=nz;moving=true}
   hero.g.rotation.y=Math.atan2(v.x,v.z);
  }
+ hero.g.position.y=onGround&&Math.abs(hero.g.position.x-deck.x)<deck.w/2&&Math.abs(hero.g.position.z-deck.z)<deck.d/2?.18:0;
  gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
 
 island.scale.set(islandWidthScale,1,islandWidthScale);
@@ -656,9 +1057,11 @@ function animate(){
  rippleTime.value=time;
  const oldHero=hero.g.position.clone();
  actors(time,dt);
- const follow=hero.g.position.clone().sub(oldHero).multiplyScalar(onGround?1:island.scale.x);
+ const follow=hero.g.position.clone().sub(oldHero);
+ if(!onGround){follow.x*=island.scale.x;follow.z*=island.scale.z;}
  camera.position.add(follow);
  controls.target.add(follow);
+ updateWorldLife(time);
  updateMonsters(time,dt);
  updateAction();
  clouds.position.x=Math.sin(time*.14)*.32;
