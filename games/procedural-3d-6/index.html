@@ -3198,116 +3198,575 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
 const houses = [];
 const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画一圈障碍标记环）
 
-// ---------- 四合院：岛西南的北京四合院建筑群（灰瓦红柱，可穿门洞进院逛） ----------
+// ---------- 四合院：真实建筑美术版（曲面瓦顶+斗拱椽飞+PBR 材质，可穿门进院） ----------
 const SY = { x: -110, z: -110 };
 {
-  const W = 24, D = 20;                       // 院落外皮尺寸
+  const W = 24, D = 20;
   const wx = SY.x, wz = SY.z;
   const baseY = groundHeight(SY.x, SY.z);
   const syG = new THREE.Group();
-  // 石板台基 + 中央甬道
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, 0.14, D + 1.6), mat(0xb9b2a4, false, {roughness:0.95}));
+
+  // ===== 画质分档：0 低(流畅/LITE) 1 中 2 高；?syq= 可覆盖 =====
+  const _q = parseInt(new URLSearchParams(location.search).get('syq') || '');
+  const SYQ = (_q === 0 || _q === 1 || _q === 2) ? _q : (LITE ? 0 : 2);
+
+  // ===== 环境反射：渐变等距贴图 → PMREM，仅四合院材质使用 =====
+  const envTex = (() => {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, '#b7d6ec'); gr.addColorStop(0.48, '#e6eef2');
+    gr.addColorStop(0.6, '#c9c3b0'); gr.addColorStop(1, '#666b62');
+    g.fillStyle = gr; g.fillRect(0, 0, 16, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    const pm = new THREE.PMREMGenerator(renderer);
+    const env = pm.fromEquirectangular(t).texture;
+    pm.dispose(); t.dispose();
+    return env;
+  })();
+
+  // ===== PBR 贴图工厂：程序化可平铺 Albedo / Normal / Roughness / AO =====
+  function makePBR(size, spec) {
+    const S = SYQ === 0 ? 256 : size;
+    const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+    const cA = mk(), cH = mk(), cR = mk(), cO = mk();
+    const xA = cA.getContext('2d'), xH = cH.getContext('2d'), xR = cR.getContext('2d'), xO = cO.getContext('2d');
+    spec.albedo(xA, S); spec.height(xH, S);
+    if (spec.rough) spec.rough(xR, S);
+    else { xR.fillStyle = '#cfcfcf'; xR.fillRect(0, 0, S, S); }
+    // AO：高度低处（砖缝/凹槽）更暗
+    const hd = xH.getImageData(0, 0, S, S);
+    const od = xO.createImageData(S, S);
+    for (let i = 0; i < S * S; i++) {
+      const v = Math.max(0, Math.min(255, 80 + hd.data[i * 4] * 0.85));
+      od.data[i*4] = od.data[i*4+1] = od.data[i*4+2] = v; od.data[i*4+3] = 255;
+    }
+    xO.putImageData(od, 0, 0);
+    // Normal：Sobel（flipY 下画布系公式）
+    const str = spec.normalStr ?? 2.4;
+    const H = (x, y) => hd.data[((y & (S-1)) * S + (x & (S-1))) * 4] / 255;
+    const nc = mk(); const nx2 = nc.getContext('2d'); const nid = nx2.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const vx = (H(x-1,y) - H(x+1,y)) * str, vy = (H(x,y-1) - H(x,y+1)) * str;
+      const il = 1 / Math.hypot(vx, vy, 1);
+      const o = (y * S + x) * 4;
+      nid.data[o] = (vx * il * .5 + .5) * 255; nid.data[o+1] = (vy * il * .5 + .5) * 255;
+      nid.data[o+2] = (il * .5 + .5) * 255; nid.data[o+3] = 255;
+    }
+    nx2.putImageData(nid, 0, 0);
+    const T = (c, srgb) => {
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return { map: T(cA, true), normalMap: T(nc), roughnessMap: T(cR), aoMap: T(cO) };
+  }
+  // 按尺寸克隆贴图组并设平铺次数（同参数复用材质）
+  const _tc = {};
+  function syMat(pbr, rx, ry, extra = {}) {
+    const key = pbr._id + '|' + rx + '|' + ry + '|' + JSON.stringify(extra);
+    if (_tc[key]) return _tc[key].clone();
+    const set = ['map', 'normalMap', 'roughnessMap', 'aoMap'].map(k => {
+      const t = pbr[k].clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return t;
+    });
+    const m = new THREE.MeshStandardMaterial({
+      map: set[0], normalMap: set[1], roughnessMap: set[2], aoMap: set[3],
+      aoMapIntensity: 1.0, envMap: envTex, envMapIntensity: 0.35, roughness: 1.0, ...extra
+    });
+    _tc[key] = m;
+    return m.clone();
+  }
+
+  // ---- 灰砖（错缝砌法，砖块灰度差异 + 磨损） ----
+  const brickPBR = makePBR(512, { normalStr: 3.2, _id: 'brick',
+    albedo(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(97);
+      g.fillStyle = '#57534c'; g.fillRect(0, 0, S, S);
+      const bw = S / 6, bh = S / 13, m2 = S * 0.014;
+      for (let r = 0; r < 13; r++) {
+        const off = (r % 2) * bw / 2;
+        for (let c = -1; c < 7; c++) {
+          const v = 128 + rnd() * 34 - 17, warm = rnd() * 8;
+          g.fillStyle = `rgb(${v + warm},${v - 2},${v - 9})`;
+          g.fillRect(c * bw + off + m2, r * bh + m2, bw - 2 * m2, bh - 2 * m2);
+          if (rnd() < 0.3) { g.fillStyle = 'rgba(90,86,78,0.25)'; g.fillRect(c * bw + off + m2, r * bh + m2, bw - 2 * m2, bh * 0.3); }
+        }
+      }
+    },
+    height(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(97);
+      g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, S, S);
+      const bw = S / 6, bh = S / 13, m2 = S * 0.014;
+      for (let r = 0; r < 13; r++) {
+        const off = (r % 2) * bw / 2;
+        for (let c = -1; c < 7; c++) {
+          const v = 200 + rnd() * 45;
+          g.fillStyle = `rgb(${v},${v},${v})`;
+          g.fillRect(c * bw + off + m2, r * bh + m2, bw - 2 * m2, bh - 2 * m2);
+        }
+      }
+    }
+  });
+  // ---- 屋面瓦（板瓦底面：纵向瓦垄 + 横向搭接茬口 + 苔痕） ----
+  const roofPBR = makePBR(512, { normalStr: 3.6, _id: 'roof',
+    albedo(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(31);
+      g.fillStyle = '#4a505e'; g.fillRect(0, 0, S, S);
+      const tw = S / 10, co = S / 9;
+      for (let c = 0; c < 10; c++) {
+        const v = 72 + rnd() * 22;
+        g.fillStyle = `rgb(${v},${v + 4},${v + 12})`;
+        g.fillRect(c * tw + 2, 0, tw - 4, S);
+      }
+      for (let r = 0; r < 9; r++) { // 横向搭接：上压下，茬口处深色阴影
+        g.fillStyle = 'rgba(18,20,26,0.55)';
+        g.fillRect(0, r * co, S, co * 0.22);
+        g.fillStyle = 'rgba(120,128,142,0.28)';
+        g.fillRect(0, r * co + co * 0.22, S, co * 0.1);
+      }
+      for (let i = 0; i < 26; i++) { // 苔痕
+        g.fillStyle = `rgba(${70 + rnd() * 30},${86 + rnd() * 30},${58 + rnd() * 20},${0.10 + rnd() * 0.14})`;
+        g.beginPath(); g.arc(rnd() * S, rnd() * S, 3 + rnd() * 9, 0, 7); g.fill();
+      }
+    },
+    height(g, S) {
+      const img = g.createImageData(S, S);
+      const tw = S / 10, co = S / 9;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const ridge = Math.abs(Math.sin(x / tw * Math.PI)) * 0.75 + 0.25; // 瓦垄圆拱
+        const course = ((y % co) / co) < 0.22 ? 0.35 : 1;                  // 茬口下陷
+        const v = (ridge * course * 235) | 0;
+        const o = (y * S + x) * 4;
+        img.data[o] = img.data[o+1] = img.data[o+2] = v; img.data[o+3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    },
+    rough(g, S) {
+      g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, S, S);
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(31);
+      for (let i = 0; i < 40; i++) {
+        g.fillStyle = `rgba(${180 + rnd() * 50},${180 + rnd() * 50},180,0.3)`;
+        g.beginPath(); g.arc(rnd() * S, rnd() * S, 4 + rnd() * 10, 0, 7); g.fill();
+      }
+    }
+  });
+  // ---- 红漆木（柱/门/窗框，竖向木纹） ----
+  const woodPBR = makePBR(256, { normalStr: 1.6, _id: 'wood',
+    albedo(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(7);
+      g.fillStyle = '#8c2c1e'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 46; i++) {
+        const x = rnd() * S, w = 1 + rnd() * 3, v = rnd();
+        g.fillStyle = v < 0.5 ? 'rgba(60,16,10,0.35)' : 'rgba(190,80,50,0.22)';
+        g.fillRect(x, 0, w, S);
+      }
+      g.fillStyle = 'rgba(40,10,6,0.3)';
+      for (let i = 0; i < 5; i++) g.fillRect(rnd() * S, 0, 1.5, S);
+    },
+    height(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(7);
+      g.fillStyle = '#b0b0b0'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 46; i++) {
+        g.fillStyle = 'rgba(70,70,70,0.5)';
+        g.fillRect(rnd() * S, 0, 1 + rnd() * 2.5, S);
+      }
+    },
+    rough(g, S) { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, S, S); }
+  });
+  // ---- 白灰墙心（细腻噪点） ----
+  const plasterPBR = makePBR(256, { normalStr: 0.8, _id: 'plaster',
+    albedo(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(55);
+      g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 900; i++) {
+        const v = 200 + rnd() * 40;
+        g.fillStyle = `rgba(${v},${v - 4},${v - 16},0.25)`;
+        g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1 + rnd() * 2);
+      }
+    },
+    height(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(55);
+      g.fillStyle = '#a8a8a8'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 600; i++) {
+        g.fillStyle = `rgba(${160 + rnd() * 60},160,160,0.4)`;
+        g.fillRect(rnd() * S, rnd() * S, 2, 2);
+      }
+    }
+  });
+  // ---- 青石板（大板错缝 + 裂纹磨损） ----
+  const stonePBR = makePBR(512, { normalStr: 2.6, _id: 'stone',
+    albedo(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(11);
+      g.fillStyle = '#6e6a62'; g.fillRect(0, 0, S, S);
+      const sw = S / 4, sh = S / 4;
+      for (let r = 0; r < 4; r++) {
+        const off = (r % 2) * sw / 2;
+        for (let c = -1; c < 5; c++) {
+          const v = 176 + rnd() * 30 - 15;
+          g.fillStyle = `rgb(${v},${v - 3},${v - 10})`;
+          g.fillRect(c * sw + off + 3, r * sh + 3, sw - 6, sh - 6);
+          if (rnd() < 0.5) { // 磨损浅斑
+            g.fillStyle = 'rgba(200,196,184,0.12)';
+            g.beginPath(); g.arc(c * sw + off + sw / 2, r * sh + sh / 2, sw * (0.2 + rnd() * 0.25), 0, 7); g.fill();
+          }
+        }
+      }
+      g.strokeStyle = 'rgba(50,48,44,0.5)'; g.lineWidth = 1;
+      for (let i = 0; i < 14; i++) { // 裂纹
+        g.beginPath();
+        let x = rnd() * S, y = rnd() * S; g.moveTo(x, y);
+        for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 40; y += (rnd() - 0.5) * 40; g.lineTo(x, y); }
+        g.stroke();
+      }
+    },
+    height(g, S) {
+      const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(11);
+      g.fillStyle = '#262626'; g.fillRect(0, 0, S, S);
+      const sw = S / 4, sh = S / 4;
+      for (let r = 0; r < 4; r++) {
+        const off = (r % 2) * sw / 2;
+        for (let c = -1; c < 5; c++) {
+          const v = 195 + rnd() * 40;
+          g.fillStyle = `rgb(${v},${v},${v})`;
+          g.fillRect(c * sw + off + 3, r * sh + 3, sw - 6, sh - 6);
+        }
+      }
+    }
+  });
+
+  // ===== 曲面庑殿瓦顶：板瓦曲面 + 筒瓦阵列 + 正脊鸱吻 + 垂脊 + 椽子 =====
+  const tileMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, envMap: envTex, envMapIntensity: 0.3 });
+  function syRoof(w, d, o = {}) {
+    const oh = o.overhang ?? 0.75, hw = w / 2 + oh, hd = d / 2 + oh;
+    const rise = o.rise ?? 1.5, lift = o.lift ?? 0.22;
+    const rHalf = Math.max(0.7, w * 0.22);
+    const prof = s => rise * Math.pow(Math.max(s, 0), 1.45) + lift * Math.pow(1 - s, 3);
+    const surf = (x, z) => {
+      const sz = Math.abs(z) / hd, sx = (Math.abs(x) - rHalf) / (hw - rHalf);
+      return prof(1 - Math.max(sz, Math.max(0, sx)));
+    };
+    const g = new THREE.Group();
+    // 板瓦曲面底板
+    const s1 = SYQ === 0 ? 16 : 30, s2 = SYQ === 0 ? 8 : 14;
+    const pos = [], uvs = [], idx = [];
+    for (let i = 0; i <= s1; i++) for (let j = 0; j <= s2; j++) {
+      const x = -hw + 2 * hw * i / s1, z = -hd + 2 * hd * j / s2;
+      pos.push(x, surf(x, z), z); uvs.push(i / s1 * w / 2.4, j / s2 * d / 2.4);
+    }
+    for (let i = 0; i < s1; i++) for (let j = 0; j < s2; j++) {
+      const a = i * (s2 + 1) + j, b = a + s2 + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setIndex(idx);
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    bg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    bg.computeVertexNormals();
+    const base = new THREE.Mesh(bg, syMat(roofPBR, 1, 1));
+    base.castShadow = base.receiveShadow = true;
+    g.add(base);
+    // 筒瓦：前后主坡半圆管阵列（行距 0.30 搭接，列距 0.26）
+    if (SYQ >= 1) {
+      const step = SYQ === 2 ? 0.26 : 0.34, rStep = 0.30;
+      const spots = [];
+      for (let x = -hw + 0.12; x <= hw - 0.12; x += step) {
+        const xTop = Math.max(0, Math.abs(x) - rHalf);
+        const zTop = hd * (xTop / (hw - rHalf)); // 该列瓦的上缘 z
+        for (let z = hd - 0.28; z > zTop + 0.05; z -= rStep) {
+          const dh = surf(x, z - 0.06) - surf(x, z + 0.06);
+          const th = Math.atan2(dh, 0.12); // 坡面倾角
+          spots.push([x, z, th]);
+        }
+      }
+      if (spots.length) {
+        const tGeo = new THREE.CylinderGeometry(0.088, 0.078, 0.62, 8, 1, true, Math.PI, Math.PI);
+        const tiles = new THREE.InstancedMesh(tGeo, tileMat, spots.length);
+        const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(),
+              P = new THREE.Vector3(), SC = new THREE.Vector3(1, 1, 1), C = new THREE.Color();
+        for (let i = 0; i < spots.length; i++) {
+          const [x, z, th] = spots[i];
+          E.set(th - Math.PI / 2, 0, 0); Q.setFromEuler(E);
+          P.set(x, surf(x, z) + 0.045, z);
+          M.compose(P, Q, SC);
+          tiles.setMatrixAt(i, M);
+          const v = 0.30 + Math.sin(i * 12.9898) * 0.07;
+          tiles.setColorAt(i, C.setRGB(v, v + 0.015, v + 0.05));
+        }
+        tiles.castShadow = true;
+        g.add(tiles);
+      }
+    }
+    // 正脊 + 鸱吻
+    const ridgeM = syMat(roofPBR, 1, 0.5);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(rHalf * 2 + 0.5, 0.2, 0.3), ridgeM);
+    ridge.position.y = rise + 0.1; ridge.castShadow = true; g.add(ridge);
+    for (const sx of [-1, 1]) {
+      const cw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.24), ridgeM);
+      cw.position.set(sx * (rHalf + 0.18), rise + 0.3, 0);
+      cw.rotation.z = -sx * 0.45; cw.castShadow = true; g.add(cw);
+    }
+    // 垂脊：四条戗脊沿曲线
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const pts = [];
+      for (let t = 0; t <= 8; t++) {
+        const k = t / 8;
+        const x = sx * (rHalf + (hw - rHalf) * k), z = sz * hd * k;
+        pts.push(new THREE.Vector3(x, surf(x, z) + 0.09, z));
+      }
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.075, 6), ridgeM);
+      tube.castShadow = true; g.add(tube);
+    }
+    // 椽子：檐口一圈（出檐下方可见）
+    if (SYQ >= 1) {
+      const rGeo = new THREE.CylinderGeometry(0.034, 0.034, oh + 0.5, 6);
+      const rMat = syMat(woodPBR, 1, 1, { color: 0xb08050 });
+      const spots = []; // [x, z, 轴向: 'z'|'x']
+      const nR = Math.floor(2 * hw / 0.28);
+      for (let i = 0; i <= nR; i++) {
+        const x = -hw + 2 * hw * i / nR;
+        spots.push([x, hd - (oh + 0.5) / 2, 'z']);
+        spots.push([x, -(hd - (oh + 0.5) / 2), 'z']);
+      }
+      const nR2 = Math.floor(2 * hd / 0.28);
+      for (let i = 1; i < nR2; i++) {
+        const z = -hd + 2 * hd * i / nR2;
+        spots.push([hw - (oh + 0.5) / 2, z, 'x']);
+        spots.push([-(hw - (oh + 0.5) / 2), z, 'x']);
+      }
+      const raft = new THREE.InstancedMesh(rGeo, rMat, spots.length);
+      const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3();
+      for (let i = 0; i < spots.length; i++) {
+        if (spots[i][2] === 'z') E.set(Math.PI / 2, 0, 0); else E.set(0, 0, Math.PI / 2);
+        Q.setFromEuler(E);
+        P.set(spots[i][0], lift - 0.07, spots[i][1]);
+        M.compose(P, Q, new THREE.Vector3(1, 1, 1));
+        raft.setMatrixAt(i, M);
+      }
+      raft.castShadow = true;
+      g.add(raft);
+    }
+    return g;
+  }
+
+  // ===== 斗拱：坐斗 + 交叉拱臂 + 散斗（模板克隆） =====
+  const douM = syMat(woodPBR, 1, 1, { color: 0x8c5a30 });
+  function dougong() {
+    const g = new THREE.Group();
+    const add = (w2, h2, d2, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), douM);
+      m.position.set(x, y, z); m.castShadow = true; g.add(m);
+    };
+    add(0.34, 0.11, 0.34, 0, 0.055, 0);            // 坐斗
+    add(0.72, 0.085, 0.13, 0, 0.15, 0);            // 拱臂 x 向
+    add(0.13, 0.085, 0.72, 0, 0.15, 0);            // 拱臂 z 向
+    add(0.24, 0.07, 0.24, 0, 0.23, 0);             // 上层斗
+    for (const s of [-1, 1]) {
+      add(0.1, 0.06, 0.1, s * 0.33, 0.215, 0);     // 散斗
+      add(0.1, 0.06, 0.1, 0, 0.215, s * 0.33);
+    }
+    return g;
+  }
+
+  // ===== 窗棂格栅：全院共用一个 InstancedMesh =====
+  const latticeSpots = []; // [x,y,z, 沿z?, 宽, 高]
+  function lattice(x0, y0, z0, w2, h2, faceZ = true) {
+    const barsV = SYQ === 0 ? 4 : 8, barsH = SYQ === 0 ? 3 : 7;
+    for (let i = 1; i <= barsV; i++) {
+      const x = x0 - w2 / 2 + w2 * i / (barsV + 1);
+      latticeSpots.push([x, y0, z0, faceZ ? 1 : 0, w2 * 0.06, h2]);
+    }
+    for (let i = 1; i <= barsH; i++) {
+      const y = y0 - h2 / 2 + h2 * i / (barsH + 1);
+      latticeSpots.push([x0, y, z0, faceZ ? 1 : 0, w2, h2 * 0.055]);
+    }
+  }
+
+  // ===== 台基 =====
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, 0.14, D + 1.6), syMat(stonePBR, 8, 7));
   slab.position.y = 0.07; slab.receiveShadow = true; syG.add(slab);
-  const path = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, D - 7), mat(0xd8d2c4, false, {roughness:0.95}));
-  path.position.set(0, 0.12, 2.6); path.receiveShadow = true; syG.add(path);
-  // 院墙（南墙正中留门洞）+ 墙帽
-  const wallM = mat(0x9a9186, false, {roughness:0.95}), capM = mat(0x6f6a62);
+
+  // ===== 院墙（南墙留门洞）+ 瓦檐墙帽 =====
+  const wallM = syMat(brickPBR, 6, 1.4);
   const wall = (w2, d2, px, pz) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w2, 2.3, d2), wallM);
     m.position.set(px, 1.29, pz); m.castShadow = m.receiveShadow = true; syG.add(m);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(w2 + 0.18, 0.16, d2 + 0.18), capM);
-    cap.position.set(px, 2.52, pz); cap.castShadow = true; syG.add(cap);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w2 + 0.2, 0.14, d2 + 0.2), syMat(roofPBR, w2 / 2, 0.5));
+    cap.position.set(px, 2.5, pz); cap.castShadow = true; syG.add(cap);
   };
-  wall(W, 0.55, 0, -D/2);
-  wall(W/2 - 2.0, 0.55, -(2.0 + (W/2 - 2.0)/2), D/2);
-  wall(W/2 - 2.0, 0.55, (2.0 + (W/2 - 2.0)/2), D/2);
-  wall(0.55, D, -W/2, 0);
-  wall(0.55, D, W/2, 0);
-  // 门楼：红柱 + 小灰瓦顶 + 匾额
-  const redM = mat(0xa63a2e, false, {roughness:0.8});
+  wall(W, 0.55, 0, -D / 2);
+  wall(W / 2 - 2.0, 0.55, -(2.0 + (W / 2 - 2.0) / 2), D / 2);
+  wall(W / 2 - 2.0, 0.55, (2.0 + (W / 2 - 2.0) / 2), D / 2);
+  wall(0.55, D, -W / 2, 0);
+  wall(0.55, D, W / 2, 0);
+
+  // ===== 门楼：红柱 + 门楣 + 斗拱 + 曲面瓦顶 + 匾额 + 挂灯 =====
+  const redM = syMat(woodPBR, 1, 3);
   for (const sx of [-2.25, 2.25]) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.7, 10), redM);
-    col.position.set(sx, 1.49, D/2 - 0.05); col.castShadow = true; syG.add(col);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.7, 12), redM);
+    col.position.set(sx, 1.49, D / 2 - 0.05); col.castShadow = true; syG.add(col);
+    const dg = dougong(); dg.position.set(sx, 2.84, D / 2 - 0.05); dg.scale.setScalar(0.8); syG.add(dg);
   }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.45, 0.66), mat(0x6f4a2a));
-  lintel.position.set(0, 2.62, D/2); lintel.castShadow = true; syG.add(lintel);
-  const gateRoof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), mat(0x50505a, false, {roughness:0.85}));
-  gateRoof.rotation.y = Math.PI/4; gateRoof.scale.set(3.4, 1.0, 1.5);
-  gateRoof.position.set(0, 3.35, D/2); gateRoof.castShadow = true; syG.add(gateRoof);
-  const pc = document.createElement('canvas'); pc.width = 128; pc.height = 64;
-  const pg = pc.getContext('2d'); pg.fillStyle = '#1d1d24'; pg.fillRect(0, 0, 128, 64);
-  pg.fillStyle = '#e8c85a'; pg.font = 'bold 40px serif'; pg.textAlign = 'center'; pg.textBaseline = 'middle'; pg.fillText('四合院', 64, 34);
-  const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.75, 0.08), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(pc)}));
-  plaque.position.set(0, 2.62, D/2 + 0.38); syG.add(plaque);
-  // 门楼挂灯（夜里也亮）
-  const lanM = new THREE.MeshStandardMaterial({color:0xff4433, emissive:0xff2a11, emissiveIntensity:0.9, roughness:0.6});
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.42, 0.62), redM);
+  lintel.position.set(0, 2.62, D / 2); lintel.castShadow = true; syG.add(lintel);
+  const gateRoof = syRoof(5.4, 1.7, { rise: 0.85, lift: 0.14, overhang: 0.5 });
+  gateRoof.position.set(0, 2.86, D / 2); syG.add(gateRoof);
+  const pc = document.createElement('canvas'); pc.width = 256; pc.height = 96;
+  const pg = pc.getContext('2d'); pg.fillStyle = '#1d1d24'; pg.fillRect(0, 0, 256, 96);
+  pg.strokeStyle = '#c8a44a'; pg.lineWidth = 5; pg.strokeRect(8, 8, 240, 80);
+  pg.fillStyle = '#e8c85a'; pg.font = 'bold 52px serif'; pg.textAlign = 'center'; pg.textBaseline = 'middle';
+  pg.fillText('四合院', 128, 50);
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 0.08), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(pc), roughness: 0.6 }));
+  plaque.position.set(0, 2.62, D / 2 + 0.36); syG.add(plaque);
+  const lanM = new THREE.MeshStandardMaterial({ color: 0xff4433, emissive: 0xff2a11, emissiveIntensity: 0.9, roughness: 0.55, envMap: envTex, envMapIntensity: 0.5 });
   for (const sx of [-2.75, 2.75]) {
-    const lan = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), lanM);
-    lan.position.set(sx, 2.35, D/2 + 0.15); syG.add(lan);
+    const lan = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), lanM);
+    lan.position.set(sx, 2.35, D / 2 + 0.15); syG.add(lan);
   }
-  // 正房（北）：白墙红柱灰瓦
-  const hx = 0, hz = -D/2 + 2.7, HW = 9.5, HD = 4.4;
-  const bodyM = mat(0xd8d2c4, false, {roughness:0.92});
-  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(HW, 3.0, HD), bodyM);
-  mainBody.position.set(hx, 1.64, hz); mainBody.castShadow = mainBody.receiveShadow = true; syG.add(mainBody);
-  for (const [cx2, cz2] of [[-HW/2+0.2, HD/2+0.08], [HW/2-0.2, HD/2+0.08], [-HW/2+0.2, -HD/2-0.08], [HW/2-0.2, -HD/2-0.08]]) {
-    const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 3.0, 8), redM);
-    c2.position.set(hx + cx2, 1.64, hz + cz2); c2.castShadow = true; syG.add(c2);
+
+  // ===== 正房（北）：灰砖下碱 + 白灰墙心 + 红柱额枋 + 斗拱 + 曲面庑殿顶 =====
+  const hx = 0, hz = -D / 2 + 2.7, HW = 9.5, HD = 4.4;
+  const skirtM = syMat(brickPBR, 7, 0.8);
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(HW + 0.1, 0.95, HD + 0.1), skirtM);
+  skirt.position.set(hx, 0.61, hz); skirt.castShadow = skirt.receiveShadow = true; syG.add(skirt);
+  const bodyM = syMat(plasterPBR, 4, 1.2);
+  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(HW, 2.1, HD), bodyM);
+  mainBody.position.set(hx, 2.13, hz); mainBody.castShadow = mainBody.receiveShadow = true; syG.add(mainBody);
+  const colGeo = new THREE.CylinderGeometry(0.13, 0.15, 3.05, 12);
+  const colPos = [[-HW/2+0.2, HD/2+0.08], [HW/2-0.2, HD/2+0.08], [-HW/2+0.2, -HD/2-0.08], [HW/2-0.2, -HD/2-0.08], [-1.05, HD/2+0.08], [1.05, HD/2+0.08]];
+  for (const [cx2, cz2] of colPos) {
+    const c2 = new THREE.Mesh(colGeo, redM);
+    c2.position.set(hx + cx2, 1.66, hz + cz2); c2.castShadow = true; syG.add(c2);
+    const dg = dougong(); dg.position.set(hx + cx2, 3.0, hz + cz2); syG.add(dg);
   }
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 0.14), mat(0x8a2f24));
-  door.position.set(hx, 1.24, hz + HD/2 + 0.1); syG.add(door);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(HW + 0.4, 0.2, 0.16), redM);
+  beam.position.set(hx, 2.92, hz + HD / 2 + 0.12); beam.castShadow = true; syG.add(beam);
+  const beam2 = beam.clone(); beam2.position.z = hz - HD / 2 - 0.12; syG.add(beam2);
+  // 红门（带门环）+ 支摘窗（窗棂格栅）
+  const doorM = syMat(woodPBR, 1, 2, { color: 0xb03826 });
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 0.12), doorM);
+  door.position.set(hx, 1.24, hz + HD / 2 + 0.1); syG.add(door);
+  const dFrame = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.16), redM);
+  dFrame.position.set(hx, 2.4, hz + HD / 2 + 0.1); syG.add(dFrame);
+  for (const sxx of [-0.55, 0.55]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 8, 14), new THREE.MeshStandardMaterial({ color: 0xd8b84a, metalness: 0.85, roughness: 0.3, envMap: envTex, envMapIntensity: 0.9 }));
+    ring.position.set(hx + sxx, 1.55, hz + HD / 2 + 0.18); syG.add(ring);
+  }
+  const winM = syMat(woodPBR, 1, 1, { color: 0x8a5a30 });
   for (const sx of [-2.7, 2.7]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.3, 0.12), mat(0x4a3020));
-    win.position.set(hx + sx, 1.9, hz + HD/2 + 0.1); syG.add(win);
-    const grid = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.13), redM);
-    grid.position.set(hx + sx, 1.9, hz + HD/2 + 0.11); syG.add(grid);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.3, 0.1), winM);
+    win.position.set(hx + sx, 1.9, hz + HD / 2 + 0.1); syG.add(win);
+    lattice(hx + sx, 1.9, hz + HD / 2 + 0.17, 1.05, 1.2);
+    const wf = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.14), redM);
+    wf.position.set(hx + sx, 2.6, hz + HD / 2 + 0.1); syG.add(wf);
   }
-  const mainRoof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), mat(0x50505a, false, {roughness:0.85}));
-  mainRoof.rotation.y = Math.PI/4; mainRoof.scale.set(7.6, 1.7, 3.6);
-  mainRoof.position.set(hx, 4.0, hz); mainRoof.castShadow = true; syG.add(mainRoof);
-  // 东西厢房
+  const mainRoof = syRoof(HW + 0.3, HD + 0.3, { rise: 1.6, lift: 0.22, overhang: 0.75 });
+  mainRoof.position.set(hx, 3.18, hz); syG.add(mainRoof);
+
+  // ===== 东西厢房：同款构造 =====
   for (const sx of [-1, 1]) {
-    const wx2 = sx * 7.7, wz2 = 1.2;
-    const wb = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.5, 6.6), bodyM);
-    wb.position.set(wx2, 1.39, wz2); wb.castShadow = wb.receiveShadow = true; syG.add(wb);
-    const wr = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), mat(0x50505a, false, {roughness:0.85}));
-    wr.rotation.y = Math.PI/4; wr.scale.set(3.0, 1.3, 5.0);
-    wr.position.set(wx2, 3.2, wz2); wr.castShadow = true; syG.add(wr);
-    const wd = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.9, 1.1), mat(0x8a2f24));
+    const wx2 = sx * 7.7, wz2 = 1.2, WW = 3.6, WD = 6.6;
+    const wk = new THREE.Mesh(new THREE.BoxGeometry(WW + 0.1, 0.85, WD + 0.1), skirtM);
+    wk.position.set(wx2, 0.56, wz2); wk.castShadow = wk.receiveShadow = true; syG.add(wk);
+    const wb = new THREE.Mesh(new THREE.BoxGeometry(WW, 1.75, WD), bodyM);
+    wb.position.set(wx2, 1.86, wz2); wb.castShadow = wb.receiveShadow = true; syG.add(wb);
+    for (const cz2 of [wz2 - WD/2 - 0.08, wz2 + WD/2 + 0.08]) {
+      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.55, 10), redM);
+      c2.position.set(wx2 + sx * (WW/2 + 0.08), 1.41, cz2); c2.castShadow = true; syG.add(c2);
+    }
+    const wd = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 1.1), doorM);
     wd.position.set(wx2 - sx * 1.86, 1.09, wz2); syG.add(wd);
+    const wwin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 1.0), winM);
+    wwin.position.set(wx2 - sx * 1.86, 1.62, wz2 - 2.2); syG.add(wwin);
+    lattice(wx2 - sx * 1.9, 1.62, wz2 - 2.2, 0.9, 1.0, false);
+    const wr = syRoof(WW + 0.3, WD + 0.3, { rise: 1.15, lift: 0.18, overhang: 0.6 });
+    wr.position.set(wx2, 2.76, wz2); syG.add(wr);
   }
-  // 院里陈设：两棵松、石桌石凳、两口大水缸
+
+  // ===== 窗棂格栅实例化（全院一次绘制） =====
+  if (latticeSpots.length) {
+    const lGeo = new THREE.BoxGeometry(1, 1, 1);
+    const lMat = syMat(woodPBR, 1, 1, { color: 0x7a5230 });
+    const latt = new THREE.InstancedMesh(lGeo, lMat, latticeSpots.length);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S2 = new THREE.Vector3();
+    for (let i = 0; i < latticeSpots.length; i++) {
+      const [x, y, z, alongZ, sx2, sy2] = latticeSpots[i];
+      P.set(x, y, z);
+      S2.set(alongZ ? sx2 : 0.045, sy2, alongZ ? 0.045 : sx2);
+      M.compose(P, Q, S2);
+      latt.setMatrixAt(i, M);
+    }
+    latt.castShadow = true;
+    syG.add(latt);
+  }
+
+  // ===== 院内地面：青石板错缝铺设（高低起伏 + 色差磨损） =====
+  if (SYQ >= 1) {
+    const pGeo = new THREE.BoxGeometry(1.04, 0.055, 0.78);
+    const pMat = syMat(stonePBR, 1, 1);
+    const spots = [];
+    for (let x = -W / 2 + 0.7; x < W / 2 - 0.5; x += 1.14)
+      for (let z = -D / 2 + 0.7; z < D / 2 - 0.5; z += 0.88)
+        if (!(Math.abs(x) < 1.35 && z > -5.2)) spots.push([x, z, 0]); // 甬道留白
+    const pathSpots = [];
+    for (let z = -5.2; z < D / 2 - 0.4; z += 0.88)
+      for (let x = -1.15; x < 1.2; x += 1.14) pathSpots.push([x, z, 1]);
+    const all = spots.concat(pathSpots);
+    const pav = new THREE.InstancedMesh(pGeo, pMat, all.length);
+    const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(),
+          P = new THREE.Vector3(), S2 = new THREE.Vector3(1, 1, 1), C = new THREE.Color();
+    for (let i = 0; i < all.length; i++) {
+      const [x, z, isPath] = all[i];
+      E.set(0, Math.sin(x * 7.3 + z * 3.1) * 0.045, 0); Q.setFromEuler(E);
+      P.set(x, 0.17 + Math.sin(x * 3.7 + z * 5.9) * 0.007 + isPath * 0.012, z);
+      M.compose(P, Q, S2);
+      pav.setMatrixAt(i, M);
+      const v = 0.86 + Math.sin(x * 12.9 + z * 7.7) * 0.1;
+      pav.setColorAt(i, C.setRGB(isPath ? v * 0.88 : v, isPath ? v * 0.86 : v, isPath ? v * 0.82 : v * 0.97));
+    }
+    pav.receiveShadow = true;
+    syG.add(pav);
+  } else {
+    const pav = new THREE.Mesh(new THREE.BoxGeometry(W - 1, 0.05, D - 1), syMat(stonePBR, 10, 8));
+    pav.position.y = 0.17; pav.receiveShadow = true; syG.add(pav);
+  }
+
+  // ===== 院里陈设：两棵松、石桌石凳、两口大水缸 =====
   for (const sx of [-1, 1]) {
     const px2 = sx * 6.2, pz2 = 5.6;
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 10), mat(0x8a5a3a));
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 10), syMat(woodPBR, 2, 1, { color: 0x7a5236 }));
     pot.position.set(px2, 0.39, pz2); pot.castShadow = true; syG.add(pot);
-    const pine1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.6, 8), mat(0x3f7d3a, false, {roughness:0.9}));
+    const pine1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.6, 8), mat(0x3f7d3a, false, { roughness: 0.9 }));
     pine1.position.set(px2, 1.5, pz2); pine1.castShadow = true; syG.add(pine1);
-    const pine2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 8), mat(0x548c46, false, {roughness:0.9}));
+    const pine2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 8), mat(0x548c46, false, { roughness: 0.9 }));
     pine2.position.set(px2, 2.5, pz2); pine2.castShadow = true; syG.add(pine2);
   }
-  const tbl = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.14, 14), mat(0xbab4a6));
+  const tbl = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.14, 14), syMat(stonePBR, 2, 2));
   tbl.position.set(4.4, 0.95, 1.6); tbl.castShadow = true; syG.add(tbl);
-  const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.85, 10), mat(0x9a948a));
+  const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.85, 10), syMat(stonePBR, 1, 1));
   tblLeg.position.set(4.4, 0.5, 1.6); syG.add(tblLeg);
   for (const [sx, sz] of [[3.2, 0.6], [5.6, 2.6]]) {
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.55, 10), mat(0xb0aa9c));
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.55, 10), syMat(stonePBR, 1, 1));
     st.position.set(sx, 0.42, sz); st.castShadow = true; syG.add(st);
   }
+  const vatM = syMat(roofPBR, 2, 1, { color: 0x8a7a5e, roughness: 0.55, envMapIntensity: 0.6 });
   for (const sx of [-1, 1]) {
-    const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.6, 1.0, 12), mat(0x6e6152, false, {roughness:0.9}));
+    const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.6, 1.0, 14), vatM);
     vat.position.set(sx * 9.6, 0.64, -3.4); vat.castShadow = true; syG.add(vat);
-    const wat = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.06, 12), new THREE.MeshStandardMaterial({color:0x5aa8c8, roughness:0.2}));
+    const wat = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.06, 14), new THREE.MeshStandardMaterial({ color: 0x5aa8c8, roughness: 0.12, envMap: envTex, envMapIntensity: 1.2 }));
     wat.position.set(sx * 9.6, 1.1, -3.4); syG.add(wat);
   }
   // 门口石碑（小地图上也有标记）
-  const stele = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.7, 0.3), mat(0x8f8a80));
-  stele.position.set(SY.x + W/2 + 2.6, groundHeight(SY.x + W/2 + 2.6, SY.z + D/2 + 2.5) + 0.85, SY.z + D/2 + 2.5);
+  const stele = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.7, 0.3), syMat(stonePBR, 1, 2));
+  stele.position.set(SY.x + W / 2 + 2.6, groundHeight(SY.x + W / 2 + 2.6, SY.z + D / 2 + 2.5) + 0.85, SY.z + D / 2 + 2.5);
   stele.castShadow = true; scene.add(stele);
-  staticColliders.push({x: SY.x + W/2 + 2.6, z: SY.z + D/2 + 2.5, r: 0.5});
+  staticColliders.push({ x: SY.x + W / 2 + 2.6, z: SY.z + D / 2 + 2.5, r: 0.5 });
+
   syG.position.set(wx, baseY, wz);
   scene.add(syG);
-  // 碰撞：院墙（门洞留空）+ 正房（门留空）+ 厢房实体
+
+  // ===== 碰撞：院墙（门洞留空）+ 正房（门留空）+ 厢房实体 =====
   const seg = (x1, z1, x2, z2) => {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
     for (let i = 0; i <= n; i++) houseCols.push({ x: wx + x1 + (x2 - x1) * i / n, z: wz + z1 + (z2 - z1) * i / n, r: 0.35 });
@@ -3329,7 +3788,7 @@ const SY = { x: -110, z: -110 };
     seg(wx2 + sx * 1.8, wz2 - 3.3, wx2 + sx * 1.8, wz2 + 3.3);
   }
   // 清走院落范围内的树和石头
-  const inRect = (x, z) => Math.abs(x - SY.x) < W/2 + 2.5 && Math.abs(z - SY.z) < D/2 + 2.5;
+  const inRect = (x, z) => Math.abs(x - SY.x) < W / 2 + 2.5 && Math.abs(z - SY.z) < D / 2 + 2.5;
   for (let i = trees.length - 1; i >= 0; i--) if (inRect(trees[i].x, trees[i].z)) { scene.remove(trees[i].group); trees.splice(i, 1); }
   for (let i = rocks.length - 1; i >= 0; i--) if (inRect(rocks[i].x, rocks[i].z)) { scene.remove(rocks[i].mesh); rocks.splice(i, 1); }
 }
