@@ -2,7 +2,7 @@
 import {
   COLS, ROWS, START_LIFE, START_GOLD, START_BALLS, MAX_BALLS, GACHA_COST, PENDING_MAX,
   MAX_STAR, BLOCK_COOLDOWN, WAVES_TOTAL, BLOCK_TYPES, RARITY_NAMES, RARITY_COLORS, RARITY_TIERS,
-  createRng, isBossWave, waveMonsterHp, waveSpawnList, monsterSpeed, killGold, waveClearBonus, sellValue,
+  createRng, isBossWave, waveMonsterHp, waveSpawnList, monsterSpeed, killGold, waveClearBonus, sellValue, killGoldBonus,
   rollGacha, stepBall, launchBall, canMerge, mergeResult, tickMonsterEffects, fireBlock,
   BALL_SPEED, auraOpts,
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
@@ -486,6 +486,9 @@ function showPreview(w) {
   G.wavePreview = pv;
   const el = $('wavePreview');
   if (!el) return;
+  // 2026-12-07 r2修复⑤：按 #hud 实际底缘动态定位，窄屏 HUD 换行变高后预览条不再叠压
+  const hudEl = $('hud');
+  if (hudEl) el.style.top = (hudEl.getBoundingClientRect().bottom + 6) + 'px';
   const icons = Object.entries(pv.byType).map(([t, n]) => `${ENEMY_TYPES[t].icon}×${n}`).join(' ');
   const aff = pv.affixes.map(a => ELITE_AFFIXES[a].icon + ELITE_AFFIXES[a].name).join('、');
   const boss = pv.bossType ? ` ${BOSSES[pv.bossType].icon}${BOSSES[pv.bossType].name}` : '';
@@ -729,6 +732,9 @@ function updateMonsters(dt) {
       G.kills++; G.save.kills++;
       G.codex.kills[m.etype || 'grunt'] = (G.codex.kills[m.etype || 'grunt'] || 0) + 1;
       G.gold += Math.round(killGold(G.wave) * (1 + 0.2 * G.buffs.gold));
+      // 击杀加金（2026-12-07 第5届R1修复）：场上有招财猫时每次击杀额外+金（按星数）
+      const kgBonus = killGoldBonus(G.blocks);
+      if (kgBonus > 0) { G.gold += kgBonus; floatText(m.col, Math.max(0.3, m.y) - 0.3, `+${kgBonus}💰`, '#fde047'); }
       burst(m.col + 0.5, Math.max(0.2, m.y), m.boss ? '#f43f5e' : '#f97316', m.boss ? 26 : 10);
       SFX.gold();
       // 嗜血图腾遗物（2026-12-06 P1）：每杀5只回1血
@@ -1528,7 +1534,7 @@ function draw() {
       ctx.strokeStyle = `rgba(244,63,94,${0.4 + 0.5 * pulse})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, r + 8 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
       ctx.font = `${cell * 0.3}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⚠️', x, y - r - 24);
+      ctx.fillText('⚠️', x, y - r - Math.max(cell * 0.62, 34)); /* 2026-12-07 r2修复⑦：预警上移，避开词缀/名条 */
     }
     const bw = cell * 0.7, ratio = Math.max(0, m.hp / m.maxHp);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1541,14 +1547,14 @@ function draw() {
       ctx.font = `${cell * 0.24}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       affList.forEach((a, i) => {
         const info = ELITE_AFFIXES[a] || AFFIXES[a];
-        if (info) ctx.fillText(info.icon, x + (i - (affList.length - 1) / 2) * cell * 0.26, y - r - 18);
+        if (info) ctx.fillText(info.icon, x + (i - (affList.length - 1) / 2) * cell * 0.26, y - r - Math.max(cell * 0.34, 19)); /* 2026-12-07 r2修复⑦：词缀微升，避开血条 */
       });
     }
     // BOSS名条（OVERNIGHT-002 G6）
     if (m.bossType && BOSSES[m.bossType]) {
       ctx.font = `bold ${cell * 0.2}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = BOSSES[m.bossType].color;
-      ctx.fillText(BOSSES[m.bossType].icon + BOSSES[m.bossType].name, x, y - r - 30);
+      ctx.fillText(BOSSES[m.bossType].icon + BOSSES[m.bossType].name, x, y - r - Math.max(cell * 0.86, 50)); /* 2026-12-07 r2修复⑦：名条置顶，四层文字不再叠写 */
     }
   }
 
@@ -2153,7 +2159,11 @@ function mpOnMsg(msg) {
 // 合作·房主端：把队友的出手事件结算到共享怪物上（表现同步做，让房主看见队友的塔在打）
 function coopHostApplyFire(msg) {
   const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
-  const fxs = fireBlock(bl, G.monsters, synergyOpts(classCounts(G.blocks)));
+  // 2026-12-07 第5届R1修复：与本地出手同一套战场规则——战鼓光环、护甲/护盾/弱点词缀减伤、隐身目标过滤
+  const syn = synergyOpts(classCounts(G.blocks));
+  syn.dmgMult *= auraOpts(G.blocks).dmgMult;
+  syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
+  const fxs = fireBlock(bl, G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
     if (f.kind === 'gold' || f.kind === 'killgold') continue; // 金币产出归队友自己，本地已加
     if (f.kind === 'heal') {

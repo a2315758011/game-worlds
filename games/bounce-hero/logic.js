@@ -33,7 +33,7 @@ export const BLOCK_TYPES = {
   boulder:{ id: 'boulder', name: '石弹手', icon: '🪨', rarity: 0, dmg: 7, kbDist: 0.8, cls: 'warrior', color: '#a8a29e', desc: '命中击退怪物0.8格' },
   crossbow:{ id: 'crossbow', name: '弩手', icon: '🎯', rarity: 0, dmg: 9, crit: 0.2, critMult: 2, cls: 'ranger', color: '#f472b6', desc: '20%概率暴击（双倍伤害）' },
   flame:  { id: 'flame',   name: '火苗', icon: '🔥', rarity: 0, dmg: 3, dotDps: 3, dotDur: 2, cls: 'mage', color: '#f97316', desc: '命中点燃：2秒持续烧伤' },
-  cat:    { id: 'cat',     name: '招财猫', icon: '🐱', rarity: 0, gold: 3, goldSteal: 1, cls: 'support', color: '#fde047', desc: '被撞产金；击杀额外+1金' },
+  cat:    { id: 'cat',     name: '招财猫', icon: '🐱', rarity: 0, gold: 3, goldSteal: 1, cls: 'support', color: '#fde047', desc: '被撞产金；场上每次击杀额外+金（按星数）' },
   drummer:{ id: 'drummer', name: '战鼓', icon: '🥁', rarity: 0, auraDmg: 1.15, cls: 'support', color: '#d97706', desc: '在场时全体伤害+15%（光环）' },
   slingshot:{ id: 'slingshot', name: '弹弓', icon: '🪃', rarity: 0, dmg: 5, shots: 2, cls: 'ranger', color: '#84cc16', desc: '同时射击最近的2个怪' },
   frost:  { id: 'frost',   name: '寒霜', icon: '🧊', rarity: 1, dmg: 4, slowF: 0.35, slowDur: 2.5, cls: 'mage', color: '#7dd3fc', desc: '命中减速65%持续2.5秒' },
@@ -167,6 +167,16 @@ export function waveSpawnList(w, rng, dd = 0) {
 export function killGold(w) { return KILL_GOLD_BASE + Math.floor(w / 2); }
 export function waveClearBonus(w) { return 8 + 2 * w; }
 export function sellValue(star) { return Math.floor(GACHA_COST / 2) * star; }
+// 击杀加金（2026-12-07 第5届R1修复）：招财猫等带 goldSteal 的辅助球不出手，其「击杀加金」
+// 改为在场光环式结算——场上每次击杀额外 +goldSteal×星数（此前 hitOne 路径对辅助球不可达，属死功能）
+export function killGoldBonus(blocks) {
+  let s = 0;
+  for (const b of blocks) {
+    const t = BLOCK_TYPES[b.type];
+    if (t && t.goldSteal && !b.ghost) s += t.goldSteal * b.star;
+  }
+  return s;
+}
 export function blockDamage(type, star) {
   const b = BLOCK_TYPES[type];
   return Math.round(b.dmg * Math.pow(STAR_MULT, star - 1));
@@ -537,7 +547,9 @@ export function fireBlock(block, monsters, opts = {}) {
     const hitOne = (m, base, isSplash) => {
       const rageM = 1 + (block._rage || 0);
       let cm = 1;
-      if (t.crit && (opts.rng ? opts.rng() : Math.random()) < t.crit) cm = t.critMult || 2;
+      // 暴击（2026-12-07 第5届R1修复）：自带暴击与「致命一击」遗物叠加，遗物对全部新球生效
+      const critC = (t.crit || 0) + (opts.critChance || 0);
+      if (critC && (opts.rng ? opts.rng() : Math.random()) < critC) cm = t.critMult || 2;
       let d = base * rageM * cm;
       if (t.bossMult && m.boss) d *= t.bossMult;
       if (t.execThresh && m.hp / m.maxHp < t.execThresh) d *= t.execMult;

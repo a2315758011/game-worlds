@@ -1983,6 +1983,7 @@ let role='player';
 const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let roomCfg=lsGet('gw3d_cfg',{superCode:null,adminCode:null,allowBuild:false});
+let pendSuper=null; // 网络收到的房间凭据待验证区：本机输入验证码核对通过才生效
 const isAdmin=()=>role==='super'||role==='admin';
 const buildAllowed=()=>!!roomCfg.creative;
 // ---- 管理员飞行：无视空气墙和地形，城堡等建筑仍然挡着 ----
@@ -2042,9 +2043,8 @@ async function verifyAuth(d,needKnownKey){
     if(!d||!d.auth||!d.auth.sig||!d.auth.pub||!d.p)return false;
     const pj=JSON.stringify(d.auth.pub);
     const known=roomCfg.superPub?JSON.stringify(roomCfg.superPub):roomPubKey;
-    if(known){ if(known!==pj)return false; }
-    else if(needKnownKey){ return false; }
-    else { roomPubKey=pj; lsSet('gw3d_roompub',pj); }
+    if(!known)return false; // 无已知密钥一律拒绝：不再“首条消息即信任”，防首包伪造配置劫持房间
+    if(known!==pj)return false;
     return verifySig(d,pj);
   }catch(e){return false;}
 }
@@ -2158,6 +2158,16 @@ document.getElementById('codeBtn').addEventListener('click',async()=>{
   const c=(codeIn.value||'').trim();
   if(!/^\d{6}$/.test(c)){toast('请输入6位数字验证码');return;}
   if(!roomCfg.superHash&&!roomCfg.superCode){
+    if(pendSuper&&await codeHashOf(c,pendSuper.superSalt||'')===pendSuper.superHash){ // 加入已有房间：凭据须先用本机验证码核对，防伪造配置提权
+      roomCfg.superHash=pendSuper.superHash; roomCfg.superSalt=pendSuper.superSalt;
+      if(pendSuper.superEnc){roomCfg.superEnc=pendSuper.superEnc; roomCfg.superPub=pendSuper.superPub;}
+      lsSet('gw3d_cfg',roomCfg);
+      myCode=c;role='super';updatePermUI();pubCfg();pubRoles();
+      pendSuper=null;
+      const adopted=roomCfg.superEnc?await adoptSuperKey(c):true;
+      toast(adopted?'已验证：超级管理':'已验证：超级管理（密钥同步中）');
+      return;
+    }
     const c2=prompt('首次设置超级管理码：请再输入一遍确认');
     if(c2===null){return;}
     if(c2.trim()!==c){toast('两次输入不一致，未设置');return;}
@@ -2185,7 +2195,8 @@ document.getElementById('codeBtn').addEventListener('click',async()=>{
 });
 document.getElementById('bakBtn').addEventListener('click',()=>doBackup(false));
 document.getElementById('flyBtn').addEventListener('click',toggleFly);
-document.getElementById('resBtn').addEventListener('click',()=>{
+document.getElementById('resBtn').addEventListener('click',async()=>{
+  if(!isAdmin()){toast('需要管理员权限');return;} // 恢复备份与备份同为管理员操作，补齐门禁
   const baks=getBaks();
   if(!baks.length){toast('还没有备份');return;}
   const list=baks.map((b,i)=>`${i+1}. ${new Date(b.ts).toLocaleString('zh-CN')}`).join('\n');
@@ -2193,7 +2204,10 @@ document.getElementById('resBtn').addEventListener('click',()=>{
   if(!(idx>=1&&idx<=baks.length))return;
   clearPlaced();applyPlacements(JSON.parse(baks[idx-1].data));
   scheduleMapPublish();
-  pub({t:'restore',placements:[...placedKeys],ts:mapRev});
+  const rp=JSON.stringify({placements:[...placedKeys],ts:mapRev});
+  const rmsg={t:'restore',id:myId,p:rp};
+  if(isAdmin())Object.assign(rmsg,{auth:await signPayload(rp)});
+  pub(rmsg);
   toast('已恢复备份');
 });
 document.getElementById('allowBtn').addEventListener('click',()=>{
@@ -2352,36 +2366,43 @@ async function handleNetMessage(d,fromPid){
     if(role==='super') pubRoles();
   }
   else if(d.t==='pos'){
+    const nx=Number(d.x),nz=Number(d.z); if(!Number.isFinite(nx)||!Number.isFinite(nz))return; // 位置字段校验：非法值整条丢弃，防 NaN 污染插值与存档
+    const ry=Number.isFinite(Number(d.ry))?Number(d.ry):0;
+    const cx=Math.max(-200,Math.min(200,nx)),cz=Math.max(-200,Math.min(200,nz)); // 岛内范围钳制
     lastSeen.set(d.id,Date.now());
     let g=remotes.get(d.id);
-    if(!g) g=makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0});
+    if(!g) g=makeAvatar({id:d.id,name:d.name,skin:d.skin,x:cx,z:cz,ry:ry});
     else{
       const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
-      if(dt>0.02&&dt<2){ g.userData.vx=(d.x-g.userData.tx)/dt; g.userData.vz=(d.z-g.userData.tz)/dt; }
-      g.userData.pt=now; g.userData.tx=d.x; g.userData.tz=d.z; g.userData.ry=d.ry; g.userData.cf=d.cf||0; g.userData.fy=(d.fy!=null)?d.fy:null;
+      if(dt>0.02&&dt<2){ g.userData.vx=(cx-g.userData.tx)/dt; g.userData.vz=(cz-g.userData.tz)/dt; }
+      g.userData.pt=now; g.userData.tx=cx; g.userData.tz=cz; g.userData.ry=ry; g.userData.cf=d.cf||0; g.userData.fy=(d.fy!=null)?d.fy:null;
       if(d.sex!==undefined)g.userData.sex=d.sex||null;
       if(d.age!==undefined)g.userData.age=d.age||null;
-      if(d.hp!==undefined)g.userData.hp=d.hp;
-      if(d.maxhp!==undefined)g.userData.maxhp=d.maxhp;
-      if(d.kills!==undefined)g.userData.kills=d.kills;
-      if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=d.skin; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
+      if(d.hp!==undefined)g.userData.hp=(typeof d.hp==='number'&&isFinite(d.hp))?d.hp:null;
+      if(d.maxhp!==undefined)g.userData.maxhp=(typeof d.maxhp==='number'&&isFinite(d.maxhp))?d.maxhp:null;
+      if(d.kills!==undefined)g.userData.kills=(typeof d.kills==='number'&&isFinite(d.kills))?d.kills:null;
+      if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=SKINS.some(s=>s.id===d.skin)?d.skin:null; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
       if(d.ch!==undefined&&g.userData.ch!==(d.ch||null)){
         g.userData.ch=d.ch||null; restoreBaseLook(g);
         if(d.ch&&charOwned[d.ch]!=null){ (async()=>{ try{ const m=await importChar(d.ch); if(remotes.get(d.id)===g)applyCharTo(g,m); }catch(e){} })(); }
       }
     }
   }
-  else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z,d.id); }
+  else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.creative&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z,d.id); }
   else if(d.t==='remove'){ removePlacedAt(d.kind,d.x,d.z); }
   else if(d.t==='cfg'){ if(d.p){ const ok=await verifyAuth(d,false); let c; try{c=JSON.parse(d.p).c}catch(e){return} if(!c)return;
-    if(ok){ roomCfg=Object.assign({},roomCfg,c); lsSet('gw3d_cfg',roomCfg); updatePermUI();
+    // 凭据字段隔离：超级/管理码哈希与密钥只能进“待验证区”，本机输入验证码核对通过才生效，防伪造配置提权
+    const CRED=['superHash','superSalt','superEnc','superPub','adminHash','adminSalt','adminCode','adminPubs'];
+    const pend={}; CRED.forEach(k=>{ if(c[k]!==undefined){pend[k]=c[k]; delete c[k];} });
+    if(ok){ roomCfg=Object.assign({},roomCfg,c);
       if(role==='super'&&myCode&&roomCfg.superEnc&&!admKeys)adoptSuperKey(myCode); }
-    else if(!d.auth){ roomCfg.allowBuild=!!c.allowBuild; roomCfg.creative=!!c.creative; lsSet('gw3d_cfg',roomCfg); updatePermUI(); }
+    roomCfg.allowBuild=!!c.allowBuild; roomCfg.creative=!!c.creative; lsSet('gw3d_cfg',roomCfg); updatePermUI();
+    if(pend.superHash&&!roomCfg.superHash&&!pendSuper)pendSuper=pend;
   } }
   else if(d.t==='roles'){ if(d.p&&await verifyAuth(d,true)){ let r; try{r=JSON.parse(d.p)}catch(e){return} if(r&&r.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,r.roles); adminPubs=r.apubs||{}; applyRoles(); if(role==='admin'&&!adminPubs[myId])pubVcert(); } } }
   else if(d.t==='tdcfg'){ if(d.p&&await verifyAuth(d,true)){ let c; try{c=JSON.parse(d.p).c}catch(e){return} window.__tdPub=c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(c); if(combat)combat.combatCfg(c); } }
   else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
-  else if(d.t==='restore'){ adoptMap(d.placements,d.ts); scheduleMapPublish(); }
+  else if(d.t==='restore'){ if(!(await verifyAuth(d,false)))return; let rp; try{rp=JSON.parse(d.p)}catch(e){return} if(!Array.isArray(rp.placements)||rp.placements.length>5000)return; adoptMap(rp.placements,rp.ts); scheduleMapPublish(); } // 恢复指令须验签+限量，防任意玩家清空全图
   else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g,d.cx,d.cz); }
   else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
   else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
@@ -2405,7 +2426,13 @@ async function handleNetMessage(d,fromPid){
   else if(d.t==='vau'){ if(voiceApi)voiceApi.onMqttAudio(d); }
 }
 function pub(o){
-  if(netMode==='mqtt'){ if(client&&netUp) client.publish(TOPIC,JSON.stringify(o)); }
+  if(netMode==='mqtt'){
+    if(!(client&&netUp))return;
+    try{
+      if(o.t==='chat'&&o.ch==='p2p'&&o.to) client.publish(TOPIC+'/p2p/'+o.to,JSON.stringify(o)); // 私聊定向投递：只发到对方专属主题，不再广播全房间
+      else client.publish(TOPIC,JSON.stringify(o));
+    }catch(e){}
+  }
   else{ const s=p2pSends[o.t]; if(s){ if((o.t==='state'||o.t==='chat')&&o.to) s(o,{target:o.to}); else s(o); } }
 }
 const BROKERS=['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
@@ -2423,6 +2450,7 @@ function netConnect(){
     netUp=true;
     updateNetBtn();
     client.subscribe(TOPIC,()=>{});
+    client.subscribe(TOPIC+'/p2p/'+myId,()=>{}); // 私聊定向主题：只收发给自己的私聊消息
     client.subscribe(MAP_TOPIC,()=>{});
     client.subscribe(LOG_BASE+'#',()=>{});
     client.subscribe(ACCT_BASE+'#',()=>{});
@@ -2561,7 +2589,7 @@ function chatReceive(d){
   if(!d||!d.txt)return;
   const msg={id:d.id,name:d.name||'玩家',txt:String(d.txt).slice(0,200),ts:Date.now()};
   if(d.sug&&d.mid)msg.sug=1;
-  if(typeof d.img==='string'&&d.img.startsWith('data:image/')&&d.img.length<=60000)msg.img=d.img;
+  if(typeof d.img==='string'&&d.img.startsWith('data:image/')&&d.img.length<=60000&&!d.img.includes('"')&&!d.img.includes('<'))msg.img=d.img; // 表情图校验：拒引号与尖括号，防属性逃逸
   const open=chatBox.classList.contains('open');
   if(d.ch==='world'){
     if(d.mid)archStore({mid:d.mid,id:d.id,name:msg.name,txt:msg.txt,ts:msg.ts,sug:d.sug});
@@ -2582,7 +2610,7 @@ function renderChat(){
   let h='';
   if(chatTab==='world'){
     worldUnread=0; updChatDot();
-    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${m.img}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
+    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${chatEsc(m.img)}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
   }else if(!chatPeer){
     const ps=[...remotes.keys()];
     const adm=isAdmin();
@@ -2591,7 +2619,7 @@ function renderChat(){
     dmUnread[chatPeer]=0; updChatDot();
     const arr=chatLog.dm[chatPeer]||[];
     h='<button class="cback" id="chatBack" type="button">← 返回玩家列表</button>'+
-      ((arr.map(m=>`<div class="cmsg dm${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${m.img}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">和 '+chatEsc(remoteName(chatPeer))+' 的悄悄话，只有你们俩能看到</div>');
+      ((arr.map(m=>`<div class="cmsg dm${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${chatEsc(m.img)}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">和 '+chatEsc(remoteName(chatPeer))+' 的悄悄话，定向送达只有你们俩能收到</div>');
   }
   chatBody.innerHTML=h;
   chatBody.scrollTop=chatBody.scrollHeight;
@@ -2609,7 +2637,7 @@ let peerSelf=false,peerTimer=null;
 function hpBarHtml(hp,maxhp){ // 魔兽式生命条
   if(hp==null||!maxhp)return '<div class="vrow"><span style="flex:1">❤️ 生命</span><b>——</b></div>';
   const pct=Math.max(0,Math.min(100,hp/maxhp*100));
-  return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12px;color:#40536a"><span>❤️ 生命</span><b>${hp} / ${maxhp}</b></div><div style="height:12px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7ab648,#a4d06a)"></div></div></div>`;
+  return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12px;color:#40536a"><span>❤️ 生命</span><b>${chatEsc(hp)} / ${chatEsc(maxhp)}</b></div><div style="height:12px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7ab648,#a4d06a)"></div></div></div>`;
 }
 function skillsHtml(){ // 技能及伤害（魔兽角色面板的技能页签）
   if(!combat)return '';
@@ -2631,9 +2659,9 @@ function renderPeerPanel(){
     `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(remoteName(peerTarget))}</b></div>`+
     `<div class="vrow"><span style="flex:1">称号</span><b>${roleTxt}</b></div>`+
     hpBarHtml(st.hp,st.maxhp)+
-    `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills!=null?st.kills:'——'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills!=null?chatEsc(st.kills):'——'}</b></div>`+
     `<div class="vrow"><span style="flex:1">职业</span><b>${st.ch?'自定义角色':'默认剑客'}</b></div>`+
-    `<div class="vrow"><span style="flex:1">皮肤</span><b>${st.skin?((SKINS.find(s=>s.id===st.skin)||{name:st.skin}).name):'默认'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">皮肤</span><b>${st.skin?((SKINS.find(s=>s.id===st.skin)||{name:chatEsc(st.skin)}).name):'默认'}</b></div>`+
     `<div class="vrow"><span style="flex:1">性别</span><b>${st.sex?chatEsc(st.sex):'未设置'}</b></div>`+
     `<div class="vrow"><span style="flex:1">年龄</span><b>${st.age?chatEsc(st.age):'未设置'}</b></div>`+
     `<div class="vrow"><span style="flex:1">坐标</span><b>${g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)}</b></div>`+
@@ -2862,7 +2890,7 @@ stkFile.addEventListener('change',()=>{
   [...stkFile.files||[]].slice(0,STK_MAX-stickers.length).forEach(f=>{
     if(stickers.length>=STK_MAX){ toast('最多存'+STK_MAX+'张，先删几张'); return; }
     const img=new Image();
-    img.onload=()=>{
+    img.onload=()=>{ URL.revokeObjectURL(img.src);
       try{
         const s=Math.min(1,100/Math.max(img.width,img.height));
         const c=document.createElement('canvas');
@@ -2876,7 +2904,7 @@ stkFile.addEventListener('change',()=>{
         if(stickers.length===1)toast('表情已保存，点一下就能发');
       }catch(e){ toast('这张图处理失败'); }
     };
-    img.onerror=()=>toast('这张图读不出来');
+    img.onerror=()=>{ URL.revokeObjectURL(img.src); toast('这张图读不出来'); };
     img.src=URL.createObjectURL(f);
   });
   stkFile.value='';
@@ -3223,7 +3251,12 @@ if(SANDBOX){
 }else if(netMode==='p2p') startP2P(); else netConnect();
 setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
 addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
-setInterval(()=>{ if(netUp) pub(posMsg()); },100);
+let __pubKey='',__pubMoveTs=0,__pubTs=0; // 位置广播：有变化才发，静止后补发250ms让远端速度归零，另每2秒心跳保活
+setInterval(()=>{ if(!netUp)return; const m=posMsg(),now=Date.now();
+  const key=[m.x,m.z,m.ry,m.fy==null?'':m.fy,m.hp==null?'':m.hp,m.maxhp==null?'':m.maxhp,m.kills==null?'':m.kills,m.skin||'',m.ch||'',m.cf==null?'':m.cf,m.sex||'',m.age==null?'':m.age,m.name].join('|');
+  const changed=key!==__pubKey; if(changed)__pubMoveTs=now;
+  if(changed||now-__pubMoveTs<250||now-__pubTs>=2000){ __pubTs=now; pub(m); }
+  __pubKey=key; },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ removeRemote(id,g); } }); },2000);
 setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z); g.position.y+=(ty-g.position.y)*.35; g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 // 远程动作逐帧推进（原来 50ms 一步，观感卡顿）

@@ -45,7 +45,7 @@
   }
   #gachaBtn:disabled, #gachaBtn.dim { opacity: 0.4; box-shadow: none; }
   #gachaBtn small { display: block; font-size: 11px; font-weight: normal; }
-  #pendingBar { flex: 1; display: flex; gap: 6px; align-items: center; min-height: 48px; overflow: hidden; }
+  #pendingBar { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; align-content: center; min-height: 48px; } /* 2026-12-07 r2修复⑥：换行显示，窄屏待上场方块不再被裁剪 */
   #pendingBar .hint { font-size: 12px; color: #64748b; }
   .chip {
     position: relative; display: flex; align-items: center; justify-content: center;
@@ -164,6 +164,7 @@
   /* ---------- 下一波预览（OVERNIGHT-002 G7） ---------- */
   #wavePreview {
     position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+    /* 2026-12-07 r2修复⑤：top 由 showPreview 按 #hud 实际底缘动态设置，窄屏 HUD 换行后不再叠压 */
     background: rgba(15,23,42,0.92); border: 1px solid rgba(244,63,94,0.5);
     border-radius: 10px; padding: 6px 14px; font-size: 12.5px; z-index: 15;
     color: #e2e8f0; opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
