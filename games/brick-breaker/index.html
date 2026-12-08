@@ -55,7 +55,49 @@ function person(x,z,coat,role){
  if(role==='merchant')part(new THREE.CylinderGeometry(.31,.34,.12,8),cream,0,1.65,0);
  return {g,limbs};
 }
-const hero=person(0,-3.2,heroBlue,'hero');hero.g.scale.setScalar(1.45);const marker=mesh(new THREE.TorusGeometry(.57,.045,8,40),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.8}),0,.045,0,hero.g);marker.rotation.x=-Math.PI/2;
+function pandaGirl(){
+const g=new THREE.Group();island.add(g);g.position.set(0,0,-3.2);
+const ivory=mat(0xfff5e7),black=mat(0x343238),blond=mat(0xe8c68e),face=mat(0xffd6bd),blush=mat(0xf49b91),iris=mat(0x469e98),pupil=mat(0x142a30),white=mat(0xffffff),trim=mat(0xc9a574),skirt=mat(0x343a50);
+function oval(p,m,x,y,z,a,b,c){const o=mesh(new THREE.SphereGeometry(1,24,16),m,x,y,z,p);o.scale.set(a,b,c);return o}
+function block(p,m,x,y,z,a,b,c){return mesh(new THREE.BoxGeometry(a,b,c),m,x,y,z,p)}
+const head=new THREE.Group();head.position.y=1.55;g.add(head);
+oval(head,ivory,0,.16,-.12,.65,.69,.55);
+for(const k of [-1,1]){oval(head,ivory,k*.49,.68,-.08,.25,.27,.17);oval(head,black,k*.49,.68,.055,.18,.19,.055)}
+oval(head,face,0,-.02,.13,.52,.48,.42);
+for(const k of [-1,1]){
+oval(head,face,k*.49,-.04,.13,.11,.17,.12);
+oval(head,white,k*.205,-.035,.478,.18,.205,.065);
+oval(head,iris,k*.205,-.035,.524,.151,.18,.047);
+oval(head,pupil,k*.205,-.018,.557,.116,.143,.032);
+oval(head,white,k*.205-.035,.045,.585,.042,.045,.016);
+oval(head,white,k*.205+.05,-.095,.579,.018,.02,.01);
+oval(head,blush,k*.32,-.21,.445,.13,.065,.035);
+oval(head,black,k*.19,.46,.32,.105,.14,.045).rotation.z=k*.5;
+for(let j=0;j<3;j++){const b=oval(head,blond,k*(.48+j*.075),-.25-j*.17,-.015,.15,.18,.15);b.rotation.z=k*.42}
+oval(head,black,k*.65,-.69,.01,.12,.055,.12);
+oval(head,blond,k*.71,-.82,.015,.15,.18,.13);
+}
+oval(head,black,0,.44,.41,.07,.045,.035);
+oval(head,face,0,-.14,.545,.055,.045,.04);
+oval(head,mat(0x995e56),0,-.26,.49,.066,.012,.018);
+for(let j=0;j<7;j++){const x=(j-3)*.126;const b=oval(head,blond,x,.27-Math.abs(x)*.17,.43,.115,.29,.15);b.rotation.z=-x*.85}
+for(const k of [-1,1])oval(head,blond,k*.45,.05,.29,.13,.34,.19).rotation.z=k*.25;
+oval(g,face,0,1.04,0,.14,.17,.13);
+oval(g,black,0,.79,0,.37,.37,.25);
+block(g,trim,0,.78,.245,.11,.43,.045);
+for(const k of [-1,1]){oval(g,trim,k*.18,1.04,.18,.19,.11,.12);oval(g,black,k*.20,.91,.29,.10,.065,.04).rotation.z=k*.45;block(g,black,k*.20,.68,.235,.17,.17,.045);block(g,trim,k*.20,.76,.265,.12,.022,.02)}
+oval(g,trim,0,.94,.33,.055,.05,.035);
+for(let j=0;j<3;j++)oval(g,gold,0,.84-j*.11,.28,.025,.025,.014);
+mesh(new THREE.CylinderGeometry(.29,.43,.27,24),skirt,0,.49,0,g);
+for(let j=0;j<16;j++){const a=j*Math.PI/8;const p=block(g,skirt,Math.sin(a)*.36,.48,Math.cos(a)*.36,.075,.25,.075);p.rotation.y=a}
+const limbs=[];
+for(const k of [-1,1]){
+const leg=new THREE.Group();leg.position.set(k*.17,.43,0);g.add(leg);oval(leg,face,0,-.11,0,.105,.16,.105);oval(leg,ivory,0,-.29,.045,.15,.16,.19);oval(leg,black,0,-.39,.065,.155,.065,.20);oval(leg,trim,0,-.25,.22,.075,.035,.018);limbs.push(leg);
+const arm=new THREE.Group();arm.position.set(k*.32,.96,0);g.add(arm);arm.rotation.z=k*.25;oval(arm,black,k*.06,-.16,0,.15,.23,.15);oval(arm,trim,k*.09,-.32,0,.135,.075,.13);oval(arm,face,k*.10,-.39,0,.085,.085,.09);limbs.push(arm);
+}
+return {g,limbs};
+}
+const hero=pandaGirl();hero.g.scale.setScalar(1.45);const marker=mesh(new THREE.TorusGeometry(.65,.045,8,40),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.8}),0,.045,0,hero.g);marker.rotation.x=-Math.PI/2;
 const npcs=[[-5.6,-5.1,red,'guard'],[5,-4.9,blue,'guard'],[-3,-1.9,cream,'merchant'],[3,-1.8,leaf,'resident'],[-6,-2.3,wood,'resident'],[5,-2.6,cream,'merchant'],[1,-5.4,red,'resident']].map(([x,z,c,r],i)=>({...person(x,z,c,r),x,z,phase:i*1.7,role:r}));
 function lantern(x,z){cyl(x,.65,z,.055,.08,1.3,wood,6);box(x,1.34,z,.25,.32,.25,gold);box(x,1.34,z,.18,.24,.27,mat(0xffdc8a,{emissive:0xffa640,emissiveIntensity:.45}));cone(x,1.57,z,.21,.19,rockDark,4)}
 for(const x of [-5,-2.5,2.5,5])lantern(x,-2.35);
