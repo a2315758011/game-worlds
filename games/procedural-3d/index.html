@@ -323,6 +323,7 @@ window.__gw3d_setCamDist=d=>{ distance=Math.max(3.5,Math.min(42,d)); updateCamer
 window.__gw3d_camReset=()=>{ yawT=.72; pitchT=isTouch?.30:.82; distance=isTouch?5.5:25; updateCamera(); };
 window.__gw3d_setPlayer=(x,z)=>{ playerX=x; playerZ=z; mvx=0; mvz=0; }; // 调试/E2E用：与 interact 传送门同款 setPlayer 语义
 window.__signposts=()=>signposts.length; // 调试/E2E用：全岛指路牌计数（美术线第8轮）
+window.__paifangs=()=>paifangs.length; // 调试/E2E用：村口牌坊计数（美术线第9轮）
 updateCamera();
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -671,6 +672,36 @@ function makeSignpost(x,z,boards){ // boards: [{text,tx,tz}] 每块牌指向一�
   gp.matrixAutoUpdate=false; gp.updateMatrix();
   world.add(gp); signposts.push(gp); return gp;
 }
+const paifangs=[]; // 村口牌坊（美术线第9轮·区域主题化）：纯装饰不进 pickables，随 clearDynamic 一并清理
+function makePaifang(x,z){ // 中式两柱一梁牌坊：柱础+双柱+横枋+双层挑檐+双面匾额，村子南北动线的门户地标
+  const gp=new THREE.Group(); gp.position.set(x,groundY(x,z),z);
+  const pillarGeo=sharedGeo('pf.pillar',()=>new THREE.BoxGeometry(.22,2.6,.22));
+  [-1.1,1.1].forEach(px=>{
+    const base=new THREE.Mesh(sharedGeo('pf.base',()=>new THREE.BoxGeometry(.42,.18,.42)),mats.rock);
+    base.position.set(px,.09,0); base.castShadow=true; gp.add(base);
+    const col=new THREE.Mesh(pillarGeo,mats.trunk);
+    col.position.set(px,1.3,0); col.castShadow=true; gp.add(col);
+  });
+  const beam=new THREE.Mesh(sharedGeo('pf.beam',()=>new THREE.BoxGeometry(2.9,.26,.3)),mats.trunk);
+  beam.position.y=2.52; beam.castShadow=true; gp.add(beam);
+  const eave1=new THREE.Mesh(sharedGeo('pf.eave1',()=>new THREE.BoxGeometry(3.4,.1,.66)),mats.roof);
+  eave1.position.y=2.72; eave1.castShadow=true; gp.add(eave1);
+  const eave2=new THREE.Mesh(sharedGeo('pf.eave2',()=>new THREE.BoxGeometry(2.3,.1,.5)),mats.roof);
+  eave2.position.y=2.94; eave2.castShadow=true; gp.add(eave2);
+  const cv=document.createElement('canvas'); cv.width=256; cv.height=64;
+  const c2=cv.getContext('2d'); c2.fillStyle='#7a5230'; c2.fillRect(0,0,256,64);
+  c2.fillStyle='#f6ecd6'; c2.font='bold 40px sans-serif'; c2.textAlign='center'; c2.textBaseline='middle'; c2.fillText('村子',128,34);
+  const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+  const plaque=new THREE.Mesh(sharedGeo('pf.plaque',()=>new THREE.BoxGeometry(1.1,.3,.06)),mats.trunk);
+  plaque.position.y=2.2; plaque.castShadow=true; gp.add(plaque);
+  [[.035,0],[-.035,Math.PI]].forEach(([pz,ry])=>{ // 匾额双面文字：正面朝广场来向，背面朝村子，各自朝外不镜像
+    const face=new THREE.Mesh(sharedGeo('pf.face',()=>new THREE.PlaneGeometry(.98,.24)),
+      new THREE.MeshStandardMaterial({map:tex,roughness:.85}));
+    face.position.set(0,2.2,pz); face.rotation.y=ry; face.castShadow=false; gp.add(face);
+  });
+  gp.matrixAutoUpdate=false; gp.updateMatrix();
+  world.add(gp); paifangs.push(gp); return gp;
+}
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,DIRT_TOP-0.05,z);
@@ -703,6 +734,8 @@ function clearDynamic(){
   wildflowers.length=0;
   for(const o of signposts){world.remove(o);disposeObject(o);}
   signposts.length=0;
+  for(const o of paifangs){world.remove(o);disposeObject(o);}
+  paifangs.length=0;
 }
 function disposeObject(o){
   o.traverse?.(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();});
@@ -786,6 +819,8 @@ function buildWorld(){
   // 指路牌（美术线第8轮）：广场东侧与村口各一座，木牌长轴指向地标（场景辨识度+引导，无随机数不扰动种子序列）
   makeSignpost(5.6,8.6,[{text:'村子',tx:0,tz:-1.3},{text:'密林',tx:-24,tz:-24},{text:'岩场',tx:24,tz:-24}]);
   makeSignpost(4.2,-3.4,[{text:'广场',tx:0,tz:4.6},{text:'密林',tx:-24,tz:-24},{text:'岩场',tx:24,tz:-24}]);
+  // 村口牌坊（美术线第9轮·区域主题化）：村子与广场之间的门户地标，匾额双面文字（无随机数不扰动种子序列）
+  makePaifang(0,1.2);
   updateStats(); toast('世界已重新生成');
   try{ ensureCastle(); }catch(e){}
 }

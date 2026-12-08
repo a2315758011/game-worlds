@@ -4666,5 +4666,21 @@ console.log('套件117：全岛指路牌');
   ok(html.includes('window.__signposts=()=>signposts.length;'),'E2E计数钩子已接');
 }
 
+// ---------- 套件118：美术线第9轮 村口牌坊（源码结构断言） ----------
+console.log('套件118：村口牌坊');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('const paifangs=[]; // 村口牌坊'),'牌坊为纯装饰独立数组');
+  ok(!html.includes("register(gp,'牌坊')")&&html.includes('world.add(gp); paifangs.push(gp); return gp;'),'牌坊不注册进 pickables（不污染选中/统计/橡皮擦）');
+  ok(html.includes('for(const o of paifangs){world.remove(o);disposeObject(o);}'),'牌坊随 clearDynamic 一并清理（重建世界不残留堆积）');
+  ok(html.includes('makePaifang(0,1.2);'),'村口牌坊落在村子与广场之间动线上');
+  ok(html.includes("[-1.1,1.1].forEach(px=>{")&&html.includes("new THREE.BoxGeometry(.22,2.6,.22)"),'双柱对称（柱距2.2留出通行门洞）');
+  ok(html.includes("new THREE.BoxGeometry(3.4,.1,.66)")&&html.includes("new THREE.BoxGeometry(2.3,.1,.5)"),'双层挑檐出檐递减（low-poly 屋顶层次）');
+  ok(html.includes("[[.035,0],[-.035,Math.PI]].forEach(([pz,ry])=>{"),'匾额文字双面各朝外（广场面与村子面，无镜像字）');
+  ok(html.includes("c2.fillText('村子',128,34);")&&html.includes('tex.colorSpace=THREE.SRGBColorSpace;'),'匾额画布文字与指路牌同风格+sRGB色彩空间');
+  ok(html.includes("sharedGeo('pf.pillar'")&&html.includes("sharedGeo('pf.face'"),'牌坊几何走共享缓存（重建世界不泄漏）');
+  ok(html.includes('gp.matrixAutoUpdate=false; gp.updateMatrix();')&&html.includes('window.__paifangs=()=>paifangs.length;'),'静态矩阵（手机性能）+E2E计数钩子已接');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
