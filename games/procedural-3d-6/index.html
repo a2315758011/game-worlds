@@ -543,6 +543,21 @@ for (let b = 0; b < 4; b++) {
 }
 const hub = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), mat(0x6e4326)); windmillBlades.add(hub);
 windmillBlades.position.set(-48, groundHeight(-48, 76) + 8.4, 74.6); scene.add(windmillBlades);
+// 星光摩天轮
+const FW={x:-76,z:80,r:8};
+const fwRoot=new THREE.Group();fwRoot.position.set(FW.x,groundHeight(FW.x,FW.z),FW.z);scene.add(fwRoot);
+const fwCream=mat(0xffeed5),fwGold=mat(0xd7a34e),fwGlow=mat(0xffd58a,false,{emissive:0xffb34d,emissiveIntensity:0.15});
+function fwMesh(p,geo,m,x,y,z){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);p.add(o);return o;}
+function fwRod(p,a,b,r,m){const v=new THREE.Vector3(...a),w=new THREE.Vector3(...b),d=w.clone().sub(v);const o=fwMesh(p,new THREE.CylinderGeometry(r,r,d.length(),8),m,0,0,0);o.position.copy(v.add(w).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());}
+fwMesh(fwRoot,new THREE.CylinderGeometry(5.5,5.8,.3,32),fwCream,0,.15,0).receiveShadow=true;
+for(const z of [-1.7,1.7])for(const x of [-3.7,3.7])fwRod(fwRoot,[x,.3,z],[0,10,z*.65],.24,fwCream);
+fwRod(fwRoot,[0,10,-2],[0,10,2],.38,fwGold);
+const fwWheel=new THREE.Group();fwWheel.position.y=10;fwRoot.add(fwWheel);
+for(const z of [-.8,.8]){fwMesh(fwWheel,new THREE.TorusGeometry(8,.16,8,64),fwGold,0,0,z);for(let i=0;i<8;i++){const t=i*Math.PI/4;fwRod(fwWheel,[0,0,z],[8*Math.cos(t),8*Math.sin(t),z],.09,fwCream);}}
+const fwCabins=[],fwColors=[0xe99ab2,0x8bcfdf,0xf4ce80,0xa9c99b],fwLampGeo=new THREE.SphereGeometry(.15,8,6);
+for(let i=0;i<32;i++){const t=i*Math.PI/16;fwMesh(fwWheel,fwLampGeo,fwGlow,8*Math.cos(t),8*Math.sin(t),.98);}
+for(let i=0;i<8;i++){const t=i*Math.PI/4,g=new THREE.Group();g.position.set(8*Math.cos(t),8*Math.sin(t),0);fwWheel.add(g);fwCabins.push(g);const m=mat(fwColors[i%4]);fwRod(g,[0,0,0],[0,-.65,0],.08,fwGold);fwMesh(g,new THREE.BoxGeometry(1.5,.65,1.25),m,0,-1.35,0);fwMesh(g,new THREE.BoxGeometry(1.65,.16,1.4),fwCream,0,-.58,0);for(const x of [-.65,.65])for(const z of [-.52,.52])fwRod(g,[x,-1.1,z],[x,-.65,z],.055,fwGold);}
+staticColliders.push({x:FW.x,z:FW.z,r:5.5});
 // 8) 星空许愿池
 const fountain = new THREE.Group();
 const basin = new THREE.Mesh(new THREE.TorusGeometry(3, 0.38, 10, 32), mat(0xd8e8ee)); basin.rotation.x = Math.PI/2; basin.position.y = 0.55; basin.castShadow = true; fountain.add(basin);
@@ -4414,6 +4429,7 @@ barPanel.addEventListener('pointerdown', e => {
   const spots = [[-90, 63], [-114, 81], [-63, 93]];
   for (const [hx, hz] of spots) {
     if (!regionAt(hx, hz) || regionAt(hx, hz).id !== 'r3') continue;
+    if(Math.hypot(hx-FW.x,hz-FW.z)<20)continue;
     if (Math.hypot(hx + 40, hz - 80) < 22) continue; // 避开原风车小屋
     if (trees.some(t => Math.hypot(t.x - hx, t.z - hz) < 9)) continue;
     if (houses.some(h => Math.hypot(h.x - hx, h.z - hz) < 20)) continue;
@@ -4820,6 +4836,7 @@ function drawMiniTo(ctx, size, now){
     ctx.fillStyle = '#7b4fff'; ctx.beginPath(); ctx.arc(px, py, (3.5+pu*1.5)*s, 0, 7); ctx.fill();
     ctx.fillStyle = '#e8d8ff'; ctx.beginPath(); ctx.arc(px, py, 1.5*s, 0, 7); ctx.fill();
   }
+  {const [fx,fy]=w2mS(FW.x,FW.z);ctx.fillStyle='#ffd58a';ctx.strokeStyle='#573c29';ctx.lineWidth=s;ctx.beginPath();ctx.arc(fx,fy,3*s,0,Math.PI*2);ctx.fill();ctx.stroke();if(size>=300){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('摩天轮',fx,fy-9*s);}}
   ctx.fillStyle = '#b06cff'; // 联机伙伴（紫点）
   for (const p of peers.values()) { const [px, py] = w2mS(p.x, p.z); ctx.fillRect(px-1.5*s, py-1.5*s, 3*s, 3*s); }
   const [plx, ply] = w2mS(pos.x, pos.z);
@@ -5525,6 +5542,7 @@ function loop(){
       splashGeo.attributes.position.needsUpdate = true;
     }
     windmillBlades.rotation.z += dt*1.2; // 风车
+    fwWheel.rotation.z=(fwWheel.rotation.z+dt*.12)%(Math.PI*2); for(const g of fwCabins)g.rotation.z=-fwWheel.rotation.z; fwGlow.emissiveIntensity=.15+(1-bright)*1.8;
     lhBeam.visible = bright < 0.45;      // 灯塔光束（夜晚旋转）
     if (lhBeam.visible) lhBeam.rotation.y += dt*1.5;
     for (const cm of mushroomMats) cm.emissiveIntensity = 0.25 + (1 - bright)*1.1; // 蘑菇夜里更亮
