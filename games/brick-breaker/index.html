@@ -233,9 +233,6 @@ function pandaGirl(){
 const hero=pandaGirl();
 const marker=mesh(new THREE.TorusGeometry(.77,.027,7,48),mat(0xffe18a,{emissive:0xffb52a,emissiveIntensity:.65}),0,.032,0,hero.g);
 marker.rotation.x=-Math.PI/2;
-const pool={x:0,z:49.3,w:40,d:6.3,rim:.24,floor:1,y:7};
-const poolStone=mat(0xc8b59e,{map:stoneGrain});
-const grout=mat(0x88948f), tileDark=mat(0x39796f), basin=mat(0x94cfbb);
 const poolWater=mat(0x76ded4,{roughness:.19,metalness:.12,transparent:true,opacity:.79,depthWrite:false});
 const rippleTime={value:0};
 poolWater.onBeforeCompile=shader=>{
@@ -249,43 +246,6 @@ poolWater.onBeforeCompile=shader=>{
  diffuseColor.rgb *= 0.76 + 0.23 * (a * 0.5 + 0.5) + 0.15 * (b * 0.5 + 0.5);
  diffuseColor.rgb += vec3(0.16, 0.25, 0.22) * glimmer;`);
 };
-function buildPool(){
- const {x,z,w,d,rim}=pool;
- const terrace=new THREE.Group();
- island.add(terrace);
- terrace.position.set(x,pool.y,z);
- box(0,.065,0,w+1.25,.13,d+1.04,grout,terrace);
- box(0,.164,0,w,.068,d,basin,terrace);
- for(let i=0;i<28;i++){
-  const px=-w/2+(i+.5)*w/28;
-  box(px,.201,0,.01,.008,d,tileDark,terrace);
-  for(const side of [-1,1])box(px,.305,side*(d/2-rim/2),w/28-.018,.34,rim,poolStone,terrace);
- }
- for(let j=0;j<8;j++){
-  const pz=-d/2+(j+.5)*d/8;
-  box(0,.201,pz,w,.008,.01,tileDark,terrace);
-  for(const side of [-1,1])box(side*(w/2-rim/2),.304,pz,rim,.338,d/8-.017,poolStone,terrace);
- }
- for(const side of [-1,1]){
-  box(0,.256,side*(d/2-rim-.016),w-rim*2,.086,.032,tileDark,terrace);
-  box(side*(w/2-rim-.016),.256,0,.032,.086,d-rim*2,tileDark,terrace);
- }
- const surface=mesh(new THREE.PlaneGeometry(w-rim*2,d-rim*2),poolWater,0,.333,0,terrace);
- surface.rotation.x=-Math.PI/2;
- surface.castShadow=false;
- surface.renderOrder=2;
- for(let i=0;i<3;i++)box(w/2-.48-i*.28,.224-i*.022,-.66,.3,.055,.84,basin,terrace);
- for(const dz of [-.99,-.33,.33,.99]){
-  box(-w/2+.3,.249,dz,.05,.065,.18,steel,terrace);
- }
- for(const bx of [-4.35,4.35]){
-  box(bx,.35,-d/2-.33,.94,.11,.24,wood,terrace);
-  for(const dx of [-.32,.32])box(bx+dx,.211,-d/2-.33,.085,.22,.19,stone,terrace);
- }
-
-}
-buildPool();
-
 const keys=new Set();const keymap={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
 addEventListener('keydown',e=>{const k=keymap[e.key.toLowerCase()]||e.key.toLowerCase();if('wasd'.includes(k)&&k.length===1){e.preventDefault();keys.add(k)}});
 addEventListener('keyup',e=>keys.delete(keymap[e.key.toLowerCase()]||e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
@@ -1052,39 +1012,22 @@ let bellMarker;
 const rancher=person(-11.9,25.7,leaf,'resident',11,ground);
 const ferryman=person(shore.x+2.5,shore.z+3.82,blue,'merchant',10,ground);
 ferryman.g.position.y=.18;
-const skyLevels=[
- {name:'工匠与仓储区',radius:69,h:0},
- {name:'农业与水利区',radius:58,h:7},
- {name:'居民生活区',radius:44,h:14},
- {name:'商业与行政区',radius:34,h:21},
- {name:'贵族生活区',radius:25,h:28},
- {name:'神殿与王宫区',radius:16,h:35}
-];
-const skyStay={x:0,z:64};
-let skyFloor=0;
 const skyWhite=mat(0xe9debf,{map:stoneGrain});
 const skyEdge=mat(0xffebcc);
 const skyMortar=mat(0xcabfa3);
 const skyShade=mat(0x7e7973);
-const skyLawn=mat(0x829858);
-const skyPaving=mat(0xcdbb9b);
+const skyLawn=mat(0x91aa58,{map:grain(71,7,1)});
+const skyPaving=mat(0xd7c3a2);
 const amber=mat(0xb77b3d,{metalness:.24,roughness:.45});
 const domeGold=mat(0xd69c43,{metalness:.2,roughness:.42});
 const skyTerra=mat(0xb37947);
 const skyGlass=mat(0x46737f,{roughness:.43,metalness:.18});
 const skyTextiles=mat(0x6d97a4);
 const skyWater=poolWater.clone();
-skyWater.color.set(0x77b9da);
+skyWater.color.set(0x399db4);
 skyWater.opacity=.9;
 skyWater.side=THREE.DoubleSide;
 skyWater.onBeforeCompile=poolWater.onBeforeCompile;
-const skyRooms=[];
-const skySolids=[];
-const skyShips=[];
-const skyFalls=[];
-const skyBridge={x:52,z:0,r:6.7,near:42};
-const skyGate={x:1,z:65.5};
-const skyProps=skyLevels.map(()=>{const g=new THREE.Group();island.add(g);return g});
 function cityPivot(parent,x,y,z,angle=0){
  const g=new THREE.Group();
  g.position.set(x,y,z);
@@ -1124,21 +1067,6 @@ function archedWindow(g,x,y,z,w,h,material=skyGlass){
  mesh(new THREE.ShapeGeometry(shape,10),material,x,y,z,g);
  box(x,y+.08,z+.035,w+.21,.15,.18,skyEdge,g);
 }
-function cityDome(g,r,y,material){
- const cap=mesh(new THREE.SphereGeometry(r,28,12,0,Math.PI*2,0,Math.PI/2),material,0,y,0,g);
- cap.scale.y=.83;
- cyl(0,y-.03,0,r+.21,r+.21,.26,skyEdge,24,g);
- for(let i=0;i<12;i++){
-  const a=i*Math.PI/6,coords=[];
-  for(let j=0;j<=6;j++){
-   const p=j*Math.PI/12;
-   coords.push([Math.cos(a)*Math.cos(p)*r,y+Math.sin(p)*r*.83+.033,Math.sin(a)*Math.cos(p)*r]);
-  }
-  thread(g,amber,coords,.045);
- }
- cyl(0,y+r*.83+.26,0,.085,.16,.52,amber,8,g);
- oval(g,domeGold,0,y+r*.83+.62,0,.13,.18,.13);
-}
 function cityTower(parent,x,z,h,r){
  const g=cityPivot(parent,x,0,z);
  cyl(0,h*.46,0,r*.94,r,h*.92,skyWhite,14,g);
@@ -1149,7 +1077,7 @@ function cityTower(parent,x,z,h,r){
   archedWindow(window,0,h*.73,0,r*.48,h*.13);
  }
  cyl(0,h*.94,0,r*.76,r*1.05,.46,skyMortar,14,g);
- cityDome(g,r*.87,h+.18,amber);
+ blueSpire(g,r*.99,h+.12);
 }
 function cityTree(parent,x,z,size,seed){
  const g=cityPivot(parent,x,0,z,seed);
@@ -1163,12 +1091,16 @@ function cityTree(parent,x,z,size,seed){
   canopy.scale.set(1,.88+i*.06,1);
  }
 }
-function cityRoof(g,w,d,y,m=skyTerra){
+function cityRoof(g,w,d,y,m=blueTiles){
  const rise=w*.245;
  for(const side of [-1,1]){
   const panel=box(side*w/4,y+rise/2,0,Math.hypot(w/2,rise),.2,d,m,g);
   panel.rotation.z=-side*Math.atan2(rise,w/2);
   for(const z of [-d/2,d/2])box(side*w/4,y+rise/2+.02,z,Math.hypot(w/2,rise),.145,.15,skyEdge,g).rotation.z=panel.rotation.z;
+  for(let j=1;j<=6;j++){
+   const t=j/7;
+   box(side*w*.5*t,y+rise*(1-t)+.11,0,.045,.045,d-.11,roofBands,g);
+  }
  }
  box(0,y+rise+.07,0,.2,.16,d+.06,m,g);
 }
@@ -1178,12 +1110,20 @@ function cityHouse(parent,x,z,angle,w=4.9,d=3.35){
  box(0,.18,0,w+.22,.31,d+.19,skyMortar,g);
  box(0,2.94,0,w+.23,.18,d+.2,skyEdge,g);
  for(const side of [-1,1]){
-  archedWindow(g,side*w*.29,1.5,d/2+.027,.69,.95);
+  archedWindow(g,side*w*.29,1.5,d/2+.027,.69,.95,windowGlow);
   box(side*w*.29,1.44,d/2+.17,.85,.18,.29,skyMortar,g);
   for(let j=0;j<3;j++)oval(g,j%2?pine2:leaf,side*w*.29+(j-1)*.21,1.59,d/2+.22,.17,.14,.16);
  }
  archedWindow(g,0,.16,d/2+.038,.88,1.65);
  cityRoof(g,w+.46,d+.51,3.22);
+ const gable=new THREE.Shape();
+ gable.moveTo(-w/2,0);gable.lineTo(w/2,0);gable.lineTo(0,w*.245);gable.closePath();
+ mesh(new THREE.ShapeGeometry(gable),skyWhite,0,3.24,d/2+.012,g);
+ mesh(new THREE.ShapeGeometry(gable),skyWhite,0,3.24,-d/2-.012,g).rotation.y=Math.PI;
+ archedWindow(g,0,3.34,d/2+.028,.63,.81,windowGlow);
+ box(0,3.68,d/2+.056,.054,.58,.03,amber,g);
+ for(const side of [-1,1])box(side*w*.46,1.52,d/2+.04,.16,3.01,.17,skyEdge,g);
+ for(const x0 of [-.65,.65])box(x0,.3,d/2+.29,.35,.18,.28,skyMortar,g);
  box(-w*.27,3.91,-d*.19,.44,1.51,.44,skyMortar,g);
  box(-w*.27,4.66,-d*.19,.59,.16,.59,skyEdge,g);
 }
@@ -1210,7 +1150,7 @@ function cityCliff(parent,r,height){
  const segments=23;
  const corners=rings.map(([radius,y],ring)=>Array.from({length:segments},(_,i)=>{
   const angle=i*Math.PI*2/segments;
-  const scale=.86+rng(i+ring*30,412)*.24;
+  const scale=ring===0?.92+rng(i,412)*.077:.83+rng(i+ring*30,412)*.19;
   return [Math.cos(angle)*radius*scale,y-(ring?rng(i,477)*height*.13:0),Math.sin(angle)*radius*scale];
  }));
  function face(points,color){
@@ -1228,81 +1168,6 @@ function cityCliff(parent,r,height){
  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
  geo.computeVertexNormals();
  mesh(geo,mat(0xffffff,{vertexColors:true,side:THREE.DoubleSide}),0,0,0,parent);
-}
-function cityRail(g,r,start,end){
- const count=Math.max(2,Math.ceil((end-start)*r/4));
- for(let i=0;i<count;i++){
-  const a=start+(end-start)*(i+.5)/count;
-  const segment=cityPivot(g,Math.sin(a)*r,.0,Math.cos(a)*r,a);
-  const length=(end-start)*r/count;
-  box(0,.55,0,length+.08,.15,.26,skyEdge,segment);
-  box(-length*.48,.3,0,.28,.64,.32,skyWhite,segment);
-  for(const x of [-length*.23,length*.15])box(x,.27,0,.11,.54,.15,skyWhite,segment);
-  batchVillageMeshes(segment);
- }
-}
-function makeTerrace(floor){
- const t=skyLevels[floor],parent=skyProps[floor],r=t.radius;
- parent.position.y=t.h;
- if(floor===0)cityCliff(parent,r-1,27);
- const depth=floor?7.05:3.05;
- cyl(0,-depth/2,0,r,r-.49,depth,skyMortar,96,parent);
- cyl(0,-.184,0,r-.04,r-.04,.4,skyLawn,96,parent);
- cyl(0,-.39,0,r+.13,r+.13,.22,skyEdge,96,parent);
- cyl(0,-depth+.45,0,r-.12,r-.12,.24,skyWhite,96,parent);
- const next=skyLevels[floor+1]?.radius??0.05;
- mesh(cityRingGeometry(r-4.25,r-.65),skyPaving,0,.028,0,parent);
- if(floor<5)mesh(cityRingGeometry(next+.58,next+2.15),skyPaving,0,.029,0,parent);
- const paving=mesh(cityRingGeometry(r-3.35,r-1.74),skyEdge,0,.034,0,parent);
- paving.receiveShadow=true;
- const count=Math.max(13,Math.round(r*.53));
- for(let i=0;i<count;i++){
-  const a=(i+.5)*Math.PI*2/count;
-  const g=cityPivot(parent,Math.sin(a)*(r-.19),floor?-5.7:-2.49,Math.cos(a)*(r-.19),a);
-  const width=floor?Math.min(3.5,r*.2):2;
-  archedWindow(g,0,0,.17,width,floor?3.8:1.59,skyShade);
-  cityArch(g,width,floor?4.03:1.79,0,.19);
-  box(-width*.78,floor?1.87:.78,.15,.53,floor?4.85:1.84,.54,skyWhite,g);
-  if(i%3===0){
-   for(let j=0;j<5;j++)oval(g,j%2?pine2:pine,width*.7+Math.sin(j)*.37,(floor?5.25:2.23)-j*.28,.42+j*.069,.36,.32,.26);
-  }
-  batchVillageMeshes(g);
- }
- if(floor===2){cityRail(parent,r-.41,0,Math.PI/2-.06);cityRail(parent,r-.41,Math.PI/2+.06,Math.PI*2)}
- else cityRail(parent,r-.41,0,Math.PI*2);
-}
-function skyLiftPosition(floor){
- const r=skyLevels[floor].radius-3.1;
- return {x:-r*.6,z:r*.8};
-}
-function cityLift(floor){
- const {x,z}=skyLiftPosition(floor),g=cityPivot(skyProps[floor],x,0,z,-.64);
- cyl(0,.086,0,1.78,1.78,.172,skyWhite,18,g);
- cyl(0,.185,0,1.28,1.28,.043,skyGlass,18,g);
- for(const side of [-1,1])cityColumn(g,side*1.16,-.45,2.65,.18);
- cityArch(g,1.98,2.88,0,-.63);
- box(0,2.96,-.48,2.9,.19,.72,skyWhite,g);
- markerLabel(skyProps[floor],x,3.7,z-.2,'云城升降梯');
-}
-function cityWaterfall(angle,high,low){
- const a=skyLevels[high],b=skyLevels[low];
- const parent=cityPivot(island,0,0,0,angle);
- const r0=a.radius+.42, r1=b.radius+.3, end=b.h-.15;
- const pos=[-.92,a.h+.2,r0,.92,a.h+.2,r0,-1.23,end+1,r0+.65,1.23,end+1,r0+.65,
-  -1.23,end+.05,r1,1.23,end+.05,r1,-1.35,end-5,r1+.51,1.35,end-5,r1+.51];
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
- g.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,0,.65,1,.65,0,.24,1,.24,0,0,1,0],2));
- g.setIndex([0,2,1,1,2,3,2,4,3,3,4,5,4,6,5,5,6,7]);g.computeVertexNormals();
- const water=mesh(g,skyWater,0,0,0,parent);water.castShadow=false;water.renderOrder=3;
- box(0,a.h+.11,r0-1.1,2.5,.3,2.7,skyMortar,parent);
- box(0,b.h+.04,r1-2.82,3.4,.11,4.9,skyGlass,parent);
- for(let i=0;i<5;i++){
-  const foam=oval(parent,skyEdge,(i-2)*.45,b.h+.13,r0+.55,.26,.085,.3);
-  foam.castShadow=false;
-  skyFalls.push({foam,z:r0+.55,i});
- }
- skySolids.push({floor:low,x:Math.sin(angle)*(r1-2.8),z:Math.cos(angle)*(r1-2.8),r:2.45});
 }
 function cityFountain(floor,x,z){
  const g=cityPivot(skyProps[floor],x,0,z);
@@ -1397,72 +1262,6 @@ function cityVilla(floor,x,z,library=false){
  markerLabel(parent,x,h+1.8,z+d/2,library?'云顶图书馆':'云窗住宅');
  batchVillageMeshes(roof);batchVillageMeshes(g);
 }
-function cityPalace(){
- const g=cityPivot(skyProps[5],0,0,-3.1);
- cyl(0,.34,0,8.4,8.8,.68,skyWhite,28,g);
- cyl(0,2.2,-.63,6,6.24,3.7,skyWhite,24,g);
- cyl(0,4.04,-.64,6.42,6.42,.33,skyEdge,26,g);
- cyl(0,5.71,-.69,4.71,5.06,3.16,skyWhite,24,g);
- const dome=cityPivot(g,0,0,-.69);
- for(let i=0;i<14;i++){
-  const a=i*Math.PI*2/14;
-  const p=cityPivot(dome,Math.sin(a)*4.82,0,Math.cos(a)*4.82,a);
-  archedWindow(p,0,4.64,.14,.7,1.78,i%3===0?skyTextiles:skyGlass);
-  cityColumn(p,-.53,0,6.99,.13);
- }
- cityDome(dome,4.97,7.3,domeGold);
- for(const side of [-1,1]){
-  cityTower(g,side*7.25,-2.02,8.75,1.36);
-  cityTower(g,side*5.32,3.18,6.85,1.04);
-  cityColumn(g,side*2.38,5.95,3.85,.32);
-  cityColumn(g,side*.9,5.96,3.85,.28);
- }
- archedWindow(g,0,.57,5.72,2.59,3.18);
- cityArch(g,2.52,3.4,.47,5.72);
- box(0,4.06,5.36,6.2,.27,2.2,skyWhite,g);
- for(let i=0;i<5;i++)box(0,.08+i*.116,8.6-i*.4,6.19,.17+i*.14,.46,skyWhite,g);
- skySolids.push({floor:5,x:0,z:-3.1,r:8.22});
-}
-function citySatellite(x,z,r,level,connected=false){
- const g=cityPivot(island,x,skyLevels[level].h,z);
- cityCliff(g,r,8.5);
- cyl(0,-.29,0,r,r-.4,.58,skyLawn,20,g);
- if(!connected)cityTower(g,0,0,4.1,1.05);
- else{
-  cityTree(g,2,-2,1.23,4);
-  cityTree(g,1.4,2.25,1.14,7);
-  cyl(0,.03,0,2.5,2.5,.06,skyPaving,14,g);
- }
-}
-function cityBridge(){
- const g=cityPivot(island,44,skyLevels[2].h,0,Math.PI/2);
- box(0,.106,2.4,3.6,.235,8.6,skyWhite,g);
- for(const x of [-1.76,1.76]){
-  box(x,.68,2.4,.2,.16,8.5,skyEdge,g);
-  const arch=cityPivot(g,x,-3.01,2.55,Math.PI/2);
-  stoneArcade(arch,6.1,3.55,8.2);
-  for(let i=0;i<8;i++)box(x,.378,-1.63+i*1.15,.14,.54,.14,skyWhite,g);
- }
-}
-function cityShip(x,y,z,phase){
- const g=cityPivot(island,x,y,z);
- oval(g,skyEdge,0,0,0,4.85,1.65,1.8);
- for(let i=0;i<6;i++){
-  const u=2*Math.PI*i/6,points=[];
-  for(let j=0;j<=10;j++){
-   const a=j*Math.PI/10;
-   points.push([Math.cos(a)*4.85,Math.sin(a)*Math.cos(u)*1.66,Math.sin(a)*Math.sin(u)*1.81]);
-  }
-  thread(g,amber,points,.039);
- }
- box(0,-2.45,0,2.82,.55,.99,wood,g);
- for(const x0 of [-1.24,1.24])for(const z0 of [-.43,.43]){
-  beam(g,[x0,-2.28,z0],[x0*1.65,-1.07,z0*2.1],.025,wood);
-  oval(g,domeGold,x0,-2.46,z0,.39,.23,.23);
- }
- box(-4.05,0,0,1.64,.14,2.35,skyTerra,g);
- skyShips.push({g,x,y,z,phase});
-}
 function batchSkyTerrace(g){
  g.updateWorldMatrix(true,true);
  const staticMeshes=[];
@@ -1476,103 +1275,486 @@ function batchSkyTerrace(g){
  for(const part of staticMeshes)g.attach(part);
  batchVillageMeshes(g,g.children.filter(part=>!part.material?.transparent));
 }
-function skyCity(){
- for(let i=0;i<skyLevels.length;i++){
-  makeTerrace(i);cityLift(i);
+const kingdomRadius=61, kingdomStretch=1.25;
+const skyStay={x:0,z:53};
+const skyGate={x:-5.5,z:55};
+const skyRooms=[];
+const skySolids=[];
+const skyFalls=[];
+const skyProps=[new THREE.Group()];
+island.add(skyProps[0]);
+const garden=skyProps[0];
+const blueTiles=mat(0x315b91,{roughness:.76});
+const roofBands=mat(0x416ca1);
+const heraldBlue=mat(0x224e8b);
+const petal=[mat(0xf49ca9),mat(0xf9d15e),mat(0xc3a3eb),skyEdge];
+const flowerLeaf=mat(0x648e35);
+const lakeOutline=[
+ [37,5],[45,3],[51,6],[57,10],[61,17],[64,25],[63,31],[60,35],[54,37],[50,40],
+ [41,37],[34,34],[29,29],[28,22],[29,15],[33,10]
+];
+const pondBridge={x:43,z:7.3,w:26.8,d:3.6};
+function insideLake(x,z){
+ let inside=false;
+ for(let i=0,j=lakeOutline.length-1;i<lakeOutline.length;j=i++){
+  const [a,b]=lakeOutline[i],[c,d]=lakeOutline[j];
+  if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside;
  }
- for(let floor=0;floor<5;floor++){
-  const r=skyLevels[floor].radius-(floor===1?5.3:4.1);
-  for(let i=0;i<14-floor;i++){
-   const angle=(i+.21)*Math.PI*2/(14-floor);
-   const x=Math.sin(angle)*r,z=Math.cos(angle)*r;
-   if(z>0&&Math.abs(x)<(floor===1?24:11)||Math.abs(x-skyLiftPosition(floor).x)<5&&Math.abs(z-skyLiftPosition(floor).z)<5)continue;
-   if(floor===2&&(x>0&&Math.abs(z)<8||x<-11&&z>28))continue;
-   if(floor===4&&(Math.abs(x)<7&&z>0||x<-7&&z>16))continue;
-   if(i%4===1)cityTower(skyProps[floor],x,z,4.8+floor*.47,.86);
-   else if(i%3===0)cityTree(skyProps[floor],x,z,.98+(i%3)*.13,i);
-   else cityHouse(skyProps[floor],x,z,angle);
-   skySolids.push({floor,x,z,r:i%4===1?1.2:i%3===0?.62:2.45});
-  }
+ return inside;
+}
+function insideBridge(x,z){
+ return Math.abs(x-pondBridge.x)<pondBridge.w/2-.24&&Math.abs(z-pondBridge.z)<pondBridge.d/2-.24;
+}
+function gardenFloor(){
+ const rockBase=cityPivot(island,0,-.56,0);
+ rockBase.scale.x=kingdomStretch;
+ cityCliff(rockBase,kingdomRadius,35);
+ const sides=cityPivot(garden,0,-.71,0);
+ sides.scale.x=kingdomStretch;
+ cyl(0,-.12,0,kingdomRadius,kingdomRadius-.08,1.35,skyMortar,96,sides);
+ const outline=Array.from({length:100},(_,i)=>{
+  const a=i*2*Math.PI/100;
+  return [Math.cos(a)*kingdomRadius*kingdomStretch,Math.sin(a)*kingdomRadius];
+ });
+ const shape=traceGround(new THREE.Shape(),outline);
+ shape.holes.push(traceGround(new THREE.Path(),lakeOutline));
+ const grassSurface=new THREE.ShapeGeometry(shape);
+ const uv=grassSurface.getAttribute('uv');
+ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.078,uv.getY(i)*.078);
+ mesh(grassSurface,skyLawn,0,.006,0,garden).rotation.x=-Math.PI/2;
+ for(let i=0;i<91;i++){
+  const a=i*Math.PI*2/91;
+  const x=Math.sin(a)*kingdomRadius*kingdomStretch,z=Math.cos(a)*kingdomRadius;
+  const rimRock=mesh(new THREE.DodecahedronGeometry(1,0),[skyMortar,rock,stone][i%3],x*.984,-1.45-rng(i,8)*1.8,z*.984,garden);
+  rimRock.scale.set(1.9+rng(i,11)*2.8,1.35+rng(i,64)*2.1,1.25+rng(i,43)*1.1);
+  rimRock.rotation.set(i*.13,i*.46,i*.23);
+  if(i%2===0)oval(garden,flowerLeaf,x*.982,-.69,z*.983,1.8,.45,1.15);
  }
- for(let floor=0;floor<5;floor++){
-  const parent=skyProps[floor],upper=skyLevels[floor+1].radius;
-  const beds=Math.round(upper*.62);
-  for(let i=0;i<beds;i++){
-   const a=(i+rng(i,83)*.46)*Math.PI*2/beds;
-   const r=upper+2.55+rng(i,16)*.85,x=Math.sin(a)*r,z=Math.cos(a)*r;
-   if(z>0&&Math.abs(x)<(floor===1?23:floor===2?12:9)||floor===2&&x>0&&Math.abs(z)<6)continue;
-   cityTree(parent,x,z,.87+rng(i,47)*.63,i%7);
-   if(i%3===0){
-    cyl(x,.16,z,.75,.85,.32,skyMortar,8,parent);
-    for(let j=0;j<3;j++)oval(parent,j%2?skyTerra:goldLight,x+(j-1)*.44,.39,z+.7,.12,.1,.12);
-   }
-  }
- }
- for(const [x,z] of [[-10,61],[14,61],[20,59],[25,55]]){
-  box(x,.49,z,1.32,.98,1.08,wood,skyProps[0]);
-  box(x,1.003,z,1.45,.13,1.2,trim,skyProps[0]);
-  cityTree(skyProps[0],x+2.3,z,1,5);
- }
- for(const side of [-1,1])for(let i=0;i<4;i++){
-  const x=side*(27+i*1.41),z=40-i*.9;
-  box(x,.033,z,1.33,.065,4.8,skyMortar,skyProps[1]);
-  for(let j=0;j<7;j++)cone(x,.22,z-1.89+j*.62,.19,.38,j%2?leaf:goldLight,5,skyProps[1]);
- }
- for(const [floor,x,z] of [[3,2,29],[4,15,15]])cityFountain(floor,x,z);
- for(const [x,z] of [[-6,28],[11,25],[15,23]]){
-  const g=cityPivot(skyProps[3],x,0,z);
-  box(0,.66,0,2.31,.25,.86,wood,g);
-  for(const side of [-1,1])box(side*.94,1.22,-.29,.11,2.44,.12,wood,g);
-  for(let i=0;i<7;i++)box(-.87+i*.29,2.27,0,.285,.12,1.12,i%2?ivory:skyTerra,g).rotation.x=.18;
-  for(let i=0;i<4;i++)oval(g,i%2?leaf:goldLight,-.73+i*.43,.86,0,.14,.12,.13);
- }
- cityVilla(2,-5.4,39.0);
- cityVilla(4,1.3,20.18,true);
- cityPalace();
- citySatellite(52,0,6.7,2,true);
- citySatellite(-69,-37,6.5,0);
- citySatellite(55,-46,5.4,1);
- citySatellite(-40,-53,4.4,2);
- cityBridge();
- cityWaterfall(.43,4,3);
- cityWaterfall(.8,3,2);
- cityWaterfall(2.03,2,1);
- cityWaterfall(-1.08,1,0);
- cityShip(51,39,22,.5);cityShip(-54,23,-26,2.4);
- for(const [x,y,z,k] of [[-40,-12,19,6],[32,-8,23,7],[-33,-3,-23,7],[32,3,-31,5.6],[22,-18,35,5.7],[-25,-18,35,4.8]])cloud(x,y,z,k);
- for(const [i,g] of skyProps.entries()){
-  batchSkyTerrace(g);
-  markerLabel(island,0,skyLevels[i].h+4.8,skyLevels[i].radius-1,skyLevels[i].name);
+ const count=92;
+ for(let i=0;i<count;i++){
+  const a=i*Math.PI*2/count,b=(i+1)*Math.PI*2/count;
+  if(i<2||i>=count-2||i>=13&&i<=15)continue;
+  const r=kingdomRadius-1.36;
+  const x=Math.sin(a)*r*kingdomStretch,z=Math.cos(a)*r;
+  const nx=Math.sin(b)*r*kingdomStretch,nz=Math.cos(b)*r;
+  const g=cityPivot(garden,(x+nx)/2,0,(z+nz)/2,Math.atan2(x-nx,z-nz)-Math.PI/2);
+  const w=Math.hypot(nx-x,nz-z);
+  box(0,.13,0,w+.05,.21,.43,skyWhite,g);
+  box(0,.78,0,w+.09,.19,.4,skyEdge,g);
+  box(-w/2,.49,0,.34,.98,.42,skyWhite,g);
+  oval(g,domeGold,-w/2,1.07,0,.14,.12,.14);
+  for(const off of [-.28,0,.28])box(w*off,.46,0,.105,.59,.21,skyWhite,g);
  }
 }
-skyCity();
+function blueSpire(g,r,y,m=blueTiles){
+ const points=[[0,0],[r,0],[r*.93,.22*r],[r*.68,.66*r],[r*.48,1.14*r],[r*.27,1.73*r],[.02,2.24*r]];
+ mesh(new THREE.LatheGeometry(points.map(([x,h])=>new THREE.Vector2(x,h)),24),m,0,y,0,g);
+ for(const [radius,height] of points.slice(1,-1))cyl(0,y+height,0,radius+.038,radius+.032,.07,roofBands,24,g);
+ cyl(0,y-.03,0,r+.13,r+.13,.17,skyEdge,24,g);
+ cyl(0,y+2.25*r+.29,0,.077,.16,.58,domeGold,10,g);
+ oval(g,domeGold,0,y+2.25*r+.62,0,.119,.139,.12);
+}
+function royalBanner(parent,x,y,z,w,h){
+ box(x,y,z,w,h,.044,heraldBlue,parent);
+ box(x,y+h/2+.08,z,w+.24,.046,.17,domeGold,parent);
+ box(x,y,z+.028,w*.12,h*.55,.041,domeGold,parent);
+ box(x,y+.04,z+.029,w*.55,h*.08,.041,domeGold,parent);
+ cone(x,y-h/2-.16,z,w*.32,.38,heraldBlue,4,parent).rotation.z=Math.PI;
+}
+function gardenRoad(points,w){
+ for(let i=1;i<points.length;i++){
+  const [x,z]=points[i-1],[nx,nz]=points[i];
+  const length=Math.hypot(nx-x,nz-z);
+  const road=cityPivot(garden,(x+nx)/2,.035,(z+nz)/2,Math.atan2(nx-x,nz-z));
+  box(0,0,0,w,.046,length+.14,skyPaving,road);
+  const step=length/Math.ceil(length/.9);
+  for(let j=0;j<length/step-.01;j++){
+   const p=-length/2+step*(j+.5);
+   for(let k=0;k<4;k++)box((k-1.5)*w*.236,.029,p,w*.218,.011,step*.85,k%3?skyWhite:skyEdge,road);
+  }
+  if(i<points.length-1)cyl(nx,.033,nz,w*.508,w*.508,.056,skyPaving,14,garden);
+ }
+}
+const petalGeometry=new THREE.IcosahedronGeometry(1,1);
+function flowerShape(parent,material,x,y,z,a,b,c){
+ const bloom=mesh(petalGeometry,material,x,y,z,parent);
+ bloom.scale.set(a,b,c);
+}
+function flowers(parent,x,z,count,spread,seed){
+ for(let i=0;i<count;i++){
+  const a=i*2.39996,r=spread*Math.sqrt(rng(i,seed));
+  const px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r,h=.22+rng(i,seed+1)*.21;
+  flowerShape(parent,flowerLeaf,px,.095,pz,.23,.12,.19);
+  cyl(px,h*.54,pz,.023,.028,h,flowerLeaf,5,parent);
+  const color=petal[(i+seed)%petal.length];
+  for(let j=0;j<4;j++)flowerShape(parent,color,px+Math.sin(j*Math.PI/2)*.088,h,pz+Math.cos(j*Math.PI/2)*.088,.091,.051,.092);
+  flowerShape(parent,domeGold,px,h+.025,pz,.066,.038,.055);
+ }
+}
+function formalPlaza(){
+ cyl(0,.028,0,17.4,17.4,.054,skyPaving,72,garden);
+ for(const r of [4.6,6.35,10.3,14.4,16.9])mesh(cityRingGeometry(r-.14,r+.14),skyEdge,0,.063,0,garden);
+ cityFountain(0,0,0);
+ for(let i=0;i<8;i++){
+  const a=(i+.5)*Math.PI/4;
+  const x=Math.sin(a)*11.2,z=Math.cos(a)*11.2;
+  const g=cityPivot(garden,x,.081,z,a);
+  box(0,.092,0,4.55,.2,1.92,skyEdge,g);
+  box(0,.205,0,4.29,.072,1.66,flowerLeaf,g);
+  for(const off of [-1.53,-.51,.51,1.53])flowers(g,off,0,4,.54,11+i);
+  if(i%2===0){
+   const bench=cityPivot(garden,Math.sin(a)*14.28,0,Math.cos(a)*14.28,a);
+   box(0,.51,0,2.37,.14,.53,wood,bench);
+   box(0,.83,.26,2.37,.17,.1,wood,bench);
+   for(const side of [-1,1])box(side*.83,.3,0,.14,.6,.41,skyWhite,bench);
+  }
+ }
+ for(const z of [24,34,43,50])for(const x of [-4.8,4.8]){
+  box(x,.12,z,1.18,.2,4.25,skyEdge,garden);
+  box(x,.225,z,.95,.093,4.01,flowerLeaf,garden);
+  for(const dz of [-1.4,-.48,.48,1.4])flowers(garden,x,z+dz,4,.45,Math.round(z));
+  const g=cityPivot(garden,x*1.24,0,z+1.4);
+  cyl(0,1.21,0,.059,.106,2.42,amber,8,g);
+  box(0,2.18,0,.76,.1,.1,amber,g);
+  for(const side of [-1,1]){
+   box(side*.33,1.99,0,.16,.24,.17,windowGlow,g);
+   cone(side*.33,2.15,0,.133,.12,amber,5,g);
+  }
+ }
+}
+function palaceHall(){
+ const x=0,z=-36,w=21,d=15,h=6.3,door=4.3;
+ const g=cityPivot(garden,x,0,z);
+ g.userData.skyRoom=true;
+ const front=d/2;
+ box(0,.095,0,w,.19,d,skyPaving,g);
+ box(0,.203,2.18,2.68,.04,10.25,heraldBlue,g);
+ box(0,.218,2.18,2.29,.03,9.96,skyTextiles,g);
+ box(0,h/2,-front,w,h,.46,skyWhite,g);
+ for(const side of [-1,1]){
+  box(side*w/2,h/2,0,.46,h,d,skyWhite,g);
+  box(side*(w+door)/4,h/2,front,(w-door)/2,h,.55,skyWhite,g);
+  archedWindow(g,side*6,.62,front+.32,1.27,3.35,windowGlow);
+  archedWindow(g,side*6,4.95,front+.32,.72,.89,skyGlass);
+  royalBanner(g,side*3.04,3.16,front+.34,.96,2.56);
+  const back=cityPivot(g,side*3.5,0,-front+.25);
+  box(0,.53,.4,2.49,1.02,1.83,skyMortar,back);
+  box(0,1.2,.7,1.47,.33,1.02,wood,back);
+  box(0,1.75,.25,1.45,1.82,.28,amber,back);
+  box(0,1.8,.442,1.2,1.41,.15,side===1?red:skyTextiles,back);
+  for(const arm of [-1,1])box(arm*.69,1.57,.79,.16,.46,1.02,domeGold,back);
+  royalBanner(g,side*7.3,3.45,-front+.27,1.46,3.88);
+  for(const px of [side*8.8,side*4.26])for(const pz of [-1.22,3.46]){
+   const col=cityPivot(g,px,0,pz);cityColumn(col,0,0,h-.13,.2);
+  }
+ }
+ box(0,5.5,front,door,1.6,.56,skyWhite,g);
+ cityArch(g,door,4.72,0,front+.31);
+ box(0,h-.11,front+.17,w+.2,.29,.22,skyEdge,g);
+ for(const x0 of [-5,5])oval(g,windowGlow,x0,4.81,1,.47,.23,.47);
+ const roof=cityPivot(g,0,0,0);
+ cityRoof(roof,w+.76,d+.73,h,blueTiles);
+ const keep=cityPivot(roof,0,0,-1.34);
+ cyl(0,7.49,0,3.55,3.83,4.56,skyWhite,22,keep);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  const win=cityPivot(keep,Math.sin(a)*3.69,0,Math.cos(a)*3.69,a);
+  archedWindow(win,0,7.12,0,.9,1.62,windowGlow);
+ }
+ blueSpire(keep,4.27,9.63);
+ for(const [a,b] of [[-10.7,-6.6],[10.7,-6.6],[-7.8,-8.3],[7.8,-8.3],[-10.78,5.43],[10.78,5.43]]){
+  cityTower(garden,a,z+b,b>0?6:7.6,b>0?1.73:1.42);
+  skySolids.push({x:a,z:z+b,r:b>0?1.89:1.62});
+ }
+ for(let i=0;i<4;i++)box(0,.038*i,z+front+1.83-i*.49,6.82,.13+i*.043,.57,skyWhite,garden);
+ skyRooms.push({x,z,w,d,door,roof,closedBack:true});
+ batchVillageMeshes(roof);batchVillageMeshes(g);
+ markerLabel(garden,0,4.9,z+front+1,'王宫大厅');
+}
+function islandGate(){
+ const g=cityPivot(garden,0,0,57.2);
+ for(const side of [-1,1]){
+  cityTower(g,side*5,0,4.8,1.43);
+  skySolids.push({x:side*5,z:57.2,r:1.58});
+ }
+ stoneArcade(g,6.52,4.3,8.5);
+ royalBanner(g,0,4.45,.71,1.1,.91);
+ oval(g,domeGold,0,5.43,.3,.49,.56,.25);
+ for(const x of [-3.61,3.61])box(x,1.93,.72,.32,.44,.23,windowGlow,g);
+}
+function windmill(){
+ const g=cityPivot(garden,48,0,-27);
+ cityTower(g,0,0,7,2.35);
+ cityHouse(g,-4.42,-1,0,5.8,4.18);
+ const mill=cityPivot(g,0,4.86,2.16);
+ cyl(0,0,.13,.24,.24,.45,amber,10,mill).rotation.x=Math.PI/2;
+ for(let i=0;i<4;i++){
+  const arm=cityPivot(mill,0,0,0);
+  arm.rotation.z=i*Math.PI/2;
+  box(0,2.07,.0,.125,4.14,.117,wood,arm);
+  box(.5,2.75,.064,1.06,2.52,.07,ivory,arm);
+  for(const x of [.018,.99])box(x,2.75,.13,.083,2.62,.082,wood,arm);
+  for(const y of [1.48,2.03,2.59,3.16,3.96])box(.51,y,.14,1.11,.052,.079,wood,arm);
+ }
+ skySolids.push({x:48,z:-27,r:2.5},{x:43.58,z:-28,a:2.94,c:2.13});
+ return mill;
+}
+function gardenPond(){
+ const surface=new THREE.ShapeGeometry(traceGround(new THREE.Shape(),lakeOutline),13);
+ mesh(surface,skyWater,0,.025,0,garden).rotation.x=-Math.PI/2;
+ for(let i=0;i<lakeOutline.length;i++){
+  const [x,z]=lakeOutline[i],[nx,nz]=lakeOutline[(i+1)%lakeOutline.length];
+  const n=Math.ceil(Math.hypot(nx-x,nz-z)/2.35);
+  for(let j=0;j<n;j++){
+   const t=j/n,px=x+(nx-x)*t,pz=z+(nz-z)*t;
+   if(insideBridge(px,pz)||px>56&&pz>31)continue;
+   const boulder=mesh(new THREE.DodecahedronGeometry(1,0),i%2?skyMortar:stone,px,.09,pz,garden);
+   boulder.scale.set(.8+rng(j,i)*.53,.55+rng(i,j)*.57,.75+rng(i,j)*.49);
+   boulder.rotation.y=i+j;
+  }
+ }
+ const willow=cityPivot(garden,46,.14,23.2);
+ cyl(0,.19,0,3.06,3.45,.39,skyMortar,18,willow);
+ cyl(0,.41,0,2.85,2.9,.12,skyLawn,18,willow);
+ cityTree(willow,0,0,2.05,5);
+ for(let i=0;i<14;i++){
+  const a=i*2.39996,r=1.14+rng(i,310)*1.52;
+  const x=Math.sin(a)*r,z=Math.cos(a)*r;
+  thread(willow,i%3===0?leaf:flowerLeaf,[[x*.42,3.81,z*.42],[x,3.67,z],[x*1.15,2.59,z*1.15],[x*1.16,1.24+rng(i,21),z*1.15]],.12);
+ }
+ for(let i=0;i<135;i++){
+  const x=29+rng(i,287)*34,z=10+rng(i,289)*30;
+  if(!insideLake(x,z)||Math.hypot(x-46,z-23.2)<3.9||i%5===0)continue;
+  cyl(x,.10,z,.19+rng(i,212)*.3,.24,.048,flowerLeaf,8,garden);
+  if(i%5===1)oval(garden,petal[i%4],x,.15,z,.162,.097,.154);
+ }
+ const {x,z,w,d}=pondBridge;
+ const g=cityPivot(garden,x,0,z);
+ for(let i=0;i<30;i++){
+  const px=-w/2+(i+.5)*w/30;
+  const h=.11+.69*Math.cos(px*Math.PI/w)**2;
+  const step=box(px,h,0,w/30-.018,.21,d,skyWhite,g);
+  step.rotation.z=-.69*Math.PI/w*Math.sin(2*px*Math.PI/w);
+  if(i%3===0)for(const s of [-1,1])box(px,h+.55,s*d*.48,.116,.94,.118,wood,g);
+ }
+ for(const side of [-1,1]){
+  const trail=Array.from({length:15},(_,i)=>{
+   const px=(i/14-.5)*w;
+   return [px,1.08+.69*Math.cos(px*Math.PI/w)**2,side*d*.48];
+  });
+  thread(g,wood,trail,.078);
+ }
+ const points=[[56,.09,33],[60,.09,35],[61.9,.045,36.34],[65,.027,38.2],[66.4,-6.7,38.77],[67.1,-18.7,39.35],[67.35,-27.4,39.7]];
+ const vertices=[],uv=[],idx=[];
+ for(const [i,[x0,y,z0]] of points.entries()){
+  vertices.push(x0-1.34,y,z0+1.27,x0+1.34,y,z0-1.27);uv.push(0,i*.23,1,i*.23);
+  if(i){const k=i*2;idx.push(k-2,k-1,k,k,k-1,k+1)}
+ }
+ const flow=new THREE.BufferGeometry();
+ flow.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ flow.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ flow.setIndex(idx);flow.computeVertexNormals();
+ const stream=mesh(flow,skyWater,0,0,0,garden);stream.castShadow=false;stream.renderOrder=4;
+ for(let i=0;i<9;i++){
+  const foam=oval(garden,skyEdge,65.9+(i%3-1)*.46,-26.25+i*.17,39.8+(i%4)*.24,.24,.087,.2);
+  foam.castShadow=false;skyFalls.push({foam,z:foam.position.z,i});
+ }
+}
+function greenhouse(){
+ const x=-16,z=32,g=cityPivot(garden,x,0,z);
+ const frame=skyEdge, window=mat(0x9dd6cb,{transparent:true,opacity:.31,side:THREE.DoubleSide,depthWrite:false});
+ box(0,.125,0,6.8,.25,9.3,skyWhite,g);
+ for(let i=0;i<6;i++){
+  const tz=-4.3+i*1.72;
+  for(const a of [-1,1])box(a*3.12,1.2,tz,.12,2.4,.13,frame,g);
+  thread(g,frame,[[-3.12,2.42,tz],[-2.47,3.48,tz],[-1.34,4.29,tz],[0,4.6,tz],[1.34,4.29,tz],[2.47,3.48,tz],[3.12,2.42,tz]],.069);
+ }
+ for(const side of [-1,1]){
+  box(side*3.14,1.3,0,.037,2.08,8.61,window,g).castShadow=false;
+  box(side*3.12,2.37,0,.09,.11,8.8,frame,g);
+  box(side*2.7,2.99,0,.035,1.34,8.6,window,g).rotation.z=side*.55;
+  box(side*1.48,4.06,0,.035,1.67,8.6,window,g).rotation.z=side*1.09;
+  box(side*1.1,1.16,4.33,1.97,2.32,.04,window,g);
+  for(let j=0;j<6;j++){
+   const x=side*1.65,pz=-3.57+j*1.33;
+   box(x,.22,pz,1.35,.36,1.05,wood,g);
+   for(let k=0;k<3;k++)oval(g,k%2?leaf:pine2,x+(k-1)*.33,.69,pz,.29,.25,.27);
+  }
+ }
+ box(0,1.18,4.36,1.3,2.28,.1,wood,g);
+ archedWindow(g,0,.39,4.42,.79,1.55,skyGlass);
+ box(0,4.6,0,.14,.12,8.8,frame,g);
+ skySolids.push({x,z,a:3.23,c:4.43});
+}
+function gardenFields(){
+ for(const [x,z,n] of [[-35,33,6],[-43.5,33,6],[-38.7,43,8]]){
+  const g=cityPivot(garden,x,0,z);
+  box(0,.062,0,7.7,.12,7.1,mat(0x7c5e39),g);
+  for(const side of [-1,1])for(const y of [.23,.47]){
+   box(side*3.86,y,0,.105,.08,7.15,wood,g);
+   box(0,y,side*3.55,7.79,.08,.11,wood,g);
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<5;j++){
+   const px=(i-(n-1)/2)*.93,pz=(j-2)*1.22;
+   oval(g,z>40?petal[1]:i%3?leaf:pine2,px,.25,pz,.34,.19,.3);
+   if(z>40)cyl(px,.44,pz,.042,.056,.13,wood,6,g);
+  }
+ }
+}
+function blueGardenCity(){
+ gardenFloor();
+ for(const [pts,width] of [
+  [[[0,55],[0,18]],6.55],[[[0,-15],[0,-27]],7.15],
+  [[[-14,5],[-23,7],[-36,17],[-52,14],[-62,4],[-63,-8],[-58,-21],[-48,-32],[-33,-36],[-19,-28],[-14,-10]],4.25],
+  [[[15,3],[26,1],[33,6],[43,7.3],[56,7.3]],3.5],
+  [[[55,5],[60,-4],[55,-16],[49,-23]],3.37],
+  [[[-6,27],[-11,35],[-23,41],[-33,49]],2.91],
+  [[[10,26],[19,33],[25,41],[34,45],[47,42]],2.71],
+  [[[18,-9],[27,-17],[32,-28],[28,-41],[18,-47]],3.52]
+ ])gardenRoad(pts,width);
+ formalPlaza();
+ palaceHall();
+ islandGate();
+ const houses=[[-59,5,.29],[-60,-13,.63],[-52,-25,.28],[-40,-34,-.17],[-27,-34,-.25],[-39,-8,-.48],[-30,-13,.46],[-42,7,.15]];
+ houses.forEach(([x,z,a],i)=>{
+  cityHouse(garden,x,z,a,6+(i%3)*.37,4.73);
+  skySolids.push({x,z,a:3.43,c:2.54,angle:a});
+  flowers(garden,x+3.5,z+2.9,5,1.16,i+11);
+ });
+ cityVilla(0,-23,0);
+ greenhouse();
+ gardenFields();
+ gardenPond();
+ for(const [x,z,k] of [
+  [-69,-9,1.75],[-61,-25,1.66],[-55,-36,1.89],[-43,-44,1.92],[-30,-47,2.22],[-16,-49,1.94],
+  [0,-54,1.8],[15,-49,2.06],[25,-47,2.25],[39,-42,1.99],[56,-32,1.72],[65,-23,2.3],
+  [68,-11,1.89],[71,3,2.02],[69,14,1.84],[67,25,1.65],[49,42,1.91],[36,40,1.57],[27,48,2.39],[18,45,2.1],
+  [9,54,1.85],[-13,52,1.83],[-26,48,1.75],[-49,35,2.21],[-57,26,2.01],[-67,13,1.94],[-58,22,1.63],
+  [-12,27,1.53],[17,26,2.12],[20,10,1.74],[19,-12,1.91],[22,-28,1.87],[36,-20,2.36],[30,-8,2.02],
+  [-16,-19,1.62],[-48,-14,1.37],[-44,1,1.36],[-32,20,1.82]
+ ]){
+  cityTree(garden,x,z,k,(Math.round(x+z+120)%7));
+  flowers(garden,x+1.24,z,8,1.67,Math.round(x+z+160));
+ }
+ for(const [x,z,k] of [
+  [-67,2,1.6],[-63,18,1.6],[-53,16,1.51],[-48,23,1.99],[-36,25,1.47],[-28,25,1.36],
+  [-26,35,1.45],[-30,48,1.52],[-42,46,1.6],[-49,47,1.7],[-54,39,1.63],[-15,46,1.8],
+  [-11,42,1.61],[-10,33,1.41],[-12,23,1.23],[-22,13,1.28],[-47,11,1.45],[-58,-2,1.67],
+  [-62,-18,1.25],[-57,-30,1.5],[-51,-41,1.5],[-32,-40,1.72],[-20,-41,1.72],[-17,-36,1.6],
+  [-14,-27,1.42],[-13,-23,1.86],[14,-25,1.87],[17,-34,1.52],[20,-44,1.44],[32,-38,1.38],
+  [47,-39,1.57],[52,-35,1.84],[57,-27,1.49],[65,-16,1.91],[61,-11,1.58],[54,-10,1.82],
+  [41,-12,2.08],[35,-16,1.54],[29,-23,1.41],[22,-21,1.5],[33,-3,1.82],[40,-5,1.67],
+  [52,-3,1.27],[60,5,1.43],[62,13,1.41],[66,21,1.72],[66,31,1.35],[47,44,1.58],
+  [41,41,1.89],[33,47,1.55],[15,48,1.36],[12,40,1.62],[16,35,1.53],[27,36,1.5],
+  [25,28,1.31],[23,18,1.67],[21,21,1.55],[11,19,1.47],[20,1,1.72],[-21,-12,1.52]
+ ]){
+  if(Math.hypot(x/kingdomStretch,z)>kingdomRadius-2.15||insideLake(x,z))continue;
+  cityTree(garden,x,z,k,Math.round(x+z+150)%7);
+  flowers(garden,x+.73,z-.48,7,1.22,Math.round(x+z+190));
+ }
+ for(let i=0;i<27;i++){
+  const a=(i+.33)*2*Math.PI/27,r=57.55-rng(i,239)*.78;
+  const x=Math.sin(a)*r*kingdomStretch,z=Math.cos(a)*r;
+  if(Math.abs(x)<9&&z>0||insideLake(x,z))continue;
+  flowers(garden,x,z,7,1.39,i+33);
+ }
+}
+
+blueGardenCity();
+const kingdomMill=windmill();
+batchSkyTerrace(garden);
+portal(island,skyGate.x,skyGate.z);
+for(const [x,y,z,k] of [[-29,-11,23,7.6],[27,-10,28,8.3],[-32,2,-21,6.9],[31,-7,-26,7.1],[-13,-18,34,6.5],[16,-23,36,7.1]])cloud(x,y,z,k);
 function skyWalk(x,z){
- const radius=Math.hypot(x,z), current=skyLevels[skyFloor], next=skyLevels[skyFloor+1];
- const bridge=skyFloor===2&&((x>skyBridge.near&&x<skyBridge.x+1&&Math.abs(z)<1.54)
-  ||Math.hypot(x-skyBridge.x,z-skyBridge.z)<skyBridge.r-.42);
- if(!bridge&&(radius>current.radius-.52||(next&&radius<next.radius+.46)))return false;
- if(skyFloor===pool.floor&&Math.abs(x-pool.x)<pool.w/2+.21&&Math.abs(z-pool.z)<pool.d/2+.21)return false;
- if(skySolids.some(o=>o.floor===skyFloor&&Math.hypot(x-o.x,z-o.z)<o.r))return false;
+ if(Math.hypot(x/kingdomStretch,z)>kingdomRadius-1.64)return false;
+ if(insideLake(x,z)&&!insideBridge(x,z))return false;
+ if(skySolids.some(o=>{
+  const dx=x-o.x,dz=z-o.z;
+  if(o.r)return Math.hypot(dx,dz)<o.r+.22;
+  const angle=o.angle??0,cs=Math.cos(angle),sn=Math.sin(angle);
+  return Math.abs(dx*cs-dz*sn)<o.a+.22&&Math.abs(dx*sn+dz*cs)<o.c+.22;
+ }))return false;
  for(const room of skyRooms){
-  if(room.floor!==skyFloor)continue;
   const dx=Math.abs(x-room.x),dz=z-room.z;
-  if(Math.abs(dx-room.w/2)<.33&&Math.abs(dz)<room.d/2+.24)return false;
-  if(dx<room.w/2+.24&&Math.abs(dz-room.d/2)<.32&&dx>(room.door/2-.24))return false;
-  if(dx<room.w/2+.24&&Math.abs(dz+room.d/2+1.68)<.3)return false;
+  if(Math.abs(dx-room.w/2)<.33&&Math.abs(dz)<room.d/2+.29)return false;
+  if(dx<room.w/2+.24&&Math.abs(dz-room.d/2)<.37&&dx>room.door/2-.24)return false;
+  if(dx<room.w/2+.24&&Math.abs(dz+room.d/2+(room.closedBack?0:1.68))<.34)return false;
  }
  return true;
 }
-
-portal(island,skyGate.x,skyGate.z);
-const npcs=[
- [0,-6,64,red,'guard'],[0,8,64,blue,'guard'],
- [1,-11,54.4,cream,'merchant'],[2,.7,40,leaf,'resident'],
- [3,-4.6,29.7,wood,'resident'],[4,7.3,19,cream,'merchant'],
- [5,-4.5,9.6,red,'resident']
-].map(([floor,x,z,coat,role],i)=>{
+function decorateRoyal(model,queen){
+ const g=model.g;
+ const silk=queen?mat(0x67418f):heraldBlue;
+ const velvet=queen?mat(0x934b8c):mat(0x9a343a);
+ const jewel=queen?skyTextiles:skyGlass;
+ g.scale.setScalar(queen?1.12:1.2);
+ cyl(0,1.663,-.01,.186,.179,.105,domeGold,12,g);
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3;
+  const x=Math.sin(a)*.173,z=Math.cos(a)*.173-.014;
+  cone(x,1.748,z,.067,.117,domeGold,4,g);
+  oval(g,i%2?jewel:ivory,x,1.801,z,.038,.042,.038);
+ }
+ oval(g,jewel,0,1.672,.177,.058,.039,.021);
+ oval(g,velvet,0,.71,-.142,.315,.507,.124).rotation.x=-.14;
+ box(0,1.05,.195,.29,.105,.052,ivory,g);
+ const sash=box(0,.912,.207,.077,.4,.034,domeGold,g);
+ sash.rotation.z=-.48;
+ oval(g,domeGold,.083,.874,.234,.052,.053,.028);
+ if(queen){
+  cyl(0,.382,0,.211,.465,.638,silk,18,g);
+  cyl(0,.079,0,.459,.473,.073,domeGold,18,g);
+  for(const side of [-1,1])oval(g,velvet,side*.265,.996,0,.136,.16,.166);
+  oval(g,mat(0x704730),0,1.45,-.172,.237,.231,.13);
+ }else{
+  oval(g,mat(0x78523a),0,1.28,.111,.146,.139,.126);
+  oval(g,face,0,1.373,.204,.095,.052,.026);
+  oval(g,velvet,0,.651,-.168,.266,.47,.119).rotation.x=-.12;
+ }
+}
+const skyPeople=[
+ {x:-2.15,z:-40.6,role:'king',name:'国王 奥伦',coat:heraldBlue,
+  line:'欢迎来到天空王国。我和王后常在这里接见来访者。从王宫出来，沿着喷泉向东走，能到风车和瀑布。'},
+ {x:2.15,z:-40.6,role:'queen',name:'王后 瑟琳',coat:mat(0x67418f),
+  line:'西南角的温室和菜园都是岛民在照料的。过东边的木栏石桥时，记得停一停，看看睡莲和柳树。'},
+ {x:-7.7,z:53.5,role:'guard',name:'城门守卫 罗恩',coat:heraldBlue,
+  line:'欢迎登岛。沿花坛大道走到喷泉，再直走就是王宫。要回地面，请用城门内侧的传送门。'},
+ {x:7.8,z:53.5,role:'guard',name:'城门守卫 黛拉',coat:heraldBlue,
+  line:'去民居请沿喷泉左侧走。到池塘别下水，从北边的桥过。'},
+ {x:-5.6,z:-26.8,role:'guard',name:'宫廷守卫 艾德',coat:red,
+  line:'两位陛下在王宫大厅。请从正门入内，穿过蓝色地毯就能见到他们。'},
+ {x:5.6,z:-26.8,role:'guard',name:'宫廷守卫 莉亚',coat:red,
+  line:'王宫大厅向访客开放，进门后可以与国王和王后交谈。'},
+ {x:-12,z:15.9,role:'merchant',name:'花商 米拉',coat:red,
+  line:'我今天带了从温室摘来的花。想看看它们怎么种，就去岛的西南角找园丁。'},
+ {x:-28.5,z:40.2,role:'resident',name:'园丁 芬恩',coat:leaf,
+  line:'菜园左边种叶菜，右边种南瓜。温室里的嫩苗要等到下个月才能移栽。'},
+ {x:46.8,z:-20.1,role:'resident',name:'磨坊主 诺拉',coat:wood,
+  line:'这架风车把谷子磨成面粉。天气好的时候，磨坊门口也能听到下面瀑布的声音。'},
+ {x:-32,z:13.8,role:'resident',name:'岛民 贝琪',coat:cream,
+  line:'大家常在喷泉边见面。西边带小阳台和拱窗的就是云窗住宅，你可以进去看看。'},
+ {x:-51,z:-16.8,role:'resident',name:'木匠 费尔',coat:trim,
+  line:'民居的蓝瓦由我来修。前两天我刚替夜巡守卫换过城门上的木横梁。'},
+ {x:25.2,z:14.9,role:'resident',name:'岛民 伊芙',coat:petal[2],
+  line:'那棵柳树长在池塘中央。从北边的桥看过去，正好能看到它的倒影。'},
+ {x:27.5,z:39.5,role:'resident',name:'巡园员 塔莉',coat:leaf,
+  line:'沿池塘外侧的小路朝东南走，就能看到水流从岛边落下去。'},
+ {x:13.4,z:-13.4,role:'merchant',name:'面包师 塞拉',coat:cream,
+  line:'风车每天从田里收麦子，我就在喷泉广场卖新烤的面包。'}
+];
+const npcs=skyPeople.map((personage,i)=>{
+ const {x,z,coat,role}=personage;
  const model=person(x,z,coat,role,i);
- model.g.position.y=skyLevels[floor].h;
- return {...model,x,z,floor,phase:i*1.7,role};
+ if(role==='king'||role==='queen'){
+  decorateRoyal(model,role==='queen');
+  model.g.position.y=.22;
+ }
+ if(role==='guard'){
+  const shield=oval(model.g,heraldBlue,.345,.74,.12,.142,.239,.06);
+  shield.rotation.z=-.19;
+  box(.345,.74,.176,.04,.244,.022,domeGold,model.g).rotation.z=-.19;
+ }
+ return {...model,...personage,phase:i*1.7};
 });
 const conversations=[
  {npc:rancher,name:'牧场主阿禾',talk(){
@@ -1600,10 +1782,7 @@ for(const [i,npc] of lowerNPCs.entries()){
  const [name,line]=villagerLines[i];
  conversations.push({npc,name,talk:()=>line});
 }
-for(const npc of npcs){
- conversations.push({npc,name:npc.role==='guard'?'浮岛守卫':npc.role==='merchant'?'集市商人':'浮岛居民',
-  talk:()=>npc.role==='guard'?'沿外圈石栏走，可以找到升降梯。回大陆请先到工匠与仓储区的传送门。':npc.role==='merchant'?'水利区有大水池，居民区西边有云窗住宅。门票或钥匙以后还可以再用。':'山村入夜时，这里的池水也会把天空的颜色映下来。'});
-}
+for(const npc of npcs)conversations.push({npc,name:npc.name,talk:()=>npc.line});
 const dialog=document.createElement('section');
 dialog.hidden=true;
 dialog.setAttribute('role','dialog');
@@ -1614,7 +1793,7 @@ closeDialog.textContent='结束对话';closeDialog.style.cssText='border:0;borde
 speech.style.cssText='margin:8px 0 12px;line-height:1.55';
 dialog.append(speaker,speech,closeDialog);
 document.body.append(dialog);
-closeDialog.onclick=()=>{dialog.hidden=true;liftOptions.hidden=true;keys.clear()};
+closeDialog.onclick=()=>{dialog.hidden=true;keys.clear()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.hidden)closeDialog.click()});
 function speak(conversation){
  keys.clear();
@@ -1624,46 +1803,13 @@ function speak(conversation){
  dialog.hidden=false;
  closeDialog.focus();
 }
-const liftOptions=document.createElement('div');
-liftOptions.hidden=true;
-liftOptions.style.cssText='margin:10px 0;flex-wrap:wrap;gap:8px';
-dialog.insertBefore(liftOptions,closeDialog);
-function nearLift(p){
- if(onGround)return false;
- const lift=skyLiftPosition(skyFloor);
- return distanceTo(p,lift.x,lift.z)<2.75;
-}
-function selectSkyFloor(floor){
- skyFloor=floor;
- const lift=skyLiftPosition(floor);
- placeHero(island,lift);
- document.querySelector('#tip strong').textContent='天空之城 · '+skyLevels[floor].name;
-}
-function openLift(){
- keys.clear();
- notice.hidden=true;
- speaker.textContent='云城升降梯';
- speech.textContent='选择要前往的城区。';
- liftOptions.replaceChildren();
- liftOptions.hidden=false;
- for(const [i,level] of skyLevels.entries()){
-  const button=document.createElement('button');
-  button.textContent=`${i+1} 层 · ${level.name}`;
-  button.style.cssText='display:inline-block;margin:3px;padding:6px 8px;border:1px solid #e0d4b5;border-radius:8px;background:#efe3c8;color:#263934;cursor:pointer';
-  button.disabled=i===skyFloor;
-  button.onclick=()=>{closeDialog.click();selectSkyFloor(i)};
-  liftOptions.append(button);
- }
- dialog.hidden=false;
- (liftOptions.querySelector('button:not(:disabled)')??closeDialog).focus();
-}
 function nearbyConversation(p){
  const parent=onGround?ground:island;
  const radius=2.8;
  let nearest, best=radius;
  for(const conversation of conversations){
   const npc=conversation.npc.g;
-  if(npc.parent!==parent||(!onGround&&conversation.npc.floor!==skyFloor))continue;
+  if(npc.parent!==parent)continue;
   const d=distanceTo(p,npc.position.x,npc.position.z);
   if(d<best){nearest=conversation;best=d}
  }
@@ -1728,16 +1874,15 @@ camera.position.copy(controls.target).add(new THREE.Vector3(5,onGround?8:10,onGr
 function placeHero(parent,position){
  parent.add(hero.g);
  hero.g.scale.setScalar(.715);
- hero.g.position.set(position.x,parent===island?skyLevels[skyFloor].h:0,position.z);
+ hero.g.position.set(position.x,0,position.z);
  hero.g.rotation.y=0;
  focusHero();
 }
 function enterLayer(groundSide){
  onGround=groundSide;
- skyFloor=0;
  placeHero(onGround?ground:island,onGround?{x:groundGate.x,z:groundGate.z+1.7}:skyStay);
- document.querySelector('#tip strong').textContent=onGround?'森林村庄 · 地面大陆':'天空之城 · '+skyLevels[0].name;
- if(!onGround)showNotice('沿外圈向左走到升降梯，可以前往其余五层。');
+ document.querySelector('#tip strong').textContent=onGround?'森林村庄 · 地面大陆':'天空之城 · 花园王国';
+ if(!onGround)showNotice('沿大道往北，穿过喷泉广场就到王宫。');
 
 }
 function nearbyChest(p){
@@ -1745,17 +1890,16 @@ function nearbyChest(p){
 }
 function atGate(p){
  const gate=onGround?groundGate:skyGate;
- return (onGround||skyFloor===0)&&distanceTo(p,gate.x,gate.z)<(onGround?3.4:2.1);
+ return distanceTo(p,gate.x,gate.z)<(onGround?3.4:2.1);
 }
 function updateAction(){
  const p=hero.g.position;
- const chest=nearbyChest(p), gate=atGate(p), lift=nearLift(p), opportunity=opportunityAt(p);
+ const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p);
  const conversation=gate?null:nearbyConversation(p);
- travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||lift||opportunity||conversation);
+ travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||opportunity||conversation);
  if(travel.hidden)return;
  let label;
- if(lift)label='使用升降梯';
- else if(chest)label='打开宝箱';
+ if(chest)label='打开宝箱';
  else if(opportunity)label=opportunity==='bell'?'捡起铜铃':'打开暗匣';
  else if(conversation)label='交谈 · '+conversation.name;
  else if(!onGround)label='返回地面';
@@ -1766,7 +1910,6 @@ function updateAction(){
 function interact(){
  if(!dialog.hidden)return;
  const p=hero.g.position;
- if(nearLift(p)){openLift();return}
  const chest=nearbyChest(p);
  if(chest){
   expedition.opened.add(chest.id);
@@ -1863,12 +2006,13 @@ function actors(t,dt){
  const dockFloor=Math.abs(p.x-deck.x)<deck.w/2&&Math.abs(p.z-deck.z)<deck.d/2;
  const banks=onGround?riverBanks(p.z):null;
  const bridgeFloor=banks&&p.x>banks[0]-1.34&&p.x<banks[1]+1.34&&bridgeCrossings.some(z=>Math.abs(z-p.z)<1.69);
- p.y=onGround?(dockFloor?.18:bridgeFloor?.135:0):skyLevels[skyFloor].h;
+ const inSkyRoom=!onGround&&skyRooms.some(room=>Math.abs(p.x-room.x)<room.w/2&&Math.abs(p.z-room.z)<room.d/2);
+ p.y=onGround?(dockFloor?.18:bridgeFloor?.135:0):insideBridge(p.x,p.z)?.22+.69*Math.cos((p.x-pondBridge.x)*Math.PI/pondBridge.w)**2:inSkyRoom?.18:0;
  for(const room of skyRooms){
-  room.roof.visible=onGround||skyFloor!==room.floor||Math.abs(p.x-room.x)>room.w/2||Math.abs(p.z-room.z)>room.d/2;
+  room.roof.visible=onGround||Math.abs(p.x-room.x)>room.w/2||Math.abs(p.z-room.z)>room.d/2;
  }
 
- gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
+ gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){const nx=n.x+Math.sin(t*.65+n.phase)*.71,nz=n.z+Math.cos(t*.65+n.phase)*.33;if(skyWalk(nx,nz)){n.g.position.x=nx;n.g.position.z=nz;}n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
 
 for(const cloud of clouds.children){cloud.position.x*=worldExpansion;cloud.position.z*=worldExpansion;}
 placeHero(ground,villageStart);
@@ -1880,6 +2024,21 @@ const overviewButton=document.createElement('button');
 overviewButton.textContent='村庄鸟瞰';
 overviewButton.style.cssText='position:fixed;right:14px;top:69px;z-index:5;padding:9px 12px;border:1px solid #fff;border-radius:10px;background:#fff4da;color:#34473e;font-weight:700;cursor:pointer';
 document.body.append(overviewButton);
+const planButton=document.createElement('button');
+planButton.textContent='垂直俯视';
+planButton.hidden=true;
+planButton.style.cssText=overviewButton.style.cssText+';top:110px';
+document.body.append(planButton);
+planButton.onclick=()=>{
+ if(onGround)return;
+ villageOverview=true;
+ ground.visible=false;
+ island.visible=true;
+ controls.target.set(0,0,0);
+ camera.position.set(0,167,2.2);
+ setOverviewProjection();
+ controls.update();
+};
 function setOverviewProjection(){
  camera.fov=Math.min(96,2*THREE.MathUtils.radToDeg(Math.atan(.49/Math.min(1,camera.aspect/1.35))));
  camera.updateProjectionMatrix();
@@ -1893,8 +2052,8 @@ overviewButton.onclick=()=>{
   controls.target.set(-6,ground.position.y,16);
   camera.position.set(5,ground.position.y+125,108);
  }else{
-  controls.target.set(0,10,0);
-  camera.position.set(84,69,143);
+  controls.target.set(0,-4,0);
+  camera.position.set(4,69,145);
  }
 
  setOverviewProjection();
@@ -1913,10 +2072,7 @@ function animate(){
  camera.position.add(follow);
  controls.target.add(follow);
  updateWorldLife(time);
- for(const ship of skyShips){
-  ship.g.position.set(ship.x+Math.sin(time*.17+ship.phase)*8,ship.y+Math.sin(time*.49+ship.phase)*1.1,ship.z+Math.sin(time*.1+ship.phase)*5);
-  ship.g.rotation.y=.28+Math.sin(time*.14+ship.phase)*.24;
- }
+ kingdomMill.rotation.z=time*.65;
  for(const {foam,z,i} of skyFalls){
   foam.position.z=z+Math.sin(time*1.8+i)*.22;
   foam.scale.y=.061+Math.sin(time*3+i)*.022;
@@ -1924,7 +2080,8 @@ function animate(){
 
  updateMonsters(time,dt);
  updateAction();
- const overviewLabel=villageOverview?'返回角色视角':onGround?'村庄鸟瞰':'天空城鸟瞰';
+ planButton.hidden=onGround||!villageOverview;
+ const overviewLabel=villageOverview?'返回角色视角':onGround?'村庄鸟瞰':'王国鸟瞰';
  if(overviewButton.textContent!==overviewLabel)overviewButton.textContent=overviewLabel;
  clouds.position.x=Math.sin(time*.14)*.32;
  island.position.y=Math.sin(time*.25)*.10;
