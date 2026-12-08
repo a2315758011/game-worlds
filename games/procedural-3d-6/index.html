@@ -244,12 +244,48 @@ const HILLS = [
   {x:-16, z:-18, r:16, h:11},
   {x:20,  z:-22, r:10, h:7},
 ];
+// 山脊从日式山亭绕过四合院西墙，再沿北墙逐渐收低。
+const SAKURA_RIDGE = [
+  [-121,-40,12.5,5.0],[-118,-51,15,7.6],[-116,-64,15,9.2],
+  [-114,-78,14,10.1],[-110,-89,13,9.8],[-102,-99,12,10.8],
+  [-89,-105,15,11.5],[-75,-106,15,10.2],[-61,-106,15,9.6],
+  [-47,-103,13,8.5],[-34,-100,11,6.1],[-26,-96,8,0]
+];
+const SAKURA_RIDGE_SEGMENTS = SAKURA_RIDGE.slice(1).map(([x,z,w,h],i)=>{
+  const [x0,z0,w0,h0]=SAKURA_RIDGE[i];
+  const dx=x-x0,dz=z-z0,span=Math.max(w,w0);
+  return {x0,z0,dx,dz,w0,h0,dw:w-w0,dh:h-h0,length2:dx*dx+dz*dz,
+    minX:Math.min(x,x0)-span,maxX:Math.max(x,x0)+span,
+    minZ:Math.min(z,z0)-span,maxZ:Math.max(z,z0)+span};
+});
+function sakuraRidgeHeight(x,z) {
+  if (x < -137 || x > -17 || z < -122 || z > -30) return 0;
+  const courtX=Math.max(0,Math.abs(x-SY.x)-SY.width*SY.scale/2);
+  const courtZ=Math.max(0,Math.abs(z-SY.z)-SY.depth*SY.scale/2);
+  const courtGap=Math.hypot(courtX,courtZ);
+  if (courtGap<=2.35) return 0;
+  const shore=THREE.MathUtils.smoothstep(148-Math.hypot(x,z),0,7);
+  if (!shore) return 0;
+  let elevation=0;
+  for (const seg of SAKURA_RIDGE_SEGMENTS) {
+    if(x<seg.minX || x>seg.maxX || z<seg.minZ || z>seg.maxZ) continue;
+    const px=x-seg.x0,pz=z-seg.z0;
+    const t=THREE.MathUtils.clamp((px*seg.dx+pz*seg.dz)/seg.length2,0,1);
+    const distance=Math.hypot(px-seg.dx*t,pz-seg.dz*t);
+    const width=seg.w0+seg.dw*t;
+    if(distance>=width) continue;
+    const height=(seg.h0+seg.dh*t)*(0.5+0.5*Math.cos(Math.PI*distance/width));
+    elevation=Math.max(height,elevation);
+  }
+  return elevation*shore*THREE.MathUtils.smoothstep(courtGap,2.35,8.5);
+}
 function groundHeight(x, z){
   let h = 0;
   for (const hl of HILLS) {
     const d = Math.hypot(x - hl.x, z - hl.z);
     if (d < hl.r) h = Math.max(h, hl.h * (Math.cos(d / hl.r * Math.PI) + 1) / 2);
   }
+  h=Math.max(h,sakuraRidgeHeight(x,z));
   const edge = Math.min(SY.width * SY.scale / 2 - Math.abs(x - SY.x),
                         SY.depth * SY.scale / 2 - Math.abs(z - SY.z));
   const court = 0.62 * THREE.MathUtils.clamp((edge + 2) / 3, 0, 1);
@@ -382,26 +418,38 @@ function makeHillMesh(r, h, color){
 }
 const hill = makeHillMesh(16, 11, 0x3f9a99);
 hill.position.set(-16, 0, -18); scene.add(hill);
-// Summit terrace and approach use the same surface as the walking controller.
-const sakuraHillGeo = new THREE.RingGeometry(0.001, SAKURA_HILL.r, 64, 32);
-sakuraHillGeo.rotateX(-Math.PI/2);
+// 山脊和山亭台地使用同一张地形网格与行走高度。
+const sakuraTerrain = new THREE.PlaneGeometry(122,103,122,103);
+sakuraTerrain.rotateX(-Math.PI/2);
+sakuraTerrain.translate(-78,0,-71);
 {
-  const points=sakuraHillGeo.attributes.position;
+  const points=sakuraTerrain.attributes.position;
   const color=new THREE.Color();
   const colors=new Float32Array(points.count*3);
-  for (let i=0;i<points.count;i++) {
+  const raised=new Uint8Array(points.count);
+  for(let i=0;i<points.count;i++) {
     const x=points.getX(i),z=points.getZ(i);
-    const h=groundHeight(SAKURA_HILL.x+x,SAKURA_HILL.z+z);
-    const beneathDeck=Math.abs(x)<HILL_PAVILION.width/2+0.12 && Math.abs(z)<HILL_PAVILION.depth/2+0.12;
-    points.setY(i,beneathDeck ? Math.min(h,HILL_PAVILION.deck-0.065) : h+0.035);
-    color.setHSL(0.235+0.015*Math.sin(x),0.31+0.09*Math.sin(z*0.95+x*0.6),0.37+h*0.018);
+    const dx=x-SAKURA_HILL.x,dz=z-SAKURA_HILL.z;
+    raised[i]=Math.hypot(dx,dz)<=SAKURA_HILL.r || sakuraRidgeHeight(x,z)>0.035;
+    const h=raised[i]?groundHeight(x,z):0;
+    const beneathDeck=Math.abs(dx)<HILL_PAVILION.width/2+0.12 && Math.abs(dz)<HILL_PAVILION.depth/2+0.12;
+    points.setY(i,beneathDeck ? Math.min(h,HILL_PAVILION.deck-0.065) : h+0.03);
+    const grain=Math.sin(x*0.38+z*0.23)*Math.sin(z*0.56);
+    const stone=THREE.MathUtils.smoothstep(h+grain*1.2,7.8,11.5);
+    color.setHSL(0.235-0.15*stone,0.35-0.25*stone,0.36+h*0.013+grain*0.033);
     color.toArray(colors,i*3);
   }
-  sakuraHillGeo.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  sakuraHillGeo.computeVertexNormals();
+  const land=[];
+  const original=sakuraTerrain.index.array;
+  for(let i=0;i<original.length;i+=3) {
+    const a=original[i],b=original[i+1],c=original[i+2];
+    if(raised[a]||raised[b]||raised[c]) land.push(a,b,c);
+  }
+  sakuraTerrain.setIndex(land);
+  sakuraTerrain.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  sakuraTerrain.computeVertexNormals();
 }
-const sakuraHill=new THREE.Mesh(sakuraHillGeo,mat(0xffffff,false,{vertexColors:true,roughness:0.96}));
-sakuraHill.position.set(SAKURA_HILL.x,0,SAKURA_HILL.z);
+const sakuraHill=new THREE.Mesh(sakuraTerrain,mat(0xffffff,false,{vertexColors:true,roughness:0.96}));
 sakuraHill.castShadow=sakuraHill.receiveShadow=true;
 scene.add(sakuraHill);
 const hill2 = makeHillMesh(10, 7, 0x4aa8a5);
@@ -477,6 +525,7 @@ for (const [x, z] of [[123,51],[96,105],[51,-129],[18,135]]) {
 // 2) 樱花树林：粉樱树（可砍，掉落樱花与树脂）+ 飘落花瓣
 const CHERRY = [
   [-75,-117],[-83,-97],[-59,-100],[-44,-95],[-111,-67],[-109,-46],[-35,-22],
+  [-124,-51],[-119,-59],[-113,-74],[-114,-85],[-105,-99],[-96,-108],[-87,-105],[-73,-111],[-63,-104],[-51,-108],[-35,-101],
   ...[[-17,-8],[-17,-3],[-7,-16],[-17,-21],[-7,-21],[-8,5],[10,8],[17,9],[-16,-2],
     [22,-13],[-26,-7],[-15,19],[10,22],[-20,11],[1,-13],[26,12]].map(([x,z]) =>
     [JAPANESE_GARDEN.x+x,JAPANESE_GARDEN.z+z]),
