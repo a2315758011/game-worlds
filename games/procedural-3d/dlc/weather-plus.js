@@ -1,4 +1,4 @@
-// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）
+// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）/ 高空积云（远景层次）
 // 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch,onRain})
 // 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
 // 约束：不改 index.html、不改其他模块；雨的渲染统一由 quick-fun 承担（onRain 钩子通知开关）；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
@@ -60,6 +60,13 @@ export function chimneyAt(i){
 export function smokeLife(t, span){
   if(!(span>0)||Number.isNaN(t)) return 0;
   return ((t%span)+span)%span/span;
+}
+
+// ---------- 纯逻辑：高空积云（美术硬门槛⑤光线有层次——天空远景层，扁平积云缓慢漂移） ----------
+// 云带横向回绕：x 超出 ±half 后从另一侧进来，落在 [-half, half)；非法入参原样返回
+export function cloudWrap(x, half){
+  if(!(half>0)||Number.isNaN(x)) return x;
+  return ((x+half)%(2*half)+2*half)%(2*half)-half;
 }
 
 // ---------- 浏览器初始化 ----------
@@ -321,6 +328,34 @@ export function initWeatherPlus(ctx){
     smkGeo.attributes.position.needsUpdate=true;
   }
 
+  // ---- 高空积云：远景层次（扁平积云缓慢漂移，全岛可见；沙盒地图自动关闭） ----
+  const CLD_N=isTouch?4:7, CLOUD_Y=19, CLOUD_RANGE=90;
+  const clouds=[];
+  for(let i=0;i<CLD_N;i++){
+    const g=new THREE.Group();
+    const n=1+Math.floor(Math.random()*3); // 每朵云1~3片扁平面片拼合
+    for(let k=0;k<n;k++){
+      const m=new THREE.Mesh(
+        new THREE.PlaneGeometry(8+Math.random()*10,5+Math.random()*6),
+        new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.5,depthWrite:false,side:THREE.DoubleSide})
+      );
+      m.rotation.x=-Math.PI/2;
+      m.position.set((Math.random()-0.5)*8,0,(Math.random()-0.5)*6);
+      g.add(m);
+    }
+    g.position.set((Math.random()*2-1)*CLOUD_RANGE,CLOUD_Y+Math.random()*4,(Math.random()*2-1)*CLOUD_RANGE);
+    g.userData.spd=0.5+Math.random()*0.4; // 缓慢东移，远慢于玩法节奏
+    scene.add(g); clouds.push(g);
+  }
+  function tickClouds(dt){
+    const off=inSandbox();
+    for(const g of clouds){
+      g.visible=!off;
+      if(off)continue;
+      g.position.x=cloudWrap(g.position.x+g.userData.spd*dt,CLOUD_RANGE);
+    }
+  }
+
   // ---- 按钮 ----
   if(typeof document!=='undefined'&&!document.getElementById('wpBtns')){
     const box=document.createElement('div');
@@ -340,6 +375,7 @@ export function initWeatherPlus(ctx){
     tickStorm(dt);
     tickMeteor(dt);
     tickAmbient(dt);
+    tickClouds(dt);
   }
   function setWeather(name){
     const map={snow:'snow',fog:'fog',storm:'storm',meteor:'meteor'};

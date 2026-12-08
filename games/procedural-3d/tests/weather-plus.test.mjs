@@ -164,5 +164,34 @@ ok(html.includes('makeHouse(-2.6,-1.3,1.15)')&&html.includes('makeHouse(0.1,-2.1
   ok(wsrc.includes("color:0xcfd4d6"),'炊烟用浅灰白烟色');
 }
 
+// ---------- 高空积云：回绕纯逻辑/场景接线/漂移/沙盒关闭（美术硬门槛⑤光线有层次·美术线第3轮） ----------
+ok(typeof wp.cloudWrap==='function','导出 cloudWrap 回绕纯函数');
+ok(wp.cloudWrap(95,90)===-85&&wp.cloudWrap(-95,90)===85,'越界从另一侧回绕（±90）');
+ok(wp.cloudWrap(0,90)===0&&wp.cloudWrap(89,90)===89&&wp.cloudWrap(90,90)===-90,'区间内不动，上边界落回 -half');
+ok(Number.isNaN(wp.cloudWrap(NaN,90))&&wp.cloudWrap(5,0)===5&&wp.cloudWrap(5,-1)===5,'非法入参原样返回');
+{
+  // 场景级：积云组数量/高度/漂移/沙盒关闭
+  const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0xcfe4ea,40,140);
+  const sun=new THREE.DirectionalLight(0xffffff,2.4); scene.add(sun);
+  const skyMat={uniforms:{}};
+  const camera=new THREE.PerspectiveCamera(48,1,0.1,400);
+  const api=wp.initWeatherPlus({THREE,scene,sun,skyMat,hemi:null,camera,toast:()=>{},getPlayer:()=>[0,0],isTouch:true});
+  const clds=scene.children.filter(o=>o.isGroup&&o.position.y>=19&&o.position.y<=23);
+  ok(clds.length===4,'手机档积云4组（高度19~23米）');
+  clds.forEach(g=>ok(g.children.length>=1&&g.children.every(m=>m.isMesh&&m.material.opacity===0.5),'积云由半透明白色面片拼合'));
+  const x0=clds[0].position.x;
+  api.tick(1);
+  const dx=clds[0].position.x-x0;
+  ok(dx>0.4&&dx<1.0,`漂移速度0.5~0.9米/秒（实际 ${dx.toFixed(2)}）`);
+  globalThis.window={__sbSaveNow:1};
+  api.tick(1/60);
+  ok(clds.every(g=>!g.visible),'沙盒地图积云自动关闭');
+  globalThis.window=undefined;
+}
+{
+  const wsrc=readFileSync(join(root,'dlc','weather-plus.js'),'utf-8');
+  ok(wsrc.includes('tickAmbient(dt);\n    tickClouds(dt);'),'积云已接入tick主循环');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
