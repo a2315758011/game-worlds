@@ -4599,5 +4599,28 @@ console.log('套件113：连续通关奖励');
   ok(tsrc.includes('连续通关每波再+5💰（封顶+30）'),'面板波次区含连击规则说明');
   ok(tsrc.includes('连续通关每波+5封顶+30'),'金币来源说明与规则同源');
 }
+// ---------- 套件114：玩法优化0956 极端数值测试（全管线堆叠触顶/触底与边界安全） ----------
+console.log('套件114：极端数值测试');
+{
+  const t4=await import(new URL('../dlc/trial.js',import.meta.url));
+  // 伤害全管线极端堆叠：满级强化+狂战专精+天赋5层+重锤+锋利/狂热双词条 → 触顶×2.5
+  const maxDmg={...t4.newTrialState(),upg:{dmg:5,hp:0,cd:0},spec:'dmg',perks:{dmg:5},weapon:'hammer',runes:['sharp','fury']};
+  ok(t4.dmgMult(maxDmg)===2.5,'伤害极端堆叠触顶×2.5（1.75×1.4×1.25×1.242≈3.8被截断）');
+  // 冷却全管线极端堆叠：满级强化+迅捷专精+天赋5层+双刃+轻快/时流双词条 → 触底0.5
+  const minCd={...t4.newTrialState(),upg:{dmg:0,hp:0,cd:5},spec:'cd',perks:{cd:5},weapon:'dagger',runes:['swift','tempo']};
+  ok(t4.cdMult(minCd)===0.5,'冷却极端堆叠触底0.5（0.4×0.7×0.8×0.782≈0.17被托底）');
+  // 生命全管线极端堆叠：满级强化+守护专精+天赋5层+坚韧/轻快双词条含游走铁壁共鸣 → 触顶300
+  const maxHp={...t4.newTrialState(),upg:{dmg:0,hp:5,cd:0},spec:'hp',perks:{hp:5},runes:['tough','swift']};
+  ok(t4.hpMax(maxHp)===300,'生命极端堆叠触顶300（350×1.155≈404被截断）');
+  // 满级强化线：无下一级价格，购买失败且不扣币
+  const maxed={...t4.newTrialState(),coins:9999,upg:{dmg:5,hp:5,cd:5}};
+  ok(t4.upgradeCost('dmg',5)===null,'满级强化无下一级价格（null）');
+  ok(t4.applyUpgrade(maxed,'dmg')===false&&maxed.coins===9999,'满级强化购买失败且不扣币');
+  // 边界安全：负数入参不炸不越界
+  ok(t4.stageDiff(-3)===1,'负数阶段索引安全回落1倍');
+  ok(t4.waveStreakBonus(-5)===0,'负数连击安全返回0');
+  // 经验曲线极端等级：单调递增且有限
+  ok(t4.xpNeed(0)===30&&t4.xpNeed(999)>t4.xpNeed(998)&&Number.isFinite(t4.xpNeed(9999)),'经验曲线极端等级单调递增且有限');
+}
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
