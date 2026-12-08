@@ -1,4 +1,4 @@
-// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘）
+// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘·村庄炊烟）
 // 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch,onRain})
 // 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
 // 约束：不改 index.html、不改其他模块；雨的渲染统一由 quick-fun 承担（onRain 钩子通知开关）；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
@@ -46,6 +46,20 @@ export function regionAt(x, z){
     if(d<=r.rOut) return {id:r.id, fade:ambientFade(d, r.rIn, r.rOut)};
   }
   return null;
+}
+
+// ---------- 纯逻辑：村庄炊烟（美术硬门槛④区域有别——出生村庄的地标氛围，三座房烟囱常驻轻烟） ----------
+// 烟囱平面坐标与 index.html makeHouse 三座房一致（makeHouse(-2.6,-1.3,1.15)/(0.1,-2.1,.9)/(2.7,-.6,.82)）
+export const VILLAGE_CHIMNEYS=[{x:-2.6,z:-1.3},{x:0.1,z:-2.1},{x:2.7,z:-0.6}];
+// 按序号取烟囱（自动取模循环），越界负数返回 null
+export function chimneyAt(i){
+  if(!(i>=0)||!VILLAGE_CHIMNEYS.length) return null;
+  return VILLAGE_CHIMNEYS[i%VILLAGE_CHIMNEYS.length];
+}
+// 炊烟归一化周期位置 0..1（0=烟囱口，1=飘散顶），非法周期返回 0
+export function smokeLife(t, span){
+  if(!(span>0)||Number.isNaN(t)) return 0;
+  return ((t%span)+span)%span/span;
 }
 
 // ---------- 浏览器初始化 ----------
@@ -276,7 +290,36 @@ export function initWeatherPlus(ctx){
     }
     dGeo.attributes.position.needsUpdate=true;
   }
-  function tickAmbient(dt){ tickLeaves(dt); tickDust(dt); }
+  function tickAmbient(dt){ tickLeaves(dt); tickDust(dt); tickSmoke(dt); }
+
+  // ---- 村庄炊烟：三座房烟囱常驻轻烟（出生村地标氛围，全岛可见；沙盒地图无村庄自动关闭） ----
+  const SMK_N=isTouch?15:30, SMOKE_BOT=2.2, SMOKE_TOP=6.5;
+  const smkGeo=new THREE.BufferGeometry();
+  const smkPos=new Float32Array(SMK_N*3), smkPh=new Float32Array(SMK_N), smkSpd=new Float32Array(SMK_N);
+  for(let i=0;i<SMK_N;i++){
+    const ch=chimneyAt(i);
+    smkPos[i*3]=ch.x; smkPos[i*3+1]=SMOKE_BOT+Math.random()*(SMOKE_TOP-SMOKE_BOT); smkPos[i*3+2]=ch.z;
+    smkPh[i]=Math.random()*Math.PI*2; smkSpd[i]=0.35+Math.random()*0.3;
+  }
+  smkGeo.setAttribute('position',new THREE.BufferAttribute(smkPos,3));
+  const smoke=new THREE.Points(smkGeo,new THREE.PointsMaterial({color:0xcfd4d6,size:.3,transparent:true,opacity:0,depthWrite:false}));
+  smoke.frustumCulled=false; smoke.visible=false; scene.add(smoke);
+  function tickSmoke(dt){
+    smoke.material.opacity=inSandbox()?0:0.3; // 地标氛围常驻，不按距离淡入淡出
+    smoke.visible=smoke.material.opacity>0.02;
+    if(!smoke.visible)return;
+    const arr=smkGeo.attributes.position.array;
+    for(let i=0;i<SMK_N;i++){
+      const ch=chimneyAt(i);
+      smkPh[i]+=dt*1.1;
+      arr[i*3+1]+=smkSpd[i]*dt;
+      const h=arr[i*3+1]-SMOKE_BOT; // 越高摆幅越大，模拟烟柱飘散
+      arr[i*3]=ch.x+Math.sin(smkPh[i])*0.35*h/(SMOKE_TOP-SMOKE_BOT);
+      arr[i*3+2]=ch.z+Math.cos(smkPh[i]*0.8)*0.3*h/(SMOKE_TOP-SMOKE_BOT);
+      if(arr[i*3+1]>SMOKE_TOP)arr[i*3+1]=SMOKE_BOT; // 飘散到顶回烟囱口，循环往复
+    }
+    smkGeo.attributes.position.needsUpdate=true;
+  }
 
   // ---- 按钮 ----
   if(typeof document!=='undefined'&&!document.getElementById('wpBtns')){

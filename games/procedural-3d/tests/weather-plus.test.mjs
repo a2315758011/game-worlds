@@ -60,7 +60,7 @@ ok(wp.ambientFade(-1,12,24)===0&&wp.ambientFade(NaN,12,24)===0&&wp.ambientFade(5
   // 回广场：两套粒子都淡出
   px=0; pz=4.6;
   for(let i=0;i<240;i++)api.tick(1/60);
-  ok(scene.children.every(o=>!(o.isPoints&&o.visible&&o.material.opacity>0.02)),'离开区域后氛围粒子淡出隐藏');
+  ok(scene.children.every(o=>!(o.isPoints&&o.visible&&o.material.opacity>0.02&&o.material.color.getHex()!==0xcfd4d6)),'离开区域后氛围粒子淡出隐藏（炊烟为全岛常驻地标，豁免）');
   // 岩场浮尘淡入
   px=24; pz=-24;
   for(let i=0;i<180;i++)api.tick(1/60);
@@ -146,6 +146,22 @@ ok(/isTouch\?3:6/.test(src),'流星手机3/桌面6');
   threw=false;
   try{for(let i=0;i<60;i++)api.tick(1/60);}catch(e){threw=true;}
   ok(!threw,'流星60帧无异常');
+}
+
+// ---------- 村庄炊烟：烟囱坐标/循环纯逻辑/接线（美术硬门槛④区域有别·美术线第2轮） ----------
+ok(Array.isArray(wp.VILLAGE_CHIMNEYS)&&wp.VILLAGE_CHIMNEYS.length===3,'导出 VILLAGE_CHIMNEYS 三座房烟囱');
+ok(wp.chimneyAt(0).x===-2.6&&wp.chimneyAt(0).z===-1.3&&wp.chimneyAt(1).x===0.1&&wp.chimneyAt(2).x===2.7,'烟囱坐标与index.html三座makeHouse一致');
+ok(wp.chimneyAt(3).x===wp.chimneyAt(0).x&&wp.chimneyAt(7).x===wp.chimneyAt(1).x,'序号自动取模循环');
+ok(wp.chimneyAt(-1)===null&&wp.chimneyAt(-99)===null&&wp.chimneyAt(99).x===wp.chimneyAt(99%wp.VILLAGE_CHIMNEYS.length).x,'负数返回null，正数越界取模循环（30粒靠循环分配烟囱）');
+ok(wp.smokeLife(0,10)===0&&wp.smokeLife(10,10)===0&&wp.smokeLife(5,10)===0.5,'炊烟周期归一化：起点/整周期回零/中点半程');
+ok(wp.smokeLife(3,10)<wp.smokeLife(6,10)&&wp.smokeLife(6,10)<wp.smokeLife(9,10),'周期内单调上升');
+ok(wp.smokeLife(5,0)===0&&wp.smokeLife(5,-1)===0&&wp.smokeLife(NaN,10)===0,'非法周期安全归零');
+ok(html.includes('makeHouse(-2.6,-1.3,1.15)')&&html.includes('makeHouse(0.1,-2.1,.9)')&&html.includes('makeHouse(2.7,-.6,.82)'),'index.html三座房坐标未漂移（炊烟对位依据）');
+{
+  const wsrc=readFileSync(join(root,'dlc','weather-plus.js'),'utf-8');
+  ok(wsrc.includes('tickAmbient(dt){ tickLeaves(dt); tickDust(dt); tickSmoke(dt); }'),'炊烟已接入氛围tick管线');
+  ok(wsrc.includes("smoke.material.opacity=inSandbox()?0:0.3"),'沙盒地图炊烟自动关闭');
+  ok(wsrc.includes("color:0xcfd4d6"),'炊烟用浅灰白烟色');
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
