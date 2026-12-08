@@ -2268,14 +2268,16 @@ function buildLeleMesh(){
   const skirt = new THREE.Mesh(new THREE.LatheGeometry(skirtPts, 20),
     new THREE.MeshLambertMaterial({ color: 0x8fa5c5, side: THREE.DoubleSide }));
   skirt.castShadow = true; g.add(skirt);
-  for (const [fy, fr] of [[0.615, 0.248], [0.658, 0.228]]) {
-    for (let i = 0; i < 18; i++) {
-      const a = i / 18 * Math.PI * 2;
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), frillM);
+  // 三层荷叶边：上粉边 + 下粉边 + 奶油蕾丝边（交叠扁球围成波浪）
+  for (const [fy, fr, fm, pr] of [[0.658, 0.235, frillM, 0.026], [0.612, 0.255, frillM, 0.028], [0.572, 0.268, creamM, 0.026]]) {
+    for (let i = 0; i < 22; i++) {
+      const a = i / 22 * Math.PI * 2;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 6, 6), fm);
+      puff.scale.set(1, 0.62, 1);
       puff.position.set(Math.cos(a) * fr, fy, Math.sin(a) * fr); g.add(puff);
     }
   }
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.115, 0.05, 16), beltM);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.105, 0.05, 16), beltM);
   belt.position.y = 0.95; g.add(belt);
   // ---- 粉色T恤（canvas 奶油滴落印花）
   const teeCv = document.createElement('canvas'); teeCv.width = 256; teeCv.height = 256;
@@ -2289,26 +2291,26 @@ function buildLeleMesh(){
     tc.beginPath(); tc.ellipse(dx, dy, r, r * 1.15, 0, 0, Math.PI * 2); tc.fill();
     tc.beginPath(); tc.ellipse(dx, dy + r * 1.1, r * 0.3, r * 0.75, 0, 0, Math.PI * 2); tc.fill();
   }
-  const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.088, 0.37, 16),
+  const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.082, 0.37, 16),
     new THREE.MeshLambertMaterial({ map: ctex(teeCv) }));
   tee.position.y = 1.125; tee.castShadow = true; g.add(tee);
   // ---- 手臂：粉短袖 + 纤细皮肤色手臂 + 手
   for (const ax of [-1, 1]) {
     const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.11, 10), pinkM);
-    sleeve.position.set(ax * 0.12, 1.26, 0); sleeve.rotation.z = ax * 0.3; g.add(sleeve);
+    sleeve.position.set(ax * 0.108, 1.26, 0); sleeve.rotation.z = ax * 0.3; g.add(sleeve);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.3, 6, 10), skinM);
-    arm.position.set(ax * 0.148, 1.1, 0); arm.rotation.z = ax * 0.07; arm.castShadow = true; g.add(arm);
+    arm.position.set(ax * 0.132, 1.1, 0); arm.rotation.z = ax * 0.07; arm.castShadow = true; g.add(arm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), skinM);
-    hand.position.set(ax * 0.16, 0.92, 0); g.add(hand);
+    hand.position.set(ax * 0.145, 0.92, 0); g.add(hand);
   }
   // ---- 脖子
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.1, 10), skinM);
-  neck.position.y = 1.35; g.add(neck);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.09, 10), skinM);
+  neck.position.y = 1.33; g.add(neck);
   // ---- 白色斜挎包：肩带 + 包袋 + 玩偶挂件
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.52, 0.013), whiteM);
-  strap.position.set(-0.03, 1.06, 0.12); strap.rotation.z = 0.32; g.add(strap);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.5, 0.012), whiteM);
+  strap.position.set(-0.02, 1.07, 0.09); strap.rotation.z = 0.4; g.add(strap);
   const pouch = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), whiteM);
-  pouch.scale.set(1, 0.85, 0.6); pouch.position.set(-0.15, 0.9, 0.11); g.add(pouch);
+  pouch.scale.set(1, 0.85, 0.6); pouch.position.set(-0.14, 0.9, 0.10); g.add(pouch);
   const charm = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), creamM);
   charm.position.set(-0.15, 0.83, 0.11); g.add(charm);
   for (const ex2 of [-1, 1]) {
@@ -2316,7 +2318,7 @@ function buildLeleMesh(){
     ear.scale.set(1, 1.6, 0.6); ear.position.set(-0.15 + ex2 * 0.019, 0.862, 0.11); g.add(ear);
   }
   // ---- 头：canvas 画脸（大眼虹膜/睫毛/眉/腮红/鼻/唇）
-  const headG = new THREE.Group(); headG.position.y = 1.52; headG.scale.setScalar(0.56); g.add(headG);
+  const headG = new THREE.Group(); headG.position.y = 1.45; headG.scale.setScalar(0.48); g.add(headG);
   const faceCv = document.createElement('canvas'); faceCv.width = 512; faceCv.height = 512;
   const fc = faceCv.getContext('2d');
   fc.fillStyle = '#ffddd0'; fc.fillRect(0, 0, 512, 512);
@@ -2401,27 +2403,27 @@ function buildLeleMesh(){
     }
     headG.add(strand(pts, 0.022, 0.007, hairM2));
   }
-  // 及腰双马尾：S形波浪，越到发尾越细
+  // 及腰双马尾：垂在胸前，S形波浪，越到发尾越细，白色毛绒发圈在发根
   const tails = [];
   for (const sx of [-1, 1]) {
     const tailG = new THREE.Group();
-    tailG.position.set(sx * 0.148, -0.085, -0.045);
-    for (let i = 0; i < 8; i++) {
-      const a = i / 8 * Math.PI * 2;
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), whiteM);
-      puff.position.set(Math.cos(a) * 0.038, Math.sin(a) * 0.038, 0);
+    tailG.position.set(sx * 0.17, 0.085, 0.01);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), whiteM);
+      puff.position.set(Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0);
       tailG.add(puff);
     }
     const pts = [];
-    for (let i = 0; i <= 9; i++){
-      const t = i / 9;
+    for (let i = 0; i <= 10; i++){
+      const t = i / 10;
       pts.push(new THREE.Vector3(
-        sx * (0.015 + Math.sin(t * 4.2) * 0.04 * (0.35 + t)),
-        -t * 0.8,
-        -0.015 - Math.sin(t * 3.2 + 0.6) * 0.03 - t * 0.07
+        sx * (-0.055 * t + Math.sin(t * 5.5) * 0.042 * (0.3 + t)),
+        -t * 0.9,
+        0.02 + t * 0.22 + Math.sin(t * 4.4 + 0.6) * 0.04
       ));
     }
-    tailG.add(strand(pts, 0.052, 0.012, hairM));
+    tailG.add(strand(pts, 0.05, 0.012, hairM));
     headG.add(tailG); tails.push(tailG);
   }
   const ahoge = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 6), hairM2);
@@ -2433,7 +2435,7 @@ function buildLeleMesh(){
   if (nc.roundRect) { nc.beginPath(); nc.roundRect(8, 8, 112, 44, 12); nc.fill(); } else nc.fillRect(8, 8, 112, 44);
   nc.fillStyle = '#ffd9e0'; nc.font = 'bold 30px sans-serif'; nc.textAlign = 'center'; nc.textBaseline = 'middle'; nc.fillText('乐乐', 64, 31);
   const nameSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex(nameCv), transparent: true, depthWrite: false }));
-  nameSp.scale.set(0.9, 0.45, 1); nameSp.position.y = 1.95; g.add(nameSp);
+  nameSp.scale.set(0.9, 0.45, 1); nameSp.position.y = 1.82; g.add(nameSp);
   return { g, headG, tails };
 }
 function spawnLele(){
@@ -2449,7 +2451,7 @@ spawnLele();
 function updateLele(dt, now){
   if (!lele) return;
   const t = now * 0.001;
-  lele.headG.position.y = 1.52 + Math.sin(t * 2.2) * 0.012; // 呼吸
+  lele.headG.position.y = 1.45 + Math.sin(t * 2.2) * 0.012; // 呼吸
   for (let i = 0; i < lele.tails.length; i++) lele.tails[i].rotation.x = 0.1 + Math.sin(t * 1.8 + i * 2.1) * 0.12; // 马尾轻摆
   const dx = pos.x - lele.g.position.x, dz = pos.z - lele.g.position.z;
   if (Math.hypot(dx, dz) < 6) { // 近处转身看玩家
