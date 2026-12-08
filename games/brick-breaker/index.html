@@ -338,27 +338,124 @@ document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preven
 function gait(p,t,moving){p.limbs.forEach((l,i)=>l.rotation.x=moving?Math.sin(t*9)*(i===0||i===3?1:-1)*.48:0)}
 
 const ground=new THREE.Group();scene.add(ground);ground.position.y=-19*worldExpansion;
-const groundGrass=mat(0x91b65b,{map:grassGrain.clone()}),dirt=mat(0xbca477),water=mat(0x52a8c5,{roughness:.35}),roofBrown=mat(0x94543c);
-groundGrass.map.repeat.setScalar(58*worldExpansion);
+const groundGrass=mat(0x859660,{map:grain(37,7,1)}),dirt=mat(0xb0a085),water=mat(0x52a8c5,{roughness:.35}),roofBrown=mat(0x94543c);
+groundGrass.map.repeat.setScalar(28*worldExpansion);
 groundGrass.map.needsUpdate=true;
-box(0,-.65,0,groundSize,1.3,groundSize,groundGrass,ground);
+const riverBends=[
+ [-44,-54,.1],[-42,-52,5],[-38,-51,9],[-27,-49,8],[-16,-47,5],[-4,-49,4.4],
+ [10,-48,4.2],[23,-46,4.7],[35,-49,4],[49,-52,3.9],[60,-50,4.6],[66,-51,2.7]
+];
+const bridgeCrossings=[12,39];
+function riverBanks(z){
+ for(let i=1;i<riverBends.length;i++){
+  const [z1,x1,w1]=riverBends[i-1], [z2,x2,w2]=riverBends[i];
+  if(z<z1||z>z2)continue;
+  const f=(z-z1)/(z2-z1);
+  const x=THREE.MathUtils.lerp(x1,x2,f),w=THREE.MathUtils.lerp(w1,w2,f);
+  return [x-w,x+w];
+ }
+ return null;
+}
+const riverOutline=[
+ ...riverBends.map(([z,x,w])=>[x-w,z]),
+ ...[...riverBends].reverse().map(([z,x,w])=>[x+w,z])
+];
+function traceGround(shape,points){
+ points.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));
+ shape.closePath();
+ return shape;
+}
+const mapEdge=groundSize/2;
+const terrain=traceGround(new THREE.Shape(),[[-mapEdge,-mapEdge],[-mapEdge,mapEdge],[mapEdge,mapEdge],[mapEdge,-mapEdge]]);
+terrain.holes.push(traceGround(new THREE.Path(),riverOutline));
+const terrainSurface=new THREE.ShapeGeometry(terrain);
+const terrainUV=terrainSurface.getAttribute('uv');
+for(let i=0;i<terrainUV.count;i++)terrainUV.setXY(i,terrainUV.getX(i)/groundSize+.5,terrainUV.getY(i)/groundSize+.5);
+mesh(terrainSurface,groundGrass,0,0,0,ground).rotation.x=-Math.PI/2;
+const riverWall=[];
+for(let i=0;i<riverOutline.length;i++){
+ const [x,z]=riverOutline[i],[nx,nz]=riverOutline[(i+1)%riverOutline.length];
+ riverWall.push(x,0,z,nx,-.58,nz,nx,0,nz,x,0,z,x,-.58,z,nx,-.58,nz);
+}
+const bankGeometry=new THREE.BufferGeometry();
+bankGeometry.setAttribute('position',new THREE.Float32BufferAttribute(riverWall,3));
+bankGeometry.computeVertexNormals();
+mesh(bankGeometry,mat(0x746751,{side:THREE.DoubleSide}),0,0,0,ground);
+const riverMaterial=poolWater.clone();
+riverMaterial.color.set(0x348d92);
+riverMaterial.transparent=false;
+riverMaterial.depthWrite=true;
+riverMaterial.onBeforeCompile=poolWater.onBeforeCompile;
+const riverGeometry=new THREE.ShapeGeometry(traceGround(new THREE.Shape(),riverOutline));
+const riverUV=riverGeometry.getAttribute('uv');
+for(let i=0;i<riverUV.count;i++)riverUV.setXY(i,riverUV.getX(i)/26,riverUV.getY(i)/100);
+const riverSurface=mesh(riverGeometry,riverMaterial,0,-.39,0,ground);
+riverSurface.rotation.x=-Math.PI/2;
+riverSurface.castShadow=false;
+
 function groundTree(x,z,k){tree(x,z,1.46*k,0,ground)}
 const houseWalls=[],houseRoofs=[];
-function house(x,z,k){
+const homePlaster=[mat(0xc5b38e),mat(0xab8966),mat(0x98745a),mat(0xcab99b)];
+const homeRoofs=[mat(0xc9a24f),roofBrown,mat(0x57473a),mat(0xb78c4d)];
+const homeBeam=mat(0x50392e);
+const homeStone=mat(0x726b60);
+const villageGlass=mat(0x82a4a0,{roughness:.52});
+function house(x,z,k,variant){
  const h=new THREE.Group();ground.add(h);h.position.set(x,0,z);
- const w=6*k,d=5.4*k,H=3.6*k,t=.22*k,door=1.65*k,dh=2.45*k;
+ const w=6*k,d=(variant%2?5.65:5.15)*k,H=(variant%3===1?3.75:3.35)*k,t=.22*k,door=1.65*k,dh=2.45*k;
+ const plaster=homePlaster[variant%homePlaster.length], shingles=homeRoofs[variant%homeRoofs.length];
  function b(x,y,z,a,b,c,m,p=h){return mesh(new THREE.BoxGeometry(a,b,c),m,x,y,z,p)}
- function wall(x0,z0,a,c,y=H/2,height=H){b(x0,y,z0,a,height,c,cream);if(y-height/2<1.8)houseWalls.push({x:x+x0,z:z+z0,a:a/2,c:c/2})}
+ function wall(x0,z0,a,c,y=H/2,height=H){b(x0,y,z0,a,height,c,plaster);if(y-height/2<1.8)houseWalls.push({x:x+x0,z:z+z0,a:a/2,c:c/2})}
  b(0,.035,0,w,.07,d,wood);
  wall(-w/2+t/2,0,t,d);wall(w/2-t/2,0,t,d);wall(0,-d/2+t/2,w,t);
  const side=(w-door)/2;
  wall(-(door+side)/2,d/2-t/2,side,t);wall((door+side)/2,d/2-t/2,side,t);
  wall(0,d/2-t/2,door,t,(H+dh)/2,H-dh);
- for(const q of [-1,1]){b(q*(door/2+.06),dh/2,d/2+.03,.12,dh,.18,wood);b(q*w*.32,H*.58,d/2+.025,.85*k,1.05*k,.06,blue);b(q*w*.32,H*.58,d/2+.065,.07,1.05*k,.07,wood)}
- b(0,dh,d/2+.03,door+.24,.14,.18,wood);
- const roof=new THREE.Group();h.add(roof);const rise=1.65*k,half=w/2+.28*k;
- for(const q of [-1,1]){const r=b(q*half/2,H+rise/2,0,Math.hypot(half,rise),.18*k,d+.55*k,roofBrown,roof);r.rotation.z=-q*Math.atan2(rise,half)}
- for(const q of [-1,1]){const shape=new THREE.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(0,rise);shape.closePath();const m=mesh(new THREE.ShapeGeometry(shape),cream,0,H,q*d/2,roof);if(q<0)m.rotation.y=Math.PI}
+ for(const q of [-1,1]){
+  const px=q*w*.325;
+  b(q*(door/2+.06),dh/2,d/2+.02,.14,dh,.22,homeBeam);
+  b(q*w*.48,H/2,d/2+.034,.19,H,.16,homeBeam);
+  b(q*w*.48,H/2,-d/2-.034,.19,H,.16,homeBeam);
+  b(px,H*.56,d/2+.028,.91*k,1.04*k,.10,homeBeam);
+  b(px,H*.56,d/2+.087,.72*k,.82*k,.045,villageGlass);
+  b(px,H*.56,d/2+.115,.067,.85*k,.065,homeBeam);
+  b(px,H*.56-.55*k,d/2+.145,1.09*k,.135,.32,wood);
+  b(q*(w/2+.019),.22,0,.16,.45,d,homeStone);
+  for(const zz of [-.28*d,.28*d])b(q*(w/2+.024),H*.56,zz,.11,1.01*k,.75*k,homeBeam);
+  b(q*(w/2+.082),H*.56,-.28*d,.048,.76*k,.59*k,villageGlass);
+  b(q*(w/2+.082),H*.56,.28*d,.048,.76*k,.59*k,villageGlass);
+  if(variant%3!==1){
+   const brace=b(q*w*.38,H*.21,d/2+.054,.118,1.26*k,.14,homeBeam);
+   brace.rotation.z=q*.6;
+  }
+ }
+ for(const y of [.41,H-.17]){
+  b(0,y,-d/2-.037,w,.22,.18,homeBeam);
+  for(const q of [-1,1])b(q*(w+door)*.25,y,d/2+.032,(w-door)*.5,.22,.15,homeBeam);
+ }
+ b(0,dh,d/2+.03,door+.32,.18,.26,homeBeam);
+ b(0,.077,d/2+.34,door+.31,.15,.76,homeStone);
+ const roof=new THREE.Group();h.add(roof);
+ const rise=(variant%3===0?2.48:2.12)*k;
+ houseRoof(roof,w+.58,d+.79,H,rise,shingles,homeBeam,plaster);
+ for(const facing of [-1,1]){
+  const z=facing*(d+.66)/2;
+  b(0,H+rise*.46,z,.14,rise*.98,.15,homeBeam,roof);
+  for(const side of [-1,1]){
+   b(side*w*.23,H+rise*.22,z,.12,rise*.51,.13,homeBeam,roof).rotation.z=-side*.7;
+  }
+  b(0,H+rise*.35,z+.04*facing,.59,.57,.15,homeBeam,roof);
+  b(0,H+rise*.35,z+.126*facing,.42,.4,.05,villageGlass,roof);
+ }
+ if(variant%3!==2){
+  b(-w*.37,H+.6,-d*.19,.58*k,3.3*k,.62*k,homeStone,roof);
+  b(-w*.37,H+.62+1.65*k,-d*.19,.77*k,.19,.77*k,slateRock,roof);
+ }
+ if(variant%4===0){
+  const awning=b(0,dh+.21,d/2+.51,door+1.08,.2,1.25,shingles,roof);
+  awning.rotation.x=.29;
+  for(const side of [-1,1])b(side*(door/2+.37),1.18,d/2+1,.13,2.37,.13,homeBeam);
+ }
  houseRoofs.push({roof,x,z,w,d});
  // Interior: bed, table, chair and storage.
  b(-w*.29,.30,-d*.22,1.35*k,.55,2.15*k,wood);b(-w*.29,.63,-d*.22,1.28*k,.15,2.05*k,ivoryHouse);b(-w*.29,.76,-d*.36,1.1*k,.18,.55*k,cream);b(-w*.29,.73,-d*.12,1.3*k,.12,1.15*k,blue);
@@ -367,9 +464,8 @@ function house(x,z,k){
  b(w*.30,.55,-d*.38,1.25*k,1.1,.52*k,wood);
 }
 const ivoryHouse=mat(0xfff4df);
-box(-17,.025,0,3,.05,105,dirt,ground);box(0,.03,12,groundSize-14,.06,3,dirt,ground);
-for(let i=0;i<9;i++)house(-34+(i%3)*11,22+Math.floor(i/3)*11,1+rng(i,55)*.15);
-for(let i=0;i<100;i++){let x=-68+rng(i,72)*136,z=-68+rng(i,83)*136;if((x>-13&&x<1&&z>21&&z<37)||Math.abs(x+17)<4||Math.abs(z-12)<4||(x>-39&&x<-7&&z>17&&z<49)||(x>16&&x<43&&z>-22&&z<5))continue;groundTree(x,z,.8+rng(i,91)*1.2)}
+box(-17,.025,0,3,.05,105,dirt,ground);
+for(let i=0;i<100;i++){let x=-68+rng(i,72)*136,z=-68+rng(i,83)*136;if((x>-89&&x<67&&z>7&&z<49)||((riverBanks(z)??[]).length&&x>riverBanks(z)[0]-1&&x<riverBanks(z)[1]+1)||Math.abs(x+17)<4||Math.abs(z-12)<4||(x>-39&&x<-7&&z>17&&z<49)||(x>16&&x<43&&z>-22&&z<5))continue;groundTree(x,z,.8+rng(i,91)*1.2)}
 for(let i=0;i<14;i++){let x=-65+i*10,z=58;if(Math.abs(x+21)<17)continue;const m=mesh(new THREE.ConeGeometry(8+rng(i,61)*5,10+rng(i,62)*12,5),rock,x,5,z,ground);m.rotation.y=i}
 const lakeWater=poolWater.clone();
 lakeWater.color.set(0x43c0b9);
@@ -379,7 +475,6 @@ lake.scale.z=.72;
 lake.castShadow=false;
 lake.renderOrder=2;
 for(let i=0;i<16;i++){const a=i*Math.PI/8;mesh(new THREE.DodecahedronGeometry(.65,0),stone,30+12*Math.cos(a),.35,-9+8.7*Math.sin(a),ground)}
-for(let i=0;i<6;i++){box(-5+i*2,.07,24,1.5,.12,7,dirt,ground);for(let j=0;j<5;j++)cone(-5+i*2,.3,21+j*1.3,.27,.5,leaf,5,ground)}
 function portal(parent,x,z){cyl(x,.15,z,1.45,1.55,.3,stoneLight,12,parent);const ring=mesh(new THREE.TorusGeometry(1.05,.12,8,32),mat(0x7fe7ff,{emissive:0x38bfff,emissiveIntensity:1}),x,1.25,z,parent);box(x-1.2,.8,z,.25,1.6,.3,stone,parent);box(x+1.2,.8,z,.25,1.6,.3,stone,parent)}
 const villageStart={x:-17,z:16};
 const groundGate={x:-12,z:12};
@@ -428,6 +523,7 @@ let forestCount=0;
 for(let i=0;i<1050&&forestCount<620;i++){
  const x=-202+rng(i,141)*404;
  const z=-204+rng(i,151)*409;
+ if(x>-92&&x<-68&&z>-9&&z<53)continue;
  const inForest=x>-82&&x<43&&z>52&&z<157;
  if(!inForest&&((Math.abs(x)<69&&Math.abs(z)<68)||rng(i,1419)>.53))continue;
  if(inForest&&(Math.hypot(x+31,z-144)<6.2||Math.abs(x+21)<2.9||
@@ -510,6 +606,7 @@ const treasures=forestSpots.map(spot=>{
 portal(ground,groundGate.x,groundGate.z);
 portal(island,skyGate.x,skyGate.z);
 let onGround=true;
+let villageOverview=false;
 const lowerNPCs=[[-24,15],[-19,18],[-27,26],[-13,12],[5,12]].map(([x,z],i)=>{const n=person(x,z,i%2?cream:leaf,i===2?'merchant':'resident',i+7,ground);return {...n,x,z,phase:i*1.3}});
 
 // Shoreline buildings and pasture use the same scale as the village homes.
@@ -534,7 +631,7 @@ function beam(parent,a,b,r,material){
  part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.sub(start).normalize());
  return part;
 }
-function houseRoof(g,w,d,eave,rise,m,edging){
+function houseRoof(g,w,d,eave,rise,m,edging,wallMaterial=edging){
  const half=w/2;
  for(const side of [-1,1]){
   const angle=-side*Math.atan2(rise,half);
@@ -550,7 +647,7 @@ function houseRoof(g,w,d,eave,rise,m,edging){
   }
   const panel=new THREE.Shape();
   panel.moveTo(-half,0);panel.lineTo(half,0);panel.lineTo(0,rise);panel.closePath();
-  const end=mesh(new THREE.ShapeGeometry(panel),edging,0,eave,side*d*.47,g);
+  const end=mesh(new THREE.ShapeGeometry(panel),wallMaterial,0,eave,side*d*.47,g);
   if(side<0)end.rotation.y=Math.PI;
  }
  box(0,eave+rise+.04,0,.22,.16,d+.12,edging,g);
@@ -648,6 +745,207 @@ function buildWaterhouse(){
  for(const z of [-.52,.52])box(0,.237,z,.84,.084,.19,plank,boat);
  return {rotor,boat};
 }
+function batchVillageMeshes(parent,children=parent.children){
+ const groups=new Map();
+ for(const part of children){
+  if(!part.isMesh||Array.isArray(part.material))continue;
+  let list=groups.get(part.material);
+  if(!list){list=[];groups.set(part.material,list)}
+  list.push(part);
+ }
+ const point=new THREE.Vector3(),normal=new THREE.Vector3();
+ const normalMatrix=new THREE.Matrix3();
+ for(const [material,parts] of groups){
+  if(parts.length<2)continue;
+  const xyz=[],normals=[],uvs=[],indices=[];
+  for(const part of parts){
+   const {position,normal:directions,uv}=part.geometry.attributes;
+   const offset=xyz.length/3;
+   part.updateMatrix();
+   normalMatrix.getNormalMatrix(part.matrix);
+   for(let i=0;i<position.count;i++){
+    point.fromBufferAttribute(position,i).applyMatrix4(part.matrix);
+    normal.fromBufferAttribute(directions,i).applyNormalMatrix(normalMatrix);
+    xyz.push(point.x,point.y,point.z);
+    normals.push(normal.x,normal.y,normal.z);
+    uvs.push(uv.getX(i),uv.getY(i));
+   }
+   const index=part.geometry.index;
+   for(let i=0;i<(index?.count??position.count);i++)indices.push(offset+(index?index.getX(i):i));
+   parent.remove(part);
+  }
+  const joined=new THREE.BufferGeometry();
+  joined.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  joined.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  joined.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  joined.setIndex(indices);
+  mesh(joined,material,0,0,0,parent);
+ }
+}
+
+const districtStart=ground.children.length;
+const villageObstacles=[];
+const villageMills=[];
+const bridgeDeck=mat(0xa47b4c);
+const oak=mat(0x513b30);
+const straw=mat(0xc6a04e);
+const slateRock=mat(0x7e7970);
+const cropSoil=mat(0x615741);
+const plazaMat=mat(0x9e8b6f);
+function villageRoad(x,z,nx,nz,w,material=dirt){
+ const road=box((x+nx)/2,.039,(z+nz)/2,Math.hypot(nx-x,nz-z),.078,w,material,ground);
+ road.rotation.y=-Math.atan2(nz-z,nx-x);
+}
+villageRoad(-40,12,65,12,4.2,plazaMat);
+villageRoad(-87,12,-54,12,3.8,plazaMat);
+villageRoad(-85,39,-57,39,3.5);
+villageRoad(-40,39,-14,39,3.5);
+villageRoad(-74,4,-74,53,3.5);
+villageRoad(2,13,3,46,3.1);
+villageRoad(3,46,33,47,3.9);
+villageRoad(32,47,56,37,4.5,plazaMat);
+villageRoad(56,37,65,14,4.5,plazaMat);
+villageRoad(65,14,62,-6,4.5,plazaMat);
+const square=mesh(new THREE.CylinderGeometry(6.1,6.1,.093,7),plazaMat,-6,.045,15.3,ground);
+square.rotation.y=.21;
+for(const z of bridgeCrossings){
+ const [left,right]=riverBanks(z);
+ const start=left-1.35,end=right+1.35;
+ const count=Math.ceil((end-start)/.54);
+ for(let i=0;i<count;i++){
+  const step=(end-start)/count;
+  box(start+(i+.5)*step,.035,z,step-.018,.2,3.45,i%4===0?wood:bridgeDeck,ground);
+ }
+ for(const side of [-1,1]){
+  for(let x=start+.08;x<end+.11;x+=1.78)box(x,.29,z+side*1.68,.15,.71,.15,oak,ground);
+  box((start+end)/2,.58,z+side*1.68,end-start,.105,.122,oak,ground);
+  box((start+end)/2,-.26,z+side*1.4,end-start,.24,.17,wood,ground);
+ }
+}
+function villageLantern(x,z){
+ box(x,1.14,z,.14,2.28,.16,oak,ground);
+ box(x+.32,2.11,z,.75,.14,.15,oak,ground);
+ box(x+.59,1.83,z,.24,.3,.23,windowGlow,ground);
+ cone(x+.59,2.04,z,.215,.17,oak,4,ground);
+}
+for(const [x,z] of [[-10,17],[-2,15],[-21,13],[-39,13],[-57,13],[-41,37],[-57,37],[4,33],[31,42],[55,39]])villageLantern(x,z);
+
+function bracedTower(x,z,scale,mill){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);ground.add(g);
+ for(const a of [-1,1])for(const b of [-1,1]){
+  box(a*1.03,.19,b*1.03,.53,.38,.53,slateRock,g);
+  beam(g,[a*1.03,.3,b*1.03],[a*.84,3.48,b*.84],.113,oak);
+ }
+ for(const side of [-1,1]){
+  beam(g,[-1,.48,side],[.88,3.07,side*.87],.09,wood);
+  beam(g,[1,.48,side],[-.88,3.07,side*.87],.09,wood);
+  beam(g,[side,.48,-1],[side*.87,3.07,.88],.09,wood);
+ }
+ box(0,3.27,0,2.43,.24,2.4,bridgeDeck,g);
+ box(0,4.18,0,1.95,1.65,1.91,wood,g);
+ for(const y of [3.63,4.58])box(0,y,0,2.09,.13,2.04,oak,g);
+ for(const side of [-1,1]){
+  box(side*.989,4.24,0,.08,.55,.45,rockDark,g);
+  box(side*.18,4.21,1,.16,.55,.09,windowGlow,g);
+ }
+ houseRoof(g,2.62,2.49,5.02,1.12,mill?roofBrown:straw,oak);
+ if(mill){
+  const rotor=new THREE.Group();rotor.position.set(0,4.64,1.37);g.add(rotor);
+  oval(rotor,oak,0,0,.12,.2,.2,.19);
+  for(let i=0;i<4;i++){
+   const arm=new THREE.Group();arm.rotation.z=i*Math.PI/2;rotor.add(arm);
+   box(0,1.03,0,.11,2.07,.095,oak,arm);
+   box(.2,1.44,.012,.41,1.16,.07,trim,arm);
+   for(let j=0;j<4;j++)box(.2,1.02+j*.28,.06,.42,.062,.055,wood,arm);
+  }
+  villageMills.push(rotor);
+ }
+ villageObstacles.push({x,z,a:1.28*scale,c:1.28*scale});
+}
+for(const [x,z,k,windmill] of [[-37,5,1.22,false],[-63,43,1.3,true],[-84,23,1.25,false],[-37,49,1.12,false],[26,49,1.38,true],[51,31,1.35,false]])bracedTower(x,z,k,windmill);
+function field(x,z,w,d,phase){
+ box(x,.045,z,w,.09,d,cropSoil,ground);
+ for(let line=0;line<7;line++){
+  const px=x+(line-3)*w/7;
+  box(px,.088,z,w*.072,.075,d-.75,wood,ground);
+  for(let j=0;j<9;j++){
+   const pz=z+(j-4)*d/10;
+   const growing=(j+line+phase)%4!==0;
+   if(growing){
+    const position=(rng(j+line*9,phase)-.5)*.33;
+    cone(px+position,.27,pz,.17,.39,phase%2?straw:leaf,4,ground).rotation.z=position;
+   }else{
+    cyl(px,.197,pz,.22,.23,.23,straw,6,ground);
+    cyl(px,.197,pz,.234,.24,.046,oak,6,ground);
+   }
+  }
+ }
+ for(const px of [x-w/2,x+w/2]){
+  box(px,.142,z,.13,.22,d,bridgeDeck,ground);
+ }
+}
+field(11,29,8,11,1);field(21,29,8,11,2);field(12,41,10,8,3);field(-66,27,9,11,4);
+function marketCounter(x,z,kind){
+ for(const dx of [-.7,.7])for(const dz of [-.32,.32])box(x+dx,.48,z+dz,.126,.96,.129,oak,ground);
+ box(x,.95,z,1.65,.13,.85,bridgeDeck,ground);
+ for(let i=0;i<4;i++){
+  if(kind==='fish'){
+   const fish=mesh(new THREE.DodecahedronGeometry(.17,0),i%2?blue:steel,x-.58+i*.39,1.05,z-.025,ground);
+   fish.scale.set(.68,.55,1.55);
+   cone(x-.58+i*.39,1.04,z+.17,.081,.11,blue,3,ground).rotation.x=-Math.PI/2;
+  }else{
+   oval(ground,i%2?red:straw,x-.54+i*.36,1.08,z,.125,.105,.135);
+  }
+ }
+ for(const dx of [-.95,.95])box(x+dx,1.22,z-.36,.12,2.44,.12,oak,ground);
+ for(let i=0;i<6;i++)box(x-.84+i*.33,2.28,z,.328,.075,1.16,i%2?trim:roofBrown,ground).rotation.x=.14;
+ villageObstacles.push({x,z,a:.92,c:.47});
+}
+marketCounter(-6.45,18.8,'fish');marketCounter(-3.85,18.9,'produce');marketCounter(-58.8,14.7,'fish');
+for(const [x,z] of [[-7.55,18.8],[-2.65,19.3],[-60.15,14.7],[-32,18],[-28,47],[-72,42]]){
+ cyl(x,.38,z,.35,.37,.76,wood,10,ground);
+ for(const y of [.21,.58])cyl(x,y,z,.376,.379,.095,oak,10,ground);
+}
+for(const [x,z] of [[-48,-17],[-51,-25]]){
+ const g=new THREE.Group();ground.add(g);g.position.set(x,-.35,z);g.rotation.y=.26;
+ oval(g,wood,0,0,0,.58,.24,1.8);
+ oval(g,oak,0,.162,0,.465,.11,1.59);
+ for(const a of [-.72,.72])box(0,.22,a,.85,.085,.2,bridgeDeck,g);
+}
+for(const [x,z] of [[-41,-20],[-39,-19],[-40,-18]])box(x,.029,z,3.7,.13,.48,bridgeDeck,ground);
+
+const ridgeStone=[mat(0x858071),mat(0x928a78),mat(0x78766c)];
+for(const [x,z,k] of [[49,-16,1.25],[61,-19,1],[73,-12,1.5],[76,6,1.3],[81,16,1.4],[76,29,1],[68,47,1.15],[57,53,1.35],[-86,55,1.1],[-91,38,1.18],[-92,12,1.1]]){
+ const geometry=new THREE.DodecahedronGeometry(1,0);
+ const hill=mesh(geometry,ridgeStone[Math.round(x+z+200)%3],x,1.65*k,z,ground);
+ hill.scale.set(7.1*k,4*k,6*k);
+ hill.rotation.y=x*.23;
+ villageObstacles.push({x,z,a:5.8*k,c:4.7*k});
+}
+for(let i=0;i<48;i++){
+ const west=i<18;
+ const x=west?-87+rng(i,651)*38:41+rng(i,656)*35;
+ const z=west?(i%2?51+rng(i,686)*6:-5-rng(i,691)*11):-19+rng(i,674)*70;
+ if(!west&&((z>8&&z<17)||(z>34&&z<44)||Math.abs(x-65)<5))continue;
+ groundTree(x,z,1.04+rng(i,688)*.82);
+}
+markerLabel(ground,-6,3.15,14.5,'河谷集市');
+markerLabel(ground,-74,3.15,12,'西岸村落');
+markerLabel(ground,24,3.15,44,'风车农田');
+
+const villageHomes=[
+ [-34,22,1.00],[-24,22,.94],[-10,20.8,.86],[-35,32,1.12],[-24,32,1.04],
+ [-35,45,.92],[-24,45,.95],[-11,45,1.1],[-4,42,.86],[-35,2,1.13],[-24,2,1.01],
+ [-61,19,1.02],[-70,20,.94],[-79,22,1.14],[-63,6,.89],[-79,5,1.07],[-80,34,.92],
+ [-61,33,.92],[-68,47,1.06],[-79,47,1.02],[8.4,19,.96],[17,19,1.02],[31,23,1.11],
+ [36,34,.97],[36,42,.86],[46,39,1.05]
+];
+villageHomes.forEach(([x,z,k],i)=>house(x,z,k,i));
+for(const {roof} of houseRoofs){
+ batchVillageMeshes(roof);
+ batchVillageMeshes(roof.parent);
+}
+batchVillageMeshes(ground,ground.children.slice(districtStart));
 const dock=buildWaterhouse();
 box(shore.x,.02,9.1,2.7,.04,4.1,track,ground);
 
@@ -755,6 +1053,7 @@ animal('sheep',-7.8,32.2,2.3);animal('sheep',-5,26.3,1.6);
 animal('hen',-4.6,29.7,4);animal('hen',-7.8,25.7,5.2);animal('hen',-6.3,34,3.4);
 
 const meadowFog=scene.fog;
+const overviewHaze=new THREE.Fog(0xeaf0ee,185,380);
 const forestHaze=new THREE.Fog(0x9baca7,12,56);
 const skyDay=new THREE.Color(0xeaf0ee),skyNight=new THREE.Color(0x222d49);
 const fogDay=new THREE.Color(0xaebeb4),fogNight=new THREE.Color(0x2a3348);
@@ -772,8 +1071,8 @@ function updateWorldLife(time){
  const clock=`${hour>=6&&hour<18?'白天':'夜晚'} ${String(Math.floor(hour)).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
  if(clockLabel.textContent!==clock)clockLabel.textContent=clock;
  const p=hero.g.position;
- const forest=onGround&&p.z>54&&p.z<169&&p.x>-90&&p.x<52;
- scene.fog=forest?forestHaze:meadowFog;
+ const forest=onGround&&!villageOverview&&p.z>54&&p.z<169&&p.x>-90&&p.x<52;
+ scene.fog=villageOverview?overviewHaze:forest?forestHaze:meadowFog;
  scene.background.copy(skyNight).lerp(skyDay,daylight);
  scene.fog.color.copy(forest?fogNight:skyNight).lerp(forest?fogDay:skyDay,daylight);
  hemisphere.intensity=.76+daylight*.89;
@@ -783,6 +1082,7 @@ function updateWorldLife(time){
  sun.position.copy(sun.target.position).add(new THREE.Vector3(-12,28,16));
  for(const material of litWindows)material.emissiveIntensity=.31+(1-daylight)*1.16;
  dock.rotor.rotation.z=time*.72;
+ villageMills.forEach((mill,i)=>{mill.rotation.z=time*(.48+i*.07)+i});
  dock.boat.position.y=.13+Math.sin(time*1.65)*.039;
  dock.boat.rotation.z=Math.sin(time*.9)*.045;
  for(const a of animals){
@@ -907,6 +1207,10 @@ function refreshStatus(){
  status.style.display='block';
 }
 function focusHero(){
+ villageOverview=false;
+ island.visible=true;
+ camera.fov=39;
+ camera.updateProjectionMatrix();
  const p=hero.g.getWorldPosition(new THREE.Vector3());
  controls.target.copy(p).add(new THREE.Vector3(0,1.1,0));
  camera.position.copy(controls.target).add(new THREE.Vector3(4,8,onGround?-14:16));
@@ -936,7 +1240,7 @@ function updateAction(){
  const p=hero.g.position;
  const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p);
  const conversation=gate?null:nearbyConversation(p);
- travel.hidden=!dialog.hidden||!(chest||gate||opportunity||conversation);
+ travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||opportunity||conversation);
  if(travel.hidden)return;
  let label;
  if(chest)label='打开宝箱';
@@ -1017,6 +1321,9 @@ function canWalk(x,z){
  if(!onGround)return Math.abs(x-pool.x)>=pool.w/2+.24||Math.abs(z-pool.z)>=pool.d/2+.24;
  if(Math.abs(x-pasture.x)<pasture.w/2+.28&&Math.abs(z-pasture.z)<pasture.d/2+.28)return false;
  if(Math.abs(x-shore.x)<2.64&&z>shore.z-2.12&&z<shore.z+2.04)return false;
+ const banks=riverBanks(z);
+ if(banks&&x>banks[0]-.29&&x<banks[1]+.29&&!bridgeCrossings.some(crossing=>Math.abs(z-crossing)<1.41))return false;
+ if(villageObstacles.some(o=>Math.abs(x-o.x)<o.a+.24&&Math.abs(z-o.z)<o.c+.24))return false;
  const onDeck=Math.abs(x-deck.x)<deck.w/2-.32&&Math.abs(z-deck.z)<deck.d/2-.34;
  const overWater=(x-30)**2/144+(z+9)**2/75<=1.05;
  return (!overWater||onDeck)&&!houseWalls.some(w=>Math.abs(x-w.x)<w.a+.32&&Math.abs(z-w.z)<w.c+.32);
@@ -1025,6 +1332,7 @@ function actors(t,dt){
  const x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));
  let moving=false;
  if(dialog.hidden&&(x||z)){
+  if(villageOverview)focusHero();
   const forward=camera.position.clone().sub(controls.target);
   forward.y=0;
   forward.normalize();
@@ -1038,7 +1346,11 @@ function actors(t,dt){
   if(nz!==p.z&&canWalk(p.x,nz)){p.z=nz;moving=true}
   hero.g.rotation.y=Math.atan2(v.x,v.z);
  }
- hero.g.position.y=onGround&&Math.abs(hero.g.position.x-deck.x)<deck.w/2&&Math.abs(hero.g.position.z-deck.z)<deck.d/2?.18:0;
+ const p=hero.g.position;
+ const dockFloor=Math.abs(p.x-deck.x)<deck.w/2&&Math.abs(p.z-deck.z)<deck.d/2;
+ const banks=onGround?riverBanks(p.z):null;
+ const bridgeFloor=banks&&p.x>banks[0]-1.34&&p.x<banks[1]+1.34&&bridgeCrossings.some(z=>Math.abs(z-p.z)<1.69);
+ p.y=onGround?(dockFloor?.18:bridgeFloor?.135:0):0;
  gait(hero,t,moving);for(const h of houseRoofs){h.roof.visible=!(onGround&&Math.abs(hero.g.position.x-h.x)<h.w/2&&Math.abs(hero.g.position.z-h.z)<h.d/2)}for(const n of lowerNPCs){n.g.position.x=n.x+Math.sin(t*.5+n.phase)*1.2;n.g.rotation.y=Math.cos(t*.5+n.phase)>0?Math.PI/2:-Math.PI/2;gait(n,t+n.phase,true)}for(const n of npcs){const walk=n.role==='resident';if(walk){n.g.position.x=n.x+Math.sin(t*.65+n.phase)*.75;n.g.position.z=n.z+Math.cos(t*.65+n.phase)*.35;n.g.rotation.y=Math.atan2(Math.cos(t*.65+n.phase)*.75,-Math.sin(t*.65+n.phase)*.35)}else n.g.rotation.y=.2*Math.sin(t+n.phase);gait(n,t+n.phase,walk)}}
 
 island.scale.set(islandWidthScale,1,islandWidthScale);
@@ -1048,6 +1360,23 @@ document.querySelector('#tip strong').textContent='森林村庄 · 地面大陆'
 document.querySelector('#tip small').textContent='WASD / 方向键移动 · E 互动 · 鼠标旋转';
 refreshStatus();
 showNotice('沿村道穿过山村，进入森林寻找钥匙或金币。登岛关口在村口。');
+const overviewButton=document.createElement('button');
+overviewButton.textContent='村庄鸟瞰';
+overviewButton.style.cssText='position:fixed;right:14px;top:69px;z-index:5;padding:9px 12px;border:1px solid #fff;border-radius:10px;background:#fff4da;color:#34473e;font-weight:700;cursor:pointer';
+document.body.append(overviewButton);
+function setOverviewProjection(){
+ camera.fov=Math.min(96,2*THREE.MathUtils.radToDeg(Math.atan(.49/Math.min(1,camera.aspect/1.35))));
+ camera.updateProjectionMatrix();
+}
+overviewButton.onclick=()=>{
+ if(villageOverview){focusHero();return}
+ villageOverview=true;
+ island.visible=false;
+ controls.target.set(-6,ground.position.y,16);
+ camera.position.set(5,ground.position.y+125,108);
+ setOverviewProjection();
+ controls.update();
+};
 let time=0,lastFrame=performance.now();
 function animate(){
  requestAnimationFrame(animate);
@@ -1064,6 +1393,9 @@ function animate(){
  updateWorldLife(time);
  updateMonsters(time,dt);
  updateAction();
+ overviewButton.hidden=!onGround;
+ const overviewLabel=villageOverview?'返回角色视角':'村庄鸟瞰';
+ if(overviewButton.textContent!==overviewLabel)overviewButton.textContent=overviewLabel;
  clouds.position.x=Math.sin(time*.14)*.32;
  island.position.y=Math.sin(time*.25)*.10;
  controls.update();
@@ -1071,7 +1403,7 @@ function animate(){
 }
 animate();
 document.getElementById('reset').addEventListener('click',focusHero);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});document.getElementById('loading').classList.add('hide');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;if(villageOverview)setOverviewProjection();else camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});document.getElementById('loading').classList.add('hide');
 }
 boot().catch(e=>{console.error(e);const l=document.getElementById('loading');l.style.zIndex=100;l.innerHTML='<div style="text-align:center;padding:24px">3D 场景加载失败，请检查网络或浏览器 WebGL 支持。<br><button onclick="location.reload()" style="margin:20px;padding:12px 24px">重新加载</button></div>'});
 </script></body></html>
