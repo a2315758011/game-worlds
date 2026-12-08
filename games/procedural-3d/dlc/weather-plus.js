@@ -1,4 +1,4 @@
-// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨
+// 天气加强包（weather-plus）：下雪 / 起雾 / 雷暴 / 流星雨 / 区域氛围（密林落叶·岩场浮尘）
 // 接线：import('./dlc/weather-plus.js') → initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer,isTouch,onRain})
 // 返回 {tick(dt), setWeather(name), getWeather()}；纯逻辑（fogFactor/lightningGap/weatherRules）单独导出供测试。
 // 约束：不改 index.html、不改其他模块；雨的渲染统一由 quick-fun 承担（onRain 钩子通知开关）；粒子手机端减半；加载失败不阻塞游戏。视觉待真机验收。
@@ -26,6 +26,26 @@ export function weatherRules(state, action){
   }
   if(action.type==='autoRain'){ s.rain=action.on; }
   return s;
+}
+
+// ---------- 纯逻辑：区域氛围（美术硬门槛④区域有别——密林落叶/岩场浮尘，常驻低频粒子） ----------
+// 区域坐标与 index.html buildWorld 散布区一致：西北密林(-24,-24)、东南岩石露头(24,-24)
+export const AMBIENT_REGIONS=[
+  {id:'forest', cx:-24, cz:-24, rIn:12, rOut:24},
+  {id:'rock',   cx:24,  cz:-24, rIn:8,  rOut:18},
+];
+// 玩家距区域中心 dist→淡入淡出系数：rIn 内全开，rOut 外全关，中间线性
+export function ambientFade(dist, rIn, rOut){
+  if(!(dist>=0)||!(rOut>rIn)) return 0;
+  return Math.max(0, Math.min(1, (rOut-dist)/(rOut-rIn)));
+}
+// 玩家所在区域：返回 {id, fade} 或 null（不在任何氛围区）
+export function regionAt(x, z){
+  for(const r of AMBIENT_REGIONS){
+    const d=Math.hypot(x-r.cx, z-r.cz);
+    if(d<=r.rOut) return {id:r.id, fade:ambientFade(d, r.rIn, r.rOut)};
+  }
+  return null;
 }
 
 // ---------- 浏览器初始化 ----------
@@ -190,6 +210,74 @@ export function initWeatherPlus(ctx){
     }
   }
 
+  // ---- 区域氛围粒子：密林落叶 + 岩场浮尘（常驻，按玩家距离淡入淡出；沙盒地图自动关闭） ----
+  // 沙盒探测：index.html 沙盒模式会挂 window.__sbSaveNow/__sbTouch，联机岛屿世界没有——沙盒地图没有密林/岩场坐标，粒子全关
+  const inSandbox=()=>typeof window!=='undefined'&&!!(window.__sbSaveNow||window.__sbTouch);
+  const LN=isTouch?18:36, L_TOP=7.5;
+  const lGeo=new THREE.BufferGeometry();
+  const lPos=new Float32Array(LN*3), lPh=new Float32Array(LN), lSpd=new Float32Array(LN);
+  for(let i=0;i<LN;i++){
+    lPos[i*3]=-10-Math.random()*28; lPos[i*3+1]=Math.random()*L_TOP; lPos[i*3+2]=-10-Math.random()*28;
+    lPh[i]=Math.random()*Math.PI*2; lSpd[i]=0.45+Math.random()*0.5;
+  }
+  lGeo.setAttribute('position',new THREE.BufferAttribute(lPos,3));
+  const leaves=new THREE.Points(lGeo,new THREE.PointsMaterial({color:0x8fae5a,size:.22,transparent:true,opacity:0,depthWrite:false}));
+  leaves.frustumCulled=false; leaves.visible=false; scene.add(leaves);
+  let leafFade=0;
+  function tickLeaves(dt){
+    const reg=inSandbox()?null:regionAt(getPlayer()[0],getPlayer()[1]);
+    leafFade+=((reg&&reg.id==='forest'?reg.fade:0)-leafFade)*Math.min(1,dt*1.6);
+    leaves.material.opacity=leafFade*0.62;
+    leaves.visible=leafFade>0.02;
+    if(!leaves.visible)return;
+    const arr=lGeo.attributes.position.array;
+    for(let i=0;i<LN;i++){
+      lPh[i]+=dt*1.6;
+      arr[i*3+1]-=lSpd[i]*dt;
+      arr[i*3]+=Math.sin(lPh[i])*dt*0.5;
+      if(arr[i*3+1]<0.35){ // 落到近地面即回树冠层，避免穿地
+        arr[i*3+1]=L_TOP;
+        arr[i*3]=-10-Math.random()*28; arr[i*3+2]=-10-Math.random()*28;
+      }
+      if(arr[i*3]>-10||arr[i*3]<-38)arr[i*3]=-10-Math.random()*28; // 摆动漂出林区就回笼，落叶不出林
+      if(arr[i*3+2]>-10||arr[i*3+2]<-38)arr[i*3+2]=-10-Math.random()*28;
+    }
+    lGeo.attributes.position.needsUpdate=true;
+  }
+  const DN=isTouch?12:24, D_TOP=4;
+  const dGeo=new THREE.BufferGeometry();
+  const dPos=new Float32Array(DN*3), dPh=new Float32Array(DN), dSpd=new Float32Array(DN);
+  for(let i=0;i<DN;i++){
+    dPos[i*3]=24+(Math.random()*2-1)*11; dPos[i*3+1]=0.4+Math.random()*(D_TOP-0.4); dPos[i*3+2]=-24+(Math.random()*2-1)*11;
+    dPh[i]=Math.random()*Math.PI*2; dSpd[i]=0.1+Math.random()*0.15;
+  }
+  dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
+  const dust=new THREE.Points(dGeo,new THREE.PointsMaterial({color:0xd9c9a2,size:.09,transparent:true,opacity:0,depthWrite:false}));
+  dust.frustumCulled=false; dust.visible=false; scene.add(dust);
+  let dustFade=0;
+  function tickDust(dt){
+    const reg=inSandbox()?null:regionAt(getPlayer()[0],getPlayer()[1]);
+    dustFade+=((reg&&reg.id==='rock'?reg.fade:0)-dustFade)*Math.min(1,dt*1.6);
+    dust.material.opacity=dustFade*0.38;
+    dust.visible=dustFade>0.02;
+    if(!dust.visible)return;
+    const arr=dGeo.attributes.position.array;
+    for(let i=0;i<DN;i++){
+      dPh[i]+=dt*0.9;
+      arr[i*3+1]+=dSpd[i]*dt;
+      arr[i*3]+=Math.sin(dPh[i])*dt*0.3;
+      arr[i*3+2]+=Math.cos(dPh[i]*0.7)*dt*0.3;
+      if(arr[i*3+1]>D_TOP){ // 飘过顶后回地面附近，模拟持续扬尘
+        arr[i*3+1]=0.4;
+        arr[i*3]=24+(Math.random()*2-1)*11; arr[i*3+2]=-24+(Math.random()*2-1)*11;
+      }
+      if(Math.abs(arr[i*3]-24)>11)arr[i*3]=24+(Math.random()*2-1)*11; // 漂出岩场就回笼
+      if(Math.abs(arr[i*3+2]+24)>11)arr[i*3+2]=-24+(Math.random()*2-1)*11;
+    }
+    dGeo.attributes.position.needsUpdate=true;
+  }
+  function tickAmbient(dt){ tickLeaves(dt); tickDust(dt); }
+
   // ---- 按钮 ----
   if(typeof document!=='undefined'&&!document.getElementById('wpBtns')){
     const box=document.createElement('div');
@@ -208,6 +296,7 @@ export function initWeatherPlus(ctx){
     tickFog(dt);
     tickStorm(dt);
     tickMeteor(dt);
+    tickAmbient(dt);
   }
   function setWeather(name){
     const map={snow:'snow',fog:'fog',storm:'storm',meteor:'meteor'};

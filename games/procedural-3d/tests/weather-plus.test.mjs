@@ -16,6 +16,62 @@ console.log('套件：天气加强包weather-plus');
 // 导出完整
 ok(typeof wp.fogFactor==='function'&&typeof wp.lightningGap==='function'&&typeof wp.weatherRules==='function'&&typeof wp.initWeatherPlus==='function','导出 fogFactor/lightningGap/weatherRules/initWeatherPlus');
 
+// ---------- 区域氛围：淡入淡出/区域判定/沙盒关闭（美术硬门槛④区域有别） ----------
+ok(Array.isArray(wp.AMBIENT_REGIONS)&&wp.AMBIENT_REGIONS.length===2,'导出 AMBIENT_REGIONS 两区域');
+ok(typeof wp.ambientFade==='function'&&typeof wp.regionAt==='function','导出 ambientFade/regionAt');
+ok(Math.abs(wp.ambientFade(0,12,24)-1)<1e-9&&Math.abs(wp.ambientFade(12,12,24)-1)<1e-9,'rIn 内全开');
+ok(wp.ambientFade(24,12,24)===0&&wp.ambientFade(30,12,24)===0,'rOut 外全关');
+ok(Math.abs(wp.ambientFade(18,12,24)-0.5)<1e-9,'中点线性 0.5');
+ok(wp.ambientFade(-1,12,24)===0&&wp.ambientFade(NaN,12,24)===0&&wp.ambientFade(5,24,12)===0,'非法入参安全归零');
+{
+  const f=wp.AMBIENT_REGIONS.find(r=>r.id==='forest'), r=wp.AMBIENT_REGIONS.find(r=>r.id==='rock');
+  ok(f&&f.cx===-24&&f.cz===-24,'密林区中心(-24,-24)与index.html散布区一致');
+  ok(r&&r.cx===24&&r.cz===-24,'岩场区中心(24,-24)与index.html散布区一致');
+  const inF=wp.regionAt(-24,-24);
+  ok(inF&&inF.id==='forest'&&inF.fade===1,'密林中心判为forest全开');
+  const inR=wp.regionAt(24,-24);
+  ok(inR&&inR.id==='rock'&&inR.fade===1,'岩场中心判为rock全开');
+  ok(wp.regionAt(0,4.6)===null,'出生广场不在任何氛围区');
+  ok(wp.regionAt(0,0)===null,'岛中心(0,0)不在任何氛围区');
+}
+{
+  // 玩家进密林：落叶淡入；回广场：淡出；沙盒探测：全关
+  const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0xcfe4ea,40,140);
+  const sun=new THREE.DirectionalLight(0xffffff,2.4); scene.add(sun);
+  const skyMat={uniforms:{}};
+  const camera=new THREE.PerspectiveCamera(48,1,0.1,400);
+  let px=0,pz=4.6;
+  const api=wp.initWeatherPlus({THREE,scene,sun,skyMat,hemi:null,camera,toast:()=>{},getPlayer:()=>[px,pz],isTouch:true});
+  // 沙盒探测开启时粒子不出现
+  globalThis.window={__sbSaveNow:1};
+  px=-24; pz=-24;
+  for(let i=0;i<120;i++)api.tick(1/60);
+  ok(scene.children.every(o=>!(o.isPoints&&o.visible)),'沙盒地图氛围粒子全关');
+  globalThis.window=undefined;
+  // 岛屿世界：密林内落叶淡入
+  for(let i=0;i<180;i++)api.tick(1/60);
+  const leaves=scene.children.find(o=>o.isPoints&&o.visible&&o.material.color.getHex()===0x8fae5a);
+  ok(!!leaves&&leaves.material.opacity>0.3,'密林内落叶粒子淡入（opacity>0.3）');
+  const lArr=leaves.geometry.attributes.position.array;
+  ok(lArr.length/3===(18),'手机档落叶18粒');
+  let inBox=true;
+  for(let i=0;i<lArr.length;i+=3){ if(lArr[i]>-10||lArr[i+2]>-10){inBox=false;break;} }
+  ok(inBox,'落叶全部落在西北密林散布区内');
+  // 回广场：两套粒子都淡出
+  px=0; pz=4.6;
+  for(let i=0;i<240;i++)api.tick(1/60);
+  ok(scene.children.every(o=>!(o.isPoints&&o.visible&&o.material.opacity>0.02)),'离开区域后氛围粒子淡出隐藏');
+  // 岩场浮尘淡入
+  px=24; pz=-24;
+  for(let i=0;i<180;i++)api.tick(1/60);
+  const dust=scene.children.find(o=>o.isPoints&&o.visible&&o.material.color.getHex()===0xd9c9a2);
+  ok(!!dust&&dust.material.opacity>0.15,'岩场内浮尘粒子淡入（opacity>0.15）');
+  const dArr=dust.geometry.attributes.position.array;
+  let dBox=true;
+  for(let i=0;i<dArr.length;i+=3){ if(dArr[i+1]>4||dArr[i+1]<0.3){dBox=false;break;} }
+  ok(dBox,'浮尘高度始终在0.3~4米近地层');
+}
+
 // 雾浓度：开启趋近0.028，关闭趋近0，连续不跳变
 let f=0;
 for(let i=0;i<200;i++)f=wp.fogFactor(true,f,1/60);
