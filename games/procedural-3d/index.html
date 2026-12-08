@@ -875,8 +875,19 @@ function updateStats(){
   if(chip) chip.textContent=`物体 ${pickables.length}`;
 }
 function toast(msg,ms){
-  const el=document.querySelector('#toast'); el.textContent=msg; el.style.opacity=1;
-  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.opacity=0,ms||1100);
+  const el=document.querySelector('#toast');
+  const now=performance.now();
+  ms=ms||1100;
+  if(!toast._direct&&toast.busyUntil&&now<toast.busyUntil){ // 0517反馈闭环：同拍多条toast依次排队显示，不再互相覆盖（如稀有采集+隐藏成就同拍）
+    const at=toast.busyUntil+50;
+    toast.busyUntil=at+ms;
+    setTimeout(()=>{toast._direct=true;toast(msg,ms);},at-now);
+    return;
+  }
+  toast._direct=false;
+  toast.busyUntil=now+ms+350;
+  el.textContent=msg; el.style.opacity=1;
+  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.opacity=0,ms);
 }
 function randomPosition(){
   const a=rand()*Math.PI*2, r=2+rand()*8;
