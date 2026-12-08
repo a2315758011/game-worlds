@@ -4635,5 +4635,20 @@ console.log('套件115：全岛近景细节层');
   ok(html.includes('for(const o of pebbles){world.remove(o);disposeObject(o);}'),'碎石随 clearDynamic 一并清理（重建世界不残留堆积）');
   ok(html.includes('mesh.position.set(x,groundY(x,z)+.08*scale,z);'),'碎石贴地（groundY+偏移）');
 }
+// ---------- 套件116：美术线第7轮 全岛野花点缀层（源码结构断言） ----------
+console.log('套件116：全岛野花点缀层');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('const FLOWER_N=isTouch?30:55;'),'野花层手机档减量（30，桌面55）');
+  ok(html.includes('makeWildFlower(wx,wz);'),'全岛野花走 makeWildFlower 纯函数生成');
+  ok(html.includes('if(Math.hypot(wx,wz-4.6)<5) continue;')&&html.includes('if(Math.hypot(wx,wz-4)<2.8) continue;')&&html.includes("if(Math.abs(wx)<4 && wz>-4 && wz<2) continue;"),'广场/传送阵/村子三区避让');
+  ok(html.includes("const wildflowers=[]; // 全岛野花点缀"),'野花为纯装饰独立数组');
+  ok(!html.includes("register(g,'野花')")&&html.includes('world.add(g); wildflowers.push(g); return g;'),'野花不注册进 pickables（不污染选中/统计/橡皮擦）');
+  ok(html.includes('for(const o of wildflowers){world.remove(o);disposeObject(o);}'),'野花随 clearDynamic 一并清理（重建世界不残留堆积）');
+  ok(html.includes('g.matrixAutoUpdate=false; g.updateMatrix();')&&html.includes('g.traverse(n=>{n.castShadow=false;})'),'野花静态矩阵+全关投影（手机性能）');
+  ok(html.includes("const WILDFLOWER_COLORS=['#ffffff','#ffe08a','#c9b6ff','#ffb3c1'];"),'四色野花调色板（白/黄/淡紫/粉）');
+  ok(html.includes("sharedMat('wild.petal.'+color"),'花瓣材质按色共享（不逐花新建材质）');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

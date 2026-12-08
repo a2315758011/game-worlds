@@ -629,6 +629,22 @@ function makePebble(x,z,scale=1){
   world.add(mesh); pebbles.push(mesh); return mesh;
 }
 const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatShading:true});
+const wildflowers=[]; // 全岛野花点缀（美术线第7轮）：纯装饰不进 pickables，随 clearDynamic 一并清理
+const WILDFLOWER_COLORS=['#ffffff','#ffe08a','#c9b6ff','#ffb3c1']; // 白/黄/淡紫/粉 四色野花
+function makeWildFlower(x,z){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
+  const color=WILDFLOWER_COLORS[Math.floor(rand()*WILDFLOWER_COLORS.length)];
+  const stem=new THREE.Mesh(sharedGeo('flower.stem',()=>new THREE.CylinderGeometry(.03,.04,.4,5)),mats.leaf1);
+  stem.position.y=.2; g.add(stem);
+  const petal=new THREE.Mesh(sharedGeo('flower.petal',()=>new THREE.SphereGeometry(.16,8,6)),
+    sharedMat('wild.petal.'+color,()=>new THREE.MeshStandardMaterial({color,roughness:.6})));
+  petal.position.y=.46; petal.scale.set(1,.5,1); g.add(petal);
+  const core=new THREE.Mesh(sharedGeo('flower.core',()=>new THREE.SphereGeometry(.09,8,6)),sharedMat('flower.core',()=>new THREE.MeshStandardMaterial({color:0xffe08a,roughness:.6})));
+  core.position.y=.5; g.add(core);
+  g.rotation.y=rand()*3; g.castShadow=false; g.traverse(n=>{n.castShadow=false;});
+  g.matrixAutoUpdate=false; g.updateMatrix();
+  world.add(g); wildflowers.push(g); return g;
+}
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,DIRT_TOP-0.05,z);
@@ -657,6 +673,8 @@ function clearDynamic(){
   pickables.length=0; selected=null;
   for(const o of pebbles){world.remove(o);disposeObject(o);}
   pebbles.length=0;
+  for(const o of wildflowers){world.remove(o);disposeObject(o);}
+  wildflowers.length=0;
 }
 function disposeObject(o){
   o.traverse?.(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();});
@@ -727,6 +745,15 @@ function buildWorld(){
     if(Math.hypot(px,pz-4)<2.8) continue;
     if(Math.abs(px)<4 && pz>-4 && pz<2) continue;
     makePebble(px,pz,.16+rand()*.18); // 碎石：远小于露头岩石，纯贴地细节
+  }
+  // 野花点缀层（美术线第7轮）：全岛四色小野花，手机档减量；追加在既有散布后不扰动种子序列
+  const FLOWER_N=isTouch?30:55;
+  for(let i=0;i<FLOWER_N;i++){
+    const wx=(rand()*2-1)*42, wz=(rand()*2-1)*42;
+    if(Math.hypot(wx,wz-4.6)<5) continue; // 广场周围留空
+    if(Math.hypot(wx,wz-4)<2.8) continue; // 地面传送阵周围留空
+    if(Math.abs(wx)<4 && wz>-4 && wz<2) continue; // 村子让路
+    makeWildFlower(wx,wz);
   }
   updateStats(); toast('世界已重新生成');
   try{ ensureCastle(); }catch(e){}
