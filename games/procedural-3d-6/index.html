@@ -3230,13 +3230,19 @@ const SY = { x: -110, z: -110 };
 
   // ===== 环境反射：渐变等距贴图 → PMREM，仅四合院材质使用 =====
   const envTex = (() => {
-    const c = document.createElement('canvas'); c.width = 16; c.height = 64;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const g = c.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 0, 64);
-    gr.addColorStop(0, '#b7d6ec'); gr.addColorStop(0.48, '#e6eef2');
-    gr.addColorStop(0.6, '#c9c3b0'); gr.addColorStop(1, '#666b62');
-    g.fillStyle = gr; g.fillRect(0, 0, 16, 64);
+    const gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#5f91bd'); gr.addColorStop(0.34, '#a9c9df');
+    gr.addColorStop(0.49, '#e5e8df'); gr.addColorStop(0.54, '#c7c0ad');
+    gr.addColorStop(0.72, '#817d70'); gr.addColorStop(1, '#3c443f');
+    g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    const glow = g.createRadialGradient(350, 48, 2, 350, 48, 54);
+    glow.addColorStop(0, 'rgba(255,246,220,0.95)'); glow.addColorStop(0.18, 'rgba(255,238,198,0.48)');
+    glow.addColorStop(1, 'rgba(255,238,198,0)');
+    g.fillStyle = glow; g.fillRect(285, 0, 130, 110);
     const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
     t.mapping = THREE.EquirectangularReflectionMapping;
     const pm = new THREE.PMREMGenerator(renderer);
     const env = pm.fromEquirectangular(t).texture;
@@ -3287,18 +3293,51 @@ const SY = { x: -110, z: -110 };
     const key = pbr._id + '|' + rx + '|' + ry + '|' + JSON.stringify(extra);
     if (_tc[key]) return _tc[key].clone();
     const set = ['map', 'normalMap', 'roughnessMap', 'aoMap'].map(k => {
-      const t = pbr[k].clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return t;
+      const t = pbr[k].clone(); t.repeat.set(rx, ry); t.channel = 0; t.needsUpdate = true;
+      if (pbr._clones && pbr._clones[k]) pbr._clones[k].push(t);
+      return t;
     });
     const m = new THREE.MeshStandardMaterial({
       map: set[0], normalMap: set[1], roughnessMap: set[2], aoMap: set[3],
       aoMapIntensity: 1.0, envMap: envTex, envMapIntensity: 0.35, roughness: 1.0, ...extra
     });
+    m.normalScale.set(pbr.normalStrength || 0.58, pbr.normalStrength || 0.58);
+    m.aoMapIntensity = 0.72;
     _tc[key] = m;
     return m.clone();
   }
 
+  // 真实 PBR 贴图加载器：CC0 1K 源图转 WebP，加载失败回退原有程序材质。
+  const pbrTextureLoader = new THREE.TextureLoader();
+  function loadPBRSet(id, folder, fallback, normalStrength = 0.58) {
+    const clones = { map: [], normalMap: [], roughnessMap: [], aoMap: [] };
+    const loadMap = (file, key, srgb = false) => {
+      const tex = new THREE.Texture();
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      pbrTextureLoader.load("./assets/siheyuan/pbr/" + folder + "/" + file + ".webp", loaded => {
+        tex.image = loaded.image; tex.needsUpdate = true;
+        for (const clone of clones[key]) { clone.image = loaded.image; clone.needsUpdate = true; }
+        loaded.dispose();
+      }, undefined, () => {
+        tex.image = fallback[key].image; tex.needsUpdate = true;
+        for (const clone of clones[key]) { clone.image = fallback[key].image; clone.needsUpdate = true; }
+        console.warn("[siheyuan-pbr] fallback:", id, file);
+      });
+      return tex;
+    };
+    return {
+      _id: id, _clones: clones, normalStrength,
+      map: loadMap("basecolor", "map", true),
+      normalMap: loadMap("normal", "normalMap"),
+      roughnessMap: loadMap("roughness", "roughnessMap"),
+      aoMap: loadMap("ao", "aoMap")
+    };
+  }
+
   // ---- 灰砖（错缝砌法，砖块灰度差异 + 磨损） ----
-  const brickPBR = makePBR(512, { normalStr: 3.2, _id: 'brick',
+  let brickPBR = makePBR(512, { normalStr: 3.2, _id: 'brick',
     albedo(g, S) {
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(97);
       g.fillStyle = '#57534c'; g.fillRect(0, 0, S, S);
@@ -3328,7 +3367,7 @@ const SY = { x: -110, z: -110 };
     }
   });
   // ---- 屋面瓦（板瓦底面：纵向瓦垄 + 横向搭接茬口 + 苔痕） ----
-  const roofPBR = makePBR(512, { normalStr: 3.6, _id: 'roof',
+  let roofPBR = makePBR(512, { normalStr: 3.6, _id: 'roof',
     albedo(g, S) {
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(31);
       g.fillStyle = '#4a505e'; g.fillRect(0, 0, S, S);
@@ -3371,7 +3410,7 @@ const SY = { x: -110, z: -110 };
     }
   });
   // ---- 红漆木（柱/门/窗框，竖向木纹） ----
-  const woodPBR = makePBR(256, { normalStr: 1.6, _id: 'wood',
+  let woodPBR = makePBR(256, { normalStr: 1.6, _id: 'wood',
     albedo(g, S) {
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(7);
       g.fillStyle = '#8c2c1e'; g.fillRect(0, 0, S, S);
@@ -3394,7 +3433,7 @@ const SY = { x: -110, z: -110 };
     rough(g, S) { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, S, S); }
   });
   // ---- 白灰墙心（细腻噪点） ----
-  const plasterPBR = makePBR(256, { normalStr: 0.8, _id: 'plaster',
+  let plasterPBR = makePBR(256, { normalStr: 0.8, _id: 'plaster',
     albedo(g, S) {
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(55);
       g.fillStyle = '#ddd6c6'; g.fillRect(0, 0, S, S);
@@ -3414,7 +3453,7 @@ const SY = { x: -110, z: -110 };
     }
   });
   // ---- 青石板（大板错缝 + 裂纹磨损） ----
-  const stonePBR = makePBR(512, { normalStr: 2.6, _id: 'stone',
+  let stonePBR = makePBR(512, { normalStr: 2.6, _id: 'stone',
     albedo(g, S) {
       const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(11);
       g.fillStyle = '#6e6a62'; g.fillRect(0, 0, S, S);
@@ -3454,8 +3493,15 @@ const SY = { x: -110, z: -110 };
     }
   });
 
+  // 用真实摄影测量/程序化 CC0 PBR 材质替换运行时简化 Canvas 贴图。
+  brickPBR = loadPBRSet('brick', 'brick', brickPBR, 0.62);
+  roofPBR = loadPBRSet('roof', 'roof', roofPBR, 0.52);
+  woodPBR = loadPBRSet('wood', 'wood', woodPBR, 0.48);
+  plasterPBR = loadPBRSet('plaster', 'plaster', plasterPBR, 0.28);
+  stonePBR = loadPBRSet('stone', 'stone', stonePBR, 0.52);
+
   // ===== 曲面庑殿瓦顶：板瓦曲面 + 筒瓦阵列 + 正脊鸱吻 + 垂脊 + 椽子 =====
-  const tileMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, envMap: envTex, envMapIntensity: 0.3 });
+  const tileMat = syMat(roofPBR, 0.22, 0.22, { color: 0xffffff, roughness: 0.88, envMapIntensity: 0.22 });
   function syRoof(w, d, o = {}) {
     const oh = o.overhang ?? 0.75, hw = w / 2 + oh, hd = d / 2 + oh;
     const rise = o.rise ?? 1.5, lift = o.lift ?? 0.22;
@@ -3509,7 +3555,7 @@ const SY = { x: -110, z: -110 };
           P.set(x, surf(x, z) + 0.045, z);
           M.compose(P, Q, SC);
           tiles.setMatrixAt(i, M);
-          const v = 0.30 + Math.sin(i * 12.9898) * 0.07;
+          const v = 0.88 + Math.sin(i * 12.9898) * 0.045;
           tiles.setColorAt(i, C.setRGB(v, v + 0.015, v + 0.05));
         }
         tiles.castShadow = true;
@@ -3539,7 +3585,7 @@ const SY = { x: -110, z: -110 };
     // 椽子：檐口一圈（出檐下方可见）
     if (SYQ >= 1) {
       const rGeo = new THREE.CylinderGeometry(0.034, 0.034, oh + 0.5, 6);
-      const rMat = syMat(woodPBR, 1, 1, { color: 0xb08050 });
+      const rMat = syMat(woodPBR, 1, 1, { color: 0x5a3e2e });
       const spots = []; // [x, z, 轴向: 'z'|'x']
       const nR = Math.floor(2 * hw / 0.28);
       for (let i = 0; i <= nR; i++) {
@@ -3602,11 +3648,11 @@ const SY = { x: -110, z: -110 };
   }
 
   // ===== 台基 =====
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, 0.14, D + 1.6), syMat(stonePBR, 8, 7));
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, 0.14, D + 1.6), syMat(stonePBR, 8, 7, { color: 0xc0c6c9 }));
   slab.position.y = 0.07; slab.receiveShadow = true; syG.add(slab);
 
   // ===== 院墙（南墙留门洞）+ 瓦檐墙帽 =====
-  const wallM = syMat(brickPBR, 6, 1.4);
+  const wallM = syMat(brickPBR, 23, 2.2);
   const wall = (w2, d2, px, pz) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w2, 2.3, d2), wallM);
     m.position.set(px, 1.29, pz); m.castShadow = m.receiveShadow = true; syG.add(m);
@@ -3620,7 +3666,7 @@ const SY = { x: -110, z: -110 };
   wall(0.55, D, W / 2, 0);
 
   // ===== 门楼：红柱 + 门楣 + 斗拱 + 曲面瓦顶 + 匾额 + 挂灯 =====
-  const redM = syMat(woodPBR, 1, 3);
+  const redM = syMat(woodPBR, 1, 3, { color: 0xb35d4d });
   for (const sx of [-2.25, 2.25]) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.7, 12), redM);
     col.position.set(sx, 1.49, D / 2 - 0.05); col.castShadow = true; syG.add(col);
@@ -3645,10 +3691,10 @@ const SY = { x: -110, z: -110 };
 
   // ===== 正房（北）：灰砖下碱 + 白灰墙心 + 红柱额枋 + 斗拱 + 曲面庑殿顶 =====
   const hx = 0, hz = -D / 2 + 2.7, HW = 9.5, HD = 4.4;
-  const skirtM = syMat(brickPBR, 7, 0.8);
+  const skirtM = syMat(brickPBR, 9, 0.9);
   const skirt = new THREE.Mesh(new THREE.BoxGeometry(HW + 0.1, 0.95, HD + 0.1), skirtM);
   skirt.position.set(hx, 0.61, hz); skirt.castShadow = skirt.receiveShadow = true; syG.add(skirt);
-  const bodyM = syMat(plasterPBR, 4, 1.2);
+  const bodyM = syMat(plasterPBR, 5, 1.15, { color: 0xf1eadc });
   const mainBody = new THREE.Mesh(new THREE.BoxGeometry(HW, 2.1, HD), bodyM);
   mainBody.position.set(hx, 2.13, hz); mainBody.castShadow = mainBody.receiveShadow = true; syG.add(mainBody);
   const colGeo = new THREE.CylinderGeometry(0.13, 0.15, 3.05, 12);
@@ -3722,7 +3768,7 @@ const SY = { x: -110, z: -110 };
   // ===== 院内地面：青石板错缝铺设（高低起伏 + 色差磨损） =====
   if (SYQ >= 1) {
     const pGeo = new THREE.BoxGeometry(1.04, 0.055, 0.78);
-    const pMat = syMat(stonePBR, 1, 1);
+    const pMat = syMat(stonePBR, 0.30, 0.22, { color: 0xc0c6c9 });
     const spots = [];
     for (let x = -W / 2 + 0.7; x < W / 2 - 0.5; x += 1.14)
       for (let z = -D / 2 + 0.7; z < D / 2 - 0.5; z += 0.88)
@@ -3781,6 +3827,7 @@ const SY = { x: -110, z: -110 };
   stele.castShadow = true; scene.add(stele);
   staticColliders.push({ x: SY.x + W / 2 + 2.6, z: SY.z + D / 2 + 2.5, r: 0.5 });
 
+  syG.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.uv && !o.geometry.attributes.uv2) o.geometry.setAttribute('uv2', o.geometry.attributes.uv); });
   syG.position.set(wx, baseY, wz);
   scene.add(syG);
 
@@ -4852,20 +4899,22 @@ function loop(){
         c.lid.position.z = -back * 0.3;
       }
     }
-    bright = Math.max(0, Math.min(1, Math.sin(dayT*Math.PI*2)*1.3 + 0.1));
+    const dayAngle = (dayT - 1/6) * Math.PI * 2;
+    const daylight = Math.sin(dayAngle);
+    bright = Math.max(0, Math.min(1, (daylight + 0.18) / 1.18));
     const skyCol = skyNightC.clone().lerp(skyDayC, bright);
     const duskAmt = Math.max(0, 1 - Math.abs(bright - 0.35)/0.35);
     if (duskAmt > 0) skyCol.lerp(skyDuskC, duskAmt*0.45);
     if (weather === 'rain') skyCol.lerp(skyRainC, 0.55);
     scene.background.copy(skyCol); scene.fog.color.copy(skyCol);
     // 太阳方向随昼夜旋转；光源位置平移到人物上空，让阴影相机始终罩住人物周围
-    const sunDir = new THREE.Vector3(Math.cos(dayT*Math.PI*2)*160, Math.max(20, Math.sin(dayT*Math.PI*2)*190 + 30), 80).normalize();
+    const sunDir = new THREE.Vector3(Math.cos(dayAngle)*160, Math.max(20, Math.sin(dayAngle)*190 + 30), 80).normalize();
     sun.position.set(pos.x + sunDir.x*130, sunDir.y*130, pos.z + sunDir.z*130);
     sun.target.position.set(pos.x, 0, pos.z);
     sun.target.updateMatrixWorld();
-    sun.intensity = 0.18 + bright*1.65;
-    hemi.intensity = 0.35 + bright*0.75;
-    fill.intensity = 0.12 + bright*0.35;
+    sun.intensity = 0.28 + bright*1.85;
+    hemi.intensity = 0.52 + bright*0.82;
+    fill.intensity = 0.18 + bright*0.42;
     starMat.emissiveIntensity = 0.55 + (1 - bright)*0.85;
     weatherTimer -= dt;
     if (weatherTimer <= 0) {

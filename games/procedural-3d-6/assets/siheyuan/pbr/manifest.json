@@ -1,0 +1,72 @@
+{
+  "title": "Siheyuan PBR texture set",
+  "version": "1.0.0",
+  "license": "CC0 1.0 Universal",
+  "source": "ambientCG",
+  "resolution": "1K source maps converted to WebP (quality 88–92)",
+  "runtime": "Three.js MeshStandardMaterial / glTF-style PBR channels",
+  "materials": [
+    {
+      "id": "roof",
+      "sourceId": "RoofingTiles013C",
+      "sourceUrl": "https://ambientcg.com/view?id=RoofingTiles013C",
+      "maps": [
+        "basecolor.webp",
+        "normal.webp",
+        "roughness.webp",
+        "ao.webp"
+      ],
+      "note": "Worn clay roof tile PBR; the source base color is desaturated and graded to charcoal-grey so the in-game Chinese roof reads as grey ceramic rather than red clay. Normal/roughness/AO remain source maps."
+    },
+    {
+      "id": "brick",
+      "sourceId": "Bricks061",
+      "sourceUrl": "https://ambientcg.com/view?id=Bricks061",
+      "maps": [
+        "basecolor.webp",
+        "normal.webp",
+        "roughness.webp",
+        "ao.webp"
+      ],
+      "note": "Grey stone/brick wall surface."
+    },
+    {
+      "id": "plaster",
+      "sourceId": "Plaster007",
+      "sourceUrl": "https://ambientcg.com/view?id=Plaster007",
+      "maps": [
+        "basecolor.webp",
+        "normal.webp",
+        "roughness.webp",
+        "ao.webp"
+      ],
+      "note": "Weathered pale plaster wall."
+    },
+    {
+      "id": "wood",
+      "sourceId": "PaintedWood003",
+      "sourceUrl": "https://ambientcg.com/view?id=PaintedWood003",
+      "maps": [
+        "basecolor.webp",
+        "normal.webp",
+        "roughness.webp",
+        "ao.webp"
+      ],
+      "note": "Old red painted wood; a neutral white AO map is used because the source package has no AO map."
+    },
+    {
+      "id": "stone",
+      "sourceId": "PavingStones125A",
+      "sourceUrl": "https://ambientcg.com/view?id=PavingStones125A",
+      "maps": [
+        "basecolor.webp",
+        "normal.webp",
+        "roughness.webp",
+        "ao.webp"
+      ],
+      "note": "Grey outdoor paving stones."
+    }
+  ],
+  "conversion": "Original ambientCG 1K-JPG PBR maps converted locally to WebP. Basecolor/normal use quality 92, roughness/AO quality 88. Roof base color is desaturated and graded to charcoal-grey; all other maps retain source detail. Wood AO is neutral white because the source package has no AO map.",
+  "createdAt": "2026-12-08"
+}
