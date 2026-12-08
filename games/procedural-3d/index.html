@@ -324,6 +324,7 @@ window.__gw3d_camReset=()=>{ yawT=.72; pitchT=isTouch?.30:.82; distance=isTouch?
 window.__gw3d_setPlayer=(x,z)=>{ playerX=x; playerZ=z; mvx=0; mvz=0; }; // 调试/E2E用：与 interact 传送门同款 setPlayer 语义
 window.__signposts=()=>signposts.length; // 调试/E2E用：全岛指路牌计数（美术线第8轮）
 window.__paifangs=()=>paifangs.length; // 调试/E2E用：村口牌坊计数（美术线第9轮）
+window.__stonecircle=()=>stonecircle.length; // 调试/E2E用：岩场石阵计数（美术线第10轮）
 updateCamera();
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
@@ -702,6 +703,24 @@ function makePaifang(x,z){ // 中式两柱一梁牌坊：柱础+双柱+横枋+�
   gp.matrixAutoUpdate=false; gp.updateMatrix();
   world.add(gp); paifangs.push(gp); return gp;
 }
+const stonecircle=[]; // 岩场石阵（美术线第10轮·区域主题化）：纯装饰不进 pickables，随 clearDynamic 一并清理
+function makeStoneCircle(x,z){ // 五立石环+中央石台：岩场地标，与指路牌「岩场」指向呼应
+  const gp=new THREE.Group(); gp.position.set(x,groundY(x,z),z);
+  const HS=[1.9,1.6,2.0,1.7,1.8]; // 五根立石固定错落高度（无随机数不扰动种子序列）
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*2/5+.35;
+    const stone=new THREE.Mesh(sharedGeo('sc.stone',()=>new THREE.BoxGeometry(.55,2,.35)),mats.rock);
+    stone.scale.y=HS[i]/2; stone.position.set(Math.cos(a)*3,HS[i]/2,Math.sin(a)*3);
+    stone.rotation.y=a; stone.rotation.z=(i%2?-.045:.04); // 微倾斜去呆板
+    stone.castShadow=true; gp.add(stone);
+  }
+  const altar=new THREE.Mesh(sharedGeo('sc.altar',()=>new THREE.CylinderGeometry(.7,.9,.4,6)),mats.rock);
+  altar.position.y=.2; altar.castShadow=true; gp.add(altar);
+  const core=new THREE.Mesh(sharedGeo('sc.core',()=>new THREE.DodecahedronGeometry(.3,0)),mats.rock);
+  core.position.y=.62; core.castShadow=true; gp.add(core);
+  gp.matrixAutoUpdate=false; gp.updateMatrix();
+  world.add(gp); stonecircle.push(gp); return gp;
+}
 const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
 function makeDirt(x,z,scale=1){
   const g=new THREE.Group(); g.position.set(x,DIRT_TOP-0.05,z);
@@ -736,6 +755,8 @@ function clearDynamic(){
   signposts.length=0;
   for(const o of paifangs){world.remove(o);disposeObject(o);}
   paifangs.length=0;
+  for(const o of stonecircle){world.remove(o);disposeObject(o);}
+  stonecircle.length=0;
 }
 function disposeObject(o){
   o.traverse?.(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();});
@@ -821,6 +842,8 @@ function buildWorld(){
   makeSignpost(4.2,-3.4,[{text:'广场',tx:0,tz:4.6},{text:'密林',tx:-24,tz:-24},{text:'岩场',tx:24,tz:-24}]);
   // 村口牌坊（美术线第9轮·区域主题化）：村子与广场之间的门户地标，匾额双面文字（无随机数不扰动种子序列）
   makePaifang(0,1.2);
+  // 岩场石阵（美术线第10轮·区域主题化）：东南岩石露头堆中心的环形立石地标，与指路牌「岩场」指向呼应（无随机数）
+  makeStoneCircle(24,-24);
   updateStats(); toast('世界已重新生成');
   try{ ensureCastle(); }catch(e){}
 }

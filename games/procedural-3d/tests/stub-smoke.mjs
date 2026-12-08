@@ -4682,5 +4682,21 @@ console.log('套件118：村口牌坊');
   ok(html.includes('gp.matrixAutoUpdate=false; gp.updateMatrix();')&&html.includes('window.__paifangs=()=>paifangs.length;'),'静态矩阵（手机性能）+E2E计数钩子已接');
 }
 
+// ---------- 套件119：美术线第10轮 岩场石阵（源码结构断言） ----------
+console.log('套件119：岩场石阵');
+{
+  const html=readFileSync(join(root,'index.html'),'utf-8');
+  ok(html.includes('const stonecircle=[]; // 岩场石阵'),'石阵为纯装饰独立数组');
+  ok(!html.includes("register(gp,'石阵')")&&html.includes('world.add(gp); stonecircle.push(gp); return gp;'),'石阵不注册进 pickables（不污染选中/统计/橡皮擦）');
+  ok(html.includes('for(const o of stonecircle){world.remove(o);disposeObject(o);}'),'石阵随 clearDynamic 一并清理（重建世界不残留堆积）');
+  ok(html.includes('makeStoneCircle(24,-24);'),'石阵落在东南岩石露头堆中心（与指路牌岩场指向一致）');
+  ok(html.includes('for(let i=0;i<5;i++){')&&html.includes('const a=i*Math.PI*2/5+.35;'),'五立石72°环形均布');
+  ok(html.includes('const HS=[1.9,1.6,2.0,1.7,1.8];'),'五根立石固定错落高度（无随机数不扰动种子序列）');
+  ok(html.includes('stone.rotation.z=(i%2?-.045:.04);'),'立石微倾斜去呆板');
+  ok(html.includes("new THREE.CylinderGeometry(.7,.9,.4,6)")&&html.includes("new THREE.DodecahedronGeometry(.3,0)"),'中央石台+阵心石（地标层次）');
+  ok(html.includes("sharedGeo('sc.stone'")&&html.includes("sharedGeo('sc.altar'"),'石阵几何走共享缓存（重建世界不泄漏）');
+  ok(html.includes('gp.matrixAutoUpdate=false; gp.updateMatrix();')&&html.includes('window.__stonecircle=()=>stonecircle.length;'),'静态矩阵（手机性能）+E2E计数钩子已接');
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);
