@@ -47,7 +47,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 #dash.cd{opacity:.45}
 #pick{position:fixed;right:198px;bottom:154px;width:74px;height:74px;border-radius:50%;border:3px solid #120a05;background:#c8922ee8;color:#3a2a10;font-size:14px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
 #full{position:fixed;right:112px;bottom:154px;width:56px;height:56px;border-radius:12px;border:3px solid #120a05;background:#4a3a2ae8;color:#e8d5a3;font-size:20px;font-weight:900;z-index:3;touch-action:none;cursor:pointer;display:none}
-#syBtn{position:fixed;left:14px;top:262px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #mpBtn{position:fixed;left:14px;top:224px;z-index:2;padding:6px 14px;border:3px solid #120a05;border-radius:8px;background:#2a1c10e0;font-size:12px;font-weight:850;color:#e8d5a3;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #craftBtn{position:fixed;left:14px;top:296px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#c86a8ae8;font-size:12px;font-weight:900;color:#fff4f8;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
 #healBtn{position:fixed;left:14px;top:340px;z-index:2;padding:7px 14px;border:3px solid #120a05;border-radius:8px;background:#4a9a6ae8;font-size:12px;font-weight:900;color:#f0fff4;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a;cursor:pointer}
@@ -131,7 +130,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:sepia(.22) 
 <canvas id="mini" width="120" height="120"></canvas>
 <div id="bigMap"><canvas id="bigCv" width="480" height="480"></canvas></div>
 <button id="mpBtn">🌐 联机</button>
-<button id="syBtn">🏛️ 四合院</button>
 <div id="mpTag"></div>
 <div id="mpPanel"><div class="card">
  <h3>🌐 联机同玩</h3>
@@ -3145,6 +3143,142 @@ function regionPatch(poly, material){ // 多边形地皮：ShapeGeometry 平铺�
 
 const houses = [];
 const houseCols = []; // 房屋墙体碰撞（不进 staticColliders，避免画一圈障碍标记环）
+
+// ---------- 四合院：岛西南的北京四合院建筑群（灰瓦红柱，可穿门洞进院逛） ----------
+const SY = { x: -110, z: -110 };
+{
+  const W = 24, D = 20;                       // 院落外皮尺寸
+  const wx = SY.x, wz = SY.z;
+  const baseY = groundHeight(SY.x, SY.z);
+  const syG = new THREE.Group();
+  // 石板台基 + 中央甬道
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, 0.14, D + 1.6), mat(0xb9b2a4, false, {roughness:0.95}));
+  slab.position.y = 0.07; slab.receiveShadow = true; syG.add(slab);
+  const path = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, D - 7), mat(0xd8d2c4, false, {roughness:0.95}));
+  path.position.set(0, 0.12, 2.6); path.receiveShadow = true; syG.add(path);
+  // 院墙（南墙正中留门洞）+ 墙帽
+  const wallM = mat(0x9a9186, false, {roughness:0.95}), capM = mat(0x6f6a62);
+  const wall = (w2, d2, px, pz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w2, 2.3, d2), wallM);
+    m.position.set(px, 1.29, pz); m.castShadow = m.receiveShadow = true; syG.add(m);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w2 + 0.18, 0.16, d2 + 0.18), capM);
+    cap.position.set(px, 2.52, pz); cap.castShadow = true; syG.add(cap);
+  };
+  wall(W, 0.55, 0, -D/2);
+  wall(W/2 - 2.0, 0.55, -(2.0 + (W/2 - 2.0)/2), D/2);
+  wall(W/2 - 2.0, 0.55, (2.0 + (W/2 - 2.0)/2), D/2);
+  wall(0.55, D, -W/2, 0);
+  wall(0.55, D, W/2, 0);
+  // 门楼：红柱 + 小灰瓦顶 + 匾额
+  const redM = mat(0xa63a2e, false, {roughness:0.8});
+  for (const sx of [-2.25, 2.25]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.7, 10), redM);
+    col.position.set(sx, 1.49, D/2 - 0.05); col.castShadow = true; syG.add(col);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.45, 0.66), mat(0x6f4a2a));
+  lintel.position.set(0, 2.62, D/2); lintel.castShadow = true; syG.add(lintel);
+  const gateRoof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), mat(0x50505a, false, {roughness:0.85}));
+  gateRoof.rotation.y = Math.PI/4; gateRoof.scale.set(3.4, 1.0, 1.5);
+  gateRoof.position.set(0, 3.35, D/2); gateRoof.castShadow = true; syG.add(gateRoof);
+  const pc = document.createElement('canvas'); pc.width = 128; pc.height = 64;
+  const pg = pc.getContext('2d'); pg.fillStyle = '#1d1d24'; pg.fillRect(0, 0, 128, 64);
+  pg.fillStyle = '#e8c85a'; pg.font = 'bold 40px serif'; pg.textAlign = 'center'; pg.textBaseline = 'middle'; pg.fillText('四合院', 64, 34);
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.75, 0.08), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(pc)}));
+  plaque.position.set(0, 2.62, D/2 + 0.38); syG.add(plaque);
+  // 门楼挂灯（夜里也亮）
+  const lanM = new THREE.MeshStandardMaterial({color:0xff4433, emissive:0xff2a11, emissiveIntensity:0.9, roughness:0.6});
+  for (const sx of [-2.75, 2.75]) {
+    const lan = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), lanM);
+    lan.position.set(sx, 2.35, D/2 + 0.15); syG.add(lan);
+  }
+  // 正房（北）：白墙红柱灰瓦
+  const hx = 0, hz = -D/2 + 2.7, HW = 9.5, HD = 4.4;
+  const bodyM = mat(0xd8d2c4, false, {roughness:0.92});
+  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(HW, 3.0, HD), bodyM);
+  mainBody.position.set(hx, 1.64, hz); mainBody.castShadow = mainBody.receiveShadow = true; syG.add(mainBody);
+  for (const [cx2, cz2] of [[-HW/2+0.2, HD/2+0.08], [HW/2-0.2, HD/2+0.08], [-HW/2+0.2, -HD/2-0.08], [HW/2-0.2, -HD/2-0.08]]) {
+    const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 3.0, 8), redM);
+    c2.position.set(hx + cx2, 1.64, hz + cz2); c2.castShadow = true; syG.add(c2);
+  }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 0.14), mat(0x8a2f24));
+  door.position.set(hx, 1.24, hz + HD/2 + 0.1); syG.add(door);
+  for (const sx of [-2.7, 2.7]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.3, 0.12), mat(0x4a3020));
+    win.position.set(hx + sx, 1.9, hz + HD/2 + 0.1); syG.add(win);
+    const grid = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.13), redM);
+    grid.position.set(hx + sx, 1.9, hz + HD/2 + 0.11); syG.add(grid);
+  }
+  const mainRoof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), mat(0x50505a, false, {roughness:0.85}));
+  mainRoof.rotation.y = Math.PI/4; mainRoof.scale.set(7.6, 1.7, 3.6);
+  mainRoof.position.set(hx, 4.0, hz); mainRoof.castShadow = true; syG.add(mainRoof);
+  // 东西厢房
+  for (const sx of [-1, 1]) {
+    const wx2 = sx * 7.7, wz2 = 1.2;
+    const wb = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.5, 6.6), bodyM);
+    wb.position.set(wx2, 1.39, wz2); wb.castShadow = wb.receiveShadow = true; syG.add(wb);
+    const wr = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), mat(0x50505a, false, {roughness:0.85}));
+    wr.rotation.y = Math.PI/4; wr.scale.set(3.0, 1.3, 5.0);
+    wr.position.set(wx2, 3.2, wz2); wr.castShadow = true; syG.add(wr);
+    const wd = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.9, 1.1), mat(0x8a2f24));
+    wd.position.set(wx2 - sx * 1.86, 1.09, wz2); syG.add(wd);
+  }
+  // 院里陈设：两棵松、石桌石凳、两口大水缸
+  for (const sx of [-1, 1]) {
+    const px2 = sx * 6.2, pz2 = 5.6;
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 10), mat(0x8a5a3a));
+    pot.position.set(px2, 0.39, pz2); pot.castShadow = true; syG.add(pot);
+    const pine1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.6, 8), mat(0x3f7d3a, false, {roughness:0.9}));
+    pine1.position.set(px2, 1.5, pz2); pine1.castShadow = true; syG.add(pine1);
+    const pine2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 8), mat(0x548c46, false, {roughness:0.9}));
+    pine2.position.set(px2, 2.5, pz2); pine2.castShadow = true; syG.add(pine2);
+  }
+  const tbl = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.14, 14), mat(0xbab4a6));
+  tbl.position.set(4.4, 0.95, 1.6); tbl.castShadow = true; syG.add(tbl);
+  const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.85, 10), mat(0x9a948a));
+  tblLeg.position.set(4.4, 0.5, 1.6); syG.add(tblLeg);
+  for (const [sx, sz] of [[3.2, 0.6], [5.6, 2.6]]) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.55, 10), mat(0xb0aa9c));
+    st.position.set(sx, 0.42, sz); st.castShadow = true; syG.add(st);
+  }
+  for (const sx of [-1, 1]) {
+    const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.6, 1.0, 12), mat(0x6e6152, false, {roughness:0.9}));
+    vat.position.set(sx * 9.6, 0.64, -3.4); vat.castShadow = true; syG.add(vat);
+    const wat = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.06, 12), new THREE.MeshStandardMaterial({color:0x5aa8c8, roughness:0.2}));
+    wat.position.set(sx * 9.6, 1.1, -3.4); syG.add(wat);
+  }
+  // 门口石碑（小地图上也有标记）
+  const stele = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.7, 0.3), mat(0x8f8a80));
+  stele.position.set(SY.x + W/2 + 2.6, groundHeight(SY.x + W/2 + 2.6, SY.z + D/2 + 2.5) + 0.85, SY.z + D/2 + 2.5);
+  stele.castShadow = true; scene.add(stele);
+  staticColliders.push({x: SY.x + W/2 + 2.6, z: SY.z + D/2 + 2.5, r: 0.5});
+  syG.position.set(wx, baseY, wz);
+  scene.add(syG);
+  // 碰撞：院墙（门洞留空）+ 正房（门留空）+ 厢房实体
+  const seg = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 0.9));
+    for (let i = 0; i <= n; i++) houseCols.push({ x: wx + x1 + (x2 - x1) * i / n, z: wz + z1 + (z2 - z1) * i / n, r: 0.35 });
+  };
+  seg(-W/2, -D/2, W/2, -D/2);
+  seg(-W/2, D/2, -2.0, D/2);
+  seg(2.0, D/2, W/2, D/2);
+  seg(-W/2, -D/2, -W/2, D/2);
+  seg(W/2, -D/2, W/2, D/2);
+  seg(hx - HW/2, hz - HD/2, hx + HW/2, hz - HD/2);
+  seg(hx - HW/2, hz - HD/2, hx - HW/2, hz + HD/2);
+  seg(hx + HW/2, hz - HD/2, hx + HW/2, hz + HD/2);
+  seg(hx - HW/2, hz + HD/2, hx - 0.85, hz + HD/2);
+  seg(hx + 0.85, hz + HD/2, hx + HW/2, hz + HD/2);
+  for (const sx of [-1, 1]) {
+    const wx2 = sx * 7.7, wz2 = 1.2;
+    seg(wx2 - 1.8, wz2 - 3.3, wx2 + 1.8, wz2 - 3.3);
+    seg(wx2 - 1.8, wz2 + 3.3, wx2 + 1.8, wz2 + 3.3);
+    seg(wx2 + sx * 1.8, wz2 - 3.3, wx2 + sx * 1.8, wz2 + 3.3);
+  }
+  // 清走院落范围内的树和石头
+  const inRect = (x, z) => Math.abs(x - SY.x) < W/2 + 2.5 && Math.abs(z - SY.z) < D/2 + 2.5;
+  for (let i = trees.length - 1; i >= 0; i--) if (inRect(trees[i].x, trees[i].z)) { scene.remove(trees[i].group); trees.splice(i, 1); }
+  for (let i = rocks.length - 1; i >= 0; i--) if (inRect(rocks[i].x, rocks[i].z)) { scene.remove(rocks[i].mesh); rocks.splice(i, 1); }
+}
 // ---------- 蘑菇林调酒屋：密林中的蘑菇小屋 + 调酒师（系统层玩法，剧情永不提及） ----------
 const BAR_MENU = [ // 酒单：以用户提供的真实数据为准（33款基酒；山崎12年按可辨识字段补全）
   ['smirnoff','斯米诺伏特加',37.5,0,0,2,'#dfe6ea',80],
@@ -3957,7 +4091,6 @@ function makePeerAvatar(cosId){
   return g;
 }
 mpE('mpBtn').onclick = () => mpE('mpPanel').style.display = 'flex';
-document.getElementById('syBtn').onclick = () => window.open('siheyuan.html','_blank');
 mpE('mpClose').onclick = () => mpE('mpPanel').style.display = 'none';
 mpE('mpName').value = localStorage.getItem('mpName') || '';
 function mpEnter(code){
