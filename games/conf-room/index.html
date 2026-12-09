@@ -256,19 +256,44 @@ function saveLayout(){
   const data=furniture.map(f=>({name:f.name,x:+f.group.position.x.toFixed(3),z:+f.group.position.z.toFixed(3),ry:+f.group.rotation.y.toFixed(3)}));
   try{localStorage.setItem(LAYOUT_KEY,JSON.stringify(data));}catch(e){}
 }
+function applyLayout(data){
+  const byName=Object.fromEntries(furniture.map(f=>[f.name,f]));
+  const used=new Set();
+  for(const it of data){
+    let f=byName[it.name];
+    if(f){if(used.has(f)){const dup=furniture.find(g=>g.name===it.name&&!used.has(g));f=dup||f;}if(f){used.add(f);}}
+    if(!f)continue;
+    f.group.position.x=it.x;f.group.position.z=it.z;f.group.rotation.y=it.ry;
+  }
+}
+function snapshot(){return furniture.map(f=>({name:f.name,x:f.group.position.x,z:f.group.position.z,ry:f.group.rotation.y}));}
+const undoStack=[],redoStack=[];
+let pendingSnap=null;
+function pushHistory(){
+  undoStack.push(snapshot());
+  if(undoStack.length>80)undoStack.shift();
+  redoStack.length=0;
+}
+function undo(){
+  if(!undoStack.length){toast('没有可撤销的操作');return;}
+  redoStack.push(snapshot());
+  applyLayout(undoStack.pop());
+  saveLayout();
+  if(selected)boxHelper.box.setFromObject(selected.group);
+  toast('已撤销');
+}
+function redo(){
+  if(!redoStack.length){toast('没有可重做的操作');return;}
+  undoStack.push(snapshot());
+  applyLayout(redoStack.pop());
+  saveLayout();
+  if(selected)boxHelper.box.setFromObject(selected.group);
+  toast('已重做');
+}
 function loadLayout(){
   try{
     const data=JSON.parse(localStorage.getItem(LAYOUT_KEY)||'null');
-    if(!Array.isArray(data))return;
-    const byName=Object.fromEntries(furniture.map(f=>[f.name,f]));
-    // 椅子等重名按顺序对应
-    const used=new Set();
-    for(const it of data){
-      let f=byName[it.name];
-      if(f){if(used.has(f)){const dup=furniture.find(g=>g.name===it.name&&!used.has(g));f=dup||f;}if(f){used.add(f);}}
-      if(!f)continue;
-      f.group.position.x=it.x;f.group.position.z=it.z;f.group.rotation.y=it.ry;
-    }
+    if(Array.isArray(data))applyLayout(data);
   }catch(e){}
 }
 loadLayout();
@@ -313,7 +338,7 @@ function setMode(m){
   }else{
     pill.textContent='🛠 编辑模式';pill.classList.add('edit');
     modeBtn.textContent='🎮 游玩';modeBtn.classList.add('edit');
-    hint.textContent=(isTouch?'点选家具 · 拖动摆放':'点击选中家具 · 拖动摆放 · R 旋转 · 空白处拖动转视角 · 滚轮缩放')+' · Tab 切回游玩';
+    hint.textContent=(isTouch?'点选家具 · 拖动摆放':'点击选中家具 · 拖动摆放 · R 旋转 · Ctrl+Z 撤销 · Ctrl+Y 重做 · 空白处拖动转视角 · 滚轮缩放')+' · Tab 切回游玩';
     cross.style.display='none';joyEl.style.display='none';delBtn.style.display='block';
     document.exitPointerLock&&document.exitPointerLock();
   }
@@ -321,8 +346,10 @@ function setMode(m){
 document.getElementById('modeBtn').addEventListener('click',()=>setMode(mode==='play'?'edit':'play'));
 addEventListener('keydown',e=>{
   if(e.key==='Tab'){e.preventDefault();setMode(mode==='play'?'edit':'play');toast(mode==='play'?'已切换：游玩模式':'已切换：编辑模式（改动自动保存）');return;}
+  if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo();return;}
+  if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();redo();return;}
   keys.add(e.code);
-  if(mode==='edit'&&e.code==='KeyR'&&selected){selected.group.rotation.y+=Math.PI/4;saveLayout();}
+  if(mode==='edit'&&e.code==='KeyR'&&selected){pushHistory();selected.group.rotation.y+=Math.PI/4;saveLayout();}
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 
@@ -364,7 +391,7 @@ renderer.domElement.addEventListener('pointerdown',ev=>{
   lastX=ev.clientX;lastY=ev.clientY;
   if(mode==='edit'){
     const f=pickFurniture(ev);
-    if(f){select(f);dragging=true;}
+    if(f){pendingSnap=snapshot();select(f);dragging=true;}
     else{select(null);orbiting=true;}
   }else{
     if(isTouch){lookId=ev.pointerId;}
@@ -376,6 +403,7 @@ addEventListener('pointermove',ev=>{
   lastX=ev.clientX;lastY=ev.clientY;
   if(mode==='edit'){
     if(dragging&&selected){
+      if(pendingSnap){undoStack.push(pendingSnap);pendingSnap=null;if(undoStack.length>80)undoStack.shift();redoStack.length=0;}
       const p=groundPoint(ev);
       if(p){
         const half=0.3;
@@ -397,6 +425,7 @@ addEventListener('pointermove',ev=>{
 });
 addEventListener('pointerup',ev=>{
   if(ev.pointerId===lookId)lookId=null;
+  pendingSnap=null;
   if(dragging&&selected)saveLayout();
   dragging=false;orbiting=false;
 });
@@ -407,6 +436,7 @@ renderer.domElement.addEventListener('wheel',ev=>{
 },{passive:false});
 delBtn.addEventListener('click',()=>{
   if(!selected)return;
+  pushHistory();
   selected.group.position.x=selected.home.x;selected.group.position.z=selected.home.z;selected.group.rotation.y=selected.home.ry;
   boxHelper.box.setFromObject(selected.group);saveLayout();toast('已复位：'+selected.name);
 });
