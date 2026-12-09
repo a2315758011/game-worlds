@@ -2503,6 +2503,19 @@ function spawnLele(){
   }).catch(() => {});
 }
 spawnLele();
+// ---------- 外部 CC0 人物与林间场景资源 ----------
+let importedShowcase = null;
+window.__assetImportQA = { ready: false, loading: true };
+import('./external-scene.js')
+  .then(({ mountImportedShowcase }) => mountImportedShowcase({ THREE, scene, groundHeight, staticColliders }))
+  .then((runtime) => {
+    importedShowcase = runtime;
+    window.__assetImportRuntimeReady = true;
+  })
+  .catch((error) => {
+    window.__assetImportQA = { ready: false, error: String(error?.message || error) };
+    console.error('外部人物/场景资源加载失败', error);
+  });
 function updateLele(dt, now){
   if (!lele) return;
   const t = now * 0.001;
@@ -6280,6 +6293,11 @@ function loop(){
     // ---- 野兽与箭矢 ----
     updateBeasts(dt, now);
     updateLele(dt, now);
+    if (importedShowcase) importedShowcase.update(dt, now, pos);
+    if (!window.__outpostHintShown && Math.hypot(pos.x - 92, pos.z + 50) < 12) {
+      window.__outpostHintShown = true;
+      say('发现林间驿站！新来的旅人正在屋前等你。');
+    }
     updateHome(dt);
     updateHearts(dt);
     updateArrows(dt);
