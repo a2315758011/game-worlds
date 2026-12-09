@@ -317,9 +317,9 @@ renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 resize();
 
-// 游玩：第一人称
-const player={x:0,z:3.0,yaw:0,pitch:-0.05};
+// 游玩：第一人称（自由摄像机，无碰撞，空格升高 / Ctrl 下降，方便拍照录制）
 const EYE=1.6;
+const player={x:0,z:3.0,y:EYE,yaw:0,pitch:-0.05};
 const keys=new Set();
 // 编辑：环绕相机
 const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
@@ -349,7 +349,7 @@ function setMode(m){
   if(m==='play'){
     pill.textContent='🎮 游玩模式';pill.classList.remove('edit');
     modeBtn.textContent='🛠 编辑';modeBtn.classList.remove('edit');
-    hint.textContent=(isTouch?'左摇杆走动 · 右侧拖动转视角':'点击画面锁定鼠标 · WASD 走动 · Shift 加速')+' · Tab 切换编辑 · H 隐藏界面';
+    hint.textContent=(isTouch?'左摇杆走动 · 右侧拖动转视角':'点击画面锁定鼠标 · WASD 走动 · Shift 加速 · 空格升高 / Ctrl 下降 · 无碰撞自由视角')+' · Tab 切换编辑 · H 隐藏界面';
     cross.style.display='block';joyEl.style.display=isTouch?'block':'none';delBtn.style.display='none';nudgePad.style.display='none';
     select(null);document.exitPointerLock&&document.exitPointerLock();
   }else{
@@ -501,24 +501,6 @@ function moveJoy(e){
   joyVec={x:dx,y:dy};setKnob(dx,dy);
 }
 
-/* ================= 碰撞 ================= */
-function collide(px,pz){
-  const B=0.28;
-  px=THREE.MathUtils.clamp(px,-RW/2+B,RW/2-B);
-  pz=THREE.MathUtils.clamp(pz,-RD/2+B,RD/2-B);
-  const pr=0.3;
-  for(const f of furniture){
-    const g=f.group,c=Math.cos(g.rotation.y),s=Math.sin(g.rotation.y);
-    for(const cc of f.circles){
-      const lx=cc.x*c+cc.z*s, lz=-cc.x*s+cc.z*c;
-      const cx=g.position.x+lx, cz=g.position.z+lz;
-      const ddx=px-cx,ddz=pz-cz,d=Math.hypot(ddx,ddz),min=cc.r+pr;
-      if(d<min&&d>1e-4){px=cx+ddx/d*min;pz=cz+ddz/d*min;}
-    }
-  }
-  return [px,pz];
-}
-
 /* ================= 主循环 ================= */
 const clock=new THREE.Clock();
 function tick(){
@@ -534,11 +516,13 @@ function tick(){
       mx/=Math.max(len,1);mz/=Math.max(len,1);
       const sp=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?5.2:2.6;
       const c=Math.cos(player.yaw),s=Math.sin(player.yaw);
-      const vx=(mx*c+mz*s)*sp*dt, vz=(-mx*s+mz*c)*sp*dt;
-      const [nx,nz]=collide(player.x+vx,player.z+vz);
-      player.x=nx;player.z=nz;
+      player.x+=(mx*c+mz*s)*sp*dt;
+      player.z+=(-mx*s+mz*c)*sp*dt;
     }
-    cam.position.set(player.x,EYE,player.z);
+    if(keys.has('Space'))player.y+=3.0*dt;
+    if(keys.has('ControlLeft')||keys.has('ControlRight'))player.y-=3.0*dt;
+    player.y=THREE.MathUtils.clamp(player.y,0.1,12);
+    cam.position.set(player.x,player.y,player.z);
     cam.rotation.set(0,0,0,'YXZ');
     cam.rotation.y=player.yaw;cam.rotation.x=player.pitch;
   }else{
