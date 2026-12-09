@@ -48,9 +48,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   <div class="resTitle">场景对象　·　点击选择</div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* ================= 场景（会议室） ================= */
 const scene=new THREE.Scene();
@@ -300,11 +301,21 @@ doorGroup.userData.setOpen=a=>{
 };
 reg('双开门',doorGroup,[]);
 
-scene.add(new THREE.HemisphereLight(0xe8ecef,0x4a4640,1.05));
-const sun=new THREE.DirectionalLight(0xf2f5f8,1.5);sun.position.set(1.5,6,-7);scene.add(sun);
-const fill=new THREE.DirectionalLight(0xdfe4e8,0.5);fill.position.set(-3,4,6);scene.add(fill);
-const pt=new THREE.PointLight(0xfff4e0,0.4,10);pt.position.set(0,RH-0.5,0.5);scene.add(pt);
-const pt2=new THREE.PointLight(0xfdfdfd,0.25,10);pt2.position.set(0,2.4,2.5);scene.add(pt2);
+scene.add(new THREE.HemisphereLight(0xe8f1ff,0x62564a,0.82));
+const sun=new THREE.DirectionalLight(0xfff3df,2.35);
+sun.position.set(-4.5,8,-5.5);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-10;sun.shadow.camera.right=10;
+sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;
+sun.shadow.camera.near=0.5;sun.shadow.camera.far=32;
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias=-0.00012;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xdce9ff,0.72);fill.position.set(5,4,5);scene.add(fill);
+const windowBounce=new THREE.DirectionalLight(0xffe6c5,0.42);windowBounce.position.set(0,3,-8);scene.add(windowBounce);
+const pt=new THREE.PointLight(0xffe7c7,0.55,11);pt.position.set(0,RH-0.45,0.5);scene.add(pt);
+const pt2=new THREE.PointLight(0xf5f7ff,0.3,10);pt2.position.set(0,2.4,2.5);scene.add(pt2);
 
 /* ================= 布局存取 ================= */
 const LAYOUT_KEY='conf-room-layout-v1';
@@ -361,12 +372,36 @@ const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.08,120);
 function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 addEventListener('resize',resize);
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const coarsePointer=matchMedia('(pointer:coarse)').matches;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,coarsePointer?1.5:2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
+renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 resize();
+
+// Image-based lighting: a neutral studio environment gives physically based
+// wood, leather, metal and glass something real to reflect, without a remote HDR dependency.
+const pmremGenerator=new THREE.PMREMGenerator(renderer);
+pmremGenerator.compileEquirectangularShader();
+const roomEnvironment=new RoomEnvironment();
+const environmentTarget=pmremGenerator.fromScene(roomEnvironment,0.04);
+scene.environment=environmentTarget.texture;
+roomEnvironment.dispose();
+pmremGenerator.dispose();
+
+// Real shadowing is enabled only for opaque scene meshes. Transparent glass and
+// curtains remain non-shadow-casting to avoid dark, opaque-looking window panes.
+scene.traverse(object=>{
+  if(!object.isMesh)return;
+  const materials=Array.isArray(object.material)?object.material:[object.material];
+  const opaque=materials.every(material=>material&&!material.transparent&&!(material instanceof THREE.MeshBasicMaterial));
+  object.castShadow=opaque;
+  object.receiveShadow=opaque;
+});
 
 // 游玩：第一人称（自由摄像机，无碰撞，空格升高 / Ctrl 下降，方便拍照录制）
 const EYE=1.6;
@@ -374,7 +409,7 @@ const player={x:0,z:3.0,y:EYE,yaw:0,pitch:-0.05};
 const keys=new Set();
 // 编辑：环绕相机
 const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
-const isTouch=matchMedia('(pointer:coarse)').matches;
+const isTouch=coarsePointer;
 /* ---- 界面开关：H 键隐藏/显示顶部按钮和提示条（电脑默认隐藏，手机默认显示） ---- */
 let hudVisible=isTouch;
 let resPanelVisible=true; // 资源表默认显示（编辑模式），H 键随界面一起隐藏/恢复
