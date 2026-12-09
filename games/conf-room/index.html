@@ -46,9 +46,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   <div class="resTitle">📋 资源表</div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* ================= 场景（会议室） ================= */
 const scene=new THREE.Scene();
@@ -57,29 +58,24 @@ scene.background=new THREE.Color(0xd8dcdf);
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 
 const marbleTex=canvasTex(1024,1024,(g,w,h)=>{
-  g.fillStyle='#1a1c1e';g.fillRect(0,0,w,h);
-  for(let i=0;i<45;i++){
-    const a=0.04+Math.random()*0.2;
-    g.strokeStyle=`rgba(${215+Math.random()*40|0},${220+Math.random()*35|0},${228+Math.random()*27|0},${a})`;
-    g.lineWidth=0.5+Math.random()*3.5;
-    let x=Math.random()*w,y=-20;g.beginPath();g.moveTo(x,y);
-    while(y<h+20){y+=15+Math.random()*55;x+=(Math.random()-0.5)*130;g.lineTo(x,y);}
-    g.stroke();
-  }
+  g.fillStyle='#242629';g.fillRect(0,0,w,h);
+  const cloud=g.createRadialGradient(430,390,20,500,500,720);cloud.addColorStop(0,'rgba(112,116,120,.26)');cloud.addColorStop(1,'rgba(18,20,22,0)');
+  g.fillStyle=cloud;g.fillRect(0,0,w,h);
+  for(let i=0;i<17000;i++){const v=90+Math.random()*120,a=.018+Math.random()*.075;g.fillStyle=`rgba(${v},${v+2},${v+4},${a})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2);}
+  for(let i=0;i<13;i++){let x=Math.random()*w,y=-40;g.beginPath();g.moveTo(x,y);while(y<h+50){y+=24+Math.random()*72;x+=(Math.random()-.5)*85;g.lineTo(x,y);}g.strokeStyle=`rgba(218,220,218,${.18+Math.random()*.32})`;g.lineWidth=.8+Math.random()*2.2;g.stroke();g.strokeStyle='rgba(245,245,240,.12)';g.lineWidth=.45;g.stroke();}
 });
 marbleTex.wrapS=marbleTex.wrapT=THREE.RepeatWrapping;
+const marbleBumpTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#858585';g.fillRect(0,0,w,h);for(let i=0;i<18000;i++){const v=105+Math.random()*90;g.fillStyle=`rgba(${v},${v},${v},.22)`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2);}});
 const floorTex=canvasTex(1024,1024,(g,w,h)=>{
-  g.fillStyle='#a7a5a0';g.fillRect(0,0,w,h);
-  for(let i=0;i<9000;i++){
-    g.fillStyle=`rgba(${Math.random()<0.5?60:230},${Math.random()<0.5?60:230},${Math.random()<0.5?58:225},${0.02+Math.random()*0.05})`;
-    g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3);
-  }
-  for(let i=0;i<14;i++){
-    g.fillStyle=`rgba(120,118,112,${0.03+Math.random()*0.05})`;
-    g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,60+Math.random()*180,40+Math.random()*120,Math.random()*3,0,7);g.fill();
-  }
+  g.fillStyle='#777773';g.fillRect(0,0,w,h);const cell=w/4;
+  for(let row=0;row<4;row++)for(let col=0;col<4;col++){const x=col*cell,y=row*cell,tone=126+Math.random()*20;g.fillStyle=`rgb(${tone},${tone-1},${tone-5})`;g.fillRect(x+2,y+2,cell-4,cell-4);const wash=g.createRadialGradient(x+cell*.4,y+cell*.35,5,x+cell*.5,y+cell*.5,cell*.8);wash.addColorStop(0,'rgba(225,222,214,.10)');wash.addColorStop(1,'rgba(20,22,23,.12)');g.fillStyle=wash;g.fillRect(x+2,y+2,cell-4,cell-4);for(let k=0;k<950;k++){const v=Math.random()<.5?35:230,al=.012+Math.random()*.055;g.fillStyle=`rgba(${v},${v},${v-2},${al})`;g.fillRect(x+Math.random()*cell,y+Math.random()*cell,1+Math.random()*2,1+Math.random()*2);}}
+  g.strokeStyle='rgba(38,39,38,.62)';g.lineWidth=5;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*cell,0);g.lineTo(i*cell,h);g.stroke();g.beginPath();g.moveTo(0,i*cell);g.lineTo(w,i*cell);g.stroke();}
+  g.strokeStyle='rgba(220,218,210,.18)';g.lineWidth=1;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*cell+3,0);g.lineTo(i*cell+3,h);g.stroke();g.beginPath();g.moveTo(0,i*cell+3);g.lineTo(w,i*cell+3);g.stroke();}
 });
 floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(3,2.4);
+const floorBumpTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#888';g.fillRect(0,0,w,h);for(let i=0;i<24000;i++){const v=100+Math.random()*90;g.fillStyle=`rgba(${v},${v},${v},.18)`;g.fillRect(Math.random()*w,Math.random()*h,1,1);}});
+const wallTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#85827d';g.fillRect(0,0,w,h);for(let i=0;i<22000;i++){const v=100+Math.random()*95;g.fillStyle=`rgba(${v},${v},${v},.12)`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random(),1+Math.random());}for(let y=0;y<h;y+=128){g.fillStyle='rgba(35,34,32,.045)';g.fillRect(0,y,w,1);}});
+wallTex.wrapS=wallTex.wrapT=THREE.RepeatWrapping;
 const cityTex=canvasTex(1024,512,(g,w,h)=>{
   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#c9d2d8');gr.addColorStop(0.55,'#dfe5e8');gr.addColorStop(1,'#eef0f1');
   g.fillStyle=gr;g.fillRect(0,0,w,h);
@@ -100,12 +96,12 @@ const paperTex=canvasTex(256,360,(g,w,h)=>{
   g.fillStyle='rgba(70,75,85,0.7)';g.fillRect(30,18,120,10);
 });
 
-const mFloor=new THREE.MeshStandardMaterial({map:floorTex,roughness:0.28,metalness:0.15});
-const mMarble=new THREE.MeshStandardMaterial({map:marbleTex,roughness:0.18,metalness:0.1});
+const mFloor=new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorBumpTex,bumpScale:0.035,roughness:0.78,metalness:0.02});
+const mMarble=new THREE.MeshStandardMaterial({map:marbleTex,bumpMap:marbleBumpTex,bumpScale:0.028,roughness:0.24,metalness:0.08});
 const mDark=new THREE.MeshStandardMaterial({color:0x17181a,roughness:0.6});
 const mLeather=new THREE.MeshStandardMaterial({color:0x131313,roughness:0.45});
 const mSteel=new THREE.MeshStandardMaterial({color:0xc8cbcd,roughness:0.25,metalness:0.9});
-const mGlass=new THREE.MeshPhysicalMaterial({color:0xcfdfe4,roughness:0.05,metalness:0,transparent:true,opacity:0.28,side:THREE.DoubleSide});
+const mGlass=new THREE.MeshPhysicalMaterial({color:0xe2edf0,roughness:0.075,metalness:0,transparent:true,opacity:0.22,transmission:0.62,thickness:0.035,ior:1.46,clearcoat:1,clearcoatRoughness:0.08,side:THREE.DoubleSide,depthWrite:false});
 const mWood=new THREE.MeshStandardMaterial({color:0x6e5a45,roughness:0.55});
 const mLight=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1.6});
 const mGreen=new THREE.MeshStandardMaterial({color:0x2f4a2f,roughness:0.9});
@@ -114,8 +110,8 @@ const mScreen=new THREE.MeshStandardMaterial({color:0x05070a,roughness:0.15,meta
 
 /* ---- 房间外壳（四面墙可各自拉远，相邻墙自动延伸） ---- */
 const RH=3.2;
-const mWallL=new THREE.MeshStandardMaterial({color:0x8f8d88,roughness:0.8});
-const mWallR=new THREE.MeshStandardMaterial({color:0x3a3b3c,roughness:0.7});
+const mWallL=new THREE.MeshStandardMaterial({color:0xb0aca5,map:wallTex,roughness:0.88,metalness:0.0});
+const mWallR=new THREE.MeshStandardMaterial({color:0x777675,map:wallTex,roughness:0.86,metalness:0.0});
 const mCeil=new THREE.MeshStandardMaterial({color:0xf5f5f3,emissive:0x9a9a96,emissiveIntensity:0.4});
 const mFrame=new THREE.MeshStandardMaterial({color:0x2a2c2e,roughness:0.5,metalness:0.6});
 const mCurt=new THREE.MeshStandardMaterial({color:0xf5f4f0,roughness:0.9,transparent:true,opacity:0.4,side:THREE.DoubleSide});
@@ -267,12 +263,11 @@ reg('电视柜',tvGroup,[{x:room.xR-0.3,z:-1.0,r:0.55},{x:room.xR-0.3,z:0.4,r:0.
 // 绿植
 function plant(x,z,s){
   const g=new THREE.Group();
-  const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.24*s,0.19*s,0.42*s),mPot);pot.position.y=0.21*s;g.add(pot);
-  for(let i=0;i<7;i++){
-    const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(0.16*s+Math.random()*0.12*s,0),mGreen);
-    leaf.position.set((Math.random()-0.5)*0.4*s,0.55*s+Math.random()*0.7*s,(Math.random()-0.5)*0.4*s);
-    leaf.scale.y=1.4;g.add(leaf);
-  }
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.25*s,0.19*s,0.43*s,32),mPot);pot.position.y=0.215*s;pot.castShadow=true;pot.receiveShadow=true;g.add(pot);
+  const soil=new THREE.Mesh(new THREE.CylinderGeometry(.19*s,.19*s,.025*s,24),new THREE.MeshStandardMaterial({color:0x29251f,roughness:1}));soil.position.y=.43*s;g.add(soil);
+  const stemMat=new THREE.MeshStandardMaterial({color:0x46583c,roughness:.9});
+  for(let i=0;i<5;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.012*s,.02*s,.72*s,7),stemMat);stem.position.set((Math.random()-.5)*.12*s,.78*s,(Math.random()-.5)*.12*s);stem.rotation.z=(Math.random()-.5)*.5;g.add(stem);}
+  for(let i=0;i<22;i++){const a=i*2.399963,rad=(.12+Math.random()*.34)*s;const leaf=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:[0x29452d,0x385a36,0x496b40,0x60794b][i%4],roughness:.88,side:THREE.DoubleSide}));leaf.scale.set(.10*s,.48*s,.045*s);leaf.position.set(Math.cos(a)*rad,.58*s+Math.random()*.82*s,Math.sin(a)*rad);leaf.rotation.z=-Math.cos(a)*.62;leaf.rotation.x=Math.sin(a)*.42;leaf.castShadow=true;g.add(leaf);}
   g.position.set(x,0,z);
   reg('绿植',g,[{x:0,z:0,r:0.38*s}]);
 }
@@ -283,7 +278,9 @@ const doorGroup=new THREE.Group();
 const doorLeafGs=[];
 function doorLeaf(dir){
   const hinge=new THREE.Group();hinge.position.set(-dir*1.2,0,0);
-  const leaf=new THREE.Mesh(new THREE.BoxGeometry(1.18,2.15,0.05),mWood);leaf.position.set(dir*0.59,1.08,0);hinge.add(leaf);
+  const leaf=new THREE.Mesh(new THREE.BoxGeometry(1.10,2.04,0.035),mGlass);leaf.position.set(dir*0.59,1.08,0);hinge.add(leaf);
+  const railMat=mFrame;
+  for(const [w,h,x,y] of [[1.18,.055,dir*.59,.055],[1.18,.055,dir*.59,2.105],[.055,2.1,dir*.03,1.08],[.055,2.1,dir*1.15,1.08]]){const rail=new THREE.Mesh(new THREE.BoxGeometry(w,h,.075),railMat);rail.position.set(x,y,.005);hinge.add(rail);}
   const gl=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.5,0.02),mGlass);gl.position.set(dir*0.59,1.35,0.035);hinge.add(gl);
   const hd=new THREE.Mesh(new THREE.BoxGeometry(0.03,1.0,0.03),mSteel);hd.position.set(dir*1.1,1.1,0.06);hinge.add(hd);
   doorLeafGs.push({hinge,dir});
@@ -297,12 +294,14 @@ doorGroup.userData.setOpen=a=>{
   doorLeafGs.forEach(l=>l.hinge.rotation.y=l.dir*a);
 };
 reg('双开门',doorGroup,[]);
+doorGroup.userData.setOpen(1.05); // 默认打开入口，复现南侧入口向北看的通透视线
 
 scene.add(new THREE.HemisphereLight(0xe8ecef,0x4a4640,1.05));
-const sun=new THREE.DirectionalLight(0xf2f5f8,1.5);sun.position.set(1.5,6,-7);scene.add(sun);
+const sun=new THREE.DirectionalLight(0xf2f5f8,2.35);sun.position.set(-3.5,8,-5.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.near=0.5;sun.shadow.camera.far=28;sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.025;scene.add(sun);
 const fill=new THREE.DirectionalLight(0xdfe4e8,0.5);fill.position.set(-3,4,6);scene.add(fill);
 const pt=new THREE.PointLight(0xfff4e0,0.4,10);pt.position.set(0,RH-0.5,0.5);scene.add(pt);
-const pt2=new THREE.PointLight(0xfdfdfd,0.25,10);pt2.position.set(0,2.4,2.5);scene.add(pt2);
+const pt2=new THREE.PointLight(0xfdfdfd,0.42,12);pt2.position.set(0,2.4,2.5);scene.add(pt2);
+scene.traverse(o=>{if(o.isMesh){o.castShadow=!o.material?.transparent;o.receiveShadow=true;}});
 
 /* ================= 布局存取 ================= */
 const LAYOUT_KEY='conf-room-layout-v1';
@@ -355,12 +354,18 @@ loadLayout();
 
 /* ================= 模式与相机 ================= */
 let mode='play';
-const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.08,120);
+const cam=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,0.08,120);
 function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 addEventListener('resize',resize);
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+pmrem.dispose();
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
@@ -368,7 +373,7 @@ resize();
 
 // 游玩：第一人称（自由摄像机，无碰撞，空格升高 / Ctrl 下降，方便拍照录制）
 const EYE=1.6;
-const player={x:0,z:3.0,y:EYE,yaw:0,pitch:-0.05};
+const player={x:0,z:5.55,y:EYE,yaw:0,pitch:-0.035}; // 南侧入口外，视线朝北穿过打开的玻璃双门
 const keys=new Set();
 // 编辑：环绕相机
 const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
