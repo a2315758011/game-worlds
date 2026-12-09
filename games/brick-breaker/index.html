@@ -1,4 +1,11 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>天空之城 · 河谷奇遇</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,'Microsoft YaHei',sans-serif;background:linear-gradient(#fff0d3 20%,#cfdefb 75%,#a5c8f6);color:#32475b}canvas{display:block}#tip{position:fixed;left:18px;top:18px;padding:13px 18px;background:#fff9;border:1px solid #fff;border-radius:15px;backdrop-filter:blur(10px);box-shadow:0 10px 28px #71829b30;pointer-events:none}#tip strong{display:block;font-size:17px;margin-bottom:5px}#tip small{font-size:12px;opacity:.75}#reset{position:fixed;right:20px;top:20px;background:#fffadf;color:#495666;border:1px solid #fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #40506020}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#647284;background:#fcf2dd}#loading.hide{display:none}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body><div id="loading">正在构筑天空岛…</div><div id="tip"><strong>☁ 天空双城 · 悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>天空之城 · 河谷奇遇</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,'Microsoft YaHei',sans-serif;background:linear-gradient(#fff0d3 20%,#cfdefb 75%,#a5c8f6);color:#32475b}canvas{display:block}#tip{position:fixed;left:18px;top:18px;padding:13px 18px;background:#fff9;border:1px solid #fff;border-radius:15px;backdrop-filter:blur(10px);box-shadow:0 10px 28px #71829b30;pointer-events:none}#tip strong{display:block;font-size:17px;margin-bottom:5px}#tip small{font-size:12px;opacity:.75}#reset{position:fixed;right:20px;top:20px;background:#fffadf;color:#495666;border:1px solid #fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #40506020}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#647284;background:#fcf2dd}#loading{z-index:100}#loading.hide,#loading [hidden]{display:none}
+body.waiting-to-start :is(#tip,#reset,#move){visibility:hidden}
+#loading .start-card{width:min(400px,calc(100% - 36px));padding:38px 28px;text-align:center;background:#fffcf3;border:1px solid #fff;border-radius:24px;box-shadow:0 16px 48px #526b911f}
+#loading:has(.start-card:not([hidden])){background:radial-gradient(ellipse at 50% 74%,#fff3d7,transparent 60%),linear-gradient(145deg,#d9ecfb,#c3d9ed)}
+.start-card h1{margin:0 0 24px;font-size:clamp(24px,6vw,36px);color:#32475b}
+#start-game{min-width:156px;padding:13px 25px;border:0;border-radius:13px;background:#365f85;color:white;font:inherit;font-weight:700;cursor:pointer}
+#start-game:hover{background:#284c70}
+#start-game:focus-visible{outline:3px solid #365f85;outline-offset:4px}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body class="waiting-to-start"><main id="loading" aria-labelledby="start-title"><section class="start-card"><h1 id="start-title">天空之城 · 河谷奇遇</h1><button id="start-game" type="button">开始游戏</button></section><p id="loading-status" role="status" hidden>正在构筑天空岛…</p></main><div id="tip"><strong>☁ 天空双城 · 悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
 async function boot(){
 let THREE,OrbitControls;
 for(const url of ['https://esm.sh/three@0.161.0','https://cdn.jsdelivr.net/npm/three@0.161.0/+esm','https://unpkg.com/three@0.161.0/build/three.module.js']){
@@ -2109,6 +2116,20 @@ function animate(){
 animate();
 document.getElementById('reset').addEventListener('click',focusHero);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;if(villageOverview)setOverviewProjection();else camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});document.getElementById('loading').classList.add('hide');
+document.body.classList.remove('waiting-to-start');
 }
-boot().catch(e=>{console.error(e);const l=document.getElementById('loading');l.style.zIndex=100;l.innerHTML='<div style="text-align:center;padding:24px">3D 场景加载失败，请检查网络或浏览器 WebGL 支持。<br><button onclick="location.reload()" style="margin:20px;padding:12px 24px">重新加载</button></div>'});
+document.getElementById('start-game').addEventListener('click', async event=>{
+ const loading=document.getElementById('loading');
+ event.currentTarget.closest('.start-card').hidden=true;
+ loading.removeAttribute('aria-labelledby');
+ document.getElementById('loading-status').hidden=false;
+ try{await boot()}
+ catch(error){
+  console.error(error);
+  loading.innerHTML='<div style="text-align:center;padding:24px" role="alert">3D 场景加载失败，请检查网络或浏览器 WebGL 支持。<br><button type="button" style="margin:20px;padding:12px 24px">重新加载</button></div>';
+  const retry=loading.querySelector('button');
+  retry.addEventListener('click',()=>location.reload());
+  retry.focus();
+ }
+},{once:true});
 </script></body></html>
