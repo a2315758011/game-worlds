@@ -256,9 +256,9 @@ reg('玻璃门',glassDoor,[]);
 
 // 电视墙（右）
 const tvGroup=new THREE.Group();
-const tv=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.15,2.0),mScreen);tv.position.set(room.xR-0.1,1.75,0.4);tvGroup.add(tv);
+const tv=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.15,2.0),mScreen);tv.position.set(room.xR-0.1,1.75,-0.4);tvGroup.add(tv);
 const cab=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,3.4),new THREE.MeshStandardMaterial({color:0x2c2620,roughness:0.6}));
-cab.position.set(room.xR-0.3,0.25,0.4);tvGroup.add(cab);
+cab.position.set(room.xR-0.3,0.25,-0.4);tvGroup.add(cab);
 reg('电视柜',tvGroup,[{x:room.xR-0.3,z:-1.0,r:0.55},{x:room.xR-0.3,z:0.4,r:0.55},{x:room.xR-0.3,z:1.8,r:0.55}]);
 
 // 绿植
