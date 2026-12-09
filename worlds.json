@@ -164,6 +164,17 @@
       "cover": "ice",
       "icon": "📰",
       "status": "open"
+    },
+    {
+      "num": 16,
+      "id": "vitrine-snowy-river",
+      "name": "雪夜江钓",
+      "creator": "jiaming",
+      "description": "开源项目 Vitrine 的实时 3D 场景：大熊猫风雪江面独钓，6.5 万片雪花实时飘落，点水面荡涟漪、点松树抖落积雪，360° 拖拽环视，还有传送门和猎豹战场两个场景可逛。",
+      "url": "games/vitrine-snowy-river/index.html",
+      "cover": "ice",
+      "icon": "🎣",
+      "status": "open"
     }
   ]
 }
