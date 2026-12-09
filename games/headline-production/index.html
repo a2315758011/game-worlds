@@ -182,6 +182,17 @@ function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],joints,gait,facing){
   c.translate(x,y);
   c.scale(scale*facing,scale);
   ellipse(c,0,0,18,5,"#29282248");
+  const bend=gait?.bend;
+  if(bend>0){
+    const split=Math.round(sh*joints[0]),upper=height*split/sh;
+    const waist=upper-height,drop=8*bend;
+    c.drawImage(texture,sx,sy+split,sw,sh-split,-width/2,waist+drop,width,-waist-drop);
+    c.translate(-3*bend,waist+drop);
+    c.rotate(bend*1.02);
+    c.drawImage(texture,sx,sy,sw,split,-width/2,-upper,width,upper+1);
+    c.restore();
+    return;
+  }
   if(!gait?.strength){
     c.drawImage(texture,sx,sy,sw,sh,-width/2,-height,width,height);
     c.restore();
@@ -388,18 +399,25 @@ const pedestrians=[
   {x:255,y:366,portrait:2,set:1,dx:78,dy:-22,period:14,offset:.4,event:1},
   {x:685,y:254,portrait:0,set:0,dx:57,dy:12,period:11,offset:.8,event:2}
 ];
+const bagHelper=2;
+const bagSpot={x:452,y:298};
+const pickupSpot={x:424,y:310};
 let state;
 let streetStart=0;
 let streetPeople=[];
 let streetPointer=null;
 let streetMoment={};
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+function easeStep(value){
+  const t=clamp(value,0,1);
+  return t*t*(3-2*t);
+}
 function newRun(){
   state={day:1,phase:"day",traffic:12,trust:70,stability:80,album:[],selected:0,mode:"wide",title:0,outlet:0,lean:[0,0,0,0,0],published:false,corrected:false,last:""};
   enterStreet();
   render("");
 }
-function cast(day,seconds) {
+function cast(day,seconds,moment) {
   return pedestrians.map(({x,y,dx,dy,period,offset,event,portrait,set},i)=>{
     const angle=seconds/period*Math.PI*2+offset;
     const travel=Math.sin(angle);
@@ -407,22 +425,42 @@ function cast(day,seconds) {
     const facing=speed*dx<0?-1:1;
     const gait={phase:seconds*8.8+offset,strength:reduced.matches?0:Math.abs(speed)};
     const shift=(day-1)*6;
-    return {x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,gait,facing,portrait,set};
+    const person={x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,gait,facing,portrait,set};
+    if(i===bagHelper)moveBagHelper(person,moment);
+    return person;
   });
 }
 const reactions=[0,.12,.65,1.25,2.4];
 function streetReaction(day,seconds){
   const sinceCollision=seconds%9-(4.8+(day-1)*.13);
+  const bendsAt=.68,grabsAt=1.3,standsAt=2.03;
+  const down=easeStep((sinceCollision-bendsAt)/(grabsAt-bendsAt));
+  const up=easeStep((sinceCollision-grabsAt)/(standsAt-grabsAt));
   return {
     elapsed:sinceCollision,
-    bag:sinceCollision>=0&&sinceCollision<2.45
+    bag:sinceCollision>=0&&sinceCollision<grabsAt,
+    holdsBag:sinceCollision>=grabsAt,
+    bend:reduced.matches?Number(sinceCollision>=bendsAt&&sinceCollision<grabsAt+.24):down*(1-up)
   };
+}
+function moveBagHelper(person,{elapsed,bend}){
+  const approach=easeStep((elapsed+1.7)/2.3);
+  const leave=easeStep((elapsed-2.14)/1.38);
+  const stop=approach*(1-leave);
+  person.x+=(pickupSpot.x-person.x)*stop;
+  person.y+=(pickupSpot.y-person.y)*stop;
+  if(stop>.02&&leave<.4)person.facing=1;
+  if(!reduced.matches){
+    const step=Math.sin(approach*Math.PI)*.85+Math.sin(leave*Math.PI)*.85;
+    person.gait.strength=Math.max(person.gait.strength*(1-stop),step);
+  }
+  person.gait.bend=bend;
 }
 function enterStreet(){
   streetStart=performance.now();
-  streetPeople=cast(state.day,0);
-  streetPointer=null;
   streetMoment=streetReaction(state.day,0);
+  streetPeople=cast(state.day,0,streetMoment);
+  streetPointer=null;
 }
 function streetPosition(e){
   const rect=e.currentTarget.getBoundingClientRect();
@@ -456,6 +494,22 @@ function drawViewfinder(c,{x,y}){
 const backdrop=document.createElement("canvas");
 backdrop.width=900;backdrop.height=510;
 let wasUnstable;
+function drawHandbag(c,x,y){
+  poly(c,"#5a5953",[[x-8,y+3],[x+7,y+2],[x+10,y+13],[x-8,y+13]],"#3e3e39",1.5);
+  stroke(c,"#b7aa93",1.8,[x-4,y+3],[x-4,y],[x+3,y],[x+4,y+2]);
+  stroke(c,"#78766c",1,[x-5,y+7],[x+6,y+6]);
+}
+function drawPickupArm(c,x,y,facing,type,{bend,holdsBag}){
+  if(bend===0&&!holdsBag)return;
+  const handX=x+facing*(14+14*bend), handY=y-37+25*bend;
+  if(holdsBag)drawHandbag(c,handX,handY+1);
+  const shoulder=[x+facing*(4+14*bend),y-53+19*bend];
+  const elbow=[x+facing*(16+8*bend),y-46+20*bend];
+  const hand=[handX,handY];
+  stroke(c,"#3f3d3a",7,shoulder,elbow,hand);
+  stroke(c,type<0?"#87837e":factions[type].color,4.5,shoulder,elbow,hand);
+  ellipse(c,handX,handY,2.7,3,"#d7aa90","#54463e",.7);
+}
 function drawWorld(c,shot,t,showEmotion) {
   const unstable=shot.stability<38;
   if(unstable!==wasUnstable){
@@ -463,20 +517,18 @@ function drawWorld(c,shot,t,showEmotion) {
     wasUnstable=unstable;
   }
   c.drawImage(backdrop,0,0);
+  if(shot.moment.bag)drawHandbag(c,bagSpot.x,bagSpot.y);
   shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,gait,facing,portrait,set},i})=>{
     const type=shot.lean[i];
     if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
     else drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
+    if(i===bagHelper)drawPickupArm(c,x,y,facing,type,shot.moment);
     const elapsed=shot.moment.elapsed-reactions[i];
     if(type<0&&showEmotion&&elapsed>=0&&elapsed<1.65){
       const fade=Math.min(1,elapsed*8,(1.65-elapsed)*5);
       c.save();c.globalAlpha=fade;emotion(c,i,x,y-100,.95);c.restore();
     }
   });
-  if(shot.moment.bag){
-    poly(c,"#565551",[[445,296],[460,295],[464,304],[448,307]],"#45443f");
-    stroke(c,"#aca697",2,[449,296],[449,291],[456,291],[457,296]);
-  }
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const homeScene=$("intro-scene").getContext("2d");
@@ -529,8 +581,8 @@ function frame(ms=0){
     person(homeScene,x,350-(x-448)*.15,2.75,-1,5,3,t,stride,Math.cos(track)<0?-1:1);
   }else if(state.phase==="day"){
     const seconds=Math.max(0,(ms-streetStart)/1000);
-    streetPeople=cast(state.day,reduced.matches?0:seconds);
     streetMoment=streetReaction(state.day,seconds);
+    streetPeople=cast(state.day,reduced.matches?0:seconds,streetMoment);
     drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
     const subject=streetPointer&&subjectAt(streetPointer);
     if(subject&&!state.album.some(shot=>shot.id===subject.event))drawViewfinder(scene,subject);
