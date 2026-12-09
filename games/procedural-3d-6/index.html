@@ -103,7 +103,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;filter:none}
 .pcard.wh{width:min(94vw,560px)}
 @media (max-width:420px){.pcols{flex-direction:column}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="vig"></div>
@@ -2464,7 +2464,7 @@ function buildLeleMesh(){
 function spawnLele(){
   const m = buildLeleMesh();
   m.g.position.set(LELE_POS.x, groundHeightSafe(LELE_POS.x, LELE_POS.z), LELE_POS.z);
-  m.g.scale.setScalar(1.28);
+  m.g.scale.setScalar(1.8);
   scene.add(m.g);
   // 高清渲染：乐乐专属补光组（key 正面柔光 + rim 后上轮廓光），layers 隔离只照乐乐
   const leleKey = new THREE.DirectionalLight(0xffe8e4, 0.95);
@@ -2477,13 +2477,35 @@ function spawnLele(){
   staticColliders.push({ x: LELE_POS.x, z: LELE_POS.z, r: 0.5 });
   lele = { g: m.g, headG: m.headG, tails: m.tails };
   window.__lele = lele;
+  // Blender 真网格版：GLB 加载成功后替换程序化几何（名牌与专属补光保留，失败则维持原样）
+  leleKey.target.userData.keep = leleRim.target.userData.keep = true;
+  import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+    new GLTFLoader().load('assets/lele.glb', (gltf) => {
+      const model = gltf.scene;
+      model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.layers.enable(1); } });
+      const removed = [];
+      m.g.children.slice().forEach(o => { if (!o.isSprite && !o.isLight && !o.userData.keep) removed.push(o); });
+      removed.forEach(o => m.g.remove(o));
+      m.g.add(model);
+      const nameSp = m.g.children.find(o => o.isSprite);
+      if (nameSp) nameSp.position.y = 1.66; // 名牌随新比例贴头顶
+      let headPivot = null; const tailNodes = [];
+      model.traverse(o => {
+        if (o.name === 'HeadPivot') headPivot = o;
+        if (o.name === 'TailL' || o.name === 'TailR') tailNodes.push(o);
+      });
+      if (headPivot) { lele.headG = headPivot; lele.headBase = 1.40; }
+      if (tailNodes.length) lele.tails = tailNodes;
+      window.__leleGltf = model;
+    }, undefined, () => {});
+  }).catch(() => {});
 }
 spawnLele();
 function updateLele(dt, now){
   if (!lele) return;
   const t = now * 0.001;
-  lele.headG.position.y = 1.45 + Math.sin(t * 2.2) * 0.012; // 呼吸
-  for (let i = 0; i < lele.tails.length; i++) lele.tails[i].rotation.x = 0.1 + Math.sin(t * 1.8 + i * 2.1) * 0.12; // 马尾轻摆
+  lele.headG.position.y = (lele.headBase ?? 1.45) + Math.sin(t * 2.2) * 0.012; // 呼吸
+  for (let i = 0; i < lele.tails.length; i++) lele.tails[i].rotation.x = 0.06 + Math.sin(t * 1.8 + i * 2.1) * 0.09; // 马尾轻摆
   const dx = pos.x - lele.g.position.x, dz = pos.z - lele.g.position.z;
   if (Math.hypot(dx, dz) < 6) { // 近处转身看玩家
     const dy0 = Math.atan2(Math.sin(Math.atan2(dx, dz) - lele.g.rotation.y), Math.cos(Math.atan2(dx, dz) - lele.g.rotation.y));
