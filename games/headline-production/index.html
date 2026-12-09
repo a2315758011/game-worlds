@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#181918">
+<title>头条生产线 · cw</title>
+<style>
+:root{color-scheme:dark;--page:#181918;--panel:#222321;--line:#444540;--text:#e9e7df;--muted:#b8b8ae}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:600 15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1150px;margin:auto;padding:clamp(12px,3vw,34px)}
+header,.bar,.controls,.status,.toolbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.controls{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,38px);letter-spacing:.05em}
+h2{font-size:16px}small,.muted{color:var(--muted)}a{color:inherit}button{font:inherit;color:inherit;background:#2b2c29;border:1px solid #575953;border-radius:5px;padding:8px 12px;cursor:pointer;min-height:42px}
+button:hover,button[aria-pressed=true]{background:#43453e;border-color:#d0d0c2}button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}button:disabled{opacity:.48;cursor:default}
+.primary{background:#bdbcb1;color:#151612;border-color:#bdbcb1}.primary:hover{background:#deddd2}
+.status{margin:16px 0;border-block:1px solid var(--line);padding:10px 0;font-variant-numeric:tabular-nums}.status span{padding-right:14px}.status b{padding-right:6px}
+#scene{width:100%;height:auto;display:block;background:#8a857c;border-radius:6px;cursor:crosshair;touch-action:manipulation}
+.controls{margin-top:12px}.msg{margin-top:10px;min-height:1.5em;color:var(--muted)}
+.editor{display:grid;grid-template-columns:minmax(130px,.65fr) minmax(0,2fr) minmax(188px,1fr);gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}.panel h2{margin-bottom:9px}
+.photos{display:grid;gap:6px}.thumb{position:relative;padding:5px;text-align:left}.thumb canvas,#preview{width:100%;height:auto;display:block}.thumb i{position:absolute;right:9px;top:8px;font-style:normal;color:white;text-shadow:0 1px 3px black}
+.tool label{display:block}.photo{position:relative;overflow:hidden;background:#141514;line-height:0}.shot-title{margin-top:9px}.option{display:block;text-align:left;width:100%;margin-bottom:5px}
+.option small{margin-left:8px}.meter{display:block;margin-top:4px;background:#52534e;height:4px}.meter span{display:block;height:100%;background:#a9aaa0}
+.channels{margin-top:14px}.final{margin-top:15px}.final h2{font-size:22px}.final p{margin:10px 0}
+dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:16px}dialog::backdrop{background:#000a}.art{width:100%;height:auto;display:block;margin-top:12px}.names{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;margin:3px 0 12px}
+[hidden]{display:none!important}
+@media(max-width:690px){.editor{grid-template-columns:1fr}.photos{grid-template-columns:repeat(3,1fr)}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.option small{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>头条生产线</h1><small>作者 cw · 五型</small></div><div class="bar"><button id="fieldGuide">五型图鉴</button><button id="full" aria-label="切换全屏">⛶</button><a href="../../">返回大厅</a></div></header>
+<div class="status" aria-label="资源"><span id="phase"></span><span><b aria-hidden="true">▴</b>流量 <strong id="traffic"></strong></span><span><b aria-hidden="true">◇</b>信誉 <strong id="trust"></strong></span><span><b aria-hidden="true">≋</b>稳定度 <strong id="stability"></strong></span></div>
+<section id="day">
+<canvas id="scene" width="900" height="510" aria-label="白天街角小广场，人物情绪包括愤怒、恐惧、悲伤、爱意、贪婪"></canvas>
+<div class="controls"><div class="toolbox" id="shotButtons" aria-label="可拍摄事件"></div><button class="primary" id="night">进入编辑台</button></div>
+</section>
+<section id="desk" hidden aria-label="夜晚编辑台">
+<div class="editor">
+<section class="panel"><h2>素材</h2><div class="photos" id="photos"></div></section>
+<section class="panel"><div class="controls" style="margin:0 0 9px"><h2 style="margin:0">取景</h2><div class="bar" id="crop"><button data-mode="wide">全景</button><button data-mode="close">局部</button></div></div><div class="photo"><canvas id="preview" width="720" height="405" aria-label="照片与裁剪框"></canvas></div><p class="shot-title" id="caption"></p></section>
+<section class="panel"><h2>标题</h2><div class="choices" id="titles"></div><h2 class="channels">渠道</h2><div class="choices" id="channels"></div></section>
+</div>
+<div class="controls"><button id="correct">更正声明</button><button class="primary" id="publish">发布</button><button class="primary" id="next" hidden>下一天</button></div>
+</section>
+<section id="end" class="panel final" hidden><h2 id="endingTitle"></h2><p id="endingText"></p><button class="primary" id="reset">再做一轮</button></section>
+<p class="msg" id="message" role="status"></p>
+</main>
+<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="lineup" width="900" height="190" aria-label="六个角色并排的设定图"></canvas><div class="names"><span>中立</span><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const factions = [
+  {name:"方", color:"#1F3A5F", trim:"#f3dfa7"},
+  {name:"菱", color:"#8B1E2D", trim:"#edf0ec"},
+  {name:"星", color:"#2F6BFF", trim:"#fcfaff"},
+  {name:"角", color:"#4B3FA0", trim:"#eee3de"},
+  {name:"圆", color:"#D92B2B", trim:"#eed087"}
+];
+function poly(c, color, points, line, width = 1.5) {
+  c.beginPath();
+  points.forEach(([x,y], i) => i ? c.lineTo(x,y) : c.moveTo(x,y));
+  c.closePath();
+  if(color){ c.fillStyle=color; c.fill(); }
+  if(line){ c.strokeStyle=line; c.lineWidth=width; c.stroke(); }
+}
+function ellipse(c,x,y,rx,ry,color,line,width=1) {
+  c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  if(color){ c.fillStyle=color;c.fill(); }
+  if(line){ c.strokeStyle=line;c.lineWidth=width;c.stroke(); }
+}
+function stroke(c,color,width,...points) {
+  c.beginPath(); c.moveTo(...points[0]); points.slice(1).forEach(p=>c.lineTo(...p));
+  c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function box(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h);}
+function badge(c,i,x,y,scale) {
+  const {color,trim}=factions[i];
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  const edge="#282a2a";
+  if(i===0){
+    poly(c,color,[[-13,-13],[13,-13],[13,13],[-13,13]],edge,2);
+    stroke(c,trim,1.7,[-9,-2],[-6,5],[0,0],[6,5],[9,-2],[8,8],[-8,8],[-9,-2]);
+    stroke(c,"#e4e9e9",1,[-11,-8],[10,-8]);
+  }else if(i===1){
+    poly(c,color,[[0,-16],[13,-3],[8,7],[0,16],[-8,7],[-13,-3]],edge,2);
+    stroke(c,trim,1.6,[-8,0],[3,-10]);stroke(c,trim,1.6,[-4,6],[8,-5]);
+    box(c,trim,1,5,2,2);
+  }else if(i===2){
+    const pts=Array.from({length:10},(_,n)=>{
+      const a=n*Math.PI/5-Math.PI/2, r=n%2?7:16;
+      return [Math.cos(a)*r,Math.sin(a)*r];
+    });
+    poly(c,color,pts,edge,2);stroke(c,trim,1.7,[-4,0],[4,0]);stroke(c,trim,1.7,[0,-4],[0,4]);
+  }else if(i===3){
+    poly(c,color,[[0,-15],[15,12],[-15,12]],edge,2);
+    stroke(c,trim,2,[-6,5],[4,-5]);stroke(c,"#d75859",2,[-2,9],[8,0]);stroke(c,trim,1,[8,9],[11,9]);
+  }else{
+    ellipse(c,0,0,14,14,color,edge,2);
+    stroke(c,trim,2,[-9,-5],[8,-5],[8,7],[-5,7],[-5,-1],[4,-1],[4,3],[-1,3]);
+  }
+  c.restore();
+}
+function particles(c,i,t) {
+  const {trim}=factions[i], f=t%1;
+  if(i===0){
+    for(let n=0;n<3;n++){const y=(n*17+f*25)%51-50;stroke(c,trim,1,[-29,y],[-20,y]);}
+  }else if(i===1){
+    for(let n=0;n<5;n++){const y=(n*11+f*30)%53-52,x=n%2?23:-24;poly(c,trim,[[x,y-3],[x+3,y],[x,y+4],[x-2,y]]);}
+  }else if(i===2){
+    for(let n=0;n<4;n++){const x=n%2?28:-28,y=-14-11*n,s=1+2*Math.abs(Math.sin((f+n/4)*Math.PI));stroke(c,trim,1.5,[x-s,y],[x+s,y]);stroke(c,trim,1.5,[x,y-s],[x,y+s]);}
+  }else if(i===3){
+    for(let n=0;n<3;n++){const x=22+n*4+f*4;c.beginPath();c.arc(14,-42,x/2,-.55,.55);c.strokeStyle=trim;c.globalAlpha=.75-n*.18;c.lineWidth=1.4;c.stroke();}c.globalAlpha=1;
+  }else{
+    for(let n=0;n<3;n++){const a=(n/3+f)*Math.PI*2,x=Math.cos(a)*31,y=Math.sin(a)*10-3;stroke(c,trim,1.4,[x-3,y],[x+3,y],[x+3,y-3],[x,y-3]);}
+  }
+}
+function person(c,x,y,s,i=-1,variant=0,pose=0,t=0) {
+  c.save();c.translate(x,y);c.scale(s,s);
+  const edge="#363633", coat=factions[i]?.color ?? ["#575858","#6a6a67","#515452"][variant%3];
+  const trim=factions[i]?.trim ?? "#c2c0b9";
+  const width=i===1||variant===4?1.14:i===0?.88:1;
+  const lean=i===3?6:i===1?-3:pose;
+  const skin="#c2a68f";
+  ellipse(c,2,0,20,6,"#29282240");
+  if(i>=0){ellipse(c,0,0,23,8,null,coat,3);particles(c,i,t);}
+  box(c,"#3b3b3a",-11,-19,8,19);box(c,"#484845",4,-19,8,19);
+  box(c,"#333431",-13,-4,11,5);box(c,"#333431",4,-4,11,5);
+  poly(c,coat,[[-17*width,-38],[lean-8,-51],[lean+9,-51],[18*width,-38],[14*width,-16],[-13*width,-16]],edge);
+  const armLeft=i===2?-32:-23,armRight=i===2?33:i===3?27:21,armY=i===2?-47:i===3?-42:-25;
+  stroke(c,edge,10,[-14,-40],[armLeft,armY]);stroke(c,coat,7,[-14,-40],[armLeft,armY]);
+  stroke(c,edge,10,[15,-40],[armRight,armY]);stroke(c,coat,7,[15,-40],[armRight,armY]);
+  ellipse(c,armLeft,armY,3.5,4,skin);ellipse(c,armRight,armY,3.5,4,skin);
+  if(i>=0){stroke(c,trim,2,[-14,-41],[-8,-43]);stroke(c,trim,2,[10,-43],[16,-39]);}
+  poly(c,skin,[[lean-11,-66],[lean-5,-74],[lean+7,-74],[lean+13,-66],[lean+10,-52],[lean+1,-48],[lean-9,-54]],edge);
+  poly(c,"#4b4843",[[lean-12,-66],[lean-8,-74],[lean+4,-77],[lean+12,-73],[lean+13,-63],[lean+3,-69],[lean-9,-64]]);
+  box(c,"#4a4440",lean+5,-60,2,2);
+  if(i===0){
+    poly(c,trim,[[-8,-49],[0,-39],[9,-49],[7,-40],[1,-36],[-6,-40]]);
+    poly(c,"#bbc1bc",[[-24,-30],[-12,-32],[-10,-18],[-22,-15]],edge);
+    stroke(c,trim,1.2,[7,-33],[10,-27],[7,-24]);ellipse(c,7,-24,2.5,2.5,trim);
+  }else if(i===1){
+    poly(c,coat,[[-18,-67],[-16,-78],[-1,-81],[9,-75],[11,-60],[7,-58],[6,-69],[-13,-69],[-13,-57],[-17,-59]],edge);
+    poly(c,trim,[[-16,-52],[10,-51],[10,-44],[-2,-45],[-6,-30],[-13,-31],[-10,-44],[-16,-45]]);
+    badge(c,1,7,-38,.26);
+  }else if(i===2){
+    stroke(c,trim,1.6,[-10,-47],[4,-34],[12,-47]);
+    box(c,"#262827",-3,-34,13,8);ellipse(c,4,-30,2,2,trim);
+    badge(c,2,-8,-37,.24);
+  }else if(i===3){
+    poly(c,trim,[[-6,-52],[15,-50],[9,-39]]);stroke(c,"#613d37",3,[23,-32],[34,-53]);
+    poly(c,"#ddd0b2",[[31,-52],[35,-59],[38,-55],[34,-51]]);
+    badge(c,3,-5,-35,.27);
+  }else if(i===4){
+    poly(c,coat,[[-13,-68],[-13,-73],[-7,-80],[7,-80],[14,-72],[14,-68]],edge);
+    stroke(c,trim,2,[-16,-67],[17,-67]);stroke(c,"#454343",6,[-13,-23],[13,-23]);
+    box(c,"#706459",8,-25,8,12);badge(c,4,0,-23,.31);
+  }else if(variant===1){
+    poly(c,"#535555",[[-13,-66],[-8,-77],[6,-77],[12,-67],[17,-65],[2,-63]],edge);
+  }else if(variant===4){
+    box(c,"#6f6d66",13,-33,9,14);
+  }
+  if(i>=0)badge(c,i,0,-96,.72);
+  c.restore();
+}
+function emotion(c,i,x,y,s) {
+  c.save();c.translate(x,y);c.scale(s,s);
+  ellipse(c,0,0,12,12,"#dedbd3","#585854",1.3);
+  const ink="#484945";
+  if(i===0)stroke(c,ink,2,[-6,4],[-2,-5],[0,1],[3,-5],[6,4]);
+  if(i===1){stroke(c,ink,2,[0,-6],[0,1]);ellipse(c,0,5,1.4,1.4,ink);}
+  if(i===2){poly(c,ink,[[0,-7],[5,1],[3,6],[-3,6],[-5,1]]);}
+  if(i===3){poly(c,ink,[[0,-2],[4,-6],[7,-5],[7,0],[0,6],[-7,0],[-7,-5],[-4,-6]]);}
+  if(i===4){ellipse(c,0,3,6,3,null,ink,1.5);ellipse(c,0,-2,6,3,"#dedbd3",ink,1.5);}
+  c.restore();
+}
+let seed=385;
+function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+const grain=Array.from({length:2400},()=>[random()*900,random()*510,random()]);
+function plaza(c, stability) {
+  box(c,stability<38?"#5A4A4A":"#8A857C",0,0,900,510);
+  poly(c,"#7C858A",[[0,387],[900,266],[900,510],[0,510]]);
+  poly(c,"#9A9284",[[0,250],[663,159],[900,218],[900,265],[0,387]]);
+  poly(c,"#6F7C7A",[[0,94],[585,42],[760,95],[820,142],[0,254]]);
+  poly(c,"#9A9284",[[0,110],[460,64],[460,120],[0,169]]);
+  poly(c,"#716e67",[[0,122],[460,77],[460,128],[0,182]]);
+  poly(c,"#676962",[[0,0],[225,0],[324,35],[0,84]]);
+  poly(c,"#77786f",[[620,0],[900,0],[900,162],[816,129],[620,37]]);
+  for(let n=0;n<8;n++){const x=116+n*29,y=396-n*3.9;poly(c,"#afa99a",[[x,y],[x+16,y-2],[x+56,y+105],[x+39,y+107]]);}
+  stroke(c,"#bab09f",3,[0,385],[900,264]);
+  for(let x=92;x<900;x+=130)stroke(c,"#80796b66",1,[x,246],[x+89,350]);
+  for(let y=263;y<340;y+=31)stroke(c,"#80796b66",1,[0,y+27],[900,y-94]);
+  poly(c,"#4e5c55",[[554,100],[675,82],[720,105],[720,177],[594,203],[554,177]]);
+  poly(c,"#718077",[[542,99],[672,75],[726,103],[590,129]]);
+  poly(c,"#303937",[[599,136],[702,116],[702,150],[599,171]]);
+  poly(c,"#949485",[[596,171],[702,148],[711,155],[600,180]]);
+  for(let n=0;n<3;n++){const x=611+n*25,y=156-n*5;poly(c,"#b0a899",[[x,y],[x+16,y-3],[x+16,y+3],[x,y+6]]);}
+  stroke(c,"#55554e",5,[206,231],[206,254]);stroke(c,"#55554e",5,[296,211],[296,234]);
+  poly(c,"#8e7e6d",[[190,229],[282,207],[306,219],[211,242]],"#62594e",2);
+  stroke(c,"#7d6d5c",6,[190,226],[190,215],[282,194],[282,207]);
+  for(const [x,y] of [[119,279],[762,228]]){
+    ellipse(c,x,y,10,4,"#65645c");stroke(c,"#52574f",5,[x,y],[x,y-84],[x+14,y-88]);ellipse(c,x+17,y-86,8,5,"#c5b78a","#625e50",2);
+  }
+  for(const [x,y,v] of grain)box(c,v>.52?"#ffffff18":"#27241c18",x,y,1.2,1.2);
+}
+const events=[
+  {name:"街角擦碰", facts:"两名路人擦肩，手里的包落在地上。", focus:[445,294], people:[0,1,2], emotion:0},
+  {name:"拾起手袋", facts:"旁观者捡起手袋，朝失主递过去。", focus:[294,345], people:[2,3], emotion:3},
+  {name:"亭前驻足", facts:"有人在报刊亭前停下，整理散开的报纸。", focus:[687,258], people:[4], emotion:4}
+];
+const headlines=[
+  {name:"事实",tag:"方·核实",faction:0, reach:7,trust:5,stability:3,text:["街角发生轻微擦碰","路人帮忙捡起手袋","路人整理散落报纸"]},
+  {name:"情绪",tag:"星·爆点",faction:2, reach:21,trust:-4,stability:-6,text:["擦肩瞬间引人围观","街头一幕引人驻足","报刊亭前突然停步"]},
+  {name:"温情",tag:"圆·秩序",faction:4, reach:12,trust:3,stability:5,text:["擦肩之后，有人伸出手","一只手袋，两位陌生人","散落的报纸被一张张拾起"]},
+  {name:"坚韧",tag:"菱·守持",faction:1, reach:10,trust:2,stability:2,text:["路人稳住脚步继续前行","从掉落到归还","从散乱到整齐"]},
+  {name:"调查",tag:"角·追问",faction:3, reach:9,trust:7,stability:1,text:["擦碰前后，镜头拍到了什么","手袋是如何回到失主手中的","报纸为何散落亭前"]}
+];
+const outlets=[
+  {name:"大众圈",mood:"关注情绪",percent:76, reach:7, trust:0, stability:-1},
+  {name:"专业圈",mood:"关注证据",percent:45, reach:2, trust:4, stability:1},
+  {name:"边缘圈",mood:"关注争议",percent:91, reach:11, trust:-2, stability:-4}
+];
+const initialPeople=[[421,301,0],[469,294,1],[363,313,2],[263,361,3],[682,266,4]];
+let state;
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+function newRun(){
+  state={day:1,phase:"day",traffic:12,trust:70,stability:80,album:[],selected:0,mode:"wide",title:0,outlet:0,lean:[0,0,0,0,0],published:false,corrected:false,last:""};
+  render("点击人物附近的事件，或用下方按钮拍摄。");
+}
+function cast(day) {
+  return initialPeople.map(([x,y,v],i)=>{
+    const shifted=day===1?0:(i%2?1:-1)*(day-1)*12;
+    return [x+shifted,y+((i+day)%3-1)*(day-1)*7,v];
+  });
+}
+const backdrop=document.createElement("canvas");
+backdrop.width=900;backdrop.height=510;
+let wasUnstable;
+function drawWorld(c,shot,t,showEmotion) {
+  const unstable=shot.stability<38;
+  if(unstable!==wasUnstable){
+    plaza(backdrop.getContext("2d"),shot.stability);
+    wasUnstable=unstable;
+  }
+  c.drawImage(backdrop,0,0);
+  cast(shot.day).map((p,i)=>({p,i})).sort((a,b)=>a.p[1]-b.p[1]).forEach(({p:[x,y,v],i})=>{
+    const type=shot.lean[i];
+    person(c,x,y,1.02,type,v,i===0?6:i===1?-4:0,t);
+    if(type<0 && showEmotion)emotion(c,i,x,y-98,.95);
+  });
+  poly(c,"#565551",[[445,296],[460,295],[464,304],[448,307]],"#45443f");
+  stroke(c,"#aca697",2,[449,296],[449,291],[456,291],[457,296]);
+  const [,helper,passer]=cast(shot.day).slice(1);
+  stroke(c,"#b9ae9e",4,[helper[0]-20,helper[1]-24],[helper[0]-22,helper[1]-19]);
+  poly(c,"#756f64",[[passer[0]+16,passer[1]-27],[passer[0]+27,passer[1]-28],[passer[0]+29,passer[1]-15],[passer[0]+16,passer[1]-14]],"#494942");
+}
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+const scene=$("scene").getContext("2d"), lineup=$("lineup").getContext("2d"), marks=$("marks").getContext("2d");
+function frame(ms=0){
+  const t=reduced.matches?0:(ms%1800)/1800;
+  if(state.phase==="day")drawWorld(scene,{day:state.day,stability:state.stability,lean:state.lean.map(n=>n?n-1:-1)},t,true);
+  if($("guide").open){
+    box(lineup,"#e3e2dd",0,0,900,190);
+    for(let n=0;n<6;n++)person(lineup,75+150*n,161,1.25,n-1,n,0,t);
+    box(marks,"#ffffff",0,0,900,95);
+    for(let n=0;n<5;n++)badge(marks,n,90+n*180,47,2.15);
+  }
+  requestAnimationFrame(frame);
+}
+function capture(i){
+  if(state.phase!=="day")return;
+  if(state.album.some(shot=>shot.id===i)){message("这件事已拍摄。");return;}
+  state.album.push({id:i,day:state.day,stability:state.stability,lean:state.lean.map(n=>n?n-1:-1)});
+  render("已拍摄 · "+events[i].name);
+}
+function photo(canvas,shot,mode,frame=false){
+  const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+  const [x,y]=events[shot.id].focus;
+  const zoom=mode==="close"?w/325:w/900;
+  c.save();box(c,"#171817",0,0,w,h);c.translate(w/2,h/2);
+  c.scale(zoom,zoom);c.translate(mode==="close"?-x:-450,mode==="close"?-y+28:-255);
+  c.filter="brightness(1.18)";drawWorld(c,shot,0,false);c.restore();
+  if(frame){
+    const pad=mode==="close"?13:30;
+    c.strokeStyle="#faf6e8";c.lineWidth=2;c.setLineDash([8,5]);c.strokeRect(pad,pad,w-2*pad,h-2*pad);c.setLineDash([]);
+  }
+}
+function makeButton(text,action){
+  const b=document.createElement("button");b.textContent=text;b.addEventListener("click",action);return b;
+}
+function message(text){$("message").textContent=text;}
+function indicate(container,key,selected,locked=false){
+  for(const button of $(container).querySelectorAll("button")){
+    button.setAttribute("aria-pressed",String(button.dataset[key]===String(selected)));
+    button.disabled=locked;
+  }
+}
+function updateDesk(){
+  const shot=state.album[state.selected];
+  photo($("preview"),shot,state.mode,true);
+  $("caption").textContent=headlines[state.title].text[shot.id]+"。 "+(state.mode==="wide"?events[shot.id].facts:"局部画面聚焦人物动作。");
+  indicate("photos","photo",state.selected,state.published);
+  indicate("crop","mode",state.mode,state.published);
+  indicate("titles","title",state.title,state.published);
+  indicate("channels","channel",state.outlet,state.published);
+  $("publish").hidden=state.published;
+  $("correct").disabled=!state.published||state.corrected;
+  $("next").hidden=!state.published;
+  $("next").textContent=state.day===3||state.stability===0?"查看结算":"下一天";
+}
+function thumbnails(){
+  $("photos").replaceChildren(...state.album.map((shot,index)=>{
+    const b=makeButton("",()=>{state.selected=index;updateDesk();});
+    b.className="thumb";b.dataset.photo=index;
+    const canvas=document.createElement("canvas");canvas.width=240;canvas.height=135;photo(canvas,shot,"wide");
+    const watermark=document.createElement("i");watermark.textContent=["◆","●","▲"][shot.id];watermark.setAttribute("aria-hidden","true");
+    const label=document.createElement("small");label.textContent=events[shot.id].name;
+    b.append(canvas,watermark,label);return b;
+  }));
+}
+function render(text){
+  $("day").hidden=state.phase!=="day";$("desk").hidden=state.phase!=="night";$("end").hidden=state.phase!=="end";
+  $("phase").textContent=state.phase==="end"?"结算":`第 ${state.day} 天 · ${state.phase==="day"?"白天":"夜晚"}`;
+  for(const resource of ["traffic","trust","stability"])$(resource).textContent=state[resource];
+  if(state.phase==="day"){
+    $("night").disabled=!state.album.length;
+    $("night").textContent=`进入编辑台 · ${state.album.length}/3`;
+    for(const b of $("shotButtons").children)b.disabled=state.album.some(shot=>shot.id===Number(b.dataset.event));
+  }else if(state.phase==="night"){
+    updateDesk();
+  }
+  message(text);
+}
+function publish(){
+  if(state.phase!=="night"||state.published)return;
+  const {id}=state.album[state.selected], h=headlines[state.title], o=outlets[state.outlet];
+  const close=state.mode==="close", context=(id===0||state.title===4)&&close;
+  state.traffic+=h.reach+o.reach+(close?5:0);
+  state.trust=clamp(state.trust+h.trust+o.trust-(context?9:0),0,100);
+  state.stability=clamp(state.stability+h.stability+o.stability-(context?7:0),0,100);
+  const subjects=events[id].people;
+  const converted=subjects.filter((i,index)=>state.lean[i]===0&&((context||state.title===1)?true:index===0));
+  converted.forEach(i=>{state.lean[i]=h.faction+1;});
+  const result=converted.length?`明天有 ${converted.length} 人转为「${factions[h.faction].name}」型。`:"街角阵营保持原样。";
+  state.last=(context?"局部画面遗漏了事件上下文。":"头条已发布。")+result;
+  state.published=true;render(state.last);
+}
+function correction(){
+  if(!state.published||state.corrected)return;
+  const cost=Math.min(state.traffic,6), trust=clamp(state.trust+8,0,100), stability=clamp(state.stability+5,0,100);
+  const report=`更正已发布 · 流量 −${cost} · 信誉 +${trust-state.trust} · 稳定度 +${stability-state.stability}。`;
+  state.traffic-=cost;state.trust=trust;state.stability=stability;state.corrected=true;render(report);
+}
+function nextDay(){
+  if(!state.published)return;
+  if(state.day===3||state.stability===0){
+    state.phase="end";
+    const failed=state.trust<45||state.stability<40;
+    $("endingTitle").textContent=failed?"编辑部失去街角的信任":"截稿完成";
+    $("endingText").textContent=`流量 ${state.traffic} · 信誉 ${state.trust} · 稳定度 ${state.stability}。街角带有阵营标记的路人共有 ${state.lean.filter(Boolean).length} 位。`;
+    render("");return;
+  }
+  Object.assign(state,{day:state.day+1,phase:"day",album:[],selected:0,mode:"wide",title:0,outlet:0,published:false,corrected:false});
+  render("新一天的街角已开放。");
+}
+events.forEach((event,i)=>{
+  const b=makeButton("拍摄 · "+event.name,()=>capture(i));b.dataset.event=i;$("shotButtons").append(b);
+});
+$("scene").addEventListener("pointerup",e=>{
+  const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*510/r.height;
+  const people=cast(state.day);
+  const distances=events.map(event=>Math.min(...event.people.map(i=>Math.hypot(x-people[i][0],y-(people[i][1]-37)))));
+  const nearest=Math.min(...distances);
+  if(nearest<72)capture(distances.indexOf(nearest));
+});
+$("night").onclick=()=>{
+  if(!state.album.length||state.phase!=="day")return;
+  state.phase="night";thumbnails();render("选择照片、取景方式、标题与渠道，然后发布。");
+};
+$("crop").querySelectorAll("button").forEach(b=>b.onclick=()=>{state.mode=b.dataset.mode;updateDesk();});
+headlines.forEach((item,i)=>{
+  const b=makeButton(item.name,()=>{state.title=i;updateDesk();});
+  b.className="option";b.dataset.title=i;
+  const tag=document.createElement("small");tag.textContent=item.tag;b.append(tag);$("titles").append(b);
+});
+outlets.forEach((item,i)=>{
+  const b=makeButton(item.name,()=>{state.outlet=i;updateDesk();});
+  b.className="option";b.dataset.channel=i;b.setAttribute("aria-label",`${item.name} · ${item.mood} ${item.percent}%`);
+  const meter=document.createElement("span");meter.className="meter";meter.title=item.mood;
+  const fill=document.createElement("span");fill.style.width=item.percent+"%";meter.append(fill);b.append(meter);$("channels").append(b);
+});
+$("fieldGuide").onclick=()=>$("guide").showModal();
+$("closeGuide").onclick=()=>$("guide").close();
+$("full").hidden=!document.fullscreenEnabled;
+$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message("当前浏览器无法切换全屏。");}};
+$("publish").onclick=publish;$("correct").onclick=correction;$("next").onclick=nextDay;$("reset").onclick=newRun;
+newRun();frame();
+</script>
+</body>
+</html>

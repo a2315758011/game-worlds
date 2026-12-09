@@ -153,6 +153,17 @@
       "cover": "forest",
       "icon": "🍄",
       "status": "open"
+    },
+    {
+      "num": 15,
+      "id": "headline-production",
+      "name": "头条生产线",
+      "creator": "cw",
+      "description": "五型编辑小游戏。白天在街角拍摄，夜晚选取景、标题和渠道发稿。你的头条会影响流量、信誉、稳定度，以及街角路人的阵营。",
+      "url": "games/headline-production/index.html",
+      "cover": "ice",
+      "icon": "📰",
+      "status": "open"
     }
   ]
 }
