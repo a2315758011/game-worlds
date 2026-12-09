@@ -68,7 +68,7 @@ marbleTex.wrapS=marbleTex.wrapT=THREE.RepeatWrapping;
 const marbleBumpTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#858585';g.fillRect(0,0,w,h);for(let i=0;i<18000;i++){const v=105+Math.random()*90;g.fillStyle=`rgba(${v},${v},${v},.22)`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2);}});
 const floorTex=canvasTex(1024,1024,(g,w,h)=>{
   g.fillStyle='#777773';g.fillRect(0,0,w,h);const cell=w/4;
-  for(let row=0;row<4;row++)for(let col=0;col<4;col++){const x=col*cell,y=row*cell,tone=126+Math.random()*20;g.fillStyle=`rgb(${tone},${tone-1},${tone-5})`;g.fillRect(x+2,y+2,cell-4,cell-4);const wash=g.createRadialGradient(x+cell*.4,y+cell*.35,5,x+cell*.5,y+cell*.5,cell*.8);wash.addColorStop(0,'rgba(225,222,214,.10)');wash.addColorStop(1,'rgba(20,22,23,.12)');g.fillStyle=wash;g.fillRect(x+2,y+2,cell-4,cell-4);for(let k=0;k<950;k++){const v=Math.random()<.5?35:230,al=.012+Math.random()*.055;g.fillStyle=`rgba(${v},${v},${v-2},${al})`;g.fillRect(x+Math.random()*cell,y+Math.random()*cell,1+Math.random()*2,1+Math.random()*2);}}
+  for(let row=0;row<4;row++)for(let col=0;col<4;col++){const x=col*cell,y=row*cell,tone=92+Math.random()*18;g.fillStyle=`rgb(${tone},${tone-1},${tone-5})`;g.fillRect(x+2,y+2,cell-4,cell-4);const wash=g.createRadialGradient(x+cell*.4,y+cell*.35,5,x+cell*.5,y+cell*.5,cell*.8);wash.addColorStop(0,'rgba(225,222,214,.10)');wash.addColorStop(1,'rgba(20,22,23,.12)');g.fillStyle=wash;g.fillRect(x+2,y+2,cell-4,cell-4);for(let k=0;k<950;k++){const v=Math.random()<.5?35:230,al=.012+Math.random()*.055;g.fillStyle=`rgba(${v},${v},${v-2},${al})`;g.fillRect(x+Math.random()*cell,y+Math.random()*cell,1+Math.random()*2,1+Math.random()*2);}}
   g.strokeStyle='rgba(38,39,38,.62)';g.lineWidth=5;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*cell,0);g.lineTo(i*cell,h);g.stroke();g.beginPath();g.moveTo(0,i*cell);g.lineTo(w,i*cell);g.stroke();}
   g.strokeStyle='rgba(220,218,210,.18)';g.lineWidth=1;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*cell+3,0);g.lineTo(i*cell+3,h);g.stroke();g.beginPath();g.moveTo(0,i*cell+3);g.lineTo(w,i*cell+3);g.stroke();}
 });
@@ -111,7 +111,7 @@ const mScreen=new THREE.MeshStandardMaterial({color:0x05070a,roughness:0.15,meta
 /* ---- 房间外壳（四面墙可各自拉远，相邻墙自动延伸） ---- */
 const RH=3.2;
 const mWallL=new THREE.MeshStandardMaterial({color:0xb0aca5,map:wallTex,roughness:0.88,metalness:0.0});
-const mWallR=new THREE.MeshStandardMaterial({color:0x777675,map:wallTex,roughness:0.86,metalness:0.0});
+const mWallR=new THREE.MeshStandardMaterial({color:0x555657,map:wallTex,roughness:0.88,metalness:0.0});
 const mCeil=new THREE.MeshStandardMaterial({color:0xf5f5f3,emissive:0x9a9a96,emissiveIntensity:0.4});
 const mFrame=new THREE.MeshStandardMaterial({color:0x2a2c2e,roughness:0.5,metalness:0.6});
 const mCurt=new THREE.MeshStandardMaterial({color:0xf5f4f0,roughness:0.9,transparent:true,opacity:0.4,side:THREE.DoubleSide});
@@ -221,7 +221,7 @@ for(let i=0;i<5;i++){
   const c2=chair();c2.position.set(-1.32,0,z);c2.rotation.y=Math.PI/2;reg('椅子'+(++chairN),c2,[{x:0,z:0,r:0.4}]);
 }
 const cH1=chair();cH1.position.set(0,0,-2.62);cH1.rotation.y=Math.PI;reg('椅子'+(++chairN),cH1,[{x:0,z:0,r:0.4}]);
-const cH2=chair();cH2.position.set(0,0,2.62);reg('椅子'+(++chairN),cH2,[{x:0,z:0,r:0.4}]);
+// 南侧不放端椅：参考图 B 的入口视线需要完整看到桌面与桌体。
 
 // 玻璃洽谈间（左）
 const pod=new THREE.Group();
@@ -296,8 +296,8 @@ doorGroup.userData.setOpen=a=>{
 reg('双开门',doorGroup,[]);
 doorGroup.userData.setOpen(1.05); // 默认打开入口，复现南侧入口向北看的通透视线
 
-scene.add(new THREE.HemisphereLight(0xe8ecef,0x4a4640,1.05));
-const sun=new THREE.DirectionalLight(0xf2f5f8,2.35);sun.position.set(-3.5,8,-5.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.near=0.5;sun.shadow.camera.far=28;sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.025;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xe8ecef,0x4a4640,0.78));
+const sun=new THREE.DirectionalLight(0xf2f5f8,1.85);sun.position.set(-3.5,8,-5.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.near=0.5;sun.shadow.camera.far=28;sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.025;scene.add(sun);
 const fill=new THREE.DirectionalLight(0xdfe4e8,0.5);fill.position.set(-3,4,6);scene.add(fill);
 const pt=new THREE.PointLight(0xfff4e0,0.4,10);pt.position.set(0,RH-0.5,0.5);scene.add(pt);
 const pt2=new THREE.PointLight(0xfdfdfd,0.42,12);pt2.position.set(0,2.4,2.5);scene.add(pt2);
@@ -354,7 +354,7 @@ loadLayout();
 
 /* ================= 模式与相机 ================= */
 let mode='play';
-const cam=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,0.08,120);
+const cam=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,0.08,120);
 function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 addEventListener('resize',resize);
 
@@ -367,7 +367,7 @@ const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
 pmrem.dispose();
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
+renderer.toneMappingExposure=1.0;
 document.body.appendChild(renderer.domElement);
 resize();
 
