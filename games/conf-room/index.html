@@ -296,7 +296,7 @@ doorGroup.userData.setOpen=a=>{
   doorLeafGs.forEach(l=>l.hinge.rotation.y=l.dir*a);
 };
 reg('双开门',doorGroup,[]);
-doorGroup.userData.setOpen(1.4); // 默认打开入口，复现南侧入口向北看的通透视线
+doorGroup.userData.setOpen(1.55); // 默认打开入口，复现南侧入口向北看的通透视线
 
 scene.add(new THREE.HemisphereLight(0xe8ecef,0x4a4640,0.78));
 const sun=new THREE.DirectionalLight(0xf2f5f8,1.85);sun.position.set(-3.5,8,-5.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.near=0.5;sun.shadow.camera.far=28;sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.bias=-0.00018;sun.shadow.normalBias=0.025;scene.add(sun);
