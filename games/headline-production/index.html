@@ -182,6 +182,7 @@ function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],joints,gait,facing){
   c.translate(x,y);
   c.scale(scale*facing,scale);
   ellipse(c,0,0,18,5,"#29282248");
+  if(gait?.flinch)c.rotate(-gait.flinch*.16);
   const bend=gait?.bend;
   if(bend>0){
     const split=Math.round(sh*joints[0]),upper=height*split/sh;
@@ -376,7 +377,7 @@ function plaza(c, stability) {
   for(const [x,y,v] of grain)box(c,v>.52?"#ffffff18":"#27241c18",x,y,1.2,1.2);
 }
 const events=[
-  {name:"街角擦碰", facts:"两名路人擦肩，手里的包落在地上。", people:[0,1,2]},
+  {name:"街角擦碰", facts:"两人迎面擦到肩膀，各退半步站稳，手提袋脱手落地。", people:[0,1,2]},
   {name:"拾起手袋", facts:"旁观者捡起手袋，朝失主递过去。", people:[2,3]},
   {name:"亭前驻足", facts:"有人在报刊亭前停下，整理散开的报纸。", people:[4]}
 ];
@@ -400,8 +401,11 @@ const pedestrians=[
   {x:685,y:254,portrait:0,set:0,dx:57,dy:12,period:11,offset:.8,event:2}
 ];
 const bagHelper=2;
+const bagOwner=0;
 const bagSpot={x:452,y:298};
 const pickupSpot={x:424,y:310};
+const contactSpots=[{x:431,y:304,facing:1},{x:456,y:296,facing:-1}];
+const dropTime=.28;
 let state;
 let streetStart=0;
 let streetPeople=[];
@@ -426,6 +430,7 @@ function cast(day,seconds,moment) {
     const gait={phase:seconds*8.8+offset,strength:reduced.matches?0:Math.abs(speed)};
     const shift=(day-1)*6;
     const person={x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,gait,facing,portrait,set};
+    if(i<contactSpots.length)moveCollisionActor(person,contactSpots[i],moment.elapsed);
     if(i===bagHelper)moveBagHelper(person,moment);
     return person;
   });
@@ -438,10 +443,24 @@ function streetReaction(day,seconds){
   const up=easeStep((sinceCollision-grabsAt)/(standsAt-grabsAt));
   return {
     elapsed:sinceCollision,
-    bag:sinceCollision>=0&&sinceCollision<grabsAt,
+    bag:sinceCollision>=dropTime&&sinceCollision<grabsAt,
     holdsBag:sinceCollision>=grabsAt,
     bend:reduced.matches?Number(sinceCollision>=bendsAt&&sinceCollision<grabsAt+.24):down*(1-up)
   };
+}
+function moveCollisionActor(person,spot,elapsed){
+  const contact=easeStep((elapsed+.85)/.85);
+  const release=easeStep((elapsed-.72)/1.1);
+  const weight=contact*(1-release);
+  const retreat=easeStep(elapsed/.26);
+  person.x+=(spot.x-spot.facing*12*retreat-person.x)*weight;
+  person.y+=(spot.y+2*retreat-person.y)*weight;
+  if(weight>.2)person.facing=spot.facing;
+  if(!reduced.matches){
+    const recoveryStep=Math.sin(retreat*Math.PI)*.95;
+    person.gait.strength=Math.max(person.gait.strength*(1-weight),recoveryStep);
+    person.gait.flinch=easeStep(elapsed/.1)*(1-easeStep((elapsed-.1)/.39));
+  }
 }
 function moveBagHelper(person,{elapsed,bend}){
   const approach=easeStep((elapsed+1.7)/2.3);
@@ -499,6 +518,23 @@ function drawHandbag(c,x,y){
   stroke(c,"#b7aa93",1.8,[x-4,y+3],[x-4,y],[x+3,y],[x+4,y+2]);
   stroke(c,"#78766c",1,[x-5,y+7],[x+6,y+6]);
 }
+function drawCollision(c,moment){
+  const {elapsed}=moment;
+  if(elapsed>=0&&elapsed<dropTime){
+    const progress=elapsed/dropTime;
+    const start=contactSpots[bagOwner];
+    const x=start.x+14+(bagSpot.x-start.x-14)*progress;
+    const y=start.y-36+(bagSpot.y-start.y+36)*progress*progress;
+    c.save();c.translate(x,y);c.rotate(-.45*Math.sin(progress*Math.PI));
+    drawHandbag(c,0,0);c.restore();
+  }
+  if(elapsed>=0&&elapsed<.18){
+    c.save();c.globalAlpha=1-elapsed/.18;
+    stroke(c,"#f2e8cc",2.2,[443,256],[443,249]);
+    stroke(c,"#f2e8cc",2.2,[448,257],[452,251]);
+    c.restore();
+  }
+}
 function drawPickupArm(c,x,y,facing,type,{bend,holdsBag}){
   if(bend===0&&!holdsBag)return;
   const handX=x+facing*(14+14*bend), handY=y-37+25*bend;
@@ -522,6 +558,7 @@ function drawWorld(c,shot,t,showEmotion) {
     const type=shot.lean[i];
     if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
     else drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
+    if(i===bagOwner&&shot.moment.elapsed<0)drawPickupArm(c,x,y,facing,type,{bend:0,holdsBag:true});
     if(i===bagHelper)drawPickupArm(c,x,y,facing,type,shot.moment);
     const elapsed=shot.moment.elapsed-reactions[i];
     if(type<0&&showEmotion&&elapsed>=0&&elapsed<1.65){
@@ -529,6 +566,7 @@ function drawWorld(c,shot,t,showEmotion) {
       c.save();c.globalAlpha=fade;emotion(c,i,x,y-100,.95);c.restore();
     }
   });
+  drawCollision(c,shot.moment);
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const homeScene=$("intro-scene").getContext("2d");
@@ -632,7 +670,8 @@ function indicate(container,key,selected,locked=false){
 function updateDesk(){
   const shot=state.album[state.selected];
   photo($("preview"),shot,state.mode,true);
-  $("caption").textContent=headlines[state.title].text[shot.id]+"。 "+(state.mode==="wide"?events[shot.id].facts:"局部画面聚焦人物动作。");
+  const sceneText=shot.id===0&&shot.moment.elapsed<0?"两名路人正在走近，其中一人手里提着手袋。":events[shot.id].facts;
+  $("caption").textContent=headlines[state.title].text[shot.id]+"。 "+(state.mode==="wide"?sceneText:"局部画面聚焦人物动作。");
   indicate("photos","photo",state.selected,state.published);
   indicate("crop","mode",state.mode,state.published);
   indicate("titles","title",state.title,state.published);
