@@ -1829,6 +1829,7 @@ function speak(conversation){
  }
  speaker.textContent=conversation.name;
  speech.textContent=conversation.talk();
+ refreshStatus();
  dialog.hidden=false;
  closeDialog.focus();
 }
