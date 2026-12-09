@@ -63,7 +63,7 @@ dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(-
 <p class="msg" id="message" role="status"></p>
 </div>
 </main>
-<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="三款初始中立形象"></canvas><div class="names neutral-labels"><span>衬衫男生</span><span>连帽男生</span><span>灰衣女生</span></div><canvas class="art" id="lineup" width="900" height="190" aria-label="五阵营角色设定图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
+<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="三款初始中立形象"></canvas><div class="names neutral-labels"><span>衬衫男生</span><span>连帽男生</span><span>灰衣女生</span></div><canvas class="art" id="lineup" width="900" height="370" aria-label="两套五阵营角色设定图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
 <dialog id="tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
 <div class="bar"><h2 id="tutorial-title">新手教程</h2><small id="tutorial-count" class="tutorial-count"></small></div>
 <p id="tutorial-text" aria-live="polite"><strong id="tutorial-step"></strong><br><span id="tutorial-copy"></span></p>
@@ -142,6 +142,13 @@ const streetPortraits=["shirt","hoodie","girl"].map(name=>{
   image.src="portraits/"+name+".webp";
   return image;
 });
+const factionPortraits=new Image();
+factionPortraits.src="portraits/factions.webp";
+// Source rectangles in the portrait atlas, ordered 方, 菱, 星, 角, 圆.
+const factionFrames=[
+  [[27,4,136,282],[209,4,152,282],[384,48,182,238],[574,42,182,244],[775,4,160,282]],
+  [[28,294,133,282],[213,294,144,282],[384,307,182,269],[574,318,182,258],[786,294,137,282]]
+];
 
 function drawStreetPortrait(c,x,y,scale,portrait,walk,facing){
   const texture=streetPortraits[portrait];
@@ -149,7 +156,22 @@ function drawStreetPortrait(c,x,y,scale,portrait,walk,facing){
     person(c,x,y,scale,-1,0,0,0,walk,facing);
     return;
   }
-  const height=88, width=height*texture.naturalWidth/texture.naturalHeight;
+  drawPortrait(c,x,y,scale,texture,[0,0,texture.naturalWidth,texture.naturalHeight],walk,facing);
+}
+function drawFactionPortrait(c,x,y,scale,type,set,walk,facing,t){
+  if(!factionPortraits.naturalWidth){
+    person(c,x,y,scale,type,type+1,0,t,walk,facing);
+    return;
+  }
+  ellipse(c,x,y,23*scale,8*scale,null,factions[type].color,3*scale);
+  drawPortrait(c,x,y,scale,factionPortraits,factionFrames[set][type],walk,facing);
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  particles(c,type,t);
+  badge(c,type,0,-102,.72);
+  c.restore();
+}
+function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],walk,facing){
+  const height=88,width=height*sw/sh;
   c.save();
   c.translate(x,y);
   c.scale(scale*facing,scale);
@@ -157,10 +179,10 @@ function drawStreetPortrait(c,x,y,scale,portrait,walk,facing){
   c.translate(0,-Math.abs(walk)*1.5);
   c.rotate(walk*.032);
   // A small shear below the hips gives the original standing artwork a step.
-  const split=Math.round(texture.naturalHeight*.64), upper=height*split/texture.naturalHeight;
-  c.drawImage(texture,0,0,texture.naturalWidth,split,-width/2,-height,width,upper);
+  const split=Math.round(sh*.64), upper=height*split/sh;
+  c.drawImage(texture,sx,sy,sw,split,-width/2,-height,width,upper);
   c.transform(1,0,walk*.15,1,0,0);
-  c.drawImage(texture,0,split,texture.naturalWidth,texture.naturalHeight-split,
+  c.drawImage(texture,sx,sy+split,sw,sh-split,
     -width/2+walk*.15*(height-upper),upper-height,width,height-upper);
   c.restore();
 }
@@ -331,11 +353,11 @@ const outlets=[
   {name:"边缘圈",mood:"关注争议",percent:91, reach:11, trust:-2, stability:-4}
 ];
 const pedestrians=[
-  {x:415,y:302,variant:0,portrait:0,dx:-47,dy:8,period:9,offset:0,event:0},
-  {x:470,y:293,variant:1,dx:52,dy:5,period:9,offset:0,event:0},
-  {x:347,y:323,variant:2,portrait:1,dx:52,dy:-15,period:10,offset:.6,event:1},
-  {x:255,y:366,variant:3,portrait:2,dx:78,dy:-22,period:14,offset:.4,event:1},
-  {x:685,y:254,variant:4,dx:57,dy:12,period:11,offset:.8,event:2}
+  {x:415,y:302,portrait:0,set:0,dx:-47,dy:8,period:9,offset:0,event:0},
+  {x:470,y:293,portrait:1,set:1,dx:52,dy:5,period:9,offset:0,event:0},
+  {x:347,y:323,portrait:1,set:1,dx:52,dy:-15,period:10,offset:.6,event:1},
+  {x:255,y:366,portrait:2,set:1,dx:78,dy:-22,period:14,offset:.4,event:1},
+  {x:685,y:254,portrait:0,set:0,dx:57,dy:12,period:11,offset:.8,event:2}
 ];
 let state;
 let streetStart=0;
@@ -348,14 +370,14 @@ function newRun(){
   render("");
 }
 function cast(day,seconds) {
-  return pedestrians.map(({x,y,variant,dx,dy,period,offset,event,portrait=null},i)=>{
+  return pedestrians.map(({x,y,dx,dy,period,offset,event,portrait,set},i)=>{
     const angle=seconds/period*Math.PI*2+offset;
     const travel=Math.sin(angle);
     const speed=Math.cos(angle);
     const facing=speed*dx<0?-1:1;
     const walk=reduced.matches?0:Math.sin((seconds*1.9+offset)*Math.PI*2)*Math.abs(speed);
     const shift=(day-1)*6;
-    return {x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,variant,event,walk,facing,portrait};
+    return {x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,walk,facing,portrait,set};
   });
 }
 function enterStreet(){
@@ -402,10 +424,10 @@ function drawWorld(c,shot,t,showEmotion) {
     wasUnstable=unstable;
   }
   c.drawImage(backdrop,0,0);
-  shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,variant,walk,facing,portrait},i})=>{
+  shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,walk,facing,portrait,set},i})=>{
     const type=shot.lean[i];
-    if(type<0&&portrait!==null)drawStreetPortrait(c,x,y,1.02,portrait,walk,facing);
-    else person(c,x,y,1.02,type,variant,i===0||i===1?4:0,t,walk,facing);
+    if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,walk,facing);
+    else drawFactionPortrait(c,x,y,1.02,type,set,walk,facing,t);
     if(type<0 && showEmotion)emotion(c,i,x,y-98,.95);
   });
   poly(c,"#565551",[[445,296],[460,295],[464,304],[448,307]],"#45443f");
@@ -468,8 +490,10 @@ function frame(ms=0){
     if(subject&&!state.album.some(shot=>shot.id===subject.event))drawViewfinder(scene,subject);
   }
   if($("guide").open){
-    box(lineup,"#e3e2dd",0,0,900,190);
-    for(let n=0;n<5;n++)person(lineup,90+180*n,161,1.25,n,n+1,0,t);
+    box(lineup,"#e3e2dd",0,0,900,370);
+    for(let set=0;set<factionFrames.length;set++){
+      for(let n=0;n<factions.length;n++)drawFactionPortrait(lineup,90+180*n,158+180*set,1.4,n,set,0,1,t);
+    }
     box(neutralLineup,"#e3e2dd",0,0,900,145);
     for(let n=0;n<streetPortraits.length;n++)drawStreetPortrait(neutralLineup,150+300*n,128,1.25,n,0,1);
     box(marks,"#ffffff",0,0,900,95);
