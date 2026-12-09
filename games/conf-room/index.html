@@ -38,7 +38,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="nudgePad">
-  <button data-act="lx">◀</button><button data-act="uz">▲</button><button data-act="dz">▼</button><button data-act="rx">▶</button><button data-act="rq">↺</button><button data-act="re">↻</button>
+  <button data-act="lx">◀</button><button data-act="uz">▲</button><button data-act="dz">▼</button><button data-act="rx">▶</button><button data-act="rq">↺</button><button data-act="re">↻</button><button data-act="mi">⇋</button>
 </div>
 <button id="delBtn">↩ 复位选中</button>
 <button id="modeBtn">🛠 编辑</button>
@@ -310,7 +310,7 @@ const pt2=new THREE.PointLight(0xfdfdfd,0.25,10);pt2.position.set(0,2.4,2.5);sce
 /* ================= 布局存取 ================= */
 const LAYOUT_KEY='conf-room-layout-v1';
 function saveLayout(){
-  const data=furniture.map(f=>({name:f.name,x:+f.group.position.x.toFixed(3),z:+f.group.position.z.toFixed(3),ry:+f.group.rotation.y.toFixed(3)}));
+  const data=furniture.map(f=>({name:f.name,x:+f.group.position.x.toFixed(3),z:+f.group.position.z.toFixed(3),ry:+f.group.rotation.y.toFixed(3),sx:f.group.scale.x}));
   try{localStorage.setItem(LAYOUT_KEY,JSON.stringify(data));}catch(e){}
 }
 function applyLayout(data){
@@ -321,9 +321,10 @@ function applyLayout(data){
     if(f){if(used.has(f)){const dup=furniture.find(g=>g.name===it.name&&!used.has(g));f=dup||f;}if(f){used.add(f);}}
     if(!f)continue;
     f.group.position.x=it.x;f.group.position.z=it.z;f.group.rotation.y=it.ry;
+    f.group.scale.x=it.sx===undefined?1:it.sx;
   }
 }
-function snapshot(){return furniture.map(f=>({name:f.name,x:f.group.position.x,z:f.group.position.z,ry:f.group.rotation.y}));}
+function snapshot(){return furniture.map(f=>({name:f.name,x:f.group.position.x,z:f.group.position.z,ry:f.group.rotation.y,sx:f.group.scale.x}));}
 const undoStack=[],redoStack=[];
 let pendingSnap=null;
 function pushHistory(){
@@ -408,7 +409,7 @@ function setMode(m){
   }else{
     pill.textContent='🛠 编辑模式';pill.classList.add('edit');
     modeBtn.textContent='🎮 游玩';modeBtn.classList.add('edit');
-    hint.textContent=(isTouch?'点选家具 · 拖动摆放 · 点墙拖动可拉大房间':'中键选中 · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45° · 点墙拖动改房间大小 · Ctrl+Z 撤销 · Ctrl+Y 重做')+' · Tab 切回游玩 · H 隐藏界面';
+    hint.textContent=(isTouch?'点选家具 · 拖动摆放 · 点墙拖动可拉大房间':'中键选中 · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45° · M/⇋ 镜像 · 点墙拖动改房间大小 · Ctrl+Z 撤销 · Ctrl+Y 重做')+' · Tab 切回游玩 · H 隐藏界面';
     cross.style.display='none';joyEl.style.display='none';delBtn.style.display='block';
     nudgePad.style.display=selected?'flex':'none';
     document.exitPointerLock&&document.exitPointerLock();
@@ -423,6 +424,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyH'&&!e.ctrlKey&&!e.metaKey){hudVisible=!hudVisible;resPanelVisible=hudVisible;applyHud();toast(hudVisible?'界面已显示':'界面已隐藏，按 H 恢复');return;}
   keys.add(e.code);
   if(mode==='edit'&&e.code==='KeyR'&&selected){pushHistory();selected.group.rotation.y+=Math.PI/4;saveLayout();}
+  if(mode==='edit'&&e.code==='KeyM'&&selected){nudge('mi');}
   if(mode==='edit'&&selectedWall&&!e.ctrlKey&&!e.metaKey){
     const d={ArrowLeft:[-0.1,0],ArrowRight:[0.1,0],ArrowUp:[0,-0.1],ArrowDown:[0,0.1]}[e.code];
     if(d){
@@ -503,6 +505,10 @@ function nudge(act){
     }else{
       selected.group.rotation.y+=(act==='rq'?rot:-rot);
     }
+  }
+  else if(act==='mi'){
+    selected.group.scale.x=-selected.group.scale.x;
+    toast(selected.group.scale.x<0?'已镜像（再按一次恢复）':'已恢复镜像');
   }
   selected.group.position.x=THREE.MathUtils.clamp(selected.group.position.x,room.xL+half,room.xR-half);
   selected.group.position.z=THREE.MathUtils.clamp(selected.group.position.z,room.zB+half,room.zF-half);
