@@ -293,9 +293,8 @@ doorGroup.add(doorLeaf(1));doorGroup.add(doorLeaf(-1));
 doorGroup.position.set(0,0,room.zF-0.08);
 doorGroup.userData.openAngle=0;
 doorGroup.userData.setOpen=a=>{
-  const v=THREE.MathUtils.clamp(a,0,1.4);
-  doorGroup.userData.openAngle=v;
-  doorLeafGs.forEach(l=>l.hinge.rotation.y=l.dir*v);
+  doorGroup.userData.openAngle=a;
+  doorLeafGs.forEach(l=>l.hinge.rotation.y=l.dir*a);
 };
 reg('双开门',doorGroup,[]);
 
