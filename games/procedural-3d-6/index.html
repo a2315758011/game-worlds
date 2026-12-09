@@ -2480,7 +2480,9 @@ function spawnLele(){
   // Blender 真网格版：GLB 加载成功后替换程序化几何（名牌与专属补光保留，失败则维持原样）
   leleKey.target.userData.keep = leleRim.target.userData.keep = true;
   import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
-    new GLTFLoader().load('assets/lele.glb', (gltf) => {
+    // 国内线路 GitHub Pages 拉 3.7MB 模型需 100 秒以上，主用 jsDelivr 镜像（实测 2MB/s），失败回退原路径，再失败给用户提示
+    const leleGlbUrls = ['https://cdn.jsdelivr.net/gh/a2315758011/game-worlds@main/games/procedural-3d-6/assets/lele.glb', 'assets/lele.glb'];
+    const loadLeleGlb = (i) => new GLTFLoader().load(leleGlbUrls[i], (gltf) => {
       const model = gltf.scene;
       model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.layers.enable(1); } });
       const removed = [];
@@ -2497,7 +2499,7 @@ function spawnLele(){
       if (headPivot) { lele.headG = headPivot; lele.headBase = 1.40; }
       if (tailNodes.length) lele.tails = tailNodes;
       window.__leleGltf = model;
-    }, undefined, () => {});
+    }, undefined, () => { if (i + 1 < leleGlbUrls.length) loadLeleGlb(i + 1); else say('乐乐的高清模型没加载出来，现在还是旧版外观'); });
   }).catch(() => {});
 }
 spawnLele();
