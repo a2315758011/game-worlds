@@ -50,6 +50,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /* ================= 场景（会议室） ================= */
 const scene=new THREE.Scene();
@@ -99,7 +100,7 @@ const paperTex=canvasTex(256,360,(g,w,h)=>{
 const mFloor=new THREE.MeshStandardMaterial({map:floorTex,bumpMap:floorBumpTex,bumpScale:0.035,roughness:0.78,metalness:0.02});
 const mMarble=new THREE.MeshStandardMaterial({map:marbleTex,bumpMap:marbleBumpTex,bumpScale:0.028,roughness:0.24,metalness:0.08});
 const mDark=new THREE.MeshStandardMaterial({color:0x17181a,roughness:0.6});
-const mLeather=new THREE.MeshStandardMaterial({color:0x131313,roughness:0.45});
+const mLeather=new THREE.MeshStandardMaterial({color:0x08090a,roughness:0.72,metalness:0.0});
 const mSteel=new THREE.MeshStandardMaterial({color:0xc8cbcd,roughness:0.25,metalness:0.9});
 const mGlass=new THREE.MeshPhysicalMaterial({color:0xe2edf0,roughness:0.075,metalness:0,transparent:true,opacity:0.22,transmission:0.62,thickness:0.035,ior:1.46,clearcoat:1,clearcoatRoughness:0.08,side:THREE.DoubleSide,depthWrite:false});
 const mWood=new THREE.MeshStandardMaterial({color:0x6e5a45,roughness:0.55});
@@ -200,10 +201,10 @@ reg('长桌',tableGroup,[{x:0,z:-1.3,r:0.85},{x:0,z:0,r:0.9},{x:0,z:1.3,r:0.85}]
 const mBase=new THREE.MeshStandardMaterial({color:0x2b2b2b,roughness:0.35,metalness:0.8});
 function chair(){
   const g=new THREE.Group();
-  const seat=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.1,0.52),mLeather);seat.position.y=0.47;g.add(seat);
-  const back=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.55,0.1),mLeather);back.position.set(0,0.9,-0.27);back.rotation.x=-0.12;g.add(back);
+  const seat=new THREE.Mesh(new RoundedBoxGeometry(0.58,0.12,0.54,4,0.055),mLeather);seat.position.y=0.47;g.add(seat);
+  const back=new THREE.Mesh(new RoundedBoxGeometry(0.58,0.55,0.12,4,0.055),mLeather);back.position.set(0,0.9,-0.27);back.rotation.x=-0.12;g.add(back);
   for(const s of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.06,0.45),mLeather);arm.position.set(s*0.31,0.62,0);g.add(arm);
+    const arm=new THREE.Mesh(new RoundedBoxGeometry(0.08,0.07,0.45,3,0.028),mLeather);arm.position.set(s*0.31,0.62,0);g.add(arm);
     const armPost=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.12,0.06),mBase);armPost.position.set(s*0.31,0.55,0.12);g.add(armPost);
   }
   const col=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.36),mBase);col.position.y=0.26;g.add(col);
@@ -267,7 +268,8 @@ function plant(x,z,s){
   const soil=new THREE.Mesh(new THREE.CylinderGeometry(.19*s,.19*s,.025*s,24),new THREE.MeshStandardMaterial({color:0x29251f,roughness:1}));soil.position.y=.43*s;g.add(soil);
   const stemMat=new THREE.MeshStandardMaterial({color:0x46583c,roughness:.9});
   for(let i=0;i<5;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.012*s,.02*s,.72*s,7),stemMat);stem.position.set((Math.random()-.5)*.12*s,.78*s,(Math.random()-.5)*.12*s);stem.rotation.z=(Math.random()-.5)*.5;g.add(stem);}
-  for(let i=0;i<22;i++){const a=i*2.399963,rad=(.12+Math.random()*.34)*s;const leaf=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:[0x29452d,0x385a36,0x496b40,0x60794b][i%4],roughness:.88,side:THREE.DoubleSide}));leaf.scale.set(.10*s,.48*s,.045*s);leaf.position.set(Math.cos(a)*rad,.58*s+Math.random()*.82*s,Math.sin(a)*rad);leaf.rotation.z=-Math.cos(a)*.62;leaf.rotation.x=Math.sin(a)*.42;leaf.castShadow=true;g.add(leaf);}
+  const leafShape=new THREE.Shape();leafShape.moveTo(0,0);leafShape.quadraticCurveTo(-.12,.22,-.015,.72);leafShape.quadraticCurveTo(.13,.28,0,0);const leafGeo=new THREE.ShapeGeometry(leafShape,12);
+  for(let i=0;i<26;i++){const a=i*2.399963,rad=(.10+Math.random()*.32)*s;const leaf=new THREE.Mesh(leafGeo,new THREE.MeshStandardMaterial({color:[0x29452d,0x385a36,0x496b40,0x60794b][i%4],roughness:.9,side:THREE.DoubleSide}));leaf.scale.setScalar(s*(.8+Math.random()*.5));leaf.position.set(Math.cos(a)*rad,.48*s+Math.random()*.42*s,Math.sin(a)*rad);leaf.rotation.y=a;leaf.rotation.z=-.18-Math.random()*.5;leaf.castShadow=true;g.add(leaf);}
   g.position.set(x,0,z);
   reg('绿植',g,[{x:0,z:0,r:0.38*s}]);
 }
@@ -279,7 +281,7 @@ const doorLeafGs=[];
 function doorLeaf(dir){
   const hinge=new THREE.Group();hinge.position.set(-dir*1.2,0,0);
   const leaf=new THREE.Mesh(new THREE.BoxGeometry(1.10,2.04,0.035),mGlass);leaf.position.set(dir*0.59,1.08,0);hinge.add(leaf);
-  const railMat=mFrame;
+  const railMat=mSteel;
   for(const [w,h,x,y] of [[1.18,.055,dir*.59,.055],[1.18,.055,dir*.59,2.105],[.055,2.1,dir*.03,1.08],[.055,2.1,dir*1.15,1.08]]){const rail=new THREE.Mesh(new THREE.BoxGeometry(w,h,.075),railMat);rail.position.set(x,y,.005);hinge.add(rail);}
   const gl=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.5,0.02),mGlass);gl.position.set(dir*0.59,1.35,0.035);hinge.add(gl);
   const hd=new THREE.Mesh(new THREE.BoxGeometry(0.03,1.0,0.03),mSteel);hd.position.set(dir*1.1,1.1,0.06);hinge.add(hd);
@@ -373,7 +375,7 @@ resize();
 
 // 游玩：第一人称（自由摄像机，无碰撞，空格升高 / Ctrl 下降，方便拍照录制）
 const EYE=1.6;
-const player={x:0,z:5.55,y:EYE,yaw:0,pitch:-0.035}; // 南侧入口外，视线朝北穿过打开的玻璃双门
+const player={x:-0.45,z:5.55,y:EYE,yaw:-0.08,pitch:-0.11}; // 西南偏西入口，轻微朝东北并向下看入室内 // 南侧入口外，视线朝北穿过打开的玻璃双门
 const keys=new Set();
 // 编辑：环绕相机
 const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
