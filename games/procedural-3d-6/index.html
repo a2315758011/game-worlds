@@ -2230,7 +2230,7 @@ function buildLeleMesh(){
   const g = new THREE.Group();
   // 画布贴图统一按 sRGB 解释，否则粉色会被渲染成灰白
   const ctex = (cv) => { const t = new THREE.CanvasTexture(cv); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const skinM = mat(0xffe3da), hairM = mat(0xec9aad), hairM2 = mat(0xe4839a),
+  const skinM = mat(0xffe3da), hairM = mat(0xf0bcc9), hairM2 = mat(0xeab2c0),
         pinkM = mat(0xf2b9bd), denimM = mat(0x8fa5c5),
         frillM = mat(0xf6d3da), whiteM = mat(0xfaf7f2), shoeM = mat(0x9a6b4f), creamM = mat(0xfff1dc),
         beltM = mat(0xe8e2d8);
@@ -2332,14 +2332,29 @@ function buildLeleMesh(){
     new THREE.MeshLambertMaterial({ map: faceTex }));
   head.rotation.y = Math.PI + 1.5; head.scale.set(1, 0.98, 0.96); head.castShadow = true; headG.add(head);
   // ---- 头发：后发量（披到背）+ 刘海壳 + 脸侧长波浪发绺 + 及腰双马尾（白色毛绒发圈）+ 呆毛
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.168, 20, 16), hairM);
+  // 发丝纹理：浅玫瑰粉渐变底 + 纵向发丝线 + 白色高光（对齐参考图发丝走向）
+  const hairStrandCv = document.createElement('canvas'); hairStrandCv.width = 256; hairStrandCv.height = 256;
+  const hc = hairStrandCv.getContext('2d');
+  hc.fillStyle = '#eec3ce'; hc.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 30; i++) {
+    const x0 = i * 8.6 + (i % 3) * 2;
+    hc.strokeStyle = i % 4 === 2 ? 'rgba(255,244,248,0.38)' : 'rgba(202,146,160,0.3)';
+    hc.lineWidth = i % 4 === 2 ? 1.3 : 1.7;
+    hc.beginPath(); hc.moveTo(x0, -6);
+    hc.quadraticCurveTo(x0 + (i % 2 ? 5 : -5), 128, x0 + (i % 2 ? 3 : -3), 262);
+    hc.stroke();
+  }
+  const hairStrandTex = ctex(hairStrandCv);
+  hairStrandTex.wrapS = hairStrandTex.wrapT = THREE.RepeatWrapping;
+  const hairTexM = new THREE.MeshLambertMaterial({ map: hairStrandTex, emissive: 0xffffff, emissiveMap: hairStrandTex, emissiveIntensity: 0.26 });
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.168, 20, 16), hairTexM);
   hairCap.position.set(0, 0.02, -0.045); headG.add(hairCap);
-  const backVol = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), hairM);
+  const backVol = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), hairTexM);
   backVol.scale.set(1, 1.7, 0.85); backVol.position.set(0, -0.2, -0.085); headG.add(backVol);
   const bangCv = document.createElement('canvas'); bangCv.width = 512; bangCv.height = 256;
   const bc = bangCv.getContext('2d');
-  bc.fillStyle = '#efaac0'; bc.fillRect(0, 0, 512, 256);
-  bc.strokeStyle = 'rgba(196,126,148,0.55)'; bc.lineWidth = 3;
+  bc.fillStyle = '#f2c2d0'; bc.fillRect(0, 0, 512, 256);
+  bc.strokeStyle = 'rgba(206,148,164,0.5)'; bc.lineWidth = 3;
   for (let i = 0; i < 15; i++) {
     const x0 = 14 + i * 35, sw = (i % 2 ? 1 : -1) * 34;
     bc.beginPath(); bc.moveTo(x0, 0); bc.quadraticCurveTo(x0 + sw * 0.5, 110, x0 + sw, 235); bc.stroke();
@@ -2356,8 +2371,8 @@ function buildLeleMesh(){
   bc.globalCompositeOperation = 'source-over';
   const bangTex = ctex(bangCv); bangTex.flipY = true;
   const bangShell = new THREE.Mesh(new THREE.SphereGeometry(0.166, 32, 16, 0.1, Math.PI - 0.2, 0, 1.45),
-    new THREE.MeshLambertMaterial({ map: bangTex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0x5a3a42, emissiveIntensity: 0.35, emissiveMap: bangTex }));
-  bangShell.position.set(0, 0.012, 0.004); headG.add(bangShell);
+    new THREE.MeshLambertMaterial({ map: bangTex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.4, emissiveMap: bangTex }));
+  bangShell.position.set(0, -0.012, 0.006); bangShell.scale.set(1.02, 1.05, 1.02); headG.add(bangShell);
   // 脸侧长波浪发绺：从鬓角垂到胸口
   for (const sx of [-1, 1]) {
     const pts = [];
@@ -2369,9 +2384,24 @@ function buildLeleMesh(){
         0.035 + Math.sin(t * 5.5 + sx) * 0.018 - t * 0.015
       ));
     }
-    headG.add(strand(pts, 0.022, 0.007, hairM2));
+    headG.add(strand(pts, 0.022, 0.007, hairTexM));
   }
   // 及腰双马尾：垂在胸前，S形波浪，越到发尾越细，白色毛绒发圈在发根
+  // 顺纹纹理：横线沿圆柱高度方向（马尾生长方向），避免球链拼接的鼓包轮廓
+  const tailStrandCv = document.createElement('canvas'); tailStrandCv.width = 256; tailStrandCv.height = 256;
+  const tcc = tailStrandCv.getContext('2d');
+  tcc.fillStyle = '#eec3ce'; tcc.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 26; i++) {
+    const y0 = i * 10 + (i % 3) * 2;
+    tcc.strokeStyle = i % 4 === 2 ? 'rgba(255,244,248,0.38)' : 'rgba(202,146,160,0.3)';
+    tcc.lineWidth = i % 4 === 2 ? 1.3 : 1.7;
+    tcc.beginPath(); tcc.moveTo(-6, y0);
+    tcc.quadraticCurveTo(128, y0 + (i % 2 ? 5 : -5), 262, y0 + (i % 2 ? 3 : -3));
+    tcc.stroke();
+  }
+  const tailStrandTex = ctex(tailStrandCv);
+  tailStrandTex.wrapS = tailStrandTex.wrapT = THREE.RepeatWrapping;
+  const tailTexM = new THREE.MeshLambertMaterial({ map: tailStrandTex, emissive: 0xffffff, emissiveMap: tailStrandTex, emissiveIntensity: 0.26 });
   const tails = [];
   for (const sx of [-1, 1]) {
     const tailG = new THREE.Group();
@@ -2382,18 +2412,26 @@ function buildLeleMesh(){
       puff.position.set(Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0);
       tailG.add(puff);
     }
-    const N = 16;
-    for (let i = 0; i < N; i++){
-      const t = i / (N - 1);
-      const r = 0.05 * (1 - 0.8 * t) + 0.007;
-      const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), hairM);
-      seg.position.set(
-        sx * (-0.062 * t + Math.sin(t * 4.8 + 0.4) * 0.05 * (0.25 + t)),
-        -t * 0.92,
-        0.03 + t * 0.24 + Math.sin(t * 4.0 + 0.9) * 0.045
-      );
-      seg.scale.set(1, 1.3, 1);
-      tailG.add(seg);
+    const N = 22;
+    const rootC = new THREE.Color(0xe6b6bd), tipC = new THREE.Color(0xfceef3);
+    const pathPt = (t) => new THREE.Vector3(
+      sx * (-0.062 * t + Math.sin(t * 4.8 + 0.4) * 0.05 * (0.25 + t)),
+      -t * 0.92,
+      0.03 + t * 0.24 + Math.sin(t * 4.0 + 0.9) * 0.045
+    );
+    const up = new THREE.Vector3(0, 1, 0);
+    let prev = pathPt(0);
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N, t1 = (i + 1) / N;
+      const next = pathPt(t1);
+      const r0 = 0.054 * (1 - 0.6 * t0) + 0.012, r1 = 0.054 * (1 - 0.6 * t1) + 0.012;
+      const segM = tailTexM.clone(); segM.color.copy(rootC).lerp(tipC, (t0 + t1) / 2); segM.emissiveIntensity = 0.2;
+      const len = prev.distanceTo(next);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len * 1.35, 9), segM);
+      cyl.position.copy(prev).lerp(next, 0.5);
+      cyl.quaternion.setFromUnitVectors(up, new THREE.Vector3().subVectors(next, prev).normalize());
+      tailG.add(cyl);
+      prev = next;
     }
     headG.add(tailG); tails.push(tailG);
   }
