@@ -175,6 +175,17 @@
       "cover": "ice",
       "icon": "🎣",
       "status": "open"
+    },
+    {
+      "num": 17,
+      "id": "conf-room",
+      "name": "会议室",
+      "creator": "jiaming",
+      "description": "把会议室搬进游戏：Tab 一键切换编辑/游玩，游玩模式第一人称逛会议室，编辑模式拖动桌椅重新布置，布局自动保存。",
+      "url": "games/conf-room/index.html",
+      "cover": "candy",
+      "icon": "🏢",
+      "status": "open"
     }
   ]
 }
