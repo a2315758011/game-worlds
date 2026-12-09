@@ -1,0 +1,10 @@
+import { chromium } from '/root/.npm-global/lib/node_modules/playwright/index.mjs';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+page.on('response', r => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url()); });
+page.on('pageerror', e => console.log('PAGEERR:', String(e).slice(0,200)));
+await page.goto('http://127.0.0.1:8899/index.html', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(12000);
+console.log('gw3d_ok=', await page.evaluate(() => window.__gw3d_ok));
+console.log('bootErrs=', await page.evaluate(() => window.__bootErrs));
+await browser.close();

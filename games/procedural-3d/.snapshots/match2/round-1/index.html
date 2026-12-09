@@ -1,0 +1,3285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+<title>玩法测试游戏demo世界</title>
+<style>
+:root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a}
+canvas{display:block;width:100%;height:100%}
+#chip{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0eF;color:#52718a;font-size:12px;font-weight:850;box-shadow:0 4px 0 #6eacb7;backdrop-filter:blur(8px)}
+#hotbar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;padding:7px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;backdrop-filter:blur(10px);box-shadow:0 6px 14px #466b7340}
+.slot{width:52px;height:52px;border-radius:12px;border:2px solid #e3ecdf;background:#f4faf0;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:24px;transition:transform .12s}
+.slot:hover{transform:translateY(-2px)}
+.slot.sel{border-color:#79d887;background:#e9fbdf;box-shadow:0 0 0 2px #a5e8b0}
+.slot .cnt{position:absolute;right:2px;bottom:1px;font-size:10px;font-weight:900;color:#52706e;background:#ffffffcc;padding:0 4px;border-radius:8px}
+.slot.empty{opacity:.4}
+#bagBtn{position:fixed;right:64px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#ffe184;color:#84652b;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #d5ad52}
+#panel{position:fixed;right:16px;top:64px;z-index:4;width:300px;max-height:62vh;overflow:auto;padding:12px;border:2px solid #fff;border-radius:18px;background:#fffdf0f2;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340;display:none}
+#panel.open{display:block}
+#panel .tabs{display:flex;gap:6px;margin-bottom:10px}
+#panel .tabs button{flex:1;padding:8px 0}
+#panel .tabs button.on{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.item{border:2px solid #e3ecdf;border-radius:14px;background:#f4faf0;padding:8px 4px;text-align:center;cursor:pointer;position:relative}
+.item:hover{filter:brightness(1.04)}
+.item .ic{font-size:24px}
+.item .nm{font-size:11px;font-weight:900;color:#52706e;margin-top:2px}
+.item .pr{font-size:10px;color:#b08a2e;font-weight:800}
+.item .own{position:absolute;top:3px;right:5px;font-size:10px;font-weight:900;color:#4eae67}
+.item.soldout{opacity:.5}
+.skinrow{display:flex;align-items:center;gap:10px;padding:8px;border:2px solid #e3ecdf;border-radius:14px;margin-bottom:8px;cursor:pointer;background:#f4faf0}
+.skinrow.on{border-color:#79d887;background:#e9fbdf}
+.skinrow .sw{width:34px;height:34px;border-radius:10px;border:2px solid #fff;box-shadow:0 2px 0 #0002;flex:none}
+.skinrow .info{flex:1}
+.skinrow .info b{font-size:12px;color:#40536a}
+.skinrow .info div{font-size:10px;color:#7b9290}
+.panelFoot{display:flex;gap:7px;margin-top:10px}
+.panelFoot button{flex:1}
+.panelTip{font-size:10px;color:#7b9290;margin-top:8px;line-height:1.7}
+button{border:1px solid #dbe9e9;background:#edf8f4;color:#52706e;padding:9px 11px;border-radius:12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #d0e4dc;transition:transform .12s,filter .12s}
+button:hover{filter:brightness(1.03);transform:translateY(-1px)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #d0e4dc}
+button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
+#stats{font-size:11px;color:#7b9290;margin-top:10px;line-height:1.7}
+@media(max-width:600px){#helpBtn{right:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
+#helpBtn{position:fixed;right:16px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:17px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
+#helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
+#helpBox.open{display:block}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:999;padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
+#helpBox button{padding:5px 10px;border:2px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(0,0,0,.4);color:#fff;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle}
+#helpBox #netToggle{margin-right:6px}
+#chatBtn{position:fixed;right:112px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#cfe8ff;color:#4a7fa5;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #7fb3d5}
+#voiceBtn{position:fixed;right:156px;top:16px;z-index:3;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#e6e0f5;color:#7a6ba5;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #b3a5d5}
+#voiceBtn.on{background:#d8f3e4;color:#3a8a5e;box-shadow:0 4px 0 #6fbf95}
+#netDot{position:fixed;right:200px;top:30px;z-index:3;width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:#9aa5ad;box-shadow:0 2px 0 rgba(0,0,0,.15);cursor:pointer}
+#netDot.on{background:#37b24d}
+#netDot.in-hud{position:static;width:10px;height:10px;border-width:1px;box-shadow:none;cursor:pointer}
+#pttBtn{position:fixed;right:16px;bottom:190px;z-index:3;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:#ffd9a0;color:#8a5a1a;font-size:11px;font-weight:800;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:0 4px 0 #d5a05f;user-select:none;-webkit-user-select:none;touch-action:none}
+#voiceAdminBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#fff;border-radius:14px;padding:14px;min-width:240px;max-width:88vw;box-shadow:0 10px 30px #0003;display:none}
+#voiceAdminBox .vrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;color:#40536a;border-bottom:1px solid #f0f0f0}
+#voiceAdminBox .vrow:last-child{border-bottom:none}
+#chatDot{position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff5252;border:2px solid #fff;display:none}
+#chatBox{position:fixed;right:16px;top:64px;z-index:5;width:300px;max-height:62vh;display:none;flex-direction:column;padding:12px;border:2px solid #fff;border-radius:18px;background:#fffdf0f2;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#chatBox.open{display:flex}
+#chatBox .tabs{display:flex;gap:6px;margin-bottom:8px}
+#chatBox .tabs button{flex:1;padding:8px 0}
+#chatBox .tabs button.on{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
+#chatBody{flex:1;overflow:auto;min-height:120px;max-height:38vh;display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.cmsg{max-width:85%;padding:7px 10px;border-radius:14px;border:2px solid #fff;background:#f4faf0;font-size:12px;font-weight:700;color:#40536a;box-shadow:0 2px 0 #00000012;word-break:break-word;line-height:1.5}
+.cmsg .cn{font-size:10px;color:#7b9290;display:block;margin-bottom:2px}
+.cmsg.me{align-self:flex-end;background:#e9fbdf}
+.cmsg.dm{background:#fff2b8}
+.cmsg.sys{align-self:center;background:#eef3f6;color:#7b9290;font-size:11px}
+.cpeer{display:flex;align-items:center;gap:10px;padding:9px;border:2px solid #e3ecdf;border-radius:14px;margin-bottom:8px;cursor:pointer;background:#f4faf0;font-size:12px;font-weight:800;color:#40536a}
+.cpeer .dot{width:10px;height:10px;border-radius:50%;background:#79d887;flex:none}
+.cpeer .cnt{margin-left:auto;font-size:10px;background:#ff5252;color:#fff;border-radius:999px;padding:2px 7px}
+.cpeer .gear{flex:none;width:28px;height:28px;border-radius:9px;border:1px solid #d8e6d0;background:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}
+.cpeer .icon{flex:none;width:28px;height:28px;border-radius:9px;border:1px solid #d8e6d0;background:#fff;font-size:13px;line-height:1;cursor:pointer;padding:0}
+#peerBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#fff;border-radius:14px;padding:14px;min-width:240px;max-width:88vw;max-height:86vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 10px 30px #0003;display:none}
+#peerBox .vrow{display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;color:#40536a;border-bottom:1px solid #f0f0f0}
+#peerBox .vrow:last-child{border-bottom:none}
+#peerBox button{font-size:12px;font-weight:800;padding:7px 8px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0;color:#40536a;cursor:pointer;flex:1 1 30%;white-space:nowrap}
+.cback{margin-bottom:8px;font-size:11px;padding:6px 10px}
+#chatInputRow{display:flex;gap:6px;margin-top:8px}
+#chatInputRow input{flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;background:#fff;outline:none}
+#chatInputRow button{padding:8px 14px}
+#chatSug{flex:0 0 40px}
+#chatSug.on{background:#ffe9a8;border-color:#e8c25a;box-shadow:0 3px 0 #cfa53f}
+#chatStk{flex:0 0 40px}
+#stkPanel{display:none;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;padding:8px;border:2px solid #e3ecdf;border-radius:14px;background:#fff;max-height:180px;overflow:auto}
+#stkPanel.open{display:grid}
+#stkPanel .stk{position:relative;border:0;padding:0;background:none;cursor:pointer}
+#stkPanel .stk img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#f2f7f4}
+#stkPanel .stk .del{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;background:#ff8a80;color:#fff;font-size:10px;line-height:14px;text-align:center;font-weight:900}
+#stkPanel .stkAdd{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:2px dashed #b9d3c4;border-radius:8px;background:none;color:#6a9a83;font-size:20px;cursor:pointer}
+.cstk{max-width:96px;max-height:96px;border-radius:10px;vertical-align:middle;display:block}
+#sugBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:320px;max-width:calc(100vw - 24px);max-height:70vh;display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#sugBox.open{display:flex}
+#sugList{flex:1;overflow:auto;min-height:100px;max-height:48vh;display:flex;flex-direction:column;gap:6px;padding:4px 2px;margin:8px 0}
+#sugList .sugitem{background:#fff;border:1.5px solid #e3ecdf;border-radius:10px;padding:7px 9px;font-size:12px;color:#40536a}
+#sugList .sugitem .sn{font-weight:800;color:#7a5b16;font-size:11px}
+#sugList .sugitem .st{color:#8aa0ae;font-size:10px;margin-left:6px}
+@media(max-width:600px){#chatBtn{right:104px;top:8px}#chatBox{right:8px;width:calc(100vw - 16px)}}
+#stuckBox{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:99;background:#fffdf0;border:2px solid #fff;border-radius:14px;padding:14px 18px;font-size:14px;font-weight:800;color:#40536a;box-shadow:0 8px 20px #466b7340;text-align:center;display:none}
+#stuckBox button{margin-top:10px;font-size:15px;font-weight:900;padding:8px 24px;border-radius:999px;border:0;background:#79d887;color:#fff;cursor:pointer}
+#mobilepad{display:none;position:fixed;left:16px;bottom:calc(55px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:8px;touch-action:none}
+#mobilepad button{padding:0;font-size:20px;min-width:56px;min-height:56px;background:#fffdf0df;border:2px solid #fff;color:#65aab6;box-shadow:0 4px 0 #75b8c2;touch-action:none}
+#mobilepad button[data-key="KeyW"]{grid-column:2;grid-row:1}
+#mobilepad button[data-key="KeyA"]{grid-column:1;grid-row:2}
+#mobilepad button[data-key="KeyS"]{grid-column:2;grid-row:2}
+#mobilepad button[data-key="KeyD"]{grid-column:3;grid-row:2}
+@media(max-width:700px){#mobilepad{display:grid}#helpBtn{right:8px;top:8px}}
+#joy{display:none;position:fixed;left:22px;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);touch-action:none;z-index:30}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fffdf0e6;border:2px solid #fff;box-shadow:0 3px 0 #75b8c2;pointer-events:none}
+#skills{position:fixed;right:0;bottom:env(safe-area-inset-bottom,0px);width:300px;height:230px;pointer-events:none;z-index:2}
+#stamWrap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:130px;height:7px;border-radius:5px;background:#0003;border:1px solid #fff8;overflow:hidden;pointer-events:none;z-index:3;opacity:0;transition:opacity .3s}
+#stamFill{height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#8fe3a0,#4caf6e)}
+.sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
+.sk:active{transform:scale(.93)}
+.sk .cd{position:absolute;inset:-2px;border-radius:50%;pointer-events:none}
+.sk b{position:absolute;top:-6px;right:-6px;background:#fff;border:1px solid #e9d5a8;color:#9a7b4a;border-radius:8px;font-size:10px;padding:1px 5px;font-weight:900}
+.sk .nm{font-weight:900;color:#7a5b16;text-align:center;line-height:1.15;padding:0 4px}
+.sk.on{border-color:#fff;background:linear-gradient(145deg,#e8fff0,#9ee8ae);box-shadow:0 5px 0 #71be82,0 0 14px #c8ffcf}
+.sk.buff{border-color:#fff;background:linear-gradient(145deg,#fff5a8,#ffd46e);box-shadow:0 5px 0 #d9ac52,0 0 16px #fff0a0}
+@media(max-height:520px){#skills{transform:scale(.8);transform-origin:100% 100%}}
+#flash{position:fixed;inset:0;background:#fff8d8;opacity:0;pointer-events:none;z-index:1}
+</style>
+<script type="importmap">
+{"imports":{"three":"./three.module.min.js"}}
+</script>
+</head>
+<body>
+<div id="bootScreen">
+  <div id="bootInner">
+    <div id="bootTitle">轻量程序化 3D 世界</div>
+    <div id="bootBarWrap"><div id="bootBar"></div></div>
+    <div id="bootStage">正在下载游戏文件…首次进入较慢，请耐心等待</div>
+    <div id="bootTip">首次进入需要下载资源，之后打开会更快</div>
+  </div>
+</div>
+<style>
+#bootScreen{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#0d2b3e 0%,#123a52 55%,#1b5a6b 100%);display:flex;align-items:center;justify-content:center;transition:opacity .5s ease}
+#bootScreen.hide{opacity:0;pointer-events:none}
+#bootInner{width:min(78vw,420px);text-align:center;color:#eaf6fb;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+#bootTitle{font-size:22px;font-weight:700;letter-spacing:2px;text-shadow:0 2px 8px rgba(0,0,0,.45);margin-bottom:26px}
+#bootBarWrap{height:10px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+#bootBar{height:100%;width:6%;border-radius:6px;background:linear-gradient(90deg,#5ee0a0,#a8e86e);transition:width .35s ease}
+#bootStage{margin-top:14px;font-size:14px;letter-spacing:1px;color:#cfe9f2}
+#bootTip{margin-top:34px;font-size:11px;color:rgba(234,246,251,.55)}
+</style>
+<script>
+function __bootStage(txt,pct){
+  try{
+    var s=document.getElementById('bootStage'),b=document.getElementById('bootBar');
+    if(s)s.textContent=txt; if(b)b.style.width=Math.max(0,Math.min(100,pct))+'%';
+  }catch(e){}
+}
+function __bootDone(){
+  try{
+    var bs=document.getElementById('bootScreen');
+    if(!bs||bs.classList.contains('hide'))return;
+    bs.classList.add('hide');
+    setTimeout(function(){ if(bs&&bs.parentNode)bs.parentNode.removeChild(bs); },700);
+  }catch(e){}
+}
+// 首屏下载实时速度：边下边显示 KB/s 或 MB/s 与已下载量
+function __bootFmt(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB';}
+function __bootSpeed(got,total,ms){
+  try{
+    var sp=got/(ms/1000);
+    var spd=sp>=1048576?(sp/1048576).toFixed(1)+' MB/s':Math.round(sp/1024)+' KB/s';
+    var txt='正在下载游戏文件… '+spd+(total?('（'+__bootFmt(got)+' / '+__bootFmt(total)+'）'):('（已下载 '+__bootFmt(got)+'）'));
+    __bootStage(txt,5+Math.min(35,total?35*got/total:20));
+  }catch(e){}
+}
+window.__gw3d_downloading=false;
+</script>
+<div id="hotbar"></div>
+<div id="bagBtn" title="背包 / 商店 / 皮肤">🎒</div>
+<div id="panel">
+  <div class="tabs">
+    <button data-tab="bag" class="on">背包</button>
+    <button data-tab="shop">商店</button>
+    <button data-tab="skin">皮肤</button>
+    <button data-tab="char">衣橱</button>
+    <button data-tab="td">图鉴</button>
+    <button data-tab="ugc">UGC</button>
+    <button data-tab="store">资源</button>
+    <button data-tab="tdadmin" id="tdAdminBtn" style="display:none">管理</button>
+  </div>
+  <div id="panelBody"></div>
+</div>
+<div id="helpBtn">?</div>
+<div id="helpBox">拖动：旋转视角　·　滚轮：缩放<br>移动：WASD / 方向键 / 左下摇杆　·　点击：选择物体<br>放置：点底部物品栏 → 点地面（默认格子对齐，一格一样东西）<br>土地方块🟫：可铺在岛外，铺到哪就能走到哪，扩大可玩面积<br>🎒背包：点物品栏最后的背包格或右上角背包按钮<br>技能：键盘 1–6 或右下按钮<br>✈️飞行：管理员在「?」面板点「飞行」开关；WASD移动，空格上升，Shift下降，无视空气墙和地形，城堡还是挡着的<br>UGC创作：点「UGC」页签上传 .zip 资源包，<a href="ugc/ugc-authoring-guide.md" target="_blank" style="color:#2b7cb9;text-decoration:underline">📖 制作指南（AI也能照做）</a><br>🏰浮空城堡：地面发光传送阵站 0.5 秒上 1 层，层间传送阵换层，中央螺旋楼梯也可步行上楼；2 楼歌舞厅自动放歌，站上舞池会一起跳舞；3 楼小包间；走出楼层边缘会跌落回岛上<br>🎙语音：点右上 🎤 切换 关/自动开麦/按住说话；自动开麦走 P2P 线路（音质好），按住说话中转线路也能用（对讲机音质）；走近的人才听得见，走远声音变小；管理员可在「?」面板用语音管理禁言和全房间监听，点玩家详情的👂监听可定向听TA和TA周围的声音<br>身份：<b id="roleLbl">普通玩家</b> <input id="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="6位验证码" style="width:92px;padding:4px 6px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px"><button id="codeBtn" type="button">验证</button><br><span id="admTools" style="display:none"><button id="bakBtn" type="button">备份地图</button><button id="resBtn" type="button">恢复备份</button><button id="allowBtn" type="button">允许建造:关</button><button id="flyBtn" type="button">飞行:关</button><button id="setAdmBtn" type="button">改管理码</button><button id="grantBtn" type="button">任命管理</button><button id="sugBtn" type="button">聊天档案</button><button id="dataBtn" type="button">数据中心</button><button id="voiceAdminBtn" type="button">语音管理</button></span><br><button id="acctBtn" type="button">账号</button><button id="netToggle" type="button">线路:中转</button><button id="lsToggle" type="button">横屏:关</button><button id="gridToggle" type="button">网格建造:开</button><button id="reloadBtn" type="button" title="刷新重进">🔄刷新</button><button id="sbBtn" type="button" title="单人沙盒模式">🏠沙盒</button><br>快乐包：行走时空格跳跃 · F2截图 · 左上角小地图与昼夜/雨开关</div>
+<div id="chatBtn">💬<span id="chatDot"></span></div>
+<div id="voiceBtn" title="语音：关/自动/按住">🎤</div>
+<div id="netDot" title="联机未连接"></div>
+<div id="pttBtn">🗣<br>按住说话</div>
+<div id="voiceAdminBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px;color:#40536a">🎙 语音管理</b><button id="monBtn" type="button" style="margin-left:auto">监听:关</button><button id="voiceAdminClose" type="button" style="flex:0 0 30px" title="关闭">×</button></div><div id="voiceAdminList"></div></div>
+<div id="peerBox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;position:sticky;top:-14px;background:#fff;padding:4px 0;z-index:1"><b id="peerTitle" style="font-size:14px;color:#40536a">玩家信息</b><button id="peerClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="peerInfo"></div><div id="peerOps" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div></div>
+<div id="chatBox">
+  <div class="tabs"><button data-ctab="world" class="on">世界</button><button data-ctab="p2p">私聊</button><button id="chatClose" style="flex:0 0 34px" title="关闭">×</button></div>
+  <div id="chatBody"></div>
+  <div id="stkPanel"></div>
+  <div id="chatInputRow"><input id="chatIn" type="text" maxlength="120" placeholder="输入消息…" autocomplete="off"><button id="chatStk" type="button" title="表情包">😀</button><button id="chatSug" type="button" title="标记为建议">💡</button><button id="chatSend" type="button">发送</button></div>
+  <input id="stkFile" type="file" accept="image/*" multiple style="display:none">
+</div><div id="sugBox"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:#40536a">💬 聊天档案</b><span style="font-size:10px;color:#8aa0ae">保留最近30天</span><button id="sugFilter" type="button" style="font-size:11px">只看建议</button><button id="sugClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div><div id="sugList"></div><button id="sugClear" type="button" style="font-size:12px">清空全部存档</button></div><div id="acctBox">
+  <div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px;color:#40536a">👤 账号</b><button id="acctClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div>
+  <div id="acctStatus" style="font-size:12px;color:#5a6b7a;margin:8px 0"></div>
+  <div id="acctForms" style="display:flex;flex-direction:column;gap:6px">
+    <input id="acctName" type="text" maxlength="12" placeholder="名字（2-12位，注册后全网唯一）" autocomplete="off">
+    <input id="acctPwd" type="password" placeholder="密码（至少4位）">
+    <div style="display:flex;gap:6px"><button id="acctReg" type="button" style="flex:1">注册</button><button id="acctLogin" type="button" style="flex:1">登录</button></div>
+  </div>
+  <div id="acctLogged" style="display:none"><button id="acctOut" type="button">退出登录</button></div>
+  <div id="profRow" style="display:flex;gap:6px;align-items:center;margin:8px 0 0;font-size:12px;font-weight:800;color:#40536a;flex-wrap:wrap"><b>角色信息</b><button id="profSexM" type="button" style="padding:5px 10px">男</button><button id="profSexF" type="button" style="padding:5px 10px">女</button><select id="profBY" style="padding:5px 4px;border-radius:8px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;outline:none"></select><select id="profBM" style="padding:5px 4px;border-radius:8px;border:2px solid #e3ecdf;font-size:12px;font-weight:700;color:#40536a;outline:none"></select><button id="profSave" type="button" style="padding:5px 10px">保存</button></div>
+  <div style="font-size:10px;color:#8aa0ae;margin-top:8px">游客数据只存本机；注册后皮肤、角色等数据跟着账号走，换设备登录不丢，以后还会扩展更多成长数据。</div>
+</div>
+<div id="dataBox">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px;color:#40536a">🗄 数据中心</b><button id="dataRefresh" type="button" style="font-size:11px">刷新</button><button id="dataExport" type="button" style="font-size:11px">导出存档</button><button id="dataClose" type="button" style="margin-left:auto;flex:0 0 30px" title="关闭">×</button></div>
+  <div id="dataBody" style="margin-top:8px;font-size:12px;color:#40536a;max-height:52vh;overflow:auto"></div>
+  <div style="font-size:10px;color:#8aa0ae;margin-top:8px">数据实时来自中转站留存与本机存档；导出为 JSON 文件可留底，密码只存加密值不会导出明文。</div>
+</div>
+<style>
+#acctBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:300px;max-width:calc(100vw - 24px);display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#acctBox input{padding:7px 9px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px}
+#acctBox button{padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:12px}
+#dataBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:340px;max-width:calc(100vw - 24px);display:none;flex-direction:column;padding:14px;border:2px solid #fff;border-radius:18px;background:#fffdf0f5;backdrop-filter:blur(12px);box-shadow:0 12px 30px #466b7340}
+#dataBox button{padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;background:#fff;cursor:pointer;font-size:12px}
+</style>
+<div id="mobilepad"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="stamWrap"><div id="stamFill"></div></div>
+<div id="flash"></div>
+<div id="toast"></div>
+<div id="stuckBox"><span id="stuckMsg">还在下载游戏文件（首次约1-3分钟），稍等会自动进入；点重试也不会浪费已下载的部分</span><br><button id="stuckGo" type="button">🔄 重试进入</button></div>
+<script>
+function showStuck(msg){
+  var b=document.getElementById('stuckBox');
+  if(b.style.display==='block') return;
+  try{ var bs=document.getElementById('bootScreen'); if(bs) bs.style.display='none'; }catch(e){}
+  if(msg) document.getElementById('stuckMsg').textContent='加载出错: '+String(msg).slice(0,120);
+  b.style.display='block';
+  document.getElementById('stuckGo').onclick=function(){ location.reload(); };
+}
+window.__bootErrs=[]; window.addEventListener('error',function(e){ window.__bootErrs.push(String(e.message)+' @ '+(e.filename||'')+':'+(e.lineno||'')); if(window.__gw3d_ok)return; showStuck(e && e.message ? e.message : 'script error'); },true); window.addEventListener('unhandledrejection',function(e){ window.__bootErrs.push('REJ: '+String(e.reason && e.reason.stack || e.reason).slice(0,400)); });
+window.addEventListener('unhandledrejection',function(e){ if(window.__gw3d_ok)return; showStuck(e && e.reason ? (e.reason.message||e.reason) : 'promise error'); });
+// 9秒还没进游戏：仍在下载时首屏已有实时速度，不再弹"卡住"框吓人；只有卡在其他阶段才提示
+setTimeout(function(){
+  if(window.__gw3d_ok) return;
+  if(window.__gw3d_downloading){
+    try{ var tip=document.getElementById('bootTip'); if(tip) tip.textContent='首次进入需要下载资源（约1-3分钟），上面是实时速度，之后打开会更快'; }catch(e){}
+    return;
+  }
+  showStuck('');
+},9000);
+</script>
+<script src="mqtt.min.js"></script>
+<script type="module">
+let THREE;
+// 流式下载：边下边把实时速度显示到首屏（返回二进制内容，由调用方决定怎么加载）
+async function __bootBuf(url,onProg){
+  const res=await fetch(url);
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  if(!res.body||!window.ReadableStream)return new Uint8Array(await res.arrayBuffer());
+  const total=+(res.headers.get('content-length')||0);
+  const reader=res.body.getReader();
+  const chunks=[];let got=0;const t0=performance.now();
+  for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;if(onProg)onProg(got,total,performance.now()-t0);}
+  let len=0;for(const c of chunks)len+=c.length;
+  const buf=new Uint8Array(len);let off=0;
+  for(const c of chunks){buf.set(c,off);off+=c.length;}
+  return buf;
+}
+window.__gw3d_downloading=true;
+try{
+  // 引擎内部还 import './three.core.min.js'，直接转 blob 地址会因相对依赖无法解析而失败（曾导致永远走国外备用源）。
+  // 正确做法：依赖也流式下载成 blob，再把引擎源码里的依赖指向改写成 blob 地址后导入。
+  const coreURL=URL.createObjectURL(new Blob([await __bootBuf('./three.core.min.js',__bootSpeed)],{type:'application/javascript'}));
+  const modSrc=new TextDecoder('utf-8').decode(await __bootBuf('./three.module.min.js',__bootSpeed)).split('./three.core.min.js').join(coreURL);
+  THREE=await import(URL.createObjectURL(new Blob([modSrc],{type:'application/javascript'})));
+}catch(e){
+  THREE=await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js');
+}
+window.__gw3d_downloading=false;
+window.__gw3d_ok = true;
+import('./dlc/feedback.js').then(m=>{ m.initFeedback({ archStore, archPublish, toast, getMyName: ()=>myName }); }).catch(e=>console.warn('feedback module load failed',e));
+__bootStage('下载资源中…',45);
+let combat=null;
+try{ combat = await import('./dlc/tower-defense/combat.js'); }catch(e){ console.warn('combat module load failed',e); }
+let AssetStore=null;
+try{ AssetStore = await import('./dlc/asset-store.js'); }catch(e){ console.warn('asset-store module load failed',e); }
+__bootStage('场景生成中…',62);
+try{ var __sb=document.getElementById('stuckBox'); if(__sb && document.getElementById('stuckMsg').textContent.indexOf('加载出错')===-1) __sb.style.display='none'; }catch(e){}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe4ea); // 与天穹地平线同色，穹外兜底
+scene.fog = new THREE.Fog(0xcfe4ea, 40, 140);
+
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.1, 400);
+let yaw = 0.72, pitch = 0.82, distance = 25;
+if(isTouch){ pitch = 0.30; distance = 5.5; }
+let yawT=yaw, pitchT=pitch; // 交互冲刺R2：拖动目标角，实际角度向目标缓动（跟手带微阻尼）
+const target = new THREE.Vector3(0, 1.1, 0);
+function updateCamera(dt){
+  const ck=Math.min(1,(dt||0.016)*22);
+  yaw+=(yawT-yaw)*ck; pitch+=(pitchT-pitch)*ck;
+  const cp = Math.cos(pitch);
+  camera.position.set(
+    target.x + distance * cp * Math.sin(yaw),
+    target.y + distance * Math.sin(pitch),
+    target.z + distance * cp * Math.cos(yaw)
+  );
+  // 交互冲刺R2：相机防入地——位置低于地表时抬到地表以上（初始调用时 groundY 尚未定义，跳过）
+  try{ const gy=groundY(camera.position.x,camera.position.z); if(camera.position.y<gy+.5)camera.position.y=gy+.5; }catch(e){}
+  camera.lookAt(target);
+}
+// 玩法优化0056/0076：镜头距离档位与一键复位（设置中心「灵敏度」页调用）
+window.__gw3d_setCamDist=d=>{ distance=Math.max(3.5,Math.min(42,d)); updateCamera(); };
+window.__gw3d_camReset=()=>{ yawT=.72; pitchT=isTouch?.30:.82; distance=isTouch?5.5:25; updateCamera(); };
+window.__gw3d_setPlayer=(x,z)=>{ playerX=x; playerZ=z; mvx=0; mvz=0; }; // 调试/E2E用：与 interact 传送门同款 setPlayer 语义
+updateCamera();
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+window.__gw3d_renderer = renderer;
+window.__gw3d_scene = scene; // 供设置中心阴影开关触发材质重编译（renderer.scene 不存在，旧写法失效）
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const hemi=new THREE.HemisphereLight(0xe4f6ff, 0x526044, 2.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe3b8, 2.45);
+sun.position.set(-12, 22, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-52; sun.shadow.camera.right=52;
+sun.shadow.camera.top=52; sun.shadow.camera.bottom=-52;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; // 消阴影痤疮与悬浮（平面阴影常见伪影）
+scene.add(sun);
+
+// ---------- 天穹：渐变天空+太阳光晕（美术冲刺-环境光影第1轮B，待真机验收） ----------
+// 单球 BackSide + 无纹理 shader，一次绘制调用，全画质档位通用；颜色按显示效果直调（自定义 shader 不走色调映射）。
+const SKY_HOR = new THREE.Color(0xd8ecef), SKY_ZEN = new THREE.Color(0x4f8ecb);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{
+    topColor:{value:SKY_ZEN}, horizonColor:{value:SKY_HOR},
+    sunDir:{value:new THREE.Vector3(-12,22,10).normalize()},
+    sunColor:{value:new THREE.Color(0xfff2cf)}
+  },
+  vertexShader:'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:[
+    'uniform vec3 topColor,horizonColor,sunColor; uniform vec3 sunDir; varying vec3 vDir;',
+    'void main(){',
+    '  vec3 d=normalize(vDir);',
+    '  float h=clamp(d.y,0.0,1.0);',
+    '  vec3 col=mix(horizonColor,topColor,pow(h,0.62));',
+    '  float s=max(dot(d,sunDir),0.0);',
+    '  col+=sunColor*(pow(s,900.0)*1.2+pow(s,40.0)*0.28+pow(s,6.0)*0.10);', // 日轮+近晕+大范围散射
+    '  gl_FragColor=vec4(col,1.0);',
+    '}'
+  ].join('\n')
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), skyMat);
+skyDome.frustumCulled = false;
+scene.add(skyDome);
+
+// ---------- 云层：程序化软云billboard，缓慢漂移（美术冲刺-环境光影第2轮，待真机验收） ----------
+function cloudTexture(){
+  const c=document.createElement('canvas'); c.width=160; c.height=96;
+  const x=c.getContext('2d');
+  for(let i=0;i<11;i++){
+    const cx=28+Math.random()*104, cy=38+Math.random()*30, r=14+Math.random()*20;
+    const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,'rgba(255,255,255,0.85)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(cx,cy,r,0,7); x.fill();
+  }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const cloudGroup=new THREE.Group(); scene.add(cloudGroup);
+const cloudTexShared=cloudTexture();
+for(let i=0;i<9;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTexShared,transparent:true,depthWrite:false,fog:false,opacity:.72+Math.random()*.2}));
+  const a=Math.random()*Math.PI*2, r=90+Math.random()*160;
+  sp.position.set(Math.cos(a)*r, 58+Math.random()*46, Math.sin(a)*r);
+  const s=22+Math.random()*30; sp.scale.set(s,s*.55,1);
+  cloudGroup.add(sp);
+}
+
+// ---------- 画质档位（低/中/高/极高 + 自动）：设置中心调用，改档实时生效 ----------
+// 管理像素比上限、阴影开关/精度/柔度；移动端自动档最高只给中，绝不默认极高。
+const GFX_TIERS = {
+  low:   { label:'低',   pixelRatio:0.75, shadowEnabled:false, shadowMap:0,    shadowRadius:1 },
+  medium:{ label:'中',   pixelRatio:1.0,  shadowEnabled:true,  shadowMap:1024, shadowRadius:2 },
+  high:  { label:'高',   pixelRatio:1.3,  shadowEnabled:true,  shadowMap:2048, shadowRadius:3 },
+  ultra: { label:'极高', pixelRatio:1.6,  shadowEnabled:true,  shadowMap:4096, shadowRadius:4 }
+};
+function detectTier(){
+  const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+  if(touch){
+    const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+    return (mem >= 6 && cores >= 6) ? 'medium' : 'low'; // 移动端封顶中档
+  }
+  return 'high'; // 桌面默认高档
+}
+function applyGfxTier(tierName){
+  let tier = GFX_TIERS[tierName];
+  if(!tier) tier = GFX_TIERS[detectTier()] || GFX_TIERS.medium;
+  try{
+    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
+    renderer.shadowMap.enabled = tier.shadowEnabled;
+    if(tier.shadowMap > 0){
+      sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap);
+      if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } // 丢弃旧阴影图强制按新精度重建
+    }
+    sun.shadow.radius = tier.shadowRadius;
+    scene.traverse(o => { if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m => { m.needsUpdate = true; }); });
+    return tier;
+  }catch(e){
+    try{ renderer.shadowMap.enabled = false; renderer.setPixelRatio(0.75); }catch(_){} // WebGL异常安全降级：先关阴影（最大开销）再降像素比
+    return GFX_TIERS.low;
+  }
+}
+window.__gw3d_applyGfx = applyGfxTier;
+window.__gw3d_detectTier = detectTier;
+window.__gw3d_GFX_TIERS = GFX_TIERS;
+
+// ---------- 程序化草地纹理（美术冲刺-环境光影第2轮，待真机验收） ----------
+// 亮底噪点+斑块，乘以材质色得到深浅起伏的草地；256px 画布零下载，重复平铺。
+function grassTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const x=c.getContext('2d');
+  x.fillStyle='#ffffff'; x.fillRect(0,0,256,256);
+  for(let i=0;i<1100;i++){
+    const g=Math.random();
+    x.fillStyle=`rgba(${200-g*70|0},${210-g*60|0},${190-g*70|0},${0.10+Math.random()*0.14})`;
+    x.beginPath(); x.arc(Math.random()*256,Math.random()*256,0.8+Math.random()*2.6,0,7); x.fill();
+  }
+  for(let i=0;i<16;i++){
+    x.fillStyle=`rgba(${Math.random()<.5?170:255},${Math.random()<.5?200:255},${150+Math.random()*60|0},0.05)`;
+    x.beginPath(); x.arc(Math.random()*256,Math.random()*256,14+Math.random()*30,0,7); x.fill();
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(14,14);
+  t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+const mats = {
+  grass:new THREE.MeshStandardMaterial({color:0x739b62, roughness:.95, flatShading:true, map:grassTexture()}),
+  side:new THREE.MeshStandardMaterial({color:0x536e4c, roughness:1, flatShading:true}),
+  trunk:new THREE.MeshStandardMaterial({color:0x76513a, roughness:.9, flatShading:true}),
+  leaf1:new THREE.MeshStandardMaterial({color:0x397b54, roughness:.8, flatShading:true}),
+  leaf2:new THREE.MeshStandardMaterial({color:0x55975e, roughness:.8, flatShading:true}),
+  rock:new THREE.MeshStandardMaterial({color:0x89969a, roughness:.92, flatShading:true}),
+  roof:new THREE.MeshStandardMaterial({color:0xb96e4b, roughness:.7, flatShading:true}),
+  wall:new THREE.MeshStandardMaterial({color:0xe1c99b, roughness:.85, flatShading:true}),
+  path:new THREE.MeshStandardMaterial({color:0xc4ae83, roughness:.95, flatShading:true})
+}; // 粗糙度分层：植被/屋顶略带光泽、地面保持哑光，同色系拉开材质层次（保留flatShading风格）
+
+const world = new THREE.Group(); scene.add(world);
+const baseWorld = new THREE.Group(); world.add(baseWorld);
+const groundMeshes = [];
+let baseBuilt = false;
+let nextWorldSeed = 1337;
+const pickables = [];
+let selected = null;
+let seed = 1337;
+function rand(){
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const DIRT_TOP=0.055; // 土块顶面统一高度（略高于岛面草皮0.045，避免共面闪烁）
+// ---------- 单人沙盒模式（迷你世界式）：?mode=sandbox&map=<id>&size=<米> ----------
+const SBQ=new URLSearchParams(location.search);
+const SANDBOX=SBQ.get('mode')==='sandbox';
+const SB_MAP_ID=SANDBOX?(SBQ.get('map')||''):null;
+const SB_SIZE=(()=>{const n=Math.round(Number(SBQ.get('size'))||0);return Math.min(300,Math.max(40,n||120));})();
+const SB_HALF=SB_SIZE/2-0.5, SB_LIMIT=SB_SIZE/2-2;
+const SB_BIOME=(SBQ.get('biome')==='forest')?'forest':'plain'; // 地图主题：plain=草原 forest=山毛榉森林（dlc/forest-biome.js）
+let tpApi=null,bpApi=null,zpApi=null,ppApi=null,mbApi=null,ezApi=null,paintDrag=false; // 地形/方块/区域/规划画笔（沙盒）：模块句柄与拖刷状态；mbApi=王者峡谷；ezApi=统一橡皮擦
+let trialApi=null; // 个人试炼：经验/试炼币/强化（GAME2-PLAY-LOOP-001）
+let interactApi=null; // 统一物体定义与空间交互系统（商店/NPC/宝箱/工作台/仓库/传送门/门/采集点）
+let groundPickCb=null; // 交互编辑器：点击地面设置目标点回调
+let bdCore=null,bdWalls=null,bdFurn=null,bdRooms=null,bdState=null; // 环世界式建造系统：模块句柄与共享状态
+function groundY(x,z){
+  if(SANDBOX)return 0;
+  if(dirtCells.size&&(Math.abs(x)>45||Math.abs(z)>45)&&dirtCells.has(cellKey(snapV(x),snapV(z))))return DIRT_TOP;
+  if(Math.hypot(x,z-4.6)<4.4)return 0.03; // 出生广场压平区（与 makeIsland 同步）
+  return 0.16*Math.sin(x*.48)*Math.cos(z*.38)+0.08*Math.sin(z*.9);
+}
+
+function makeSandboxGround(){
+  const S=SB_SIZE;
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(S,S),mats.grass);
+  g.rotation.x=-Math.PI/2; g.receiveShadow=true; baseWorld.add(g); groundMeshes.push(g);
+  const skirt=new THREE.Mesh(new THREE.BoxGeometry(S,2,S),mats.side);
+  skirt.position.y=-1.01; baseWorld.add(skirt);
+  // 格线画在格子边界（奇数坐标）：方块中心吸附偶数=格子中心，方块填满格子而不是骑在格线上
+  const grid=new THREE.GridHelper(S-CELL,Math.max(2,Math.round((S-CELL)/CELL)),0x5f8a52,0x6f9a60);
+  grid.position.y=0.02; grid.material.transparent=true; grid.material.opacity=.35; baseWorld.add(grid);
+  scene.fog=new THREE.Fog(0xcfe4ea,60,S*1.2+60);
+  const ext=S/2+12;
+  sun.shadow.camera.left=-ext; sun.shadow.camera.right=ext;
+  sun.shadow.camera.top=ext; sun.shadow.camera.bottom=-ext;
+  sun.shadow.camera.updateProjectionMatrix();
+}
+
+function makeIsland(){
+  if(SANDBOX){ makeSandboxGround(); return; }
+  const S=90, H=1.5;
+  const geo = new THREE.BoxGeometry(S, H, S);
+  const p = geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), z=p.getZ(i);
+    if(Math.abs(p.getY(i))<H/2) continue;
+    const edge=Math.max(Math.abs(x),Math.abs(z))/(S/2);
+    let amp=(1-edge)*0.22;
+    const pd=Math.hypot(x,z-4.6); // 出生广场压平：石板区无起伏，外围平滑过渡（修复石板被地形掩埋）
+    if(pd<6.5)amp*=Math.min(1,Math.max(0,(pd-4.4)/2.1));
+    p.setY(i,p.getY(i)+amp*Math.sin(x*.6+z*.4));
+  }
+  geo.computeVertexNormals();
+  const island = new THREE.Mesh(geo,[mats.side,mats.side,mats.grass,mats.side,mats.side,mats.side]);
+  island.position.y=-0.72; island.receiveShadow=true; baseWorld.add(island); groundMeshes.push(island);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(S-0.1,S-0.1),mats.grass);
+  top.rotation.x=-Math.PI/2; top.position.y=0.045; top.receiveShadow=true; baseWorld.add(top); groundMeshes.push(top);
+  // 塔防式格子线（每格2米）
+  const grid=new THREE.GridHelper(90,45,0x5f8455,0x7fa374);
+  grid.position.y=0.06; grid.material.transparent=true; grid.material.opacity=.32;
+  baseWorld.add(grid);
+  // winding path from the near edge to the village
+  const points=[];
+  for(let i=0;i<=30;i++){
+    const t=i/30; points.push(new THREE.Vector3(-9+11*t,0.07,-7+5*t+Math.sin(t*Math.PI*2)*.7));
+  }
+  const curve=new THREE.CatmullRomCurve3(points);
+  const path=new THREE.Mesh(new THREE.TubeGeometry(curve,48,.36,6,false),mats.path);
+  path.position.y=.01; baseWorld.add(path);
+}
+
+// 静态装饰共享缓存：同参数几何体/材质全服复用同一份 GPU 缓冲，省内存与上传开销
+const sharedGeoCache=new Map(), sharedMatCache=new Map();
+function sharedGeo(key,make){let g=sharedGeoCache.get(key);if(!g){g=make();g.userData.shared=true;sharedGeoCache.set(key,g);}return g;}
+function sharedMat(key,make){let m=sharedMatCache.get(key);if(!m){m=make();m.userData.shared=true;sharedMatCache.set(key,m);}return m;}
+function register(mesh, kind){
+  mesh.userData.kind=kind; mesh.userData.dynamic=true;
+  mesh.updateMatrix(); mesh.matrixAutoUpdate=false; // 静态物件世界矩阵只算一次
+  world.add(mesh); pickables.push(mesh); return mesh;
+}
+function makeTree(x,z,scale=1){
+  const group=new THREE.Group(); group.position.set(x,groundY(x,z),z); group.scale.setScalar(scale);
+  const trunk=new THREE.Mesh(sharedGeo('tree.trunk',()=>new THREE.CylinderGeometry(.13,.2,1.25,6)),mats.trunk);
+  trunk.position.y=.62; trunk.castShadow=true; group.add(trunk);
+  const crown1=new THREE.Mesh(sharedGeo('tree.crown1',()=>new THREE.ConeGeometry(.82,1.55,7)),mats.leaf1);
+  crown1.position.y=1.65; crown1.castShadow=true; group.add(crown1);
+  const crown2=new THREE.Mesh(sharedGeo('tree.crown2',()=>new THREE.ConeGeometry(.58,1.25,7)),mats.leaf2);
+  crown2.position.y=2.35; crown2.castShadow=true; group.add(crown2);
+  return register(group,'树木');
+}
+function makeRock(x,z,scale=1){
+  const mesh=new THREE.Mesh(sharedGeo('rock',()=>new THREE.DodecahedronGeometry(.55,0)),mats.rock);
+  mesh.position.set(x,groundY(x,z)+.25*scale,z); mesh.scale.set(scale*1.2,scale*.7,scale);
+  mesh.rotation.set(rand(),rand()*3,rand()*3); mesh.castShadow=true;
+  return register(mesh,'岩石');
+}
+function makeHouse(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
+  const body=new THREE.Mesh(sharedGeo('house.body',()=>new THREE.BoxGeometry(1.65,1.25,1.45)),mats.wall);
+  body.position.y=.63; body.castShadow=true; body.receiveShadow=true; g.add(body);
+  const roof=new THREE.Mesh(sharedGeo('house.roof',()=>new THREE.ConeGeometry(1.25,.9,4)),mats.roof);
+  roof.position.y=1.65; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
+  const door=new THREE.Mesh(sharedGeo('house.door',()=>new THREE.BoxGeometry(.35,.72,.06)),mats.trunk);
+  door.position.set(0,.36,.755); g.add(door);
+  return register(g,'小屋');
+}
+function makeTorch(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
+  const pole=new THREE.Mesh(sharedGeo('torch.pole',()=>new THREE.CylinderGeometry(.05,.07,1.1,6)),mats.trunk); pole.position.y=.55; pole.castShadow=true; g.add(pole);
+  const flame=new THREE.Mesh(sharedGeo('torch.flame',()=>new THREE.ConeGeometry(.12,.3,6)),sharedMat('torch.flame',()=>new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8c1a,emissiveIntensity:1.4,roughness:.4})));
+  flame.position.y=1.22; g.add(flame);
+  return register(g,'火把');
+}
+function makeFlower(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
+  const stem=new THREE.Mesh(sharedGeo('flower.stem',()=>new THREE.CylinderGeometry(.03,.04,.4,5)),mats.leaf1); stem.position.y=.2; g.add(stem);
+  const petal=new THREE.Mesh(sharedGeo('flower.petal',()=>new THREE.SphereGeometry(.16,8,6)),sharedMat('flower.petal',()=>new THREE.MeshStandardMaterial({color:0xffc2d9,roughness:.6})));
+  petal.position.y=.46; petal.scale.set(1,.5,1); petal.castShadow=true; g.add(petal);
+  const core=new THREE.Mesh(sharedGeo('flower.core',()=>new THREE.SphereGeometry(.09,8,6)),sharedMat('flower.core',()=>new THREE.MeshStandardMaterial({color:0xffe08a,roughness:.6})));
+  core.position.y=.5; g.add(core);
+  return register(g,'花');
+}
+function makeLamp(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.scale.setScalar(scale);
+  const pole=new THREE.Mesh(sharedGeo('lamp.pole',()=>new THREE.CylinderGeometry(.06,.08,1.6,6)),mats.rock); pole.position.y=.8; pole.castShadow=true; g.add(pole);
+  const lamp=new THREE.Mesh(sharedGeo('lamp.bulb',()=>new THREE.SphereGeometry(.2,10,8)),sharedMat('lamp.bulb',()=>new THREE.MeshStandardMaterial({color:0xfff3c4,emissive:0xffd76e,emissiveIntensity:1.2,roughness:.4})));
+  lamp.position.y=1.7; g.add(lamp);
+  const cap=new THREE.Mesh(sharedGeo('lamp.cap',()=>new THREE.ConeGeometry(.26,.18,6)),mats.roof); cap.position.y=1.92; g.add(cap);
+  return register(g,'路灯');
+}
+// ---------- 美术试点：出生广场（2026-12-05 美术验收标准V1.0） ----------
+// 玩家落地第一眼的地方：石板圆台+路灯+花境+草簇，近景有细节、有地标感
+function makePlaza(){
+  const cx=0, cz=4.6, r=4.2, y=groundY(cx,cz);
+  const slab=new THREE.Mesh(sharedGeo('plaza.slab',()=>new THREE.CylinderGeometry(r,r+.35,.16,28)),
+    sharedMat('plaza.stone',()=>new THREE.MeshStandardMaterial({color:0xd8d0bd,roughness:.92,flatShading:true})));
+  slab.position.set(cx,y-.01,cz); slab.receiveShadow=true; baseWorld.add(slab); groundMeshes.push(slab);
+  const rim=new THREE.Mesh(sharedGeo('plaza.rim',()=>new THREE.TorusGeometry(r-.05,.1,6,36)),
+    sharedMat('plaza.rim',()=>new THREE.MeshStandardMaterial({color:0xbfae8e,roughness:.9,flatShading:true})));
+  rim.rotation.x=Math.PI/2; rim.position.set(cx,y+.07,cz); rim.castShadow=true; baseWorld.add(rim);
+}
+function makeTuft(x,z){
+  const m=new THREE.Mesh(sharedGeo('tuft',()=>new THREE.ConeGeometry(.1,.32,4)),
+    sharedMat('tuft',()=>new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true})));
+  m.position.set(x,groundY(x,z)+.13,z); m.rotation.y=rand()*3; m.castShadow=false;
+  return register(m,'草簇');
+}
+const dirtMat=new THREE.MeshStandardMaterial({color:0x9b6a43,roughness:1,flatShading:true});
+const dirtTopMat=new THREE.MeshStandardMaterial({color:0x6fae5c,roughness:1,flatShading:true});
+function makeDirt(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,DIRT_TOP-0.05,z);
+  const body=new THREE.Mesh(sharedGeo('dirt.body',()=>new THREE.BoxGeometry(CELL,1.4,CELL)),dirtMat);
+  body.position.y=-.72; body.castShadow=true; body.receiveShadow=true; g.add(body);
+  const top=new THREE.Mesh(sharedGeo('dirt.top',()=>new THREE.BoxGeometry(CELL,.14,CELL)),dirtTopMat);
+  top.position.y=-.02; top.receiveShadow=true; g.add(top);
+  return register(g,'土地方块');
+}
+function makeSpawnBlock(x,z,scale=1){
+  const g=new THREE.Group(); g.position.set(x,groundY(x,z),z);
+  const body=new THREE.Mesh(sharedGeo('spawn.body',()=>new THREE.BoxGeometry(CELL-.15,1.1,CELL-.15)),
+    sharedMat('spawn.body',()=>new THREE.MeshStandardMaterial({color:0x3d2b52,roughness:.6,metalness:.1})));
+  body.position.y=.32; body.castShadow=true; g.add(body);
+  const rune=new THREE.Mesh(sharedGeo('spawn.rune',()=>new THREE.BoxGeometry(CELL-.35,.1,CELL-.35)),
+    sharedMat('spawn.rune',()=>new THREE.MeshStandardMaterial({color:0x8a4fd0,emissive:0xa44fe0,emissiveIntensity:1.2,roughness:.4})));
+  rune.position.y=.92; g.add(rune);
+  const ring=new THREE.Mesh(sharedGeo('spawn.ring',()=>new THREE.TorusGeometry(.85,.05,8,32)),
+    sharedMat('spawn.ring',()=>new THREE.MeshBasicMaterial({color:0xc08aff,transparent:true,opacity:.85})));
+  ring.rotation.x=-Math.PI/2; ring.position.y=1.05; g.add(ring);
+  g.userData.spin=ring;
+  return register(g,'怪物出生点');
+}
+function clearDynamic(){
+  for(const o of [...pickables]){world.remove(o);disposeObject(o);}
+  pickables.length=0; selected=null;
+}
+function disposeObject(o){
+  o.traverse?.(n=>{if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();});
+}
+let CastleMod=null,myCF=0; // 浮空城堡模块与我的楼层（0=地面）
+function buildWorld(){
+  clearDynamic(); clearPlaced(); seed=nextWorldSeed; nextWorldSeed=(nextWorldSeed+104729)>>>0;
+  if(!baseBuilt){ makeIsland(); baseBuilt=true; }
+  if(SANDBOX){ updateStats(); return; } // 沙盒：空地起步，不加村子和树，也不上城堡
+  // A small village and a reusable procedural forest
+  makeHouse(-2.6,-1.3,1.15); makeHouse(0.1,-2.1,.9); makeHouse(2.7,-.6,.82);
+  // 美术试点：出生广场——石板圆台+四角路灯+环广场花境+近景草簇
+  makePlaza();
+  [[2.55,7.05],[-2.55,7.05],[2.55,2.15],[-2.55,2.15]].forEach(([lx,lz])=>makeLamp(lx,lz,.95));
+  for(let i=0;i<16;i++){
+    const a=rand()*Math.PI*2, rr=4.55+rand()*.7;
+    const fx=Math.cos(a)*rr, fz=4.6+Math.sin(a)*rr;
+    if(Math.hypot(fx,fz-4)<2.9) continue; // 别挡地面传送阵
+    makeFlower(fx,fz,.8+rand()*.5);
+  }
+  for(let i=0;i<26;i++){ // 村子周围的花丛
+    const fx=(rand()*2-1)*9, fz=-2+rand()*7;
+    if(Math.hypot(fx,fz-4.6)<4.6) continue;
+    makeFlower(fx,fz,.7+rand()*.6);
+  }
+  for(let i=0;i<70;i++){ // 近景草簇：出生点周围玩家常看的地方
+    const tx=(rand()*2-1)*14, tz=(rand()*2-1)*14;
+    if(Math.hypot(tx,tz-4.6)<4.4) continue;
+    if(Math.abs(tx)<4 && tz>-4 && tz<2) continue; // 村子让路
+    makeTuft(tx,tz);
+  }
+  // 森林区：西北角密林（区域辨识度——森林要有森林的样子）
+  for(let i=0;i<48;i++){
+    const x=-10-rand()*28, z=-10-rand()*28;
+    makeTree(x,z,.85+rand()*.6);
+  }
+  for(let i=0;i<90;i++){ // 全岛散树（比原来少，给区域留白）
+    const x=(rand()*2-1)*38, z=(rand()*2-1)*38;
+    if(Math.abs(x)<4 && z>-4 && z<2) continue;
+    if(Math.hypot(x,z-4)<2.8) continue; // 地面传送阵周围留空
+    if(Math.hypot(x,z-4.6)<5) continue; // 广场周围留空
+    if(x<-9&&z<-9) continue; // 密林区不重复撒
+    makeTree(x,z,.72+rand()*.55);
+  }
+  // 岩石露头：东南角聚成一堆（远景地标），其余零星
+  for(let i=0;i<10;i++){
+    const a=rand()*Math.PI*2, rr=rand()*4.5;
+    makeRock(24+Math.cos(a)*rr,-24+Math.sin(a)*rr,.6+rand()*.9);
+  }
+  for(let i=0;i<30;i++){
+    const rx=(rand()*2-1)*38, rz=(rand()*2-1)*38;
+    if(Math.hypot(rx,rz-4)<2.2) continue;
+    if(Math.hypot(rx-24,rz+24)<5.5) continue; // 露头区不重复撒
+    makeRock(rx,rz,.45+rand()*.8);
+  }
+  updateStats(); toast('世界已重新生成');
+  try{ ensureCastle(); }catch(e){}
+}
+function updateStats(){
+  const chip=document.querySelector('#chip');
+  if(chip) chip.textContent=`物体 ${pickables.length}`;
+}
+function toast(msg,ms){
+  const el=document.querySelector('#toast'); el.textContent=msg; el.style.opacity=1;
+  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.opacity=0,ms||1100);
+}
+function randomPosition(){
+  const a=rand()*Math.PI*2, r=2+rand()*8;
+  return [Math.cos(a)*r,Math.sin(a)*r];
+}
+// ---------- 背包 / 商店 / 皮肤 ----------
+const ITEMS={
+  tree:  {name:'树木',icon:'🌳',price:10,make:(x,z)=>makeTree(x,z,.85+rand()*.4)},
+  rock:  {name:'岩石',icon:'🪨',price:8, make:(x,z)=>makeRock(x,z,.6+rand()*.7)},
+  house: {name:'小屋',icon:'🏠',price:30,make:(x,z)=>makeHouse(x,z,.8+rand()*.35)},
+  torch: {name:'火把',icon:'🔥',price:12,make:(x,z)=>makeTorch(x,z,1)},
+  flower:{name:'花',  icon:'🌸',price:5, make:(x,z)=>makeFlower(x,z,1)},
+  lamp:  {name:'路灯',icon:'🏮',price:18,make:(x,z)=>makeLamp(x,z,1)},
+  dirt:  {name:'土地方块',icon:'🟫',price:2, make:(x,z)=>makeDirt(x,z,1)},
+  spawn: {name:'怪物出生点',icon:'👾',price:20,make:(x,z)=>makeSpawnBlock(x,z,1)},
+};
+const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity,dirt:Infinity};
+// 资源商店/背包：官方资源包 + 玩家上传（UGC），放置 kind='u:'+assetId
+if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast});
+function makeAny(kind,x,z){
+  if(kind&&kind.slice(0,2)==='u:'){ if(AssetStore)return AssetStore.makePlaced(kind,x,z); const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; }
+  if(!ITEMS[kind]){ const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; } // 第62轮：未知类型占位兜底（可选中拆除），防地图同步/存档恢复整链中断
+  return ITEMS[kind].make(x,z);
+}
+let placeKind=null;
+const placedObjs=[];
+const placedKeys=new Set();
+// ---------- 格子建造（塔防式，默认开，问号面板可关） ----------
+const CELL=2;
+const lsGetEarly=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+let gridBuild=lsGetEarly('gw3d_grid',true);
+// ---------- 地图跨设备同步：本地存档 + 版本号合并 ----------
+let mapRev=lsGetEarly('gw3d_maprev',0);
+let mapSaveTimer=null, adopting=false;
+function persistMapNow(){ if(SANDBOX){ if(window.__sbSaveNow)try{window.__sbSaveNow()}catch(e){} return; } try{localStorage.setItem('gw3d_map',JSON.stringify([...placedKeys]))}catch(e){} }
+function touchMap(){ if(SANDBOX){ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} return; } mapRev=Date.now(); try{localStorage.setItem('gw3d_maprev',String(mapRev))}catch(e){} if(mapSaveTimer)clearTimeout(mapSaveTimer); mapSaveTimer=setTimeout(persistMapNow,2000); }
+function adoptMap(list,ts){
+  clearPlaced(); adopting=true;
+  try{ (list||[]).forEach(k=>{ const [kind,x,z]=String(k).split('|'); netPlace(kind,+x,+z); }); }
+  finally{ adopting=false; }
+  if(ts)mapRev=ts;
+  try{localStorage.setItem('gw3d_maprev',String(mapRev))}catch(e){}
+  persistMapNow();
+}
+function adoptMapRemote(s){
+  if(!s||!Array.isArray(s.placements))return;
+  if(s.id===myId)return;
+  const newer=!s.ts||s.ts>(mapRev||0);
+  if(newer||(!placedKeys.size&&s.placements.length))adoptMap(s.placements,s.ts||Date.now());
+}
+const snapV=v=>Math.round(v/CELL)*CELL;
+const cellKey=(x,z)=>'c|'+x+'|'+z;
+const cellUsed=new Set();
+const dirtCells=new Set();
+const isWalkable=(x,z)=>{ if(SANDBOX)return Math.abs(x)<=SB_HALF&&Math.abs(z)<=SB_HALF; if(Math.abs(x)<=44.65&&Math.abs(z)<=44.65)return true; return dirtCells.has(cellKey(snapV(x),snapV(z))); };
+const cellHi=new THREE.Mesh(new THREE.PlaneGeometry(CELL-.12,CELL-.12),new THREE.MeshBasicMaterial({color:0x79d887,transparent:true,opacity:.45,depthWrite:false}));
+cellHi.rotation.x=-Math.PI/2; cellHi.position.y=0.08; cellHi.visible=false; scene.add(cellHi);
+const SKINS=[
+  {id:'blue', name:'苍羽·海蓝', c:{a:0x2b4c8c,d:0x18294e,s:0xc23b4e,t:0x2b4c8c}},
+  {id:'red',  name:'赤焰·焚天', c:{a:0xa83232,d:0x5c1a1a,s:0xffd46e,t:0xa83232}},
+  {id:'green',name:'翠风·林语', c:{a:0x2f8f5b,d:0x175a38,s:0xe8f5a0,t:0x2f8f5b}},
+  {id:'night',name:'暗夜·幽萤', c:{a:0x5b3a8c,d:0x2e1a4e,s:0x9ee8ff,t:0x5b3a8c}},
+  {id:'gold', name:'鎏金·王者', c:{a:0xc9a227,d:0x8a6a1f,s:0xfff0a0,t:0xc9a227}},
+];
+let curSkin='blue';
+function applySkin(id){
+  const sk=SKINS.find(s=>s.id===id);
+  armor.color.setHex(sk.c.a); armorD.color.setHex(sk.c.d);
+  torsoM.color.setHex(sk.c.t); scarfM.color.setHex(sk.c.s);
+  acctSave();
+}
+function placeAt(kind,x,z){
+  if(SANDBOX){ // 沙盒：无需权限，全图可建，一格一样
+    x=snapV(x); z=snapV(z);
+    if(Math.abs(x)>SB_LIMIT||Math.abs(z)>SB_LIMIT){toast('到地图边缘了');return;}
+    if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
+    netPlace(kind,x,z,myId);
+    if(questApi)questApi.onEvent('place',1); // 任务包：放置计数（沙盒）
+    if(storyApi)storyApi.onEvent('place',1); // 剧情包：放置目标（沙盒）
+    return;
+  }
+  if(!buildAllowed()){toast('创造模式未开启：点「?」面板里的「创造模式」按钮（管理员以上可开）');return;}
+  if(kind==='spawn'&&!SANDBOX&&!isAdmin()){toast('怪物出生点仅管理员可放置');return;}
+  if(gridBuild){
+    x=snapV(x); z=snapV(z);
+    if(Math.abs(x)>63||Math.abs(z)>63){toast('太远了，先从边上扩');return;}
+    if(Math.abs(x)>44||Math.abs(z)>44){
+      if(kind!=='dirt'){toast('岛外只能放土地方块');return;}
+      dirtCells.add(cellKey(x,z));
+    }
+    if(cellUsed.has(cellKey(x,z))){toast('这一格已经有东西了');return;}
+    cellUsed.add(cellKey(x,z));
+  }else if(Math.abs(x)>(kind==='dirt'?63:44.6)){toast('放里面一点，太靠边了');return;}
+  else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
+  placedObjs.push(makeAny(kind,x,z));
+  updateStats();
+  if(interactApi)interactApi.onPlaced(placedObjs[placedObjs.length-1],x,z);
+  placedKeys.add(keyOf(kind,x,z));
+  touchMap();
+  if(combat)combat.combatOnPlace(kind,x,z,myId);
+  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role,id:myId});
+  if(questApi)questApi.onEvent('place',1); // 任务包：放置计数
+  if(storyApi)storyApi.onEvent('place',1); // 剧情包：放置目标
+}
+function removePlacedAt(kind,px,pz){
+  const key=keyOf(kind,px,pz);
+  if(!placedKeys.has(key))return false;
+  placedKeys.delete(key); touchMap();
+  if(gridBuild&&snapV(px)===px&&snapV(pz)===pz){cellUsed.delete(cellKey(px,pz)); if(kind==='dirt')dirtCells.delete(cellKey(px,pz));}
+  else if(kind==='dirt')dirtCells.delete(cellKey(snapV(px),snapV(pz))); // 自由摆放的土地方块：dirtCells 记的是吸附格，按吸附格清
+  const obj=placedObjs.find(o=>kindOfUd(o.userData)===kind&&Math.abs(o.position.x-px)<0.05&&Math.abs(o.position.z-pz)<0.05);
+  if(obj){
+    if(interactApi)interactApi.onRemoved(obj);
+    const i=pickables.indexOf(obj);if(i>=0)pickables.splice(i,1);
+    world.remove(obj);disposeObject(obj);
+    if(selected===obj)selected=null;
+  }
+  if(combat)combat.combatOnRemove(kind,px,pz);
+  updateStats();
+  return true;
+}
+function sellSelected(){
+  if(!SANDBOX&&!isAdmin()){toast('需要管理员权限才能拆除');return;}
+  if(!selected){toast('请先点击选择一个物体');return;}
+  const kind=kindOfUd(selected.userData);
+  const px=selected.position.x, pz=selected.position.z;
+  if(removePlacedAt(kind,px,pz)){
+    selected=null;
+    pub({t:'remove',kind,x:+px.toFixed(2),z:+pz.toFixed(2),id:myId});
+    toast(`已拆除${ITEMS[kind]?ITEMS[kind].name:kind}`);
+    if(kind==='tree'&&questApi)questApi.onEvent('chop',1); // 任务包：砍树计数
+    if(kind==='tree'&&storyApi)storyApi.onEvent('chop',1); // 剧情包：砍树目标
+  }
+}
+__bootStage('场景生成中…',72);
+buildWorld();
+// 恢复本机地图存档（不更新版本号，以便与线上快照按时间合并）；沙盒地图由 sandbox 模块加载
+try{ if(!SANDBOX){ const savedMap=lsGetEarly('gw3d_map',null); if(Array.isArray(savedMap)&&savedMap.length){ adopting=true; try{ applyPlacements(savedMap); }finally{ adopting=false; } } } }catch(e){}
+__bootStage('准备界面…',82);
+
+const helpBox=document.getElementById('helpBox');
+// 面板互斥：帮助/背包(含沙盒建造)/聊天/玩家详情同时只开一个，避免叠在一起互相遮挡
+function closeOtherPanels(except){
+  ['helpBox','panel','chatBox'].forEach(id=>{
+    if(id!==except){const el=document.getElementById(id); if(el)el.classList.remove('open');}
+  });
+  if(except!=='peerBox')closePeerPanel();
+}
+document.getElementById('helpBtn').addEventListener('click',()=>{
+  const opening=!helpBox.classList.contains('open');
+  if(opening)closeOtherPanels('helpBox');
+  helpBox.classList.toggle('open');
+});
+// 点外收起：与背包面板一致，点击帮助面板、「?」按钮和线路切换点以外的区域时自动收起
+addEventListener('pointerdown',e=>{ if(helpBox.classList.contains('open') && !helpBox.contains(e.target) && e.target.id!=='helpBtn' && e.target.id!=='netDot') helpBox.classList.remove('open'); });
+
+// ---------- 底部物品栏（迷你世界式） ----------
+const hotbarEl=document.getElementById('hotbar');
+function renderHotbar(){
+  hotbarEl.innerHTML='';
+  for(const k in ITEMS){
+    const d=document.createElement('div');
+    d.className='slot'+(placeKind===k?' sel':'');
+    d.innerHTML=`${ITEMS[k].icon}<span class="cnt">∞</span>`;
+    d.title=ITEMS[k].name;
+    d.onclick=()=>{
+      placeKind=(placeKind===k?null:k);
+      renderer.domElement.style.cursor=placeKind?'crosshair':'';
+      if(!placeKind)cellHi.visible=false;
+      renderHotbar();
+      if(placeKind)toast('点击地面放置'+ITEMS[k].name+'，再点一次取消');
+    };
+    hotbarEl.appendChild(d);
+  }
+  const b=document.createElement('div');
+  b.id='bagSlotBtn';
+  b.className='slot'; b.innerHTML='🎒'; b.title='背包 / 商店 / 皮肤';
+  b.onclick=(e)=>{e.stopPropagation();const opening=!panel.classList.contains('open'); if(opening)closeOtherPanels('panel'); panel.classList.toggle('open');renderPanel();};
+  hotbarEl.appendChild(b);
+  // 物体编辑入口：常驻物品栏（编辑器内部有管理员校验，非管理员点击会提示）
+  if(window.__ieBtn)hotbarEl.appendChild(window.__ieBtn);
+  // 背包资源槽位（迷你世界式：最多 3 格，第 12 格是背包，其余进背包翻页）
+  if(AssetStore)AssetStore.renderHotbarExtras(hotbarEl,placeKind,(k,name)=>{
+    placeKind=(placeKind===k?null:k);
+    renderer.domElement.style.cursor=placeKind?'crosshair':'';
+    if(!placeKind)cellHi.visible=false;
+    renderHotbar();
+    if(placeKind)toast('点击地面放置'+name+'，再点一次取消');
+  },3);
+}
+renderHotbar();
+// ---------- 背包面板：背包 / 商店 / 皮肤 ----------
+const panel=document.getElementById('panel');
+const panelBody=document.getElementById('panelBody');
+let tab='bag';
+let shopLabel='',shopGoods=null; // 统一交互系统：当前商店标题与商品过滤（null=全部物品）
+function renderPanel(){
+  panel.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  if(tab==='bag'){
+    let h='<div class="grid">';
+    for(const k in ITEMS) h+=`<div class="item"><span class="ic">${ITEMS[k].icon}</span><div class="nm">${ITEMS[k].name}</div><div class="own">×∞</div></div>`;
+    h+='</div><div class="panelFoot"><button id="sellBtn" class="primary">拆除选中</button>'+(SANDBOX?'':'<button id="rebuildBtn">重开世界</button>')+'</div>';
+    h+='<div class="panelTip">'+(SANDBOX?'单人沙盒：物品无限，点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。建造会自动保存到本机。':'创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。土地方块🟫可以铺到岛外，铺到哪就能走到哪。')+'</div>';
+    panelBody.innerHTML=h;
+    panelBody.querySelector('#sellBtn').onclick=sellSelected;
+    const rb=panelBody.querySelector('#rebuildBtn'); if(rb)rb.onclick=()=>{buildWorld();toast('世界已重开');};
+  }else if(tab==='shop'){
+    const goods=(shopGoods&&shopGoods.length)?shopGoods:null; // 统一交互：商店可配置商品清单，空则全部
+    let h=(shopLabel?`<div class="panelTip" style="font-weight:800">${shopLabel}</div>`:'')+'<div class="grid">';
+    for(const k in ITEMS){ if(goods&&!goods.includes(k))continue; const it=ITEMS[k];
+      h+=`<div class="item" data-buy="${k}"><span class="ic">${it.icon}</span><div class="nm">${it.name}</div><div class="pr">无限</div><div class="own">×∞</div></div>`;}
+    h+='</div><div class="panelTip">创造模式：所有物品无限供应，点一下直接选中，去底部物品栏或点地面放置。</div>';
+    panelBody.innerHTML=h;
+    panelBody.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
+      const k=el.dataset.buy;
+      placeKind=k;
+      renderer.domElement.style.cursor='crosshair';
+      renderHotbar();
+      panel.classList.remove('open');
+      toast('点击地面放置'+ITEMS[k].name+'，再点一次取消');
+    });
+  }else if(tab==='skin'){
+    let h='';
+    SKINS.forEach(s=>{
+      h+=`<div class="skinrow ${curSkin===s.id?'on':''}" data-skin="${s.id}">
+        <div class="sw" style="background:#${s.c.a.toString(16).padStart(6,'0')}"></div>
+        <div class="info"><b>${s.name}</b><div>${curSkin===s.id?'使用中':'点击穿上'}</div></div>
+      </div>`;});
+    panelBody.innerHTML=h;
+    panelBody.querySelectorAll('[data-skin]').forEach(el=>el.onclick=()=>{
+      const id=el.dataset.skin,sk=SKINS.find(s=>s.id===id);
+      curSkin=id;applySkin(id);renderPanel();toast('已换上'+sk.name);
+    });
+  }else if(tab==='char'){
+    if(!charManifest){ panelBody.innerHTML='<div class="panelTip">衣橱清单加载中…</div>'; loadCharManifest().then(()=>{if(tab==='char')renderPanel();}); }
+    else renderCharTab();
+  }else if(tab==='td'||tab==='tdadmin'){
+    if(tab==='tdadmin'&&!isAdmin()){ panelBody.innerHTML='<div class="panelTip">管理功能仅限管理员。</div>'; return; }
+    panelBody.innerHTML='<div class="panelTip">加载中…</div>';
+    ensureTD().then(m=>m.renderTDPanel(panelBody,role)).catch(()=>{ panelBody.innerHTML='<div class="panelTip">塔防管理模块加载失败</div>'; });
+  }else if(tab==='ugc'){
+    panelBody.innerHTML='<div class="panelTip">加载中…</div>';
+    ensureUGC().then(m=>m.renderUgcPanel(panelBody,role)).catch(()=>{ panelBody.innerHTML='<div class="panelTip">UGC 模块加载失败</div>'; });
+  }else if(tab==='store'){
+    if(!AssetStore){ panelBody.innerHTML='<div class="panelTip">资源模块加载失败</div>'; return; }
+    panelBody.innerHTML='<div class="panelTip">加载中…</div>';
+    AssetStore.renderStoreTab(panelBody,{
+      toast,
+      setPlaceKind:(k)=>{ placeKind=k; renderer.domElement.style.cursor='crosshair'; renderHotbar(); panel.classList.remove('open'); toast('点击地面放置，再点一次取消'); },
+      refreshHotbar:renderHotbar,
+    }).catch(e=>{ panelBody.innerHTML='<div class="panelTip">资源页加载失败：'+String(e&&e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>'; });
+  }
+}
+window.__openStoreTab=()=>{ tab='store'; closeOtherPanels('panel'); panel.classList.add('open'); renderPanel(); };
+let TDMod=null;
+function ensureTD(){
+  if(TDMod)return Promise.resolve(TDMod);
+  return import('./dlc/tower-defense/admin.js').then(m=>{
+    TDMod=m;
+    m.initTD({scene,camera,pub:(m)=>{ if(m&&m.t==='tdcfg'){ pubTD(m.c); } else { pub(m); } },isAdmin,toast,lsGet,lsSet});
+    return m;
+  }).catch(e=>{ TDMod=null; throw e; });
+}
+let UGCMod=null;
+function ensureUGC(){
+  if(UGCMod)return Promise.resolve(UGCMod);
+  return import('./ugc/ugc-admin.js').then(m=>{
+    UGCMod=m;
+    m.initUgcAdmin({pub,isAdmin,toast,lsGet,lsSet,myName});
+    return m;
+  }).catch(e=>{ UGCMod=null; throw e; });
+}
+function ensureCastle(){
+  if(CastleMod)return Promise.resolve(CastleMod);
+  return import('./dlc/castle.js').then(m=>{
+    CastleMod=m.initCastle({THREE,scene,toast,flash:flashEl,getEmotes:()=>emotesApi,
+      getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},
+      getCF:()=>myCF,setCF:v=>{myCF=v;if(ambienceApi)ambienceApi.setDance(v===2);}});
+    return CastleMod;
+  }).catch(e=>{ CastleMod=null; console.warn('castle module load failed',e); });
+}
+// ---------- 就近语音（P2P 实时音频） ----------
+let voiceApi=null;
+function ensureVoice(){
+  if(voiceApi)return Promise.resolve(voiceApi);
+  return import('./dlc/voice.js').then(m=>{
+    voiceApi=m.initVoice({
+      getP2P:()=>(netMode==='p2p'?p2pRoom:null),
+      remotes,myId,isAdmin,toast,remoteRoles,pub,signPayload,
+      getPlayerPos:()=>[playerX,playerZ],
+      getRemotePos:id=>{const g=remotes.get(id);return g?[g.position.x,g.position.z]:null;},
+      onModeChange:updateVoiceUI,
+      onMuteListChange:renderVoiceAdmin
+    });
+    setInterval(()=>{ if(voiceApi)voiceApi.tick(); },250);
+    return voiceApi;
+  }).catch(e=>{ voiceApi=null; console.warn('voice module load failed',e); });
+}
+const voiceBtn=document.getElementById('voiceBtn');
+const pttBtn=document.getElementById('pttBtn');
+function updateVoiceUI(){
+  if(!voiceApi)return;
+  const on=voiceApi.mode>0;
+  voiceBtn.classList.toggle('on',on);
+  voiceBtn.title='语音：'+voiceApi.modeTxt;
+  pttBtn.style.display=voiceApi.mode===2?'flex':'none';
+}
+voiceBtn.addEventListener('click',()=>{ ensureVoice().then(()=>{ if(voiceApi){ voiceApi.cycleMode(); updateVoiceUI(); } }); });
+pttBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); if(voiceApi)voiceApi.setPtt(true); });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>pttBtn.addEventListener(ev,()=>{ if(voiceApi)voiceApi.setPtt(false); }));
+const voiceAdminBox=document.getElementById('voiceAdminBox');
+const voiceAdminList=document.getElementById('voiceAdminList');
+const monBtn=document.getElementById('monBtn');
+function renderVoiceAdmin(){
+  if(voiceAdminBox.style.display!=='block')return;
+  let h='';
+  remotes.forEach((g,pid)=>{
+    const nm=g.userData.name||('玩家'+pid);
+    const muted=voiceApi&&voiceApi.mutedSet.has(pid);
+    h+=`<div class="vrow"><span style="flex:1">${chatEsc(nm)}</span><button type="button" data-vmute="${pid}">${muted?'解除禁言':'禁言'}</button></div>`;
+  });
+  if(!h)h='<div class="vrow">现在没有其他玩家在线</div>';
+  voiceAdminList.innerHTML=h;
+  voiceAdminList.querySelectorAll('[data-vmute]').forEach(b=>b.onclick=()=>{ if(voiceApi){ voiceApi.muteToggle(b.dataset.vmute); renderVoiceAdmin(); } });
+}
+document.getElementById('voiceAdminBtn').addEventListener('click',()=>{
+  if(!isAdmin())return;
+  ensureVoice();
+  voiceAdminBox.style.display='block';
+  renderVoiceAdmin();
+});
+document.getElementById('voiceAdminClose').addEventListener('click',()=>{ voiceAdminBox.style.display='none'; });
+monBtn.addEventListener('click',()=>{
+  ensureVoice().then(()=>{ if(!voiceApi)return;
+    const v=voiceApi.setMonitor(!voiceApi.monitor);
+    monBtn.textContent='监听:'+(v?'开':'关');
+    if(v)toast('监听已开：全房间说话都能听到');
+  });
+});
+document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
+document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();const opening=!panel.classList.contains('open'); if(opening)closeOtherPanels('panel'); panel.classList.toggle('open');renderPanel();});
+addEventListener('pointerdown',e=>{ if(panel.classList.contains('open') && !panel.contains(e.target) && e.target.id!=='bagBtn') panel.classList.remove('open'); });
+
+// 苍羽：程序化剑客人物（无外部模型）
+const player = new THREE.Group();
+const playerVisual = new THREE.Group(); player.add(playerVisual); scene.add(player);
+const M=(c,e=0x000000,ei=0)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:ei,roughness:.55,metalness:.35});
+const armor=M(0x2b4c8c), armorD=M(0x18294e), skin=M(0xe6c19a), hairM=M(0x202c40), gold=M(0xd8b25a,0x6a4a10,.35), bladeM=M(0xd6e2ff,0x5f9fe8,.55);
+const torsoM=M(0x2b4c8c), scarfM=M(0xc23b4e);
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.26,.5,4,10),torsoM); torso.position.y=1.28; torso.castShadow=true; playerVisual.add(torso);
+const belt2=new THREE.Mesh(new THREE.CylinderGeometry(.27,.3,.13,10),armorD); belt2.position.y=.97; playerVisual.add(belt2);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.21,14,12),skin); head.position.y=1.86; head.castShadow=true; playerVisual.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,14,12,0,Math.PI*2,0,Math.PI*.55),hairM); hair.position.y=1.87; playerVisual.add(hair);
+const knot=new THREE.Mesh(new THREE.ConeGeometry(.07,.24,8),hairM); knot.position.set(0,2.14,-.06); knot.rotation.x=-.4; playerVisual.add(knot);
+const scarf=new THREE.Mesh(new THREE.TorusGeometry(.2,.05,8,16),scarfM); scarf.position.y=1.66; scarf.rotation.x=Math.PI/2; playerVisual.add(scarf);
+[-1,1].forEach(s=>{ const p=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),armorD); p.position.set(.37*s,1.6,0); p.castShadow=true; playerVisual.add(p); });
+function makeArm(s){ const g=new THREE.Group(); g.position.set(.38*s,1.56,0);
+  const a=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.5,4,8),armor); a.position.y=-.3; a.castShadow=true; g.add(a);
+  const h=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),skin); h.position.y=-.6; g.add(h); return g; }
+const armL=makeArm(-1), armR=makeArm(1); playerVisual.add(armL,armR);
+function makeLeg(s){ const g=new THREE.Group(); g.position.set(.15*s,.95,0);
+  const a=new THREE.Mesh(new THREE.CapsuleGeometry(.1,.6,4,8),armorD); a.position.y=-.36; a.castShadow=true; g.add(a);
+  const f=new THREE.Mesh(new THREE.BoxGeometry(.17,.1,.3),M(0x0e1622)); f.position.set(0,-.72,.06); g.add(f); return g; }
+const legL=makeLeg(-1), legR=makeLeg(1); playerVisual.add(legL,legR);
+// 长剑
+const sword=new THREE.Group();
+const bl=new THREE.Mesh(new THREE.BoxGeometry(.07,1.15,.025),bladeM); bl.position.y=.78; sword.add(bl);
+const tip=new THREE.Mesh(new THREE.ConeGeometry(.05,.14,4),bladeM); tip.position.y=1.4; tip.rotation.y=Math.PI/4; sword.add(tip);
+const guard=new THREE.Mesh(new THREE.BoxGeometry(.28,.05,.07),gold); guard.position.y=.18; sword.add(guard);
+const grip=new THREE.Mesh(new THREE.CylinderGeometry(.03,.035,.24,8),M(0x3a2a1a)); grip.position.y=.04; sword.add(grip);
+const pom=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),gold); pom.position.y=-.09; sword.add(pom);
+sword.position.set(0,-.6,0); armR.add(sword);
+// 战意光环
+const aura=new THREE.Mesh(new THREE.TorusGeometry(.85,.045,8,40),new THREE.MeshBasicMaterial({color:0x5cffc8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));
+aura.rotation.x=Math.PI/2; aura.visible=false; scene.add(aura);
+// ---------- 声音：全部实时合成 ----------
+let AC=null;
+function ac(){ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); return AC; }
+let NB=null;
+function noiseBuf(ctx){
+  if(NB) return NB;
+  const b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  NB=b; return b;
+}
+function pNoise(o){
+  const ctx=ac(), t=ctx.currentTime+(o.delay||0), dur=o.dur||.3;
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf(ctx); s.loop=true;
+  const f=ctx.createBiquadFilter(); f.type=o.type||'bandpass'; f.Q.value=o.q||1;
+  f.frequency.setValueAtTime(o.f0||800,t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(o.f1||o.f0||800,20),t+dur);
+  const g=ctx.createGain(); g.gain.setValueAtTime(o.vol||.4,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f); f.connect(g); g.connect(ctx.destination);
+  s.start(t); s.stop(t+dur+.05);
+}
+function pTone(o){
+  const ctx=ac(), t=ctx.currentTime+(o.delay||0), dur=o.dur||.3;
+  const os=ctx.createOscillator(); os.type=o.type||'sine';
+  os.frequency.setValueAtTime(o.freq,t);
+  if(o.f1) os.frequency.exponentialRampToValueAtTime(o.f1,t+dur);
+  const g=ctx.createGain(); g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(o.vol||.25,t+.02);
+  g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  os.connect(g); g.connect(ctx.destination); os.start(t); os.stop(t+dur+.05);
+}
+const sfx={
+  slash(){ pNoise({dur:.22,f0:2600,f1:300,q:2,vol:.35}); },
+  storm(){ [660,880,1100,1320].forEach((f,i)=>pTone({freq:f,dur:.3,vol:.12,delay:i*.09,type:'triangle'})); pNoise({dur:1.6,f0:3000,f1:1200,q:3,vol:.12}); },
+  dash(){ pNoise({dur:.25,f0:400,f1:3200,q:2,vol:.3}); pTone({freq:300,f1:900,dur:.22,type:'sawtooth',vol:.1}); },
+  slam(){ pNoise({dur:.55,type:'lowpass',f0:500,f1:60,vol:.7}); pTone({freq:70,f1:38,dur:.5,type:'sine',vol:.5}); },
+  thunder(){ pNoise({dur:.15,type:'highpass',f0:2000,f1:900,vol:.5}); pNoise({dur:2.2,type:'lowpass',f0:220,f1:45,vol:.8,delay:.08}); pTone({freq:52,f1:30,dur:1.8,type:'sine',vol:.4,delay:.08}); },
+  buff(){ pTone({freq:220,dur:1.2,vol:.15}); pTone({freq:330,dur:1.2,vol:.12,delay:.05}); pTone({freq:440,dur:1.2,vol:.1,delay:.1}); },
+  recall(){ pTone({freq:520,f1:1040,dur:1,type:'sine',vol:.15}); pNoise({dur:1,f0:1200,f1:2400,q:3,vol:.1}); },
+  heal(){ pTone({freq:660,dur:.4,vol:.12,type:'triangle'}); pTone({freq:880,dur:.5,vol:.1,type:'triangle',delay:.12}); },
+  axe(){ pNoise({dur:.32,type:'lowpass',f0:750,f1:120,vol:.5}); pTone({freq:120,f1:60,dur:.25,type:'sine',vol:.2}); },
+  bow(){ pNoise({dur:.2,f0:1900,f1:420,q:3,vol:.32}); pTone({freq:420,f1:180,dur:.12,type:'triangle',vol:.08}); },
+  xbow(){ pNoise({dur:.09,f0:1300,f1:320,q:2,vol:.26}); pTone({freq:190,f1:90,dur:.08,type:'square',vol:.07}); },
+  gun(){ pNoise({dur:.42,type:'lowpass',f0:950,f1:80,vol:.62}); pTone({freq:95,f1:42,dur:.3,type:'sine',vol:.4}); },
+  boom(){ pNoise({dur:.55,type:'lowpass',f0:620,f1:55,vol:.55}); pTone({freq:72,f1:34,dur:.45,type:'sine',vol:.32}); }
+};
+
+// ---------- 特效系统 ----------
+const fx=[];
+function addFx(obj,life,tick){ scene.add(obj); fx.push({obj,life,t:0,tick}); }
+
+// 柔光粒子贴图（程序化生成，非外部素材）
+const glowTex=(()=>{
+  const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d');
+  const gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');
+  gr.addColorStop(.35,'rgba(255,255,255,.7)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+})();
+function spawnP(pos,vel,color,size,life,grav=0,drag=.985){
+  const m=new THREE.SpriteMaterial({map:glowTex,color,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false});
+  const s=new THREE.Sprite(m); s.position.copy(pos); s.scale.setScalar(size);
+  const v=vel.clone();
+  addFx(s,life,(f,fdt)=>{
+    const k=f.t/f.life;
+    f.obj.material.opacity=1-k*k;
+    f.obj.position.addScaledVector(v,fdt);
+    v.y-=grav*fdt;
+    v.multiplyScalar(Math.pow(drag,fdt*60));
+  });
+}
+
+function fxSlash(sc=1,src){
+  const P=src||player, R=src?src.rotation.y:playerVisual.rotation.y;
+  const mk=(rad,tube,color,dy)=>{
+    const m=new THREE.Mesh(new THREE.TorusGeometry(rad,tube,6,24,Math.PI*.85),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.position.copy(P.position); m.position.y=P.position.y+1.35+dy;
+    m.rotation.y=R+Math.PI*.08;
+    addFx(m,.3,f=>{ const k=f.t/f.life; f.obj.material.opacity=.95*(1-k); f.obj.scale.setScalar(1+k*.8); f.obj.rotation.z=-k*1.3; });
+  };
+  mk(1.25*sc,.03*sc,0xffffff,0);
+  mk(1.33*sc,.08*sc,0x6fb4ff,.01);
+  const f2=Math.sin(R), f3=Math.cos(R);
+  for(let i=0;i<12;i++){
+    spawnP(new THREE.Vector3(P.position.x+f2*1.3*sc+(Math.random()-.5)*.6, P.position.y+1.1+Math.random()*.7, P.position.z+f3*1.3*sc+(Math.random()-.5)*.6),
+      new THREE.Vector3(f2*2+(Math.random()-.5)*2, 1+Math.random()*2, f3*2+(Math.random()-.5)*2),
+      i%3?0x9fd4ff:0xffffff, (.12+Math.random()*.1)*sc, .35+Math.random()*.2, 4);
+  }
+}
+function fxAxe(){
+  const m=new THREE.Mesh(new THREE.RingGeometry(.5,.9,40),
+    new THREE.MeshBasicMaterial({color:0xffd090,transparent:true,opacity:.85,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.copy(player.position); m.position.y=player.position.y+.1;
+  addFx(m,.5,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*5); f.obj.material.opacity=.85*(1-k); });
+  const f2=Math.sin(playerVisual.rotation.y), f3=Math.cos(playerVisual.rotation.y);
+  for(let i=0;i<16;i++){
+    spawnP(new THREE.Vector3(player.position.x+f2*1.6+(Math.random()-.5)*.8, player.position.y+.3+Math.random()*1.2, player.position.z+f3*1.6+(Math.random()-.5)*.8),
+      new THREE.Vector3(f2*3+(Math.random()-.5)*3, 1.5+Math.random()*2, f3*3+(Math.random()-.5)*3),
+      i%2?0xffc890:0xffe8c8, .2+Math.random()*.15, .4+Math.random()*.25, 5);
+  }
+}
+function fxStorm(src){
+  const P=src||player;
+  const g=new THREE.Group();
+  for(let i=0;i<4;i++){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(.09,1,.2),
+      new THREE.MeshBasicMaterial({color:0xbfe4ff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    const a=i*Math.PI/2;
+    b.position.set(Math.cos(a)*1.45,1.2,Math.sin(a)*1.45); b.rotation.y=-a+Math.PI/2;
+    const tip=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x9fd4ff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+    tip.scale.setScalar(.5); tip.position.y=.5; b.add(tip);
+    g.add(b);
+  }
+  g.position.copy(P.position);
+  addFx(g,2.2,f=>{
+    f.obj.rotation.y+=.16;
+    f.obj.position.copy(P.position);
+    const k=f.t/f.life, op=k>.85? Math.max(0,1-(k-.85)/.15) : 1;
+    f.obj.children.forEach(c=>{ c.material.opacity=.95*op; c.rotation.x+=.25; c.children[0].material.opacity=.9*op; });
+    f.n=(f.n||0)+1;
+    if(f.n%5===0){
+      const a=Math.random()*Math.PI*2;
+      spawnP(new THREE.Vector3(P.position.x+Math.cos(a)*1.5,P.position.y+.6+Math.random()*1.4,P.position.z+Math.sin(a)*1.5),
+        new THREE.Vector3(-Math.sin(a)*2,1,-Math.cos(a)*2), 0x8fc8ff, .22, .5);
+    }
+  });
+}
+function fxGhost(src){
+  const P=src||player;
+  const m=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.85,4,8),
+    new THREE.MeshBasicMaterial({color:0x6fb4ff,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m.position.copy(P.position); m.position.y=P.position.y+1.05;
+  addFx(m,.4,f=>{ const k=f.t/f.life; f.obj.material.opacity=.45*(1-k); f.obj.scale.setScalar(1-k*.4); });
+  spawnP(new THREE.Vector3(P.position.x,P.position.y+1+Math.random()*.6,P.position.z),
+    new THREE.Vector3((Math.random()-.5)*.5,.5,(Math.random()-.5)*.5), 0x6fb4ff, .3, .3);
+}
+function fxRing(src,cast){
+  const P=src||player;
+  // 落点：优先用锁定目标位置；否则角色正前方（战意 buff 传自身坐标即原地）
+  const cp=cast||castPoint(0.8,P);
+  const y0=P.position.y;
+  const m=new THREE.Mesh(new THREE.RingGeometry(.5,.85,40),
+    new THREE.MeshBasicMaterial({color:0xffc890,transparent:true,opacity:.9,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(cp.x,y0+.06,cp.z);
+  addFx(m,.6,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*7); f.obj.material.opacity=.9*(1-k); });
+  const m2=new THREE.Mesh(new THREE.RingGeometry(.9,1,40),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m2.rotation.x=-Math.PI/2; m2.position.set(cp.x,y0+.07,cp.z);
+  addFx(m2,.5,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*9); f.obj.material.opacity=.7*(1-k); });
+  for(let i=0;i<10;i++){
+    const d=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,.09),new THREE.MeshBasicMaterial({color:0x8a6a4a}));
+    d.position.set(cp.x+(Math.random()-.5),y0+.1,cp.z+(Math.random()-.5));
+    const vx=(Math.random()-.5)*3.5, vz=(Math.random()-.5)*3.5, vy=2.5+Math.random()*3;
+    addFx(d,.9,(f,fdt)=>{ f.obj.position.x+=vx*fdt; f.obj.position.y+=vy*fdt*(1.2-f.t/f.life); f.obj.position.z+=vz*fdt; f.obj.rotation.x+=.25; f.obj.rotation.y+=.2; });
+  }
+  for(let i=0;i<14;i++){
+    const a=Math.random()*Math.PI*2, r=.6+Math.random()*.8;
+    spawnP(new THREE.Vector3(cp.x+Math.cos(a)*r,y0+.15,cp.z+Math.sin(a)*r),
+      new THREE.Vector3(Math.cos(a)*1.5,.8+Math.random(),Math.sin(a)*1.5),
+      i%2?0xffc890:0xfff0dd, .3+Math.random()*.25, .5+Math.random()*.3, 1.5);
+  }
+}
+function fxBolt(x,z,y0=0){
+  const h=14, segs=4;
+  for(let s=0;s<segs;s++){
+    const ya=y0+s*h/segs, yb=y0+(s+1)*h/segs;
+    const off=(Math.random()-.5)*.9;
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(.04,.09,h/segs*1.15,6,1,true),
+      new THREE.MeshBasicMaterial({color:0xeaf4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.position.set(x+off*(s/segs), (ya+yb)/2, z+(Math.random()-.5)*.5);
+    m.rotation.z=(Math.random()-.5)*.15;
+    addFx(m,.4,f=>{ const k=f.t/f.life; f.obj.material.opacity=(1-k)*(Math.random()>.3?1:.4); });
+  }
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xcfe8ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
+  gl.position.set(x,y0+.4,z); gl.scale.setScalar(3);
+  addFx(gl,.45,f=>{ const k=f.t/f.life; f.obj.material.opacity=1-k; f.obj.scale.setScalar(3+k*4); });
+  const l=new THREE.PointLight(0xaaccff,50,24); l.position.set(x,y0+3,z);
+  addFx(l,.4,f=>{ f.obj.intensity=50*(1-f.t/f.life); });
+  for(let i=0;i<14;i++){
+    spawnP(new THREE.Vector3(x+(Math.random()-.5)*.6,y0+.3,z+(Math.random()-.5)*.6),
+      new THREE.Vector3((Math.random()-.5)*5,2+Math.random()*4,(Math.random()-.5)*5),
+      i%2?0xd8ecff:0xffffff, .15+Math.random()*.15, .4+Math.random()*.3, 6);
+  }
+}
+
+// 美术冲刺-特效UI第1轮：升级庆祝——金色双环扩散+金屑喷泉+短暂金闪（程序化，无外部素材）
+function fxLevelUp(){
+  const P=player, y0=P.position.y;
+  const mk=(r0,r1,color,life,dy)=>{
+    const m=new THREE.Mesh(new THREE.RingGeometry(r0,r1,48),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.rotation.x=-Math.PI/2; m.position.set(P.position.x,y0+.08+dy,P.position.z);
+    addFx(m,life,f=>{ const k=f.t/f.life; f.obj.scale.setScalar(1+k*6); f.obj.material.opacity=.95*(1-k*k); });
+  };
+  mk(.5,.85,0xffd83d,.6,0);
+  mk(.9,1,0xfff3c4,.45,.02);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffe28a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  gl.position.set(P.position.x,y0+1.1,P.position.z); gl.scale.setScalar(2.2);
+  addFx(gl,.5,f=>{ const k=f.t/f.life; f.obj.material.opacity=.9*(1-k); f.obj.scale.setScalar(2.2+k*3); });
+  for(let i=0;i<26;i++){
+    spawnP(new THREE.Vector3(P.position.x+(Math.random()-.5)*.8,y0+.2,P.position.z+(Math.random()-.5)*.8),
+      new THREE.Vector3((Math.random()-.5)*2.5,3+Math.random()*3.5,(Math.random()-.5)*2.5),
+      i%3?0xffd83d:0xfff3c4, .18+Math.random()*.16, .7+Math.random()*.5, 5);
+  }
+}
+
+// ---------- 技能逻辑（王者式六技能） ----------
+const cdMax=[.9,5,6,9,16,14];
+const cds=[0,0,0,0,0,0];
+let buffT=0, act=null, shakeT=0;
+// 美术冲刺-特效UI第1轮：创伤震屏+顿帧（trauma 平方衰减，正弦叠加替代逐帧随机抖动）
+let trauma=0, hitStopT=0;
+function juice(kind){
+  if(reduced)return;
+  if(kind==='kill'){ hitStopT=Math.max(hitStopT,.06); trauma=Math.min(1,trauma+.55); }
+  else if(kind==='hit'){ trauma=Math.min(1,trauma+.12); }
+  else if(kind==='hurt'){ trauma=Math.min(1,trauma+.3); }
+}
+window.__gw3d_juice=juice;
+let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+window.__gw3d_setFxLite=v=>{ reduced=v||matchMedia('(prefers-reduced-motion: reduce)').matches; };
+window.__gw3d_camSens={v:1};
+const ease=t=>t*t*(3-2*t);
+function setAct(n,d){ act={name:n,t:0,dur:d,f1:false,f2:0,a0:armR?armR.rotation.x:0}; }
+// 无锁定目标时的默认落点：角色正前方 f 米（与战斗模块的正前方伤害中心一致）
+function castPoint(f,src){
+  const P=src||player;
+  const ry=src?src.rotation.y:playerVisual.rotation.y;
+  return {x:P.position.x+Math.sin(ry)*f, z:P.position.z+Math.cos(ry)*f};
+}
+function playSkill(i){
+  if(cds[i]>0) return;
+  const cm=buffT>0? .55:1;
+  cds[i]=cdMax[i]*cm*(trialApi?trialApi.cdMultLive():1); // 试炼「冷却强化」：-8%/级，封顶-40%
+  // 目标锁定在战斗模块里做：有怪锁最近的（有距离限制），没怪打正前方；返回落点给特效用
+  const cast=combat?combat.combatSkill(i,playerX,playerZ,playerVisual.rotation.y,buffT>0):null;
+  if(mbApi&&cast){ const sdi=combat.skillDmgInfo(i,buffT>0); if(sdi)mbApi.onSkill(cast.x,cast.z,sdi.r,sdi.dmg); }
+  if(i===0){ setAct('attack',.32); sfx.slash(); fxSlash(); }
+  if(i===1){ setAct('storm',2.2); sfx.storm(); fxStorm(); }
+  if(i===2){ setAct('dash',.3); sfx.dash(); }
+  if(i===3){ setAct('slam',.5); sfx.slam(); if(cast)act.cast=cast; }
+  if(i===4){ setAct('ult',1.2); sfx.thunder(); if(cast)act.cast=cast; }
+  if(i===5){ buffT=6; setAct('buff',.8); sfx.buff(); }
+  pub({t:'fx',id:myId,k:i,cx:cast?cast.x:undefined,cz:cast?cast.z:undefined});
+}
+
+// 远程玩家技能特效：按消息里的技能编号在对方小人位置复现
+const RACTS={0:['attack',.32],1:['storm',2.2],2:['dash',.3],3:['slam',.5],4:['ult',1.2],5:['buff',.8]};
+function remoteFx(k,g,cx,cz){
+  g.userData.bump=1;
+  const ra=RACTS[k]; if(ra) g.userData.act={name:ra[0],t:0,dur:ra[1]};
+  const P=g.position, R=g.rotation.y;
+  const cp=(cx!=null&&cz!=null)?{x:cx,z:cz}:null;
+  if(k===0) fxSlash(1,g);
+  else if(k===1) fxStorm(g);
+  else if(k===2) fxGhost(g);
+  else if(k===3) fxRing(g,cp);
+  else if(k===4){
+    const c=cp||castPoint(1.5,g);
+    const rx2=Math.cos(R), rz2=-Math.sin(R), y0=P.y;
+    [-2,0,2].forEach((o,i)=>setTimeout(()=>fxBolt(c.x+rx2*o, c.z+rz2*o, y0),i*170));
+  }
+  else if(k===5) fxRing(g,{x:P.x,z:P.z});
+}
+const flashEl=document.getElementById('flash');
+
+// ---------- 技能按钮：右下拇指弧区（王者布局） ----------
+const SKILLS=[
+  {n:'普攻',    i:0, r:22,  b:26,  s:78, big:true},
+  {n:'疾影突',  i:2, r:118, b:38,  s:56},
+  {n:'剑刃风暴',i:1, r:36,  b:122, s:56},
+  {n:'裂地斩',  i:3, r:214, b:32,  s:46},
+  {n:'天雷灭世',i:4, r:126, b:126, s:64},
+  {n:'战意',    i:5, r:214, b:126, s:46},
+];
+const skillsEl=document.createElement('div');
+skillsEl.id='skills';
+document.body.appendChild(skillsEl);
+const btns=[];
+SKILLS.forEach(cfg=>{
+  const d=document.createElement('div');
+  d.className='sk'+(cfg.big?' big':'');
+  d.style.cssText=`right:${cfg.r}px;bottom:${cfg.b}px;width:${cfg.s}px;height:${cfg.s}px`;
+  d.innerHTML=`<div class="nm" style="font-size:${Math.max(11,Math.round(cfg.s*.22))}px">${cfg.n}</div><div class="cd"></div><b>${cfg.i+1}</b>`;
+  d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ac(); playSkill(cfg.i); });
+  skillsEl.appendChild(d); btns[cfg.i]=d;
+});
+addEventListener('keydown',e=>{ if(e.target&&e.target.tagName==='INPUT')return; const k=parseInt(e.key); if(k>=1&&k<=6){ ac(); playSkill(k-1); } });
+document.addEventListener('pointerdown',()=>ac(),{once:true});
+
+let playerX=0, playerZ=5.4, walkPhase=0;
+let mvx=0, mvz=0; // 交互冲刺R1：平滑移动速度向量（单位/秒），向目标速度渐变
+let stam=100, stamMax=100; // 玩法优化0001：冲刺耐力（Shift疾跑消耗，松手恢复）
+let jumpBufT=0, prevSpaceHeld=false; // 玩法优化0026：跳跃输入缓冲（落地前0.15秒按空格也起跳）
+window.__gw3d_moveSpeed={v:1}; // 玩法优化0036：可调移动速度（设置中心「操作」页）
+const stamFillEl=document.getElementById('stamFill'), stamWrapEl=document.getElementById('stamWrap');
+const keys=new Set();
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
+addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
+let joyVec={x:0,y:0}, joyId=null;
+// ---------- 通用横屏兜底：系统转屏不支持时，整体旋转画面 ----------
+let fakeLS=false;
+const sizeFakeLS=()=>{if(!fakeLS)return;const b=document.body,w=innerWidth,h=innerHeight;b.style.width=h+'px';b.style.height=w+'px';b.style.transformOrigin='left top';b.style.transform=`translateX(${w}px) rotate(90deg)`;};
+const setFakeLS=on=>{fakeLS=on;const b=document.body;if(on){sizeFakeLS();}else{b.style.width='';b.style.height='';b.style.transform='';b.style.transformOrigin='';}const lb=document.getElementById('lsToggle');if(lb)lb.textContent=on?'横屏:开':'横屏:关';dispatchEvent(new Event('resize'));};
+if(isTouch){
+  document.getElementById('mobilepad').style.display='none';
+  const joy=document.getElementById('joy'), knob=document.getElementById('joyKnob');
+  joy.style.display='block';
+  const setKnob=(dx,dy)=>{knob.style.transform=`translate(${dx}px,${dy}px)`;};
+  const moveJoy=e=>{
+    const r=joy.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    if(fakeLS){const t=dx;dx=dy;dy=-t;}
+    const max=r.width/2-12, len=Math.hypot(dx,dy);
+    if(len>max){dx*=max/len;dy*=max/len;}
+    setKnob(dx,dy);
+    // 交互冲刺R1：摇杆死区——中心14%内不误触，超出后1.5次幂曲线重标定（中心更细腻，推满仍是全速）
+    const m=Math.min(1,len/max), g=m<.14?0:Math.pow((m-.14)/.86,1.5);
+    if(len>0&&g>0){const s=g/m; joyVec={x:dx/max*s,y:dy/max*s};}
+    else joyVec={x:0,y:0};
+  };
+  const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;joyVec={x:0,y:0};setKnob(0,0);}};
+  joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(err){}moveJoy(e);});
+  joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
+  joy.addEventListener('pointerup',joyEnd); joy.addEventListener('pointercancel',joyEnd);
+  const lsBtn=document.getElementById('lsToggle');
+  const goLandscape=async()=>{
+    if(fakeLS){ setFakeLS(false); return; }
+    let locked=false;
+    try{
+      if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      try{ await screen.orientation.lock('landscape'); locked=true; }
+      catch(e){}
+    }catch(e){}
+    if(!locked){
+      setFakeLS(true);
+      toast('已切到横屏画面，把手机横过来拿就行',3000);
+    }
+  };
+  lsBtn.addEventListener('click',goLandscape);
+  // 手机默认进横屏画面；首次点屏幕时尝试系统级真转屏
+  if(innerHeight>innerWidth){ setFakeLS(true); }
+  document.addEventListener('pointerdown',()=>{
+    if(fakeLS&&innerHeight>innerWidth){
+      (async()=>{
+        try{
+          if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          try{ await screen.orientation.lock('landscape'); }catch(e){}
+        }catch(e){}
+      })();
+    }
+  },{once:true});
+}
+player.position.set(playerX,groundY(playerX,playerZ),playerZ);
+
+const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+let down=false, moved=false, lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  down=true;moved=false;lastX=e.clientX;lastY=e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  if(tpApi&&tpApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ tpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bpApi&&bpApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(zpApi&&zpApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ zpApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(ppApi&&ppApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ ppApi.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bdWalls&&bdWalls.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bdWalls.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bdFurn&&bdFurn.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bdFurn.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(bdRooms&&bdRooms.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){ bdRooms.beginPaint(gh[0].point.x,gh[0].point.z); paintDrag=true; }
+  } else if(ezApi&&ezApi.isEnabled()){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects([...groundMeshes,...pickables],true);
+    if(gh.length){
+      let pt=gh[0].point;
+      let n=gh[0].object; // 点在物件正身上：射线会穿过物件落到远处地面，改按物件落点擦，点哪擦哪
+      while(n&&!(n.userData&&n.userData.kind))n=n.parent;
+      if(n)pt=n.position;
+      ezApi.beginPaint(pt.x,pt.z); paintDrag=true;
+    }
+  }
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!down)return;
+  if(paintDrag){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    const gh=raycaster.intersectObjects(groundMeshes,true);
+    if(gh.length){
+      if(tpApi&&tpApi.isEnabled())tpApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bpApi&&bpApi.isEnabled())bpApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(zpApi&&zpApi.isEnabled())zpApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(ppApi&&ppApi.isEnabled())ppApi.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bdWalls&&bdWalls.isEnabled())bdWalls.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bdFurn&&bdFurn.isEnabled())bdFurn.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(bdRooms&&bdRooms.isEnabled())bdRooms.dragPaint(gh[0].point.x,gh[0].point.z);
+      else if(ezApi&&ezApi.isEnabled()){
+        // 拖擦与按下同款物件命中修正：射线只测地面时会穿过大物件落到远处，超出最近邻阈值就擦不掉
+        raycaster.setFromCamera(pointer,camera);
+        const eh=raycaster.intersectObjects([...groundMeshes,...pickables],true);
+        if(eh.length){
+          let pt=eh[0].point, n=eh[0].object;
+          while(n&&!(n.userData&&n.userData.kind))n=n.parent;
+          if(n)pt=n.position;
+          ezApi.dragPaint(pt.x,pt.z);
+        }
+      }
+    }
+    return;
+  }
+  let dx=e.clientX-lastX,dy=e.clientY-lastY;
+  if(fakeLS){const t=dx;dx=dy;dy=-t;}
+  if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
+  yawT-=dx*.006*(__gw3d_camSens?__gw3d_camSens.v:1);pitchT=Math.max(.12,Math.min(1.42,pitchT+dy*.005*(__gw3d_camSens?__gw3d_camSens.v:1)));
+  lastX=e.clientX;lastY=e.clientY;updateCamera();
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+  down=false;
+  if(paintDrag){ paintDrag=false; if(tpApi)tpApi.endPaint(); if(bpApi)bpApi.endPaint(); if(zpApi)zpApi.endPaint(); if(ppApi)ppApi.endPaint(); if(bdWalls)bdWalls.endPaint(); if(bdFurn)bdFurn.endPaint(); if(bdRooms)bdRooms.endPaint(); if(ezApi)ezApi.endPaint(); return; }
+  if(!moved){
+    if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+    else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+    raycaster.setFromCamera(pointer,camera);
+    if(placeKind){
+      let gh=raycaster.intersectObjects(groundMeshes,true);
+      if(!gh.length&&placeKind==='dirt'){
+        const hp=new THREE.Vector3();
+        if(raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hp))gh=[{point:hp}];
+      }
+      if(gh.length){
+        placeAt(placeKind,gh[0].point.x,gh[0].point.z);
+      } else toast('要点在地图上才能放置');
+      cellHi.visible=false;
+      return;
+    }
+    if(groundPickCb){ // 统一交互编辑器：等待点击地面设置目标点
+      const gcb=groundPickCb; groundPickCb=null;
+      const gg=raycaster.intersectObjects(groundMeshes,true);
+      if(gg.length)gcb(gg[0].point.x,gg[0].point.z); else toast('要点在地图上才能设置');
+      return;
+    }
+    const hits=raycaster.intersectObjects(pickables,true);
+    if(hits.length){
+      let o=hits[0].object;while(o.parent && !o.userData.dynamic)o=o.parent;
+      if(o.userData.dynamic){
+        if(interactApi&&interactApi.editorPick(o))return;
+        if(interactApi&&interactApi.clickPick(o))return;
+        selected=o;toast(`选中：${o.userData.kind}`);
+      }
+    } else selected=null;
+  }
+});
+renderer.domElement.addEventListener('wheel',e=>{
+  distance=Math.max(3.5,Math.min(42,distance+e.deltaY*.018));updateCamera();
+},{passive:true});
+// 建造预览：高亮当前格子
+renderer.domElement.addEventListener('pointermove',e=>{
+  const tpOn=tpApi&&tpApi.isEnabled(), bpOn=bpApi&&bpApi.isEnabled(), zpOn=zpApi&&zpApi.isEnabled(), ppOn=ppApi&&ppApi.isEnabled();
+  if(!placeKind&&!tpOn&&!bpOn&&!zpOn&&!ppOn){if(cellHi.visible)cellHi.visible=false;return;}
+  if(fakeLS){pointer.set((e.clientY/innerHeight)*2-1,-((innerWidth-e.clientX)/innerWidth)*2+1);}
+  else{pointer.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);}
+  raycaster.setFromCamera(pointer,camera);
+  let gh=raycaster.intersectObjects(groundMeshes,true);
+  if(!gh.length&&placeKind==='dirt'){
+    const hp=new THREE.Vector3();
+    if(raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hp))gh=[{point:hp}];
+  }
+  if(!gh.length){cellHi.visible=false;return;}
+  const pt=gh[0].point;
+  if((tpOn||bpOn||zpOn||ppOn)&&!placeKind){
+    const sx=snapV(pt.x),sz=snapV(pt.z);
+    cellHi.position.set(sx,0.08,sz);
+    cellHi.visible=Math.abs(sx)<=SB_LIMIT&&Math.abs(sz)<=SB_LIMIT;
+    cellHi.material.color.setHex(ppOn?0x6ab0e0:(zpOn?0xb06ae0:(bpOn?0xe8b25a:0x6fc3e8)));
+    return;
+  }
+  if(gridBuild){
+    const sx=snapV(pt.x),sz=snapV(pt.z);
+    const lim=placeKind==='dirt'?63:44;
+    cellHi.position.set(sx,0.08,sz);
+    cellHi.visible=Math.abs(sx)<=lim&&Math.abs(sz)<=lim;
+    cellHi.material.color.setHex(cellUsed.has(cellKey(sx,sz))?0xe07a6a:0x79d887);
+  }else{
+    const lim=placeKind==='dirt'?63:44.6;
+    cellHi.position.set(pt.x,0.08,pt.z);
+    cellHi.visible=Math.abs(pt.x)<=lim&&Math.abs(pt.z)<=lim;
+    cellHi.material.color.setHex(0x79d887);
+  }
+});
+
+addEventListener('resize',()=>{
+  if(fakeLS&&innerWidth>innerHeight){setFakeLS(false);}
+  const tw=fakeLS?innerHeight:innerWidth, th=fakeLS?innerWidth:innerHeight;
+  camera.aspect=tw/th;camera.updateProjectionMatrix();
+  renderer.setSize(tw,th);
+  sizeFakeLS();
+});
+const clock=new THREE.Clock();
+// 阴影距离剔除：距玩家38格外（雾内远区）的静态物件退出阴影投射，省阴影通道绘制调用；走近自动恢复原状
+let shadowCullT=0;
+function updateShadowCull(dt){
+  shadowCullT+=dt; if(shadowCullT<.5)return; shadowCullT=0;
+  for(const o of pickables){
+    const far=Math.abs(o.position.x-playerX)>38||Math.abs(o.position.z-playerZ)>38;
+    o.traverse(n=>{
+      if(!n.isMesh)return;
+      if(n.userData.cs0===undefined)n.userData.cs0=n.castShadow;
+      n.castShadow=!far&&n.userData.cs0;
+    });
+  }
+}
+function animate(){
+  requestAnimationFrame(animate);
+  let dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+  // 美术冲刺：击杀顿帧——短暂时间减速（真实时间衰减，只影响画面节奏不影响输入）
+  if(hitStopT>0){ hitStopT-=dt; dt*=.15; }
+  if(interactApi)interactApi.keyTick(dt,keys.has('KeyE'));
+  updateShadowCull(dt);
+  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
+  const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyVec.x;
+  // 交互冲刺R1：移动加减速——实际速度向目标速度平滑过渡，启停有重量；dash/击退等直接位移不经过此路径
+  let desX=0,desZ=0;
+  if(Math.abs(forward)+Math.abs(strafe)>0){
+    const len=Math.hypot(forward,strafe)||1, f=forward/len, st=strafe/len;
+    // 玩法优化0001：地面按住Shift疾跑（1.55倍速，耗耐力）；飞行模式Shift仍是下降，不冲突
+    const wantSprint=!flyMode&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&stam>1;
+    const spd=(flyMode?7.5:4.2)*(wantSprint?1.55:1)*(window.__gw3d_moveSpeed?window.__gw3d_moveSpeed.v:1); // 玩法优化0036：可调移动速度
+    if(wantSprint)stam=Math.max(0,stam-22*dt); else stam=Math.min(stamMax,stam+14*dt);
+    desX=(-Math.sin(yaw)*f+Math.cos(yaw)*st)*spd;
+    desZ=(-Math.cos(yaw)*f-Math.sin(yaw)*st)*spd;
+  }else stam=Math.min(stamMax,stam+14*dt);
+  // 玩法优化0021：松开方向后减速更快（18/s），急停不飘；加速保持12/s手感不变
+  const mvK=Math.min(1,dt*((desX||desZ)?(flyMode?8:12):18));
+  mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;
+  const mspd=Math.hypot(mvx,mvz);
+  if(mspd>.02){
+    const dx=mvx/mspd, dz=mvz/mspd;
+    playerX+=mvx*dt; playerZ+=mvz*dt;
+    if(!flyMode){const nx=playerX,nz=playerZ;
+     if(!isWalkable(nx,playerZ))playerX-=mvx*dt;
+     if(!isWalkable(playerX,nz))playerZ-=mvz*dt;}
+    playerVisual.rotation.y=Math.atan2(dx,dz); walkPhase+=dt*10*Math.min(1,mspd/4.2);
+    if(soundApi&&Math.sin(walkPhase)*Math.sin(walkPhase-dt*10*Math.min(1,mspd/4.2))<0)soundApi.playFootstep('grass'); // 声音包：迈步脚步声（暂统一草地音色）
+    const swing=Math.sin(walkPhase)*.48; legL.rotation.x=swing;legR.rotation.x=-swing;armL.rotation.x=-swing*.7;armR.rotation.x=swing*.7;
+    playerVisual.position.y=Math.abs(Math.sin(walkPhase*2))*.045;
+    if(questApi)questApi.onEvent('walk',mspd*dt); // 任务包：行走里程
+    if(eggApi)eggApi.onEvent('walk',mspd*dt); // 彩蛋包：午夜/远行
+    if(storyApi)storyApi.onEvent('walk',mspd*dt); // 剧情包：行走目标
+  }else{legL.rotation.x*=.78;legR.rotation.x*=.78;armL.rotation.x*=.78;armR.rotation.x*=.78;playerVisual.position.y*=.78;}
+  if(act){
+    act.t+=dt; const p=Math.min(act.t/act.dur,1);
+    if(act.name==='attack'){
+      const a0=act.a0||0;
+      if(p<.3){const q=ease(p/.3); armR.rotation.x=a0+(-2.4-a0)*q;}
+      else if(p<.52){const q=(p-.3)/.22; armR.rotation.x=-2.4+3*q*q;}
+      else{const q=ease((p-.52)/.48); armR.rotation.x=.6*(1-q);}
+      armR.rotation.z=-.2;
+      torso.rotation.y=-.25*Math.sin(p*Math.PI);
+    }else if(act.name==='storm'){
+      playerVisual.rotation.y+=dt*9;
+      armL.rotation.z=1.25; armR.rotation.z=-1.25; armR.rotation.x=0; armL.rotation.x=0;
+    }else if(act.name==='dash'){
+      const fy=playerVisual.rotation.y, fx2=Math.sin(fy), fz2=Math.cos(fy);
+      playerX+=fx2*13*dt; playerZ+=fz2*13*dt;
+      if(!flyMode){const nx=playerX,nz=playerZ;
+       if(!isWalkable(nx,playerZ))playerX-=fx2*13*dt;
+       if(!isWalkable(playerX,nz))playerZ-=fz2*13*dt;}
+      if(t-act.f2>.05){ fxGhost(); act.f2=t; }
+    }else if(act.name==='slam'){
+      armR.rotation.x=.6-3.4*ease(Math.min(p*1.6,1));
+      if(!act.f1&&p>.45){ act.f1=true; fxRing(null,act.cast); if(!reduced) shakeT=.25; }
+    }else if(act.name==='ult'){
+      armL.rotation.x=armR.rotation.x=-2.9*ease(Math.min(p*2,1));
+      if(!act.f1&&p>.3){
+        act.f1=true;
+        const cp=act.cast||castPoint(1.5);
+        const fy=playerVisual.rotation.y, rx2=Math.cos(fy), rz2=-Math.sin(fy);
+        const y0=player.position.y;
+        [-2,0,2].forEach((o,k)=>setTimeout(()=>fxBolt(cp.x+rx2*o, cp.z+rz2*o, y0),k*170));
+        flashEl.style.opacity=.55;
+        if(!reduced) shakeT=.5;
+      }
+    }else if(act.name==='buff'){
+      armL.rotation.z=1*ease(p); armR.rotation.z=-1*ease(p);
+    }else if(act.name==='recover'){
+      const q=ease(p), f=act.from;
+      armL.rotation.x=f[0]*(1-q); armL.rotation.z=f[1]+(.08-f[1])*q;
+      armR.rotation.x=f[2]*(1-q); armR.rotation.z=f[3]+(-.08-f[3])*q;
+      torso.rotation.y=f[4]*(1-q);
+    }
+    if(p>=1){
+      if(act.name!=='recover'){
+        act={name:'recover',t:0,dur:.16,from:[armL.rotation.x,armL.rotation.z,armR.rotation.x,armR.rotation.z,torso.rotation.y]};
+      }else{
+        act=null; armL.rotation.set(0,0,.08); armR.rotation.set(0,0,-.08); torso.rotation.y=0;
+      }
+    }
+  }
+  updateRemoteActs(dt);
+  if(combat)combat.combatTick(dt,t);
+  if(trialApi){trialApi.trialTick(dt); // 试炼对账：击杀计数前进才发经验/试炼币
+    const lv=trialApi.trialInfo().level; // 美术冲刺：升级瞬间触发庆祝特效
+    if(lv>__lastLv){ __lastLv=lv; fxLevelUp(); }
+  }
+  if(mbApi)mbApi.tick(dt);
+  if(quickFunApi)quickFunApi.tick(dt,t); // 快乐包：昼夜/雨/小地图
+  if(weatherPlusApi)weatherPlusApi.tick(dt,t); // 天气加强包：雪/雾/雷暴/流星
+  if(ecoApi)ecoApi.tick(dt);
+  if(questApi)questApi.tick(); // 任务包：跨天检测
+  if(eggApi)eggApi.tick(); // 彩蛋包：环岛检测
+  if(storyApi)storyApi.tick(); // 剧情包：reach目标检测
+  if(exploreApi&&exploreApi.tick)exploreApi.tick(); // 探索包：区域到访检测
+  if(creaturesApi)creaturesApi.tick(dt); // 可爱生物包
+  if(soundApi)soundApi.tick(dt); // 声音环境包
+  let py;
+  if(CastleMod)CastleMod.tick(dt,t); // 城堡动画/传送阵/音乐每帧照常走，管理员飞行时也不停摆
+  if(flyMode){
+    if(keys.has('Space'))flyY+=6.5*dt;
+    if(keys.has('ShiftLeft')||keys.has('ShiftRight'))flyY-=6.5*dt;
+    if(CastleMod){ const cdx=playerX-0, cdz=playerZ-(-2); if(Math.hypot(cdx,cdz)<=7.6) flyY=Math.max(flyY,28.4+.6); }
+    flyY=Math.max(flyY,.4);
+    py=flyY;
+  }else if(CastleMod){
+    const cr=CastleMod.playerHeight(myCF,playerX,playerZ);
+    py=cr.y==null?groundY(playerX,playerZ):cr.y;
+    if(cr.cf!==myCF){ myCF=cr.cf; if(ambienceApi)ambienceApi.setDance(myCF===2); if(netUp)pub(posMsg()); }
+  }else py=groundY(playerX,playerZ);
+  if(quickFunJump&&!flyMode){ // 快乐包：行走跳跃（空格起跳，落地缓冲）
+    // 玩法优化0026：输入缓冲——空中提前0.15秒按空格，落地瞬间自动起跳
+    const spaceNow=keys.has('Space');
+    if(spaceNow&&!prevSpaceHeld)jumpBufT=.15;
+    prevSpaceHeld=spaceNow;
+    if(jumpBufT>0)jumpBufT-=dt;
+    const wasGround=jumpY<=0&&jumpV<=0;
+    const jumpStart=wasGround&&(spaceNow||jumpBufT>0);
+    const j=quickFunJump(jumpY,jumpV,spaceNow||jumpBufT>0,dt);
+    if(jumpStart)jumpBufT=0; // 起跳成功即清缓冲，避免连跳
+    if(jumpStart&&questApi)questApi.onEvent('jump',1); // 任务包：起跳计数
+    if(jumpStart&&eggApi)eggApi.onEvent('jump',1); // 彩蛋包：连跳
+    if(jumpStart&&storyApi)storyApi.onEvent('jump',1); // 剧情包：跳跃目标
+    jumpY=j[0]; jumpV=j[1]; py+=jumpY;
+  }
+  player.position.set(playerX,py,playerZ);
+  if(stamWrapEl){ // 玩法优化0001：耐力条——满时隐藏，疾跑消耗时显示
+    const sr=stam/stamMax;
+    stamFillEl.style.width=(sr*100).toFixed(1)+'%';
+    stamWrapEl.style.opacity=sr>=.999?'0':'1';
+  }
+  target.lerp(new THREE.Vector3(playerX,py+(isTouch?1.6:1),playerZ),Math.min(1,dt*4.5)); updateCamera();
+  // 美术冲刺：创伤震屏——trauma 平方衰减+正弦叠加（平滑不闪烁），旧 shakeT 触发点折算进 trauma
+  if(shakeT>0){ trauma=Math.min(1,Math.max(trauma,shakeT*1.8)); shakeT=0; }
+  if(trauma>0){
+    trauma=Math.max(0,trauma-dt*1.6);
+    const sh=trauma*trauma, st=t*30;
+    camera.position.x+=Math.sin(st*1.7)*sh*.35;
+    camera.position.y+=Math.sin(st*2.3)*sh*.22;
+    camera.position.z+=Math.sin(st*1.1)*sh*.35;
+  }
+  sun.position.x=-12+Math.sin(t*.12)*3;
+  cloudGroup.rotation.y=t*.004; // 云层缓慢漂移（美术冲刺-环境光影第2轮）
+  for(let i=0;i<6;i++) if(cds[i]>0) cds[i]=Math.max(0,cds[i]-dt);
+  if(buffT>0) buffT=Math.max(0,buffT-dt);
+  if(buffT>0){
+    aura.visible=true;
+    aura.position.copy(player.position); aura.position.y=.12;
+    aura.scale.setScalar(1+Math.sin(t*7)*.08);
+    aura.rotation.z+=dt*2;
+    if(Math.random()<dt*10) spawnP(new THREE.Vector3(player.position.x+(Math.random()-.5)*1.4,.2,player.position.z+(Math.random()-.5)*1.4),
+      new THREE.Vector3(0,1+Math.random(),0), 0x5cffc8, .16, .7);
+  } else aura.visible=false;
+  torso.material.emissive.setHex(buffT>0?0x1a5c48:0x000000);
+  torso.material.emissiveIntensity=buffT>0? .5+Math.sin(t*6)*.2 : 0;
+  for(let i=fx.length-1;i>=0;i--){
+    const f=fx[i], pt=f.t; f.t+=dt; const fdt=f.t-pt;
+    if(f.tick) f.tick(f,fdt);
+    if(f.t>=f.life){
+      scene.remove(f.obj);
+      if(f.obj.geometry) f.obj.geometry.dispose();
+      if(f.obj.material) f.obj.material.dispose();
+      fx.splice(i,1);
+    }
+  }
+  flashEl.style.opacity=Math.max(0,parseFloat(flashEl.style.opacity||0)-dt*1.6);
+  btns.forEach((el,i)=>{
+    if(!el) return;
+    const f=cds[i]/cdMax[i];
+    el.querySelector('.cd').style.background=f>0?('conic-gradient(rgba(4,9,18,.78) '+(f*360)+'deg, transparent 0deg)'):'none';
+    el.classList.toggle('on',cds[i]<=0);
+    el.classList.toggle('buff',i===5&&buffT>0);
+  });
+  renderer.render(scene,camera);
+}
+// ---------- 联机：公共 MQTT 通道，无需自建服务器，连不上就单人模式 ----------
+const ROOM=new URLSearchParams(location.search).get('room')||'main';
+const TOPIC='qxgp/gw3d/v1/'+ROOM;
+const myId=Math.random().toString(36).slice(2,8);
+const guestName=new URLSearchParams(location.search).get('name')||('玩家'+myId.slice(0,2).toUpperCase());
+let myName=guestName;
+let mySex=lsGetEarly('gw3d_sex',null),myAge=lsGetEarly('gw3d_age',null);
+let client=null, netUp=false;
+const remotes=new Map();
+const lastSeen=new Map();
+const remoteRoles={};
+// 动作轮盘（UGC 动作系统）：加载失败不阻塞游戏
+let emotesApi=null;
+import('./ugc/emotes.js').then(m=>{ emotesApi=m.initEmotes({THREE,scene,playerVisual,remotes,pub,myId}); }).catch(e=>console.warn('emotes module load failed',e));
+// 环境氛围特效（萤火虫/舞池彩屑）：加载失败不阻塞游戏
+let ambienceApi=null;
+import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); ambienceApi.setDance(myCF===2); }).catch(e=>console.warn('ambience module load failed',e));
+// 快乐包第1批：昼夜循环+星空 / 小地图 / F2截图 / 行走跳跃 / 下雨（dlc/quick-fun.js）
+let quickFunApi=null, quickFunJump=null;
+import('./dlc/quick-fun.js?v=3').then(m=>{
+  quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch,onShot:()=>{if(questApi)questApi.onEvent('shot',1);if(storyApi)storyApi.onEvent('shot',1);}});
+  quickFunJump=m.jumpStep;
+}).catch(e=>console.warn('quick-fun module load failed',e));
+// 天气加强包：下雪/起雾/雷暴/流星雨（dlc/weather-plus.js）
+let weatherPlusApi=null;
+import('./dlc/weather-plus.js').then(m=>{
+  weatherPlusApi=m.initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer:()=>[playerX,playerZ],isTouch,onRain:v=>{if(quickFunApi)quickFunApi.setRain(v);}});
+}).catch(e=>console.warn('weather-plus module load failed',e));
+// 收集与经济包：金币/采集/种植/商店/图鉴（dlc/economy.js）
+let ecoApi=null;
+import('./dlc/economy.js').then(m=>{
+  ecoApi=m.initEconomy({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,onGather:()=>{if(questApi)questApi.onEvent('gather',1);if(storyApi)storyApi.onEvent('gather',1);}});
+}).catch(e=>console.warn('economy module load failed',e));
+// 每日任务与成就包：每日3任务/累计成就/📋面板（dlc/quests.js）
+let questApi=null;
+import('./dlc/quests.js').then(m=>{
+  questApi=m.initQuests({toast});
+}).catch(e=>console.warn('quests module load failed',e));
+// 彩蛋包：秘技/午夜/连跳/环岛/远行5彩蛋（dlc/eggs.js）
+let eggApi=null;
+import('./dlc/eggs.js').then(m=>{
+  eggApi=m.initEggs({toast,getPlayer:()=>[playerX,playerZ],isNight:()=>{const h=new Date().getHours();return h>=22||h<6;}});
+  addEventListener('keydown',e=>{ if(eggApi)eggApi.onKey(e.code); }); // 秘技彩蛋
+}).catch(e=>console.warn('eggs module load failed',e));
+// 分享创作包：地图分享码导出/导入（dlc/share.js）
+let shareApi=null;
+import('./dlc/share.js').then(m=>{
+  shareApi=m.initShare({toast,getPlacements:()=>[...placedKeys],applyPlacements:list=>applyPlacements(list)});
+}).catch(e=>console.warn('share module load failed',e));
+// 美术滤镜包：6种全屏滤镜循环切换（dlc/filters.js）
+let filterApi=null;
+import('./dlc/filters.js').then(m=>{
+  filterApi=m.initFilters({renderer,toast});
+}).catch(e=>console.warn('filters module load failed',e));
+// 目标与剧情包：3章主线+连续目标+📖播报（dlc/story.js）
+let storyApi=null;
+import('./dlc/story.js').then(m=>{
+  storyApi=m.initStory({toast,getPlayer:()=>[playerX,playerZ]});
+}).catch(e=>console.warn('story module load failed',e));
+// 滤镜+剧情 UI：🎨循环切换按钮 + 📖剧情进度面板
+if(typeof document!=='undefined' && !document.getElementById('storyBox')){
+  const box=document.createElement('div');
+  box.id='storyBox';
+  box.style.cssText='position:fixed;left:12px;top:282px;z-index:3;display:flex;flex-direction:column;gap:6px';
+  const mkBtn=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='font-size:12px;font-weight:800;padding:6px 9px;border-radius:10px;border:2px solid #e3ecdf;background:#f4faf0e8;color:#40536a;cursor:pointer;align-self:flex-start';b.addEventListener('click',fn);return b;};
+  box.appendChild(mkBtn('🎨滤镜',()=>{ if(filterApi)filterApi.cycle(); }));
+  const sBtn=mkBtn('📖剧情',()=>{ panel.style.display=panel.style.display==='flex'?'none':'flex'; render(); });
+  box.appendChild(sBtn);
+  const panel=document.createElement('div');
+  panel.style.cssText='display:none;flex-direction:column;gap:4px;padding:10px;border:2px solid #e3ecdf;border-radius:14px;background:#fffdf0f2;box-shadow:0 6px 14px #466b7340;min-width:210px;font-size:12px;color:#40536a';
+  box.appendChild(panel);
+  document.body.appendChild(box);
+  function render(){
+    if(!storyApi){ panel.innerHTML='<b>📖 剧情</b><div>加载中…</div>'; return; }
+    const chs=storyApi.getChapters();
+    panel.innerHTML='<b style="font-size:13px">📖 主线剧情</b>';
+    for(const c of chs){
+      const head=document.createElement('div');
+      head.style.cssText='margin-top:4px;font-weight:800;color:'+(c.done?'#3f9d5c':c.current?'#c4841d':'#8a97a3');
+      head.textContent=(c.done?'✓ ':c.current?'▶ ':'· ')+c.name;
+      panel.appendChild(head);
+      for(const g of c.goals){
+        const row=document.createElement('div');
+        row.style.cssText='display:flex;justify-content:space-between;gap:8px;color:'+(g.done?'#3f9d5c':'#40536a');
+        row.innerHTML=`<span>${g.done?'✓ ':'· '}${g.label}</span>`+(c.current?`<b>${g.prog}/${g.n}</b>`:'');
+        panel.appendChild(row);
+      }
+    }
+  }
+  setInterval(()=>{ if(panel.style.display==='flex')render(); },1000);
+}
+// 区域探索包：200米区域格+11×11探索图+🧭热图面板+发现奖励与随机宝箱（dlc/explore.js）
+let exploreApi=null;
+import('./dlc/explore.js').then(m=>{
+  exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},THREE,scene,addCoin:n=>{if(ecoApi)ecoApi.addCoin(n);},isWalkable,groundY});
+}).catch(e=>console.warn('explore module load failed',e));
+// 可爱生物包：兔子/小鹿/狐狸/小鸡/蝴蝶（dlc/creatures.js）
+let creaturesApi=null;
+import('./dlc/creatures.js').then(m=>{
+  creaturesApi=m.initCreatures({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,groundY});
+}).catch(e=>console.warn('creatures module load failed',e));
+// 声音环境包：合成环境音+脚步声+音量面板（dlc/soundpack.js）
+let soundApi=null;
+import('./dlc/soundpack.js').then(m=>{
+  soundApi=m.initSoundpack({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch});
+}).catch(e=>console.warn('soundpack module load failed',e));
+// 设置中心 + 统一HUD布局系统：加载失败不阻塞游戏
+import('./dlc/settings-center.js').catch(e=>console.warn('settings center load failed',e));
+const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
+// userData.kind 历史上存的是中文名（make* 注册时传入），placedKeys/联机消息用的英文 kind；读取处统一换算成英文 kind
+const kindOfUd=ud=>{ if(!ud||!ud.kind)return null; if(ITEMS[ud.kind])return ud.kind; for(const k in ITEMS){ if(ITEMS[k].name===ud.kind)return k; } return ud.kind; };
+function drawTag(g,nm,rid){
+  const cv=g.userData.tagCanvas||document.createElement('canvas');
+  cv.width=256;cv.height=64;g.userData.tagCanvas=cv;
+  const cx=cv.getContext('2d');
+  cx.clearRect(0,0,256,64);
+  cx.font='bold 34px sans-serif';cx.textAlign='center';cx.lineWidth=6;cx.strokeStyle='rgba(0,0,0,.5)';cx.fillStyle='#fff';
+  const txt=(rid==='admin'?'🛡':'')+(rid==='super'?'👑':'')+(nm||'');
+  cx.strokeText(txt,128,42);cx.fillText(txt,128,42);
+  let tag=g.userData.tagSprite;
+  if(!tag){ tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false})); tag.scale.set(2.2,.55,1); tag.position.y=2.35; g.add(tag); g.userData.tagSprite=tag; }
+  else{ tag.material.map.needsUpdate=true; }
+}
+function remoteY(cf,x,z){ if(cf>0&&CastleMod){ const y=CastleMod.floorYStatic(cf,x,z); if(y!=null)return y; } return groundY(x,z); }
+function makeAvatar(p){
+  const sk=SKINS.find(s=>s.id===p.skin)||SKINS[0];
+  const g=new THREE.Group();
+  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.35});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.26,.6,4,10),mat(sk.c.a)); body.position.y=1.2; body.castShadow=true; g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(0xe6c19a)); head.position.y=1.82; g.add(head);
+  const nm=p.name||('玩家'+p.id);
+  g.userData.pid=p.id; g.userData.name=nm; g.userData.sex=p.sex||null; g.userData.age=p.age||null;
+  drawTag(g,nm,remoteRoles[p.id]);
+  g.userData.tx=p.x; g.userData.tz=p.z; g.userData.ry=p.ry||0; g.userData.skin=p.skin; g.userData.vx=0; g.userData.vz=0; g.userData.pt=0; g.userData.ch=p.ch||null; g.userData.cf=p.cf||0; g.userData.fy=(p.fy!=null)?p.fy:null;  g.position.set(p.x,(p.fy!=null)?p.fy:remoteY(p.cf||0,p.x,p.z),p.z);
+  scene.add(g); remotes.set(p.id,g);
+  if(p.ch&&charOwned[p.ch]!=null){ (async()=>{ try{ const m=await importChar(p.ch); if(remotes.get(p.id)===g)applyCharTo(g,m); }catch(e){} })(); }
+  return g;
+}
+function applyRoles(){
+  const mine=remoteRoles[myId];
+  if(mine==='admin'&&role==='player'){ role='admin'; updatePermUI(); toast('超级管理任命你为管理员'); }
+  else if(!mine&&role==='admin'){ role='player'; updatePermUI(); toast('管理员权限已被收回'); }
+  remotes.forEach((g,pid)=>drawTag(g,g.userData.name,remoteRoles[pid]));
+}
+function netPlace(kind,x,z,byId){
+  const key=keyOf(kind,x,z);
+  if(placedKeys.has(key))return;
+  placedKeys.add(key);
+  if(!adopting)touchMap();
+  if(!adopting)scheduleMapPublish();
+  if(gridBuild){
+    cellUsed.add(cellKey(snapV(x),snapV(z)));
+    if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
+  }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
+  placedObjs.push(makeAny(kind,x,z)); updateStats();
+  if(interactApi)interactApi.onPlaced(placedObjs[placedObjs.length-1],x,z);
+  if(combat)combat.combatOnPlace(kind,x,z,byId||null);
+}
+
+// ---------- 房间权限与地图备份 ----------
+let role='player';
+const lsGet=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let roomCfg=lsGet('gw3d_cfg',{superCode:null,adminCode:null,allowBuild:false});
+let pendSuper=null; // 网络收到的房间凭据待验证区：本机输入验证码核对通过才生效
+const isAdmin=()=>role==='super'||role==='admin';
+const buildAllowed=()=>!!roomCfg.creative;
+// ---- 管理员飞行：无视空气墙和地形，城堡等建筑仍然挡着 ----
+let flyMode=false, flyY=0;
+let jumpY=0, jumpV=0; // 快乐包：行走跳跃状态
+function toggleFly(){
+  if(!isAdmin()){toast('只有管理员能开关飞行');return;}
+  flyMode=!flyMode;
+  const fb=document.getElementById('flyBtn'); if(fb)fb.textContent='飞行:'+(flyMode?'开':'关');
+  if(flyMode){ flyY=Math.max(player.position.y,groundY(playerX,playerZ))+.1; toast('飞行开启：WASD移动，空格上升，Shift下降，再点按钮落地'); }
+  else{ if(netUp)pub(posMsg()); toast('飞行已关闭，落回地面'); }
+}
+// ---- 管理员身份安全：管理码不明文上网，配置消息带签名防伪造 ----
+const ENC=new TextEncoder();
+const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rndHex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const KDF_ITERS=20000;
+async function kdfBits(code,salt){
+  const km=await crypto.subtle.importKey('raw',ENC.encode(code),'PBKDF2',false,['deriveBits']);
+  return crypto.subtle.deriveBits({name:'PBKDF2',salt:ENC.encode(salt),iterations:KDF_ITERS,hash:'SHA-256'},km,256);
+}
+const codeHashOf=async(code,salt)=>b64e(await kdfBits(code,salt));
+let admKeys=null;
+async function ensureKeys(){
+  if(admKeys)return admKeys;
+  let kp=null;
+  try{
+    const j=JSON.parse(localStorage.getItem('gw3d_admkey')||'null');
+    if(j&&j.priv&&j.pub){
+      kp={privateKey:await crypto.subtle.importKey('jwk',j.priv,{name:'ECDSA',namedCurve:'P-256'},true,['sign']),
+          publicKey:await crypto.subtle.importKey('jwk',j.pub,{name:'ECDSA',namedCurve:'P-256'},true,['verify'])};
+    }
+  }catch(e){}
+  if(!kp){
+    kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+    try{localStorage.setItem('gw3d_admkey',JSON.stringify({priv:await crypto.subtle.exportKey('jwk',kp.privateKey),pub:await crypto.subtle.exportKey('jwk',kp.publicKey)}))}catch(e){}
+  }
+  admKeys=kp;return admKeys;
+}
+async function signPayload(payloadStr){
+  const kp=await ensureKeys();
+  const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},kp.privateKey,ENC.encode(payloadStr));
+  return {sig:b64e(sig),pub:await crypto.subtle.exportKey('jwk',kp.publicKey)};
+}
+let roomPubKey=lsGet('gw3d_roompub',null);
+async function verifySig(d,pubJson){
+  try{
+    if(!d||!d.auth||!d.auth.sig||!d.auth.pub||!d.p)return false;
+    if(JSON.stringify(d.auth.pub)!==pubJson)return false;
+    const key=await crypto.subtle.importKey('jwk',d.auth.pub,{name:'ECDSA',namedCurve:'P-256'},true,['verify']);
+    return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64d(d.auth.sig),ENC.encode(d.p));
+  }catch(e){return false;}
+}
+async function verifyAuth(d,needKnownKey){
+  try{
+    if(!d||!d.auth||!d.auth.sig||!d.auth.pub||!d.p)return false;
+    const pj=JSON.stringify(d.auth.pub);
+    const known=roomCfg.superPub?JSON.stringify(roomCfg.superPub):roomPubKey;
+    if(!known)return false; // 无已知密钥一律拒绝：不再“首条消息即信任”，防首包伪造配置劫持房间
+    if(known!==pj)return false;
+    return verifySig(d,pj);
+  }catch(e){return false;}
+}
+function publicCfg(){
+  const c={allowBuild:!!roomCfg.allowBuild,creative:!!roomCfg.creative};
+  if(roomCfg.superHash){c.superHash=roomCfg.superHash;c.superSalt=roomCfg.superSalt;c.superEnc=roomCfg.superEnc||null;c.superPub=roomCfg.superPub||null;}
+  if(roomCfg.adminHash){c.adminHash=roomCfg.adminHash;c.adminSalt=roomCfg.adminSalt;}
+  return c;
+}
+async function pubCfg(){
+  const p=JSON.stringify({c:publicCfg()});
+  const msg={t:'cfg',p};
+  if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
+  pub(msg);
+}
+async function pubRoles(){
+  const p=JSON.stringify({roles:Object.assign({},remoteRoles,role==='super'?{[myId]:'super'}:{}),apubs:role==='super'?(roomCfg.adminPubs||{}):undefined});
+  const msg={t:'roles',id:myId,p};
+  if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
+  pub(msg);
+}
+// 管理员禁言签名公钥登记表：只接受超管签名的 roles 消息分发，防冒充管理员发禁言指令
+let adminPubs={};
+async function pubVcert(){
+  if(role!=='admin')return;
+  try{
+    if(!myAdmCode)return;
+    const kp=await ensureKeys();
+    const pubJ=await crypto.subtle.exportKey('jwk',kp.publicKey);
+    const proof=await codeHashOf(myAdmCode,JSON.stringify(pubJ)+'|'+myId);
+    pub({t:'vcert',id:myId,pub:pubJ,proof});
+  }catch(e){}
+}
+async function pubTD(c){
+  const p=JSON.stringify({c});
+  const msg={t:'tdcfg',p};
+  if(role==='super')Object.assign(msg,{auth:await signPayload(p)});
+  pub(msg);
+}
+async function setupSuper(code){
+  const salt=rndHex(8);
+  roomCfg.superHash=await codeHashOf(code,salt);
+  roomCfg.superSalt=salt;
+  const kp=await ensureKeys();
+  const bits=await kdfBits(code,salt);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const aes=await crypto.subtle.importKey('raw',bits,'AES-GCM',false,['encrypt','decrypt']);
+  const privJ=JSON.stringify(await crypto.subtle.exportKey('jwk',kp.privateKey));
+  roomCfg.superEnc=b64e(iv)+'.'+b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,ENC.encode(privJ)));
+  roomCfg.superPub=await crypto.subtle.exportKey('jwk',kp.publicKey);
+  delete roomCfg.superCode;
+  lsSet('gw3d_cfg',roomCfg);
+}
+async function adoptSuperKey(code){
+  try{
+    if(!roomCfg.superEnc)return false;
+    const bits=await kdfBits(code,roomCfg.superSalt||'');
+    const parts=roomCfg.superEnc.split('.');
+    const aes=await crypto.subtle.importKey('raw',bits,'AES-GCM',false,['encrypt','decrypt']);
+    const privJ=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(parts[0])},aes,b64d(parts[1]))));
+    localStorage.setItem('gw3d_admkey',JSON.stringify({priv:privJ,pub:roomCfg.superPub}));
+    admKeys=null;await ensureKeys();
+    return true;
+  }catch(e){return false;}
+}
+let myCode=null;
+let myAdmCode=null; // 管理员本人记住管理码明文，用于向超管登记签名公钥（不上传）
+(async function migrateCodes(){
+  try{
+    if(roomCfg.superCode&&!roomCfg.superHash&&role==='super'){
+      await setupSuper(roomCfg.superCode);pubCfg();
+    }
+    if(roomCfg.adminCode&&!roomCfg.adminHash){
+      const salt=rndHex(8);
+      roomCfg.adminHash=await codeHashOf(roomCfg.adminCode,salt);
+      roomCfg.adminSalt=salt;
+      // 保留 adminCode 明文在本机（不进 publicCfg 广播）：超管需要它校验管理员签名公钥登记
+      lsSet('gw3d_cfg',roomCfg);
+    }
+  }catch(e){}
+})();
+function updatePermUI(){
+  const hb0=document.getElementById('hotbar');
+  if(SANDBOX){ if(hb0)hb0.style.display='flex'; return; } // 沙盒：建造始终开放
+  const rl=document.getElementById('roleLbl'); if(rl)rl.textContent=role==='super'?'超级管理':role==='admin'?'管理员':'普通玩家';
+  const at=document.getElementById('admTools'); if(at)at.style.display=isAdmin()?'inline':'none';
+  const tb=document.getElementById('tdAdminBtn'); if(tb)tb.style.display=isAdmin()?'inline':'none';
+  const cb=document.getElementById('allowBtn'); if(cb)cb.textContent='创造模式:'+(roomCfg.creative?'开':'关');
+  const hb=document.getElementById('hotbar'); if(hb)hb.style.display=roomCfg.creative?'flex':'none';
+  if(!roomCfg.creative&&placeKind){placeKind=null;renderer.domElement.style.cursor='';if(typeof renderHotbar==='function')renderHotbar();}
+}
+function clearPlaced(){
+  placedObjs.forEach(o=>{const i=pickables.indexOf(o);if(i>=0)pickables.splice(i,1);world.remove(o);disposeObject(o);});
+  placedObjs.length=0;placedKeys.clear();cellUsed.clear();dirtCells.clear();
+}
+function applyPlacements(list){(list||[]).forEach(k=>{const [kind,x,z]=k.split('|');netPlace(kind,+x,+z);});}
+const getBaks=()=>lsGet('gw3d_baks',[]);
+function doBackup(auto){
+  if(!isAdmin()){if(!auto)toast('需要管理员权限');return;}
+  const cur=JSON.stringify([...placedKeys]);
+  const baks=getBaks();
+  if(baks[0]&&baks[0].data===cur){if(!auto)toast('地图没变化，不用重复备份');return;}
+  baks.unshift({ts:Date.now(),data:cur});
+  while(baks.length>6)baks.pop();
+  lsSet('gw3d_baks',baks);
+  if(!auto)toast('已备份，最多保留6份');
+}
+setInterval(()=>{if(isAdmin())doBackup(true)},30*60*1000);
+const codeIn=document.getElementById('codeIn');
+document.getElementById('codeBtn').addEventListener('click',async()=>{
+  const c=(codeIn.value||'').trim();
+  if(!/^\d{6}$/.test(c)){toast('请输入6位数字验证码');return;}
+  if(!roomCfg.superHash&&!roomCfg.superCode){
+    if(pendSuper&&await codeHashOf(c,pendSuper.superSalt||'')===pendSuper.superHash){ // 加入已有房间：凭据须先用本机验证码核对，防伪造配置提权
+      roomCfg.superHash=pendSuper.superHash; roomCfg.superSalt=pendSuper.superSalt;
+      if(pendSuper.superEnc){roomCfg.superEnc=pendSuper.superEnc; roomCfg.superPub=pendSuper.superPub;}
+      lsSet('gw3d_cfg',roomCfg);
+      myCode=c;role='super';updatePermUI();pubCfg();pubRoles();
+      pendSuper=null;
+      const adopted=roomCfg.superEnc?await adoptSuperKey(c):true;
+      toast(adopted?'已验证：超级管理':'已验证：超级管理（密钥同步中）');
+      return;
+    }
+    const c2=prompt('首次设置超级管理码：请再输入一遍确认');
+    if(c2===null){return;}
+    if(c2.trim()!==c){toast('两次输入不一致，未设置');return;}
+    await setupSuper(c);
+    myCode=c;role='super';updatePermUI();pubCfg();pubRoles();
+    toast('你已成为超级管理，此码即超级管理码');return;
+  }
+  if(roomCfg.superHash){
+    if(await codeHashOf(c,roomCfg.superSalt||'')===roomCfg.superHash){
+      myCode=c;role='super';updatePermUI();pubRoles();
+      const adopted=await adoptSuperKey(c);
+      toast(adopted?'已验证：超级管理':'已验证：超级管理（密钥同步中）');
+      if(adopted)pubCfg();
+      return;
+    }
+  }else if(c===roomCfg.superCode){
+    myCode=c;role='super';updatePermUI();pubRoles();
+    await setupSuper(c);pubCfg();
+    toast('已验证：超级管理');return;
+  }
+  if(roomCfg.adminHash){
+    if(await codeHashOf(c,roomCfg.adminSalt||'')===roomCfg.adminHash){role='admin';myAdmCode=c;updatePermUI();toast('已验证：管理员');pubVcert();return;}
+  }else if(roomCfg.adminCode&&c===roomCfg.adminCode){role='admin';myAdmCode=c;updatePermUI();toast('已验证：管理员');pubVcert();return;}
+  toast('验证码不对');
+});
+document.getElementById('bakBtn').addEventListener('click',()=>doBackup(false));
+document.getElementById('flyBtn').addEventListener('click',toggleFly);
+document.getElementById('resBtn').addEventListener('click',async()=>{
+  if(!isAdmin()){toast('需要管理员权限');return;} // 恢复备份与备份同为管理员操作，补齐门禁
+  const baks=getBaks();
+  if(!baks.length){toast('还没有备份');return;}
+  const list=baks.map((b,i)=>`${i+1}. ${new Date(b.ts).toLocaleString('zh-CN')}`).join('\n');
+  const idx=parseInt(prompt('恢复哪一份备份？\n'+list));
+  if(!(idx>=1&&idx<=baks.length))return;
+  clearPlaced();applyPlacements(JSON.parse(baks[idx-1].data));
+  scheduleMapPublish();
+  const rp=JSON.stringify({placements:[...placedKeys],ts:mapRev});
+  const rmsg={t:'restore',id:myId,p:rp};
+  if(isAdmin())Object.assign(rmsg,{auth:await signPayload(rp)});
+  pub(rmsg);
+  toast('已恢复备份');
+});
+document.getElementById('allowBtn').addEventListener('click',()=>{
+  if(!isAdmin()){toast('只有管理员以上能开关创造模式');return;}
+  roomCfg.creative=!roomCfg.creative;lsSet('gw3d_cfg',roomCfg);updatePermUI();pubCfg();
+  toast(roomCfg.creative?'创造模式已开启，底部出现物品栏':'创造模式已关闭，物品栏收起');
+});
+document.getElementById('setAdmBtn').addEventListener('click',async()=>{
+  if(role!=='super'){toast('只有超级管理可以改管理码');return;}
+  const c=prompt('输入新的6位管理码');
+  if(c&&/^\d{6}$/.test(c.trim())){
+    const salt=rndHex(8);
+    roomCfg.adminHash=await codeHashOf(c.trim(),salt);
+    roomCfg.adminSalt=salt;
+    roomCfg.adminCode=c.trim(); // 本机保留明文用于管理员公钥登记校验，不广播
+    roomCfg.adminPubs={}; // 管理码换了，旧登记全部作废
+    lsSet('gw3d_cfg',roomCfg);pubCfg();toast('管理码已更新');
+  }
+  else if(c)toast('需6位数字');
+});
+document.getElementById('grantBtn').addEventListener('click',()=>{
+  if(role!=='super'){toast('只有超级管理可以任命管理员');return;}
+  const entries=[...remotes.entries()];
+  if(!entries.length){toast('房间里暂时没有其他玩家');return;}
+  const list=entries.map(([id,g],i)=>`${i+1}. ${g.userData.name||id}${remoteRoles[id]==='admin'?'（管理员）':''}`).join('\n');
+  const idx=parseInt(prompt('选择玩家（输入序号，可任命/收回管理员）：\n'+list));
+  if(!(idx>=1&&idx<=entries.length))return;
+  const [tid,g]=entries[idx-1];
+  if(remoteRoles[tid]==='admin'){ delete remoteRoles[tid]; if(roomCfg.adminPubs){delete roomCfg.adminPubs[tid];lsSet('gw3d_cfg',roomCfg);} }
+  else remoteRoles[tid]='admin';
+  pubRoles(); applyRoles();
+  toast((remoteRoles[tid]==='admin'?'已任命 ':'已收回 ')+(g.userData.name||tid)+' 的管理员权限');
+});
+updatePermUI();
+
+// ---------- 角色衣橱：按需下载的角色资源包 ----------
+const CHARS_URL='./characters/manifest.json';
+let charManifest=null;
+const charMem={};
+const charOwned=lsGet('gw3d_chars',{});
+let selChar=lsGet('gw3d_char',null);
+function posMsg(){const st=combat?combat.combatStats():null;return {t:'pos',id:myId,name:myName,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:+playerVisual.rotation.y.toFixed(2),skin:curSkin,ch:selChar||undefined,cf:myCF||undefined,sex:mySex||undefined,age:myAge||undefined,hp:st?st.hp:undefined,maxhp:st?st.maxhp:undefined,kills:st?st.kills:undefined,fy:flyMode?+flyY.toFixed(2):undefined};}
+function charState(id,v){
+  if(selChar===id)return '使用中';
+  const o=charOwned[id];
+  if(o==null)return '未下载';
+  if(v&&o<v)return '有新版';
+  return '已下载';
+}
+async function loadCharManifest(){
+  if(charManifest)return charManifest;
+  try{ const r=await fetch(CHARS_URL); charManifest=await r.json(); }
+  catch(e){ toast('衣橱清单加载失败'); }
+  return charManifest;
+}
+async function importChar(id){
+  if(charMem[id])return charMem[id];
+  const c=((charManifest&&charManifest.chars)||[]).find(x=>x.id===id);
+  if(!c)throw new Error('no char');
+  const m=await import('./'+c.file.replace(/^\.\//,''));
+  charMem[id]=m.default||m;
+  return charMem[id];
+}
+function stripCharAdded(pv){
+  (pv.userData.charAdded||[]).forEach(m=>{pv.remove(m);m.traverse&&m.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material&&n.material.dispose)n.material.dispose();});});
+  pv.userData.charAdded=[];
+}
+function applyCharTo(pv,mod){
+  stripCharAdded(pv);
+  if(mod.colors){
+    if(pv===playerVisual){ armor.color.setHex(mod.colors.a); armorD.color.setHex(mod.colors.d); torsoM.color.setHex(mod.colors.t); scarfM.color.setHex(mod.colors.s); }
+    else{ const b=pv.children[0]; if(b&&b.material)b.material.color.setHex(mod.colors.a); }
+  }
+  if(mod.apply)pv.userData.charAdded=mod.apply(pv)||[];
+}
+function restoreBaseLook(pv){
+  stripCharAdded(pv);
+  if(pv===playerVisual)applySkin(curSkin);
+  else{ const sk=SKINS.find(s=>s.id===pv.userData.skin)||SKINS[0]; const b=pv.children[0]; if(b&&b.material)b.material.color.setHex(sk.c.a); }
+}
+function useChar(id){
+  if(!id){ if(selChar&&charMem[selChar])restoreBaseLook(playerVisual); selChar=null;lsSet('gw3d_char',null);acctSave();renderPanel();if(netUp)pub(posMsg());toast('已换回默认剑客');return; }
+  const mod=charMem[id]; if(!mod)return;
+  if(selChar&&charMem[selChar])restoreBaseLook(playerVisual);
+  applyCharTo(playerVisual,mod);
+  selChar=id;charOwned[id]=mod.ver||1;lsSet('gw3d_chars',charOwned);lsSet('gw3d_char',id);
+  acctSave();renderPanel();if(netUp)pub(posMsg());toast('已换上「'+mod.name+'」');
+}
+function renderCharTab(){
+  let h='<div class="panelTip">角色资源包按需下载，不占游戏首次加载；缓存在本机，可随时删除。</div>';
+  h+=`<div class="skinrow ${!selChar?'on':''}" data-char="">
+      <div class="sw" style="background:#2b4c8c"></div>
+      <div class="info"><b>默认剑客</b><div>${!selChar?'使用中':'点击穿上'}</div></div></div>`;
+  ((charManifest&&charManifest.chars)||[]).forEach(c=>{
+    const st=charState(c.id,c.v);
+    let btn='';
+    if(st==='未下载')btn=`<button data-dl="${c.id}">下载${c.size?' '+c.size:''}</button>`;
+    else if(st==='下载中')btn='<button disabled>下载中…</button>';
+    else if(st==='有新版')btn=`<button data-dl="${c.id}">更新</button><button data-del="${c.id}">删除</button>`;
+    else btn=`<button data-use="${c.id}">使用</button><button data-del="${c.id}">删除</button>`;
+    h+=`<div class="skinrow ${selChar===c.id?'on':''}" data-char="${c.id}">
+        <div class="sw" style="background:#${c.color||'ff8fb5'}"></div>
+        <div class="info"><b>${c.name}</b><div>${c.style||''} · ${st}</div></div>${btn}</div>`;
+  });
+  panelBody.innerHTML=h;
+  panelBody.querySelectorAll('[data-char]').forEach(el=>el.onclick=e=>{
+    if(e.target.tagName==='BUTTON')return;
+    const id=el.dataset.char;
+    if(!id){useChar(null);return;}
+    if(charOwned[id]==null)return;
+    (async()=>{ try{ await importChar(id); useChar(id); }catch(err){ toast('资源包加载失败'); } })();
+  });
+  panelBody.querySelectorAll('[data-use]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.use;
+    (async()=>{ try{ await importChar(id); useChar(id); }catch(err){ toast('资源包加载失败'); } })();
+  });
+  panelBody.querySelectorAll('[data-dl]').forEach(el=>el.onclick=async()=>{
+    const id=el.dataset.dl; el.disabled=true; el.textContent='下载中…';
+    try{
+      await importChar(id);
+      const c=charManifest.chars.find(x=>x.id===id);
+      charOwned[id]=(c&&c.v)||1; lsSet('gw3d_chars',charOwned);
+      toast('下载完成'); renderPanel();
+    }catch(e){ toast('下载失败，稍后再试'); renderPanel(); }
+  });
+  panelBody.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{
+    const id=el.dataset.del; delete charOwned[id]; lsSet('gw3d_chars',charOwned);
+    if(selChar===id){ restoreBaseLook(playerVisual); selChar=null; lsSet('gw3d_char',null); if(netUp)pub(posMsg()); }
+    renderPanel(); toast('已删除资源包');
+  });
+}
+// 开机恢复已选角色（不阻塞基础加载）
+if(selChar&&charOwned[selChar]!=null){
+  loadCharManifest().then(()=>importChar(selChar)).then(m=>applyCharTo(playerVisual,m)).catch(()=>{});
+}
+let netMode=new URLSearchParams(location.search).get('net')==='p2p'?'p2p':'mqtt';
+// 远程玩家移除统一出口：释放头像逐人资源（几何体/材质/名牌贴图）并通知语音模块
+function disposeAvatar(g){
+  g.traverse(n=>{
+    if(n.geometry)n.geometry.dispose();
+    if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{ if(m.map)m.map.dispose(); m.dispose(); });
+  });
+}
+function removeRemote(id,g){
+  if(g){ scene.remove(g); disposeAvatar(g); }
+  remotes.delete(id); lastSeen.delete(id);
+  if(voiceApi)voiceApi.removePlayer(id);
+}
+function clearRemotes(){ remotes.forEach((g,id)=>removeRemote(id,g)); }
+async function handleNetMessage(d,fromPid){
+  if(!d||typeof d!=='object'||d.id===myId)return;
+  if(voiceApi)voiceApi.mapPeer(fromPid,d.id);
+  if(d.t==='join'){
+    lastSeen.set(d.id,Date.now());
+    if(!remotes.has(d.id)) makeAvatar({id:d.id,name:d.name,skin:d.skin,x:d.x,z:d.z,ry:d.ry||0,ch:d.ch,cf:d.cf||0,sex:d.sex,age:d.age,fy:d.fy});
+    if(role==='super') pubRoles();
+  }
+  else if(d.t==='pos'){
+    const nx=Number(d.x),nz=Number(d.z); if(!Number.isFinite(nx)||!Number.isFinite(nz))return; // 位置字段校验：非法值整条丢弃，防 NaN 污染插值与存档
+    const ry=Number.isFinite(Number(d.ry))?Number(d.ry):0;
+    const cx=Math.max(-200,Math.min(200,nx)),cz=Math.max(-200,Math.min(200,nz)); // 岛内范围钳制
+    lastSeen.set(d.id,Date.now());
+    let g=remotes.get(d.id);
+    if(!g) g=makeAvatar({id:d.id,name:d.name,skin:d.skin,x:cx,z:cz,ry:ry});
+    else{
+      const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
+      if(dt>0.02&&dt<2){ g.userData.vx=(cx-g.userData.tx)/dt; g.userData.vz=(cz-g.userData.tz)/dt; }
+      g.userData.pt=now; g.userData.tx=cx; g.userData.tz=cz; g.userData.ry=ry; g.userData.cf=d.cf||0; g.userData.fy=(d.fy!=null)?d.fy:null;
+      if(d.sex!==undefined)g.userData.sex=d.sex||null;
+      if(d.age!==undefined)g.userData.age=d.age||null;
+      if(d.hp!==undefined)g.userData.hp=(typeof d.hp==='number'&&isFinite(d.hp))?d.hp:null;
+      if(d.maxhp!==undefined)g.userData.maxhp=(typeof d.maxhp==='number'&&isFinite(d.maxhp))?d.maxhp:null;
+      if(d.kills!==undefined)g.userData.kills=(typeof d.kills==='number'&&isFinite(d.kills))?d.kills:null;
+      if(d.skin&&g.userData.skin!==d.skin){ g.userData.skin=SKINS.some(s=>s.id===d.skin)?d.skin:null; const sk=SKINS.find(s=>s.id===d.skin); if(sk) g.children[0].material.color.setHex(sk.c.a); }
+      if(d.ch!==undefined&&g.userData.ch!==(d.ch||null)){
+        g.userData.ch=d.ch||null; restoreBaseLook(g);
+        if(d.ch&&charOwned[d.ch]!=null){ (async()=>{ try{ const m=await importChar(d.ch); if(remotes.get(d.id)===g)applyCharTo(g,m); }catch(e){} })(); }
+      }
+    }
+  }
+  else if(d.t==='place'){ if(d.r==='player'&&!roomCfg.creative&&!roomCfg.allowBuild)return; netPlace(d.kind,d.x,d.z,d.id); }
+  else if(d.t==='remove'){ removePlacedAt(d.kind,d.x,d.z); }
+  else if(d.t==='cfg'){ if(d.p){ const ok=await verifyAuth(d,false); let c; try{c=JSON.parse(d.p).c}catch(e){return} if(!c)return;
+    // 凭据字段隔离：超级/管理码哈希与密钥只能进“待验证区”，本机输入验证码核对通过才生效，防伪造配置提权
+    const CRED=['superHash','superSalt','superEnc','superPub','adminHash','adminSalt','adminCode','adminPubs'];
+    const pend={}; CRED.forEach(k=>{ if(c[k]!==undefined){pend[k]=c[k]; delete c[k];} });
+    if(ok){ roomCfg=Object.assign({},roomCfg,c);
+      if(role==='super'&&myCode&&roomCfg.superEnc&&!admKeys)adoptSuperKey(myCode); }
+    roomCfg.allowBuild=!!c.allowBuild; roomCfg.creative=!!c.creative; lsSet('gw3d_cfg',roomCfg); updatePermUI();
+    if(pend.superHash&&!roomCfg.superHash&&!pendSuper)pendSuper=pend;
+  } }
+  else if(d.t==='roles'){ if(d.p&&await verifyAuth(d,true)){ let r; try{r=JSON.parse(d.p)}catch(e){return} if(r&&r.roles){ Object.keys(remoteRoles).forEach(k=>delete remoteRoles[k]); Object.assign(remoteRoles,r.roles); adminPubs=r.apubs||{}; applyRoles(); if(role==='admin'&&!adminPubs[myId])pubVcert(); } } }
+  else if(d.t==='tdcfg'){ if(d.p&&await verifyAuth(d,true)){ let c; try{c=JSON.parse(d.p).c}catch(e){return} window.__tdPub=c; try{localStorage.setItem('gw3d_td_pub',JSON.stringify(c))}catch(e){} if(window.__tdOnNet)window.__tdOnNet(c); if(combat)combat.combatCfg(c); } }
+  else if(d.t==='tmon'||d.t==='tdmg'||d.t==='tkill'||d.t==='thit'||d.t==='tdleave'){ if(combat)combat.combatNet(d); }
+  else if(d.t==='restore'){ if(!(await verifyAuth(d,false)))return; let rp; try{rp=JSON.parse(d.p)}catch(e){return} if(!Array.isArray(rp.placements)||rp.placements.length>5000)return; adoptMap(rp.placements,rp.ts); scheduleMapPublish(); } // 恢复指令须验签+限量，防任意玩家清空全图
+  else if(d.t==='fx'){ const g=remotes.get(d.id); if(g) remoteFx(d.k,g,d.cx,d.cz); }
+  else if(d.t==='emote'){ if(emotesApi)emotesApi.onRemoteEmote(d); }
+  else if(d.t==='ugc'){ if(UGCMod)UGCMod.ugcOnNet(d); }
+  else if(d.t==='sync'&&d.id){ pub({t:'state',to:netMode==='p2p'?(fromPid||d.id):d.id,placements:[...placedKeys]}); pubCfg(); if(role==='super') pubRoles(); if(window.__tdPub)pubTD(window.__tdPub); if(isAdmin()&&voiceApi)voiceApi.rebroadcastMutes(); }
+  else if(d.t==='state'&&d.to===myId){ (d.placements||[]).forEach(k=>{ const [kind,x,z]=k.split('|'); netPlace(kind,+x,+z,d.id); }); if(combat)combat.combatScan(placedObjs,d.id); }
+  else if(d.t==='chat'){ chatReceive(d); }
+  else if(d.t==='leave'){ removeRemote(d.id, remotes.get(d.id)); }
+  else if(d.t==='vcert'){ // 管理员登记禁言签名公钥：超管用本机管理码明文校验证明，仅超管处理
+    if(role==='super'&&roomCfg.adminCode&&d.id&&d.pub&&d.proof){
+      try{
+        const h=await codeHashOf(roomCfg.adminCode,JSON.stringify(d.pub)+'|'+d.id);
+        if(h===d.proof){ roomCfg.adminPubs=roomCfg.adminPubs||{}; roomCfg.adminPubs[d.id]=JSON.stringify(d.pub); lsSet('gw3d_cfg',roomCfg); pubRoles(); }
+      }catch(e){}
+    }
+  }
+  else if(d.t==='vmute'){ // 禁言指令必须带签名：超管签名或已登记的管理员签名，防冒充管理员乱发
+    const okSuper=await verifyAuth(d,true);
+    const okAdmin=!okSuper&&adminPubs[d.id]?await verifySig(d,adminPubs[d.id]):false;
+    if(okSuper||okAdmin){ if(voiceApi)voiceApi.onMuteMsg(d); }
+  }
+  else if(d.t==='vau'){ if(voiceApi)voiceApi.onMqttAudio(d); }
+}
+function pub(o){
+  if(netMode==='mqtt'){
+    if(!(client&&netUp))return;
+    try{
+      if(o.t==='chat'&&o.ch==='p2p'&&o.to) client.publish(TOPIC+'/p2p/'+o.to,JSON.stringify(o)); // 私聊定向投递：只发到对方专属主题，不再广播全房间
+      else client.publish(TOPIC,JSON.stringify(o));
+    }catch(e){}
+  }
+  else{ const s=p2pSends[o.t]; if(s){ if((o.t==='state'||o.t==='chat')&&o.to) s(o,{target:o.to}); else s(o); } }
+}
+const BROKERS=['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
+let brokerIdx=0;
+function netConnect(){
+  if(typeof mqtt==='undefined'){ toast('联机组件未加载，单人模式'); return; }
+  try{
+    client=mqtt.connect(BROKERS[brokerIdx],{
+      clientId:'gw3d_'+myId+'_'+Date.now().toString(36),
+      keepalive:30, reconnectPeriod:3000, connectTimeout:8000,
+      will:{topic:TOPIC,payload:JSON.stringify({t:'leave',id:myId}),qos:0,retain:false}
+    });
+  }catch(e){ return; }
+  client.on('connect',()=>{
+    netUp=true;
+    updateNetBtn();
+    client.subscribe(TOPIC,()=>{});
+    client.subscribe(TOPIC+'/p2p/'+myId,()=>{}); // 私聊定向主题：只收发给自己的私聊消息
+    client.subscribe(MAP_TOPIC,()=>{});
+    client.subscribe(LOG_BASE+'#',()=>{});
+    client.subscribe(ACCT_BASE+'#',()=>{});
+    pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
+    pub({t:'sync',id:myId});
+    pubCfg();
+    mapSnapGot=false;
+    setTimeout(()=>{ if(!mapSnapGot&&mapRev>0)publishMapSnapshot(); },3000);
+    if(acctCreds&&!acct)acctLogin(acctCreds.name,acctCreds.pwd,true);
+    toast('中转线路已连接，朋友打开同一地址就能一起玩');
+  });
+  client.on('message',(t,p)=>{
+    if(t&&t.startsWith(ACCT_BASE)){ acctReceive(t,p.toString()); return; }
+    if(t===MAP_TOPIC){
+      let s; try{s=JSON.parse(p.toString())}catch(e){ return; }
+      mapSnapGot=true;
+      adoptMapRemote(s);
+      return;
+    }
+    if(t&&t.startsWith(LOG_BASE)){
+      const raw=p.toString();
+      if(!raw){ const mid=t.slice(LOG_BASE.length); chatArch=chatArch.filter(m=>m.mid!==mid); archPersist(); return; }
+      let m; try{ m=JSON.parse(raw); }catch(e){ return; }
+      archStore(m,t); return;
+    }
+    let d; try{d=JSON.parse(p.toString())}catch(e){return}
+    handleNetMessage(d);
+  });
+  client.on('close',()=>{ if(netUp&&netMode==='mqtt'){ netUp=false; toast('联机未连接，单人模式'); } updateNetBtn(); });
+  client.on('error',()=>{});
+}
+function mqttDisconnect(){ try{ if(client) client.end(true); }catch(e){} client=null; netUp=false; }
+let p2pRoom=null, p2pSends={};
+async function startP2P(){
+  try{
+    const {joinRoom}=await import('./trystero.mjs');
+    p2pRoom=joinRoom({appId:'qxgp-gw3d'},ROOM);
+    for(const n of ['join','pos','place','remove','sync','state','leave','chat','roles','emote','ugc','vmute']){
+      const h=p2pRoom.makeAction(n);
+      p2pSends[n]=h.send; h.onMessage((d,c)=>handleNetMessage(d,c&&c.peerId));
+    }
+    p2pRoom.onPeerJoin(()=>{
+      pub({t:'join',id:myId,name:myName,skin:curSkin,x:+playerX.toFixed(2),z:+playerZ.toFixed(2),ry:0,ch:selChar||undefined});
+      pub({t:'sync',id:myId});
+      toast('P2P 直连已接通，延迟更低');
+    });
+    p2pRoom.onPeerStream((s,pid)=>{ if(voiceApi)voiceApi.onPeerStream(s,pid); });
+    p2pRoom.onPeerLeave(pid=>{ if(voiceApi)voiceApi.peerLeft(pid); });
+    ensureVoice();
+    netUp=true;
+  }catch(e){ toast('P2P失败:'+(e&&e.message?e.message.slice(0,50):String(e).slice(0,50))); netMode='mqtt'; netConnect(); updateNetBtn(); }
+}
+function switchNet(){
+  clearRemotes();
+  if(netMode==='mqtt'){ mqttDisconnect(); netMode='p2p'; startP2P(); }
+  else{ try{ if(p2pRoom) p2pRoom.leave(); }catch(e){} p2pRoom=null; p2pSends={}; netUp=false; netMode='mqtt'; netConnect(); }
+  if(voiceApi)voiceApi.netChanged();
+  updateNetBtn();
+}
+const netBtn=document.getElementById('netToggle');
+const netDot=document.getElementById('netDot');
+function updateNetBtn(){
+  netBtn.textContent = (netMode==='mqtt' ? '线路:中转' : '线路:P2P') + (netUp ? ' ✓' : ' …');
+  if(!netDot)return;
+  if(SANDBOX){ netDot.style.display='none'; return; } // 沙盒单人：不显示联机状态
+  netDot.classList.toggle('on',!!netUp);
+  netDot.title = netUp ? '联机正常（'+(netMode==='mqtt'?'中转线路':'P2P直连')+'）' : '联机未连接（服务断开，自动重连中）';
+}
+window.__net={ get mode(){return netMode}, get up(){return netUp}, get peers(){ try{ return p2pRoom?Object.keys(p2pRoom.getPeers()):[] }catch(e){ return [] } }, get users(){ try{ return p2pRoom?Object.keys(p2pRoom.getUsers()):[] }catch(e){ return [] } } };
+netBtn.addEventListener('click',switchNet);
+netDot.addEventListener('click',()=>{const opening=!helpBox.classList.contains('open'); if(opening)closeOtherPanels('helpBox'); helpBox.classList.toggle('open');});
+// ---------- 聊天系统：世界频道 + 私聊 ----------
+const chatBtn=document.getElementById('chatBtn'),chatBox=document.getElementById('chatBox'),
+      chatBody=document.getElementById('chatBody'),chatIn=document.getElementById('chatIn'),
+      chatDot=document.getElementById('chatDot');
+let chatTab='world',chatPeer=null,worldUnread=0;
+const dmUnread={};
+const chatLog={world:[],dm:{}};
+const chatEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chatTime=ts=>{const d=new Date(ts);return (d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes();};
+const CHAT_MAX_AGE=30*24*3600*1000;
+function chatPurge(){
+  const cut=Date.now()-CHAT_MAX_AGE;
+  chatLog.world=chatLog.world.filter(m=>m.ts>=cut).slice(-300);
+  for(const k in chatLog.dm) chatLog.dm[k]=(chatLog.dm[k]||[]).filter(m=>m.ts>=cut).slice(-120);
+}
+function chatPersist(){
+  try{
+    const strip=a=>a.map(m=>{ if(m.img){ const c={...m}; delete c.img; return c; } return m; });
+    const dm={}; for(const k in chatLog.dm)dm[k]=strip(chatLog.dm[k]);
+    localStorage.setItem('gw3d_chatlog',JSON.stringify({world:strip(chatLog.world),dm}));
+  }catch(e){}
+}
+function chatStore(key,msg){
+  const arr=key==='world'?chatLog.world:(chatLog.dm[key]=chatLog.dm[key]||[]);
+  arr.push(msg); if(arr.length>120)arr.splice(0,arr.length-120);
+  chatPurge(); chatPersist();
+}
+try{
+  const _cl=JSON.parse(localStorage.getItem('gw3d_chatlog'));
+  if(_cl&&_cl.world){chatLog.world=_cl.world;chatLog.dm=_cl.dm||{};}
+}catch(e){}
+chatPurge();
+// 聊天全量存档：所有世界频道消息经中转线路留存，仅超级管理可查看，保留最近30天
+const LOG_BASE=TOPIC+'/log/';
+// 地图快照留存：建造变化后延迟上报一份留存消息，供自动备份抓取
+const MAP_TOPIC=TOPIC+'/map/snapshot';
+let mapSnapGot=false;
+var mapPubTimer=null;
+function scheduleMapPublish(){
+  if(mapPubTimer)clearTimeout(mapPubTimer);
+  mapPubTimer=setTimeout(publishMapSnapshot,10000);
+}
+function publishMapSnapshot(){
+  mapPubTimer=null;
+  if(client&&netUp){ try{ client.publish(MAP_TOPIC,JSON.stringify({ts:Date.now(),id:myId,placements:[...placedKeys]}),{qos:0,retain:true}); }catch(e){} }
+}
+let chatArch=[];
+try{ chatArch=JSON.parse(localStorage.getItem('gw3d_chatarch'))||[]; }catch(e){ chatArch=[]; }
+function archPurge(){ const cut=Date.now()-CHAT_MAX_AGE; chatArch=chatArch.filter(m=>m.ts>=cut).slice(-500); }
+function archPersist(){ try{localStorage.setItem('gw3d_chatarch',JSON.stringify(chatArch))}catch(e){} }
+function archStore(m,topic){
+  if(!m||!m.mid)return;
+  if(chatArch.some(x=>x.mid===m.mid))return;
+  chatArch.push({mid:m.mid,id:m.id,name:m.name||'玩家',txt:String(m.txt).slice(0,200),ts:m.ts||Date.now(),sug:m.sug?1:undefined,topic:topic||m.topic||''});
+  archPurge(); archPersist();
+}
+function archPublish(mid,txt,sug){
+  const payload=JSON.stringify({mid,id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now(),sug:sug?1:undefined});
+  if(netMode==='mqtt'&&client&&netUp){ try{ client.publish(LOG_BASE+mid,payload,{qos:0,retain:true}); }catch(e){} }
+}
+function chatUnreadTotal(){ let n=worldUnread; for(const k in dmUnread)n+=dmUnread[k]; return n; }
+function updChatDot(){ chatDot.style.display=chatUnreadTotal()>0?'block':'none'; }
+function remoteName(id){ const g=remotes.get(id); return (g&&g.userData.name)?g.userData.name:('玩家'+String(id).slice(0,2).toUpperCase()); }
+function chatReceive(d){
+  if(!d||!d.txt)return;
+  const msg={id:d.id,name:d.name||'玩家',txt:String(d.txt).slice(0,200),ts:Date.now()};
+  if(d.sug&&d.mid)msg.sug=1;
+  if(typeof d.img==='string'&&d.img.startsWith('data:image/')&&d.img.length<=60000&&!d.img.includes('"')&&!d.img.includes('<'))msg.img=d.img; // 表情图校验：拒引号与尖括号，防属性逃逸
+  const open=chatBox.classList.contains('open');
+  if(d.ch==='world'){
+    if(d.mid)archStore({mid:d.mid,id:d.id,name:msg.name,txt:msg.txt,ts:msg.ts,sug:d.sug});
+    chatStore('world',msg);
+    chatBubbleFor(d.id,msg);
+    if(!(open&&chatTab==='world'))worldUnread++;
+  }else if(d.ch==='p2p'&&d.to===myId){
+    chatStore(d.id,msg);
+    if(!(open&&chatTab==='p2p'&&chatPeer===d.id)){
+      dmUnread[d.id]=(dmUnread[d.id]||0)+1;
+      if(!open)toast('[私聊] '+msg.name+'：'+(msg.img?'[表情]':msg.txt),2600);
+    }
+  }else return;
+  updChatDot();
+  if(open)renderChat();
+}
+function renderChat(){
+  let h='';
+  if(chatTab==='world'){
+    worldUnread=0; updChatDot();
+    h=(chatLog.world.map(m=>`<div class="cmsg${m.id===myId?' me':''}"><span class="cn">${m.sug?'💡 ':''}${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${chatEsc(m.img)}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">世界频道：房间里的大家都能看到</div>';
+  }else if(!chatPeer){
+    const ps=[...remotes.keys()];
+    const adm=isAdmin();
+    h=ps.length?ps.map(id=>{const muted=voiceApi&&voiceApi.mutedSet.has(id);return `<div class="cpeer" data-pid="${chatEsc(id)}"><span class="dot"></span><span>${chatEsc(remoteName(id))}</span>${dmUnread[id]?'<span class="cnt">'+dmUnread[id]+'</span>':''}${adm?`<button class="icon" type="button" data-pmute="${chatEsc(id)}" title="${muted?'解除禁言':'语音禁言'}">${muted?'🔇':'🎙'}</button><button class="icon" type="button" data-ptp="${chatEsc(id)}" title="传送到TA身边">🚀</button>`:''}<button class="gear" type="button" data-pgear="${chatEsc(id)}" title="玩家信息与管理">⚙️</button></div>`;}).join(''):'<div class="cmsg sys">当前房间还没有其他玩家<br>联机后在这里点对方名字开始私聊</div>';
+  }else{
+    dmUnread[chatPeer]=0; updChatDot();
+    const arr=chatLog.dm[chatPeer]||[];
+    h='<button class="cback" id="chatBack" type="button">← 返回玩家列表</button>'+
+      ((arr.map(m=>`<div class="cmsg dm${m.id===myId?' me':''}"><span class="cn">${chatEsc(m.name)} ${chatTime(m.ts)}</span>${m.img?`<img class="cstk" src="${chatEsc(m.img)}" alt="表情">`:chatEsc(m.txt)}</div>`).join(''))||'<div class="cmsg sys">和 '+chatEsc(remoteName(chatPeer))+' 的悄悄话，定向送达只有你们俩能收到</div>');
+  }
+  chatBody.innerHTML=h;
+  chatBody.scrollTop=chatBody.scrollHeight;
+  const back=document.getElementById('chatBack');
+  if(back)back.onclick=()=>{chatPeer=null;renderChat();};
+  chatBody.querySelectorAll('.cpeer').forEach(el=>el.onclick=()=>{chatPeer=el.dataset.pid;renderChat();});
+  chatBody.querySelectorAll('[data-pgear]').forEach(el=>el.onclick=e=>{e.stopPropagation();openPeerPanel(el.dataset.pgear);});
+  chatBody.querySelectorAll('[data-pmute]').forEach(el=>el.onclick=e=>{e.stopPropagation();ensureVoice().then(()=>{ if(voiceApi){ voiceApi.muteToggle(el.dataset.pmute); renderChat(); } });});
+  chatBody.querySelectorAll('[data-ptp]').forEach(el=>el.onclick=e=>{e.stopPropagation();tpToPeer(el.dataset.ptp);});
+}
+// ---------- 玩家信息与管理面板 ----------
+const peerBox=document.getElementById('peerBox'),peerInfo=document.getElementById('peerInfo'),peerOps=document.getElementById('peerOps');
+let peerTarget=null;
+let peerSelf=false,peerTimer=null;
+function hpBarHtml(hp,maxhp){ // 魔兽式生命条
+  if(hp==null||!maxhp)return '<div class="vrow"><span style="flex:1">❤️ 生命</span><b>——</b></div>';
+  const pct=Math.max(0,Math.min(100,hp/maxhp*100));
+  return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12px;color:#40536a"><span>❤️ 生命</span><b>${chatEsc(hp)} / ${chatEsc(maxhp)}</b></div><div style="height:12px;background:#e3e8ee;border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7ab648,#a4d06a)"></div></div></div>`;
+}
+function skillsHtml(){ // 技能及伤害（魔兽角色面板的技能页签）
+  if(!combat)return '';
+  const dmg=combat.SKILL_DMG||[];
+  return '<div style="margin-top:6px;font-size:12px;color:#40536a"><b>技能</b></div>'+SKILLS.map((s,i)=>{
+    const d=dmg[i]?dmg[i].d:0;
+    return `<div class="vrow"><span style="flex:1">${s.n}</span><b>${d>0?('伤害 '+d):(i===5?'增益':'—')}</b></div>`;
+  }).join('');
+}
+function renderPeerPanel(){
+  if(peerSelf){ renderSelfPanel(); return; }
+  if(!peerTarget)return;
+  const g=remotes.get(peerTarget);
+  if(!g){ closePeerPanel(); toast('该玩家已离线'); return; }
+  document.getElementById('peerTitle').textContent=remoteName(peerTarget);
+  const st=g.userData;
+  const roleTxt=remoteRoles[peerTarget]==='admin'?'管理员':'普通玩家';
+  peerInfo.innerHTML=
+    `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(remoteName(peerTarget))}</b></div>`+
+    `<div class="vrow"><span style="flex:1">称号</span><b>${roleTxt}</b></div>`+
+    hpBarHtml(st.hp,st.maxhp)+
+    `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills!=null?chatEsc(st.kills):'——'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">职业</span><b>${st.ch?'自定义角色':'默认剑客'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">皮肤</span><b>${st.skin?((SKINS.find(s=>s.id===st.skin)||{name:chatEsc(st.skin)}).name):'默认'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">性别</span><b>${st.sex?chatEsc(st.sex):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">年龄</span><b>${st.age?chatEsc(st.age):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">坐标</span><b>${g.position.x.toFixed(1)}, ${g.position.z.toFixed(1)}</b></div>`+
+    `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`+
+    skillsHtml();
+  let ops='<button type="button" id="peerDm">💬 私聊</button>';
+  if(role==='super')ops+=`<button type="button" id="peerGrant">${remoteRoles[peerTarget]==='admin'?'收回管理':'任命管理'}</button>`;
+  if(isAdmin()){
+    const listening=voiceApi&&voiceApi.listenTarget===peerTarget;
+    ops+=`<button type="button" id="peerListen" style="${listening?'background:#e8f2ff;border-color:#7ab8f5;color:#2b6cb0':''}">${listening?'👂 监听中':'👂 监听'}</button>`;
+  }
+  ops+='<button type="button" id="peerClr">🗑 清记录</button>';
+  peerOps.innerHTML=ops;
+  document.getElementById('peerDm').onclick=()=>{ chatPeer=peerTarget; closePeerPanel(); renderChat(); };
+  const gr=document.getElementById('peerGrant');
+  if(gr)gr.onclick=()=>{
+    const wasAdmin=remoteRoles[peerTarget]==='admin';
+    if(wasAdmin)delete remoteRoles[peerTarget]; else remoteRoles[peerTarget]='admin';
+    pubRoles(); applyRoles(); renderPeerPanel();
+    toast((wasAdmin?'已收回 ':'已任命 ')+remoteName(peerTarget)+' 的管理员权限');
+  };
+  const li=document.getElementById('peerListen');
+  if(li)li.onclick=()=>{ ensureVoice().then(()=>{ if(!voiceApi)return;
+    const on=voiceApi.setListen(peerTarget); renderPeerPanel();
+    toast(on?('正在监听 '+remoteName(peerTarget)+'：能听到TA说话和TA周围的声音'):'已停止监听');
+  }); };
+  const cl=document.getElementById('peerClr');
+  if(cl)cl.onclick=()=>{ delete chatLog.dm[peerTarget]; chatPersist(); closePeerPanel(); renderChat(); toast('已清空和 '+remoteName(peerTarget)+' 的聊天记录'); };
+}
+function tpToPeer(id){
+  const g=remotes.get(id); if(!g)return;
+  const tx=(g.userData.tx!=null)?g.userData.tx:g.position.x, tz=(g.userData.tz!=null)?g.userData.tz:g.position.z;
+  const dx=tx-playerX, dz=tz-playerZ, dist=Math.hypot(dx,dz)||1;
+  myCF=g.userData.cf||0;
+  playerX=tx-dx/dist*1.5; playerZ=tz-dz/dist*1.5;
+  if(netUp)pub(posMsg());
+  toast('已传送到 '+remoteName(id)+' 身边');
+}
+function openPeerPanel(id){ peerTarget=id; peerSelf=false; if(peerTimer){clearInterval(peerTimer);peerTimer=null;} closeOtherPanels('peerBox'); peerBox.style.display='block'; renderPeerPanel(); ensureVoice().then(()=>{ if(peerTarget===id)renderPeerPanel(); }); }
+function closePeerPanel(){ peerBox.style.display='none'; peerTarget=null; peerSelf=false; if(peerTimer){clearInterval(peerTimer);peerTimer=null;} }
+function renderSelfPanel(){ // 自己的角色资料（魔兽角色面板式，生命实时刷新）
+  document.getElementById('peerTitle').textContent='我的角色';
+  const st=combat?combat.combatStats():{hp:100,maxhp:100,kills:0};
+  peerInfo.innerHTML=
+    `<div class="vrow"><span style="flex:1">名字</span><b>${chatEsc(myName)}</b></div>`+
+    `<div class="vrow"><span style="flex:1">称号</span><b>${role==='super'?'超级管理员':isAdmin()?'管理员':'普通玩家'}</b></div>`+
+    hpBarHtml(st.hp,st.maxhp)+
+    `<div class="vrow"><span style="flex:1">⚔️ 击杀</span><b>${st.kills}</b></div>`+
+    (trialApi?(()=>{const ti=trialApi.trialInfo();return `<div class="vrow"><span style="flex:1">🏆 试炼</span><b>Lv.${ti.level} · 💰${ti.coins}</b></div>`;})():'')+
+    `<div class="vrow"><span style="flex:1">职业</span><b>${selChar?'自定义角色':'默认剑客'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">皮肤</span><b>${(SKINS.find(s=>s.id===curSkin)||{name:curSkin}).name}</b></div>`+
+    `<div class="vrow"><span style="flex:1">性别</span><b>${mySex?chatEsc(mySex):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">出生年月</span><b>${myBirth?chatEsc(myBirth.replace('-','年'))+'月':'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">年龄</span><b>${myAge?chatEsc(myAge):'未设置'}</b></div>`+
+    `<div class="vrow"><span style="flex:1">坐标</span><b>${playerX.toFixed(1)}, ${playerZ.toFixed(1)}</b></div>`+
+    `<div class="vrow"><span style="flex:1">状态</span><b>在线</b></div>`+
+    skillsHtml();
+  peerOps.innerHTML='<button type="button" id="peerSelfClose">✕ 关闭</button>';
+  document.getElementById('peerSelfClose').onclick=closePeerPanel;
+}
+function openSelfPanel(){ // 点左上血条打开自己的角色资料
+  peerSelf=true; peerTarget=null; closeOtherPanels('peerBox');
+  peerBox.style.display='block'; renderSelfPanel();
+  if(peerTimer)clearInterval(peerTimer);
+  peerTimer=setInterval(()=>{ if(peerSelf&&peerBox.style.display==='block')renderSelfPanel(); else{clearInterval(peerTimer);peerTimer=null;} },1000);
+}
+document.getElementById('peerClose').addEventListener('click',closePeerPanel);
+function sendChat(){
+  const txt=chatIn.value.trim(); if(!txt)return;
+  chatIn.value='';
+  const sugOn=chatSugBtn.classList.contains('on');
+  if(chatTab==='world'){
+    const mid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    archPublish(mid,txt,sugOn);
+    chatStore('world',{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now(),sug:sugOn?1:undefined});
+    archStore({mid,id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now(),sug:sugOn?1:undefined});
+    if(!netUp)toast('未联机，消息仅自己可见');
+    pub({t:'chat',id:myId,name:myName,ch:'world',txt:txt.slice(0,200),sug:sugOn?1:undefined,mid:mid});
+    chatBubbleFor(myId,{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
+  }else if(chatPeer){
+    chatStore(chatPeer,{id:myId,name:myName,txt:txt.slice(0,200),ts:Date.now()});
+    if(!netUp)toast('未联机，消息仅自己可见');
+    else if(netMode==='p2p'&&!remotes.has(chatPeer))toast('对方好像不在线，消息可能没送到');
+    pub({t:'chat',id:myId,name:myName,ch:'p2p',to:chatPeer,txt:txt.slice(0,200)});
+  }else{ toast('先在私聊列表里选一个玩家'); return; }
+  renderChat();
+}
+chatBtn.addEventListener('click',()=>{
+  const opening=!chatBox.classList.contains('open');
+  if(opening)closeOtherPanels('chatBox');
+  chatBox.classList.toggle('open');
+  if(opening){
+    renderChat();
+    setTimeout(()=>chatIn.focus(),50);
+  }
+});
+document.getElementById('chatClose').addEventListener('click',()=>chatBox.classList.remove('open'));
+document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(b=>b.onclick=()=>{
+  chatTab=b.dataset.ctab; chatPeer=null;
+  document.querySelectorAll('#chatBox .tabs button[data-ctab]').forEach(x=>x.classList.toggle('on',x===b));
+  renderChat();
+});
+document.getElementById('chatSend').addEventListener('click',sendChat);
+chatIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.stopPropagation(); sendChat(); } });
+window.__gw3d_chat={ receive:chatReceive, get log(){return chatLog;} };
+// ---------- 头顶聊天气泡：世界频道消息在说话人头顶冒泡，附近玩家可见，约6秒消失 ----------
+const BUBBLE_DIST=25, BUBBLE_MS=6000;
+function bubbleWrap(cx,txt,maxW){
+  const lines=[];let line='';
+  for(const ch of String(txt)){
+    if(ch==='\n'){lines.push(line);line='';continue;}
+    const t=line+ch;
+    if(cx.measureText(t).width>maxW&&line){lines.push(line);line=ch;}
+    else line=t;
+  }
+  if(line)lines.push(line);
+  return lines.slice(0,5);
+}
+function showBubble(g,msg){
+  if(!g)return;
+  if(g.userData.bubbleTimer)clearTimeout(g.userData.bubbleTimer);
+  const cv=g.userData.bubbleCv||(g.userData.bubbleCv=document.createElement('canvas'));
+  const cx=cv.getContext('2d');
+  const fs=26,pad=14,lh=34,maxW=232,tailH=16;
+  const paint=(img)=>{
+    cx.font='bold '+fs+'px sans-serif';
+    const lines=bubbleWrap(cx,msg.txt,maxW);
+    const tw=lines.length?Math.max(...lines.map(l=>cx.measureText(l).width)):0;
+    const iw=img?140:0, ih=img?Math.min(140,(img.height||1)*(140/(img.width||1))):0;
+    const w=Math.ceil(Math.max(Math.min(maxW,tw),iw))+pad*2;
+    const h=lines.length*lh+pad*2+(img?ih+6:0);
+    const S=2;
+    cv.width=(w+4)*S; cv.height=(h+tailH+4)*S;
+    cx.scale(S,S);
+    cx.font='bold '+fs+'px sans-serif';
+    const r=12,W=w,H=h;
+    cx.beginPath();
+    cx.moveTo(r,0);cx.lineTo(W-r,0);cx.quadraticCurveTo(W,0,W,r);cx.lineTo(W,H-r);cx.quadraticCurveTo(W,H,W-r,H);
+    cx.lineTo(24,H);cx.lineTo(16,H+tailH);cx.lineTo(10,H);cx.lineTo(r,H);cx.quadraticCurveTo(0,H,0,H-r);cx.lineTo(0,r);cx.quadraticCurveTo(0,0,r,0);
+    cx.closePath();
+    cx.fillStyle='rgba(255,253,240,.97)';cx.fill();
+    cx.lineWidth=3;cx.strokeStyle='rgba(74,127,165,.95)';cx.stroke();
+    cx.fillStyle='#40536a';cx.textAlign='left';cx.textBaseline='top';
+    lines.forEach((l,i)=>cx.fillText(l,pad,pad+i*lh));
+    if(img)cx.drawImage(img,pad,pad+lines.length*lh+2,iw,ih);
+    let spr=g.userData.bubbleSpr;
+    if(!spr){
+      spr=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
+      spr.renderOrder=10;
+      g.userData.bubbleSpr=spr;g.add(spr);
+    }
+    spr.material.map.needsUpdate=true;
+    spr.scale.set(1.05*cv.width/cv.height,1.05,1);
+    spr.position.y=3.2;
+    spr.visible=true;
+    if(g.userData.bubbleTimer)clearTimeout(g.userData.bubbleTimer); // 表情onload异步到达，连发时旧timer会变孤儿提前收泡
+    g.userData.bubbleTimer=setTimeout(()=>{
+      if(g.userData.bubbleSpr===spr){g.remove(spr);spr.material.map.dispose();spr.material.dispose();g.userData.bubbleSpr=null;}
+      g.userData.bubbleTimer=null;
+    },BUBBLE_MS);
+  };
+  if(msg.img){
+    const im=new Image();
+    im.onload=()=>paint(im);
+    im.onerror=()=>paint(null);
+    im.src=msg.img;
+  }else paint(null);
+}
+function chatBubbleFor(id,msg){
+  if(!msg)return;
+  if(id===myId){ showBubble(player,msg); return; }
+  const g=remotes.get(id); if(!g)return;
+  const dx=g.position.x-playerX,dz=g.position.z-playerZ;
+  if(Math.hypot(dx,dz)<=BUBBLE_DIST)showBubble(g,msg);
+}
+// 建议按钮与建议面板
+const chatSugBtn=document.getElementById('chatSug');
+chatSugBtn.addEventListener('click',()=>{
+  const on=chatSugBtn.classList.toggle('on');
+  chatIn.placeholder=on?'写下你的建议…':'输入消息…';
+  if(on)chatIn.focus();
+  toast(on?'这条消息会作为建议发给管理员':'已取消建议标记');
+});
+const sugBox=document.getElementById('sugBox'),sugList=document.getElementById('sugList');
+// ---------- 表情包：本地上传、本地保存、聊天快捷发送 ----------
+const STK_MAX=24, STK_LEN=60000;
+let stickers=[];
+try{ stickers=JSON.parse(localStorage.getItem('gw3d_stickers'))||[]; if(!Array.isArray(stickers))stickers=[]; }catch(e){ stickers=[]; }
+stickers=stickers.filter(s=>typeof s==='string'&&s.startsWith('data:image/')&&s.length<=STK_LEN).slice(0,STK_MAX);
+const stkPanel=document.getElementById('stkPanel'),stkFile=document.getElementById('stkFile'),chatStkBtn=document.getElementById('chatStk');
+function stkPersist(){
+  try{ localStorage.setItem('gw3d_stickers',JSON.stringify(stickers)); }
+  catch(e){ if(stickers.length>1){ stickers.shift(); stkPersist(); } else toast('本地空间不够，存不下了'); }
+}
+function renderStkPanel(){
+  stkPanel.innerHTML=stickers.map((s,i)=>`<button class="stk" type="button" data-si="${i}"><img src="${s}" alt="表情"></button>`).join('')+
+    (stickers.length<STK_MAX?'<button class="stkAdd" type="button" id="stkAddBtn" title="添加表情">＋</button>':'');
+  stkPanel.querySelectorAll('.stk').forEach(el=>{
+    const i=+el.dataset.si;
+    el.onclick=()=>{ sendSticker(stickers[i]); stkPanel.classList.remove('open'); };
+    const del=document.createElement('span'); del.className='del'; del.textContent='×'; del.title='删除';
+    del.onclick=e=>{ e.stopPropagation(); stickers.splice(i,1); stkPersist(); renderStkPanel(); };
+    el.appendChild(del);
+  });
+  const add=document.getElementById('stkAddBtn');
+  if(add)add.onclick=()=>stkFile.click();
+}
+function sendSticker(url){
+  if(chatTab==='p2p'&&!chatPeer){ toast('先在私聊列表里选一个玩家'); return; }
+  const msg={id:myId,name:myName,txt:'[表情]',img:url,ts:Date.now()};
+  if(chatTab==='world'){
+    chatStore('world',msg);
+    if(!netUp)toast('未联机，表情仅自己可见');
+    pub({t:'chat',id:myId,name:myName,ch:'world',txt:'[表情]',img:url});
+    chatBubbleFor(myId,msg);
+  }else{
+    chatStore(chatPeer,msg);
+    if(!netUp)toast('未联机，表情仅自己可见');
+    else if(netMode==='p2p'&&!remotes.has(chatPeer))toast('对方好像不在线，表情可能没送到');
+    pub({t:'chat',id:myId,name:myName,ch:'p2p',to:chatPeer,txt:'[表情]',img:url});
+  }
+  renderChat();
+}
+chatStkBtn.addEventListener('click',()=>{ const on=stkPanel.classList.toggle('open'); if(on)renderStkPanel(); });
+stkFile.addEventListener('change',()=>{
+  [...stkFile.files||[]].slice(0,STK_MAX-stickers.length).forEach(f=>{
+    if(stickers.length>=STK_MAX){ toast('最多存'+STK_MAX+'张，先删几张'); return; }
+    const img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(img.src);
+      try{
+        const s=Math.min(1,100/Math.max(img.width,img.height));
+        const c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        let url=c.toDataURL('image/webp',0.6);
+        if(!url.startsWith('data:image/webp')||url.length>STK_LEN)url=c.toDataURL('image/jpeg',0.6);
+        if(url.length>STK_LEN)url=c.toDataURL('image/jpeg',0.4);
+        if(url.length>STK_LEN){ toast('这张图太大了，换一张试试'); return; }
+        stickers.push(url); stkPersist(); renderStkPanel();
+        if(stickers.length===1)toast('表情已保存，点一下就能发');
+      }catch(e){ toast('这张图处理失败'); }
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(img.src); toast('这张图读不出来'); };
+    img.src=URL.createObjectURL(f);
+  });
+  stkFile.value='';
+});
+let sugFilterOn=false;
+const sugDay=ts=>{const d=new Date(ts);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+chatTime(ts);};
+function renderSugs(){
+  const arr=[...chatArch].filter(m=>!sugFilterOn||m.sug).sort((a,b)=>b.ts-a.ts);
+  sugList.innerHTML=arr.length?arr.map(m=>`<div class="sugitem"><span class="sn">${m.sug?'💡 ':''}${chatEsc(m.name)}</span><span class="st">${sugDay(m.ts)}</span><br>${chatEsc(m.txt)}</div>`).join(''):'<div class="cmsg sys">'+(sugFilterOn?'还没有玩家点💡提建议':'还没有存档的聊天记录<br>大家在世界频道聊天的内容会自动存档到这里')+'</div>';
+}
+document.getElementById('sugClose').addEventListener('click',()=>sugBox.classList.remove('open'));
+document.getElementById('sugFilter').addEventListener('click',()=>{
+  sugFilterOn=!sugFilterOn;
+  document.getElementById('sugFilter').textContent=sugFilterOn?'看全部聊天':'只看建议';
+  renderSugs();
+});
+document.getElementById('sugClear').addEventListener('click',()=>{
+  if(!chatArch.length){toast('没有可清空的存档');return;}
+  if(!confirm('清空全部聊天存档？中转线路上的留存也会删除'))return;
+  chatArch.forEach(m=>{ if(m.topic&&client&&netUp){ try{ client.publish(m.topic,'',{qos:0,retain:true}); }catch(e){} } });
+  chatArch=[]; archPersist(); renderSugs(); toast('已清空');
+});
+document.getElementById('sugBtn').addEventListener('click',()=>{
+  if(role!=='super'){toast('聊天档案仅超级管理可看');return;}
+  archPurge(); renderSugs(); sugBox.classList.add('open');
+});
+// ---------- 聊天系统结束 ----------
+// ---------- 账号系统：注册/登录/云端存档 ----------
+const ACCT_BASE='qxgp/gw3d/acct/'; // 全网统一账号通道，跨房间可用
+const ACCT_KEY='gw3d_acct';
+let acct=null,acctCreds=null;
+try{ acctCreds=JSON.parse(localStorage.getItem(ACCT_KEY))||null; }catch(e){}
+const acctRecords=new Map(),acctWaiters={};
+const acctHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function acctHash(salt,pwd){ return acctHex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+'|'+pwd))); }
+function acctPublish(name,rec){ try{ if(client&&netUp)client.publish(ACCT_BASE+'u/'+encodeURIComponent(name),JSON.stringify(rec),{qos:0,retain:true}); }catch(e){} }
+function acctReceive(topic,raw){
+  const name=decodeURIComponent(topic.slice((ACCT_BASE+'u/').length));
+  if(!raw){ acctRecords.delete(name); return; }
+  let m; try{ m=JSON.parse(raw); }catch(e){ return; }
+  acctRecords.set(name,m);
+  (acctWaiters[name]||[]).forEach(f=>f(m));
+  acctWaiters[name]=[];
+}
+function acctRequest(name,timeout=4000){
+  return new Promise(res=>{
+    const hit=acctRecords.get(name); if(hit)return res(hit);
+    (acctWaiters[name]=acctWaiters[name]||[]).push(res);
+    setTimeout(()=>{ const ws=acctWaiters[name]||[],i=ws.indexOf(res); if(i>=0)ws.splice(i,1); res(null); },timeout);
+  });
+}
+function acctSave(){
+  if(!acct)return;
+  setTimeout(()=>{
+    const rec=acctRecords.get(acct.name); if(!rec)return;
+    rec.profile=Object.assign({},rec.profile,{skin:curSkin,ch:selChar||undefined,sex:mySex||undefined,age:myAge||undefined,savedAt:Date.now()});
+    acct.profile=rec.profile; acctPublish(acct.name,rec);
+  },600);
+}
+function acctApplyProfile(){
+  const p=(acct&&acct.profile)||{};
+  if(p.skin&&SKINS.some(s=>s.id===p.skin)){ curSkin=p.skin; applySkin(p.skin); }
+  if(p.ch){ (async()=>{ try{ await importChar(p.ch); useChar(p.ch); }catch(e){} })(); }
+  if(p.sex==='男'||p.sex==='女'){ mySex=p.sex; lsSet('gw3d_sex',mySex); }
+  if(p.age>=1&&p.age<=120){ myAge=p.age; lsSet('gw3d_age',myAge); }
+  if(typeof p.birth==='string'&&/^(\d{4})-(\d{2})$/.test(p.birth)){ const ca=calcAge(p.birth); if(ca&&!myBirth){ myAge=ca; } } // 旧档兼容：账号记录不再携带生日，本地没有才用旧记录的年龄兜底，不回写生日
+  profUI();
+  myName=acct?acct.name:guestName;
+  if(netUp)pub(posMsg());
+}
+async function acctRegister(name,pwd){
+  name=(name||'').trim();
+  if(!/^\S{2,12}$/.test(name)){ toast('名字要2-12位，中间不能有空格'); return; }
+  if((pwd||'').length<4){ toast('密码至少4位'); return; }
+  if(!netUp||netMode!=='mqtt'){ toast('联机还没连上，稍等一下再试'); return; }
+  if(await acctRequest(name)){ toast('这个名字已被注册，换一个或直接登录'); return; }
+  const salt=Math.random().toString(36).slice(2,10), hash=await acctHash(salt,pwd);
+  acctPublish(name,{v:1,name,salt,hash,profile:{skin:curSkin,ch:selChar||undefined,sex:mySex||undefined,age:myAge||undefined},ts:Date.now()}); // 隐私：生日只存本机，不上账号通道（全网可订阅）
+  acct={name,profile:{}};
+  acctCreds={name,pwd};
+  try{ localStorage.setItem(ACCT_KEY,JSON.stringify(acctCreds)); }catch(e){}
+  myName=name; acctUI(); if(netUp)pub(posMsg());
+  toast('注册成功，数据已开始跟着账号保存');
+}
+async function acctLogin(name,pwd,silent){
+  name=(name||'').trim();
+  if(!netUp||netMode!=='mqtt'){ if(!silent)toast('联机还没连上，稍等一下再试'); return; }
+  const rec=await acctRequest(name);
+  if(!rec){ if(!silent)toast('没有这个账号，检查名字或先注册'); return; }
+  const hash=await acctHash(rec.salt,pwd||'');
+  if(hash!==rec.hash){ if(!silent)toast('密码不对'); return; }
+  acct={name:rec.name,profile:rec.profile||{}};
+  acctCreds={name,pwd};
+  try{ localStorage.setItem(ACCT_KEY,JSON.stringify(acctCreds)); }catch(e){}
+  acctApplyProfile(); acctUI();
+  if(!silent)toast('登录成功，欢迎回来 '+name);
+}
+function acctLogout(){
+  acct=null; acctCreds=null;
+  try{ localStorage.removeItem(ACCT_KEY); }catch(e){}
+  myName=guestName; acctUI(); if(netUp)pub(posMsg());
+  toast('已退出，回到游客模式（数据只存本机）');
+}
+const acctBox=document.getElementById('acctBox');
+const acctName=document.getElementById('acctName'),acctPwd=document.getElementById('acctPwd');
+function acctUI(){
+  const st=document.getElementById('acctStatus'),fs=document.getElementById('acctForms'),lg=document.getElementById('acctLogged');
+  if(acct){ st.innerHTML='当前：<b>'+chatEsc(acct.name)+'</b>（云端存档已开启）'; fs.style.display='none'; lg.style.display='block'; }
+  else{ st.innerHTML='当前：<b>游客</b>（数据只存在本机，换设备会丢）'; fs.style.display='block'; lg.style.display='none'; }
+}
+document.getElementById('acctBtn').addEventListener('click',()=>{ acctUI(); acctBox.style.display=acctBox.style.display==='flex'?'none':'flex'; });
+document.getElementById('acctClose').addEventListener('click',()=>acctBox.style.display='none');
+document.getElementById('acctReg').addEventListener('click',()=>acctRegister(acctName.value,acctPwd.value));
+document.getElementById('acctLogin').addEventListener('click',()=>acctLogin(acctName.value,acctPwd.value,false));
+document.getElementById('acctOut').addEventListener('click',acctLogout);
+acctUI();
+// 角色信息：性别 + 年龄，本机保存、注册后跟账号走，联机广播给房间
+const profSexM=document.getElementById('profSexM'),profSexF=document.getElementById('profSexF'),profBY=document.getElementById('profBY'),profBM=document.getElementById('profBM');
+// 出生年月：本机存 gw3d_birth（YYYY-MM），年龄每次按今天自动计算；联机只广播年龄，不外传具体生日
+let myBirth=lsGetEarly('gw3d_birth',null);
+function calcAge(b){ if(!b)return null; const m=/^(\d{4})-(\d{2})$/.exec(b); if(!m)return null; const y=+m[1],mo=+m[2]; if(y<1900||y>2100||mo<1||mo>12)return null; const n=new Date(); let a=n.getFullYear()-y; if(n.getMonth()+1<mo)a--; return (a>=1&&a<=120)?a:null; }
+myAge=calcAge(myBirth)||myAge;
+(function fillBirthSelects(){
+  const yNow=new Date().getFullYear();
+  let h='<option value="">年</option>';
+  for(let y=yNow;y>=yNow-120;y--)h+=`<option value="${y}">${y}</option>`;
+  profBY.innerHTML=h;
+  profBM.innerHTML='<option value="">月</option>'+Array.from({length:12},(_,i)=>`<option value="${String(i+1).padStart(2,'0')}">${i+1}月</option>`).join('');
+})();
+function profUI(syncBirth){ // syncBirth=true 时把下拉框同步成已保存的出生年月（启动/保存后调用），平时不动以免清掉未保存的选择
+  profSexM.style.background=mySex==='男'?'#79d887':'';
+  profSexM.style.color=mySex==='男'?'#fff':'';
+  profSexF.style.background=mySex==='女'?'#79d887':'';
+  profSexF.style.color=mySex==='女'?'#fff':'';
+  if(syncBirth){
+    const bm=myBirth?myBirth.split('-'):['',''];
+    profBY.value=bm[0]||''; profBM.value=bm[1]||'';
+  }
+}
+profBY.addEventListener('change',profUI); profBM.addEventListener('change',profUI);
+profSexM.addEventListener('click',()=>{ mySex='男'; profUI(); });
+profSexF.addEventListener('click',()=>{ mySex='女'; profUI(); });
+document.getElementById('profSave').addEventListener('click',()=>{
+  const y=profBY.value,mo=profBM.value;
+  if(y&&mo)myBirth=y+'-'+mo;
+  else if(!y&&!mo)myBirth=null;
+  else{ toast('出生年月要年、月都选上'); return; }
+  myAge=calcAge(myBirth);
+  lsSet('gw3d_sex',mySex); lsSet('gw3d_birth',myBirth); lsSet('gw3d_age',myAge);
+  if(acct)acctSave();
+  if(netUp)pub(posMsg());
+  profUI(true);
+  toast('角色信息已保存，联机玩家在详情里能看到你的性别和年龄');
+});
+profUI(true);
+// ---------- 数据中心：超级管理员查看/导出留存数据 ----------
+const dataBox=document.getElementById('dataBox');
+function fmtT(ts){ try{ return new Date(ts).toLocaleString('zh-CN',{hour12:false}); }catch(e){ return String(ts||''); } }
+function dataRender(){
+  const el=document.getElementById('dataBody'); if(!el)return;
+  let h='<b>注册账号（'+acctRecords.size+'）</b><br>';
+  if(!acctRecords.size)h+='<div style="color:#8aa0ae;margin:4px 0">还没有收到账号留存数据，联机连上后几秒内会自动同步过来。</div>';
+  acctRecords.forEach((r,name)=>{
+    const p=r.profile||{};
+    h+='<div style="margin:4px 0;padding:6px 8px;background:#f4f7e8;border-radius:8px"><b>'+chatEsc(name)+'</b> <span style="color:#8aa0ae">'+fmtT(r.ts)+'注册</span><br>皮肤:'+(p.skin||'默认')+' · 角色:'+(p.ch||'默认')+' · 存档时间:'+(p.savedAt?fmtT(p.savedAt):'无')+'</div>';
+  });
+  h+='<div style="margin-top:8px"><b>本房间聊天存档（'+chatArch.length+'条，保留30天）</b></div>';
+  if(!chatArch.length)h+='<div style="color:#8aa0ae;margin:4px 0">本房间还没有聊天记录。</div>';
+  chatArch.slice(-30).reverse().forEach(m=>{ h+='<div style="margin:2px 0;color:#5a6b7a">'+fmtT(m.ts)+' '+chatEsc(m.name||'?')+'：'+chatEsc(m.txt||'')+(m.sug?' 💡':'')+'</div>'; });
+  if(chatArch.length>30)h+='<div style="color:#8aa0ae">…仅显示最近30条，导出可见全部</div>';
+  el.innerHTML=h;
+}
+function dataExport(){
+  const payload={exportedAt:new Date().toISOString(),room:ROOM,accounts:[],chat:chatArch};
+  acctRecords.forEach((r,name)=>payload.accounts.push({name,ts:r.ts,profile:r.profile}));
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='游戏数据存档_'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  toast('存档已导出，到下载目录查看');
+}
+document.getElementById('dataBtn').addEventListener('click',()=>{
+  if(!isAdmin()){toast('仅超级管理员可看');return;}
+  dataRender(); dataBox.style.display=dataBox.style.display==='flex'?'none':'flex';
+});
+document.getElementById('dataClose').addEventListener('click',()=>dataBox.style.display='none');
+document.getElementById('dataRefresh').addEventListener('click',dataRender);
+document.getElementById('dataExport').addEventListener('click',dataExport);
+window.__acct={register:acctRegister,login:acctLogin,logout:acctLogout,save:acctSave,setSkin:id=>{curSkin=id;applySkin(id);},setChar:id=>useChar(id),get state(){return acct},get records(){return acctRecords},get name(){return myName},get skin(){return curSkin},get char(){return selChar}};
+// 网格建造开关（默认开，记住选择）
+const gridBtn=document.getElementById('gridToggle');
+const updGridBtn=()=>{ if(gridBtn) gridBtn.textContent='网格建造:'+(gridBuild?'开':'关'); };
+updGridBtn();
+if(gridBtn) gridBtn.addEventListener('click',()=>{
+  gridBuild=!gridBuild;
+  try{localStorage.setItem('gw3d_grid',JSON.stringify(gridBuild))}catch(e){}
+  updGridBtn(); cellHi.visible=false;
+  toast(gridBuild?'建造已开启网格吸附，一格放一样':'建造已关闭网格吸附，自由摆放');
+});
+document.getElementById('reloadBtn').addEventListener('click',()=>{ toast('正在刷新重进…'); setTimeout(()=>location.reload(),300); });
+const sbBtn=document.getElementById('sbBtn');
+if(sbBtn)sbBtn.addEventListener('click',()=>{ toast('进入单人沙盒…'); setTimeout(()=>{location.href='?mode=sandbox';},300); });
+updateNetBtn();
+if(combat){
+  const combatCtx={ scene,player,remotes,myId,pub,isAdmin,toast,isWalkable,groundY,flash:flashEl,
+    placedObjs,playerPos:()=>({x:playerX,z:playerZ}),
+    respawn:()=>{ playerX=0; playerZ=5.4; if(flyMode)flyY=groundY(0,5.4)+.1; },
+    openProfile:openSelfPanel,
+    juice:(k)=>{ try{ window.__gw3d_juice&&window.__gw3d_juice(k); }catch(e){} } }; // 美术冲刺：打击感钩子
+  combat.initCombat(combatCtx);
+  window.__gw3d_combatCtx=combatCtx; // 试炼模块加载后回填 onKill/trialDiff 挂钩
+}
+__bootStage('联机连接中…',92);
+// 统一物体定义与空间交互系统：商店/NPC/宝箱/工作台/仓库/传送门/门/采集点，键鼠+触屏
+try{ interactApi=await import('./dlc/interact.js'); }catch(e){ console.warn('interact module load failed',e); }
+if(interactApi){
+  const losRay=new THREE.Raycaster();
+  interactApi.initInteract({THREE,scene,camera,toast,
+    playerPos:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},
+    openShop:(title,goods)=>{ tab='shop'; shopLabel=title; shopGoods=goods; renderPanel(); closeOtherPanels('panel'); panel.classList.add('open'); },
+    toggleDoor:(x,z)=>bdWalls?bdWalls.toggleDoorAt(x,z):false,
+    checkLos:(px,pz,pt)=>{ // 视线遮挡：从玩家胸口到交互点，被墙挡住则不可交互
+      const occ=bdWalls?bdWalls.getOccluders():[];
+      if(!occ.length)return true;
+      const from=new THREE.Vector3(px,1.4,pz), to=new THREE.Vector3(pt.x,1.0,pt.z);
+      const dir=to.clone().sub(from), dist=dir.length(); dir.normalize();
+      losRay.set(from,dir); losRay.far=Math.max(0.1,dist-0.3);
+      const blocked=losRay.intersectObjects(occ,false).length>0;
+      losRay.far=Infinity;
+      return !blocked;
+    },
+    giveItem:k=>{ if(ITEMS[k]){ placeKind=k; renderer.domElement.style.cursor='crosshair'; renderHotbar(); toast('已选中'+ITEMS[k].name+'，点击地面放置'); } },
+    pickGround:cb=>{ groundPickCb=cb; toast('点击地面设置目标'); },
+    mapKey:SANDBOX?('sb'+SB_MAP_ID):'world',
+    isAdmin:()=>isAdmin(),
+  });
+  const ieBtn=document.createElement('div');
+  ieBtn.id='ieBtn'; ieBtn.className='slot'; ieBtn.innerHTML='🧩'; ieBtn.title='物体编辑：点一个物体改它的交互（管理员）';
+  ieBtn.onclick=()=>{ interactApi.openEditor(mesh=>{ if(mesh)interactApi.editObject(mesh); }); };
+  window.__ieBtn=ieBtn; renderHotbar();
+}
+// 个人试炼（大厅+沙盒通用）：击杀得经验/试炼币，升级三系强化（只认本客户端 combatStats 计入的击杀）
+try{ trialApi=await import('./dlc/trial.js'); }catch(e){ console.warn('trial module load failed',e); }
+if(trialApi&&combat){
+  const cctx=window.__gw3d_combatCtx;
+  if(cctx){ cctx.onKill=hp=>trialApi.onKill(hp); cctx.trialDiff=()=>trialApi.trialDiff(); }
+  trialApi.initTrial({combat,toast});
+  window.__lastLv=trialApi.trialInfo().level; // 美术冲刺：升级特效基线
+}
+if(SANDBOX){
+  // 单人沙盒：不连网，进入地图管理或加载指定地图
+  let sbApi=null;
+  try{ sbApi=await import('./dlc/sandbox.js'); }catch(e){ console.warn('sandbox module load failed',e); }
+  try{ tpApi=await import('./dlc/terrain-paint.js'); }catch(e){ console.warn('terrain-paint module load failed',e); }
+  try{ bpApi=await import('./dlc/block-paint.js'); }catch(e){ console.warn('block-paint module load failed',e); }
+  try{ zpApi=await import('./dlc/zone-paint.js'); }catch(e){ console.warn('zone-paint module load failed',e); }
+  try{ ppApi=await import('./dlc/plan-paint.js'); }catch(e){ console.warn('plan-paint module load failed',e); }
+  try{ ezApi=await import('./dlc/eraser.js'); }catch(e){ console.warn('eraser module load failed',e); }
+  try{ mbApi=await import('./dlc/moba.js'); }catch(e){ console.warn('moba module load failed',e); }
+  // 环世界式建造系统（墙体地板/家具/房间区域蓝图），数据共用一份 state + history
+  try{ bdCore=await import('./dlc/building/core.js'); }catch(e){ console.warn('building core load failed',e); }
+  try{ bdWalls=await import('./dlc/building/walls.js'); }catch(e){ console.warn('building walls load failed',e); }
+  try{ bdFurn=await import('./dlc/building/furniture.js'); }catch(e){ console.warn('building furniture load failed',e); }
+  try{ bdRooms=await import('./dlc/building/rooms.js'); }catch(e){ console.warn('building rooms load failed',e); }
+  // 山毛榉森林生物群系：?biome=forest 的沙盒地图加载程序化森林（季节切换/光尘飘雪/耶稣光/猛禽）
+  if(SB_MAP_ID&&SB_BIOME==='forest'){
+    try{
+      const fb=await import('./dlc/forest-biome.js');
+      window.__forestApi=fb.initForestBiome({THREE,scene,sun,mats,skyMat,SB_SIZE,SB_MAP_ID,toast});
+    }catch(e){ console.warn('forest-biome load failed',e); }
+  }
+  const paintTouch=()=>{ if(window.__sbTouch)try{window.__sbTouch()}catch(e){} };
+  // 四把画笔互斥：启用一把时把另外几把收起（只关别人，避免重入）
+  const paintExclusive=n=>{ if(n!=='terrain'&&tpApi)tpApi.setOn(false); if(n!=='block'&&bpApi)bpApi.setOn(false); if(n!=='zone'&&zpApi)zpApi.setOn(false); if(n!=='plan'&&ppApi)ppApi.setOn(false); if(n!=='eraser'&&ezApi)ezApi.setOn(false); };
+  if(SB_MAP_ID&&tpApi)tpApi.initTerrainPaint({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
+  if(SB_MAP_ID&&bpApi)bpApi.initBlockPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,isCellUsed:(x,z)=>cellUsed.has(cellKey(x*CELL,z*CELL)),onEnable:paintExclusive});
+  if(SB_MAP_ID&&zpApi)zpApi.initZonePaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive});
+  if(SB_MAP_ID&&ppApi)ppApi.initPlanPaint({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,buildBlocks:list=>{ if(bpApi)bpApi.paintCells(list); }});
+  // 建造系统初始化：与画笔互斥，三模块共享 state/history，一个入口按钮统一切换
+  if(SB_MAP_ID&&bdCore&&bdWalls&&bdFurn&&bdRooms){
+    bdState=bdCore.createState();
+    const bdHist=bdCore.createHistory();
+    const bdMods={bdw:bdWalls,bdf:bdFurn,bdr:bdRooms};
+    const bdEnable=n=>{ for(const k in bdMods) if(k!==n) bdMods[k].setOn(false); };
+    const bdAll=n=>{ paintExclusive(n); bdEnable(n); };
+    bdWalls.initWalls({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:bdAll,history:bdHist,state:bdState});
+    bdFurn.initFurniture({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:bdAll,history:bdHist,state:bdState});
+    bdRooms.initRooms({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,onChange:paintTouch,onEnable:bdAll,history:bdHist,state:bdState});
+    if(document.getElementById('fuBtn'))document.getElementById('fuBtn').style.display='none'; // 家具入口并入建造菜单
+    const bdBtn=document.createElement('button');
+    bdBtn.id='bdBtn'; bdBtn.textContent='🏗 建造';
+    bdBtn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:52px;margin-left:304px;z-index:41;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#fffdf0e8;color:#40536a;font-size:12px;font-weight:800;box-shadow:0 4px 0 #75b8c2;cursor:pointer;font-family:system-ui,sans-serif';
+    const bdBar=document.createElement('div');
+    bdBar.id='bdBar';
+    bdBar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:88px;z-index:42;display:none;gap:6px;padding:6px 10px;border:2px solid #fff;border-radius:12px;background:#fffdf0ee;box-shadow:0 6px 14px #466b7340;font-family:system-ui,sans-serif';
+    bdBar.innerHTML=`<button data-bd="bdw" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">🧱 墙与地板</button>
+      <button data-bd="bdf" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">🛋 家具</button>
+      <button data-bd="bdr" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">🏠 房间/蓝图</button>
+      <button data-bdx="1" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5dd;font-size:12px;font-weight:800;cursor:pointer;background:#fff">✕</button>`;
+    bdBtn.onclick=()=>{ bdBar.style.display=bdBar.style.display==='none'?'flex':'none'; };
+    bdBar.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{
+      const m=bdMods[b.dataset.bd]; if(m)m.setOn(true); bdBar.style.display='none';
+    });
+    bdBar.querySelector('[data-bdx]').onclick=()=>{ bdEnable(''); bdBar.style.display='none'; };
+    document.body.appendChild(bdBtn); document.body.appendChild(bdBar);
+  }
+  if(sbApi)sbApi.initSandbox({mapId:SB_MAP_ID,applyPlacements,getPlacements:()=>[...placedKeys],
+    getTerrain:()=>tpApi?tpApi.getTerrainData():{},applyTerrain:t=>{ if(tpApi)tpApi.applyTerrainData(t); },
+    getBlocks:()=>bpApi?bpApi.getBlockData():{},applyBlocks:b=>{ if(bpApi)bpApi.applyBlockData(b); },
+    getZones:()=>zpApi?zpApi.getZoneData():{},applyZones:d=>{ if(zpApi)zpApi.applyZoneData(d); },
+    getPlans:()=>ppApi?ppApi.getPlanData():{},applyPlans:p=>{ if(ppApi)ppApi.applyPlanData(p); },
+    getBuilding:()=>bdCore&&bdState?bdCore.serializeBuilding(bdState):{},
+    applyBuilding:raw=>{ raw=raw||{}; if(bdWalls)bdWalls.applyBuildingData(raw); if(bdFurn)bdFurn.applyFurnitureData(raw.furniture||{}); if(bdRooms)bdRooms.applyRoomsData(raw.zones||{}); },toast});
+  else toast('沙盒模块加载失败，请刷新重试');
+  // 统一橡皮擦：点/拖擦掉该处所有玩家创建内容（物件/方块/地形/区域/规划/墙地板家具/房间区域），原始大陆不受影响
+  if(SB_MAP_ID&&ezApi)ezApi.initEraser({THREE,scene,SB_SIZE,CELL,toast,onChange:paintTouch,onEnable:paintExclusive,hooks:{
+    monsters:(wx,wz)=>combat?combat.combatClearNear(wx,wz,CELL*0.71):false, // 怪物出生点刷出的怪也归橡皮擦管
+    placed:(wx,wz)=>{ // 擦掉该处摆放的物件（树/屋/土地方块/出生点/UGC 等都是玩家放的）；自由摆放的物件不在格点上，按最近邻匹配
+      let obj=null,best=Infinity;
+      for(const o of placedObjs){const d=Math.hypot(o.position.x-wx,o.position.z-wz);if(d<best){best=d;obj=o;}}
+      if(!obj||best>CELL*0.71)return false; // 覆盖采样点周围一格内任意落点（格角最远 √2/2·CELL）
+      const kind=kindOfUd(obj.userData),px=obj.position.x,pz=obj.position.z;
+      if(!removePlacedAt(kind,px,pz))return false;
+      pub({t:'remove',kind,x:+px.toFixed(2),z:+pz.toFixed(2),id:myId});
+      return true;
+    },
+    terrain:(wx,wz)=>tpApi?tpApi.eraseCell(wx,wz):false,
+    block:(wx,wz)=>bpApi?bpApi.eraseCell(wx,wz):false,
+    zone:(wx,wz)=>zpApi?zpApi.eraseCell(wx,wz):false,
+    plan:(wx,wz)=>ppApi?ppApi.eraseCell(wx,wz):false,
+    walls:(wx,wz)=>bdWalls?bdWalls.eraseCell(wx,wz):false,
+    furn:(wx,wz)=>bdFurn?bdFurn.eraseCell(wx,wz):false,
+    rooms:(wx,wz)=>bdRooms?bdRooms.eraseCell(wx,wz):false,
+  }});
+  // 王者峡谷：一块区域变成 MOBA 对战地图（本地运行，不联网）
+  if(mbApi)mbApi.initMoba({THREE,scene,SB_SIZE,SB_LIMIT,CELL,toast,groundY,playerPos:()=>({x:playerX,z:playerZ})});
+  if(mbApi){
+    const mbBtn=document.createElement('button');
+    mbBtn.id='mbBtn'; mbBtn.textContent='🏵 王者峡谷';
+    mbBtn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:52px;margin-left:392px;z-index:41;padding:6px 12px;border:2px solid #fff;border-radius:12px;background:#fffdf0e8;color:#40536a;font-size:12px;font-weight:800;box-shadow:0 4px 0 #75b8c2;cursor:pointer;font-family:system-ui,sans-serif';
+    mbBtn.onclick=()=>{ const on=mbApi.toggle(); mbBtn.textContent=on?'🏵 拆除峡谷':'🏵 王者峡谷'; };
+    document.body.appendChild(mbBtn);
+  }
+}else if(netMode==='p2p') startP2P(); else netConnect();
+setInterval(()=>{ if(!SANDBOX&&netMode==='mqtt'&&!netUp){ brokerIdx=(brokerIdx+1)%BROKERS.length; try{ if(client) client.end(true); }catch(e){} client=null; netConnect(); } },20000);
+addEventListener('pagehide',()=>{ if(netUp) pub({t:'leave',id:myId}); });
+let __pubKey='',__pubMoveTs=0,__pubTs=0; // 位置广播：有变化才发，静止后补发250ms让远端速度归零，另每2秒心跳保活
+setInterval(()=>{ if(!netUp)return; const m=posMsg(),now=Date.now();
+  const key=[m.x,m.z,m.ry,m.fy==null?'':m.fy,m.hp==null?'':m.hp,m.maxhp==null?'':m.maxhp,m.kills==null?'':m.kills,m.skin||'',m.ch||'',m.cf==null?'':m.cf,m.sex||'',m.age==null?'':m.age,m.name].join('|');
+  const changed=key!==__pubKey; if(changed)__pubMoveTs=now;
+  if(changed||now-__pubMoveTs<250||now-__pubTs>=2000){ __pubTs=now; pub(m); }
+  __pubKey=key; },100);
+setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ removeRemote(id,g); } }); },2000);
+setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z); g.position.y+=(ty-g.position.y)*.35; g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
+// 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
+function updateRemoteActs(dt){
+  remotes.forEach(g=>{
+    const a=g.userData.act;
+    if(a){ a.t+=dt; const p=Math.min(a.t/a.dur,1);
+      if(a.name==='attack') g.rotation.x=-.7*Math.sin(p*Math.PI);
+      else if(a.name==='storm') g.rotation.y+=dt*9;
+      else if(a.name==='dash') g.rotation.x=-.35*(1-p);
+      else if(a.name==='slam') g.scale.y=1-.35*Math.sin(p*Math.PI);
+      else if(a.name==='ult') g.scale.setScalar(1+.12*Math.sin(p*Math.PI));
+      else if(a.name==='buff') g.scale.setScalar(1+.1*Math.sin(p*Math.PI));
+      if(p>=1){ g.userData.act=null; g.rotation.x=0; g.scale.set(1,1,1); }
+    }
+    else if(g.userData.bump>0){ g.userData.bump=Math.max(0,g.userData.bump-dt*1.6); g.scale.setScalar(1+.25*Math.sin(g.userData.bump*Math.PI)); }
+    else g.scale.setScalar(1);
+  });
+  if(window.__tdTick)try{window.__tdTick(dt)}catch(e){}
+}
+animate();
+__bootStage('进入世界…',100);
+setTimeout(__bootDone,500);
+</script>
+</body>
+</html>

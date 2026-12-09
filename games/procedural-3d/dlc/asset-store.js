@@ -9,6 +9,21 @@ let ctx = null; // {THREE, world, pickables, groundY, toast}
 export function initAssetStore(c) { ctx = c; }
 const T = () => ctx.THREE;
 
+// ---------- 骨骼模型克隆与动画（2026-12-09：带皮肤的 GLB 用 SkeletonUtils 克隆防蒙皮错乱，放置后自动播放动画） ----------
+let skCloneP = null;
+function getSkClone() { // 惰性动态导入，保持本文件可被桩环境当普通脚本评估
+  if (!skCloneP) skCloneP = import('./tower-defense/SkeletonUtils.js').then(m => m.clone);
+  return skCloneP;
+}
+const mixers = []; // 放置模型的 AnimationMixer，主循环每帧 updateAssetMixers(dt) 驱动
+export function updateAssetMixers(dt) {
+  for (let i = mixers.length - 1; i >= 0; i--) {
+    const m = mixers[i];
+    if (!m.__gwG || !m.__gwG.parent) { m.stopAllAction(); mixers.splice(i, 1); continue; } // 物体被拆除/世界重建后回收
+    m.update(dt);
+  }
+}
+
 // ---------- 背包存储（IndexedDB） ----------
 const DB_NAME = 'gw3d_assets', STORE = 'items';
 let bdbP = null;
@@ -117,11 +132,23 @@ export function makePlaced(kind, x, z) {
   const id = kind.slice(2);
   bGet(id).then(rec => {
     if (!rec) return;
-    return loadAssetGlb(rec).then(glb => {
-      const root = glb.scene.clone(true);
+    return loadAssetGlb(rec).then(async glb => {
+      // 带骨骼/动画的模型必须用 SkeletonUtils 克隆（clone(true) 会共享原骨架导致蒙皮错乱）
+      let hasSk = !!(glb.animations && glb.animations.length);
+      if (!hasSk) glb.scene.traverse(n => { if (n.isSkinnedMesh) hasSk = true; });
+      const root = hasSk ? await getSkClone().then(fn => fn(glb.scene)) : glb.scene.clone(true);
       fitModel(root, rec.src && rec.src.scale);
       root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; }); // 克隆与 glbCache 共享几何体，标记防拆除/重建世界时误释放
       g.add(root);
+      if (glb.animations && glb.animations.length) { // 自动播放：优先 Idle/待机，否则第一套
+        try {
+          const mixer = new (T().AnimationMixer)(root);
+          const clip = glb.animations.find(a => /idle|待机/i.test(a.name)) || glb.animations[0];
+          mixer.clipAction(clip).play();
+          mixer.__gwG = g;
+          mixers.push(mixer);
+        } catch (e) { console.warn('放置动画启动失败', e); }
+      }
       const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
     });
   }).catch(e => { if (ctx.toast) ctx.toast('资源加载失败：' + (e && e.message)); });

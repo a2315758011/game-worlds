@@ -241,6 +241,30 @@
           "scale": 1.0
         }
       ]
+    },
+    {
+      "id": "blender-heroes",
+      "name": "AI工坊·战士与噬黯兽",
+      "icon": "⚔️",
+      "desc": "Blender 程序化制作的低模角色：战士带待机/挥砍/受击三套骨骼动画，放置后自动播放待机；四足怪物噬黯兽。自制资源，MIT 授权。",
+      "license": "MIT",
+      "source": "灵光 Blender 工坊（自制，MIT）",
+      "items": [
+        {
+          "id": "warrior",
+          "name": "低模战士",
+          "icon": "🗡",
+          "file": "warrior.glb",
+          "scale": 1.7
+        },
+        {
+          "id": "gloomfang",
+          "name": "噬黯兽",
+          "icon": "🐺",
+          "file": "gloomfang.glb",
+          "scale": 1.2
+        }
+      ]
     }
   ]
 }

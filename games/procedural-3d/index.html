@@ -1821,6 +1821,7 @@ function animate(){
   if(hitStopT>0){ hitStopT-=dt; dt*=.15; }
   if(interactApi)interactApi.keyTick(dt,keys.has('KeyE'));
   updateShadowCull(dt);
+  if(AssetStore)AssetStore.updateAssetMixers(dt); // 资源商店放置的骨骼模型动画驱动
   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
   const strafe=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joyVec.x;
   // 交互冲刺R1：移动加减速——实际速度向目标速度平滑过渡，启停有重量；dash/击退等直接位移不经过此路径
