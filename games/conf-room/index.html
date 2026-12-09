@@ -31,6 +31,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 @media(max-width:700px){#hud{left:12px;top:12px}#modeBtn{right:12px;top:12px;min-width:96px;padding:10px 13px}#resPanel{right:12px;top:62px;width:158px;max-height:45vh;padding:10px}#nudgePad{bottom:16px;gap:5px;padding:6px;max-width:calc(100vw - 20px)}#nudgePad button{width:38px;height:40px;border-radius:11px}#delBtn{right:12px;bottom:16px;padding:11px 13px}#hint{bottom:82px;font-size:10px;padding:8px 12px;max-width:calc(100vw - 24px)}#joy{left:14px;bottom:18px;width:100px;height:100px}#toast{top:62px;font-size:12px}}
 @media(max-width:420px){#nudgePad{gap:4px;padding:5px}#nudgePad button{width:34px;height:38px;font-size:15px}#resPanel{width:146px}#hint{white-space:normal;text-align:center;line-height:1.35}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+#ctxMenu{position:fixed;z-index:14;display:none;flex-direction:column;gap:4px;padding:6px;border:1px solid rgba(255,255,255,.78);border-radius:14px;background:var(--glass-strong);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);box-shadow:var(--shadow);min-width:132px}
+#ctxMenu button{padding:9px 13px;border-radius:10px;border:none;background:transparent;color:#303946;font-size:12px;font-weight:700;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+#ctxMenu button:hover{background:#e8f1ff;color:#0969da}
 </style>
 </head>
 <body>
@@ -47,6 +50,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div id="resPanel">
   <div class="resTitle">场景对象　·　点击选择</div>
 </div>
+<div id="ctxMenu"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
@@ -181,7 +185,43 @@ buildRoom();
 const furniture=[]; // {name, group, circles:[{x,z,r}](局部), home:{x,z,ry}}
 function reg(name,group,circles){
   scene.add(group);
-  furniture.push({name,group,circles,home:{x:group.position.x,z:group.position.z,ry:group.rotation.y}});
+  furniture.push({name,group,circles,grp:null,home:{x:group.position.x,z:group.position.z,ry:group.rotation.y}});
+}
+
+/* ---- 分组（创组/解组）：同组家具拖动/微调/复位整组一起动，相对位置不变 ---- */
+let groupSeq=1;
+let multiSel=[]; // Ctrl+点选的多个家具
+function members(f){return f.grp?furniture.filter(g=>g.grp===f.grp):[f];}
+function updateSelBox(){
+  const list=multiSel.length?[...new Set([selected,...multiSel])].filter(Boolean):[selected].filter(Boolean);
+  if(!list.length){boxHelper.visible=false;return;}
+  const box=new THREE.Box3();
+  list.forEach(f=>box.union(new THREE.Box3().setFromObject(f.group)));
+  boxHelper.box.copy(box);boxHelper.visible=true;
+}
+function toggleMulti(f){
+  if(!f)return;
+  const i=multiSel.indexOf(f);
+  if(i>=0)multiSel.splice(i,1);else multiSel.push(f);
+  selected=f;selectedWall=null;
+  updateSelBox();refreshResPanel();
+}
+function createGroup(list){
+  const items=[...new Set(list.filter(Boolean))];
+  if(items.length<2){toast('先按住 Ctrl 点选至少两个家具，再右键创组');return;}
+  pushHistory();
+  const id='g'+(groupSeq++);
+  items.forEach(f=>f.grp=id);
+  saveLayout();updateSelBox();buildResPanel();
+  toast('已创组（'+items.length+'个）· 拖动其中一个整组一起动');
+}
+function breakGroup(f){
+  const ms=members(f);
+  if(ms.length<2){toast('这个家具不在组里');return;}
+  pushHistory();
+  ms.forEach(m=>m.grp=null);
+  saveLayout();updateSelBox();buildResPanel();
+  toast('已解组');
 }
 
 // 长桌（含线缆与散纸）
@@ -319,7 +359,7 @@ const pt2=new THREE.PointLight(0xf5f7ff,0.3,10);pt2.position.set(0,2.4,2.5);scen
 /* ================= 布局存取 ================= */
 const LAYOUT_KEY='conf-room-layout-v1';
 function saveLayout(){
-  const data=furniture.map(f=>({name:f.name,x:+f.group.position.x.toFixed(3),z:+f.group.position.z.toFixed(3),ry:+f.group.rotation.y.toFixed(3),sx:f.group.scale.x}));
+  const data=furniture.map(f=>({name:f.name,x:+f.group.position.x.toFixed(3),z:+f.group.position.z.toFixed(3),ry:+f.group.rotation.y.toFixed(3),sx:f.group.scale.x,grp:f.grp||null}));
   try{localStorage.setItem(LAYOUT_KEY,JSON.stringify(data));}catch(e){}
 }
 function applyLayout(data){
@@ -331,9 +371,11 @@ function applyLayout(data){
     if(!f)continue;
     f.group.position.x=it.x;f.group.position.z=it.z;f.group.rotation.y=it.ry;
     f.group.scale.x=it.sx===undefined?1:it.sx;
+    f.grp=it.grp||null;
   }
+  furniture.forEach(f=>{if(f.grp){const n=parseInt(String(f.grp).slice(1),10);if(n>=groupSeq)groupSeq=n+1;}});
 }
-function snapshot(){return furniture.map(f=>({name:f.name,x:f.group.position.x,z:f.group.position.z,ry:f.group.rotation.y,sx:f.group.scale.x}));}
+function snapshot(){return furniture.map(f=>({name:f.name,x:f.group.position.x,z:f.group.position.z,ry:f.group.rotation.y,sx:f.group.scale.x,grp:f.grp||null}));}
 const undoStack=[],redoStack=[];
 let pendingSnap=null;
 function pushHistory(){
@@ -442,7 +484,7 @@ function setMode(m){
   }else{
     pill.textContent='🛠 编辑模式';pill.classList.add('edit');
     modeBtn.textContent='🎮 游玩';modeBtn.classList.add('edit');
-    hint.textContent=(isTouch?'点选家具 · 拖动摆放 · 点墙拖动可拉大房间':'中键选中 · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45° · M/⇋ 镜像 · 点墙拖动改房间大小 · Ctrl+Z 撤销 · Ctrl+Y 重做')+' · Tab 切回游玩 · H 隐藏界面';
+    hint.textContent=(isTouch?'点选家具 · 拖动摆放 · 点墙拖动可拉大房间':'中键选中 · Ctrl+中键多选 · 右键创组/解组 · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45° · M/⇋ 镜像 · 点墙拖动改房间大小 · Ctrl+Z 撤销 · Ctrl+Y 重做')+' · Tab 切回游玩 · H 隐藏界面';
     cross.style.display='none';joyEl.style.display='none';delBtn.style.display='block';
     nudgePad.style.display=selected?'flex':'none';
     document.exitPointerLock&&document.exitPointerLock();
@@ -481,8 +523,14 @@ addEventListener('keyup',e=>keys.delete(e.code));
 const ray=new THREE.Raycaster();
 const groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 let selected=null,dragging=false,draggingWall=false,orbiting=false,lastX=0,lastY=0;
+let dragOffsets=null; // 拖动时同组家具相对被抓取者的偏移
+function startDrag(f){
+  pendingSnap=snapshot();
+  dragging=true;
+  dragOffsets=members(f).filter(m=>m!==f).map(m=>({m,dx:m.group.position.x-f.group.position.x,dz:m.group.position.z-f.group.position.z}));
+}
 function select(f){
-  selected=f;selectedWall=null;
+  selected=f;selectedWall=null;multiSel=[];
   if(f){
     boxHelper.visible=true;
     boxHelper.box.setFromObject(f.group);
@@ -509,19 +557,27 @@ function buildResPanel(){
     const b=document.createElement('button');
     b.className='resItem';
     b.dataset.idx=i;
-    b.textContent=f.name;
+    b.textContent=f.name+(f.grp?' ⛓':'');
     b.addEventListener('click',e=>{
       e.stopPropagation();
       if(mode!=='edit')return;
       const it=furniture[+b.dataset.idx];
-      if(it){select(it);toast('已选中：'+it.name+' · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45° · M 镜像');}
+      if(!it)return;
+      if(e.ctrlKey||e.metaKey){
+        toggleMulti(it);
+        toast('已选 '+Math.max(multiSel.length,selected?1:0)+' 个 · 右键可创组/解组');
+      }else{
+        select(it);
+        toast('已选中：'+it.name+' · 拖动移动 · Ctrl+点选多个可创组');
+      }
     });
     panel.appendChild(b);
   });
 }
 function refreshResPanel(){
   document.querySelectorAll('#resPanel .resItem').forEach(b=>{
-    b.classList.toggle('active',!!selected&&selected===furniture[+b.dataset.idx]);
+    const it=furniture[+b.dataset.idx];
+    b.classList.toggle('active',!!it&&((!!selected&&selected===it)||multiSel.includes(it)));
   });
 }
 function pickWall(ev){
@@ -535,11 +591,11 @@ function pickWall(ev){
 function nudge(act){
   if(!selected||mode!=='edit')return;
   pushHistory();
-  const step=0.1,rot=Math.PI/36;
-  if(act==='lx')selected.group.position.x-=step;
-  else if(act==='rx')selected.group.position.x+=step;
-  else if(act==='uz')selected.group.position.z-=step;
-  else if(act==='dz')selected.group.position.z+=step;
+  const step=0.1,rot=Math.PI/36,ms=members(selected);
+  if(act==='lx')ms.forEach(m=>m.group.position.x-=step);
+  else if(act==='rx')ms.forEach(m=>m.group.position.x+=step);
+  else if(act==='uz')ms.forEach(m=>m.group.position.z-=step);
+  else if(act==='dz')ms.forEach(m=>m.group.position.z+=step);
   else if(act==='rq'||act==='re'){
     if(selected.name==='双开门'){
       const d=selected.group.userData;
@@ -552,9 +608,11 @@ function nudge(act){
     selected.group.scale.x=-selected.group.scale.x;
     toast(selected.group.scale.x<0?'已镜像（再按一次恢复）':'已恢复镜像');
   }
-  selected.group.position.x=THREE.MathUtils.clamp(selected.group.position.x,-30,30);
-  selected.group.position.z=THREE.MathUtils.clamp(selected.group.position.z,-30,30);
-  boxHelper.box.setFromObject(selected.group);
+  ms.forEach(m=>{
+    m.group.position.x=THREE.MathUtils.clamp(m.group.position.x,-30,30);
+    m.group.position.z=THREE.MathUtils.clamp(m.group.position.z,-30,30);
+  });
+  updateSelBox();
   saveLayout();
 }
 nudgePad.querySelectorAll('button').forEach(b=>{
@@ -584,7 +642,10 @@ renderer.domElement.addEventListener('pointerdown',ev=>{
     if(ev.button===1){
       ev.preventDefault();
       const f=pickFurniture(ev);
-      if(f)select(f);
+      if(f){
+        if(ev.ctrlKey||ev.metaKey)toggleMulti(f);
+        else select(f);
+      }
       else{
         const w=pickWall(ev);
         if(w)selectWall(w.side);
@@ -592,7 +653,7 @@ renderer.domElement.addEventListener('pointerdown',ev=>{
       }
     }else if(isTouch){
       const f=pickFurniture(ev);
-      if(f){pendingSnap=snapshot();select(f);dragging=true;}
+      if(f){select(f);startDrag(f);}
       else{
         const w=pickWall(ev);
         if(w){selectWall(w.side);draggingWall=true;}
@@ -600,7 +661,7 @@ renderer.domElement.addEventListener('pointerdown',ev=>{
       }
     }else{
       const f=pickFurniture(ev);
-      if(f&&selected===f){pendingSnap=snapshot();dragging=true;}
+      if(f&&selected===f)startDrag(f);
       else if(!f&&selectedWall){
         const w=pickWall(ev);
         if(w&&w.side===selectedWall)draggingWall=true;
@@ -621,9 +682,14 @@ addEventListener('pointermove',ev=>{
       if(pendingSnap){undoStack.push(pendingSnap);pendingSnap=null;if(undoStack.length>80)undoStack.shift();redoStack.length=0;}
       const p=groundPoint(ev);
       if(p){
-        selected.group.position.x=THREE.MathUtils.clamp(p.x,-30,30);
-        selected.group.position.z=THREE.MathUtils.clamp(p.z,-30,30);
-        boxHelper.box.setFromObject(selected.group);
+        const nx=THREE.MathUtils.clamp(p.x,-30,30),nz=THREE.MathUtils.clamp(p.z,-30,30);
+        selected.group.position.x=nx;
+        selected.group.position.z=nz;
+        if(dragOffsets)dragOffsets.forEach(o=>{
+          o.m.group.position.x=THREE.MathUtils.clamp(nx+o.dx,-30,30);
+          o.m.group.position.z=THREE.MathUtils.clamp(nz+o.dz,-30,30);
+        });
+        updateSelBox();
       }
     }else if(draggingWall&&selectedWall){
       const p=groundPoint(ev);
@@ -648,7 +714,7 @@ addEventListener('pointermove',ev=>{
 });
 addEventListener('pointerup',ev=>{
   if(ev.pointerId===lookId)lookId=null;
-  pendingSnap=null;
+  pendingSnap=null;dragOffsets=null;
   if(dragging&&selected)saveLayout();
   if(draggingWall&&selectedWall)saveRoom();
   dragging=false;draggingWall=false;orbiting=false;
@@ -661,8 +727,47 @@ renderer.domElement.addEventListener('wheel',ev=>{
 delBtn.addEventListener('click',()=>{
   if(!selected)return;
   pushHistory();
-  selected.group.position.x=selected.home.x;selected.group.position.z=selected.home.z;selected.group.rotation.y=selected.home.ry;
-  boxHelper.box.setFromObject(selected.group);saveLayout();toast('已复位：'+selected.name);
+  members(selected).forEach(m=>{
+    m.group.position.x=m.home.x;m.group.position.z=m.home.z;m.group.rotation.y=m.home.ry;
+  });
+  updateSelBox();saveLayout();toast('已复位：'+selected.name+(members(selected).length>1?'（整组）':''));
+});
+
+/* ---- 右键菜单：创组 / 解组 ---- */
+const ctxMenu=document.getElementById('ctxMenu');
+function closeCtx(){ctxMenu.style.display='none';}
+function openCtx(x,y){
+  if(!selected)return;
+  const inGroup=members(selected).length>1;
+  const canGroup=multiSel.length>=2;
+  if(!canGroup&&!inGroup)return;
+  ctxMenu.innerHTML='';
+  if(canGroup){
+    const b=document.createElement('button');
+    b.textContent='⛓ 创组（'+multiSel.length+'个）';
+    b.addEventListener('click',()=>{closeCtx();createGroup([selected,...multiSel]);});
+    ctxMenu.appendChild(b);
+  }
+  if(inGroup){
+    const b=document.createElement('button');
+    b.textContent='✂ 解组';
+    b.addEventListener('click',()=>{closeCtx();breakGroup(selected);});
+    ctxMenu.appendChild(b);
+  }
+  ctxMenu.style.left=Math.min(x,innerWidth-150)+'px';
+  ctxMenu.style.top=Math.min(y,innerHeight-110)+'px';
+  ctxMenu.style.display='flex';
+}
+addEventListener('pointerdown',e=>{if(!ctxMenu.contains(e.target))closeCtx();},true);
+renderer.domElement.addEventListener('contextmenu',ev=>{
+  ev.preventDefault();
+  if(mode!=='edit')return;
+  const f=pickFurniture(ev);
+  if(f){
+    if((ev.ctrlKey||ev.metaKey)&&f!==selected&&!multiSel.includes(f))toggleMulti(f);
+    else if(!selected&&multiSel.length===0&&f!==selected)select(f);
+  }
+  openCtx(ev.clientX,ev.clientY);
 });
 
 /* ---- 触屏：左摇杆 ---- */
@@ -721,7 +826,7 @@ buildResPanel();
 setMode('play');
 toast('Tab 键随时切换 编辑 / 游玩');
 // 调试/自动化出口
-window.__conf={furniture,cam,renderer,setMode,select,saveLayout,loadLayout};
+window.__conf={furniture,cam,renderer,setMode,select,saveLayout,loadLayout,toggleMulti,createGroup,breakGroup,members,get multiSel(){return multiSel;}};
 </script>
 </body>
 </html>
