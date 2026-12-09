@@ -149,41 +149,70 @@ const factionFrames=[
   [[27,4,136,282],[209,4,152,282],[384,48,182,238],[574,42,182,244],[775,4,160,282]],
   [[28,294,133,282],[213,294,144,282],[384,307,182,269],[574,318,182,258],[786,294,137,282]]
 ];
+// Relative hip height and the dividing line between the two legs in each drawing.
+const streetJoints=[[.59,.52],[.66,.55],[.61,.55]];
+const factionJoints=[
+  [[.72,.52],[.82,.53],[.72,.51],[.81,.55],[.64,.52]],
+  [[.72,.58],[.79,.48],[.64,.57],[.75,.54],[.66,.51]]
+];
 
-function drawStreetPortrait(c,x,y,scale,portrait,walk,facing){
+function drawStreetPortrait(c,x,y,scale,portrait,gait,facing){
   const texture=streetPortraits[portrait];
   if(!texture?.naturalWidth){
-    person(c,x,y,scale,-1,0,0,0,walk,facing);
+    person(c,x,y,scale,-1,0,0,0,0,facing);
     return;
   }
-  drawPortrait(c,x,y,scale,texture,[0,0,texture.naturalWidth,texture.naturalHeight],walk,facing);
+  drawPortrait(c,x,y,scale,texture,[0,0,texture.naturalWidth,texture.naturalHeight],streetJoints[portrait],gait,facing);
 }
-function drawFactionPortrait(c,x,y,scale,type,set,walk,facing,t){
+function drawFactionPortrait(c,x,y,scale,type,set,gait,facing,t){
   if(!factionPortraits.naturalWidth){
-    person(c,x,y,scale,type,type+1,0,t,walk,facing);
+    person(c,x,y,scale,type,type+1,0,t,0,facing);
     return;
   }
   ellipse(c,x,y,23*scale,8*scale,null,factions[type].color,3*scale);
-  drawPortrait(c,x,y,scale,factionPortraits,factionFrames[set][type],walk,facing);
+  drawPortrait(c,x,y,scale,factionPortraits,factionFrames[set][type],factionJoints[set][type],gait,facing);
   c.save();c.translate(x,y);c.scale(scale,scale);
   particles(c,type,t);
   badge(c,type,0,-102,.72);
   c.restore();
 }
-function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],walk,facing){
+function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],joints,gait,facing){
   const height=88,width=height*sw/sh;
   c.save();
   c.translate(x,y);
   c.scale(scale*facing,scale);
   ellipse(c,0,0,18,5,"#29282248");
-  c.translate(0,-Math.abs(walk)*1.5);
-  c.rotate(walk*.032);
-  // A small shear below the hips gives the original standing artwork a step.
-  const split=Math.round(sh*.64), upper=height*split/sh;
-  c.drawImage(texture,sx,sy,sw,split,-width/2,-height,width,upper);
-  c.transform(1,0,walk*.15,1,0,0);
-  c.drawImage(texture,sx,sy+split,sw,sh-split,
-    -width/2+walk*.15*(height-upper),upper-height,width,height-upper);
+  if(!gait?.strength){
+    c.drawImage(texture,sx,sy,sw,sh,-width/2,-height,width,height);
+    c.restore();
+    return;
+  }
+  const [hipRatio,boundary]=joints;
+  const {phase,strength}=gait;
+  const hip=Math.round(sh*hipRatio),knee=Math.round((hip+sh*.93)/2),ankle=Math.round(sh*.93);
+  const split=Math.round(sw*boundary);
+  const stride=Math.cos(phase)*strength;
+  c.translate(0,-Math.abs(stride)*1.1);
+  c.rotate(stride*.018);
+  c.scale(height/sh,height/sh);
+  c.translate(-sw/2,-sh);
+  for(const leg of [1,0]){
+    const step=phase+leg*Math.PI;
+    const reach=Math.cos(step)*strength*sh*.058;
+    const lift=Math.max(0,Math.sin(step))*strength*sh;
+    const points=[[hip,0,0],[knee,reach*.46+lift*.055,-lift*.017],[ankle,reach,-lift*.046],[sh,reach,-lift*.046]];
+    const left=leg?split:0,right=leg?sw:split;
+    for(let n=0;n<points.length-1;n++){
+      const [start,dx,dy]=points[n],[end,nextX,nextY]=points[n+1];
+      const length=end-start;
+      c.save();
+      c.translate(dx,start+dy);
+      c.transform(1,0,(nextX-dx)/length,1+(nextY-dy)/length,0,0);
+      c.drawImage(texture,sx+left,sy+start,right-left,length,left,0,right-left,length);
+      c.restore();
+    }
+  }
+  c.drawImage(texture,sx,sy,sw,hip+1,0,0,sw,hip+1);
   c.restore();
 }
 function neutralReporter(c,walk) {
@@ -363,6 +392,7 @@ let state;
 let streetStart=0;
 let streetPeople=[];
 let streetPointer=null;
+let streetMoment={};
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 function newRun(){
   state={day:1,phase:"day",traffic:12,trust:70,stability:80,album:[],selected:0,mode:"wide",title:0,outlet:0,lean:[0,0,0,0,0],published:false,corrected:false,last:""};
@@ -375,15 +405,24 @@ function cast(day,seconds) {
     const travel=Math.sin(angle);
     const speed=Math.cos(angle);
     const facing=speed*dx<0?-1:1;
-    const walk=reduced.matches?0:Math.sin((seconds*1.9+offset)*Math.PI*2)*Math.abs(speed);
+    const gait={phase:seconds*8.8+offset,strength:reduced.matches?0:Math.abs(speed)};
     const shift=(day-1)*6;
-    return {x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,walk,facing,portrait,set};
+    return {x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,gait,facing,portrait,set};
   });
+}
+const reactions=[0,.12,.65,1.25,2.4];
+function streetReaction(day,seconds){
+  const sinceCollision=seconds%9-(4.8+(day-1)*.13);
+  return {
+    elapsed:sinceCollision,
+    bag:sinceCollision>=0&&sinceCollision<2.45
+  };
 }
 function enterStreet(){
   streetStart=performance.now();
   streetPeople=cast(state.day,0);
   streetPointer=null;
+  streetMoment=streetReaction(state.day,0);
 }
 function streetPosition(e){
   const rect=e.currentTarget.getBoundingClientRect();
@@ -424,14 +463,20 @@ function drawWorld(c,shot,t,showEmotion) {
     wasUnstable=unstable;
   }
   c.drawImage(backdrop,0,0);
-  shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,walk,facing,portrait,set},i})=>{
+  shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,gait,facing,portrait,set},i})=>{
     const type=shot.lean[i];
-    if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,walk,facing);
-    else drawFactionPortrait(c,x,y,1.02,type,set,walk,facing,t);
-    if(type<0 && showEmotion)emotion(c,i,x,y-98,.95);
+    if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
+    else drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
+    const elapsed=shot.moment.elapsed-reactions[i];
+    if(type<0&&showEmotion&&elapsed>=0&&elapsed<1.65){
+      const fade=Math.min(1,elapsed*8,(1.65-elapsed)*5);
+      c.save();c.globalAlpha=fade;emotion(c,i,x,y-100,.95);c.restore();
+    }
   });
-  poly(c,"#565551",[[445,296],[460,295],[464,304],[448,307]],"#45443f");
-  stroke(c,"#aca697",2,[449,296],[449,291],[456,291],[457,296]);
+  if(shot.moment.bag){
+    poly(c,"#565551",[[445,296],[460,295],[464,304],[448,307]],"#45443f");
+    stroke(c,"#aca697",2,[449,296],[449,291],[456,291],[457,296]);
+  }
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const homeScene=$("intro-scene").getContext("2d");
@@ -483,9 +528,10 @@ function frame(ms=0){
     homeScene.drawImage(homeBackdrop,0,0);
     person(homeScene,x,350-(x-448)*.15,2.75,-1,5,3,t,stride,Math.cos(track)<0?-1:1);
   }else if(state.phase==="day"){
-    const seconds=reduced.matches?0:Math.max(0,(ms-streetStart)/1000);
-    streetPeople=cast(state.day,seconds);
-    drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople},t,true);
+    const seconds=Math.max(0,(ms-streetStart)/1000);
+    streetPeople=cast(state.day,reduced.matches?0:seconds);
+    streetMoment=streetReaction(state.day,seconds);
+    drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
     const subject=streetPointer&&subjectAt(streetPointer);
     if(subject&&!state.album.some(shot=>shot.id===subject.event))drawViewfinder(scene,subject);
   }
@@ -506,7 +552,7 @@ function capture(i){
   if(state.album.some(shot=>shot.id===i)){message("这件事已拍摄。");return;}
   const subjects=streetPeople.filter(person=>person.event===i);
   const focus=subjects.reduce(([x,y],p)=>[x+p.x/subjects.length,y+p.y/subjects.length],[0,0]);
-  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,focus});
+  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment,focus});
   render("已拍摄 · "+events[i].name);
 }
 function photo(canvas,shot,mode,frame=false){
