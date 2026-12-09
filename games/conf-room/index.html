@@ -323,6 +323,15 @@ const EYE=1.6;
 const keys=new Set();
 // 编辑：环绕相机
 const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
+const isTouch=matchMedia('(pointer:coarse)').matches;
+/* ---- 界面开关：H 键隐藏/显示顶部按钮和提示条（电脑默认隐藏，手机默认显示） ---- */
+let hudVisible=isTouch;
+function applyHud(){
+  const show=hudVisible?'block':'none';
+  pill.style.display=show;
+  hint.style.display=show;
+  document.getElementById('modeBtn').style.display=show;
+}
 
 const pill=document.getElementById('modePill'),hint=document.getElementById('hint'),
       cross=document.getElementById('cross'),toastEl=document.getElementById('toast'),
@@ -339,23 +348,25 @@ function setMode(m){
   if(m==='play'){
     pill.textContent='🎮 游玩模式';pill.classList.remove('edit');
     modeBtn.textContent='🛠 编辑';modeBtn.classList.remove('edit');
-    hint.textContent=(isTouch?'左摇杆走动 · 右侧拖动转视角':'点击画面锁定鼠标 · WASD 走动 · Shift 加速')+' · Tab 切换编辑';
+    hint.textContent=(isTouch?'左摇杆走动 · 右侧拖动转视角':'点击画面锁定鼠标 · WASD 走动 · Shift 加速')+' · Tab 切换编辑 · H 隐藏界面';
     cross.style.display='block';joyEl.style.display=isTouch?'block':'none';delBtn.style.display='none';nudgePad.style.display='none';
     select(null);document.exitPointerLock&&document.exitPointerLock();
   }else{
     pill.textContent='🛠 编辑模式';pill.classList.add('edit');
     modeBtn.textContent='🎮 游玩';modeBtn.classList.add('edit');
-    hint.textContent=(isTouch?'点选家具 · 拖动摆放':'点击选中家具 · 拖动摆放 · 方向键微调 · Q/E 微转 · R 转45° · Ctrl+Z 撤销 · Ctrl+Y 重做 · 空白处拖动转视角 · 滚轮缩放')+' · Tab 切回游玩';
+    hint.textContent=(isTouch?'点选家具 · 拖动摆放':'点击选中家具 · 拖动摆放 · 方向键微调 · Q/E 微转 · R 转45° · Ctrl+Z 撤销 · Ctrl+Y 重做')+' · Tab 切回游玩 · H 隐藏界面';
     cross.style.display='none';joyEl.style.display='none';delBtn.style.display='block';
     nudgePad.style.display=selected?'flex':'none';
     document.exitPointerLock&&document.exitPointerLock();
   }
+  applyHud();
 }
 document.getElementById('modeBtn').addEventListener('click',()=>setMode(mode==='play'?'edit':'play'));
 addEventListener('keydown',e=>{
   if(e.key==='Tab'){e.preventDefault();setMode(mode==='play'?'edit':'play');toast(mode==='play'?'已切换：游玩模式':'已切换：编辑模式（改动自动保存）');return;}
   if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();redo();return;}
+  if(e.code==='KeyH'&&!e.ctrlKey&&!e.metaKey){hudVisible=!hudVisible;applyHud();toast(hudVisible?'界面已显示':'界面已隐藏，按 H 恢复');return;}
   keys.add(e.code);
   if(mode==='edit'&&e.code==='KeyR'&&selected){pushHistory();selected.group.rotation.y+=Math.PI/4;saveLayout();}
   if(mode==='edit'&&selected){
@@ -474,7 +485,6 @@ delBtn.addEventListener('click',()=>{
 });
 
 /* ---- 触屏：左摇杆 ---- */
-const isTouch=matchMedia('(pointer:coarse)').matches;
 let joyId=null,lookId=null,joyVec={x:0,y:0};
 joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);moveJoy(e);});
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
