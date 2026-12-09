@@ -103,7 +103,7 @@
   /* 通用 hide：非弹层元素（如结算屏按钮）也能正确隐藏（2026-12-07 美术专场R2修复） */
   .hide { display: none; }
   /* 二级弹层（菜单/对局之上）：实底防透字，底层文字不再与弹层内容叠压（2026-12-07 美术专场修复②） */
-  #upgradeOv, #relicOv, #evoOv, #simOv, #libOv, #codexOv, #result {
+  #upgradeOv, #relicOv, #evoOv, #simOv, #libOv, #codexOv, #statsOv, #result {
     background: radial-gradient(ellipse at 50% 30%, rgba(23,37,84,0.97), rgba(7,11,24,0.99));
   }
   .overlay h1 {
@@ -218,6 +218,7 @@
       <button class="ghost" id="libBtn">📚 我的关卡</button>
       <button class="ghost" id="simBtn">🔬 阵容模拟</button>
       <button class="ghost" id="codexBtn">📖 敌人图鉴</button>
+      <button class="ghost" id="statsBtn">📊 战绩</button>
     </div>
     <div class="stats"><a href="editor.html" style="color:#38bdf8;text-decoration:none;">🎨 打开地图编辑器</a></div>
     <div id="mpBox">
@@ -273,6 +274,14 @@
     <h2 style="font-size:26px;letter-spacing:2px;">📖 敌人图鉴 · 战斗情报</h2>
     <div id="codexList"></div>
     <button class="ghost" id="codexCloseBtn">关闭</button>
+  </div>
+
+  <div id="statsOv" class="overlay hide">
+    <h2 style="font-size:26px;letter-spacing:2px;">📊 战绩 · 最近对局</h2>
+    <div class="sub" id="statsSummary" style="max-width:400px"></div>
+    <div id="statsList" style="max-width:400px;width:100%;max-height:46vh;overflow-y:auto;font-size:13px;color:#cbd5e1;line-height:1.9"></div>
+    <button class="ghost" id="statsCopyBtn">📋 复制战绩数据（发给灵光可帮你分析平衡）</button>
+    <button class="ghost" id="statsCloseBtn">关闭</button>
   </div>
 
   <div id="result" class="overlay hide">

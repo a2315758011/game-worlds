@@ -1683,6 +1683,7 @@ function startGame() {
 }
 function finish(win) {
   G.screen = 'result';
+  recordMatch(win); // 战绩统计（2026-12-09）：每局结束本地记录，菜单「📊 战绩」可查看/复制
   // 动态难度（2026-12-06 P1）：赢了升档、早期失利降档，影响后续怪物血量
   if (win) G.save.dd = Math.min(DD_RANGE, (G.save.dd || 0) + 1);
   else if (G.wave < 6) G.save.dd = Math.max(-DD_RANGE, (G.save.dd || 0) - 1);
@@ -1880,6 +1881,45 @@ function renderLib() {
 // ---------- 敌人图鉴（OVERNIGHT-002 G7） ----------
 $('codexBtn').onclick = () => { SFX.click(); renderCodex(); $('codexOv').classList.remove('hide'); };
 $('codexCloseBtn').onclick = () => { SFX.click(); $('codexOv').classList.add('hide'); };
+
+// ---------- 战绩统计（2026-12-09）：本地记录每局关键数据，平衡观察不依赖口头反馈 ----------
+const STATS_KEY = 'bhero_stats_v1';
+function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY) || '[]'); } catch (e) { return []; } }
+function recordMatch(win) {
+  try {
+    const arr = loadStats();
+    const mode = G.cmap ? '自定义图' : G.endless ? '无尽' : G.mp.coop ? '合作' : G.mp.coopInd ? '独立合作' : G.mp.dual ? '双路线' : G.mp.on ? '1V1' : '经典';
+    arr.push({
+      t: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      mode, wave: G.wave, kills: G.kills, win: win ? 1 : 0, life: G.life,
+      deck: [...G.deck].join(','), dd: G.save.dd || 0,
+    });
+    while (arr.length > 50) arr.shift();
+    localStorage.setItem(STATS_KEY, JSON.stringify(arr));
+  } catch (e) { /* 战绩记录失败不影响游戏 */ }
+}
+function renderStats() {
+  const arr = loadStats();
+  const recent = arr.slice(-10);
+  const avgWave = recent.length ? (recent.reduce((a, b) => a + b.wave, 0) / recent.length).toFixed(1) : '-';
+  const winRate = recent.length ? Math.round(recent.reduce((a, b) => a + b.win, 0) / recent.length * 100) : 0;
+  $('statsSummary').textContent = recent.length
+    ? `最近 ${recent.length} 局：平均到达 ${avgWave} 波 · 胜率 ${winRate}%（共记录 ${arr.length} 局）`
+    : '还没有对局记录，打完一局就会出现在这里';
+  $('statsList').innerHTML = [...recent].reverse().map(m =>
+    `<div style="text-align:left;background:rgba(15,23,42,0.7);border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:6px 12px;margin:4px 0">
+      ${m.win ? '<b style="color:#fbbf24">🏆</b>' : '<b style="color:#f43f5e">💀</b>'} ${m.mode} · 到达 <b>${m.wave}</b> 波 · 击杀 <b>${m.kills}</b> · 剩余生命 ${m.life}
+      <small style="color:#64748b"> · ${m.t} · 难度档${m.dd >= 0 ? '+' : ''}${m.dd}</small>
+    </div>`).join('');
+}
+$('statsBtn').onclick = () => { SFX.click(); renderStats(); $('statsOv').classList.remove('hide'); };
+$('statsCloseBtn').onclick = () => { SFX.click(); $('statsOv').classList.add('hide'); };
+$('statsCopyBtn').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(loadStats()));
+    toast('📋 战绩数据已复制，粘贴发给灵光就能帮你分析', 3000);
+  } catch (e) { toast('复制失败：' + e.message, 3000); }
+};
 function renderCodex() {
   const box = $('codexList');
   const sec = (t) => `<div style="margin:10px 0 4px;font-weight:bold;color:#fbbf24">${t}</div>`;
