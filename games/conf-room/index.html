@@ -24,7 +24,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #nudgePad{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:6;display:none;gap:8px}
 #nudgePad button{width:44px;height:44px;border-radius:10px;border:none;background:#1c1e22d8;color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px #0004}
 #nudgePad button:active{background:#b9821ee8}
-#resPanel{position:fixed;right:18px;top:64px;z-index:6;display:none;flex-direction:column;gap:6px;padding:10px 10px 8px;border-radius:12px;background:#1c1e22d8;box-shadow:0 2px 8px #0004;min-width:112px}
+#resPanel{position:fixed;right:18px;top:64px;z-index:6;display:none;flex-direction:column;gap:6px;padding:10px 10px 8px;border-radius:12px;background:#1c1e22d8;box-shadow:0 2px 8px #0004;min-width:112px;max-height:60vh;overflow-y:auto}
 #resPanel .resTitle{color:#fff;font-size:12px;font-weight:800;letter-spacing:1px;padding:0 4px 2px}
 #resPanel .resItem{padding:8px 12px;border-radius:8px;border:none;background:#ffffff18;color:#e8e8e8;font-size:13px;font-weight:700;cursor:pointer;text-align:left}
 #resPanel .resItem:hover{background:#ffffff30}
@@ -44,8 +44,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <button id="modeBtn">🛠 编辑</button>
 <div id="resPanel">
   <div class="resTitle">📋 资源表</div>
-  <button class="resItem" data-name="双开门">🚪 双开门</button>
-  <button class="resItem" data-name="玻璃门">🚪 玻璃门</button>
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
@@ -468,20 +466,29 @@ function selectWall(side){
   refreshResPanel();
   toast('拖动或按方向键移动这面墙，相邻墙自动延伸');
 }
-/* ---- 资源表：点条目直接选中对应家具 ---- */
-function refreshResPanel(){
-  document.querySelectorAll('#resPanel .resItem').forEach(b=>{
-    b.classList.toggle('active',!!selected&&selected.name===b.dataset.name);
+/* ---- 资源表：动态列出全部家具，点条目直接选中 ---- */
+function buildResPanel(){
+  const panel=document.getElementById('resPanel');
+  panel.querySelectorAll('.resItem').forEach(b=>b.remove());
+  furniture.forEach((f,i)=>{
+    const b=document.createElement('button');
+    b.className='resItem';
+    b.dataset.idx=i;
+    b.textContent=f.name;
+    b.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(mode!=='edit')return;
+      const it=furniture[+b.dataset.idx];
+      if(it){select(it);toast('已选中：'+it.name+' · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45° · M 镜像');}
+    });
+    panel.appendChild(b);
   });
 }
-document.querySelectorAll('#resPanel .resItem').forEach(b=>{
-  b.addEventListener('click',e=>{
-    e.stopPropagation();
-    if(mode!=='edit')return;
-    const f=furniture.find(x=>x.name===b.dataset.name);
-    if(f){select(f);toast('已选中：'+b.dataset.name+' · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45°');}
+function refreshResPanel(){
+  document.querySelectorAll('#resPanel .resItem').forEach(b=>{
+    b.classList.toggle('active',!!selected&&selected===furniture[+b.dataset.idx]);
   });
-});
+}
 function pickWall(ev){
   const r=renderer.domElement.getBoundingClientRect();
   const nx=((ev.clientX-r.left)/r.width)*2-1, ny=-((ev.clientY-r.top)/r.height)*2+1;
@@ -493,7 +500,7 @@ function pickWall(ev){
 function nudge(act){
   if(!selected||mode!=='edit')return;
   pushHistory();
-  const step=0.1,rot=Math.PI/36,half=0.3;
+  const step=0.1,rot=Math.PI/36;
   if(act==='lx')selected.group.position.x-=step;
   else if(act==='rx')selected.group.position.x+=step;
   else if(act==='uz')selected.group.position.z-=step;
@@ -510,8 +517,8 @@ function nudge(act){
     selected.group.scale.x=-selected.group.scale.x;
     toast(selected.group.scale.x<0?'已镜像（再按一次恢复）':'已恢复镜像');
   }
-  selected.group.position.x=THREE.MathUtils.clamp(selected.group.position.x,room.xL+half,room.xR-half);
-  selected.group.position.z=THREE.MathUtils.clamp(selected.group.position.z,room.zB+half,room.zF-half);
+  selected.group.position.x=THREE.MathUtils.clamp(selected.group.position.x,-30,30);
+  selected.group.position.z=THREE.MathUtils.clamp(selected.group.position.z,-30,30);
   boxHelper.box.setFromObject(selected.group);
   saveLayout();
 }
@@ -579,9 +586,8 @@ addEventListener('pointermove',ev=>{
       if(pendingSnap){undoStack.push(pendingSnap);pendingSnap=null;if(undoStack.length>80)undoStack.shift();redoStack.length=0;}
       const p=groundPoint(ev);
       if(p){
-        const half=0.3;
-        selected.group.position.x=THREE.MathUtils.clamp(p.x,room.xL+half,room.xR-half);
-        selected.group.position.z=THREE.MathUtils.clamp(p.z,room.zB+half,room.zF-half);
+        selected.group.position.x=THREE.MathUtils.clamp(p.x,-30,30);
+        selected.group.position.z=THREE.MathUtils.clamp(p.z,-30,30);
         boxHelper.box.setFromObject(selected.group);
       }
     }else if(draggingWall&&selectedWall){
@@ -676,6 +682,7 @@ function tick(){
   renderer.render(scene,cam);
 }
 tick();
+buildResPanel();
 setMode('play');
 toast('Tab 键随时切换 编辑 / 游玩');
 // 调试/自动化出口
