@@ -24,6 +24,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #nudgePad{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:6;display:none;gap:8px}
 #nudgePad button{width:44px;height:44px;border-radius:10px;border:none;background:#1c1e22d8;color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px #0004}
 #nudgePad button:active{background:#b9821ee8}
+#resPanel{position:fixed;right:18px;top:64px;z-index:6;display:none;flex-direction:column;gap:6px;padding:10px 10px 8px;border-radius:12px;background:#1c1e22d8;box-shadow:0 2px 8px #0004;min-width:112px}
+#resPanel .resTitle{color:#fff;font-size:12px;font-weight:800;letter-spacing:1px;padding:0 4px 2px}
+#resPanel .resItem{padding:8px 12px;border-radius:8px;border:none;background:#ffffff18;color:#e8e8e8;font-size:13px;font-weight:700;cursor:pointer;text-align:left}
+#resPanel .resItem:hover{background:#ffffff30}
+#resPanel .resItem.active{background:#b9821ee8;color:#fff}
 </style>
 </head>
 <body>
@@ -37,6 +42,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 <button id="delBtn">↩ 复位选中</button>
 <button id="modeBtn">🛠 编辑</button>
+<div id="resPanel">
+  <div class="resTitle">📋 资源表</div>
+  <button class="resItem" data-name="双开门">🚪 双开门</button>
+  <button class="resItem" data-name="玻璃门">🚪 玻璃门</button>
+</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 <script type="module">
@@ -360,12 +370,14 @@ const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
 const isTouch=matchMedia('(pointer:coarse)').matches;
 /* ---- 界面开关：H 键隐藏/显示顶部按钮和提示条（电脑默认隐藏，手机默认显示） ---- */
 let hudVisible=isTouch;
+let resPanelVisible=true; // 资源表默认显示（编辑模式），H 键随界面一起隐藏/恢复
 function applyHud(){
   const show=hudVisible?'block':'none';
   pill.style.display=show;
   hint.style.display=show;
   document.getElementById('modeBtn').style.display=show;
   cross.style.display=(hudVisible&&mode==='play')?'block':'none';
+  document.getElementById('resPanel').style.display=(mode==='edit'&&resPanelVisible)?'flex':'none';
 }
 
 const pill=document.getElementById('modePill'),hint=document.getElementById('hint'),
@@ -401,7 +413,7 @@ addEventListener('keydown',e=>{
   if(e.key==='Tab'){e.preventDefault();setMode(mode==='play'?'edit':'play');toast(mode==='play'?'已切换：游玩模式':'已切换：编辑模式（改动自动保存）');return;}
   if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();redo();return;}
-  if(e.code==='KeyH'&&!e.ctrlKey&&!e.metaKey){hudVisible=!hudVisible;applyHud();toast(hudVisible?'界面已显示':'界面已隐藏，按 H 恢复');return;}
+  if(e.code==='KeyH'&&!e.ctrlKey&&!e.metaKey){hudVisible=!hudVisible;resPanelVisible=hudVisible;applyHud();toast(hudVisible?'界面已显示':'界面已隐藏，按 H 恢复');return;}
   keys.add(e.code);
   if(mode==='edit'&&e.code==='KeyR'&&selected){pushHistory();selected.group.rotation.y+=Math.PI/4;saveLayout();}
   if(mode==='edit'&&selectedWall&&!e.ctrlKey&&!e.metaKey){
@@ -437,14 +449,30 @@ function select(f){
   }
   delBtn.style.display=(mode==='edit')?'block':'none';
   nudgePad.style.display=(mode==='edit'&&f)?'flex':'none';
+  refreshResPanel();
 }
 function selectWall(side){
   selected=null;selectedWall=side;
   const m=wallMesh(side);
   if(m){boxHelper.visible=true;boxHelper.box.setFromObject(m);}
   delBtn.style.display='none';nudgePad.style.display='none';
+  refreshResPanel();
   toast('拖动或按方向键移动这面墙，相邻墙自动延伸');
 }
+/* ---- 资源表：点条目直接选中对应家具 ---- */
+function refreshResPanel(){
+  document.querySelectorAll('#resPanel .resItem').forEach(b=>{
+    b.classList.toggle('active',!!selected&&selected.name===b.dataset.name);
+  });
+}
+document.querySelectorAll('#resPanel .resItem').forEach(b=>{
+  b.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(mode!=='edit')return;
+    const f=furniture.find(x=>x.name===b.dataset.name);
+    if(f){select(f);toast('已选中：'+b.dataset.name+' · 左键拖动移动 · 方向键微调 · Q/E 微转(门=开合) · R 转45°');}
+  });
+});
 function pickWall(ev){
   const r=renderer.domElement.getBoundingClientRect();
   const nx=((ev.clientX-r.left)/r.width)*2-1, ny=-((ev.clientY-r.top)/r.height)*2+1;
