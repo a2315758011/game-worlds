@@ -474,6 +474,14 @@ forestCrowns.count=forestCount*3;
 forestCrowns.receiveShadow=true;
 ground.add(forestTrunks,forestCrowns);
 
+const deepForestMonsters=[[-34,141],[-18,145],[2,149],[20,143],[-49,151],[35,151]].map(([x,z])=>makeMonster(x,z));
+const hunter=person(-31,151,mat(0x343b3b),'resident',27,ground);
+hunter.g.rotation.y=Math.PI*.82;
+hunter.g.scale.setScalar(1.12);
+// 深色兜帽、旧披风与背包，让偷猎者在浓雾中仍有可辨认轮廓。
+oval(hunter.g,mat(0x252b2d),0,1.58,-.11,.27,.19,.24);
+oval(hunter.g,mat(0x4a493e),0,.96,-.19,.31,.38,.16);
+box(.22,.91,-.22,.2,.31,.18,mat(0x514536),hunter.g);
 function markerLabel(parent,x,y,z,label){
  const canvas=document.createElement('canvas');
  canvas.width=320;canvas.height=64;
@@ -979,7 +987,7 @@ const forestHaze=new THREE.Fog(0x9baca7,12,56);
 const skyDay=new THREE.Color(0xeaf0ee),cloudDay=new THREE.Color(0xaacfee),skyNight=new THREE.Color(0x222d49);
 const fogDay=new THREE.Color(0xaebeb4),fogNight=new THREE.Color(0x2a3348);
 const sunDay=new THREE.Color(0xffedcf),sunNight=new THREE.Color(0xaabcfb);
-const cycleSeconds=180;
+const cycleSeconds=360; // 白天 3 分钟，夜晚 3 分钟；完整昼夜循环 6 分钟
 let daylight=1;
 const clockLabel=document.createElement('small');
 clockLabel.style.display='block';
@@ -1779,6 +1787,7 @@ const conversations=[
   return expedition.cabinLoot?'你找到了守林人的暗匣。那间黑屋现在还能用来歇脚，别站在门外等天亮。':'从村后进迷雾森林，到了岔路往西，再沿林脊走。最深处有一座黑屋，门朝小路开。旧守林人在里面留了一只暗匣。';
  }}
 ];
+let hunterMet=false;
 const villagerLines=[
  ['村民小满','从我们村后那条土路一直向前，就到迷雾森林。雾里看不远，跟着小路走最稳当。'],
  ['木匠老松','村口的传送门通往浮岛。钥匙能免费开启，攒够 300 金币也可以买门票。'],
@@ -1786,7 +1795,7 @@ const villagerLines=[
  ['向导青石','要找浮岛钥匙，就到森林最深处找箱子。金色的门票和钥匙，带着任意一样就够。'],
  ['村民知夏','沿这条横路走到水边，你会看见粉墙、灰瓦和风车。水屋掌柜认识从前的守林人。']
 ];
-for(const [i,npc] of lowerNPCs.entries()){
+conversations.push({npc:hunter,name:'森林深处的偷猎者',talk:()=>{\n if(!hunterMet){hunterMet=true;return '别再往前了。你已经看见国王和皇后的秘密，对吗？我曾是王宫的首席猎手，也是那场计划的执行者。后来我发现，他们要用地面所有生命为天空核心续命……我逃了出来，躲进迷雾森林。';}\n return '我知道小岛真正的来历，也知道王室计划的最后一步。但这里的怪物越来越多，它们在守着核心的旧入口。找到森林最深处的石碑，再回来找我。';\n }});\nfor(const [i,npc] of lowerNPCs.entries()){
  const [name,line]=villagerLines[i];
  conversations.push({npc,name,talk:()=>line});
 }
@@ -1954,15 +1963,15 @@ function updateMonsters(time,dt){
  if(!onGround||!dialog.hidden)return;
  hitCooldown=Math.max(0,hitCooldown-dt);
  const p=hero.g.position;
- for(const {monster:m} of treasures){
+ for(const {monster:m} of [...treasures,...deepForestMonsters.map(monster=>({monster}))]){
   const b=m.body;
   const d=distanceTo(p,b.position.x,b.position.z);
-  const chase=d<11&&distanceTo(b.position,m.x,m.z)<18&&distanceTo(p,m.x,m.z)<19;
+  const depth=THREE.MathUtils.clamp((m.z-105)/48,0,1);\n  const chase=d<11+depth*5&&distanceTo(b.position,m.x,m.z)<18+depth*4&&distanceTo(p,m.x,m.z)<19+depth*5;
   const x=chase?p.x:m.x+Math.sin(time*.6+m.phase)*2.5;
   const z=chase?p.z:m.z+Math.cos(time*.6+m.phase)*2.5;
   const gap=distanceTo(b.position,x,z);
   if(gap>.12){
-   const step=Math.min(gap,dt*(chase?7.3:3.1));
+   const step=Math.min(gap,dt*(chase?7.3+depth*2.1:3.1+depth*.7));
    b.rotation.y=Math.atan2(x-b.position.x,z-b.position.z);
    b.position.x+=(x-b.position.x)*step/gap;
    b.position.z+=(z-b.position.z)*step/gap;
@@ -2027,7 +2036,7 @@ placeHero(ground,villageStart);
 document.querySelector('#tip strong').textContent='森林村庄 · 地面大陆';
 document.querySelector('#tip small').textContent='WASD / 方向键移动 · E 互动 · 鼠标旋转';
 refreshStatus();
-showNotice('沿村道穿过山村，进入森林寻找钥匙或金币。登岛关口在村口。');
+showNotice('昼夜各持续 3 分钟。深入迷雾森林，怪物会越来越多；找到偷猎者，揭开王室阴谋与小岛真相。');
 const overviewButton=document.createElement('button');
 overviewButton.textContent='村庄鸟瞰';
 overviewButton.style.cssText='position:fixed;right:14px;top:69px;z-index:5;padding:9px 12px;border:1px solid #fff;border-radius:10px;background:#fff4da;color:#34473e;font-weight:700;cursor:pointer';
