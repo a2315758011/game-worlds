@@ -1730,9 +1730,9 @@ function decorateRoyal(model,queen){
 }
 const skyPeople=[
  {x:-2.15,z:-40.6,role:'king',name:'国王 奥伦',coat:heraldBlue,
-  line:'欢迎来到天空王国。我和王后常在这里接见来访者。从王宫出来，沿着喷泉向东走，能到风车和瀑布。'},
+  line:'王国的安宁高于一切。夜幕降临后，王宫地下的核心仍会运转——这件事不在访客档案里。请不要再追问。'},
  {x:2.15,z:-40.6,role:'queen',name:'王后 瑟琳',coat:mat(0x67418f),
-  line:'西南角的温室和菜园都是岛民在照料的。过东边的木栏石桥时，记得停一停，看看睡莲和柳树。'},
+  line:'国王会让一切按计划进行。地面村庄只是供给的一部分，等最后一道仪式完成，谁也无法阻止我们。刚才的话请当作没听见。'},
  {x:-7.7,z:53.5,role:'guard',name:'城门守卫 罗恩',coat:heraldBlue,
   line:'欢迎登岛。沿花坛大道走到喷泉，再直走就是王宫。要回地面，请用城门内侧的传送门。'},
  {x:7.8,z:53.5,role:'guard',name:'城门守卫 黛拉',coat:heraldBlue,
@@ -1795,7 +1795,10 @@ const villagerLines=[
  ['向导青石','要找浮岛钥匙，就到森林最深处找箱子。金色的门票和钥匙，带着任意一样就够。'],
  ['村民知夏','沿这条横路走到水边，你会看见粉墙、灰瓦和风车。水屋掌柜认识从前的守林人。']
 ];
-conversations.push({npc:hunter,name:'森林深处的偷猎者',talk:()=>{\n if(!hunterMet){hunterMet=true;return '别再往前了。你已经看见国王和皇后的秘密，对吗？我曾是王宫的首席猎手，也是那场计划的执行者。后来我发现，他们要用地面所有生命为天空核心续命……我逃了出来，躲进迷雾森林。';}\n return '我知道小岛真正的来历，也知道王室计划的最后一步。但这里的怪物越来越多，它们在守着核心的旧入口。找到森林最深处的石碑，再回来找我。';\n }});\nfor(const [i,npc] of lowerNPCs.entries()){
+conversations.push({npc:hunter,name:'森林深处的偷猎者',talk:()=>{
+ if(!hunterMet){hunterMet=true;return '别再往前了。你已经看见国王和皇后的秘密，对吗？我曾是王宫的首席猎手，也是那场计划的执行者。后来我发现，他们要用地面所有生命为天空核心续命……我逃了出来，躲进迷雾森林。';}
+ return '我知道小岛真正的来历，也知道王室计划的最后一步。但这里的怪物越来越多，它们在守着核心的旧入口。找到森林最深处的石碑，再回来找我。';
+ }});\nfor(const [i,npc] of lowerNPCs.entries()){
  const [name,line]=villagerLines[i];
  conversations.push({npc,name,talk:()=>line});
 }
