@@ -21,6 +21,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #delBtn{position:fixed;right:18px;bottom:26px;z-index:6;padding:10px 16px;border-radius:10px;border:none;background:#c0392be0;color:#fff;font-size:13px;font-weight:800;display:none;cursor:pointer}
 #modeBtn{position:fixed;right:18px;top:14px;z-index:6;padding:9px 16px;border-radius:999px;border:none;background:#1c1e22d8;color:#fff;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px #0004}
 #modeBtn.edit{background:#b9821ee8}
+#nudgePad{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:6;display:none;gap:8px}
+#nudgePad button{width:44px;height:44px;border-radius:10px;border:none;background:#1c1e22d8;color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px #0004}
+#nudgePad button:active{background:#b9821ee8}
 </style>
 </head>
 <body>
@@ -29,6 +32,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div id="cross"></div>
 <div id="toast"></div>
 <div id="joy"><div id="knob"></div></div>
+<div id="nudgePad">
+  <button data-act="lx">◀</button><button data-act="uz">▲</button><button data-act="dz">▼</button><button data-act="rx">▶</button><button data-act="rq">↺</button><button data-act="re">↻</button>
+</div>
 <button id="delBtn">↩ 复位选中</button>
 <button id="modeBtn">🛠 编辑</button>
 
@@ -320,7 +326,8 @@ const orbit={theta:0.9,phi:1.05,r:9.5,target:new THREE.Vector3(0,0.9,0)};
 
 const pill=document.getElementById('modePill'),hint=document.getElementById('hint'),
       cross=document.getElementById('cross'),toastEl=document.getElementById('toast'),
-      joyEl=document.getElementById('joy'),delBtn=document.getElementById('delBtn');
+      joyEl=document.getElementById('joy'),delBtn=document.getElementById('delBtn'),
+      nudgePad=document.getElementById('nudgePad');
 let toastT=null;
 function toast(msg){
   toastEl.textContent=msg;toastEl.style.opacity=1;
@@ -333,13 +340,14 @@ function setMode(m){
     pill.textContent='🎮 游玩模式';pill.classList.remove('edit');
     modeBtn.textContent='🛠 编辑';modeBtn.classList.remove('edit');
     hint.textContent=(isTouch?'左摇杆走动 · 右侧拖动转视角':'点击画面锁定鼠标 · WASD 走动 · Shift 加速')+' · Tab 切换编辑';
-    cross.style.display='block';joyEl.style.display=isTouch?'block':'none';delBtn.style.display='none';
+    cross.style.display='block';joyEl.style.display=isTouch?'block':'none';delBtn.style.display='none';nudgePad.style.display='none';
     select(null);document.exitPointerLock&&document.exitPointerLock();
   }else{
     pill.textContent='🛠 编辑模式';pill.classList.add('edit');
     modeBtn.textContent='🎮 游玩';modeBtn.classList.add('edit');
-    hint.textContent=(isTouch?'点选家具 · 拖动摆放':'点击选中家具 · 拖动摆放 · R 旋转 · Ctrl+Z 撤销 · Ctrl+Y 重做 · 空白处拖动转视角 · 滚轮缩放')+' · Tab 切回游玩';
+    hint.textContent=(isTouch?'点选家具 · 拖动摆放':'点击选中家具 · 拖动摆放 · 方向键微调 · Q/E 微转 · R 转45° · Ctrl+Z 撤销 · Ctrl+Y 重做 · 空白处拖动转视角 · 滚轮缩放')+' · Tab 切回游玩';
     cross.style.display='none';joyEl.style.display='none';delBtn.style.display='block';
+    nudgePad.style.display=selected?'flex':'none';
     document.exitPointerLock&&document.exitPointerLock();
   }
 }
@@ -350,6 +358,10 @@ addEventListener('keydown',e=>{
   if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();redo();return;}
   keys.add(e.code);
   if(mode==='edit'&&e.code==='KeyR'&&selected){pushHistory();selected.group.rotation.y+=Math.PI/4;saveLayout();}
+  if(mode==='edit'&&selected){
+    const nudgeMap={ArrowLeft:'lx',ArrowRight:'rx',ArrowUp:'uz',ArrowDown:'dz',KeyQ:'rq',KeyE:'re'};
+    if(nudgeMap[e.code]){e.preventDefault();nudge(nudgeMap[e.code]);}
+  }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 
@@ -368,7 +380,27 @@ function select(f){
     boxHelper.visible=false;
   }
   delBtn.style.display=(mode==='edit')?'block':'none';
+  nudgePad.style.display=(mode==='edit'&&f)?'flex':'none';
 }
+/* ---- 微调：方向键移动0.1米，Q/E 转5°，手机用底部小按钮 ---- */
+function nudge(act){
+  if(!selected||mode!=='edit')return;
+  pushHistory();
+  const step=0.1,rot=Math.PI/36,half=0.3;
+  if(act==='lx')selected.group.position.x-=step;
+  else if(act==='rx')selected.group.position.x+=step;
+  else if(act==='uz')selected.group.position.z-=step;
+  else if(act==='dz')selected.group.position.z+=step;
+  else if(act==='rq')selected.group.rotation.y+=rot;
+  else if(act==='re')selected.group.rotation.y-=rot;
+  selected.group.position.x=THREE.MathUtils.clamp(selected.group.position.x,-RW/2+half,RW/2-half);
+  selected.group.position.z=THREE.MathUtils.clamp(selected.group.position.z,-RD/2+half,RD/2-half);
+  boxHelper.box.setFromObject(selected.group);
+  saveLayout();
+}
+nudgePad.querySelectorAll('button').forEach(b=>{
+  b.addEventListener('pointerdown',e=>{e.preventDefault();nudge(b.dataset.act);});
+});
 function pickFurniture(ev){
   const r=renderer.domElement.getBoundingClientRect();
   const nx=((ev.clientX-r.left)/r.width)*2-1, ny=-((ev.clientY-r.top)/r.height)*2+1;
