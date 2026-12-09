@@ -474,7 +474,7 @@ forestCrowns.count=forestCount*3;
 forestCrowns.receiveShadow=true;
 ground.add(forestTrunks,forestCrowns);
 
-const deepForestMonsters=[[-34,141],[-18,145],[2,149],[20,143],[-49,151],[35,151]].map(([x,z])=>makeMonster(x,z));
+const deepForestMonsters=[[-34,119],[-18,123],[2,127],[20,131],[-49,135],[35,137],[-61,143],[-39,147],[-18,151],[4,155],[25,157],[43,151],[-55,160],[-30,164],[-6,166],[18,163],[39,160]].map(([x,z])=>makeMonster(x,z));
 const hunter=person(-31,151,mat(0x343b3b),'resident',27,ground);
 hunter.g.rotation.y=Math.PI*.82;
 hunter.g.scale.setScalar(1.12);
@@ -997,7 +997,7 @@ function updateWorldLife(time){
  const minute=Math.floor((hour%1)*60);
  const elevation=Math.sin((hour-6)*Math.PI/12);
  daylight=THREE.MathUtils.smoothstep(elevation,-.16,.33);
- const clock=`${hour>=6&&hour<18?'白天':'夜晚'} ${String(Math.floor(hour)).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+ const clock=`${hour>=6&&hour<18?'白天':'夜晚'} ${String(Math.floor(hour)).padStart(2,'0')}:${String(minute).padStart(2,'0')} · 日夜各 3 分钟`;
  if(clockLabel.textContent!==clock)clockLabel.textContent=clock;
  const p=hero.g.position;
  const forest=onGround&&!villageOverview&&p.z>54&&p.z<169&&p.x>-90&&p.x<52;
@@ -1788,6 +1788,10 @@ const conversations=[
  }}
 ];
 let hunterMet=false;
+let royalClues=0;
+let hunterSecretUnlocked=false;
+const hunterMarker=markerLabel(ground,-31,3.25,151,'迷雾深处 · 偷猎者');
+hunterMarker.visible=false;
 const villagerLines=[
  ['村民小满','从我们村后那条土路一直向前，就到迷雾森林。雾里看不远，跟着小路走最稳当。'],
  ['木匠老松','村口的传送门通往浮岛。钥匙能免费开启，攒够 300 金币也可以买门票。'],
@@ -1796,8 +1800,9 @@ const villagerLines=[
  ['村民知夏','沿这条横路走到水边，你会看见粉墙、灰瓦和风车。水屋掌柜认识从前的守林人。']
 ];
 conversations.push({npc:hunter,name:'森林深处的偷猎者',talk:()=>{
- if(!hunterMet){hunterMet=true;return '别再往前了。你已经看见国王和皇后的秘密，对吗？我曾是王宫的首席猎手，也是那场计划的执行者。后来我发现，他们要用地面所有生命为天空核心续命……我逃了出来，躲进迷雾森林。';}
- return '我知道小岛真正的来历，也知道王室计划的最后一步。但这里的怪物越来越多，它们在守着核心的旧入口。找到森林最深处的石碑，再回来找我。';
+ if(!hunterSecretUnlocked){return '别再往前了。你还没有真正弄清王室在隐瞒什么。回到浮岛，分别与国王和王后交谈，留意他们说话时的矛盾。两条线索拼在一起，你才有资格知道我为何离开。';}
+ if(!hunterMet){hunterMet=true;return '你已经发现王室计划的矛盾了。我曾是王宫的首席猎手，也是那场计划的执行者。后来我发现，他们要抽取地面所有生命的能量，为天空核心续命……我拒绝继续执行，带着一部分真相逃进迷雾森林。';}
+ return '小岛并不是自然形成的王国，而是一座维持天空核心运转的封印装置。国王和王后准备启动最后仪式，地面所有生命都将成为燃料。森林最深处的石碑记录着核心入口的位置。去找到石碑，再回来，我会告诉你如何阻止仪式。';
  }});\nfor(const [i,npc] of lowerNPCs.entries()){
  const [name,line]=villagerLines[i];
  conversations.push({npc,name,talk:()=>line});
@@ -1818,6 +1823,10 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.hidden)closeDialog.c
 function speak(conversation){
  keys.clear();
  notice.hidden=true;
+ if(conversation.name==='国王 奥伦'||conversation.name==='王后 瑟琳'){
+  if(!conversation._clueRecorded){conversation._clueRecorded=true;royalClues=Math.min(2,royalClues+1);}
+  if(royalClues>=2){hunterSecretUnlocked=true;hunterMarker.visible=true;showNotice('两条王室线索已经拼合：偷猎者可能知道核心计划的真相。森林深处出现了新的线索标记。');}
+ }
  speaker.textContent=conversation.name;
  speech.textContent=conversation.talk();
  dialog.hidden=false;
@@ -1877,7 +1886,7 @@ function showNotice(message){
  noticeTimer=setTimeout(()=>{notice.hidden=true},4400);
 }
 function refreshStatus(){
- status.textContent=`生命 ${expedition.health}/${maxHealth} · 金币 ${expedition.coins} · ${expedition.key?'已获钥匙':expedition.ticket?'持有门票':'未获登岛许可'}`;
+ status.textContent=`生命 ${expedition.health}/${maxHealth} · 金币 ${expedition.coins} · ${expedition.key?'已获钥匙':expedition.ticket?'持有门票':'未获登岛许可'} · 王室线索 ${royalClues}/2 · ${hunterMet?'已找到偷猎者':'寻找偷猎者'}`;
  status.style.display='block';
 }
 function focusHero(){
