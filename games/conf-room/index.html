@@ -331,6 +331,7 @@ function applyHud(){
   pill.style.display=show;
   hint.style.display=show;
   document.getElementById('modeBtn').style.display=show;
+  cross.style.display=(hudVisible&&mode==='play')?'block':'none';
 }
 
 const pill=document.getElementById('modePill'),hint=document.getElementById('hint'),
