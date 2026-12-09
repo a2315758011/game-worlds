@@ -242,13 +242,20 @@ pane(PZ1-PZ0,PH-0.1,PX1,PH/2,(PZ0+PZ1)/2,Math.PI/2);
 pane(PX1-PX0,PH-0.1,(PX0+PX1)/2,PH/2,PZ0);
 pane(PZ1-PZ0,PH-0.1,PX0+0.02,PH/2,(PZ0+PZ1)/2,Math.PI/2);
 pane((PZ1-PZ0)/2-0.5,PH-0.1,(PX0+PX1)/2,PH/2,PZ0+(PZ1-PZ0)*0.25+0.25,0);
-const handle=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.2),mSteel);handle.position.set((PX0+PX1)/2+0.3,1.4,PZ1-0.35);pod.add(handle);
 reg('玻璃洽谈间',pod,[{x:-0.6,z:-0.9,r:0.5},{x:-0.6,z:0.3,r:0.5},{x:-0.6,z:1.5,r:0.5},{x:0.4,z:-0.9,r:0.5},{x:0.4,z:0.3,r:0.5},{x:0.4,z:1.5,r:0.5}]);
 
-// 玻璃门（独立家具：中键选中后可移动微调）
+// 玻璃门（独立家具：金属框玻璃门，竖长把手装在门外侧=朝会议室一面）
 const glassDoor=new THREE.Group();
-const gdPane=new THREE.Mesh(new THREE.PlaneGeometry(0.85,PH-0.12),mGlass);gdPane.position.set(0,PH/2,-0.43);glassDoor.add(gdPane);
-for(const s of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(0.05,PH,0.05),mSteel);post.position.set(s*0.45,PH/2,0);glassDoor.add(post);}
+const GDW=1.0,GDH=PH-0.12;
+const gdPane=new THREE.Mesh(new THREE.BoxGeometry(GDW-0.12,GDH-0.22,0.045),mGlass);gdPane.position.set(0,GDH/2,0);glassDoor.add(gdPane);
+const gdRailTop=new THREE.Mesh(new THREE.BoxGeometry(GDW,0.1,0.07),mSteel);gdRailTop.position.set(0,GDH-0.05,0);glassDoor.add(gdRailTop);
+const gdRailBot=new THREE.Mesh(new THREE.BoxGeometry(GDW,0.14,0.07),mSteel);gdRailBot.position.set(0,0.07,0);glassDoor.add(gdRailBot);
+for(const s of [-1,1]){
+  const jamb=new THREE.Mesh(new THREE.BoxGeometry(0.06,GDH,0.07),mSteel);jamb.position.set(s*(GDW/2-0.03),GDH/2,0);glassDoor.add(jamb);
+  const midRail=new THREE.Mesh(new THREE.BoxGeometry(GDW-0.12,0.05,0.05),mSteel);midRail.position.set(0,GDH-0.35,0);glassDoor.add(midRail);
+}
+const gdHandle=new THREE.Mesh(new THREE.CylinderGeometry(0.024,0.024,1.15),mSteel);gdHandle.position.set(GDW/2-0.14,1.05,0.085);glassDoor.add(gdHandle);
+for(const hy of [0.55,1.55]){const bracket=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,0.09),mSteel);bracket.position.set(GDW/2-0.14,hy,0.045);glassDoor.add(bracket);}
 glassDoor.position.set((PX0+PX1)/2,0,PZ1-0.02);
 reg('玻璃门',glassDoor,[]);
 
