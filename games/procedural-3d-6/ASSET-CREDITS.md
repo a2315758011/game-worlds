@@ -1,21 +1,9 @@
 # 外部 3D 资源来源与许可
 
-导入日期：2026-12-09
+更新日期：2026-12-09
 目标游戏：#9 星光小岛（games/procedural-3d-6）
-运行格式：glTF 2.0 Binary（GLB）；场景模型本地加载。KayKit 人物原始 GLB 按 600KB 分为 6 个二进制片段存储，运行时并行读取并在内存中无损合并；不需要外部模型 CDN。
-
-## 人物：KayKit — Adventurers Character Pack 1.0 / Mage
-
-- 原作者：Kay Lousberg（KayKit）
-- 官方资源页：https://kaylousberg.itch.io/kaykit-adventurers
-- 官方资产仓库：https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
-- 上游文件：https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/blob/main/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb
-- 资源许可：CC0 1.0 Universal；仓库内保留原始 `KAYKIT-LICENSE.txt`。
-- 仓库文件：`assets/external/kaykit-mage-parts/part-01.bin` 至 `part-06.bin`（按文件名顺序拼接）。
-- 重建脚本：`assets/external/reassemble-kaykit-mage.ps1`。
-- 原始 GLB：3,589,240 bytes；SHA-256：`cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d`。
-- 实测结构：12 meshes、1 skin、41 joints、76 个原生动画片段；当前使用原生 `Idle` 待机动画。
-- 本项目只调整运行时比例、位置、朝向、补光与动画播放；不修改原始网格、骨骼和动画数据。分块重组后可用重建脚本核验原始 SHA-256。
+运行格式：glTF 2.0 Binary（GLB）；场景模型本地加载。
+变更说明：2026-12-09 应用户要求移除 KayKit Mage 人物模型与 NPC「乐乐」（含 `assets/lele.glb` 与 `assets/external/kaykit-mage-parts/`），仅保留以下场景资产。
 
 ## 场景：Kenney Nature Kit / City Kit
 
@@ -37,8 +25,7 @@
 
 ## 许可与改动
 
-- KayKit 与 Kenney 资源均按各自来源声明采用 CC0 1.0；可复制、修改、分发和商用，署名不是许可条件。
+- Kenney 资源按其来源声明采用 CC0 1.0；可复制、修改、分发和商用，署名不是许可条件。
 - CC0 许可正文：https://creativecommons.org/publicdomain/zero/1.0/
-- KayKit 原始许可副本：`assets/external/KAYKIT-LICENSE.txt`
-- 本项目新增的摆放、碰撞、名牌、补光与加载代码按 game-worlds 仓库自身许可处理。
+- 本项目新增的摆放、碰撞、名牌与加载代码按 game-worlds 仓库自身许可处理。
 - 文件来源和 SHA-256 与本地文件逐项核对；重新打包/替换资产时必须更新本文件。

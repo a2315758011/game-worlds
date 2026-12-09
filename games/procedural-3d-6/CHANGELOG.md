@@ -41,3 +41,5 @@
 - 2026-12-09 | 灵光 | 美术风格 | 乐乐 Blender 真网格重做上线：build_lele.py 程序化建模导出 lele.glb（3.7MB，含 HeadPivot/TailL/TailR 节点），index.html 接入 GLTFLoader 加载成功后替换程序化几何（保留名牌与专属补光，加载失败回退原样），整体比例 1.28→1.8、腿/手臂加粗、发色加深、名牌降至 y1.66；沙箱实拍正面/全身确认照与 E 键对话轮换通过，待用户真机验收
 - 2026-12-09 | 灵光 | bug修复 | 乐乐GLB加载线路修复：实测国内线路 GitHub Pages 拉 3.7MB 模型 15 秒仅 540KB（全量需 100 秒以上，手机端大概率失败且静默回退旧模型，会污染真机验收）；改为 jsDelivr 镜像主路（实测 1.8 秒拉完）+ 原路径备路 + 双双失败时对话条提示「高清模型没加载出来」
 - 2026-12-09 | GPT-6 | 新内容 | 为星光小岛导入 KayKit CC0 Mage（41 joints、76 个原生动画片段，播放原生 Idle 待机）及 Kenney CC0 房屋/橡树/岩石，构建林间驿站（92,-50），加入地标牌、NPC 名牌、碰撞与靠近提示；新增本地 GLB 加载模块和来源/许可/SHA-256 清单；Edge 默认入口实测 4 个 GLB 全加载、gameReady/runtimeReady=true、运行时异常 0。
+- 2026-12-09 | 灵光 | 移除 | 应用户要求彻底移除 NPC「乐乐」：删除 index.html 全部乐乐代码（建模/贴图/GLB加载/对话/提示/碰撞）与 assets/lele.glb；用户对多轮建模效果不满意，放弃该角色
+- 2026-12-09 | 灵光 | 移除 | 移除 KayKit Mage 人物模型（「林间旅人」NPC）：删除 kaykit-mage-parts 分块资产、重建脚本与许可副本，external-scene.js 仅保留林间驿站场景（Kenney 房屋/橡树/岩石/石径/地标牌/碰撞），靠近提示不再提旅人；ASSET-CREDITS/ASSET-IMPORT-QA/GAME.md 同步修订
