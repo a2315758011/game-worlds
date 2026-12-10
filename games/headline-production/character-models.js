@@ -157,7 +157,7 @@ function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0,phase=0,walkAmpli
     return ((sourceY-sourceTorsoEnd)/(image.naturalHeight-sourceTorsoEnd))*third;
   }
   function point([u,v]){
-    const sourceY=clamp01((v+h)/ratio)*image.naturalHeight;
+    const sourceY=Math.max(0,Math.min(image.naturalHeight,(v+h)/ratio));
     const y=mappedY(sourceY);
     return [root+u*Math.cos(angle)-(y-hipY)*Math.sin(angle),
       hipY+u*Math.sin(angle)+(y-hipY)*Math.cos(angle)];
