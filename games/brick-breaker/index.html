@@ -446,7 +446,7 @@ for(let i=0;i<1050&&forestCount<620;i++){
  const x=-202+rng(i,141)*404;
  const z=-204+rng(i,151)*409;
  if(x>-92&&x<-68&&z>-9&&z<53)continue;
- const inForest=x>-82&&x<43&&z>52&&z<157;
+ const inForest=x>-82&&x<43&&z>52&&z<180;
  if(!inForest&&((Math.abs(x)<69&&Math.abs(z)<68)||rng(i,1419)>.53))continue;
  if(inForest&&(Math.hypot(x+31,z-144)<6.2||Math.abs(x+21)<2.9||
   forestSpots.some(s=>distanceTo(s,x,z)<4)||
@@ -1000,7 +1000,7 @@ function updateWorldLife(time){
  const clock=`${hour>=6&&hour<18?'白天':'夜晚'} ${String(Math.floor(hour)).padStart(2,'0')}:${String(minute).padStart(2,'0')} · 日夜各 3 分钟`;
  if(clockLabel.textContent!==clock)clockLabel.textContent=clock;
  const p=hero.g.position;
- const forest=onGround&&!villageOverview&&p.z>54&&p.z<169&&p.x>-90&&p.x<52;
+ const forest=onGround&&!villageOverview&&p.z>54&&p.z<184&&p.x>-90&&p.x<52;
  scene.fog=villageOverview?overviewHaze:forest?forestHaze:meadowFog;
  scene.background.copy(skyNight).lerp(onGround?skyDay:cloudDay,daylight);
  scene.fog.color.copy(forest?fogNight:skyNight).lerp(forest?fogDay:onGround?skyDay:cloudDay,daylight);
@@ -1811,7 +1811,7 @@ const villagerLines=[
 ];
 conversations.push({npc:hunter,name:'森林深处的偷猎者',talk:()=>{
  if(!hunterSecretUnlocked){return '别再往前了。你还没有真正弄清王室在隐瞒什么。回到浮岛，分别与国王和王后交谈，留意他们说话时的矛盾。两条线索拼在一起，你才有资格知道我为何离开。';}
- if(!hunterMet){hunterMet=true;mainQuestStage='寻找森林最深处的古代石碑，确认天空核心的真相';return '你终于来了。我曾是王宫的首席猎手，也是最后仪式的执行者。国王与王后承诺仪式只会抽取少量能量，却隐瞒了真正代价：地面所有生命都会被抽干。我拒绝继续执行，带着证据逃进迷雾森林。古代石碑记载着天空核心的来历，就在这片森林更深处。';}
+ if(!hunterMet){hunterMet=true;tabletMarker.visible=true;mainQuestStage='寻找森林最深处的古代石碑，确认天空核心的真相';return '你终于来了。我曾是王宫的首席猎手，也是最后仪式的执行者。国王与王后承诺仪式只会抽取少量能量，却隐瞒了真正代价：地面所有生命都会被抽干。我拒绝继续执行，带着证据逃进迷雾森林。古代石碑记载着天空核心的来历，就在这片森林更深处。';}
  if(!tabletFound)return '石碑就在更深处，靠近那片枯树与黑色岩脊。读懂石碑，你就会知道小岛为何悬浮，以及王室真正想做什么。';
  return '石碑已经揭示了一切。天空之城是远古文明建造的生命封印，王室打算牺牲地面大陆，为核心续命。若要阻止仪式，必须先找到王宫地下核心的入口。';
  }});
