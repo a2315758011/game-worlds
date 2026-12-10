@@ -14,22 +14,19 @@ const characterModels = [
 ];
 const factions=characterModels.slice(1);
 const neutralModel=characterModels[0];
-const characterPortraits=characterModels.map(({portrait})=>{
+function loadPortrait(name){
   const image=new Image();
-  image.src=`portraits/${portrait}.webp?v=3`;
+  image.src=`portraits/${name}.webp?v=4`;
   return image;
-});
+}
+const characterPortraits=characterModels.map(({portrait})=>loadPortrait(portrait));
+const profilePortraits=characterModels.map(({portrait})=>loadPortrait(portrait+"-side"));
 
-// Street roles share the neutral face and proportions. Only the outfit changes.
-const neutralOutfits=["jacket","tailored",null,"overcoat","shirt"].map(outfit=>{
-  if(!outfit)return characterPortraits[0];
-  const image=new Image();
-  image.src=`portraits/neutral-${outfit}.webp?v=3`;
-  return image;
-});
-
-const neutralSide=new Image();
-neutralSide.src="portraits/neutral-side.webp?v=3";
+// Each outfit has a front and a profile built from the same face.
+const neutralWardrobe=["jacket","tailored",null,"overcoat","shirt"];
+const neutralOutfits=neutralWardrobe.map(outfit=>outfit?loadPortrait("neutral-"+outfit):characterPortraits[0]);
+const profileOutfits=neutralWardrobe.map(outfit=>outfit?loadPortrait("neutral-"+outfit+"-side"):profilePortraits[0]);
+const portraitAssets=[...new Set([...characterPortraits,...profilePortraits,...neutralOutfits,...profileOutfits])];
 
 function poly(c, color, points, line, width = 1.5) {
   c.beginPath();
@@ -145,7 +142,18 @@ function drawCharacterPortrait(c,image,stride,tilt,bend){
   c.rotate(tilt*.8);
   c.drawImage(image,0,0,image.naturalWidth,seam,-w/2,-h+bottom,w,h-bottom+.4);
   c.restore();
+  return ([u,v])=>{
+    const angle=tilt*.8, localY=v+bottom;
+    return [u*Math.cos(angle)-localY*Math.sin(angle)-bottom*.14*stride,
+      u*Math.sin(angle)+localY*Math.cos(angle)-bottom+lowered];
+  };
 }
+
+function caseGrip(actor,profile){
+  const swing=Math.sin(actor.step)*actor.moving;
+  return [profile?8+swing*2:16+swing*2,-42+Math.abs(swing)];
+}
+
 function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   const {id,x,y,facing,moving,step}=actor;
   const {t,reachCase,reachPaper,bow,shock,caseLand,flight,smoke,glance,handoff}=moment;
@@ -169,37 +177,47 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
     sideParticles(c,type,(t%1.7)/1.7);
   }
   c.scale(facing,1);
-  const outfit=id===neutralModel.role&&moving>.12&&neutralSide.naturalWidth
-    ?neutralSide:neutralOutfits[id];
-  const portrait=type>=0?characterPortraits[type+1]:outfit.naturalWidth?outfit:characterPortraits[0];
+  const profile=actor.moving>.045||reachCase>0&&id===1||reachPaper>0&&id===3;
+  const outfit=profile?profileOutfits[id]:neutralOutfits[id];
+  const factionPortrait=(profile?profilePortraits:characterPortraits)[type+1];
+  const portrait=type>=0?factionPortrait:outfit.naturalWidth?outfit:characterPortraits[0];
   if(portrait?.naturalWidth){
-    drawCharacterPortrait(c,portrait,stride,tilt,bend);
-    if(actor.performing){
-      if(id===1&&(t<3.30||t>=5.13)){
-        const hand=mixPoint([18,-38],target([droppedCase[0],droppedCase[1]-17]),reachCase);
-        propCase(c,...hand,handoff);
-        if(reachCase){
-          const shoulder=body(12,-23);
-          limb(c,shoulder,mixPoint(shoulder,hand,.55),hand,style.coat,6);
-          ellipse(c,...hand,2.4,2.5,skin,ink,.65);
+    const portraitPoint=drawCharacterPortrait(c,portrait,stride,tilt,bend);
+    const separateArm=!team&&id!==neutralModel.role;
+    if(separateArm||actor.performing&&id!==neutralModel.role){
+      const shoulder=portraitPoint([profile?3.5:12,-73]);
+      const grip=caseGrip(actor,profile);
+      let hand=portraitPoint([grip[0]+(id===1||id===4?0:stride*4),grip[1]]);
+      let briefcase=false,tote=false,sheet=false;
+      if(actor.performing){
+        if(id===1){
+          hand=mixPoint(hand,target([droppedCase[0],droppedCase[1]-17]),reachCase);
+          briefcase=t<3.30||t>=5.13;
+        }
+        if(id===3){
+          sheet=t>=8.1&&t<12.03;
+          if(sheet)hand=portraitPoint([16,-50]);
+          hand=mixPoint(mixPoint(hand,target(fallenSheet),reachPaper),target([478,282]),handoff);
+        }
+        if(id===0&&smoke)hand=mixPoint(hand,portraitPoint([12,-80]),smoke);
+        if(id===4)tote=true;
+      }
+      const visibleArm=separateArm||briefcase||tote||sheet||id===3&&reachPaper||id===0&&smoke;
+      if(visibleArm){
+        const elbow=mixPoint(shoulder,[hand[0]+(profile?-5:6),hand[1]],.54);
+        const sleeveWidth=6;
+        if(id===4&&!team){
+          limb(c,shoulder,elbow,hand,skin,4);
+          limb(c,shoulder,mixPoint(shoulder,elbow,.5),elbow,coat,sleeveWidth);
+        }else limb(c,shoulder,elbow,hand,coat,sleeveWidth);
+        if(briefcase||tote)propCase(c,...hand,briefcase?handoff:0,tote);
+        if(sheet)propPaper(c,...hand,-.15,true);
+        ellipse(c,...hand,2.45,2.65,skin,ink,.65);
+        if(actor.performing&&id===0&&smoke){
+          stroke(c,"#ede5d6",1.1,hand,[hand[0]+6,hand[1]-1]);
+          if(smoke>.55)ellipse(c,hand[0]+8,hand[1]-7-(t%.4)*21,2.2,1.2,"#d8d3c588");
         }
       }
-      if(id===3&&(reachPaper||t>=8.1&&t<12.03)){
-        const hand=mixPoint(mixPoint([18,-45],target(fallenSheet),bend),target([478,282]),handoff);
-        const shoulder=body(10,-22);
-        limb(c,shoulder,mixPoint(shoulder,hand,.58),hand,style.coat,6);
-        if(t>=8.1&&t<12.03)propPaper(c,...hand,-.15,true);
-        ellipse(c,...hand,2.4,2.5,skin,ink,.65);
-      }
-      if(id===0&&smoke){
-        const hand=mixPoint([17,-42],[14,-84],smoke);
-        const shoulder=body(9,-24);
-        limb(c,shoulder,[20,-49],hand,style.coat,6);
-        ellipse(c,...hand,2.4,2.5,skin,ink,.65);
-        stroke(c,"#ede5d6",1.1,hand,[hand[0]+6,hand[1]-1]);
-        if(smoke>.55)ellipse(c,hand[0]+8,hand[1]-7-(t% .4)*21,2.2,1.2,"#d8d3c588");
-      }
-      if(id===4)propCase(c,-16,-36,0,true);
     }
     c.restore();
     if(team)badge(c,type,x,y-137*scale,.72*scale);

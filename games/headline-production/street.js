@@ -4,7 +4,7 @@ const streetWidth=900, streetHeight=506.25;
 const actDuration=16;
 const fallenSheet=[470,303];
 const droppedCase=[432,314];
-const newsprint=[[707,235,-.2],[721,248,.22],[748,243,-.31]];
+const newsprint=[[707,235,-.2],[721,248,.22],[748,243,-.31],[809,239,-.18],[832,247,.28],[852,236,-.22]];
 // Each tuple is [time, feet x, feet y]. The last six seconds return the cast to their marks.
 const routes=[
   [[0,53,337],[1,120,337],[6,120,337],[7,327,234],[8,567,224],[9,726,230],[10.4,726,230],[11.4,692,210],[14.8,152,220],[15.76,53,337],[16,53,337]],
@@ -48,6 +48,15 @@ function streetMoment(seconds){
   return {t,people,reachCase,reachPaper,bow,shock,caseLand,flight,smoke,glance,handoff};
 }
 
+function airborneCase(progress){
+  const thrower=streetMoment(3.30).people[1];
+  const [handX,handY]=caseGrip(thrower,true);
+  return mixPoint(
+    [thrower.x+thrower.facing*handX*streetActorScale,thrower.y+handY*streetActorScale],
+    [droppedCase[0],droppedCase[1]-17],progress
+  );
+}
+
 function renderStreet(c,shot){
   const m=streetMoment(shot.seconds);
   const {t,flight,caseLand}=m;
@@ -61,7 +70,7 @@ function renderStreet(c,shot){
   c.drawImage(backdrop,0,0,streetWidth,streetHeight);
   for(const [x,y,angle] of newsprint)propPaper(c,x,y,angle);
   if(t>=3.30&&t<5.13){
-    const [x,y]=mixPoint([467,274],[droppedCase[0],droppedCase[1]-17],caseLand);
+    const [x,y]=airborneCase(caseLand);
     propCase(c,x,y,1);
   }
   if(t>=3.46&&t<8.1&&flight===1)propPaper(c,...fallenSheet);

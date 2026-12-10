@@ -48,8 +48,8 @@ dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(-
 <p class="msg" id="message" role="status"></p>
 </main>
 <dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><a href="portraits/character-reference.png" target="_blank" rel="noopener">原始设定图</a><button id="closeGuide">关闭</button></div><canvas class="art" id="lineup" width="900" height="190" aria-label="中立和五个阵营角色并排的设定图"></canvas><div class="names"><span>中立</span><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
-<script src="character-models.js?v=3"></script>
-<script src="street.js"></script>
+<script src="character-models.js?v=4"></script>
+<script src="street.js?v=4"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -275,7 +275,7 @@ $("full").hidden=!document.fullscreenEnabled;
 $("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message("当前浏览器无法切换全屏。");}};
 $("publish").onclick=publish;$("correct").onclick=correction;$("next").onclick=nextDay;$("reset").onclick=newRun;
 newRun();
-Promise.allSettled([...new Set([...characterPortraits,...neutralOutfits,neutralSide])].map(image=>image.decode()))
+Promise.allSettled(portraitAssets.map(image=>image.decode()))
   .then(()=>{resetStreet();frame();});
 </script>
 </body>
