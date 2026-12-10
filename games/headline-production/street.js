@@ -1,7 +1,20 @@
 "use strict";
 
 const streetWidth=900, streetHeight=506.25;
-const actDuration=17.5;
+const actDuration=25;
+// Retain the original story clock for gestures and props. Spend most of the
+// extra time on entry: original 1.85s -> 7.5s, then action until 19s,
+// and a full exit by 25s. All routes share the same timing conversion.
+const storyClock=[[0,0],[1.85,7.5],[12.24,19],[17.5,25]];
+function convertStreetTime(value,from,to){
+  for(let i=1;i<storyClock.length;i++){
+    const a=storyClock[i-1],b=storyClock[i];
+    if(value<=b[from])return a[to]+(value-a[from])/(b[from]-a[from])*(b[to]-a[to]);
+  }
+  return storyClock[storyClock.length-1][to];
+}
+const toSceneTime=t=>convertStreetTime(t,0,1);
+const toStoryTime=t=>convertStreetTime(t,1,0);
 const fallenSheet=[470,303];
 const droppedCase=[432,314];
 const newsprint=[[707,235,-.2],[721,248,.22],[748,243,-.31],[809,239,-.18],[832,247,.28],[852,236,-.22]];
@@ -14,6 +27,7 @@ const routes=[
   [[0,-100,328],[5.95,223,328],[7,440,311],[10.6,440,311],[11.75,453,316],[12.23,453,316],[14.0,770,328],[16.7,1010,328],[17.5,1070,328]],
   [[0,-120,232],[1.6,830,232],[2.7,797,216],[3.7,815,218],[5.8,817,230],[8.3,831,229],[10,830,232],[13.5,870,232],[16.7,1020,232],[17.5,1070,232]]
 ];
+const timedRoutes=routes.map(route=>route.map(([t,x,y])=>[toSceneTime(t),x,y]));
 
 const smooth=n=>{const x=clamp(n,0,1);return x*x*(3-2*x);};
 const cue=(t,start,end)=>smooth((t-start)/(end-start));
@@ -44,9 +58,10 @@ function walkRoute(route,t){
 }
 
 function streetMoment(seconds){
-  const t=((seconds%actDuration)+actDuration)%actDuration;
-  const people=routes.map((route,id)=>{
-    const walk=walkRoute(route,t);
+  const elapsed=((seconds%actDuration)+actDuration)%actDuration;
+  const t=toStoryTime(elapsed);
+  const people=timedRoutes.map((route,id)=>{
+    const walk=walkRoute(route,elapsed);
     const defaultFacing=id===2||id===4?-1:1;
     const returningOwner=id===1&&t>=10.15&&t<13.45;
     return {...walk,id,facing:walk.heading||(returningOwner?-1:defaultFacing)};
@@ -64,7 +79,7 @@ function streetMoment(seconds){
 }
 
 function airborneCase(progress){
-  const thrower=streetMoment(3.30).people[1];
+  const thrower=streetMoment(toSceneTime(3.30)).people[1];
   const [handX,handY]=caseGrip(thrower,true);
   return mixPoint(
     [thrower.x+thrower.facing*handX*streetActorScale,thrower.y+handY*streetActorScale],
