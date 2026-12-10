@@ -23,8 +23,9 @@ const newsprint=[[707,235,-.2],[721,248,.22],[748,243,-.31],[809,239,-.18],[832,
 const routes=[
   // 0: left-side character enters left, exits right.
   [[0,-95,337],[1,120,337],[6,120,337],[7,327,234],[8,567,224],[9,726,230],[10.4,726,230],[11.4,692,210],[13.5,830,216],[16.7,1015,216],[17.5,1060,216]],
-  // 1: briefcase/collision character enters right, exits left before the paper pickup.
-  [[0,1040,321],[1.85,342,321],[3,438,317],[3.18,456,316],[3.6,410,316],[5.38,410,316],[6.3,210,321],[7.35,-130,321],[17.5,-170,321]],
+  // 1: briefcase carrier enters from the left, collects it after the collision,
+  // then exits to the right before the paper is picked up.
+  [[0,-140,321],[1.85,342,321],[3,438,317],[3.18,456,316],[3.6,410,316],[5.38,410,316],[6.3,650,321],[7.35,1070,321],[17.5,1120,321]],
   // 2: right-side collision partner enters right and leaves through the left.
   [[0,1060,283],[1.85,644,283],[3,493,308],[3.18,478,313],[3.6,530,308],[5.75,530,308],[6,487,392],[7,234,409],[8.2,66,414],[10.22,66,414],[11.1,-130,451],[17.5,-170,451]],
   // 3: paper picker enters left and exits right, carrying the paper away.
