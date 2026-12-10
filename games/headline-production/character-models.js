@@ -16,7 +16,7 @@ const factions=characterModels.slice(1);
 const neutralModel=characterModels[0];
 const characterPortraits=characterModels.map(({portrait})=>{
   const image=new Image();
-  image.src=`portraits/${portrait}.webp`;
+  image.src=`portraits/${portrait}.webp?v=3`;
   return image;
 });
 
@@ -24,9 +24,12 @@ const characterPortraits=characterModels.map(({portrait})=>{
 const neutralOutfits=["jacket","tailored",null,"overcoat","shirt"].map(outfit=>{
   if(!outfit)return characterPortraits[0];
   const image=new Image();
-  image.src=`portraits/neutral-${outfit}.webp?v=2`;
+  image.src=`portraits/neutral-${outfit}.webp?v=3`;
   return image;
 });
+
+const neutralSide=new Image();
+neutralSide.src="portraits/neutral-side.webp?v=3";
 
 function poly(c, color, points, line, width = 1.5) {
   c.beginPath();
@@ -166,7 +169,8 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
     sideParticles(c,type,(t%1.7)/1.7);
   }
   c.scale(facing,1);
-  const outfit=neutralOutfits[id];
+  const outfit=id===neutralModel.role&&moving>.12&&neutralSide.naturalWidth
+    ?neutralSide:neutralOutfits[id];
   const portrait=type>=0?characterPortraits[type+1]:outfit.naturalWidth?outfit:characterPortraits[0];
   if(portrait?.naturalWidth){
     drawCharacterPortrait(c,portrait,stride,tilt,bend);
