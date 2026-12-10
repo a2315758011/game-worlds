@@ -187,6 +187,17 @@
       "icon": "🏢",
       "status": "open",
       "src_url": "https://github.com/a2315758011/creator-worlds/blob/main/games/conf-room/index.html"
+    },
+    {
+      "num": 18,
+      "id": "snowy-river-10x",
+      "name": "雪江独钓·十倍江湖",
+      "creator": "jiaming",
+      "description": "雪夜江钓扩大十倍：撑乌篷船在126米大雪江上找钓点，长按抛竿、咬钩提竿，收鱼进图鉴、升级钓具，天黑前结算；玩家周围5米实时高清渲染，远处自动省性能，手机也流畅。",
+      "url": "games/snowy-river-10x/index.html",
+      "cover": "forest",
+      "icon": "🎣",
+      "status": "open"
     }
   ]
 }
