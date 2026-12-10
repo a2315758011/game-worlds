@@ -17,7 +17,7 @@ button:hover,button[aria-pressed=true]{background:#43453e;border-color:#d0d0c2}b
 #home{max-width:950px;min-height:calc(100svh - 2 * clamp(12px,3vw,34px));margin:auto;display:grid;align-content:center;justify-items:center}
 .home-art{width:100%;height:auto;display:block;background:#8a857c;border-radius:7px;border:1px solid #57554e}
 #home-title{white-space:nowrap;font-size:clamp(40px,8vw,82px);font-weight:950;line-height:1.1;letter-spacing:.07em;margin:clamp(12px,3vh,25px) 0 18px}
-.names.neutral-labels{grid-template-columns:repeat(3,1fr)}
+.names.neutral-labels{grid-template-columns:repeat(5,1fr)}
 #start{min-width:clamp(160px,26vw,240px);min-height:50px;font-weight:850;font-size:17px}
 #tutorial{width:min(420px,calc(100vw - 28px));padding:19px}
 .tutorial-count{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -63,7 +63,7 @@ dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(-
 <p class="msg" id="message" role="status"></p>
 </div>
 </main>
-<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="三款初始中立形象"></canvas><div class="names neutral-labels"><span>衬衫男生</span><span>连帽男生</span><span>灰衣女生</span></div><canvas class="art" id="lineup" width="900" height="370" aria-label="两套五阵营角色设定图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
+<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="视频中的五名路人"></canvas><div class="names neutral-labels"><span>提包人</span><span>深衣男生</span><span>拾纸人</span><span>左侧女生</span><span>报刊亭女生</span></div><canvas class="art" id="lineup" width="900" height="370" aria-label="两套五阵营角色概念图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
 <dialog id="tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
 <div class="bar"><h2 id="tutorial-title">新手教程</h2><small id="tutorial-count" class="tutorial-count"></small></div>
 <p id="tutorial-text" aria-live="polite"><strong id="tutorial-step"></strong><br><span id="tutorial-copy"></span></p>
@@ -144,6 +144,50 @@ const streetPortraits=["shirt","hoodie","girl"].map(name=>{
 });
 const factionPortraits=new Image();
 factionPortraits.src="portraits/factions.webp";
+const videoActors=new Image();
+videoActors.src="portraits/video-actors.webp";
+const firstActVideo=document.createElement("video");
+firstActVideo.preload="auto";
+firstActVideo.muted=true;
+firstActVideo.playsInline=true;
+firstActVideo.loop=true;
+firstActVideo.src="first-act.mp4";
+firstActVideo.defaultPlaybackRate=.75;
+firstActVideo.playbackRate=.75;
+let videoPlayPending=false;
+let videoPlayBlocked=false;
+function syncFirstActVideo(shouldPlay){
+  if(!shouldPlay){
+    if(!firstActVideo.paused)firstActVideo.pause();
+    return;
+  }
+  if(firstActVideo.paused&&!videoPlayPending&&!videoPlayBlocked&&!firstActVideo.error){
+    videoPlayPending=true;
+    firstActVideo.play().catch(error=>{
+      if(error.name==="NotAllowedError"){
+        videoPlayBlocked=true;
+        message("点击「重看这幕」播放第一幕。");
+      }
+    }).finally(()=>{videoPlayPending=false;});
+  }
+}
+function drawVideoActor(c,x,y,row,facing,gait,action=null,scale=1){
+  if(!videoActors.complete||!videoActors.naturalWidth)return false;
+  const walker=row<3;
+  let frame=walker&&gait?.strength>.04?Math.floor(gait.phase*1.7)%12:0;
+  let flip=row===1?-facing:facing;
+  if(row>=3){frame=row-3;row=4;}
+  if(action?.time!==undefined){
+    row=3;
+    frame=clamp(Math.round((action.time-6.48)*23/1.47),0,23);
+    flip=1;
+  }
+  c.save();c.translate(x,y);c.scale(flip*scale,scale);
+  ellipse(c,0,0,15,4,"#29282232");
+  c.drawImage(videoActors,frame*64,row*92,64,92,-32,-92,64,92);
+  c.restore();
+  return true;
+}
 // Source rectangles in the portrait atlas, ordered 方, 菱, 星, 角, 圆.
 const factionFrames=[
   [[27,4,136,282],[209,4,152,282],[384,48,182,238],[574,42,182,244],[775,4,160,282]],
@@ -377,8 +421,8 @@ function plaza(c, stability) {
   for(const [x,y,v] of grain)box(c,v>.52?"#ffffff18":"#27241c18",x,y,1.2,1.2);
 }
 const events=[
-  {name:"街角擦碰", facts:"两人迎面擦到肩膀，各退半步站稳，手提袋脱手落地。", people:[0,1,2]},
-  {name:"拾起手袋", facts:"旁观者捡起手袋，朝失主递过去。", people:[2,3]},
+  {name:"街角擦碰", facts:"两人迎面擦到肩膀，各退半步站稳，一张纸落到路面。", people:[0,1,2]},
+  {name:"拾起纸张", facts:"路人弯腰拾起落纸，起身查看。", people:[2,3]},
   {name:"亭前驻足", facts:"有人在报刊亭前停下，整理散开的报纸。", people:[4]}
 ];
 const headlines=[
@@ -397,20 +441,20 @@ const pedestrians=[
   {x:415,y:302,portrait:0,set:0,dx:-47,dy:8,period:9,offset:0,event:0},
   {x:470,y:293,portrait:1,set:1,dx:52,dy:5,period:9,offset:0,event:0},
   {x:347,y:323,portrait:1,set:1,dx:52,dy:-15,period:10,offset:.6,event:1},
-  {x:255,y:366,portrait:2,set:1,dx:78,dy:-22,period:14,offset:.4,event:1},
-  {x:685,y:254,portrait:0,set:0,dx:57,dy:12,period:11,offset:.8,event:2}
+  {x:255,y:366,portrait:2,set:1,dx:0,dy:0,period:14,offset:.4,event:1},
+  {x:685,y:254,portrait:0,set:0,dx:0,dy:0,period:11,offset:.8,event:2}
 ];
 const bagHelper=2;
 const bagOwner=0;
-const bagSpot={x:452,y:298};
+const bagSpot={x:444,y:310};
 const pickupSpot={x:424,y:310};
 const contactSpots=[{x:431,y:304,facing:1},{x:456,y:296,facing:-1}];
 const dropTime=.28;
 // First-act blocking follows the reference's fixed wide shot. Each key is [seconds, x, y].
 const firstActPaths=[
-  [[0,347,365],[.86,427,368],[1.08,444,367],[1.42,486,361],[3.1,489,361],[3.52,516,360],[6.45,947,359]],
-  [[0,602,372],[.88,453,374],[1.08,432,377],[1.48,397,381],[3.6,397,381],[3.96,370,384],[6.24,-50,434]],
-  [[0,-38,336],[1.25,41,334],[2.05,63,332],[4.4,296,328],[5.85,399,335],[6.48,420,365]]
+  [[0,344,374],[.25,379,374],[.75,432,374],[1.25,483,376],[1.75,488,374],[3.12,490,374],[3.75,577,379],[4.75,699,379],[5.75,821,385],[6.69,921,392]],
+  [[0,616,372],[.25,558,372],[.75,471,378],[1.25,399,380],[1.75,399,385],[3.54,395,385],[3.75,388,386],[4.75,258,406],[5.75,125,438],[6.72,-33,454]],
+  [[0,-37,335],[.75,29,342],[1.25,63,341],[2.25,145,343],[3.25,228,340],[4.25,246,341],[4.75,291,344],[5.75,375,352],[6.25,414,365],[6.48,419,365]]
 ];
 const paperSpot={x:444,y:373};
 const firstActTitles=["路人发现并捡起落纸","擦肩后，一张纸留在街角","两人离开后，有人捡起落纸","路人弯腰拾纸，起身查看","落地的纸张被谁捡起"];
@@ -466,7 +510,7 @@ function firstActCast(moment){
   });
 }
 function eventName(i,moment){
-  return i===1&&moment.firstAct?"拾起纸张":events[i].name;
+  return i===1?"拾起纸张":events[i].name;
 }
 function newRun(){
   state={day:1,phase:"day",traffic:12,trust:70,stability:80,album:[],selected:0,mode:"wide",title:0,outlet:0,lean:[0,0,0,0,0],published:false,corrected:false,last:""};
@@ -535,6 +579,11 @@ function enterStreet(){
   streetMoment=streetReaction(state.day,0);
   streetPeople=cast(state.day,0,streetMoment);
   streetPointer=null;
+  if(state.day===1){
+    videoPlayBlocked=false;
+    firstActVideo.currentTime=0;
+    firstActVideo.playbackRate=.75;
+  }
 }
 function streetElapsed(ms){
   if($("tutorial").open||$("guide").open)streetPause??=ms;
@@ -602,8 +651,7 @@ function drawCollision(c,moment){
     const start=contactSpots[bagOwner];
     const x=start.x+14+(bagSpot.x-start.x-14)*progress;
     const y=start.y-36+(bagSpot.y-start.y+36)*progress*progress;
-    c.save();c.translate(x,y);c.rotate(-.45*Math.sin(progress*Math.PI));
-    drawHandbag(c,0,0);c.restore();
+    drawPaper(c,x,y,.9*Math.sin(progress*Math.PI));
   }
   if(elapsed>=0&&elapsed<.18){
     c.save();c.globalAlpha=1-elapsed/.18;
@@ -631,16 +679,26 @@ function drawWorld(c,shot,t,showEmotion) {
   }
   c.drawImage(backdrop,0,0);
   const moment=shot.moment;
-  if(moment.bag)drawHandbag(c,bagSpot.x,bagSpot.y);
+  if(moment.bag&&(moment.elapsed<.68||!videoActors.naturalWidth))drawPaper(c,bagSpot.x,bagSpot.y);
   if(moment.paper&&moment.time>=1.61)drawPaper(c,moment.paper.x,moment.paper.y);
   shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,gait,facing,portrait,set},i})=>{
     const type=shot.lean[i];
-    if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
-    else drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
-    if(i===bagOwner&&(moment.firstAct||moment.elapsed<0))drawPickupArm(c,x,y,facing,type,{bend:0,holdsBag:true});
+    const action=i===bagHelper?(moment.firstAct
+      ? moment.time>=6.48?{time:moment.time}:null
+      : moment.elapsed>=.68&&moment.elapsed<2.14?{time:6.48+clamp((moment.elapsed-.68)/1.35,0,1)*1.47}:null):null;
+    if(type>=0)ellipse(c,x,y,24,8,null,factions[type].color,3);
+    const original=drawVideoActor(c,x,y,i,facing,gait,action);
+    if(!original){
+      if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
+      else drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
+      if(i===bagOwner)drawPickupArm(c,x,y,facing,type,{bend:0,holdsBag:true});
+    }else if(type>=0){
+      c.save();c.translate(x,y);particles(c,type,t);badge(c,type,0,-102,.72);c.restore();
+    }
     if(i===bagHelper){
-      if(moment.firstAct)drawPaperReach(c,x,y,moment);
-      else drawPickupArm(c,x,y,facing,type,moment);
+      if(!original||(!moment.firstAct&&!action&&moment.holdsBag)){
+        drawPaperReach(c,x,y,{pickup:moment.firstAct?moment.pickup:moment.bend,reading:moment.firstAct?moment.reading:moment.holdsBag});
+      }
     }
     const elapsed=shot.moment.elapsed-reactions[i];
     if(type<0&&showEmotion&&(!moment.firstAct||i<2)&&elapsed>=0&&elapsed<1.65){
@@ -694,18 +752,24 @@ const neutralLineup=$("neutralLineup").getContext("2d");
 const scene=$("scene").getContext("2d"), lineup=$("lineup").getContext("2d"), marks=$("marks").getContext("2d");
 function frame(ms=0){
   const t=reduced.matches?0:(ms%1800)/1800;
+  const watchingVideo=state?.phase==="day"&&state.day===1;
+  syncFirstActVideo(watchingVideo&&!$("tutorial").open&&!$("guide").open);
   if(!state){
     const introTime=reduced.matches?0:ms/1000;
     const track=introTime*.67;
     const x=448+Math.sin(track)*150;
     const stride=Math.sin(introTime*10)*Math.abs(Math.cos(track));
     homeScene.drawImage(homeBackdrop,0,0);
-    person(homeScene,x,350-(x-448)*.15,2.75,-1,5,3,t,stride,Math.cos(track)<0?-1:1);
+    const facing=Math.cos(track)<0?-1:1,y=350-(x-448)*.15;
+    if(!drawVideoActor(homeScene,x,y,2,facing,{phase:introTime*9.8,strength:Math.abs(stride)},null,2.75)){
+      person(homeScene,x,y,2.75,-1,5,3,t,stride,facing);
+    }
   }else if(state.phase==="day"){
-    const seconds=streetElapsed(ms);
+    const seconds=watchingVideo&&!firstActVideo.error?firstActVideo.currentTime:streetElapsed(ms);
     streetMoment=streetReaction(state.day,seconds);
     streetPeople=cast(state.day,reduced.matches?0:seconds,streetMoment);
-    drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
+    if(watchingVideo&&firstActVideo.readyState>=2)scene.drawImage(firstActVideo,0,0,900,510);
+    else drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
     const subject=streetPointer&&subjectAt(streetPointer);
     if(subject&&!state.album.some(shot=>shot.id===subject.event))drawViewfinder(scene,subject);
   }
@@ -715,7 +779,11 @@ function frame(ms=0){
       for(let n=0;n<factions.length;n++)drawFactionPortrait(lineup,90+180*n,158+180*set,1.4,n,set,0,1,t);
     }
     box(neutralLineup,"#e3e2dd",0,0,900,145);
-    for(let n=0;n<streetPortraits.length;n++)drawStreetPortrait(neutralLineup,150+300*n,128,1.25,n,0,1);
+    for(let n=0;n<pedestrians.length;n++){
+      if(!drawVideoActor(neutralLineup,90+180*n,128,n,1,null,null,1.2)){
+        drawStreetPortrait(neutralLineup,90+180*n,128,1.2,pedestrians[n].portrait,0,1);
+      }
+    }
     box(marks,"#ffffff",0,0,900,95);
     for(let n=0;n<5;n++)badge(marks,n,90+n*180,47,2.15);
   }
@@ -724,9 +792,19 @@ function frame(ms=0){
 function capture(i){
   if(state.phase!=="day")return;
   if(state.album.some(shot=>shot.id===i)){message("这件事已拍摄。");return;}
+  let videoFrame=null;
+  if(state.day===1&&!firstActVideo.error){
+    if(firstActVideo.readyState<2||firstActVideo.seeking){message("第一幕正在载入，稍后即可拍摄。");return;}
+    videoFrame=document.createElement("canvas");
+    videoFrame.width=firstActVideo.videoWidth;
+    videoFrame.height=firstActVideo.videoHeight;
+    videoFrame.getContext("2d").drawImage(firstActVideo,0,0);
+    streetMoment=firstActMoment(firstActVideo.currentTime);
+    streetPeople=firstActCast(streetMoment);
+  }
   const subjects=streetPeople.filter(person=>person.event===i);
   const focus=subjects.reduce(([x,y],p)=>[x+p.x/subjects.length,y+p.y/subjects.length],[0,0]);
-  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment,focus});
+  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment,focus,videoFrame});
   render("已拍摄 · "+eventName(i,streetMoment));
 }
 function photo(canvas,shot,mode,frame=false){
@@ -735,7 +813,9 @@ function photo(canvas,shot,mode,frame=false){
   const zoom=mode==="close"?w/325:w/900;
   c.save();box(c,"#171817",0,0,w,h);c.translate(w/2,h/2);
   c.scale(zoom,zoom);c.translate(mode==="close"?-x:-450,mode==="close"?-y+28:-255);
-  c.filter="brightness(1.18)";drawWorld(c,shot,0,false);c.restore();
+  if(shot.videoFrame)c.drawImage(shot.videoFrame,0,0,900,510);
+  else{c.filter="brightness(1.18)";drawWorld(c,shot,0,false);}
+  c.restore();
   if(frame){
     const pad=mode==="close"?13:30;
     c.strokeStyle="#faf6e8";c.lineWidth=2;c.setLineDash([8,5]);c.strokeRect(pad,pad,w-2*pad,h-2*pad);c.setLineDash([]);
@@ -764,9 +844,9 @@ function updateDesk(){
     else if(time<3.62)sceneText="深衣路人再次鞠躬，纸张仍留在路面。";
     else sceneText="深衣路人往左离开，提包人带着手提袋向右离开。";
   }
-  if(shot.moment.firstAct&&shot.id===1){
+  if(shot.id===1){
     headline=firstActTitles[state.title];
-    const time=shot.moment.time;
+    const time=shot.moment.firstAct?shot.moment.time:shot.moment.elapsed+5.85;
     if(time<1.61)sceneText="第三名路人正沿人行道走近。";
     else if(time<6.5)sceneText="纸张落在路面，第三名路人逐渐走近。";
     else if(time<7.26)sceneText="第三名路人弯腰屈膝，伸手够地上的纸。";
@@ -919,7 +999,7 @@ $("closeGuide").onclick=()=>$("guide").close();
 $("full").hidden=!document.fullscreenEnabled;
 $("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message("当前浏览器无法切换全屏。");}};
 $("publish").onclick=publish;$("correct").onclick=correction;$("next").onclick=nextDay;$("reset").onclick=newRun;
-$("replay").onclick=enterStreet;
+$("replay").onclick=()=>{enterStreet();syncFirstActVideo(true);};
 frame();
 </script>
 </body>
