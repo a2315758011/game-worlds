@@ -115,6 +115,12 @@ main{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:0 24px 6
 .creator-strip strong{display:block;color:#7b6638;font-size:14px}
 .creator-strip span{display:block;margin-top:4px;color:#9a875c;font-size:12px}
 .creator-strip a{flex:none;color:#a4772c;font-size:13px;font-weight:900;text-decoration:none}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.res-card{display:block;background:#fff;border:1px solid #f0ede2;border-radius:18px;padding:16px 18px;text-decoration:none;box-shadow:0 2px 0 #eee7d2;transition:transform .16s}
+.res-card:hover{transform:translateY(-3px)}
+.res-name{font-weight:900;font-size:15px;color:#4a4234}
+.res-card p{margin:7px 0 9px;color:var(--muted);font-size:13px;line-height:1.55}
+.res-link{color:#4c9fb8;font-size:12px;font-weight:800}
 footer{position:relative;z-index:1;padding:24px;text-align:center;color:#7f98a2;font-size:12px}
 footer a{color:#45a8bd;font-weight:800;text-decoration:none}
 @media(max-width:650px){
@@ -137,6 +143,7 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
   <a class="brand" href="./"><span class="brand-mark">✦</span><span>奇趣游戏世界</span></a>
   <nav class="nav" aria-label="主导航">
     <a href="#worlds">探索世界</a>
+    <a href="#resources">资源大厅</a>
     <a href="docs/guide.html" class="nav-cta">创作者中心 ↗</a>
   </nav>
 </header>
@@ -165,6 +172,31 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
     <div class="creator-strip">
       <div><strong>你的创意，也可以成为一个世界</strong><span>把自己的小游戏发布到这里，让其他玩家发现并进入。</span></div>
       <a href="docs/guide.html">查看创作者指南 →</a>
+    </div>
+  </section>
+  <section class="world-panel" id="resources" aria-labelledby="resHeading" style="margin-top:22px">
+    <div class="section-top">
+      <div class="section-title">
+        <div class="section-icon">📦</div>
+        <div><h2 id="resHeading">资源大厅</h2><p>收录创作者推荐的开发资源来源，做游戏时随取随用</p></div>
+      </div>
+    </div>
+    <div class="res-grid">
+      <a class="res-card" href="https://blog.csdn.net/chenshulove" target="_blank" rel="noopener">
+        <div class="res-name">📝 CSDN 博客 · 程序员晨树</div>
+        <p>C#、Unity、游戏开发技术分享与学习笔记。</p>
+        <span class="res-link">blog.csdn.net/chenshulove →</span>
+      </a>
+      <a class="res-card" href="https://www.aigcdaily.cn/" target="_blank" rel="noopener">
+        <div class="res-name">🧰 智识时代 · 资源专栏</div>
+        <p>每日精选 Unity Asset Store 资源推荐（作者：程序员晨树）。</p>
+        <span class="res-link">www.aigcdaily.cn →</span>
+      </a>
+      <div class="res-card">
+        <div class="res-name">👥 Unity 资源交流群</div>
+        <p>获取更多 Unity 学习资源，加 QQ 群：<strong>740792959</strong>。</p>
+        <span class="res-link">QQ 群号见正文</span>
+      </div>
     </div>
   </section>
 </main>
