@@ -76,7 +76,7 @@ function renderStreet(c,shot){
   }
   if(t>=3.46&&t<8.1&&flight===1)propPaper(c,...fallenSheet);
   for(const actor of [...m.people].sort((a,b)=>a.y-b.y)){
-    drawRiggedActor(c,{...actor,performing:true},m,shot.day===1?-1:shot.lean[actor.id]);
+    drawActor(c,{...actor,performing:true},m,shot.day===1?-1:shot.lean[actor.id]);
   }
   if(t>=3.46&&flight<1){
     const [x,y]=mixPoint([457,278],fallenSheet,flight);
