@@ -274,7 +274,9 @@ $("closeGuide").onclick=()=>$("guide").close();
 $("full").hidden=!document.fullscreenEnabled;
 $("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message("当前浏览器无法切换全屏。");}};
 $("publish").onclick=publish;$("correct").onclick=correction;$("next").onclick=nextDay;$("reset").onclick=newRun;
-newRun();frame();
+newRun();
+Promise.allSettled([...new Set([...characterPortraits,...neutralOutfits])].map(image=>image.decode()))
+  .then(()=>{resetStreet();frame();});
 </script>
 </body>
 </html>

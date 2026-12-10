@@ -20,6 +20,14 @@ const characterPortraits=characterModels.map(({portrait})=>{
   return image;
 });
 
+// Street roles share the neutral face and proportions. Only the outfit changes.
+const neutralOutfits=["jacket","tailored",null,"overcoat","shirt"].map(outfit=>{
+  if(!outfit)return characterPortraits[0];
+  const image=new Image();
+  image.src=`portraits/neutral-${outfit}.webp`;
+  return image;
+});
+
 function poly(c, color, points, line, width = 1.5) {
   c.beginPath();
   points.forEach(([x,y], i) => i ? c.lineTo(x,y) : c.moveTo(x,y));
@@ -158,21 +166,34 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
     sideParticles(c,type,(t%1.7)/1.7);
   }
   c.scale(facing,1);
-  const portrait=type>=0?characterPortraits[type+1]:id===neutralModel.role?characterPortraits[0]:null;
+  const outfit=neutralOutfits[id];
+  const portrait=type>=0?characterPortraits[type+1]:outfit.naturalWidth?outfit:characterPortraits[0];
   if(portrait?.naturalWidth){
     drawCharacterPortrait(c,portrait,stride,tilt,bend);
     if(actor.performing){
       if(id===1&&(t<3.30||t>=5.13)){
         const hand=mixPoint([18,-38],target([droppedCase[0],droppedCase[1]-17]),reachCase);
         propCase(c,...hand,handoff);
+        if(reachCase){
+          const shoulder=body(12,-23);
+          limb(c,shoulder,mixPoint(shoulder,hand,.55),hand,style.coat,6);
+          ellipse(c,...hand,2.4,2.5,skin,ink,.65);
+        }
       }
-      if(id===3&&t>=8.1&&t<12.03){
-        const hand=mixPoint([18,-45],target(fallenSheet),bend);
-        propPaper(c,...mixPoint(hand,target([478,282]),handoff),-.15,true);
+      if(id===3&&(reachPaper||t>=8.1&&t<12.03)){
+        const hand=mixPoint(mixPoint([18,-45],target(fallenSheet),bend),target([478,282]),handoff);
+        const shoulder=body(10,-22);
+        limb(c,shoulder,mixPoint(shoulder,hand,.58),hand,style.coat,6);
+        if(t>=8.1&&t<12.03)propPaper(c,...hand,-.15,true);
+        ellipse(c,...hand,2.4,2.5,skin,ink,.65);
       }
       if(id===0&&smoke){
-        const hand=mixPoint([17,-37],[12,-79],smoke);
+        const hand=mixPoint([17,-42],[14,-84],smoke);
+        const shoulder=body(9,-24);
+        limb(c,shoulder,[20,-49],hand,style.coat,6);
+        ellipse(c,...hand,2.4,2.5,skin,ink,.65);
         stroke(c,"#ede5d6",1.1,hand,[hand[0]+6,hand[1]-1]);
+        if(smoke>.55)ellipse(c,hand[0]+8,hand[1]-7-(t% .4)*21,2.2,1.2,"#d8d3c588");
       }
       if(id===4)propCase(c,-16,-36,0,true);
     }
