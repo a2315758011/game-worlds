@@ -5,15 +5,20 @@ const streetActorScale=1.08;
 const streetActorHeight=128;
 
 const characterModels = [
-  {name:"中立",role:2},
-  {name:"方", color:"#1F3A5F", trim:"#f3dfa7"},
-  {name:"菱", color:"#8B1E2D", trim:"#edf0ec"},
-  {name:"星", color:"#2F6BFF", trim:"#fcfaff"},
-  {name:"角", color:"#4B3FA0", trim:"#eee3de"},
-  {name:"圆", color:"#D92B2B", trim:"#eed087"}
+  {name:"中立",portrait:"neutral",role:2},
+  {name:"方",portrait:"square", color:"#1F3A5F", trim:"#f3dfa7"},
+  {name:"菱",portrait:"diamond", color:"#8B1E2D", trim:"#edf0ec"},
+  {name:"星",portrait:"star", color:"#2F6BFF", trim:"#fcfaff"},
+  {name:"角",portrait:"angle", color:"#4B3FA0", trim:"#eee3de"},
+  {name:"圆",portrait:"circle", color:"#D92B2B", trim:"#eed087"}
 ];
 const factions=characterModels.slice(1);
 const neutralModel=characterModels[0];
+const characterPortraits=characterModels.map(({portrait})=>{
+  const image=new Image();
+  image.src=`portraits/${portrait}.webp`;
+  return image;
+});
 
 function poly(c, color, points, line, width = 1.5) {
   c.beginPath();
@@ -115,6 +120,21 @@ function sideParticles(c,type,t){
     }
   }
 }
+// Keep the foot anchor fixed while the upper body follows the street pose.
+function drawCharacterPortrait(c,image,stride,tilt,bend){
+  const h=115,w=h*image.naturalWidth/image.naturalHeight;
+  const seam=Math.round(image.naturalHeight*.64), bottom=h*(1-seam/image.naturalHeight);
+  const lowered=12*bend;
+  c.save();
+  c.transform(1,0,.14*stride,1,0,0);
+  c.drawImage(image,0,seam,image.naturalWidth,image.naturalHeight-seam,-w/2,-bottom+lowered,w,bottom-lowered+.2);
+  c.restore();
+  c.save();
+  c.translate(-bottom*.14*stride,-bottom+lowered);
+  c.rotate(tilt*.8);
+  c.drawImage(image,0,0,image.naturalWidth,seam,-w/2,-h+bottom,w,h-bottom+.4);
+  c.restore();
+}
 function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   const {id,x,y,facing,moving,step}=actor;
   const {t,reachCase,reachPaper,bow,shock,caseLand,flight,smoke,glance,handoff}=moment;
@@ -138,6 +158,29 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
     sideParticles(c,type,(t%1.7)/1.7);
   }
   c.scale(facing,1);
+  const portrait=type>=0?characterPortraits[type+1]:id===neutralModel.role?characterPortraits[0]:null;
+  if(portrait?.naturalWidth){
+    drawCharacterPortrait(c,portrait,stride,tilt,bend);
+    if(actor.performing){
+      if(id===1&&(t<3.30||t>=5.13)){
+        const hand=mixPoint([18,-38],target([droppedCase[0],droppedCase[1]-17]),reachCase);
+        propCase(c,...hand,handoff);
+      }
+      if(id===3&&t>=8.1&&t<12.03){
+        const hand=mixPoint([18,-45],target(fallenSheet),bend);
+        propPaper(c,...mixPoint(hand,target([478,282]),handoff),-.15,true);
+      }
+      if(id===0&&smoke){
+        const hand=mixPoint([17,-37],[12,-79],smoke);
+        stroke(c,"#ede5d6",1.1,hand,[hand[0]+6,hand[1]-1]);
+      }
+      if(id===4)propCase(c,-16,-36,0,true);
+    }
+    c.restore();
+    if(team)badge(c,type,x,y-137*scale,.72*scale);
+    return;
+  }
+
   for(const side of [-1,1]){
     const foot=[side*(8+stride*10),-2-Math.max(0,side*lift)*5];
     const knee=[side*7+stride*2+8*bend,(pivotY+foot[1])*.49];
