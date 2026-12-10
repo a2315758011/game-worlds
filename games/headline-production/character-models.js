@@ -129,37 +129,55 @@ function sideParticles(c,type,t){
   }
 }
 // Keep the foot anchor fixed while the upper body follows the street pose.
-function drawCharacterPortrait(c,image,stride,tilt,bend){
-  const h=115,w=h*image.naturalWidth/image.naturalHeight;
-  const seam=Math.round(image.naturalHeight*.64), bottom=h*(1-seam/image.naturalHeight);
-  const lowered=12*bend, root=-bottom*.14*stride;
-  // Preserve the approved complete character art. Reconstruct a continuous
-  // lower-body pose from the hip, knee and ankle rather than one rigid shear.
-  const knee=root+stride*7+8*bend, ankle=stride*9;
-  const shift=f=>{
-    const a=f<.5?root:knee,b=f<.5?knee:ankle;
-    const u=f<.5?f*2:(f-.5)*2;
-    const e=u*u*(3-2*u);
-    return a+(b-a)*e;
-  };
-  const rows=image.naturalHeight-seam;
-  for(let i=0;i<rows;i+=2){
-    const count=Math.min(2,rows-i), f=i/rows, next=(i+count)/rows;
-    const dy=-bottom+lowered+(bottom-lowered)*f;
-    const dh=(bottom-lowered)*(next-f);
-    c.drawImage(image,0,seam+i,image.naturalWidth,count,
-      -w/2+shift((f+next)/2),dy,w,dh+.12);
+// Approved portraits are the visual source of truth. Never replace them with
+// simplified models during action changes. A continuous deformation field
+// shares the waist between torso and pants, including during deep bends.
+function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0){
+  const h=115, ratio=h/image.naturalHeight, w=image.naturalWidth*ratio;
+  const seam=Math.round(image.naturalHeight*.62), waist=-h+seam*ratio;
+  const root=-2.6*stride, hipY=waist+10*bend-1.15*Math.abs(lift);
+  const angle=tilt*.72;
+  const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
+  function rowPose(v){
+    const f=Math.max(0,Math.min(1,(v-waist)/-waist));
+    if(v<=waist)return [root-(v-waist)*Math.sin(angle),hipY+(v-waist)*Math.cos(angle),angle];
+    const relax=ease(f/.68);
+    const knee=ease(f/.46), ankle=ease((f-.46)/.54);
+    const dx=f<.46?(5.8*stride+7*bend)*knee:
+      (5.8*stride+7*bend)+(8.4*stride-5.8*stride-7*bend)*ankle;
+    const straightY=hipY*(1-f);
+    return [root-(v-waist)*Math.sin(angle)*(1-relax)+dx*relax,
+      (hipY+(v-waist)*Math.cos(angle))*(1-relax)+straightY*relax,
+      angle*(1-relax)];
   }
+  function point([u,v]){
+    const [cx,cy,r]=rowPose(v);
+    return [cx+u*Math.cos(r),cy+u*Math.sin(r)];
+  }
+  // Upper body remains the approved original art without re-scaling the face.
+  // All lower-body bands use the SAME mapping, including the waist boundary.
+  // A small overlap in source coordinates prevents subpixel cracks.
+  const overlap=1.25, band=2;
   c.save();
-  c.translate(root,-bottom+lowered);
-  c.rotate(tilt*.8);
-  c.drawImage(image,0,0,image.naturalWidth,seam,-w/2,-h+bottom,w,h-bottom+.4);
+  c.translate(root,hipY);c.rotate(angle);
+  const upperRows=Math.min(image.naturalHeight,seam+overlap);
+  c.drawImage(image,0,0,image.naturalWidth,upperRows,-w/2,-h-waist,w,upperRows*ratio);
   c.restore();
-  return ([u,v])=>{
-    const angle=tilt*.8,localY=v+bottom;
-    return [u*Math.cos(angle)-localY*Math.sin(angle)+root,
-      u*Math.sin(angle)+localY*Math.cos(angle)-bottom+lowered];
-  };
+  for(let i=seam;i<image.naturalHeight;i+=band){
+    const start=Math.max(0,i-overlap),end=Math.min(image.naturalHeight,i+band+overlap);
+    const mid=(i+Math.min(i+band,image.naturalHeight))/2;
+    const v=-h+mid*ratio;
+    const [cx,cy,r]=rowPose(v);
+    const epsilon=.25;
+    const before=rowPose(v-epsilon),after=rowPose(v+epsilon);
+    const vx=(after[0]-before[0])/(2*epsilon),vy=(after[1]-before[1])/(2*epsilon);
+    c.save();
+    c.transform(Math.cos(r),Math.sin(r),vx,vy,cx,cy);
+    c.drawImage(image,0,start,image.naturalWidth,end-start,
+      -w/2,(start-mid)*ratio,w,(end-start)*ratio);
+    c.restore();
+  }
+  return point;
 }
 
 function caseGrip(actor,profile){
@@ -173,7 +191,8 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   const style=civilianStyles[id];
   const team=factions[type];
   const coat=team?.color??style.coat, trim=team?.trim??"#c1bfba";
-  const stride=Math.sin(step)*moving, lift=Math.cos(step)*moving;
+  const walkAmplitude=Math.min(1,Math.max(0,moving));
+  const stride=Math.sin(step)*walkAmplitude, lift=Math.cos(step)*walkAmplitude;
   const bend=id===1?reachCase:id===2?bow:id===3?reachPaper:0;
   const pivotY=-42+16*bend+Math.abs(stride)*1.6;
   const tilt=bend*(id===2?1.02:1.2)+(id===2?.19*flair(moving):.06*moving)-(id===1?.42*shock:.22*shock*(id===2));
@@ -190,12 +209,15 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
     sideParticles(c,type,(t%1.7)/1.7);
   }
   c.scale(facing,1);
-  const profile=actor.moving>.045||reachCase>0&&id===1||reachPaper>0&&id===3;
+  // Street performers never switch to front view, even between steps.
+  const profile=!!actor.performing||actor.moving>.045||reachCase>0&&id===1||reachPaper>0&&id===3;
   const outfit=profile?profileOutfits[id]:neutralOutfits[id];
   const factionPortrait=(profile?profilePortraits:characterPortraits)[type+1];
-  const portrait=type>=0?factionPortrait:outfit.naturalWidth?outfit:characterPortraits[0];
+  const portrait=type>=0?factionPortrait:outfit.naturalWidth?outfit:(profile?profilePortraits[0]:characterPortraits[0]);
+  // A failed image load must not silently replace approved street art.
+  if(actor.performing&&!portrait?.naturalWidth){c.restore();return;}
   if(portrait?.naturalWidth){
-    const portraitPoint=drawCharacterPortrait(c,portrait,stride,tilt,bend);
+    const portraitPoint=drawCharacterPortrait(c,portrait,stride,tilt,bend,lift);
     const separateArm=!team&&id!==neutralModel.role;
     if(separateArm||actor.performing&&id!==neutralModel.role){
       const shoulder=portraitPoint([profile?3.5:12,-73]);

@@ -18,14 +18,29 @@ const routes=[
 const smooth=n=>{const x=clamp(n,0,1);return x*x*(3-2*x);};
 const cue=(t,start,end)=>smooth((t-start)/(end-start));
 const gesture=(t,a,b,c,d)=>cue(t,a,b)*(1-cue(t,c,d));
+// Continuous distance-driven animation; only ease to zero at real stops
+// or direction reversals, never at ordinary route waypoints.
 function walkRoute(route,t){
-  const end=route.findIndex(point=>point[0]>t);
+  const end=Math.max(1,route.findIndex(point=>point[0]>t));
+  const [a,x,y]=route[end-1],[b,nx,ny]=route[end];
+  const dt=b-a, dx=nx-x,dy=ny-y,length=Math.hypot(dx,dy);
   let distance=0;
-  for(let i=1;i<end;i++)distance+=Math.hypot(route[i][1]-route[i-1][1],route[i][2]-route[i-1][2]);
-  const [a,x,y]=route[end-1], [b,nx,ny]=route[end];
-  const f=(t-a)/(b-a), length=Math.hypot(nx-x,ny-y);
-  const moving=length?Math.min(1, length/(b-a)/90)*Math.min(1,(t-a)*12,(b-t)*12):0;
-  return {x:x+(nx-x)*f,y:y+(ny-y)*f,moving,step:(distance+f*length)/18,heading:length?Math.sign(nx-x):0};
+  for(let k=1;k<end;k++)distance+=Math.hypot(route[k][1]-route[k-1][1],route[k][2]-route[k-1][2]);
+  const raw=clamp((t-a)/dt,0,1);
+  if(!length)return {x,y,moving:0,step:distance/18,heading:0};
+  const before=route[end-2],after=route[end+1];
+  const stopsAt=(u,v)=>Math.hypot(u,v)<.001||(dx*u+dy*v)<0;
+  const easeIn=!before||stopsAt(x-before[1],y-before[2]);
+  const easeOut=!after||stopsAt(after[1]-nx,after[2]-ny);
+  const inRamp=easeIn?Math.min(.33,.19/dt):0;
+  const outRamp=easeOut?Math.min(.33,.19/dt):0;
+  const norm=1-(inRamp+outRamp)/2;
+  let f,velocity;
+  if(inRamp&&raw<inRamp){f=raw*raw/(2*inRamp*norm);velocity=raw/inRamp;}
+  else if(outRamp&&raw>1-outRamp){f=1-(1-raw)**2/(2*outRamp*norm);velocity=(1-raw)/outRamp;}
+  else{f=(raw-inRamp/2)/norm;velocity=1;}
+  return {x:x+dx*f,y:y+dy*f,moving:Math.min(1,length/dt/90)*velocity,
+    step:(distance+f*length)/18,heading:Math.sign(dx)};
 }
 
 function streetMoment(seconds){
@@ -33,9 +48,8 @@ function streetMoment(seconds){
   const people=routes.map((route,id)=>{
     const walk=walkRoute(route,t);
     const defaultFacing=id===2||id===4?-1:1;
-    const stopTurn=id===1&&t>=3.23&&t<5.38||id===2&&t>=3.23&&t<5.75;
     const returningOwner=id===1&&t>=10.15&&t<13.45;
-    return {...walk,id,facing:returningOwner?-1:stopTurn?defaultFacing:walk.heading||defaultFacing};
+    return {...walk,id,facing:walk.heading||(returningOwner?-1:defaultFacing)};
   });
   const reachCase=gesture(t,4.51,4.97,5.13,5.46);
   const reachPaper=gesture(t,7.49,8,8.1,8.61);
