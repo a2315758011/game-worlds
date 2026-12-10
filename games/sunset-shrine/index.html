@@ -12,8 +12,15 @@
 <script>
 // 挂载壳：游戏源码在 creator-worlds 仓库开发，这里实时拉最新版原地运行。
 // 网址仍是 jmqxgp.5yu.fun/games/sunset-shrine/，布局存档（localStorage）不受影响。
-const SRC='https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html';
+// 注意：壳拉来的 HTML 相对路径会解析到本域名（这里没有 vendor/assets），必须重写：
+//  - JS 模块走 jsdelivr gh（raw 的 text/plain MIME 会挡 ES module）；
+//  - GLB 模型走 raw（XHR 不挑 MIME，且比 jsdelivr 的分支缓存新鲜）。
+const GH='https://cdn.jsdelivr.net/gh/a2315758011/creator-worlds@main/games/sunset-shrine/';
+const RAW='https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/';
+const SRC=RAW+'index.html';
 fetch(SRC).then(r=>{if(!r.ok)throw 0;return r.text()}).then(html=>{
+  html=html.split('"./vendor/').join('"'+GH+'vendor/');
+  html=html.split("'./assets/").join("'"+RAW+'assets/');
   document.open();document.write(html);document.close();
 }).catch(()=>{document.getElementById('err').style.display='block'});
 </script>
