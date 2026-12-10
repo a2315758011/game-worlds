@@ -8,7 +8,7 @@ body.waiting-to-start :is(#tip,#reset,#move){visibility:hidden}
 #start-game:focus-visible{outline:3px solid #365f85;outline-offset:4px}@media(max-width:600px){#tip{font-size:12px;left:8px;top:8px;padding:10px}#tip strong{font-size:14px}#reset{right:8px;top:8px;padding:8px}}</style></head><body class="waiting-to-start"><main id="loading" aria-labelledby="start-title"><section class="start-card"><h1 id="start-title">天空之城 · 河谷奇遇</h1><button id="start-game" type="button">开始游戏</button></section><p id="loading-status" role="status" hidden>正在构筑天空岛…</p></main><div id="tip"><strong>☁ 天空双城 · 悬浮岛</strong><small>WASD / 方向键移动 · 鼠标旋转 · 滚轮缩放</small></div><button id="reset">重置视角</button><div id="move" style="position:fixed;bottom:22px;left:22px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none"><span></span><button data-key="w">↑</button><span></span><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div><style>#move button{height:48px;border:1px solid white;border-radius:12px;background:#ffffffe0;color:#35475b;font-size:23px;touch-action:none}#tip,#reset{z-index:5}</style><script type="module">
 async function boot(){
 let THREE,OrbitControls;
-for(const url of ['https://esm.sh/three@0.161.0','https://cdn.jsdelivr.net/npm/three@0.161.0/+esm','https://unpkg.com/three@0.161.0/build/three.module.js']){
+for(const url of ['./vendor/three.module.js','https://esm.sh/three@0.161.0','https://cdn.jsdelivr.net/npm/three@0.161.0/+esm','https://unpkg.com/three@0.161.0/build/three.module.js']){
 try{THREE=await Promise.race([import(url),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),4500))]);break}catch(e){}
 }
 if(!THREE)throw Error('3D engine unavailable');
