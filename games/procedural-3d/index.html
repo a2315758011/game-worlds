@@ -2007,52 +2007,65 @@ let client=null, netUp=false;
 const remotes=new Map();
 const lastSeen=new Map();
 const remoteRoles={};
+// 首屏加载优化：非关键功能包延后错峰加载——关键路径（引擎/联机/核心战斗）先行，进入世界后再按序补功能包（2026-12-10，首屏瘦身轮）
+// __deferImport 返回 Promise（排队时在真正加载完成后才 resolve），保证调用点 .then/.catch 链语义不变
+const __deferQ=[];let __deferStarted=false;
+function __deferImport(load){
+  if(__deferStarted)return load();
+  return new Promise((res,rej)=>__deferQ.push(()=>load().then(res,rej)));
+}
+function __startDeferredImports(){
+  if(__deferStarted)return; __deferStarted=true;
+  let i=0;
+  const step=()=>{ if(i<__deferQ.length){ try{__deferQ[i++]();}catch(e){console.warn('deferred module load failed',e);} setTimeout(step,150); } };
+  setTimeout(step,1200);
+}
 // 动作轮盘（UGC 动作系统）：加载失败不阻塞游戏
 let emotesApi=null;
-import('./ugc/emotes.js').then(m=>{ emotesApi=m.initEmotes({THREE,scene,playerVisual,remotes,pub,myId}); }).catch(e=>console.warn('emotes module load failed',e));
+__deferImport(()=>import('./ugc/emotes.js')).then(m=>{ emotesApi=m.initEmotes({THREE,scene,playerVisual,remotes,pub,myId}); }).catch(e=>console.warn('emotes module load failed',e));
 // 环境氛围特效（萤火虫/舞池彩屑）：加载失败不阻塞游戏
 let ambienceApi=null;
-import('./dlc/ambience.js').then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); ambienceApi.setDance(myCF===2); }).catch(e=>console.warn('ambience module load failed',e));
+__deferImport(()=>import('./dlc/ambience.js')).then(m=>{ ambienceApi=m.initAmbience({THREE,scene,isTouch}); ambienceApi.setDance(myCF===2); }).catch(e=>console.warn('ambience module load failed',e));
 // 快乐包第1批：昼夜循环+星空 / 小地图 / F2截图 / 行走跳跃 / 下雨（dlc/quick-fun.js）
 let quickFunApi=null, quickFunJump=null;
-import('./dlc/quick-fun.js?v=3').then(m=>{
+__deferImport(()=>import('./dlc/quick-fun.js?v=3')).then(m=>{
   quickFunApi=m.initQuickFun({THREE,scene,sun,skyMat,hemi,renderer,camera,toast,getPlayer:()=>[playerX,playerZ],getYaw:()=>yaw,isTouch,onShot:()=>{if(questApi)questApi.onEvent('shot',1);if(storyApi)storyApi.onEvent('shot',1);}});
   quickFunJump=m.jumpStep;
 }).catch(e=>console.warn('quick-fun module load failed',e));
 // 天气加强包：下雪/起雾/雷暴/流星雨（dlc/weather-plus.js）
 let weatherPlusApi=null;
-import('./dlc/weather-plus.js').then(m=>{
+__deferImport(()=>import('./dlc/weather-plus.js')).then(m=>{
   weatherPlusApi=m.initWeatherPlus({THREE,scene,sun,skyMat,hemi,camera,toast,getPlayer:()=>[playerX,playerZ],isTouch,onRain:v=>{if(quickFunApi)quickFunApi.setRain(v);}});
 }).catch(e=>console.warn('weather-plus module load failed',e));
 // 收集与经济包：金币/采集/种植/商店/图鉴（dlc/economy.js）
 let ecoApi=null;
-import('./dlc/economy.js').then(m=>{
+__deferImport(()=>import('./dlc/economy.js')).then(m=>{
   ecoApi=m.initEconomy({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,onGather:()=>{if(questApi)questApi.onEvent('gather',1);if(storyApi)storyApi.onEvent('gather',1);}});
 }).catch(e=>console.warn('economy module load failed',e));
 // 每日任务与成就包：每日3任务/累计成就/📋面板（dlc/quests.js）
 let questApi=null;
-import('./dlc/quests.js').then(m=>{
+__deferImport(()=>import('./dlc/quests.js')).then(m=>{
   questApi=m.initQuests({toast});
 }).catch(e=>console.warn('quests module load failed',e));
 // 彩蛋包：秘技/午夜/连跳/环岛/远行5彩蛋（dlc/eggs.js）
 let eggApi=null;
-import('./dlc/eggs.js').then(m=>{
+__deferImport(()=>import('./dlc/eggs.js')).then(m=>{
   eggApi=m.initEggs({toast,getPlayer:()=>[playerX,playerZ],isNight:()=>{const h=new Date().getHours();return h>=22||h<6;}});
   addEventListener('keydown',e=>{ if(eggApi)eggApi.onKey(e.code); }); // 秘技彩蛋
 }).catch(e=>console.warn('eggs module load failed',e));
 // 分享创作包：地图分享码导出/导入（dlc/share.js）
 let shareApi=null;
-import('./dlc/share.js').then(m=>{
+__deferImport(()=>import('./dlc/share.js')).then(m=>{
   shareApi=m.initShare({toast,getPlacements:()=>[...placedKeys],applyPlacements:list=>applyPlacements(list)});
 }).catch(e=>console.warn('share module load failed',e));
 // 美术滤镜包：6种全屏滤镜循环切换（dlc/filters.js）
 let filterApi=null;
-import('./dlc/filters.js').then(m=>{
+__deferImport(()=>import('./dlc/filters.js')).then(m=>{
   filterApi=m.initFilters({renderer,toast});
 }).catch(e=>console.warn('filters module load failed',e));
 // 目标与剧情包：3章主线+连续目标+📖播报（dlc/story.js）
 let storyApi=null;
-import('./dlc/story.js').then(m=>{
+__deferImport(()=>import('./dlc/story.js')).then(m=>{
   storyApi=m.initStory({toast,getPlayer:()=>[playerX,playerZ]});
 }).catch(e=>console.warn('story module load failed',e));
 // 滤镜+剧情 UI：🎨循环切换按钮 + 📖剧情进度面板
@@ -2089,21 +2102,21 @@ if(typeof document!=='undefined' && !document.getElementById('storyBox')){
 }
 // 区域探索包：200米区域格+11×11探索图+🧭热图面板+发现奖励与随机宝箱（dlc/explore.js）
 let exploreApi=null;
-import('./dlc/explore.js').then(m=>{
+__deferImport(()=>import('./dlc/explore.js')).then(m=>{
   exploreApi=m.initExplore({toast,getPlayer:()=>[playerX,playerZ],setPlayer:(x,z)=>{playerX=x;playerZ=z;mvx=0;mvz=0;},THREE,scene,addCoin:n=>{if(ecoApi)ecoApi.addCoin(n);},isWalkable,groundY});
 }).catch(e=>console.warn('explore module load failed',e));
 // 可爱生物包：兔子/小鹿/狐狸/小鸡/蝴蝶（dlc/creatures.js）
 let creaturesApi=null;
-import('./dlc/creatures.js').then(m=>{
+__deferImport(()=>import('./dlc/creatures.js')).then(m=>{
   creaturesApi=m.initCreatures({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch,groundY});
 }).catch(e=>console.warn('creatures module load failed',e));
 // 声音环境包：合成环境音+脚步声+音量面板（dlc/soundpack.js）
 let soundApi=null;
-import('./dlc/soundpack.js').then(m=>{
+__deferImport(()=>import('./dlc/soundpack.js')).then(m=>{
   soundApi=m.initSoundpack({THREE,scene,toast,getPlayer:()=>[playerX,playerZ],isTouch});
 }).catch(e=>console.warn('soundpack module load failed',e));
 // 设置中心 + 统一HUD布局系统：加载失败不阻塞游戏
-import('./dlc/settings-center.js').catch(e=>console.warn('settings center load failed',e));
+__deferImport(()=>import('./dlc/settings-center.js')).catch(e=>console.warn('settings center load failed',e));
 const keyOf=(k,x,z)=>k+'|'+(+x).toFixed(2)+'|'+(+z).toFixed(2);
 // userData.kind 历史上存的是中文名（make* 注册时传入），placedKeys/联机消息用的英文 kind；读取处统一换算成英文 kind
 const kindOfUd=ud=>{ if(!ud||!ud.kind)return null; if(ITEMS[ud.kind])return ud.kind; for(const k in ITEMS){ if(ITEMS[k].name===ud.kind)return k; } return ud.kind; };
@@ -3456,6 +3469,7 @@ function updateRemoteActs(dt){
 }
 animate();
 __bootStage('进入世界…',100);
+__startDeferredImports();
 setTimeout(__bootDone,500);
 </script>
 </body>

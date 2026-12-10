@@ -1930,7 +1930,7 @@ console.log('套件51：橡皮擦拖擦修正与去重');
 console.log('套件52：氛围特效初始化同步与舞池彩屑');
 {
   const isrc=readFileSync(join(root,'index.html'),'utf-8');
-  ok(/import\('\.\/dlc\/ambience\.js'\)\.then\(m=>\{ ambienceApi=m\.initAmbience\(\{THREE,scene,isTouch\}\); ambienceApi\.setDance\(myCF===2\); \}\)/.test(isrc),'init 完成后立即同步楼层舞池状态（修存档2楼重进彩屑失效）');
+  ok(/__deferImport\(\(\)=>import\('\.\/dlc\/ambience\.js'\)\)\.then\(m=>\{ ambienceApi=m\.initAmbience\(\{THREE,scene,isTouch\}\); ambienceApi\.setDance\(myCF===2\); \}\)/.test(isrc),'init 完成后立即同步楼层舞池状态（修存档2楼重进彩屑失效；首屏瘦身改为延后错峰加载）');
   const asrc=readFileSync(join(root,'dlc/ambience.js'),'utf-8');
   ok(asrc.includes('export function initAmbience(ctx)')&&asrc.includes('return { setDance:v=>{danceOn=!!v;} };'),'模块暴露 setDance 且自持 rAF');
   // 行为：加载真实 initAmbience（桩 THREE + 手动驱动 rAF），验证萤火虫更新与舞池彩屑发射/停止

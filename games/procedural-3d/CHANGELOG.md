@@ -4,6 +4,7 @@
 > 一行格式：`日期 | 谁改的 | 分类 | 一句话说清改了什么`
 > 分类只有四个：玩法、bug修复、美术风格、新内容。想看玩法就只看玩法，按第四列筛选即可。
 
+2026-12-10 | 灵光 | 玩法 | 首屏瘦身：14个非关键功能包（emotes/ambience/quick-fun/weather-plus/economy/quests/eggs/share/filters/story/explore/creatures/soundpack/settings-center）改为进入世界后1200ms起每150ms错峰延后加载，__deferImport返回Promise保持.then/.catch链语义，关键路径（feedback/combat/asset-store/trystero）不动；首屏即时竞争减约170KB原始/63KB gzip；单测1658全绿+8组E2E全过（提交号见git log)
 2026-12-09 | 灵光 | bug修复 | toast同拍排队显示：多条提示同拍触发时依次错开显示不再互相覆盖（稀有采集奖励不再被隐藏成就提示顶掉），重发走直通防死循环（提交号见git log)
 2026-12-08 | 灵光 | 美术风格 | 美术线第11轮密林古树：密林中心(-24,-24)建粗干三层树冠+根部裸石的巨树地标，区域主题化三地标（牌坊/石阵/古树）收齐，纯装饰不进pickables（提交号见git log)
 2026-12-09 | 灵光 | 新内容 | Blender工坊角色进游戏：新增官方资源包「AI工坊·战士与噬黯兽」（低模战士带待机/挥砍/受击三套骨骼动画+四足噬黯兽），资源商店可直接下载放置；放置链路升级——带骨骼模型改用 SkeletonUtils 克隆防蒙皮错乱，放置后自动播放待机动画，拆除自动回收 mixer（提交号见git log)
