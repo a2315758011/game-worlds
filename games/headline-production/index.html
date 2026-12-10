@@ -47,7 +47,7 @@ dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(-
 <section id="end" class="panel final" hidden><h2 id="endingTitle"></h2><p id="endingText"></p><button class="primary" id="reset">再做一轮</button></section>
 <p class="msg" id="message" role="status"></p>
 </main>
-<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="lineup" width="900" height="190" aria-label="五个阵营角色并排的设定图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
+<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="lineup" width="900" height="190" aria-label="中立和五个阵营角色并排的设定图"></canvas><div class="names"><span>中立</span><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
 <script src="street.js"></script>
 <script>
 "use strict";
@@ -181,8 +181,9 @@ function frame(ms=performance.now()){
   if($("guide").open){
     box(lineup,"#e3e2dd",0,0,900,190);
     const pose=streetMoment(ms/1000%1.6);
+    drawActor(lineup,{id:2,x:75,y:170,facing:1,moving:0,step:0},pose,-1,1.04);
     for(let id=0;id<5;id++){
-      drawActor(lineup,{id,x:90+180*id,y:170,facing:1,moving:0,step:0},pose,id,1.24);
+      drawActor(lineup,{id,x:225+150*id,y:170,facing:1,moving:0,step:0},pose,id,1.04);
     }
     box(marks,"#ffffff",0,0,900,95);
     for(let n=0;n<5;n++)badge(marks,n,90+n*180,47,2.15);
@@ -296,7 +297,7 @@ $("scene").addEventListener("pointerup",e=>{
   const {people}=streetMoment(seconds);
   const distances=events.map(event=>Math.min(...event.people.map(i=>{
     const p=people[i], dx=Math.abs(x-p.x);
-    return dx<44&&y>p.y-170&&y<p.y+8?Math.hypot(dx,(y-p.y+82)*.27):Infinity;
+    return dx<34&&y>p.y-streetActorHeight&&y<p.y+8?Math.hypot(dx,(y-p.y+streetActorHeight/2)*.27):Infinity;
   })));
   const nearest=Math.min(...distances);
   if(nearest<72)capture(distances.indexOf(nearest));

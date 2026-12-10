@@ -2,6 +2,8 @@
 
 const streetWidth=900, streetHeight=506.25;
 const actDuration=16;
+const streetActorScale=1.08;
+const streetActorHeight=128;
 const fallenSheet=[470,303];
 const droppedCase=[432,314];
 const newsprint=[[707,235,-.2],[721,248,.22],[748,243,-.31]];
@@ -104,7 +106,7 @@ function sideParticles(c,type,t){
     }
   }
 }
-function drawActor(c,actor,moment,type=-1,scale=1.73){
+function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   const {id,x,y,facing,moving,step}=actor;
   const {t,reachCase,reachPaper,bow,shock,caseLand,flight,smoke,glance,handoff}=moment;
   const style=civilianStyles[id];
@@ -131,11 +133,20 @@ function drawActor(c,actor,moment,type=-1,scale=1.73){
     const foot=[side*(8+stride*10),-2-Math.max(0,side*lift)*5];
     const knee=[side*7+stride*2+8*bend,(pivotY+foot[1])*.49];
     limb(c,body(side*7,0),knee,foot,side<0?"#494b4c":"#35383b",8);
+    if(team){
+      const ribbon=foot[1]-5;
+      stroke(c,team.color,3.1,[foot[0]-4,ribbon],[foot[0]+4,ribbon]);
+      stroke(c,team.trim,.9,[foot[0]-4,ribbon],[foot[0]+4,ribbon]);
+    }
     clothing(c,id===2?"#ddd9cf":"#353739",[[foot[0]-5,foot[1]-3],[foot[0]+5,foot[1]-3],[foot[0]+9,foot[1]+1],[foot[0]+8,foot[1]+3],[foot[0]-5,foot[1]+3]]);
   }
 
   bodyPoly("#383b3d",[[-11,-14],[10,-14],[11,3],[-10,3]]);
   const hem=style.hem+42, shoulder=type===1?-27:-25;
+  if(id===2){
+    bodyPoly("#424346",[[-15,-28],[-7,-24],[-8,-5],[-20,-4],[-23,-11],[-21,-24]]);
+    stroke(c,"#9a9690",1.3,body(-12,-25),body(-17,-20),body(-18,-11));
+  }
   const backHand=type===2?[-26,-51]:[-16-stride*5,-38];
   limb(c,body(-12,shoulder+3),mixPoint(body(-12,shoulder+3),backHand,.55),backHand,team?coat:style.shade,7);
   ellipse(c,...backHand,2.6,2.7,skin,ink,.7);
@@ -151,24 +162,59 @@ function drawActor(c,actor,moment,type=-1,scale=1.73){
   }else{
     stroke(c,trim,.8,body(1,-25),body(3,hem));
   }
+  if(id===2&&!team){
+    stroke(c,"#414346",2.8,body(9,-27),body(8,-16),body(7,-11));
+    bodyPoly("#65696a",[[-6,-11],[6,-11],[8,-7],[-7,-7]]);
+  }
   if(team)drawFactionGear(c,type,body,bodyPoly,coat,trim);
 
-  const faceX=id===3?glance*4:0;
-  const head=(u,v)=>body((glance<-.1&&id===3?-u:u)+faceX,v);
-  if(id===2)bodyPoly(coat,[[-16,-29],[-17,-43],[-12,-53],[3,-55],[15,-46],[15,-32],[8,-27],[-10,-27]]);
-  bodyPoly(skin,[[faceX-10,-46],[faceX-5,-52],[faceX+7,-52],[faceX+13,-45],[faceX+11,-33],[faceX+3,-29],[faceX-8,-34]]);
-  bodyPoly(skinShade,[[faceX-10,-46],[faceX-6,-39],[faceX-5,-34],[faceX+3,-29],[faceX-8,-34]]);
-  if(id===0)bodyPoly(style.hair,[[-13,-47],[-7,-55],[5,-56],[13,-50],[14,-43],[5,-47],[-4,-41],[-5,-32],[-13,-35]]);
-  else if(id!==2)bodyPoly(style.hair,[[-11+faceX,-44],[-12+faceX,-49],[-6+faceX,-55],[7+faceX,-56],[14+faceX,-51],[13+faceX,-46],[5+faceX,-49],[-4+faceX,-44]]);
-  if(id===4||type===1||type===4){
-    bodyPoly(team?coat:"#74736e",[[-12,-47],[-12,-55],[-7,-59],[8,-59],[13,-54],[13,-47]]);
-    stroke(c,team?trim:ink,1.3,body(-14,-47),body(16,-47));
-    if(type===1)bodyPoly(trim,[[-12,-49],[-8,-48],[-8,-40],[-12,-41]]);
+  const faceX=id===3?glance*3.5:0;
+  const head=(u,v)=>body(u*1.14+faceX,v);
+  const headShape=(color,points)=>clothing(c,color,points.map(([u,v])=>head(u,v)));
+  if(id===2)headShape(coat,[[-20,-34],[-22,-53],[-16,-64],[2,-68],[15,-62],[20,-49],[16,-32],[7,-25],[-13,-27]]);
+  headShape(skin,[[-13,-53],[-7,-61],[7,-60],[15,-54],[16,-42],[11,-34],[2,-30],[-8,-33],[-13,-42]]);
+  headShape(skinShade,[[-13,-53],[-9,-46],[-9,-40],[-4,-34],[2,-30],[-8,-33],[-13,-42]]);
+  const hair=id===0
+    ?[[-17,-54],[-14,-63],[-5,-69],[7,-68],[16,-62],[18,-51],[10,-55],[3,-57],[-4,-48],[-8,-45],[-8,-35],[-16,-37],[-20,-43]]
+    :[[-17,-53],[-21,-56],[-16,-60],[-19,-63],[-11,-64],[-5,-69],[-7,-73],[4,-70],[10,-65],[16,-65],[14,-62],[20,-56],[17,-50],[9,-56],[6,-51],[3,-55],[-5,-46],[-6,-52],[-12,-46],[-11,-42],[-16,-45]];
+  headShape(style.hair,hair);
+  poly(c,id===4?"#64564f":"#71615a",[[-13,-60],[-5,-65],[3,-65],[-1,-61],[-7,-57]].map(([u,v])=>head(u,v)));
+  if(id===2){
+    headShape(coat,[[-19,-44],[-14,-39],[-10,-31],[0,-29],[13,-37],[16,-31],[4,-24],[-7,-24],[-17,-30]]);
+    stroke(c,trim,.8,head(-13,-33),head(-1,-29),head(8,-32));
+  }
+  if(id===4||type===0||type===1||type===4){
+    const crown=type===0
+      ?[[-16,-59],[-15,-67],[-8,-72],[9,-72],[16,-66],[16,-59]]
+      :[[-17,-53],[-16,-64],[-9,-70],[5,-71],[13,-66],[17,-57],[16,-52]];
+    headShape(team?coat:"#74736e",crown);
+    stroke(c,team?trim:ink,1.3,head(-18,type===0?-59:-53),head(19,type===0?-59:-53));
+    if(type===0)badge(c,0,...head(3,-66),.24);
+    if(type===1){
+      headShape(trim,[[-17,-53],[-13,-58],[-10,-54],[-11,-44],[-17,-44]]);
+      badge(c,1,...head(5,-63),.28);
+    }
+    if(type===4)badge(c,4,...head(7,-63),.3);
+  }
+  if(type===2)badge(c,2,...head(-10,-64),.42);
+  if(type===3){
+    stroke(c,ink,1,head(-18,-42),head(-26,-79));
+    headShape(coat,[[-26,-79],[-8,-75],[-22,-69]]);
+    stroke(c,trim,.72,head(-22,-76),head(-18,-74),head(-22,-73),head(-22,-76));
   }
   const worried=id===1&&t>=4.27&&t<=5.53;
-  stroke(c,ink,1.3,head(4,-42),head(6.2,-42+(worried?1.2:0)));
-  stroke(c,ink,1.3,head(9,-41.5),head(10.4,-41.6));
-  stroke(c,ink,.95,head(6,-36),head(9,-36-(worried?1:0)));
+  const look=id===3?glance*4:0;
+  for(const eye of [1+look,10+look]){
+    stroke(c,ink,2,head(eye,-46),head(eye+(worried?1.6:0),-42));
+  }
+  stroke(c,ink,.95,head(5+look,-37),head(7+look,-36.3),head(9+look,-37));
+  if(type===0){
+    for(const eye of [1,10]){
+      const [a,b,d,e]=[[eye-3,-48],[eye+3,-48],[eye+3,-41],[eye-3,-41]].map(([u,v])=>head(u,v));
+      stroke(c,ink,.75,a,b,d,e,a);
+    }
+    stroke(c,ink,.85,head(4,-46),head(7,-46));
+  }
 
   let hand=type===2?[29,-56]:type===3?[29,-49]:[17+stride*6,-37];
   const holdingCase=id===1&&(t<3.30||t>=5.13);
@@ -180,10 +226,10 @@ function drawActor(c,actor,moment,type=-1,scale=1.73){
   }
   if(id===3&&(bend||holdingSheet||handoff)){
     hand=mixPoint([20,-46],target(fallenSheet),bend);
-    hand=mixPoint(hand,target([465,264]),handoff);
+    hand=mixPoint(hand,target([478,282]),handoff);
     if(holdingSheet)propPaper(c,...hand,-.15,true);
   }
-  if(id===0&&smoke)hand=mixPoint(hand,head(12,-36),smoke);
+  if(id===0&&smoke)hand=mixPoint(hand,head(12,-37),smoke);
   const armStart=body(12,shoulder+2);
   limb(c,armStart,mixPoint(armStart,[hand[0]+6,hand[1]+4],.55),hand,coat,7.2);
   ellipse(c,...hand,2.8,2.8,skin,ink,.65);
@@ -196,16 +242,22 @@ function drawActor(c,actor,moment,type=-1,scale=1.73){
     }
   }
   c.restore();
-  if(team)badge(c,type,x,y-113*scale,.72*scale);
+  if(team)badge(c,type,x,y-137*scale,.72*scale);
 }
 function flair(value){return Math.min(1,value*1.6);}
 function drawFactionGear(c,i,body,shape,color,trim){
   if(i===0){
+    shape(color,[[-13,-28],[-7,-33],[-6,-22],[-12,-19]]);
+    shape(color,[[7,-33],[13,-28],[12,-19],[6,-22]]);
+    stroke(c,trim,1,body(-12,-27),body(-11,-15),body(-12,-3));
+    stroke(c,trim,1,body(11,-27),body(11,-15),body(12,-3));
     shape("#a0a29e",[[-18,-24],[-8,-26],[-7,-12],[-17,-11]]);
     stroke(c,trim,.8,body(7,-25),body(9,-17),body(7,-14));
     ellipse(c,...body(7,-14),1.9,1.9,trim,ink,.5);
   }else if(i===1){
-    shape(trim,[[-13,-28],[13,-28],[12,-22],[-5,-22],[-9,-12],[-13,-13]]);
+    shape(color,[[-14,-29],[13,-29],[13,-23],[-4,-21],[-10,-12],[-14,-14]]);
+    stroke(c,trim,1.6,body(-12,-23),body(11,-27));
+    stroke(c,trim,1.5,body(-13,-16),body(-6,-22));
     badge(c,1,...body(7,-19),.22);
   }else if(i===2){
     stroke(c,trim,1,body(-9,-27),body(2,-12),body(10,-26));
@@ -214,12 +266,15 @@ function drawFactionGear(c,i,body,shape,color,trim){
     badge(c,2,...body(-7,-21),.19);
     ellipse(c,...body(10,-21),.9,.9,trim);
   }else if(i===3){
-    shape(trim,[[-6,-28],[12,-27],[4,-17]]);
+    shape(color,[[-12,-28],[13,-28],[12,-21],[3,-16],[-9,-22]]);
+    stroke(c,trim,1.5,body(-11,-25),body(3,-18),body(12,-24));
     stroke(c,"#b3444b",1.4,body(-3,-26),body(6,-21));
     shape(color,[[20,-17],[29,-24],[33,-23],[31,-19],[22,-14]]);
     shape(trim,[[29,-24],[34,-29],[36,-25],[33,-23]]);
     badge(c,3,...body(-6,-17),.21);
   }else{
+    stroke(c,"#3d3b39",3.5,body(-9,-27),body(-7,-10));
+    stroke(c,"#3d3b39",3.5,body(9,-27),body(7,-10));
     stroke(c,ink,3.5,body(-10,-8),body(11,-8));
     shape("#766453",[[8,-9],[13,-9],[13,-1],[8,-1]]);
     badge(c,4,...body(1,-8),.22);
@@ -239,7 +294,7 @@ function renderStreet(c,shot){
   c.drawImage(backdrop,0,0,streetWidth,streetHeight);
   for(const [x,y,angle] of newsprint)propPaper(c,x,y,angle);
   if(t>=3.30&&t<5.13){
-    const [x,y]=mixPoint([479,252],[droppedCase[0],droppedCase[1]-17],caseLand);
+    const [x,y]=mixPoint([467,274],[droppedCase[0],droppedCase[1]-17],caseLand);
     propCase(c,x,y,1);
   }
   if(t>=3.46&&t<8.1&&flight===1)propPaper(c,...fallenSheet);
@@ -247,7 +302,7 @@ function renderStreet(c,shot){
     drawActor(c,actor,m,shot.day===1?-1:shot.lean[actor.id]);
   }
   if(t>=3.46&&flight<1){
-    const [x,y]=mixPoint([467,260],fallenSheet,flight);
+    const [x,y]=mixPoint([457,278],fallenSheet,flight);
     propPaper(c,x,y,-.55*(1-flight));
   }
 }
