@@ -14,14 +14,6 @@ header,.controls{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:cla
 h2{font-size:16px}small,.muted{color:var(--muted)}a{color:inherit}button{font:inherit;color:inherit;background:#2b2c29;border:1px solid #575953;border-radius:5px;padding:8px 12px;cursor:pointer;min-height:42px}
 button:hover,button[aria-pressed=true]{background:#43453e;border-color:#d0d0c2}button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}button:disabled{opacity:.48;cursor:default}
 .primary{background:#bdbcb1;color:#151612;border-color:#bdbcb1}.primary:hover{background:#deddd2}
-#home{max-width:950px;min-height:calc(100svh - 2 * clamp(12px,3vw,34px));margin:auto;display:grid;align-content:center;justify-items:center}
-.home-art{width:100%;height:auto;display:block;background:#8a857c;border-radius:7px;border:1px solid #57554e}
-#home-title{white-space:nowrap;font-size:clamp(40px,8vw,82px);font-weight:950;line-height:1.1;letter-spacing:.07em;margin:clamp(12px,3vh,25px) 0 18px}
-.names.neutral-labels{grid-template-columns:repeat(5,1fr)}
-#start{min-width:clamp(160px,26vw,240px);min-height:50px;font-weight:850;font-size:17px}
-#tutorial{width:min(420px,calc(100vw - 28px));padding:19px}
-.tutorial-count{color:var(--muted);font-variant-numeric:tabular-nums}
-#tutorial-text{margin-top:12px}
 .status{margin:16px 0;border-block:1px solid var(--line);padding:10px 0;font-variant-numeric:tabular-nums}.status span{padding-right:14px}.status b{padding-right:6px}
 #scene{width:100%;height:auto;display:block;background:#8a857c;border-radius:6px;cursor:crosshair;touch-action:manipulation}
 .controls{margin-top:12px}.msg{margin-top:10px;min-height:1.5em;color:var(--muted)}
@@ -34,22 +26,15 @@ button:hover,button[aria-pressed=true]{background:#43453e;border-color:#d0d0c2}b
 dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:16px}dialog::backdrop{background:#000a}.art{width:100%;height:auto;display:block;margin-top:12px}.names{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;margin:3px 0 12px}
 [hidden]{display:none!important}
 @media(max-width:690px){.editor{grid-template-columns:1fr}.photos{grid-template-columns:repeat(3,1fr)}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.option small{display:none}}
-@media(max-width:540px) and (orientation:portrait){.home-art{aspect-ratio:4/3;object-fit:cover}}
 </style>
 </head>
 <body>
 <main>
-<section id="home" aria-labelledby="home-title">
-<canvas class="home-art" id="intro-scene" width="900" height="450" role="img" aria-label="一位灰衣青年独自在街道上行走"></canvas>
-<h1 id="home-title">头条生产线</h1>
-<button id="start" class="primary">开始游戏</button>
-</section>
-<div id="game" hidden>
-<header><div><h2>头条生产线</h2><small>作者 cw · 五型</small></div><div class="bar"><button id="help">玩法</button><button id="fieldGuide">五型图鉴</button><button id="full" aria-label="切换全屏">⛶</button><a href="../../">返回大厅</a></div></header>
+<header><div><h1>头条生产线</h1><small>作者 cw · 五型</small></div><div class="bar"><button id="fieldGuide">五型图鉴</button><button id="full" aria-label="切换全屏">⛶</button><a href="../../">返回大厅</a></div></header>
 <div class="status" aria-label="资源"><span id="phase"></span><span><b aria-hidden="true">▴</b>流量 <strong id="traffic"></strong></span><span><b aria-hidden="true">◇</b>信誉 <strong id="trust"></strong></span><span><b aria-hidden="true">≋</b>稳定度 <strong id="stability"></strong></span></div>
 <section id="day">
-<canvas id="scene" width="900" height="510" aria-label="白天街角小广场，人物情绪包括愤怒、恐惧、悲伤、爱意、贪婪"></canvas>
-<div class="controls"><div class="toolbox" id="shotButtons" aria-label="可拍摄事件"></div><div class="bar"><button id="replay">重看这幕</button><button class="primary" id="night">进入编辑台</button></div></div>
+<canvas id="scene" width="1920" height="1080" aria-label="固定全景的街角，五名路人和绿色报刊亭"></canvas>
+<div class="controls"><div class="toolbox" id="shotButtons" aria-label="可拍摄事件"></div><button id="replay">重看这幕</button><button class="primary" id="night">进入编辑台</button></div>
 </section>
 <section id="desk" hidden aria-label="夜晚编辑台">
 <div class="editor">
@@ -61,14 +46,9 @@ dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(-
 </section>
 <section id="end" class="panel final" hidden><h2 id="endingTitle"></h2><p id="endingText"></p><button class="primary" id="reset">再做一轮</button></section>
 <p class="msg" id="message" role="status"></p>
-</div>
 </main>
-<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="五名初级路人"></canvas><div class="names neutral-labels"><span>提包人</span><span>连帽男生</span><span>拾纸人</span><span>左侧女生</span><span>报刊亭女生</span></div><canvas class="art" id="lineup" width="900" height="370" aria-label="两套五阵营角色概念图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
-<dialog id="tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
-<div class="bar"><h2 id="tutorial-title">新手教程</h2><small id="tutorial-count" class="tutorial-count"></small></div>
-<p id="tutorial-text" aria-live="polite"><strong id="tutorial-step"></strong><br><span id="tutorial-copy"></span></p>
-<div class="controls"><button id="dismiss-tutorial">关闭</button><button id="advance-tutorial" class="primary" autofocus>下一步</button></div>
-</dialog>
+<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="lineup" width="900" height="190" aria-label="五个阵营角色并排的设定图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
+<script src="street.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -123,295 +103,24 @@ function badge(c,i,x,y,scale) {
   }
   c.restore();
 }
-function particles(c,i,t) {
-  const {trim}=factions[i], f=t%1;
-  if(i===0){
-    for(let n=0;n<3;n++){const y=(n*17+f*25)%51-50;stroke(c,trim,1,[-29,y],[-20,y]);}
-  }else if(i===1){
-    for(let n=0;n<5;n++){const y=(n*11+f*30)%53-52,x=n%2?23:-24;poly(c,trim,[[x,y-3],[x+3,y],[x,y+4],[x-2,y]]);}
-  }else if(i===2){
-    for(let n=0;n<4;n++){const x=n%2?28:-28,y=-14-11*n,s=1+2*Math.abs(Math.sin((f+n/4)*Math.PI));stroke(c,trim,1.5,[x-s,y],[x+s,y]);stroke(c,trim,1.5,[x,y-s],[x,y+s]);}
-  }else if(i===3){
-    for(let n=0;n<3;n++){const x=22+n*4+f*4;c.beginPath();c.arc(14,-42,x/2,-.55,.55);c.strokeStyle=trim;c.globalAlpha=.75-n*.18;c.lineWidth=1.4;c.stroke();}c.globalAlpha=1;
-  }else{
-    for(let n=0;n<3;n++){const a=(n/3+f)*Math.PI*2,x=Math.cos(a)*31,y=Math.sin(a)*10-3;stroke(c,trim,1.4,[x-3,y],[x+3,y],[x+3,y-3],[x,y-3]);}
-  }
-}
-const streetPortraits=["shirt","hoodie","girl"].map(name=>{
-  const image=new Image();
-  image.src="portraits/"+name+".webp";
-  return image;
-});
-const factionPortraits=new Image();
-factionPortraits.src="portraits/factions.webp";
-const videoActors=new Image();
-videoActors.src="portraits/video-actors.webp";
-const basicCast=new Image();
-basicCast.src="portraits/basic-cast.webp";
-// Street roles mapped to the five figures, numbered from left to right in the reference.
-const basicRoles=[
-  [1,[.49,.55]], [2,[.58,.55]], [4,[.72,.52]], [0,[.63,.52]], [3,[.65,.51]]
-];
-function drawBasicActor(c,x,y,role,facing,gait,scale=1){
-  if(!basicCast.naturalWidth)return false;
-  const [index,joints]=basicRoles[role];
-  const pose=role===bagHelper&&gait?.bend?{...gait,crouch:true}:gait;
-  drawPortrait(c,x,y,scale,basicCast,[128*index,0,128,324],joints,pose,facing);
-  return true;
-}
-const firstActStreet=new Image();
-firstActStreet.src="first-act-street.webp";
-const briefcaseOwner=new Image();
-briefcaseOwner.src="portraits/briefcase-owner.webp";
-function drawVideoActor(c,x,y,row,facing,gait,action=null,scale=1){
-  if(!videoActors.complete||!videoActors.naturalWidth)return false;
-  const walker=row<3;
-  let frame=walker&&gait?.strength>.04?Math.floor(gait.phase*1.7)%12:0;
-  let flip=row===1?-facing:facing;
-  if(row>=3){frame=row-3;row=4;}
-  if(action?.time!==undefined){
-    row=3;
-    frame=clamp(Math.round((action.time-6.48)*23/1.47),0,23);
-    flip=1;
-  }
-  c.save();c.translate(x,y);c.scale(flip*scale,scale);
-  ellipse(c,0,0,15,4,"#29282232");
-  c.drawImage(videoActors,frame*64,row*92,64,92,-32,-92,64,92);
-  c.restore();
-  return true;
-}
-// Source rectangles in the portrait atlas, ordered 方, 菱, 星, 角, 圆.
-const factionFrames=[
-  [[27,4,136,282],[209,4,152,282],[384,48,182,238],[574,42,182,244],[775,4,160,282]],
-  [[28,294,133,282],[213,294,144,282],[384,307,182,269],[574,318,182,258],[786,294,137,282]]
-];
-// Relative hip height and the dividing line between the two legs in each drawing.
-const streetJoints=[[.59,.52],[.66,.55],[.61,.55]];
-const factionJoints=[
-  [[.72,.52],[.82,.53],[.72,.51],[.81,.55],[.64,.52]],
-  [[.72,.58],[.79,.48],[.64,.57],[.75,.54],[.66,.51]]
-];
-
-function drawStreetPortrait(c,x,y,scale,portrait,gait,facing){
-  const texture=streetPortraits[portrait];
-  if(!texture?.naturalWidth){
-    person(c,x,y,scale,-1,0,0,0,0,facing);
-    return;
-  }
-  drawPortrait(c,x,y,scale,texture,[0,0,texture.naturalWidth,texture.naturalHeight],streetJoints[portrait],gait,facing);
-}
-function drawFactionPortrait(c,x,y,scale,type,set,gait,facing,t){
-  if(!factionPortraits.naturalWidth){
-    person(c,x,y,scale,type,type+1,0,t,0,facing);
-    return;
-  }
-  ellipse(c,x,y,23*scale,8*scale,null,factions[type].color,3*scale);
-  drawPortrait(c,x,y,scale,factionPortraits,factionFrames[set][type],factionJoints[set][type],gait,facing);
-  c.save();c.translate(x,y);c.scale(scale,scale);
-  particles(c,type,t);
-  badge(c,type,0,-102,.72);
-  c.restore();
-}
-function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],joints,gait,facing){
-  const height=88,width=height*sw/sh;
-  c.save();
-  c.translate(x,y);
-  c.scale(scale*facing,scale);
-  ellipse(c,0,0,18,5,"#29282248");
-  if(gait?.flinch)c.rotate(-gait.flinch*.16);
-  const bend=gait?.bend;
-  if(bend>0){
-    const split=Math.round(sh*joints[0]),upper=height*split/sh;
-    const waist=upper-height,drop=(gait.crouch?16:8)*bend;
-    c.drawImage(texture,sx,sy+split,sw,sh-split,-width/2,waist+drop,width,-waist-drop);
-    c.translate(-3*bend,waist+drop);
-    c.rotate(bend*(gait.crouch ? .83 : 1.02));
-    c.drawImage(texture,sx,sy,sw,split,-width/2,-upper,width,upper+1);
-    c.restore();
-    return;
-  }
-  if(gait?.headTurn){
-    const neck=Math.round(sh*.29),headHeight=height*neck/sh;
-    c.drawImage(texture,sx,sy+neck,sw,sh-neck,-width/2,headHeight-height,width,height-headHeight);
-    c.save();
-    const turn=Math.cos(Math.PI*gait.headTurn);
-    c.scale(Math.sign(turn)*(.76+.24*Math.abs(turn)),1);
-    c.drawImage(texture,sx,sy,sw,neck,-width/2,-height,width,headHeight+.3);
-    c.restore();
-    c.restore();
-    return;
-  }
-  if(!gait?.strength){
-    c.drawImage(texture,sx,sy,sw,sh,-width/2,-height,width,height);
-    c.restore();
-    return;
-  }
-  const [hipRatio,boundary]=joints;
-  const {phase,strength}=gait;
-  const hip=Math.round(sh*hipRatio),knee=Math.round((hip+sh*.93)/2),ankle=Math.round(sh*.93);
-  const split=Math.round(sw*boundary);
-  const stride=Math.cos(phase)*strength;
-  c.translate(0,-Math.abs(stride)*1.1);
-  c.rotate(stride*.018);
-  c.scale(height/sh,height/sh);
-  c.translate(-sw/2,-sh);
-  for(const leg of [1,0]){
-    const step=phase+leg*Math.PI;
-    const reach=Math.cos(step)*strength*sh*.058;
-    const lift=Math.max(0,Math.sin(step))*strength*sh;
-    const points=[[hip,0,0],[knee,reach*.46+lift*.055,-lift*.017],[ankle,reach,-lift*.046],[sh,reach,-lift*.046]];
-    const left=leg?split:0,right=leg?sw:split;
-    for(let n=0;n<points.length-1;n++){
-      const [start,dx,dy]=points[n],[end,nextX,nextY]=points[n+1];
-      const length=end-start;
-      c.save();
-      c.translate(dx,start+dy);
-      c.transform(1,0,(nextX-dx)/length,1+(nextY-dy)/length,0,0);
-      c.drawImage(texture,sx+left,sy+start,right-left,length,left,0,right-left,length);
-      c.restore();
-    }
-  }
-  c.drawImage(texture,sx,sy,sw,hip+1,0,0,sw,hip+1);
-  c.restore();
-}
-function neutralReporter(c,walk) {
-  const edge="#373332", skin="#d9af95", lightSkin="#efc7ab";
-  const bob=-Math.abs(walk)*1.6;
-  ellipse(c,0,0,19,5,"#29282240");
-  for(const side of [1,-1]){
-    const hip=side*6, knee=hip+side*walk*4, toe=hip+side*walk*9;
-    const lift=Math.max(0,side*walk)*5, sole=-lift-(side===1?2:0);
-    const cloth=side===1?"#454447":"#535154";
-    poly(c,cloth,[[hip-6,-29],[hip+5,-28],[knee+5,-17],[toe+4,sole-9],[toe-5,sole-8],[knee-5,-15]],edge,1.05);
-    poly(c,"#626063",[[hip-5,-27],[knee+2,-20],[knee+1,-13],[toe-4,sole-10],[knee-5,-16]]);
-    poly(c,"#4c4b4e",[[knee-7,-22],[knee+2,-20],[knee+1,-14],[knee-6,-15]],edge,.7);
-    poly(c,"#a5a29e",[[toe-5,sole-9],[toe+3,sole-10],[toe+5,sole-7],[toe+9,sole-4],[toe+9,sole],[toe-6,sole+1],[toe-7,sole-3]],edge,1.2);
-    poly(c,"#dcd8d1",[[toe+1,sole-6],[toe+5,sole-6],[toe+8,sole-3],[toe+8,sole-2],[toe+1,sole-2],[toe-1,sole-4]]);
-    stroke(c,"#eee7dc",.9,[toe-4,sole-7],[toe+1,sole-7]);
-    stroke(c,"#555251",1,[toe-5,sole-1],[toe+8,sole-1]);
-  }
-  c.translate(0,bob);
-  const farHand=18-walk*5;
-  poly(c,"#888582",[[9,-51],[16,-49],[21,-42],[farHand+3,-33],[farHand-4,-31],[15,-43],[10,-44]],edge,1.1);
-  ellipse(c,farHand,-32,3.1,3.7,skin,edge,.85);
-  poly(c,"#4d494b",[[-14,-51],[-20,-48],[-23,-40],[-24,-29],[-19,-25],[-12,-27],[-10,-41]],edge,1.25);
-  poly(c,"#666164",[[-20,-45],[-21,-36],[-17,-34],[-14,-44]]);
-  poly(c,"#a6a39e",[[-11,-53],[1,-57],[13,-53],[17,-47],[15,-33],[17,-25],[9,-23],[-1,-27],[-13,-24],[-17,-29],[-13,-39],[-17,-46]],edge,1.3);
-  poly(c,"#92908d",[[-13,-45],[-6,-48],[-4,-31],[-7,-26],[-14,-25],[-16,-30]]);
-  poly(c,"#e4dfd8",[[-2,-53],[9,-51],[10,-29],[4,-28],[-2,-30]]);
-  stroke(c,"#75716e",1.2,[-5,-46],[-4,-31],[-7,-27]);
-  stroke(c,"#75716e",1.2,[10,-47],[11,-30],[13,-26]);
-  poly(c,"#bcb8b2",[[-11,-53],[-11,-57],[-5,-61],[5,-60],[12,-56],[10,-50],[5,-49],[-5,-50]],edge,1);
-  poly(c,"#777370",[[-8,-55],[-4,-57],[7,-57],[10,-54],[6,-51],[-1,-52]]);
-  stroke(c,"#e4dfd8",1.15,[-2,-50],[-1,-40]);
-  stroke(c,"#e4dfd8",1.15,[7,-50],[8,-43]);
-  poly(c,"#524e4f",[[-13,-53],[-9,-53],[-10,-46],[-13,-40],[-17,-40],[-16,-46]]);
-  const nearHand=-8+walk*6;
-  poly(c,"#a29f9b",[[-14,-49],[-18,-47],[-21,-39],[-18,-35],[nearHand-3,-31],[nearHand+1,-36],[-14,-41],[-10,-46]],edge,1.1);
-  poly(c,"#dedad2",[[nearHand-6,-35],[nearHand-2,-37],[nearHand+1,-34],[nearHand-2,-30]]);
-  poly(c,lightSkin,[[nearHand-2,-31],[nearHand+1,-35],[nearHand+4,-33],[nearHand+5,-30],[nearHand+2,-28]],edge,.75);
-  poly(c,skin,[[-1,-61],[6,-61],[6,-54],[3,-51],[-2,-55]],edge,.9);
-  poly(c,lightSkin,[[-10,-76],[-2,-82],[9,-81],[15,-76],[16,-70],[19,-65],[16,-62],[15,-58],[9,-55],[1,-56],[-7,-60],[-13,-65]],edge,1.2);
-  poly(c,"#ddad93",[[-11,-69],[-6,-67],[-4,-61],[2,-57],[-4,-58],[-11,-63]]);
-  poly(c,"#514642",[[-15,-62],[-18,-66],[-17,-71],[-22,-73],[-18,-77],[-19,-82],[-13,-81],[-10,-87],[-5,-85],[0,-89],[8,-86],[13,-83],[17,-82],[20,-76],[16,-76],[16,-71],[11,-75],[8,-69],[4,-73],[-1,-68],[-4,-72],[-8,-63]],edge,1.2);
-  poly(c,"#6f6059",[[-16,-77],[-8,-83],[-4,-82],[1,-86],[8,-83],[5,-79],[-3,-80],[-10,-74]]);
-  poly(c,"#5d514d",[[4,-83],[13,-81],[16,-77],[11,-78],[8,-73],[7,-77],[1,-74]]);
-  ellipse(c,-8,-64,2.9,3.7,lightSkin,edge,.65);
-  stroke(c,"#b98472",.8,[-9,-65],[-7,-65],[-7,-63]);
-  stroke(c,"#4d3e38",1.2,[2,-71],[5,-72],[7,-71]);
-  stroke(c,"#4d3e38",1.1,[12,-73],[15,-73.5]);
-  ellipse(c,5.2,-68.2,1.35,2.18,"#453735");
-  ellipse(c,14.1,-69.6,1.05,1.9,"#453735");
-  ellipse(c,5.5,-69.2,.43,.55,"#f5e7d5");
-  ellipse(c,14.4,-70.4,.38,.5,"#f5e7d5");
-  stroke(c,"#995f56",.85,[8,-61],[10,-61],[12,-62]);
-}
-function person(c,x,y,s,i=-1,variant=0,pose=0,t=0,walk=0,facing=1) {
-  c.save();c.translate(x,y);c.scale(s*facing,s);
-  if(i<0&&variant===5){
-    neutralReporter(c,walk);
-    c.restore();
-    return;
-  }
-  const edge="#363633", coat=factions[i]?.color ?? ["#575858","#6a6a67","#515452"][variant%3];
-  const trim=factions[i]?.trim ?? "#c2c0b9";
-  const width=i===1||variant===4?1.14:i===0?.88:1;
-  const lean=i===3?6:i===1?-3:pose;
-  const skin="#c2a68f";
-  ellipse(c,2,0,20,6,"#29282240");
-  if(i>=0){ellipse(c,0,0,23,8,null,coat,3);particles(c,i,t);}
-  for(const side of [-1,1]){
-    const leg=side*7, foot=leg+walk*side*10, lift=Math.max(0,walk*side)*5;
-    stroke(c,side===1?"#484845":"#3b3b3a",8,[leg,-20],[leg+walk*side*5,-11],[foot,-3-lift]);
-    poly(c,"#333431",[[foot-5,-5-lift],[foot+2,-6-lift],[foot+6,-2-lift],[foot+5,1-lift],[foot-5,1-lift]],edge,.8);
-  }
-  poly(c,coat,[[-17*width,-38],[lean-8,-51],[lean+9,-51],[18*width,-38],[14*width,-16],[-13*width,-16]],edge);
-  const swing=i===2||i===3?0:walk*6;
-  const armLeft=(i===2?-32:-23)+swing,armRight=(i===2?33:i===3?27:21)-swing,armY=i===2?-47:i===3?-42:-25;
-  stroke(c,edge,10,[-14,-40],[armLeft,armY+swing*.25]);stroke(c,coat,7,[-14,-40],[armLeft,armY+swing*.25]);
-  stroke(c,edge,10,[15,-40],[armRight,armY-swing*.25]);stroke(c,coat,7,[15,-40],[armRight,armY-swing*.25]);
-  ellipse(c,armLeft,armY+swing*.25,3.5,4,skin);ellipse(c,armRight,armY-swing*.25,3.5,4,skin);
-  if(i>=0){stroke(c,trim,2,[-14,-41],[-8,-43]);stroke(c,trim,2,[10,-43],[16,-39]);}
-  poly(c,skin,[[lean-11,-66],[lean-5,-74],[lean+7,-74],[lean+13,-66],[lean+10,-52],[lean+1,-48],[lean-9,-54]],edge);
-  poly(c,"#4b4843",[[lean-12,-66],[lean-8,-74],[lean+4,-77],[lean+12,-73],[lean+13,-63],[lean+3,-69],[lean-9,-64]]);
-  box(c,"#4a4440",lean+5,-60,2,2);
-  if(i===0){
-    poly(c,trim,[[-8,-49],[0,-39],[9,-49],[7,-40],[1,-36],[-6,-40]]);
-    poly(c,"#bbc1bc",[[-24,-30],[-12,-32],[-10,-18],[-22,-15]],edge);
-    stroke(c,trim,1.2,[7,-33],[10,-27],[7,-24]);ellipse(c,7,-24,2.5,2.5,trim);
-  }else if(i===1){
-    poly(c,coat,[[-18,-67],[-16,-78],[-1,-81],[9,-75],[11,-60],[7,-58],[6,-69],[-13,-69],[-13,-57],[-17,-59]],edge);
-    poly(c,trim,[[-16,-52],[10,-51],[10,-44],[-2,-45],[-6,-30],[-13,-31],[-10,-44],[-16,-45]]);
-    badge(c,1,7,-38,.26);
-  }else if(i===2){
-    stroke(c,trim,1.6,[-10,-47],[4,-34],[12,-47]);
-    box(c,"#262827",-3,-34,13,8);ellipse(c,4,-30,2,2,trim);
-    badge(c,2,-8,-37,.24);
-  }else if(i===3){
-    poly(c,trim,[[-6,-52],[15,-50],[9,-39]]);stroke(c,"#613d37",3,[23,-32],[34,-53]);
-    poly(c,"#ddd0b2",[[31,-52],[35,-59],[38,-55],[34,-51]]);
-    badge(c,3,-5,-35,.27);
-  }else if(i===4){
-    poly(c,coat,[[-13,-68],[-13,-73],[-7,-80],[7,-80],[14,-72],[14,-68]],edge);
-    stroke(c,trim,2,[-16,-67],[17,-67]);stroke(c,"#454343",6,[-13,-23],[13,-23]);
-    box(c,"#706459",8,-25,8,12);badge(c,4,0,-23,.31);
-  }else if(variant===1){
-    poly(c,"#535555",[[-13,-66],[-8,-77],[6,-77],[12,-67],[17,-65],[2,-63]],edge);
-  }else if(variant===4){
-    box(c,"#6f6d66",13,-33,9,14);
-  }
-  if(i>=0)badge(c,i,0,-96,.72);
-  c.restore();
-}
-function emotion(c,i,x,y,s) {
-  c.save();c.translate(x,y);c.scale(s,s);
-  ellipse(c,0,0,12,12,"#dedbd3","#585854",1.3);
-  const ink="#484945";
-  if(i===0)stroke(c,ink,2,[-6,4],[-2,-5],[0,1],[3,-5],[6,4]);
-  if(i===1){stroke(c,ink,2,[0,-6],[0,1]);ellipse(c,0,5,1.4,1.4,ink);}
-  if(i===2){poly(c,ink,[[0,-7],[5,1],[3,6],[-3,6],[-5,1]]);}
-  if(i===3){poly(c,ink,[[0,-2],[4,-6],[7,-5],[7,0],[0,6],[-7,0],[-7,-5],[-4,-6]]);}
-  if(i===4){ellipse(c,0,3,6,3,null,ink,1.5);ellipse(c,0,-2,6,3,"#dedbd3",ink,1.5);}
-  c.restore();
-}
 let seed=385;
 function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
-const grain=Array.from({length:2400},()=>[random()*900,random()*510,random()]);
+const grain=Array.from({length:950},()=>[random()*900,random()*506.25,random()]);
 function plaza(c, stability) {
-  box(c,stability<38?"#5A4A4A":"#8A857C",0,0,900,510);
-  poly(c,"#7C858A",[[0,387],[900,266],[900,510],[0,510]]);
-  poly(c,"#9A9284",[[0,250],[663,159],[900,218],[900,265],[0,387]]);
-  poly(c,"#6F7C7A",[[0,94],[585,42],[760,95],[820,142],[0,254]]);
-  poly(c,"#9A9284",[[0,110],[460,64],[460,120],[0,169]]);
-  poly(c,"#716e67",[[0,122],[460,77],[460,128],[0,182]]);
-  poly(c,"#676962",[[0,0],[225,0],[324,35],[0,84]]);
-  poly(c,"#77786f",[[620,0],[900,0],[900,162],[816,129],[620,37]]);
-  for(let n=0;n<8;n++){const x=116+n*29,y=396-n*3.9;poly(c,"#afa99a",[[x,y],[x+16,y-2],[x+56,y+105],[x+39,y+107]]);}
+  box(c,stability<38?"#6c5d58":"#817a6d",0,0,streetWidth,streetHeight);
+  poly(c,"#687781",[[0,387],[900,266],[900,510],[0,510]]);
+  poly(c,"#8e8275",[[0,250],[663,159],[900,218],[900,265],[0,387]]);
+  poly(c,"#687b77",[[0,94],[585,42],[760,95],[820,142],[0,254]]);
+  poly(c,"#8e8275",[[0,110],[460,64],[460,120],[0,169]]);
+  poly(c,"#70685e",[[0,122],[460,77],[460,128],[0,182]]);
+  poly(c,"#60665a",[[0,0],[225,0],[324,35],[0,84]]);
+  poly(c,"#727463",[[620,0],[900,0],[900,162],[816,129],[620,37]]);
+  for(let n=0;n<8;n++){const x=116+n*29,y=396-n*3.9;poly(c,"#bbb3a2",[[x,y],[x+16,y-2],[x+56,y+105],[x+39,y+107]]);}
   stroke(c,"#bab09f",3,[0,385],[900,264]);
   for(let x=92;x<900;x+=130)stroke(c,"#80796b66",1,[x,246],[x+89,350]);
   for(let y=263;y<340;y+=31)stroke(c,"#80796b66",1,[0,y+27],[900,y-94]);
-  poly(c,"#4e5c55",[[554,100],[675,82],[720,105],[720,177],[594,203],[554,177]]);
-  poly(c,"#718077",[[542,99],[672,75],[726,103],[590,129]]);
+  poly(c,"#4d6155",[[554,100],[675,82],[720,105],[720,177],[594,203],[554,177]]);
+  poly(c,"#647969",[[542,99],[672,75],[726,103],[590,129]]);
   poly(c,"#303937",[[599,136],[702,116],[702,150],[599,171]]);
   poly(c,"#949485",[[596,171],[702,148],[711,155],[600,180]]);
   for(let n=0;n<3;n++){const x=611+n*25,y=156-n*5;poly(c,"#b0a899",[[x,y],[x+16,y-3],[x+16,y+3],[x,y+6]]);}
@@ -421,445 +130,59 @@ function plaza(c, stability) {
   for(const [x,y] of [[119,279],[762,228]]){
     ellipse(c,x,y,10,4,"#65645c");stroke(c,"#52574f",5,[x,y],[x,y-84],[x+14,y-88]);ellipse(c,x+17,y-86,8,5,"#c5b78a","#625e50",2);
   }
-  for(const [x,y,v] of grain)box(c,v>.52?"#ffffff18":"#27241c18",x,y,1.2,1.2);
+  for(const [x,y,v] of grain)box(c,v>.52?"#ffffff0a":"#27241c0a",x,y,2.1+2*v,2.1+2*v);
 }
 const events=[
-  {name:"街角擦碰", facts:"两人迎面擦到肩膀，各退半步站稳，一张纸落到路面。", people:[0,1,2]},
-  {name:"拾起纸张", facts:"路人弯腰拾起落纸，起身查看。", people:[2,3]},
-  {name:"亭前驻足", facts:"有人在报刊亭前停下，整理散开的报纸。", people:[4]}
+  {name:"街角擦碰", facts:"两人迎面相撞，公文包打开，一张纸落在人行道上。", people:[1,2]},
+  {name:"拾起落纸", facts:"穿长外套的路人捡起落纸，望向两人离开的方向。", people:[3]},
+  {name:"亭前驻足", facts:"短发女生在报刊亭旁驻足旁观，地面散落着白色报纸。", people:[0,4]}
 ];
 const headlines=[
-  {name:"事实",tag:"方·核实",faction:0, reach:7,trust:5,stability:3,text:["街角发生轻微擦碰","路人帮忙捡起手袋","路人整理散落报纸"]},
+  {name:"事实",tag:"方·核实",faction:0, reach:7,trust:5,stability:3,text:["街角发生轻微擦碰","路人捡起落纸","路人在报刊亭旁驻足"]},
   {name:"情绪",tag:"星·爆点",faction:2, reach:21,trust:-4,stability:-6,text:["擦肩瞬间引人围观","街头一幕引人驻足","报刊亭前突然停步"]},
-  {name:"温情",tag:"圆·秩序",faction:4, reach:12,trust:3,stability:5,text:["擦肩之后，有人伸出手","一只手袋，两位陌生人","散落的报纸被一张张拾起"]},
-  {name:"坚韧",tag:"菱·守持",faction:1, reach:10,trust:2,stability:2,text:["路人稳住脚步继续前行","从掉落到归还","从散乱到整齐"]},
-  {name:"调查",tag:"角·追问",faction:3, reach:9,trust:7,stability:1,text:["擦碰前后，镜头拍到了什么","手袋是如何回到失主手中的","报纸为何散落亭前"]}
+  {name:"温情",tag:"圆·秩序",faction:4, reach:12,trust:3,stability:5,text:["擦肩之后，有人伸出手","一张落纸，三位陌生人","街角有人驻足旁观"]},
+  {name:"坚韧",tag:"菱·守持",faction:1, reach:10,trust:2,stability:2,text:["路人稳住脚步继续前行","从掉落到拾起","从街边走到报刊亭"]},
+  {name:"调查",tag:"角·追问",faction:3, reach:9,trust:7,stability:1,text:["擦碰前后，镜头拍到了什么","落纸是怎样被拾起的","报纸为何散落亭前"]}
 ];
 const outlets=[
   {name:"大众圈",mood:"关注情绪",percent:76, reach:7, trust:0, stability:-1},
   {name:"专业圈",mood:"关注证据",percent:45, reach:2, trust:4, stability:1},
   {name:"边缘圈",mood:"关注争议",percent:91, reach:11, trust:-2, stability:-4}
 ];
-const pedestrians=[
-  {x:415,y:302,portrait:0,set:0,dx:-47,dy:8,period:9,offset:0,event:0},
-  {x:470,y:293,portrait:1,set:1,dx:52,dy:5,period:9,offset:0,event:0},
-  {x:347,y:323,portrait:1,set:1,dx:52,dy:-15,period:10,offset:.6,event:1},
-  {x:255,y:366,portrait:2,set:1,dx:0,dy:0,period:14,offset:.4,event:1},
-  {x:685,y:254,portrait:0,set:0,dx:0,dy:0,period:11,offset:.8,event:2}
-];
-const bagHelper=2;
-const bagOwner=0;
-const bagSpot={x:444,y:310};
-const pickupSpot={x:424,y:310};
-const contactSpots=[{x:431,y:304,facing:1},{x:456,y:296,facing:-1}];
-const dropTime=.28;
-// First-act blocking follows the reference's fixed wide shot. Each key is [seconds, x, y].
-const firstActPaths=[
-  [[0,322,368],[2,322,368],[3,443,368],[3.35,415,370],[5.57,415,370],[6,477,381],[6.72,613,390],[7,662,393]],
-  [[0,616,364],[2,616,364],[3,466,364],[3.36,479,364],[6.24,479,364],[7,310,393]],
-  [[0,181,351],[7,181,351],[7.25,230,350],[7.7,356,361],[8,422,371],[9.38,422,371],[10,478,364]]
-];
-const paperSpot={x:444,y:373};
-const briefcaseSpot={x:429,y:371};
-const firstActDuration=10;
-const firstActTitles=["路人发现并捡起落纸","擦肩后，一张纸留在街角","两人离开后，有人捡起落纸","路人弯腰拾纸，起身查看","落地的纸张被谁捡起"];
+const backdrop=document.createElement("canvas");
+backdrop.width=1920;
+backdrop.height=1080;
+let wasUnstable;
+let streetStart=0, pauseAt=null, seconds=0;
+function resetStreet(){
+  streetStart=performance.now();
+  pauseAt=null;
+  seconds=0;
+}
+function sceneShot(){
+  return {day:state.day,stability:state.stability,lean:state.lean.map(n=>n-1),seconds};
+}
 let state;
-let streetStart=0;
-let streetPause=null;
-let streetPeople=[];
-let streetPointer=null;
-let streetMoment={};
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
-function easeStep(value){
-  const t=clamp(value,0,1);
-  return t*t*(3-2*t);
-}
-function stagedBend(time,start,bottom,rise,end){
-  return easeStep((time-start)/(bottom-start))*(1-easeStep((time-rise)/(end-rise)));
-}
-function firstActMoment(seconds){
-  const time=seconds%firstActDuration;
-  const bow=stagedBend(time,5.58,5.8,5.94,6.24);
-  const retrieve=stagedBend(time,5,5.24,5.36,5.62);
-  const pickup=stagedBend(time,8.04,8.36,8.44,8.68);
-  const flight=clamp((time-3.21)/.72,0,1);
-  const paper=time<3.21||time>=8.44?null:flight===1?{...paperSpot,angle:0,landed:true}:{
-    x:432+(paperSpot.x-432)*flight+3*Math.sin(flight*Math.PI),
-    y:339+(paperSpot.y-339)*flight-9*Math.sin(Math.PI*flight),
-    angle:Math.sin(Math.PI*flight)*1.5,
-    landed:false
-  };
-  return {
-    firstAct:true,time,elapsed:time-3,bow,retrieve,pickup,paper,reading:time>=8.44,
-    holdsBriefcase:time<3.16||time>=5.36,briefcaseFlight:clamp((time-3.16)/.35,0,1)
-  };
-}
-function firstActCast(moment){
-  const {time,bow,pickup,retrieve}=moment;
-  return pedestrians.map(({portrait,set,event},i)=>{
-    const points=firstActPaths[i];
-    let [x,y]=i===3?[96,361]:[639,266],speed=0;
-    if(points){
-      const index=points.findIndex(([at])=>at>time);
-      const [start,x0,y0]=points[index<0?points.length-1:index-1];
-      const [end,x1,y1]=points[index<0?points.length-1:index];
-      const mix=end===start?0:(time-start)/(end-start);
-      x=x0+(x1-x0)*mix;
-      y=y0+(y1-y0)*mix;
-      speed=end===start?0:Math.hypot(x1-x0,y1-y0)/(end-start);
-    }
-    const facing=i===1||i===4?-1:1;
-    const brace=stagedBend(time,2.99,3.10,3.20,3.47);
-    const gait={
-      phase:time*(i===1?19:15)+i,
-      strength:reduced.matches?0:clamp(speed/125,0,1),
-      bend:i===0?retrieve:i===1?bow*.85:i===2?pickup:0,
-      crouch:i!==1,
-      flinch:i<2?brace:0
-    };
-    // Keep departing bodies inside the canvas until they fade out.
-    const opacity=i<2?1-easeStep((time-6.63)/.37):i===3?easeStep((time-1)/.3):1;
-    return {x,y,gait,facing,portrait,set,event,opacity};
-  });
-}
-function eventName(i,moment){
-  return moment.firstAct&&i===2?"亭前旁观":events[i].name;
-}
 function newRun(){
   state={day:1,phase:"day",traffic:12,trust:70,stability:80,album:[],selected:0,mode:"wide",title:0,outlet:0,lean:[0,0,0,0,0],published:false,corrected:false,last:""};
-  enterStreet();
-  render("");
+  resetStreet();
+  render("点击人物附近的事件，或用下方按钮拍摄。");
 }
-function cast(day,seconds,moment) {
-  if(moment.firstAct)return firstActCast(moment);
-  return pedestrians.map(({x,y,dx,dy,period,offset,event,portrait,set},i)=>{
-    const angle=seconds/period*Math.PI*2+offset;
-    const travel=Math.sin(angle);
-    const speed=Math.cos(angle);
-    const facing=speed*dx<0?-1:1;
-    const gait={phase:seconds*8.8+offset,strength:reduced.matches?0:Math.abs(speed)};
-    const shift=(day-1)*6;
-    const person={x:x+dx*travel+(i%2?shift:-shift),y:y+dy*travel,event,gait,facing,portrait,set};
-    if(i<contactSpots.length)moveCollisionActor(person,contactSpots[i],moment.elapsed);
-    if(i===bagHelper)moveBagHelper(person,moment);
-    return person;
-  });
-}
-const reactions=[0,.12,.65,1.25,2.4];
-function streetReaction(day,seconds){
-  if(day===1)return firstActMoment(seconds);
-  const sinceCollision=seconds%9-(4.8+(day-1)*.13);
-  const bendsAt=.68,grabsAt=1.3,standsAt=2.03;
-  const down=easeStep((sinceCollision-bendsAt)/(grabsAt-bendsAt));
-  const up=easeStep((sinceCollision-grabsAt)/(standsAt-grabsAt));
-  return {
-    elapsed:sinceCollision,
-    bag:sinceCollision>=dropTime&&sinceCollision<grabsAt,
-    holdsBag:sinceCollision>=grabsAt,
-    bend:reduced.matches?Number(sinceCollision>=bendsAt&&sinceCollision<grabsAt+.24):down*(1-up)
-  };
-}
-function moveCollisionActor(person,spot,elapsed){
-  const contact=easeStep((elapsed+.85)/.85);
-  const release=easeStep((elapsed-.72)/1.1);
-  const weight=contact*(1-release);
-  const retreat=easeStep(elapsed/.26);
-  person.x+=(spot.x-spot.facing*12*retreat-person.x)*weight;
-  person.y+=(spot.y+2*retreat-person.y)*weight;
-  if(weight>.2)person.facing=spot.facing;
-  if(!reduced.matches){
-    const recoveryStep=Math.sin(retreat*Math.PI)*.95;
-    person.gait.strength=Math.max(person.gait.strength*(1-weight),recoveryStep);
-    person.gait.flinch=easeStep(elapsed/.1)*(1-easeStep((elapsed-.1)/.39));
-  }
-}
-function moveBagHelper(person,{elapsed,bend}){
-  const approach=easeStep((elapsed+1.7)/2.3);
-  const leave=easeStep((elapsed-2.14)/1.38);
-  const stop=approach*(1-leave);
-  person.x+=(pickupSpot.x-person.x)*stop;
-  person.y+=(pickupSpot.y-person.y)*stop;
-  if(stop>.02&&leave<.4)person.facing=1;
-  if(!reduced.matches){
-    const step=Math.sin(approach*Math.PI)*.85+Math.sin(leave*Math.PI)*.85;
-    person.gait.strength=Math.max(person.gait.strength*(1-stop),step);
-  }
-  person.gait.bend=bend;
-}
-function enterStreet(){
-  streetStart=performance.now();
-  streetPause=null;
-  streetMoment=streetReaction(state.day,0);
-  streetPeople=cast(state.day,0,streetMoment);
-  streetPointer=null;
-
-}
-function streetElapsed(ms){
-  if($("tutorial").open||$("guide").open)streetPause??=ms;
-  else if(streetPause!==null){streetStart+=ms-streetPause;streetPause=null;}
-  return Math.max(0,((streetPause??ms)-streetStart)/1000);
-}
-function streetPosition(e){
-  const rect=e.currentTarget.getBoundingClientRect();
-  return {x:(e.clientX-rect.left)*900/rect.width,y:(e.clientY-rect.top)*510/rect.height};
-}
-function subjectAt(point,padding=0){
-  let nearest=null;
-  let closest=Infinity;
-  for(const person of streetPeople){
-    if(person.opacity===0)continue;
-    if(Math.abs(point.x-person.x)>35+padding||point.y<person.y-109-padding||point.y>person.y+9+padding)continue;
-    const distance=Math.hypot(point.x-person.x,point.y-person.y+44);
-    if(distance<closest){nearest=person;closest=distance;}
-  }
-  return nearest;
-}
-function drawViewfinder(c,{x,y}){
-  const left=x-35,right=x+35,top=y-109,bottom=y+9,corner=13;
-  c.save();
-  c.beginPath();
-  for(const [px,py,dx,dy] of [[left,top,1,1],[right,top,-1,1],[left,bottom,1,-1],[right,bottom,-1,-1]]){
-    c.moveTo(px+dx*corner,py);c.lineTo(px,py);c.lineTo(px,py+dy*corner);
-  }
-  c.strokeStyle="#282721";
-  c.lineWidth=6;
-  c.stroke();
-  c.strokeStyle="#fff3bf";
-  c.lineWidth=3;
-  c.stroke();
-  c.restore();
-}
-const backdrop=document.createElement("canvas");
-backdrop.width=900;backdrop.height=510;
-let wasUnstable;
-function drawHandbag(c,x,y){
-  poly(c,"#5a5953",[[x-8,y+3],[x+7,y+2],[x+10,y+13],[x-8,y+13]],"#3e3e39",1.5);
-  stroke(c,"#b7aa93",1.8,[x-4,y+3],[x-4,y],[x+3,y],[x+4,y+2]);
-  stroke(c,"#78766c",1,[x-5,y+7],[x+6,y+6]);
-}
-function drawPaper(c,x,y,angle=0){
-  c.save();c.translate(x,y);c.rotate(angle);
-  poly(c,"#f1ece0",[[-8,1],[4,-5],[10,-1],[-3,5]],"#b5ada0",.8);
-  stroke(c,"#c1b8a8",.65,[-2,0],[4,-3]);
-  c.restore();
-}
-function drawPaperReach(c,x,y,moment){
-  const {pickup,reading}=moment;
-  if(!pickup&&!reading)return;
-  const reach=[x+15+pickup*9,y-44+pickup*52];
-  const shoulder=[x+3+pickup*17,y-53+pickup*29];
-  const elbow=[x+12+pickup*9,y-43+pickup*26];
-  stroke(c,"#46423d",7,shoulder,elbow,reach);
-  stroke(c,"#ab9985",4.8,shoulder,elbow,reach);
-  if(reading)drawPaper(c,reach[0]+(1-pickup)*2,reach[1],-(1-pickup)*.44);
-  ellipse(c,reach[0],reach[1],2.2,2.5,"#d7aa90","#5a4c46",.6);
-}
-function drawCollision(c,moment){
-  const {elapsed}=moment;
-  if(elapsed>=0&&elapsed<dropTime){
-    const progress=elapsed/dropTime;
-    const start=contactSpots[bagOwner];
-    const x=start.x+14+(bagSpot.x-start.x-14)*progress;
-    const y=start.y-36+(bagSpot.y-start.y+36)*progress*progress;
-    drawPaper(c,x,y,.9*Math.sin(progress*Math.PI));
-  }
-  if(elapsed>=0&&elapsed<.18){
-    c.save();c.globalAlpha=1-elapsed/.18;
-    stroke(c,"#f2e8cc",2.2,[443,256],[443,249]);
-    stroke(c,"#f2e8cc",2.2,[448,257],[452,251]);
-    c.restore();
-  }
-}
-function drawPickupArm(c,x,y,facing,type,{bend,holdsBag}){
-  if(bend===0&&!holdsBag)return;
-  const handX=x+facing*(14+14*bend), handY=y-37+25*bend;
-  if(holdsBag)drawHandbag(c,handX,handY+1);
-  const shoulder=[x+facing*(4+14*bend),y-53+19*bend];
-  const elbow=[x+facing*(16+8*bend),y-46+20*bend];
-  const hand=[handX,handY];
-  stroke(c,"#3f3d3a",7,shoulder,elbow,hand);
-  stroke(c,type<0?"#87837e":factions[type].color,4.5,shoulder,elbow,hand);
-  ellipse(c,handX,handY,2.7,3,"#d7aa90","#54463e",.7);
-}
-function drawBriefcase(c,x,y,angle,open){
-  c.save();
-  c.translate(x,y);
-  c.rotate(angle);
-  ellipse(c,0,0,13,3,"#29282248");
-  stroke(c,"#252324",2,[-4,-11],[-4,-15],[4,-15],[5,-11]);
-  poly(c,"#383334",[[-11,-11],[10,-11],[12,-1],[-10,0]],"#201e1f",1);
-  poly(c,"#514749",[[-10,-11],[10,-11],[9,-7-open*10],[-9,-7-open*10]],"#211f20",1);
-  box(c,"#a69781",-1,-8-open*10,3,2);
-  c.restore();
-}
-function drawObserver(c,x,y,time){
-  const lift=.25+.75*stagedBend(time,8.94,9.21,9.67,10);
-  const hand=[x-12-lift*2,y-37-lift*26];
-  stroke(c,"#6c6053",6,[x-5,y-49],[x-12,y-36],hand);
-  stroke(c,"#ab9b84",4,[x-5,y-49],[x-12,y-36],hand);
-  ellipse(c,...hand,2.3,2.4,"#d7ad96");
-  stroke(c,"#e6dfcf",1.6,hand,[hand[0]-7,hand[1]-2]);
-  ellipse(c,hand[0]-7,hand[1]-2,1,.8,"#aa6d58");
-  if(time>=9.2){
-    for(let i=0;i<3;i++){
-      const age=(time-9.2+i/3)%1;
-      ellipse(c,hand[0]-7-age*11,hand[1]-2-age*22,1+age*4,1+age*2,
-        `rgba(223,218,202,${.26*(1-age)})`);
-    }
-  }
-}
-function drawFirstAct(c,shot){
-  const {moment,people}=shot;
-  const {time,paper,briefcaseFlight,holdsBriefcase,retrieve,pickup,reading}=moment;
-  const scan=stagedBend(time,8.67,8.83,9,9.14);
-  if(firstActStreet.naturalWidth)c.drawImage(firstActStreet,0,0,900,510);
-  else plaza(c,shot.stability);
-
-  if(paper?.landed)drawPaper(c,paper.x,paper.y);
-  if(!holdsBriefcase){
-    const fall=briefcaseFlight;
-    drawBriefcase(c,432+(briefcaseSpot.x-432)*fall,339+(briefcaseSpot.y-339)*fall*fall,
-      .32*Math.sin(fall*Math.PI),easeStep(fall*3));
-  }
-  people.map((person,i)=>({person,i})).sort((a,b)=>a.person.y-b.person.y).forEach(({person,i})=>{
-    const {x,y,gait,facing,portrait,opacity}=person;
-    if(!opacity)return;
-    const pose=i===bagHelper&&scan?{...gait,headTurn:scan}:gait;
-    c.save();
-    c.globalAlpha=opacity;
-    if(i===bagOwner&&briefcaseOwner.naturalWidth){
-      drawPortrait(c,x,y,1,briefcaseOwner,[0,0,128,324],basicRoles[i][1],gait,facing);
-      const hand=[x-10+24*retrieve,y-36+35*retrieve];
-      if(retrieve){
-        stroke(c,"#bcb2a5",5,[x+4+18*retrieve,y-52+20*retrieve],[x+8,y-32],hand);
-        ellipse(c,...hand,2.4,2.6,"#d7ad96");
-      }
-      if(holdsBriefcase)drawBriefcase(c,hand[0],hand[1]+14-15*retrieve,Math.sin(gait.phase)*gait.strength*.08,0);
-      if(time>=4.05&&time<5.57){
-        const browX=x+6+retrieve*33,browY=y-68+retrieve*26;
-        stroke(c,"#514039",1,[browX-5,browY-2],[browX-2,browY]);
-        stroke(c,"#514039",1,[browX+1,browY],[browX+4,browY-2]);
-      }
-    }else if(!drawBasicActor(c,x,y,i,facing,pose)){
-      drawStreetPortrait(c,x,y,1,portrait,pose,facing);
-    }
-    if(i===bagHelper&&(pickup||reading)){
-      const reach=[x+14+8*pickup,y-39+41*pickup];
-      stroke(c,"#625244",6,[x+5+23*pickup,y-52+25*pickup],[x+13+11*pickup,y-46+31*pickup],reach);
-      stroke(c,"#b8a38b",4,[x+5+23*pickup,y-52+25*pickup],[x+13+11*pickup,y-46+31*pickup],reach);
-      if(reading)drawPaper(c,reach[0],reach[1],-.52*(1-pickup));
-      ellipse(c,...reach,2.4,2.6,"#d7ad96");
-    }
-    if(i===4)drawObserver(c,x,y,time);
-    c.restore();
-  });
-  if(paper&&!paper.landed)drawPaper(c,paper.x,paper.y,paper.angle);
-}
-function drawWorld(c,shot,t,showEmotion) {
-  if(shot.moment.firstAct){
-    drawFirstAct(c,shot);
-    return;
-  }
-  const unstable=shot.stability<38;
-  if(unstable!==wasUnstable){
-    plaza(backdrop.getContext("2d"),shot.stability);
-    wasUnstable=unstable;
-  }
-  c.drawImage(backdrop,0,0);
-  const moment=shot.moment;
-  const basicHelper=shot.lean[bagHelper]<0&&basicCast.naturalWidth>0;
-  if(moment.bag&&(moment.elapsed<.68||!videoActors.naturalWidth||basicHelper||shot.lean[bagHelper]>=0))drawPaper(c,bagSpot.x,bagSpot.y);
-  shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,gait,facing,portrait,set},i})=>{
-    const type=shot.lean[i];
-    const action=i===bagHelper?(moment.elapsed>=.68&&moment.elapsed<2.14?{time:6.48+clamp((moment.elapsed-.68)/1.35,0,1)*1.47}:null):null;
-    if(type>=0)drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
-    else if(!drawBasicActor(c,x,y,i,facing,gait)&&!drawVideoActor(c,x,y,i,facing,gait,action)){
-      drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
-      if(i===bagOwner)drawPickupArm(c,x,y,facing,type,{bend:0,holdsBag:true});
-    }
-    if(i===bagHelper){
-      if(basicHelper||type>=0||!videoActors.naturalWidth||(!action&&moment.holdsBag)){
-        drawPaperReach(c,x,y,{pickup:moment.bend,reading:moment.holdsBag});
-      }
-    }
-    const elapsed=shot.moment.elapsed-reactions[i];
-    if(type<0&&showEmotion&&elapsed>=0&&elapsed<1.65){
-      const fade=Math.min(1,elapsed*8,(1.65-elapsed)*5);
-      c.save();c.globalAlpha=fade;emotion(c,i,x,y-100,.95);c.restore();
-    }
-  });
-  drawCollision(c,moment);
-}
-const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-const homeScene=$("intro-scene").getContext("2d");
-const homeBackdrop=document.createElement("canvas");
-homeBackdrop.width=900;homeBackdrop.height=450;
-function drawHomeBackdrop(c){
-  box(c,"#8A857C",0,0,900,450);
-  poly(c,"#777871",[[0,0],[900,0],[900,47],[0,160]]);
-  poly(c,"#9A9284",[[0,157],[900,40],[900,211],[0,344]]);
-  poly(c,"#7C858A",[[0,349],[900,216],[900,450],[0,450]]);
-  poly(c,"#6F7C7A",[[0,427],[900,295],[900,450],[0,450]]);
-  stroke(c,"#c2b7a5",4,[0,345],[900,212]);
-  for(let n=0;n<7;n++){
-    const x=665+n*38,y=252-n*5.5;
-    poly(c,"#b8b2a4",[[x,y],[x+22,y-3],[x+56,y+57],[x+33,y+60]]);
-  }
-  for(let x=48;x<900;x+=110)stroke(c,"#88806f",1,[x,147-x*.13],[x+80,329-x*.15]);
-  for(let y=187;y<342;y+=42)stroke(c,"#88806f",1,[0,y],[900,y-127]);
-  poly(c,"#777169",[[0,23],[240,0],[348,40],[348,111],[0,172]]);
-  poly(c,"#8F887C",[[0,58],[348,15],[348,99],[0,151]]);
-  poly(c,"#6f6e64",[[0,29],[271,0],[348,15],[0,64]]);
-  for(const x of [25,103,181,259]){
-    const y=70-x*.13;
-    poly(c,"#565b55",[[x,y],[x+49,y-6],[x+49,y+43],[x,y+51]],"#6f6c62",3);
-    stroke(c,"#969084",2,[x+23,y-3],[x+23,y+47]);
-  }
-  poly(c,"#716f64",[[618,67],[900,24],[900,43],[618,88]]);
-  poly(c,"#8b8577",[[599,62],[900,17],[900,26],[618,73]]);
-  for(const [x,y] of [[157,212],[747,170]]){
-    ellipse(c,x,y,14,5,"#77746b");
-    stroke(c,"#52574f",6,[x,y],[x,y-84],[x+14,y-88]);
-    poly(c,"#c8b88c",[[x+10,y-85],[x+15,y-94],[x+22,y-94],[x+27,y-85],[x+23,y-75],[x+14,y-75]],"#625e50",2);
-  }
-  stroke(c,"#55554e",6,[603,155],[603,173]);stroke(c,"#55554e",6,[692,141],[692,160]);
-  poly(c,"#8e7e6d",[[590,153],[678,141],[701,148],[614,164]],"#62594e",2);
-  stroke(c,"#7d6d5c",6,[590,152],[590,140],[678,127],[678,140]);
-  for(const [x,y,v] of grain)if(y<450)box(c,v>.52?"#ffffff18":"#27241c18",x,y,1.2,1.2);
-}
-drawHomeBackdrop(homeBackdrop.getContext("2d"));
-const neutralLineup=$("neutralLineup").getContext("2d");
 const scene=$("scene").getContext("2d"), lineup=$("lineup").getContext("2d"), marks=$("marks").getContext("2d");
-function frame(ms=0){
-  const t=reduced.matches?0:(ms%1800)/1800;
-  if(!state){
-    const introTime=reduced.matches?0:ms/1000;
-    const track=introTime*.67;
-    const x=448+Math.sin(track)*150;
-    const stride=Math.sin(introTime*10)*Math.abs(Math.cos(track));
-    homeScene.drawImage(homeBackdrop,0,0);
-    const facing=Math.cos(track)<0?-1:1,y=350-(x-448)*.15;
-    if(!drawVideoActor(homeScene,x,y,2,facing,{phase:introTime*9.8,strength:Math.abs(stride)},null,2.75)){
-      person(homeScene,x,y,2.75,-1,5,3,t,stride,facing);
-    }
-  }else if(state.phase==="day"){
-    const seconds=streetElapsed(ms);
-    streetMoment=streetReaction(state.day,seconds);
-    streetPeople=cast(state.day,reduced.matches?0:seconds,streetMoment);
-    drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
-    const subject=streetPointer&&subjectAt(streetPointer);
-    if(subject&&!state.album.some(shot=>shot.id===subject.event))drawViewfinder(scene,subject);
+scene.setTransform(1920/streetWidth,0,0,1080/streetHeight,0,0);
+function frame(ms=performance.now()){
+  if($("guide").open)pauseAt??=ms;
+  else if(pauseAt!==null){streetStart+=ms-pauseAt;pauseAt=null;}
+  if(state.phase==="day"){
+    seconds=Math.max(0,((pauseAt??ms)-streetStart)/1000);
+    renderStreet(scene,sceneShot());
   }
   if($("guide").open){
-    box(lineup,"#e3e2dd",0,0,900,370);
-    for(let set=0;set<factionFrames.length;set++){
-      for(let n=0;n<factions.length;n++)drawFactionPortrait(lineup,90+180*n,158+180*set,1.4,n,set,0,1,t);
-    }
-    box(neutralLineup,"#e3e2dd",0,0,900,145);
-    for(let n=0;n<pedestrians.length;n++){
-      if(!drawBasicActor(neutralLineup,90+180*n,128,n,1,null,1.2)&&!drawVideoActor(neutralLineup,90+180*n,128,n,1,null,null,1.2)){
-        drawStreetPortrait(neutralLineup,90+180*n,128,1.2,pedestrians[n].portrait,0,1);
-      }
+    box(lineup,"#e3e2dd",0,0,900,190);
+    const pose=streetMoment(ms/1000%1.6);
+    for(let id=0;id<5;id++){
+      drawActor(lineup,{id,x:90+180*id,y:170,facing:1,moving:0,step:0},pose,id,1.24);
     }
     box(marks,"#ffffff",0,0,900,95);
     for(let n=0;n<5;n++)badge(marks,n,90+n*180,47,2.15);
@@ -869,21 +192,18 @@ function frame(ms=0){
 function capture(i){
   if(state.phase!=="day")return;
   if(state.album.some(shot=>shot.id===i)){message("这件事已拍摄。");return;}
-  const subjects=streetPeople.filter(person=>person.event===i&&person.opacity!==0);
-  if(!subjects.length){message("等人物回到街角后再拍摄。");return;}
-  const focus=subjects.reduce(([x,y],p)=>[x+p.x/subjects.length,y+p.y/subjects.length],[0,0]);
-  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment,focus});
-  render("已拍摄 · "+eventName(i,streetMoment));
+  state.album.push({id:i,...sceneShot()});
+  render("已拍摄 · "+events[i].name);
 }
 function photo(canvas,shot,mode,frame=false){
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
-  const [x,y]=shot.focus;
-  const zoom=mode==="close"?w/325:Math.min(w/900,h/510);
+  const people=streetMoment(shot.seconds).people;
+  const subjects=events[shot.id].people;
+  const [x,y]=subjects.reduce(([x,y],id)=>[x+people[id].x/subjects.length,y+people[id].y/subjects.length],[0,0]);
+  const zoom=mode==="close"?w/325:Math.min(w/streetWidth,h/streetHeight);
   c.save();box(c,"#171817",0,0,w,h);c.translate(w/2,h/2);
-  c.scale(zoom,zoom);c.translate(mode==="close"?-x:-450,mode==="close"?-y+28:-255);
-  if(!shot.moment.firstAct)c.filter="brightness(1.18)";
-  drawWorld(c,shot,0,false);
-  c.restore();
+  c.scale(zoom,zoom);c.translate(mode==="close"?-x:-streetWidth/2,mode==="close"?-y+64:-streetHeight/2);
+  renderStreet(c,shot);c.restore();
   if(frame){
     const pad=mode==="close"?13:30;
     c.strokeStyle="#faf6e8";c.lineWidth=2;c.setLineDash([8,5]);c.strokeRect(pad,pad,w-2*pad,h-2*pad);c.setLineDash([]);
@@ -902,28 +222,7 @@ function indicate(container,key,selected,locked=false){
 function updateDesk(){
   const shot=state.album[state.selected];
   photo($("preview"),shot,state.mode,true);
-  let headline=headlines[state.title].text[shot.id];
-  const {firstAct,time,elapsed}=shot.moment;
-  let sceneText=shot.id===0&&elapsed<0?"两名路人正在走近，其中一人手里提着手袋。":events[shot.id].facts;
-  if(firstAct&&shot.id===0){
-    if(time<2)sceneText="一人提着公文包，另一人站在街对面。";
-    else if(time<3)sceneText="两人相向走来。";
-    else if(time<3.93)sceneText="两人迎面相撞，公文包打开，一张纸掉了出来。";
-    else if(time<5)sceneText="纸落在两人之间，公文包也掉在路面。";
-    else if(time<5.57)sceneText="提包人弯腰捡起公文包。";
-    else sceneText="连帽男生鞠躬道歉，随后两人各自离开。";
-  }
-  if(shot.id===1){
-    headline=firstActTitles[state.title];
-    if(firstAct){
-      if(time<3.93)sceneText="穿外套的路人在左侧人行道上。";
-      else if(time<8.04)sceneText="落纸留在路面，穿外套路人随后走近。";
-      else if(time<8.44)sceneText="穿外套路人弯腰伸手，准备捡起纸张。";
-      else sceneText="路人捡起落纸，先后望向两人离开的方向。";
-    }
-  }
-  if(firstAct&&shot.id===2)sceneText="女生在报刊亭和路灯之间旁观，脚边散落着报纸。";
-  $("caption").textContent=headline+"。 "+(state.mode==="wide"?sceneText:"局部画面聚焦人物动作。");
+  $("caption").textContent=headlines[state.title].text[shot.id]+"。 "+(state.mode==="wide"?events[shot.id].facts:"局部画面聚焦人物动作。");
   indicate("photos","photo",state.selected,state.published);
   indicate("crop","mode",state.mode,state.published);
   indicate("titles","title",state.title,state.published);
@@ -939,7 +238,7 @@ function thumbnails(){
     b.className="thumb";b.dataset.photo=index;
     const canvas=document.createElement("canvas");canvas.width=240;canvas.height=135;photo(canvas,shot,"wide");
     const watermark=document.createElement("i");watermark.textContent=["◆","●","▲"][shot.id];watermark.setAttribute("aria-hidden","true");
-    const label=document.createElement("small");label.textContent=eventName(shot.id,shot.moment);
+    const label=document.createElement("small");label.textContent=events[shot.id].name;
     b.append(canvas,watermark,label);return b;
   }));
 }
@@ -950,12 +249,7 @@ function render(text){
   if(state.phase==="day"){
     $("night").disabled=!state.album.length;
     $("night").textContent=`进入编辑台 · ${state.album.length}/3`;
-    $("replay").hidden=state.day!==1;
-    for(const b of $("shotButtons").children){
-      const i=Number(b.dataset.event);
-      b.textContent="拍摄 · "+eventName(i,streetMoment);
-      b.disabled=state.album.some(shot=>shot.id===i);
-    }
+    for(const b of $("shotButtons").children)b.disabled=state.album.some(shot=>shot.id===Number(b.dataset.event));
   }else if(state.phase==="night"){
     updateDesk();
   }
@@ -991,63 +285,23 @@ function nextDay(){
     render("");return;
   }
   Object.assign(state,{day:state.day+1,phase:"day",album:[],selected:0,mode:"wide",title:0,outlet:0,published:false,corrected:false});
-  enterStreet();
+  resetStreet();
   render("新一天的街角已开放。");
 }
-const tutorialSteps=[
-  ["白天 · 拍照","鼠标移到路人身上会出现取景框，点击或轻触路人就能拍照。也可以用下方的拍摄按钮。拍到至少一张照片后，就能进入编辑台。"],
-  ["夜晚 · 编稿","从素材中选照片，切换全景或局部，再选标题和发布渠道。局部更吸睛，也可能遗漏事件经过。"],
-  ["发布 · 看反馈","报道会改变流量、信誉、稳定度和次日路人的阵营。每晚可以发布一次更正，连续做满三天后结算。"]
-];
-const tutorialKey="game-worlds.headline-production.tutorial-seen";
-let tutorialStep=0;
-function showTutorialStep(){
-  const [title,copy]=tutorialSteps[tutorialStep];
-  $("tutorial-step").textContent=title;
-  $("tutorial-copy").textContent=copy;
-  $("tutorial-count").textContent=`${tutorialStep+1} / ${tutorialSteps.length}`;
-  $("advance-tutorial").textContent=tutorialStep+1===tutorialSteps.length?"开始拍摄":"下一步";
-}
-function openTutorial(){
-  tutorialStep=0;
-  showTutorialStep();
-  $("tutorial").showModal();
-}
-$("advance-tutorial").onclick=()=>{
-  if(tutorialStep+1===tutorialSteps.length){$("tutorial").close();return;}
-  tutorialStep++;
-  showTutorialStep();
-};
-$("dismiss-tutorial").onclick=()=>$("tutorial").close();
-$("help").onclick=openTutorial;
-$("start").onclick=()=>{
-  if(state)return;
-  $("home").hidden=true;
-  $("game").hidden=false;
-  newRun();
-  let seen=false;
-  try{
-    seen=localStorage.getItem(tutorialKey)==="1";
-    if(!seen)localStorage.setItem(tutorialKey,"1");
-  }catch{
-    // Play remains available when the browser blocks local storage.
-  }
-  $("shotButtons").firstElementChild.focus({preventScroll:true});
-  if(!seen)openTutorial();
-};
 events.forEach((event,i)=>{
   const b=makeButton("拍摄 · "+event.name,()=>capture(i));b.dataset.event=i;$("shotButtons").append(b);
 });
-const streetCanvas=$("scene");
-streetCanvas.addEventListener("pointermove",e=>{
-  if(e.pointerType!=="touch")streetPointer=streetPosition(e);
+$("scene").addEventListener("pointerup",e=>{
+  const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*streetWidth/r.width,y=(e.clientY-r.top)*streetHeight/r.height;
+  const {people}=streetMoment(seconds);
+  const distances=events.map(event=>Math.min(...event.people.map(i=>{
+    const p=people[i], dx=Math.abs(x-p.x);
+    return dx<44&&y>p.y-170&&y<p.y+8?Math.hypot(dx,(y-p.y+82)*.27):Infinity;
+  })));
+  const nearest=Math.min(...distances);
+  if(nearest<72)capture(distances.indexOf(nearest));
 });
-streetCanvas.addEventListener("pointerleave",()=>{streetPointer=null;});
-streetCanvas.addEventListener("pointerup",e=>{
-  if(e.button!==0)return;
-  const target=subjectAt(streetPosition(e),e.pointerType==="touch"?10:0);
-  if(target)capture(target.event);
-});
+$("replay").onclick=resetStreet;
 $("night").onclick=()=>{
   if(!state.album.length||state.phase!=="day")return;
   state.phase="night";thumbnails();render("选择照片、取景方式、标题与渠道，然后发布。");
@@ -1069,8 +323,7 @@ $("closeGuide").onclick=()=>$("guide").close();
 $("full").hidden=!document.fullscreenEnabled;
 $("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message("当前浏览器无法切换全屏。");}};
 $("publish").onclick=publish;$("correct").onclick=correction;$("next").onclick=nextDay;$("reset").onclick=newRun;
-$("replay").onclick=()=>{enterStreet();};
-frame();
+newRun();frame();
 </script>
 </body>
 </html>
