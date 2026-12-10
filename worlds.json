@@ -198,6 +198,18 @@
       "cover": "forest",
       "icon": "🎣",
       "status": "open"
+    },
+    {
+      "num": 19,
+      "id": "sunset-shrine",
+      "name": "落日神殿",
+      "creator": "jiaming",
+      "description": "落日沙漠中的神殿探索：浑天仪缓缓转动，断柱大道通向大门，第一人称自由行走，WASD或触屏摇杆，适合拍照打卡。",
+      "url": "games/sunset-shrine/index.html",
+      "cover": "desert",
+      "icon": "🏛️",
+      "status": "open",
+      "src_url": "https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html"
     }
   ]
 }

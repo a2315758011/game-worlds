@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>落日神殿</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9B%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;background:#0f1220}#err{display:none;color:#e8e8f0;font-family:system-ui,sans-serif;padding:40px;text-align:center}</style>
+</head>
+<body>
+<div id="err">加载失败，请刷新重试</div>
+<script>
+// 挂载壳：游戏源码在 creator-worlds 仓库开发，这里实时拉最新版原地运行。
+// 网址仍是 jmqxgp.5yu.fun/games/sunset-shrine/，布局存档（localStorage）不受影响。
+const SRC='https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html';
+fetch(SRC).then(r=>{if(!r.ok)throw 0;return r.text()}).then(html=>{
+  document.open();document.write(html);document.close();
+}).catch(()=>{document.getElementById('err').style.display='block'});
+</script>
+</body>
+</html>
