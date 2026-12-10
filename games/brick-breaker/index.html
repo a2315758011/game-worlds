@@ -474,6 +474,9 @@ forestCrowns.count=forestCount*3;
 forestCrowns.receiveShadow=true;
 ground.add(forestTrunks,forestCrowns);
 
+const beastHide=smooth(0x36334b);
+const beastBelly=smooth(0x594160);
+const beastEye=new THREE.MeshBasicMaterial({color:0xff8f70});
 const deepForestMonsters=[[-34,119],[-18,123],[2,127],[20,131],[-49,135],[35,137],[-61,143],[-39,147],[-18,151],[4,155],[25,157],[43,151],[-55,160],[-30,164],[-6,166],[18,163],[39,160]].map(([x,z])=>makeMonster(x,z));
 const hunter=person(-31,151,mat(0x343b3b),'resident',27,ground);
 hunter.g.rotation.y=Math.PI*.82;
@@ -499,9 +502,6 @@ function markerLabel(parent,x,y,z,label){
 }
 markerLabel(ground,-17,3.1,52,'前方 · 迷雾森林');
 markerLabel(ground,groundGate.x,3.5,groundGate.z,'登岛关口 · 300 金币');
-const beastHide=smooth(0x36334b);
-const beastBelly=smooth(0x594160);
-const beastEye=new THREE.MeshBasicMaterial({color:0xff8f70});
 function makeMonster(x,z){
  const body=new THREE.Group();
  ground.add(body);
