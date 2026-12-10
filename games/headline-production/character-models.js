@@ -159,8 +159,8 @@ function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0,phase=0,walkAmpli
   function point([u,v]){
     const sourceY=Math.max(0,Math.min(image.naturalHeight,(v+h)/ratio));
     const y=mappedY(sourceY);
-    return [root+u*Math.cos(angle)-(y-hipY)*Math.sin(angle),
-      hipY+u*Math.sin(angle)+(y-hipY)*Math.cos(angle)];
+    return [root+u*Math.cos(angle)-y*Math.sin(angle),
+      hipY+u*Math.sin(angle)+y*Math.cos(angle)];
   }
   // Head and torso share one transform so the neck and waist remain connected.
   c.save();
