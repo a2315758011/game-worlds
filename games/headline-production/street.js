@@ -21,11 +21,16 @@ const newsprint=[[707,235,-.2],[721,248,.22],[748,243,-.31],[809,239,-.18],[832,
 // Everyone enters from the left and exits fully past the right edge before the cycle resets.
 // The action blocking in the middle remains anchored around the original street event.
 const routes=[
+  // 0: left-side character enters left, exits right.
   [[0,-95,337],[1,120,337],[6,120,337],[7,327,234],[8,567,224],[9,726,230],[10.4,726,230],[11.4,692,210],[13.5,830,216],[16.7,1015,216],[17.5,1060,216]],
-  [[0,-140,321],[1.85,342,321],[3,438,317],[3.18,456,316],[3.6,410,316],[5.38,410,316],[6,526,337],[7,686,347],[8.4,824,353],[10.15,824,353],[11.75,502,324],[12.22,502,324],[13.7,830,333],[16.7,1030,333],[17.5,1070,333]],
-  [[0,-160,283],[1.85,644,283],[3,493,308],[3.18,478,313],[3.6,530,308],[5.75,530,308],[6,487,392],[7,234,409],[8.2,66,414],[10.22,66,414],[11.1,141,451],[13.7,750,412],[16.7,1020,412],[17.5,1070,412]],
-  [[0,-100,328],[5.95,223,328],[7,440,311],[10.6,440,311],[11.75,453,316],[12.23,453,316],[14.0,770,328],[16.7,1010,328],[17.5,1070,328]],
-  [[0,-120,232],[1.6,830,232],[2.7,797,216],[3.7,815,218],[5.8,817,230],[8.3,831,229],[10,830,232],[13.5,870,232],[16.7,1020,232],[17.5,1070,232]]
+  // 1: briefcase/collision character enters right, exits left before the paper pickup.
+  [[0,1040,321],[1.85,342,321],[3,438,317],[3.18,456,316],[3.6,410,316],[5.38,410,316],[6.3,210,321],[7.35,-130,321],[17.5,-170,321]],
+  // 2: right-side collision partner enters right and leaves through the left.
+  [[0,1060,283],[1.85,644,283],[3,493,308],[3.18,478,313],[3.6,530,308],[5.75,530,308],[6,487,392],[7,234,409],[8.2,66,414],[10.22,66,414],[11.1,-130,451],[17.5,-170,451]],
+  // 3: paper picker enters left and exits right, carrying the paper away.
+  [[0,-100,328],[5.95,223,328],[7,440,311],[10.6,440,311],[11.75,453,316],[12.23,453,316],[14,770,328],[16.7,1010,328],[17.5,1070,328]],
+  // 4: person beside the newspapers enters right and exits left.
+  [[0,1050,232],[1.6,830,232],[2.7,797,216],[3.7,815,218],[5.8,817,230],[8.3,831,229],[10,830,232],[13.5,450,232],[16.7,-130,232],[17.5,-170,232]]
 ];
 const timedRoutes=routes.map(route=>route.map(([t,x,y])=>[toSceneTime(t),x,y]));
 
@@ -63,8 +68,7 @@ function streetMoment(seconds){
   const people=timedRoutes.map((route,id)=>{
     const walk=walkRoute(route,elapsed);
     const defaultFacing=id===2||id===4?-1:1;
-    const returningOwner=id===1&&t>=10.15&&t<13.45;
-    return {...walk,id,facing:walk.heading||(returningOwner?-1:defaultFacing)};
+    return {...walk,id,facing:walk.heading||defaultFacing};
   });
   const reachCase=gesture(t,4.51,4.97,5.13,5.46);
   const reachPaper=gesture(t,7.49,8,8.1,8.61);
@@ -74,7 +78,7 @@ function streetMoment(seconds){
   const flight=cue(t,3.46,3.95);
   const smoke=gesture(t,8.96,9.26,10.25,10.49);
   const glance=gesture(t,8.76,8.94,9.05,9.18)-gesture(t,9.19,9.37,9.58,9.76);
-  const handoff=gesture(t,11.75,11.98,12.12,12.24);
+  const handoff=0;
   return {t,people,reachCase,reachPaper,bow,shock,caseLand,flight,smoke,glance,handoff};
 }
 

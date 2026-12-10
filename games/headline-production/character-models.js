@@ -132,19 +132,21 @@ function sideParticles(c,type,t){
 // Approved portraits are the visual source of truth. Never replace them with
 // simplified models during action changes. A continuous deformation field
 // shares the waist between torso and pants, including during deep bends.
-function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0){
-  const h=115, ratio=h/image.naturalHeight, w=image.naturalWidth*ratio;
-  const seam=Math.round(image.naturalHeight*.62), waist=-h+seam*ratio;
-  const root=-2.6*stride, hipY=waist+10*bend-1.15*Math.abs(lift);
+// Original approved side-view portrait, animated as two alternating legs.
+// Every render samples the gait continuously, so intermediate frames are
+// interpolated automatically rather than stepping between a few static poses.
+function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0,phase=0,walkAmplitude=0){
+  const h=115,ratio=h/image.naturalHeight,w=image.naturalWidth*ratio;
+  const seam=Math.round(image.naturalHeight*.62),waist=-h+seam*ratio;
+  const legStart=Math.round(image.naturalHeight*.72);
+  const root=-2.6*stride,hipY=waist+10*bend-1.15*Math.abs(lift);
   const angle=tilt*.72;
   const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
   function rowPose(v){
-    const f=Math.max(0,Math.min(1,(v-waist)/-waist));
+    const f=Math.max(0,Math.min(1,(v-waist)/Math.max(1,-waist)));
     if(v<=waist)return [root-(v-waist)*Math.sin(angle),hipY+(v-waist)*Math.cos(angle),angle];
     const relax=ease(f/.68);
-    const knee=ease(f/.46), ankle=ease((f-.46)/.54);
-    const dx=f<.46?(5.8*stride+7*bend)*knee:
-      (5.8*stride+7*bend)+(8.4*stride-5.8*stride-7*bend)*ankle;
+    const dx=(5.8*stride+7*bend)*ease(f/.46);
     const straightY=hipY*(1-f);
     return [root-(v-waist)*Math.sin(angle)*(1-relax)+dx*relax,
       (hipY+(v-waist)*Math.cos(angle))*(1-relax)+straightY*relax,
@@ -154,28 +156,44 @@ function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0){
     const [cx,cy,r]=rowPose(v);
     return [cx+u*Math.cos(r),cy+u*Math.sin(r)];
   }
-  // Upper body remains the approved original art without re-scaling the face.
-  // All lower-body bands use the SAME mapping, including the waist boundary.
-  // A small overlap in source coordinates prevents subpixel cracks.
-  const overlap=1.25, band=2;
-  c.save();
-  c.translate(root,hipY);c.rotate(angle);
+  const overlap=1.5,band=1;
+  // Head, torso and waist are drawn as one continuous piece.
+  c.save();c.translate(root,hipY);c.rotate(angle);
   const upperRows=Math.min(image.naturalHeight,seam+overlap);
   c.drawImage(image,0,0,image.naturalWidth,upperRows,-w/2,-h-waist,w,upperRows*ratio);
   c.restore();
-  for(let i=seam;i<image.naturalHeight;i+=band){
-    const start=Math.max(0,i-overlap),end=Math.min(image.naturalHeight,i+band+overlap);
-    const mid=(i+Math.min(i+band,image.naturalHeight))/2;
-    const v=-h+mid*ratio;
-    const [cx,cy,r]=rowPose(v);
-    const epsilon=.25;
-    const before=rowPose(v-epsilon),after=rowPose(v+epsilon);
-    const vx=(after[0]-before[0])/(2*epsilon),vy=(after[1]-before[1])/(2*epsilon);
-    c.save();
-    c.transform(Math.cos(r),Math.sin(r),vx,vy,cx,cy);
-    c.drawImage(image,0,start,image.naturalWidth,end-start,
-      -w/2,(start-mid)*ratio,w,(end-start)*ratio);
+  // Keep the pelvis whole so the shirt-to-trouser join cannot split.
+  for(let sy=seam;sy<legStart;sy+=band){
+    const sh=Math.min(band+overlap,image.naturalHeight-sy);
+    const mid=sy+sh/2,v=-h+mid*ratio,[cx,cy,r]=rowPose(v);
+    const before=rowPose(v-.25),after=rowPose(v+.25);
+    const vx=after[0]-before[0],vy=after[1]-before[1];
+    c.save();c.transform(Math.cos(r),Math.sin(r),vx,vy,cx,cy);
+    c.drawImage(image,0,sy,image.naturalWidth,sh,-w/2,0,w,sh*ratio);
     c.restore();
+  }
+  // The two lower-leg regions use opposite gait phases: one advances while
+  // the other recovers. Two-pixel source overlap hides the center seam.
+  const split=Math.round(image.naturalWidth*.52);
+  const legs=[
+    {sx:0,sw:Math.min(image.naturalWidth,split+1.5),phase},
+    {sx:Math.max(0,split-1.5),sw:image.naturalWidth-Math.max(0,split-1.5),phase:phase+Math.PI}
+  ];
+  for(const leg of legs){
+    const swing=Math.sin(leg.phase)*walkAmplitude;
+    const footLift=Math.max(0,Math.cos(leg.phase))*walkAmplitude;
+    for(let sy=legStart-1;sy<image.naturalHeight;sy+=band){
+      const sh=Math.min(band+overlap,image.naturalHeight-sy);
+      const mid=sy+sh/2,v=-h+mid*ratio,[cx,cy,r]=rowPose(v);
+      const f=Math.max(0,Math.min(1,(mid-legStart)/(image.naturalHeight-legStart)));
+      const knee=ease(f/.48),ankle=ease((f-.48)/.52);
+      const legX=4.2*swing*knee+4.8*swing*ankle;
+      const legY=-5.5*footLift*ease(f/.7);
+      c.save();c.transform(Math.cos(r),Math.sin(r),-Math.sin(r),Math.cos(r),cx+legX,cy+legY);
+      c.drawImage(image,leg.sx,sy,leg.sw,sh,
+        -w/2+leg.sx*ratio,0,leg.sw*ratio,sh*ratio);
+      c.restore();
+    }
   }
   return point;
 }
@@ -192,7 +210,10 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   const team=factions[type];
   const coat=team?.color??style.coat, trim=team?.trim??"#c1bfba";
   const walkAmplitude=Math.min(1,Math.max(0,moving));
-  const stride=Math.sin(step)*walkAmplitude, lift=Math.cos(step)*walkAmplitude;
+  const stride=Math.sin(step)*walkAmplitude;
+  const nearLift=Math.max(0,Math.cos(step))*walkAmplitude;
+  const farLift=Math.max(0,Math.cos(step+Math.PI))*walkAmplitude;
+  const lift=nearLift-farLift;
   const bend=id===1?reachCase:id===2?bow:id===3?reachPaper:0;
   const pivotY=-42+16*bend+Math.abs(stride)*1.6;
   const tilt=bend*(id===2?1.02:1.2)+(id===2?.19*flair(moving):.06*moving)-(id===1?.42*shock:.22*shock*(id===2));
@@ -217,7 +238,7 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   // A failed image load must not silently replace approved street art.
   if(actor.performing&&!portrait?.naturalWidth){c.restore();return;}
   if(portrait?.naturalWidth){
-    const portraitPoint=drawCharacterPortrait(c,portrait,stride,tilt,bend,lift);
+    const portraitPoint=drawCharacterPortrait(c,portrait,stride,tilt,bend,lift,step,walkAmplitude);
     const separateArm=!team&&id!==neutralModel.role;
     if(separateArm||actor.performing&&id!==neutralModel.role){
       const shoulder=portraitPoint([profile?3.5:12,-73]);
@@ -230,9 +251,9 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
           briefcase=t<3.30||t>=5.13;
         }
         if(id===3){
-          sheet=t>=8.1&&t<12.03;
+          sheet=t>=8.1&&t<16.7;
           if(sheet)hand=portraitPoint([16,-50]);
-          hand=mixPoint(mixPoint(hand,target(fallenSheet),reachPaper),target([478,282]),handoff);
+          hand=mixPoint(hand,target(fallenSheet),reachPaper);
         }
         if(id===0&&smoke)hand=mixPoint(hand,portraitPoint([12,-80]),smoke);
         if(id===4)tote=true;
@@ -260,8 +281,11 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   }
 
   for(const side of [-1,1]){
-    const foot=[side*(8+stride*10),-2-Math.max(0,side*lift)*5];
-    const knee=[side*7+stride*2+8*bend,(pivotY+foot[1])*.49];
+    const legPhase=step+(side>0?Math.PI:0);
+    const legSwing=Math.sin(legPhase)*walkAmplitude;
+    const legLift=Math.max(0,Math.cos(legPhase))*walkAmplitude;
+    const foot=[side*(8+legSwing*10),-2-legLift*5];
+    const knee=[side*7+legSwing*2+8*bend,(pivotY+foot[1])*.49];
     limb(c,body(side*7,0),knee,foot,side<0?"#494b4c":"#35383b",8);
     if(team){
       const ribbon=foot[1]-5;
@@ -348,7 +372,7 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
 
   let hand=type===2?[29,-56]:type===3?[29,-49]:[17+stride*6,-37];
   const holdingCase=id===1&&(t<3.30||t>=5.13);
-  const holdingSheet=id===3&&t>=8.1&&t<12.03;
+  const holdingSheet=id===3&&t>=8.1&&t<16.7;
   if(id===1){
     if(holdingCase)hand=mixPoint([21+stride*5,-37],target([droppedCase[0],droppedCase[1]-17]),reachCase);
     else hand=mixPoint(hand,target([droppedCase[0],droppedCase[1]-17]),reachCase);
@@ -356,7 +380,6 @@ function drawActor(c,actor,moment,type=-1,scale=streetActorScale){
   }
   if(id===3&&(bend||holdingSheet||handoff)){
     hand=mixPoint([20,-46],target(fallenSheet),bend);
-    hand=mixPoint(hand,target([478,282]),handoff);
     if(holdingSheet)propPaper(c,...hand,-.15,true);
   }
   if(id===0&&smoke)hand=mixPoint(hand,head(12,-37),smoke);
