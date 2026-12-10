@@ -210,6 +210,18 @@
       "icon": "🏛️",
       "status": "open",
       "src_url": "https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html"
+    },
+    {
+      "num": 20,
+      "id": "new-game",
+      "name": "新游戏",
+      "creator": "jiaming",
+      "description": "大厅第 20 号占位小游戏：先给一个能玩的接方块底子，左右移动接住下落方块，玩法待定，源码在 new-game 仓库。",
+      "url": "games/new-game/index.html",
+      "cover": "candy",
+      "icon": "🎮",
+      "status": "open",
+      "src_url": "https://raw.githubusercontent.com/a2315758011/new-game/main/index.html"
     }
   ]
 }
