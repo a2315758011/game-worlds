@@ -24,11 +24,14 @@
     display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; max-width: 560px;
   }
   #toolbar button {
-    background: rgba(15,23,42,0.9); border: 1px solid rgba(148,163,184,0.4); border-radius: 8px;
+    background: linear-gradient(180deg, rgba(35,48,80,0.95), rgba(17,25,48,0.95));
+    border: 2px solid rgba(148,163,184,0.4); border-radius: 10px;
     color: #e2e8f0; font-size: 13px; padding: 8px 12px; cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+    transition: transform 0.06s ease;
   }
-  #toolbar button.on { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,0.4); }
-  #toolbar button:active { transform: scale(0.96); }
+  #toolbar button.on { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 3px 0 rgba(0,0,0,0.4), 0 0 12px rgba(251,191,36,0.4); }
+  #toolbar button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.4); }
   #playerPicker {
     display: none; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
     margin-bottom: 8px; max-width: 560px;
@@ -49,9 +52,12 @@
   #valid.bad { color: #fbbf24; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 560px; }
   .actions button {
-    border: none; border-radius: 10px; font-size: 14px; font-weight: bold;
+    border: 2px solid rgba(255,255,255,0.35); border-radius: 12px; font-size: 14px; font-weight: bold;
     padding: 11px 18px; cursor: pointer; color: #fff;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.3);
+    transition: transform 0.06s ease, box-shadow 0.06s ease;
   }
+  .actions button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.3); }
   #saveBtn { background: linear-gradient(135deg, #059669, #10b981); }
   #exportBtn { background: linear-gradient(135deg, #7c3aed, #4f46e5); }
   #importBtn { background: linear-gradient(135deg, #0369a1, #0ea5e9); }
