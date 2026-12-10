@@ -477,7 +477,7 @@ ground.add(forestTrunks,forestCrowns);
 const beastHide=smooth(0x36334b);
 const beastBelly=smooth(0x594160);
 const beastEye=new THREE.MeshBasicMaterial({color:0xff8f70});
-const deepForestMonsters=[[-34,119],[-18,123],[2,127],[20,131],[-49,135],[35,137],[-61,143],[-39,147],[-18,151],[4,155],[25,157],[43,151],[-55,160],[-30,164],[-6,166],[18,163],[39,160]].map(([x,z])=>makeMonster(x,z));
+const deepForestMonsters=[[-34,112],[-18,116],[2,119],[20,122],[-49,126],[35,128],[-61,132],[-39,136],[-18,139],[4,142],[25,145],[43,147],[-55,150],[-30,153],[-6,155],[18,157],[39,159],[-47,161],[-23,164],[3,166],[28,164],[-65,168],[46,169],[-11,171],[15,172],[-36,174]].map(([x,z])=>makeMonster(x,z));
 const hunter=person(-31,151,mat(0x343b3b),'resident',27,ground);
 hunter.g.rotation.y=Math.PI*.82;
 hunter.g.scale.setScalar(1.12);
@@ -993,7 +993,7 @@ const clockLabel=document.createElement('small');
 clockLabel.style.display='block';
 document.querySelector('#tip').append(clockLabel);
 function updateWorldLife(time){
- const hour=(9+time*24/cycleSeconds)%24;
+ const hour=(6+time*24/cycleSeconds)%24;
  const minute=Math.floor((hour%1)*60);
  const elevation=Math.sin((hour-6)*Math.PI/12);
  daylight=THREE.MathUtils.smoothstep(elevation,-.16,.33);
@@ -1730,9 +1730,9 @@ function decorateRoyal(model,queen){
 }
 const skyPeople=[
  {x:-2.15,z:-40.6,role:'king',name:'国王 奥伦',coat:heraldBlue,
-  line:'王国的安宁高于一切。夜幕降临后，王宫地下的核心仍会运转——这件事不在访客档案里。请不要再追问。'},
+  line:'天空核心只负责维持浮岛的稳定，与地面村庄无关。最后仪式只是例行维护，地面居民不会受到任何影响。'},
  {x:2.15,z:-40.6,role:'queen',name:'王后 瑟琳',coat:mat(0x67418f),
-  line:'国王会让一切按计划进行。地面村庄只是供给的一部分，等最后一道仪式完成，谁也无法阻止我们。刚才的话请当作没听见。'},
+  line:'国王说地面与仪式无关？他在骗你。地面生命正是核心的燃料。最后仪式一旦启动，整片大陆都会枯竭。'},
  {x:-7.7,z:53.5,role:'guard',name:'城门守卫 罗恩',coat:heraldBlue,
   line:'欢迎登岛。沿花坛大道走到喷泉，再直走就是王宫。要回地面，请用城门内侧的传送门。'},
  {x:7.8,z:53.5,role:'guard',name:'城门守卫 黛拉',coat:heraldBlue,
@@ -1790,8 +1790,18 @@ const conversations=[
 let hunterMet=false;
 let royalClues=0;
 let hunterSecretUnlocked=false;
+let tabletFound=false;
+let mainQuestStage='先登上浮岛，调查国王与王后的秘密';
 const hunterMarker=markerLabel(ground,-31,3.25,151,'迷雾深处 · 偷猎者');
 hunterMarker.visible=false;
+// 古代石碑：找到偷猎者后，石碑调查目标才会出现。
+const ancientTablet=new THREE.Group();
+ground.add(ancientTablet);ancientTablet.position.set(-11,0,174);
+box(0,.18,0,2.2,.36,1.25,rockDark,ancientTablet);
+const tabletFace=box(0,1.72,0,1.55,3.05,.42,rock,ancientTablet);tabletFace.rotation.z=-.055;
+for(let i=0;i<5;i++){const rune=box(0,2.65-i*.48,.226,.72,.055,.035,gold,ancientTablet);rune.rotation.z=(i%2?-.18:.18);}
+const tabletMarker=markerLabel(ground,-11,4.25,174,'古代石碑 · 调查真相');
+tabletMarker.visible=false;
 const villagerLines=[
  ['村民小满','从我们村后那条土路一直向前，就到迷雾森林。雾里看不远，跟着小路走最稳当。'],
  ['木匠老松','村口的传送门通往浮岛。钥匙能免费开启，攒够 300 金币也可以买门票。'],
@@ -1801,8 +1811,9 @@ const villagerLines=[
 ];
 conversations.push({npc:hunter,name:'森林深处的偷猎者',talk:()=>{
  if(!hunterSecretUnlocked){return '别再往前了。你还没有真正弄清王室在隐瞒什么。回到浮岛，分别与国王和王后交谈，留意他们说话时的矛盾。两条线索拼在一起，你才有资格知道我为何离开。';}
- if(!hunterMet){hunterMet=true;return '你已经发现王室计划的矛盾了。我曾是王宫的首席猎手，也是那场计划的执行者。后来我发现，他们要抽取地面所有生命的能量，为天空核心续命……我拒绝继续执行，带着一部分真相逃进迷雾森林。';}
- return '小岛并不是自然形成的王国，而是一座维持天空核心运转的封印装置。国王和王后准备启动最后仪式，地面所有生命都将成为燃料。森林最深处的石碑记录着核心入口的位置。去找到石碑，再回来，我会告诉你如何阻止仪式。';
+ if(!hunterMet){hunterMet=true;mainQuestStage='寻找森林最深处的古代石碑，确认天空核心的真相';return '你终于来了。我曾是王宫的首席猎手，也是最后仪式的执行者。国王与王后承诺仪式只会抽取少量能量，却隐瞒了真正代价：地面所有生命都会被抽干。我拒绝继续执行，带着证据逃进迷雾森林。古代石碑记载着天空核心的来历，就在这片森林更深处。';}
+ if(!tabletFound)return '石碑就在更深处，靠近那片枯树与黑色岩脊。读懂石碑，你就会知道小岛为何悬浮，以及王室真正想做什么。';
+ return '石碑已经揭示了一切。天空之城是远古文明建造的生命封印，王室打算牺牲地面大陆，为核心续命。若要阻止仪式，必须先找到王宫地下核心的入口。';
  }});
 for(const [i,npc] of lowerNPCs.entries()){
  const [name,line]=villagerLines[i];
@@ -1826,7 +1837,7 @@ function speak(conversation){
  notice.hidden=true;
  if(conversation.name==='国王 奥伦'||conversation.name==='王后 瑟琳'){
   if(!conversation._clueRecorded){conversation._clueRecorded=true;royalClues=Math.min(2,royalClues+1);}
-  if(royalClues>=2){hunterSecretUnlocked=true;hunterMarker.visible=true;showNotice('两条王室线索已经拼合：偷猎者可能知道核心计划的真相。森林深处出现了新的线索标记。');}
+  if(royalClues>=2){hunterSecretUnlocked=true;hunterMarker.visible=true;mainQuestStage='前往迷雾森林最深处，找到失踪的前王室猎手';showNotice('两条王室证词互相矛盾！已解锁森林深处的偷猎者线索。');}
  }
  speaker.textContent=conversation.name;
  speech.textContent=conversation.talk();
@@ -1888,7 +1899,7 @@ function showNotice(message){
  noticeTimer=setTimeout(()=>{notice.hidden=true},4400);
 }
 function refreshStatus(){
- status.textContent=`生命 ${expedition.health}/${maxHealth} · 金币 ${expedition.coins} · ${expedition.key?'已获钥匙':expedition.ticket?'持有门票':'未获登岛许可'} · 王室线索 ${royalClues}/2 · ${hunterMet?'已找到偷猎者':'寻找偷猎者'}`;
+ status.textContent=`生命 ${expedition.health}/${maxHealth} · 金币 ${expedition.coins} · ${expedition.key?'已获钥匙':expedition.ticket?'持有门票':'未获登岛许可'} · 王室线索 ${royalClues}/2 · ${hunterMet?'已找到偷猎者':'寻找偷猎者'} · 主线：${mainQuestStage}`;
  status.style.display='block';
 }
 function focusHero(){
@@ -1919,18 +1930,20 @@ function enterLayer(groundSide){
 function nearbyChest(p){
  return onGround&&treasures.find(s=>!expedition.opened.has(s.id)&&distanceTo(p,s.x,s.z)<3.2);
 }
+function nearAncientTablet(p){return onGround&&hunterMet&&!tabletFound&&distanceTo(p,ancientTablet.position.x,ancientTablet.position.z)<3.1;}
 function atGate(p){
  const gate=onGround?groundGate:skyGate;
  return distanceTo(p,gate.x,gate.z)<(onGround?3.4:2.1);
 }
 function updateAction(){
  const p=hero.g.position;
- const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p);
+ const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p), tablet=nearAncientTablet(p);
  const conversation=gate?null:nearbyConversation(p);
- travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||opportunity||conversation);
+ travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||opportunity||conversation||tablet);
  if(travel.hidden)return;
  let label;
- if(chest)label='打开宝箱';
+ if(tablet)label='调查古代石碑';
+ else if(chest)label='打开宝箱';
  else if(opportunity)label=opportunity==='bell'?'捡起铜铃':'打开暗匣';
  else if(conversation)label='交谈 · '+conversation.name;
  else if(!onGround)label='返回地面';
@@ -1942,7 +1955,10 @@ function interact(){
  if(!dialog.hidden)return;
  const p=hero.g.position;
  const chest=nearbyChest(p);
- if(chest){
+ if(nearAncientTablet(p)){
+  tabletFound=true;tabletMarker.visible=false;mainQuestStage='返回浮岛王宫，寻找地下核心入口';
+  refreshStatus();showNotice('石碑记载：天空之城是远古生命封印。王室将牺牲地面大陆，为天空核心续命！主线更新：返回王宫寻找地下入口。');
+ }else if(chest){
   expedition.opened.add(chest.id);
   chest.open();
   expedition.coins+=chest.coins;
