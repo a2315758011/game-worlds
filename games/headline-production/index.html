@@ -159,31 +159,10 @@ function drawBasicActor(c,x,y,role,facing,gait,scale=1){
   drawPortrait(c,x,y,scale,basicCast,[128*index,0,128,324],joints,pose,facing);
   return true;
 }
-const firstActVideo=document.createElement("video");
-firstActVideo.preload="auto";
-firstActVideo.muted=true;
-firstActVideo.playsInline=true;
-firstActVideo.loop=true;
-firstActVideo.src="first-act-cast.mp4";
-firstActVideo.defaultPlaybackRate=.75;
-firstActVideo.playbackRate=.75;
-let videoPlayPending=false;
-let videoPlayBlocked=false;
-function syncFirstActVideo(shouldPlay){
-  if(!shouldPlay){
-    if(!firstActVideo.paused)firstActVideo.pause();
-    return;
-  }
-  if(firstActVideo.paused&&!videoPlayPending&&!videoPlayBlocked&&!firstActVideo.error){
-    videoPlayPending=true;
-    firstActVideo.play().catch(error=>{
-      if(error.name==="NotAllowedError"){
-        videoPlayBlocked=true;
-        message("点击「重看这幕」播放第一幕。");
-      }
-    }).finally(()=>{videoPlayPending=false;});
-  }
-}
+const firstActStreet=new Image();
+firstActStreet.src="first-act-street.webp";
+const briefcaseOwner=new Image();
+briefcaseOwner.src="portraits/briefcase-owner.webp";
 function drawVideoActor(c,x,y,row,facing,gait,action=null,scale=1){
   if(!videoActors.complete||!videoActors.naturalWidth)return false;
   const walker=row<3;
@@ -248,6 +227,17 @@ function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],joints,gait,facing){
     c.translate(-3*bend,waist+drop);
     c.rotate(bend*(gait.crouch ? .83 : 1.02));
     c.drawImage(texture,sx,sy,sw,split,-width/2,-upper,width,upper+1);
+    c.restore();
+    return;
+  }
+  if(gait?.headTurn){
+    const neck=Math.round(sh*.29),headHeight=height*neck/sh;
+    c.drawImage(texture,sx,sy+neck,sw,sh-neck,-width/2,headHeight-height,width,height-headHeight);
+    c.save();
+    const turn=Math.cos(Math.PI*gait.headTurn);
+    c.scale(Math.sign(turn)*(.76+.24*Math.abs(turn)),1);
+    c.drawImage(texture,sx,sy,sw,neck,-width/2,-height,width,headHeight+.3);
+    c.restore();
     c.restore();
     return;
   }
@@ -465,11 +455,13 @@ const contactSpots=[{x:431,y:304,facing:1},{x:456,y:296,facing:-1}];
 const dropTime=.28;
 // First-act blocking follows the reference's fixed wide shot. Each key is [seconds, x, y].
 const firstActPaths=[
-  [[0,344,374],[.25,379,374],[.75,432,374],[1.25,483,376],[1.75,488,374],[3.12,490,374],[3.75,577,379],[4.75,699,379],[5.75,821,385],[6.69,921,392]],
-  [[0,616,372],[.25,558,372],[.75,471,378],[1.25,399,380],[1.75,399,385],[3.54,395,385],[3.75,388,386],[4.75,258,406],[5.75,125,438],[6.72,-33,454]],
-  [[0,-37,335],[.75,29,342],[1.25,63,341],[2.25,145,343],[3.25,228,340],[4.25,246,341],[4.75,291,344],[5.75,375,352],[6.25,414,365],[6.48,419,365]]
+  [[0,322,368],[2,322,368],[3,443,368],[3.35,415,370],[5.57,415,370],[6,477,381],[6.72,613,390],[7,662,393]],
+  [[0,616,364],[2,616,364],[3,466,364],[3.36,479,364],[6.24,479,364],[7,310,393]],
+  [[0,181,351],[7,181,351],[7.25,230,350],[7.7,356,361],[8,422,371],[9.38,422,371],[10,478,364]]
 ];
 const paperSpot={x:444,y:373};
+const briefcaseSpot={x:429,y:371};
+const firstActDuration=10;
 const firstActTitles=["路人发现并捡起落纸","擦肩后，一张纸留在街角","两人离开后，有人捡起落纸","路人弯腰拾纸，起身查看","落地的纸张被谁捡起"];
 let state;
 let streetStart=0;
@@ -486,22 +478,27 @@ function stagedBend(time,start,bottom,rise,end){
   return easeStep((time-start)/(bottom-start))*(1-easeStep((time-rise)/(end-rise)));
 }
 function firstActMoment(seconds){
-  const time=Math.min(seconds,10.08);
-  const bow=stagedBend(time,1.95,2.24,2.69,2.94)+stagedBend(time,3,3.21,3.48,3.81);
-  const pickup=stagedBend(time,6.5,7.0,7.26,7.86);
-  const flight=clamp((time-1.02)/.59,0,1);
-  const paper=time<1.02||time>=7.26?null:{
-    x:431+(paperSpot.x-431)*flight,
-    y:327+(paperSpot.y-327)*flight-39*Math.sin(Math.PI*flight),
-    angle:Math.sin(Math.PI*flight)*1.35
+  const time=seconds%firstActDuration;
+  const bow=stagedBend(time,5.58,5.8,5.94,6.24);
+  const retrieve=stagedBend(time,5,5.24,5.36,5.62);
+  const pickup=stagedBend(time,8.04,8.36,8.44,8.68);
+  const flight=clamp((time-3.21)/.72,0,1);
+  const paper=time<3.21||time>=8.44?null:flight===1?{...paperSpot,angle:0,landed:true}:{
+    x:432+(paperSpot.x-432)*flight+3*Math.sin(flight*Math.PI),
+    y:339+(paperSpot.y-339)*flight-9*Math.sin(Math.PI*flight),
+    angle:Math.sin(Math.PI*flight)*1.5,
+    landed:false
   };
-  return {firstAct:true,time,elapsed:time-1.02,bow,pickup,paper,reading:time>=7.26};
+  return {
+    firstAct:true,time,elapsed:time-3,bow,retrieve,pickup,paper,reading:time>=8.44,
+    holdsBriefcase:time<3.16||time>=5.36,briefcaseFlight:clamp((time-3.16)/.35,0,1)
+  };
 }
 function firstActCast(moment){
-  const {time,bow,pickup}=moment;
+  const {time,bow,pickup,retrieve}=moment;
   return pedestrians.map(({portrait,set,event},i)=>{
     const points=firstActPaths[i];
-    let [x,y]=i===3?[96,363]:[666,265],speed=0;
+    let [x,y]=i===3?[96,361]:[639,266],speed=0;
     if(points){
       const index=points.findIndex(([at])=>at>time);
       const [start,x0,y0]=points[index<0?points.length-1:index-1];
@@ -511,19 +508,22 @@ function firstActCast(moment){
       y=y0+(y1-y0)*mix;
       speed=end===start?0:Math.hypot(x1-x0,y1-y0)/(end-start);
     }
-    const facing=i===1&&(time<.96||time>=3.62)||i===4?-1:1;
-    const brace=stagedBend(time,.95,1.14,1.23,1.55);
+    const facing=i===1||i===4?-1:1;
+    const brace=stagedBend(time,2.99,3.10,3.20,3.47);
     const gait={
-      phase:time*(i===1?12.4:9.8)+i,
-      strength:reduced.matches?0:clamp(speed/96,0,1),
-      bend:i===1?bow*.83:i===2?pickup:0,
-      flinch:i<2?brace*(i===0?.95:-.72):0
+      phase:time*(i===1?19:15)+i,
+      strength:reduced.matches?0:clamp(speed/125,0,1),
+      bend:i===0?retrieve:i===1?bow*.85:i===2?pickup:0,
+      crouch:i!==1,
+      flinch:i<2?brace:0
     };
-    return {x,y,gait,facing,portrait,set,event};
+    // Keep departing bodies inside the canvas until they fade out.
+    const opacity=i<2?1-easeStep((time-6.63)/.37):i===3?easeStep((time-1)/.3):1;
+    return {x,y,gait,facing,portrait,set,event,opacity};
   });
 }
 function eventName(i,moment){
-  return i===1?"拾起纸张":events[i].name;
+  return moment.firstAct&&i===2?"亭前旁观":events[i].name;
 }
 function newRun(){
   state={day:1,phase:"day",traffic:12,trust:70,stability:80,album:[],selected:0,mode:"wide",title:0,outlet:0,lean:[0,0,0,0,0],published:false,corrected:false,last:""};
@@ -592,11 +592,7 @@ function enterStreet(){
   streetMoment=streetReaction(state.day,0);
   streetPeople=cast(state.day,0,streetMoment);
   streetPointer=null;
-  if(state.day===1){
-    videoPlayBlocked=false;
-    firstActVideo.currentTime=0;
-    firstActVideo.playbackRate=.75;
-  }
+
 }
 function streetElapsed(ms){
   if($("tutorial").open||$("guide").open)streetPause??=ms;
@@ -611,6 +607,7 @@ function subjectAt(point,padding=0){
   let nearest=null;
   let closest=Infinity;
   for(const person of streetPeople){
+    if(person.opacity===0)continue;
     if(Math.abs(point.x-person.x)>35+padding||point.y<person.y-109-padding||point.y>person.y+9+padding)continue;
     const distance=Math.hypot(point.x-person.x,point.y-person.y+44);
     if(distance<closest){nearest=person;closest=distance;}
@@ -684,7 +681,85 @@ function drawPickupArm(c,x,y,facing,type,{bend,holdsBag}){
   stroke(c,type<0?"#87837e":factions[type].color,4.5,shoulder,elbow,hand);
   ellipse(c,handX,handY,2.7,3,"#d7aa90","#54463e",.7);
 }
+function drawBriefcase(c,x,y,angle,open){
+  c.save();
+  c.translate(x,y);
+  c.rotate(angle);
+  ellipse(c,0,0,13,3,"#29282248");
+  stroke(c,"#252324",2,[-4,-11],[-4,-15],[4,-15],[5,-11]);
+  poly(c,"#383334",[[-11,-11],[10,-11],[12,-1],[-10,0]],"#201e1f",1);
+  poly(c,"#514749",[[-10,-11],[10,-11],[9,-7-open*10],[-9,-7-open*10]],"#211f20",1);
+  box(c,"#a69781",-1,-8-open*10,3,2);
+  c.restore();
+}
+function drawObserver(c,x,y,time){
+  const lift=.25+.75*stagedBend(time,8.94,9.21,9.67,10);
+  const hand=[x-12-lift*2,y-37-lift*26];
+  stroke(c,"#6c6053",6,[x-5,y-49],[x-12,y-36],hand);
+  stroke(c,"#ab9b84",4,[x-5,y-49],[x-12,y-36],hand);
+  ellipse(c,...hand,2.3,2.4,"#d7ad96");
+  stroke(c,"#e6dfcf",1.6,hand,[hand[0]-7,hand[1]-2]);
+  ellipse(c,hand[0]-7,hand[1]-2,1,.8,"#aa6d58");
+  if(time>=9.2){
+    for(let i=0;i<3;i++){
+      const age=(time-9.2+i/3)%1;
+      ellipse(c,hand[0]-7-age*11,hand[1]-2-age*22,1+age*4,1+age*2,
+        `rgba(223,218,202,${.26*(1-age)})`);
+    }
+  }
+}
+function drawFirstAct(c,shot){
+  const {moment,people}=shot;
+  const {time,paper,briefcaseFlight,holdsBriefcase,retrieve,pickup,reading}=moment;
+  const scan=stagedBend(time,8.67,8.83,9,9.14);
+  if(firstActStreet.naturalWidth)c.drawImage(firstActStreet,0,0,900,510);
+  else plaza(c,shot.stability);
+
+  if(paper?.landed)drawPaper(c,paper.x,paper.y);
+  if(!holdsBriefcase){
+    const fall=briefcaseFlight;
+    drawBriefcase(c,432+(briefcaseSpot.x-432)*fall,339+(briefcaseSpot.y-339)*fall*fall,
+      .32*Math.sin(fall*Math.PI),easeStep(fall*3));
+  }
+  people.map((person,i)=>({person,i})).sort((a,b)=>a.person.y-b.person.y).forEach(({person,i})=>{
+    const {x,y,gait,facing,portrait,opacity}=person;
+    if(!opacity)return;
+    const pose=i===bagHelper&&scan?{...gait,headTurn:scan}:gait;
+    c.save();
+    c.globalAlpha=opacity;
+    if(i===bagOwner&&briefcaseOwner.naturalWidth){
+      drawPortrait(c,x,y,1,briefcaseOwner,[0,0,128,324],basicRoles[i][1],gait,facing);
+      const hand=[x-10+24*retrieve,y-36+35*retrieve];
+      if(retrieve){
+        stroke(c,"#bcb2a5",5,[x+4+18*retrieve,y-52+20*retrieve],[x+8,y-32],hand);
+        ellipse(c,...hand,2.4,2.6,"#d7ad96");
+      }
+      if(holdsBriefcase)drawBriefcase(c,hand[0],hand[1]+14-15*retrieve,Math.sin(gait.phase)*gait.strength*.08,0);
+      if(time>=4.05&&time<5.57){
+        const browX=x+6+retrieve*33,browY=y-68+retrieve*26;
+        stroke(c,"#514039",1,[browX-5,browY-2],[browX-2,browY]);
+        stroke(c,"#514039",1,[browX+1,browY],[browX+4,browY-2]);
+      }
+    }else if(!drawBasicActor(c,x,y,i,facing,pose)){
+      drawStreetPortrait(c,x,y,1,portrait,pose,facing);
+    }
+    if(i===bagHelper&&(pickup||reading)){
+      const reach=[x+14+8*pickup,y-39+41*pickup];
+      stroke(c,"#625244",6,[x+5+23*pickup,y-52+25*pickup],[x+13+11*pickup,y-46+31*pickup],reach);
+      stroke(c,"#b8a38b",4,[x+5+23*pickup,y-52+25*pickup],[x+13+11*pickup,y-46+31*pickup],reach);
+      if(reading)drawPaper(c,reach[0],reach[1],-.52*(1-pickup));
+      ellipse(c,...reach,2.4,2.6,"#d7ad96");
+    }
+    if(i===4)drawObserver(c,x,y,time);
+    c.restore();
+  });
+  if(paper&&!paper.landed)drawPaper(c,paper.x,paper.y,paper.angle);
+}
 function drawWorld(c,shot,t,showEmotion) {
+  if(shot.moment.firstAct){
+    drawFirstAct(c,shot);
+    return;
+  }
   const unstable=shot.stability<38;
   if(unstable!==wasUnstable){
     plaza(backdrop.getContext("2d"),shot.stability);
@@ -694,31 +769,26 @@ function drawWorld(c,shot,t,showEmotion) {
   const moment=shot.moment;
   const basicHelper=shot.lean[bagHelper]<0&&basicCast.naturalWidth>0;
   if(moment.bag&&(moment.elapsed<.68||!videoActors.naturalWidth||basicHelper||shot.lean[bagHelper]>=0))drawPaper(c,bagSpot.x,bagSpot.y);
-  if(moment.paper&&moment.time>=1.61)drawPaper(c,moment.paper.x,moment.paper.y);
   shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,gait,facing,portrait,set},i})=>{
     const type=shot.lean[i];
-    const action=i===bagHelper?(moment.firstAct
-      ? moment.time>=6.48?{time:moment.time}:null
-      : moment.elapsed>=.68&&moment.elapsed<2.14?{time:6.48+clamp((moment.elapsed-.68)/1.35,0,1)*1.47}:null):null;
+    const action=i===bagHelper?(moment.elapsed>=.68&&moment.elapsed<2.14?{time:6.48+clamp((moment.elapsed-.68)/1.35,0,1)*1.47}:null):null;
     if(type>=0)drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
     else if(!drawBasicActor(c,x,y,i,facing,gait)&&!drawVideoActor(c,x,y,i,facing,gait,action)){
       drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
       if(i===bagOwner)drawPickupArm(c,x,y,facing,type,{bend:0,holdsBag:true});
     }
     if(i===bagHelper){
-      if(basicHelper||type>=0||!videoActors.naturalWidth||(!moment.firstAct&&!action&&moment.holdsBag)){
-        drawPaperReach(c,x,y,{pickup:moment.firstAct?moment.pickup:moment.bend,reading:moment.firstAct?moment.reading:moment.holdsBag});
+      if(basicHelper||type>=0||!videoActors.naturalWidth||(!action&&moment.holdsBag)){
+        drawPaperReach(c,x,y,{pickup:moment.bend,reading:moment.holdsBag});
       }
     }
     const elapsed=shot.moment.elapsed-reactions[i];
-    if(type<0&&showEmotion&&(!moment.firstAct||i<2)&&elapsed>=0&&elapsed<1.65){
+    if(type<0&&showEmotion&&elapsed>=0&&elapsed<1.65){
       const fade=Math.min(1,elapsed*8,(1.65-elapsed)*5);
       c.save();c.globalAlpha=fade;emotion(c,i,x,y-100,.95);c.restore();
     }
   });
-  if(moment.firstAct){
-    if(moment.paper&&moment.time<1.61)drawPaper(c,moment.paper.x,moment.paper.y,moment.paper.angle);
-  }else drawCollision(c,moment);
+  drawCollision(c,moment);
 }
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const homeScene=$("intro-scene").getContext("2d");
@@ -762,8 +832,6 @@ const neutralLineup=$("neutralLineup").getContext("2d");
 const scene=$("scene").getContext("2d"), lineup=$("lineup").getContext("2d"), marks=$("marks").getContext("2d");
 function frame(ms=0){
   const t=reduced.matches?0:(ms%1800)/1800;
-  const watchingVideo=state?.phase==="day"&&state.day===1;
-  syncFirstActVideo(watchingVideo&&!$("tutorial").open&&!$("guide").open);
   if(!state){
     const introTime=reduced.matches?0:ms/1000;
     const track=introTime*.67;
@@ -775,11 +843,10 @@ function frame(ms=0){
       person(homeScene,x,y,2.75,-1,5,3,t,stride,facing);
     }
   }else if(state.phase==="day"){
-    const seconds=watchingVideo&&!firstActVideo.error?firstActVideo.currentTime:streetElapsed(ms);
+    const seconds=streetElapsed(ms);
     streetMoment=streetReaction(state.day,seconds);
     streetPeople=cast(state.day,reduced.matches?0:seconds,streetMoment);
-    if(watchingVideo&&firstActVideo.readyState>=2)scene.drawImage(firstActVideo,0,0,900,510);
-    else drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
+    drawWorld(scene,{stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment},t,true);
     const subject=streetPointer&&subjectAt(streetPointer);
     if(subject&&!state.album.some(shot=>shot.id===subject.event))drawViewfinder(scene,subject);
   }
@@ -802,29 +869,20 @@ function frame(ms=0){
 function capture(i){
   if(state.phase!=="day")return;
   if(state.album.some(shot=>shot.id===i)){message("这件事已拍摄。");return;}
-  let videoFrame=null;
-  if(state.day===1&&!firstActVideo.error){
-    if(firstActVideo.readyState<2||firstActVideo.seeking){message("第一幕正在载入，稍后即可拍摄。");return;}
-    videoFrame=document.createElement("canvas");
-    videoFrame.width=firstActVideo.videoWidth;
-    videoFrame.height=firstActVideo.videoHeight;
-    videoFrame.getContext("2d").drawImage(firstActVideo,0,0);
-    streetMoment=firstActMoment(firstActVideo.currentTime);
-    streetPeople=firstActCast(streetMoment);
-  }
-  const subjects=streetPeople.filter(person=>person.event===i);
+  const subjects=streetPeople.filter(person=>person.event===i&&person.opacity!==0);
+  if(!subjects.length){message("等人物回到街角后再拍摄。");return;}
   const focus=subjects.reduce(([x,y],p)=>[x+p.x/subjects.length,y+p.y/subjects.length],[0,0]);
-  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment,focus,videoFrame});
+  state.album.push({id:i,stability:state.stability,lean:state.lean.map(n=>n-1),people:streetPeople,moment:streetMoment,focus});
   render("已拍摄 · "+eventName(i,streetMoment));
 }
 function photo(canvas,shot,mode,frame=false){
   const c=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   const [x,y]=shot.focus;
-  const zoom=mode==="close"?w/325:w/900;
+  const zoom=mode==="close"?w/325:Math.min(w/900,h/510);
   c.save();box(c,"#171817",0,0,w,h);c.translate(w/2,h/2);
   c.scale(zoom,zoom);c.translate(mode==="close"?-x:-450,mode==="close"?-y+28:-255);
-  if(shot.videoFrame)c.drawImage(shot.videoFrame,0,0,900,510);
-  else{c.filter="brightness(1.18)";drawWorld(c,shot,0,false);}
+  if(!shot.moment.firstAct)c.filter="brightness(1.18)";
+  drawWorld(c,shot,0,false);
   c.restore();
   if(frame){
     const pad=mode==="close"?13:30;
@@ -845,24 +903,26 @@ function updateDesk(){
   const shot=state.album[state.selected];
   photo($("preview"),shot,state.mode,true);
   let headline=headlines[state.title].text[shot.id];
-  let sceneText=shot.id===0&&shot.moment.elapsed<0?"两名路人正在走近，其中一人手里提着手袋。":events[shot.id].facts;
-  if(shot.moment.firstAct&&shot.id===0&&shot.moment.elapsed>=0){
-    const time=shot.moment.time;
-    if(time<1.61)sceneText="两名路人擦肩，一张纸从他们之间飞出。";
-    else if(time<1.95)sceneText="纸落在两人脚边，提包人还拿着手提袋。";
-    else if(time<3)sceneText="深衣路人第一次弯腰鞠躬，提包人停在原地。";
-    else if(time<3.62)sceneText="深衣路人再次鞠躬，纸张仍留在路面。";
-    else sceneText="深衣路人往左离开，提包人带着手提袋向右离开。";
+  const {firstAct,time,elapsed}=shot.moment;
+  let sceneText=shot.id===0&&elapsed<0?"两名路人正在走近，其中一人手里提着手袋。":events[shot.id].facts;
+  if(firstAct&&shot.id===0){
+    if(time<2)sceneText="一人提着公文包，另一人站在街对面。";
+    else if(time<3)sceneText="两人相向走来。";
+    else if(time<3.93)sceneText="两人迎面相撞，公文包打开，一张纸掉了出来。";
+    else if(time<5)sceneText="纸落在两人之间，公文包也掉在路面。";
+    else if(time<5.57)sceneText="提包人弯腰捡起公文包。";
+    else sceneText="连帽男生鞠躬道歉，随后两人各自离开。";
   }
   if(shot.id===1){
     headline=firstActTitles[state.title];
-    const time=shot.moment.firstAct?shot.moment.time:shot.moment.elapsed+5.85;
-    if(time<1.61)sceneText="第三名路人正沿人行道走近。";
-    else if(time<6.5)sceneText="纸张落在路面，第三名路人逐渐走近。";
-    else if(time<7.26)sceneText="第三名路人弯腰屈膝，伸手够地上的纸。";
-    else if(time<7.86)sceneText="路人拿起纸张，正从蹲姿站直。";
-    else sceneText="路人站直，手里拿着捡起的纸查看。";
+    if(firstAct){
+      if(time<3.93)sceneText="穿外套的路人在左侧人行道上。";
+      else if(time<8.04)sceneText="落纸留在路面，穿外套路人随后走近。";
+      else if(time<8.44)sceneText="穿外套路人弯腰伸手，准备捡起纸张。";
+      else sceneText="路人捡起落纸，先后望向两人离开的方向。";
+    }
   }
+  if(firstAct&&shot.id===2)sceneText="女生在报刊亭和路灯之间旁观，脚边散落着报纸。";
   $("caption").textContent=headline+"。 "+(state.mode==="wide"?sceneText:"局部画面聚焦人物动作。");
   indicate("photos","photo",state.selected,state.published);
   indicate("crop","mode",state.mode,state.published);
@@ -1009,7 +1069,7 @@ $("closeGuide").onclick=()=>$("guide").close();
 $("full").hidden=!document.fullscreenEnabled;
 $("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message("当前浏览器无法切换全屏。");}};
 $("publish").onclick=publish;$("correct").onclick=correction;$("next").onclick=nextDay;$("reset").onclick=newRun;
-$("replay").onclick=()=>{enterStreet();syncFirstActVideo(true);};
+$("replay").onclick=()=>{enterStreet();};
 frame();
 </script>
 </body>
