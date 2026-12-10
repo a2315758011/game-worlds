@@ -132,19 +132,32 @@ function sideParticles(c,type,t){
 function drawCharacterPortrait(c,image,stride,tilt,bend){
   const h=115,w=h*image.naturalWidth/image.naturalHeight;
   const seam=Math.round(image.naturalHeight*.64), bottom=h*(1-seam/image.naturalHeight);
-  const lowered=12*bend;
+  const lowered=12*bend, root=-bottom*.14*stride;
+  // Preserve the approved complete character art. Reconstruct a continuous
+  // lower-body pose from the hip, knee and ankle rather than one rigid shear.
+  const knee=root+stride*7+8*bend, ankle=stride*9;
+  const shift=f=>{
+    const a=f<.5?root:knee,b=f<.5?knee:ankle;
+    const u=f<.5?f*2:(f-.5)*2;
+    const e=u*u*(3-2*u);
+    return a+(b-a)*e;
+  };
+  const rows=image.naturalHeight-seam;
+  for(let i=0;i<rows;i+=2){
+    const count=Math.min(2,rows-i), f=i/rows, next=(i+count)/rows;
+    const dy=-bottom+lowered+(bottom-lowered)*f;
+    const dh=(bottom-lowered)*(next-f);
+    c.drawImage(image,0,seam+i,image.naturalWidth,count,
+      -w/2+shift((f+next)/2),dy,w,dh+.12);
+  }
   c.save();
-  c.transform(1,0,.14*stride,1,0,0);
-  c.drawImage(image,0,seam,image.naturalWidth,image.naturalHeight-seam,-w/2,-bottom+lowered,w,bottom-lowered+.2);
-  c.restore();
-  c.save();
-  c.translate(-bottom*.14*stride,-bottom+lowered);
+  c.translate(root,-bottom+lowered);
   c.rotate(tilt*.8);
   c.drawImage(image,0,0,image.naturalWidth,seam,-w/2,-h+bottom,w,h-bottom+.4);
   c.restore();
   return ([u,v])=>{
-    const angle=tilt*.8, localY=v+bottom;
-    return [u*Math.cos(angle)-localY*Math.sin(angle)-bottom*.14*stride,
+    const angle=tilt*.8,localY=v+bottom;
+    return [u*Math.cos(angle)-localY*Math.sin(angle)+root,
       u*Math.sin(angle)+localY*Math.cos(angle)-bottom+lowered];
   };
 }
@@ -374,72 +387,4 @@ function drawFactionGear(c,i,body,shape,color,trim){
     shape("#766453",[[8,-9],[13,-9],[13,-1],[8,-1]]);
     badge(c,4,...body(1,-8),.22);
   }
-}
-
-
-
-// Procedural articulated cel rig: clothing, pants and joints are drawn every frame.
-// Portraits are reserved for the guide and identity references, not pasted onto moving bodies.
-function drawRiggedActor(c,actor,moment,type=-1,scale=streetActorScale){
-  const {id,x,y,facing,moving,step}=actor;
-  const {t,reachCase,reachPaper,bow,shock,smoke,glance,handoff}=moment;
-  const style=civilianStyles[id],team=factions[type];
-  const coat=team?.color??style.coat,shade=team?.color??style.shade;
-  const trim=team?.trim??"#c8c1b6";
-  const swing=Math.sin(step)*moving, lift=Math.cos(step)*moving;
-  const crouch=id===1?reachCase:id===2?bow:id===3?reachPaper:0;
-  const lean=crouch*(id===2?.62:.76)+(id===1?.19:0)*shock;
-  const pivotY=-52+16*crouch;
-  const joint=(side)=>{
-    const thigh=side*9, ankle=side*(10+12*swing)-2*crouch;
-    const footY=-Math.max(0,side*lift)*7;
-    const kneeX=side*9+side*6*swing+13*crouch;
-    const kneeY=-27+6*crouch+side*lift*2;
-    return {hip:[thigh,pivotY+10],knee:[kneeX,kneeY],ankle:[ankle,footY-3],toe:[ankle+8,footY+2]};
-  };
-  c.save();c.translate(x,y);c.scale(scale,scale);
-  ellipse(c,0,1,22,4,"#272a2a33");
-  if(team){ellipse(c,0,0,22,6,null,coat,2.5);sideParticles(c,type,(t%1.7)/1.7);}
-  c.scale(facing,1);
-  // Two real knees and articulated pant legs, with fabric re-drawn on every animation frame.
-  for(const side of [-1,1]){
-    const j=joint(side);
-    limb(c,j.hip,j.knee,j.ankle,side<0?"#37383a":"#454547",8.6);
-    stroke(c,"#65666a",.85,j.hip,j.knee);
-    ellipse(c,...j.knee,4.4,4.3,side<0?"#414245":"#515257");
-    clothing(c,"#323538",[[j.ankle[0]-5,j.ankle[1]-1],[j.ankle[0]+5,j.ankle[1]-2],[j.toe[0]+3,j.toe[1]],[j.toe[0]+1,j.toe[1]+2],[j.ankle[0]-6,j.toe[1]+2]]);
-  }
-  const torso=(u,v)=>[u*Math.cos(lean)-v*Math.sin(lean),u*Math.sin(lean)+v*Math.cos(lean)+pivotY];
-  const fabric=(color,points)=>clothing(c,color,points.map(([u,v])=>torso(u,v)));
-  fabric("#343638",[[-11,-2],[10,-2],[11,15],[-10,15]]);
-  const longCoat=id===0||id===3;
-  const hem=longCoat?29:17;
-  // Jacket fronts, sleeves and hem form geometry; no garment is a static image overlay.
-  fabric(coat,[[-15,-22],[-7,-27],[8,-27],[16,-22],[14,hem],[2,hem+2],[-14,hem]]);
-  fabric(shade,[[-14,-21],[-6,-19],[-4,hem],[-14,hem]]);
-  fabric(trim,[[-5,-25],[5,-25],[3,-15],[0,-10],[-3,-16]]);
-  stroke(c,trim,1,torso(1,-15),torso(2,hem));
-  const headCenter=torso(0,-43);
-  ellipse(c,headCenter[0],headCenter[1],14,17,skin,ink,1.3);
-  poly(c,style.hair,[[-15,-47],[-13,-55],[-4,-60],[9,-57],[15,-50],[12,-42],[6,-47],[-4,-45],[-10,-41]].map(([a,b])=>torso(a,b)));
-  const eye=torso(7+glance*2,-43);
-  ellipse(c,eye[0],eye[1],1.55,2.1,ink);
-  if(type>=0){badge(c,type,...torso(1,-61),.31);}
-  const shoulderBack=torso(-13,-21),shoulderFront=torso(13,-21);
-  let leftHand=[-18-7*swing,-2+Math.abs(swing)*2],rightHand=[18+7*swing,-2+Math.abs(swing)*2];
-  if(id===1)rightHand=mixPoint(rightHand,[(droppedCase[0]-x)/scale*facing,(droppedCase[1]-17-y)/scale],reachCase);
-  if(id===3)rightHand=mixPoint(rightHand,[(fallenSheet[0]-x)/scale*facing,(fallenSheet[1]-y)/scale],reachPaper);
-  if(id===3)rightHand=mixPoint(rightHand,[(478-x)/scale*facing,(282-y)/scale],handoff);
-  if(id===0&&smoke)rightHand=mixPoint(rightHand,torso(15,-41),smoke);
-  for(const [start,hand] of [[shoulderBack,leftHand],[shoulderFront,rightHand]]){
-    const elbow=mixPoint(start,[hand[0]+(hand===leftHand?-8:8),hand[1]+5],.54);
-    limb(c,start,elbow,hand,coat,6.5);
-    ellipse(c,...hand,2.8,2.9,skin,ink,.6);
-  }
-  if(id===1&&(t<3.30||t>=5.13))propCase(c,...rightHand,handoff);
-  if(id===4)propCase(c,...leftHand,0,true);
-  if(id===3&&t>=8.1&&t<12.03)propPaper(c,...rightHand,-.14,true);
-  if(id===0&&smoke){stroke(c,"#eee6d8",1.1,rightHand,[rightHand[0]+7,rightHand[1]-1]);}
-  c.restore();
-  if(team)badge(c,type,x,y-137*scale,.72*scale);
 }
