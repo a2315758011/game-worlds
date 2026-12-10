@@ -135,65 +135,68 @@ function sideParticles(c,type,t){
 // Original approved side-view portrait, animated as two alternating legs.
 // Every render samples the gait continuously, so intermediate frames are
 // interpolated automatically rather than stepping between a few static poses.
+// Keep the approved side-view art, but normalize the silhouette to an exact
+// head : torso : legs = 1 : 1 : 1 proportion. The three source regions are
+// mapped to equal thirds of the character's fixed total height.
 function drawCharacterPortrait(c,image,stride,tilt,bend,lift=0,phase=0,walkAmplitude=0){
   const h=115,ratio=h/image.naturalHeight,w=image.naturalWidth*ratio;
-  const seam=Math.round(image.naturalHeight*.62),waist=-h+seam*ratio;
-  const legStart=Math.round(image.naturalHeight*.72);
-  const root=-2.6*stride,hipY=waist+10*bend-1.15*Math.abs(lift);
+  const sourceHeadEnd=image.naturalHeight/3;
+  const sourceTorsoEnd=image.naturalHeight*2/3;
+  const third=h/3;
+  const overlap=1.6,band=1;
+  const root=-2.6*stride;
+  const hipY=-third+10*bend-1.15*Math.abs(lift);
   const angle=tilt*.72;
-  const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
-  function rowPose(v){
-    const f=Math.max(0,Math.min(1,(v-waist)/Math.max(1,-waist)));
-    if(v<=waist)return [root-(v-waist)*Math.sin(angle),hipY+(v-waist)*Math.cos(angle),angle];
-    const relax=ease(f/.68);
-    const dx=(5.8*stride+7*bend)*ease(f/.46);
-    const straightY=hipY*(1-f);
-    return [root-(v-waist)*Math.sin(angle)*(1-relax)+dx*relax,
-      (hipY+(v-waist)*Math.cos(angle))*(1-relax)+straightY*relax,
-      angle*(1-relax)];
+  const clamp01=n=>Math.max(0,Math.min(1,n));
+  const ease=n=>{const x=clamp01(n);return x*x*(3-2*x);};
+  function mappedY(sourceY){
+    if(sourceY<=sourceHeadEnd)
+      return -2*third+(sourceY/sourceHeadEnd)*third;
+    if(sourceY<=sourceTorsoEnd)
+      return -third+((sourceY-sourceHeadEnd)/(sourceTorsoEnd-sourceHeadEnd))*third;
+    return ((sourceY-sourceTorsoEnd)/(image.naturalHeight-sourceTorsoEnd))*third;
   }
   function point([u,v]){
-    const [cx,cy,r]=rowPose(v);
-    return [cx+u*Math.cos(r),cy+u*Math.sin(r)];
+    const sourceY=clamp01((v+h)/ratio)*image.naturalHeight;
+    const y=mappedY(sourceY);
+    return [root+u*Math.cos(angle)-(y-hipY)*Math.sin(angle),
+      hipY+u*Math.sin(angle)+(y-hipY)*Math.cos(angle)];
   }
-  const overlap=1.5,band=1;
-  // Head, torso and waist are drawn as one continuous piece.
-  c.save();c.translate(root,hipY);c.rotate(angle);
-  const upperRows=Math.min(image.naturalHeight,seam+overlap);
-  c.drawImage(image,0,0,image.naturalWidth,upperRows,-w/2,-h-waist,w,upperRows*ratio);
+  // Head and torso share one transform so the neck and waist remain connected.
+  c.save();
+  c.translate(root,hipY);
+  c.rotate(angle);
+  c.drawImage(image,0,0,image.naturalWidth,
+    Math.min(image.naturalHeight,sourceHeadEnd+overlap),
+    -w/2,-2*third,w,third+overlap*ratio);
+  c.drawImage(image,0,Math.max(0,sourceHeadEnd-overlap),image.naturalWidth,
+    Math.min(image.naturalHeight,sourceTorsoEnd+overlap)-Math.max(0,sourceHeadEnd-overlap),
+    -w/2,-third-overlap*ratio,w,third+2*overlap*ratio);
   c.restore();
-  // Keep the pelvis whole so the shirt-to-trouser join cannot split.
-  for(let sy=seam;sy<legStart;sy+=band){
-    const sh=Math.min(band+overlap,image.naturalHeight-sy);
-    const mid=sy+sh/2,v=-h+mid*ratio,[cx,cy,r]=rowPose(v);
-    const before=rowPose(v-.25),after=rowPose(v+.25);
-    const vx=after[0]-before[0],vy=after[1]-before[1];
-    c.save();c.transform(Math.cos(r),Math.sin(r),vx,vy,cx,cy);
-    c.drawImage(image,0,sy,image.naturalWidth,sh,-w/2,0,w,sh*ratio);
-    c.restore();
-  }
-  // The two lower-leg regions use opposite gait phases: one advances while
-  // the other recovers. Two-pixel source overlap hides the center seam.
+
+  // The two legs are separate, with opposite phase, and overlap the trouser
+  // waist slightly to prevent a visible gap between shirt and pants.
   const split=Math.round(image.naturalWidth*.52);
   const legs=[
-    {sx:0,sw:Math.min(image.naturalWidth,split+1.5),phase},
-    {sx:Math.max(0,split-1.5),sw:image.naturalWidth-Math.max(0,split-1.5),phase:phase+Math.PI}
+    {sx:0,sw:Math.min(image.naturalWidth,split+overlap),phase},
+    {sx:Math.max(0,split-overlap),sw:image.naturalWidth-Math.max(0,split-overlap),phase:phase+Math.PI}
   ];
   for(const leg of legs){
     const swing=Math.sin(leg.phase)*walkAmplitude;
     const footLift=Math.max(0,Math.cos(leg.phase))*walkAmplitude;
-    for(let sy=legStart-1;sy<image.naturalHeight;sy+=band){
+    const legRotation=swing*.22;
+    c.save();
+    c.translate(root+swing*3.8,hipY-footLift*4.8);
+    c.rotate(legRotation);
+    for(let sy=Math.max(0,Math.floor(sourceTorsoEnd-overlap));sy<image.naturalHeight;sy+=band){
       const sh=Math.min(band+overlap,image.naturalHeight-sy);
-      const mid=sy+sh/2,v=-h+mid*ratio,[cx,cy,r]=rowPose(v);
-      const f=Math.max(0,Math.min(1,(mid-legStart)/(image.naturalHeight-legStart)));
-      const knee=ease(f/.48),ankle=ease((f-.48)/.52);
-      const legX=4.2*swing*knee+4.8*swing*ankle;
-      const legY=-5.5*footLift*ease(f/.7);
-      c.save();c.transform(Math.cos(r),Math.sin(r),-Math.sin(r),Math.cos(r),cx+legX,cy+legY);
+      const y=mappedY(sy);
+      const nextY=mappedY(Math.min(image.naturalHeight,sy+sh));
+      const dh=Math.max(.5,nextY-y);
       c.drawImage(image,leg.sx,sy,leg.sw,sh,
-        -w/2+leg.sx*ratio,0,leg.sw*ratio,sh*ratio);
-      c.restore();
+        -w/2+leg.sx*ratio,y-overlap*ratio,leg.sw*ratio,dh+2*overlap*ratio);
     }
+    c.restore();
   }
   return point;
 }
