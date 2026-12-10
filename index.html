@@ -236,7 +236,7 @@ function renderWorlds(){
     const href=String(w.url??"#");
     const safeHref=/^(https?:\/\/|\.\.?\/|games\/)/i.test(href)?href:"#";
     const REPO_BASE="https://github.com/a2315758011/game-worlds/blob/main/";
-    const copyTarget=/^games\/.+/i.test(safeHref)?REPO_BASE+safeHref:safeHref;
+    const copyTarget=w.src_url?String(w.src_url):(/^games\/.+/i.test(safeHref)?REPO_BASE+safeHref:safeHref);
     return `<article class="world-card">
       <div class="world-cover" style="--cover-a:${c.a};--cover-b:${c.b}"><div class="cover-icon">${coverIcon}</div>${editOn?`<button type="button" class="card-edit" data-id="${escapeHtml(w.id??String(i))}">✏️ 编辑</button>`:""}<button type="button" class="copy-path" data-copy="${escapeHtml(copyTarget)}" data-name="${escapeHtml(w.name||"未命名世界")}" title="复制仓库中游戏文件的准确位置，发给 AI 精准定位">📋 复制路径</button><div class="world-num">${escapeHtml(String(w.num??i+1))}号</div></div>
       <div class="world-body">

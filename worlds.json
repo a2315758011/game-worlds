@@ -185,7 +185,8 @@
       "url": "games/conf-room/index.html",
       "cover": "candy",
       "icon": "🏢",
-      "status": "open"
+      "status": "open",
+      "src_url": "https://github.com/a2315758011/creator-worlds/blob/main/games/conf-room/index.html"
     }
   ]
 }
