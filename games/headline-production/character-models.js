@@ -24,7 +24,7 @@ const characterPortraits=characterModels.map(({portrait})=>{
 const neutralOutfits=["jacket","tailored",null,"overcoat","shirt"].map(outfit=>{
   if(!outfit)return characterPortraits[0];
   const image=new Image();
-  image.src=`portraits/neutral-${outfit}.webp`;
+  image.src=`portraits/neutral-${outfit}.webp?v=2`;
   return image;
 });
 
