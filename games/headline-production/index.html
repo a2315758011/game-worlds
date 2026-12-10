@@ -63,7 +63,7 @@ dialog{width:min(940px,96vw);max-height:90vh;background:var(--panel);color:var(-
 <p class="msg" id="message" role="status"></p>
 </div>
 </main>
-<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="视频中的五名路人"></canvas><div class="names neutral-labels"><span>提包人</span><span>深衣男生</span><span>拾纸人</span><span>左侧女生</span><span>报刊亭女生</span></div><canvas class="art" id="lineup" width="900" height="370" aria-label="两套五阵营角色概念图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
+<dialog id="guide"><div class="controls" style="margin-top:0"><h2>五型图鉴</h2><button id="closeGuide">关闭</button></div><canvas class="art" id="neutralLineup" width="900" height="145" aria-label="五名初级路人"></canvas><div class="names neutral-labels"><span>提包人</span><span>连帽男生</span><span>拾纸人</span><span>左侧女生</span><span>报刊亭女生</span></div><canvas class="art" id="lineup" width="900" height="370" aria-label="两套五阵营角色概念图"></canvas><div class="names" style="grid-template-columns:repeat(5,1fr)"><span>方</span><span>菱</span><span>星</span><span>角</span><span>圆</span></div><canvas class="art" id="marks" width="900" height="95" aria-label="五阵营徽记"></canvas></dialog>
 <dialog id="tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
 <div class="bar"><h2 id="tutorial-title">新手教程</h2><small id="tutorial-count" class="tutorial-count"></small></div>
 <p id="tutorial-text" aria-live="polite"><strong id="tutorial-step"></strong><br><span id="tutorial-copy"></span></p>
@@ -146,12 +146,25 @@ const factionPortraits=new Image();
 factionPortraits.src="portraits/factions.webp";
 const videoActors=new Image();
 videoActors.src="portraits/video-actors.webp";
+const basicCast=new Image();
+basicCast.src="portraits/basic-cast.webp";
+// Street roles mapped to the five figures, numbered from left to right in the reference.
+const basicRoles=[
+  [1,[.49,.55]], [2,[.58,.55]], [4,[.72,.52]], [0,[.63,.52]], [3,[.65,.51]]
+];
+function drawBasicActor(c,x,y,role,facing,gait,scale=1){
+  if(!basicCast.naturalWidth)return false;
+  const [index,joints]=basicRoles[role];
+  const pose=role===bagHelper&&gait?.bend?{...gait,crouch:true}:gait;
+  drawPortrait(c,x,y,scale,basicCast,[128*index,0,128,324],joints,pose,facing);
+  return true;
+}
 const firstActVideo=document.createElement("video");
 firstActVideo.preload="auto";
 firstActVideo.muted=true;
 firstActVideo.playsInline=true;
 firstActVideo.loop=true;
-firstActVideo.src="first-act.mp4";
+firstActVideo.src="first-act-cast.mp4";
 firstActVideo.defaultPlaybackRate=.75;
 firstActVideo.playbackRate=.75;
 let videoPlayPending=false;
@@ -230,10 +243,10 @@ function drawPortrait(c,x,y,scale,texture,[sx,sy,sw,sh],joints,gait,facing){
   const bend=gait?.bend;
   if(bend>0){
     const split=Math.round(sh*joints[0]),upper=height*split/sh;
-    const waist=upper-height,drop=8*bend;
+    const waist=upper-height,drop=(gait.crouch?16:8)*bend;
     c.drawImage(texture,sx,sy+split,sw,sh-split,-width/2,waist+drop,width,-waist-drop);
     c.translate(-3*bend,waist+drop);
-    c.rotate(bend*1.02);
+    c.rotate(bend*(gait.crouch ? .83 : 1.02));
     c.drawImage(texture,sx,sy,sw,split,-width/2,-upper,width,upper+1);
     c.restore();
     return;
@@ -637,10 +650,10 @@ function drawPaperReach(c,x,y,moment){
   const {pickup,reading}=moment;
   if(!pickup&&!reading)return;
   const reach=[x+15+pickup*9,y-44+pickup*52];
-  const shoulder=[x+3+pickup*16,y-53+pickup*20];
-  const elbow=[x+12+pickup*7,y-43+pickup*20];
+  const shoulder=[x+3+pickup*17,y-53+pickup*29];
+  const elbow=[x+12+pickup*9,y-43+pickup*26];
   stroke(c,"#46423d",7,shoulder,elbow,reach);
-  stroke(c,"#9b9690",4.8,shoulder,elbow,reach);
+  stroke(c,"#ab9985",4.8,shoulder,elbow,reach);
   if(reading)drawPaper(c,reach[0]+(1-pickup)*2,reach[1],-(1-pickup)*.44);
   ellipse(c,reach[0],reach[1],2.2,2.5,"#d7aa90","#5a4c46",.6);
 }
@@ -679,24 +692,21 @@ function drawWorld(c,shot,t,showEmotion) {
   }
   c.drawImage(backdrop,0,0);
   const moment=shot.moment;
-  if(moment.bag&&(moment.elapsed<.68||!videoActors.naturalWidth))drawPaper(c,bagSpot.x,bagSpot.y);
+  const basicHelper=shot.lean[bagHelper]<0&&basicCast.naturalWidth>0;
+  if(moment.bag&&(moment.elapsed<.68||!videoActors.naturalWidth||basicHelper||shot.lean[bagHelper]>=0))drawPaper(c,bagSpot.x,bagSpot.y);
   if(moment.paper&&moment.time>=1.61)drawPaper(c,moment.paper.x,moment.paper.y);
   shot.people.map((p,i)=>({p,i})).sort((a,b)=>a.p.y-b.p.y).forEach(({p:{x,y,gait,facing,portrait,set},i})=>{
     const type=shot.lean[i];
     const action=i===bagHelper?(moment.firstAct
       ? moment.time>=6.48?{time:moment.time}:null
       : moment.elapsed>=.68&&moment.elapsed<2.14?{time:6.48+clamp((moment.elapsed-.68)/1.35,0,1)*1.47}:null):null;
-    if(type>=0)ellipse(c,x,y,24,8,null,factions[type].color,3);
-    const original=drawVideoActor(c,x,y,i,facing,gait,action);
-    if(!original){
-      if(type<0)drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
-      else drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
+    if(type>=0)drawFactionPortrait(c,x,y,1.02,type,set,gait,facing,t);
+    else if(!drawBasicActor(c,x,y,i,facing,gait)&&!drawVideoActor(c,x,y,i,facing,gait,action)){
+      drawStreetPortrait(c,x,y,1.02,portrait,gait,facing);
       if(i===bagOwner)drawPickupArm(c,x,y,facing,type,{bend:0,holdsBag:true});
-    }else if(type>=0){
-      c.save();c.translate(x,y);particles(c,type,t);badge(c,type,0,-102,.72);c.restore();
     }
     if(i===bagHelper){
-      if(!original||(!moment.firstAct&&!action&&moment.holdsBag)){
+      if(basicHelper||type>=0||!videoActors.naturalWidth||(!moment.firstAct&&!action&&moment.holdsBag)){
         drawPaperReach(c,x,y,{pickup:moment.firstAct?moment.pickup:moment.bend,reading:moment.firstAct?moment.reading:moment.holdsBag});
       }
     }
@@ -780,7 +790,7 @@ function frame(ms=0){
     }
     box(neutralLineup,"#e3e2dd",0,0,900,145);
     for(let n=0;n<pedestrians.length;n++){
-      if(!drawVideoActor(neutralLineup,90+180*n,128,n,1,null,null,1.2)){
+      if(!drawBasicActor(neutralLineup,90+180*n,128,n,1,null,1.2)&&!drawVideoActor(neutralLineup,90+180*n,128,n,1,null,null,1.2)){
         drawStreetPortrait(neutralLineup,90+180*n,128,1.2,pedestrians[n].portrait,0,1);
       }
     }
