@@ -715,6 +715,65 @@ function batchVillageMeshes(parent,children=parent.children){
 const districtStart=ground.children.length;
 const villageObstacles=[];
 const villageMills=[];
+
+// 地面大型游乐园：超大型摩天轮（独立于天空岛，位于村庄东侧空地）
+const ferrisWheelCenter={x:112,z:18,y:27};
+const ferrisWheelRadius=23;
+const ferrisWheelSpin=new THREE.Group();
+ferrisWheelSpin.position.set(ferrisWheelCenter.x,ferrisWheelCenter.y,ferrisWheelCenter.z);
+ground.add(ferrisWheelSpin);
+const ferrisFrame=mat(0x536d82,{metalness:.62,roughness:.34});
+const ferrisGold=mat(0xe5b95f,{metalness:.58,roughness:.3});
+const ferrisLight=mat(0xffe6a0,{emissive:0xffb94d,emissiveIntensity:1.35});
+const ferrisCabin=mat(0x9d5360,{metalness:.22,roughness:.42});
+const ferrisGlass=mat(0x9ed7df,{metalness:.28,roughness:.2,transparent:true,opacity:.72});
+const ferrisRim=mesh(new THREE.TorusGeometry(ferrisWheelRadius,.48,12,128),ferrisGold,0,0,0,ferrisWheelSpin);
+const ferrisInnerRim=mesh(new THREE.TorusGeometry(ferrisWheelRadius-.9,.16,8,128),ferrisFrame,0,0,0,ferrisWheelSpin);
+const ferrisAxle=cyl(0,0,0,1.8,1.8,3.8,ferrisGold,24,ferrisWheelSpin);
+ferrisAxle.rotation.x=Math.PI/2;
+function ferrisBeam(parent,a,b,width,depth,material){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+ const beam=mesh(new THREE.BoxGeometry(width,delta.length(),depth),material,...start.clone().add(end).multiplyScalar(.5).toArray(),parent);
+ beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+ return beam;
+}
+for(let i=0;i<16;i++){
+ const angle=i*Math.PI/8;
+ const x=Math.sin(angle),y=Math.cos(angle);
+ ferrisBeam(ferrisWheelSpin,[0,0,0],[x*(ferrisWheelRadius-.8),y*(ferrisWheelRadius-.8),0],.29,.32,i%2?ferrisFrame:ferrisGold);
+ const lamp=mesh(new THREE.SphereGeometry(.23,10,8),ferrisLight,x*(ferrisWheelRadius+.25),y*(ferrisWheelRadius+.25),.15,ferrisWheelSpin);
+ lamp.castShadow=false;
+}
+for(const side of [-1,1]){
+ const footX=side*12.5;
+ ferrisBeam(ground,[ferrisWheelCenter.x+footX,0.5,ferrisWheelCenter.z+side*3.4],[ferrisWheelCenter.x,ferrisWheelCenter.y,ferrisWheelCenter.z+side*3.4],1.45,1.25,ferrisFrame);
+ ferrisBeam(ground,[ferrisWheelCenter.x+footX,0.5,ferrisWheelCenter.z-side*3.4],[ferrisWheelCenter.x,ferrisWheelCenter.y,ferrisWheelCenter.z-side*3.4],1.45,1.25,ferrisFrame);
+}
+for(const y of [4.2,8.5]){
+ box(ferrisWheelCenter.x,y,ferrisWheelCenter.z,23,.48,1.15,ferrisFrame,ground);
+}
+const ferrisBase=box(ferrisWheelCenter.x,.42,ferrisWheelCenter.z,30,.84,12,stoneLight,ground);
+const ferrisPlatform=box(ferrisWheelCenter.x,.91,ferrisWheelCenter.z,27,.18,10,ferrisGold,ground);
+const ferrisCabins=[];
+for(let i=0;i<12;i++){
+ const angle=i*Math.PI*2/12;
+ const cabin=new THREE.Group();
+ ground.add(cabin);
+ box(0,0,0,2.35,1.8,1.85,ferrisCabin,cabin);
+ box(0,.98,0,2.55,.2,2.02,ferrisGold,cabin);
+ box(0,.05,.94,1.9,1.18,.08,ferrisGlass,cabin);
+ for(const side of [-1,1]){
+  box(side*1.12,.05,0,.13,1.58,1.9,ferrisGold,cabin);
+  box(side*.56,.05,.98,.09,1.18,.08,ferrisGold,cabin);
+ }
+ box(0,-.93,0,2.15,.16,1.7,ferrisFrame,cabin);
+ ferrisCabins.push({cabin,angle});
+}
+const ferrisSign=box(ferrisWheelCenter.x,3.15,ferrisWheelCenter.z-7.2,12,1.6,.34,blueRoof,ground);
+ferrisSign.rotation.y=0;
+for(let i=0;i<5;i++)box(ferrisWheelCenter.x-4+i*2,3.17,ferrisWheelCenter.z-7.0,.08,.85,.08,gold,ground);
+villageObstacles.push({x:ferrisWheelCenter.x,a:16,z:ferrisWheelCenter.z,c:7});
+const bridgeDeck=mat(0xa47b4c);
 const bridgeDeck=mat(0xa47b4c);
 const oak=mat(0x513b30);
 const straw=mat(0xc6a04e);
@@ -2121,6 +2180,12 @@ function animate(){
  controls.target.add(follow);
  updateWorldLife(time);
  kingdomMill.rotation.z=time*.65;
+ ferrisWheelSpin.rotation.z=time*.18;
+ for(const {cabin,angle} of ferrisCabins){
+  const a=angle+ferrisWheelSpin.rotation.z;
+  cabin.position.set(ferrisWheelCenter.x+Math.sin(a)*(ferrisWheelRadius+1.15),ferrisWheelCenter.y+Math.cos(a)*(ferrisWheelRadius+1.15),ferrisWheelCenter.z);
+  cabin.rotation.set(0,0,0);
+ }
  for(const {foam,z,i} of skyFalls){
   foam.position.z=z+Math.sin(time*1.8+i)*.22;
   foam.scale.y=.061+Math.sin(time*3+i)*.022;
