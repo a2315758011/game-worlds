@@ -135,6 +135,38 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
 }
 @media(min-width:651px) and (max-width:900px){#worldGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+.resource-hall .resource-top{align-items:flex-start}
+.resource-search{position:relative;display:block;min-width:min(330px,100%)}
+.resource-search span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:18px;color:#91a1b2}
+.resource-search input{width:100%;height:42px;border:1px solid #e2ebee;border-radius:14px;background:#f8fcfd;padding:0 14px 0 39px;outline:none;color:var(--ink)}
+.resource-search input:focus{border-color:#72cfe5;box-shadow:0 0 0 3px #72cfe522}
+.resource-filters{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
+.resource-filter{border:1px solid #e3ecee;border-radius:999px;background:#f8fcfd;color:#63788a;padding:8px 13px;font-size:12px;font-weight:850;cursor:pointer;transition:all .15s}
+.resource-filter:hover{border-color:#8bd8b0;color:#329a61}
+.resource-filter.active{background:#e9f8ed;border-color:#a8e0b6;color:#299653}
+.resource-summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:#7c8d9c;font-size:11px}
+.resource-summary span:first-child{color:#329a61;font-weight:850}
+.resource-grid{grid-template-columns:repeat(auto-fill,minmax(245px,1fr))}
+.resource-card{min-width:0;display:flex;flex-direction:column;gap:10px;padding:15px;border:1px solid #e7eef0;border-radius:17px;background:linear-gradient(180deg,#fff,#fbfefd);box-shadow:0 4px 13px #5d899010;transition:transform .16s,box-shadow .16s}
+.resource-card:hover{transform:translateY(-3px);box-shadow:0 10px 22px #5d89901c}
+.resource-card-head{display:flex;align-items:center;gap:11px}
+.resource-icon{width:43px;height:43px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#e7f8ed,#e6f4fb);font-size:23px}
+.resource-title{min-width:0;flex:1}
+.resource-title strong{display:block;color:#3d5262;font-size:14px;line-height:1.4}
+.resource-provider{display:block;margin-top:3px;color:#8a9aa7;font-size:11px}
+.resource-license{flex:none;padding:4px 7px;border-radius:999px;background:#eaf8ed;color:#329a61;font-size:10px;font-weight:900}
+.resource-description{min-height:54px;margin:0;color:#738493;font-size:12px;line-height:1.65}
+.resource-meta{display:flex;gap:6px;flex-wrap:wrap}
+.resource-tag{padding:4px 7px;border-radius:7px;background:#f0f5f7;color:#6f8190;font-size:10px;font-weight:750}
+.resource-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:9px;border-top:1px solid #edf1f2}
+.resource-proof{color:#50a56c;font-size:10px;font-weight:800}
+.resource-links{display:flex;gap:10px;align-items:center}
+.resource-links a{color:#409bb3;font-size:11px;font-weight:900;text-decoration:none}
+.resource-links a:hover{text-decoration:underline}
+.resource-empty{grid-column:1/-1;padding:32px 15px;text-align:center;color:#8999a6;background:#f8fbfb;border:1px dashed #dce8e9;border-radius:16px;font-size:13px}
+.resource-notice{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:13px 15px;border:1px solid #f1e8cf;border-radius:13px;background:#fffaf0;color:#8d805e;font-size:11px;line-height:1.65}
+.resource-notice strong{flex:none;color:#806b39}
+@media(max-width:650px){.resource-search{width:100%;min-width:100%}.resource-grid{grid-template-columns:1fr}.resource-notice{display:block}.resource-notice strong{display:block;margin-bottom:4px}}
 </style>
 </head>
 <body>
@@ -174,30 +206,27 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
       <a href="docs/guide.html">查看创作者指南 →</a>
     </div>
   </section>
-  <section class="world-panel" id="resources" aria-labelledby="resHeading" style="margin-top:22px">
-    <div class="section-top">
+    <section class="world-panel resource-hall" id="resources" aria-labelledby="resHeading" style="margin-top:22px">
+    <div class="section-top resource-top">
       <div class="section-title">
         <div class="section-icon">📦</div>
-        <div><h2 id="resHeading">资源大厅</h2><p>收录创作者推荐的外部制作素材来源（给AI做游戏时引用的资料库，不是游戏内物品）；游戏内的模型道具请进游戏后点🎒背包-商店下载</p></div>
+        <div><h2 id="resHeading">开源资产资源大厅 <span class="count" id="resourceCount">0</span></h2><p>收录作者公开发布、可用于游戏制作的真实资产包；查看授权后从原作者页面下载。</p></div>
       </div>
+      <label class="resource-search"><span>⌕</span><input id="resourceSearch" type="search" placeholder="搜索人物、城堡、动画、贴图、音效…" autocomplete="off" aria-label="搜索开源资产"></label>
     </div>
-    <div class="res-grid">
-      <a class="res-card" href="https://blog.csdn.net/chenshulove" target="_blank" rel="noopener">
-        <div class="res-name">📝 CSDN 博客 · 程序员晨树</div>
-        <p>C#、Unity、游戏开发技术分享与学习笔记。</p>
-        <span class="res-link">blog.csdn.net/chenshulove →</span>
-      </a>
-      <a class="res-card" href="https://www.aigcdaily.cn/" target="_blank" rel="noopener">
-        <div class="res-name">🧰 智识时代 · 资源专栏</div>
-        <p>每日精选 Unity Asset Store 资源推荐（作者：程序员晨树）。</p>
-        <span class="res-link">www.aigcdaily.cn →</span>
-      </a>
-      <div class="res-card">
-        <div class="res-name">👥 Unity 资源交流群</div>
-        <p>获取更多 Unity 学习资源，加 QQ 群：<strong>740792959</strong>。</p>
-        <span class="res-link">QQ 群号见正文</span>
-      </div>
+    <div class="resource-filters" id="resourceFilters" aria-label="资产分类">
+      <button type="button" class="resource-filter active" data-filter="全部">全部资产</button>
+      <button type="button" class="resource-filter" data-filter="2D">2D 素材</button>
+      <button type="button" class="resource-filter" data-filter="3D">3D 模型</button>
+      <button type="button" class="resource-filter" data-filter="人物动画">人物动画</button>
+      <button type="button" class="resource-filter" data-filter="场景道具">场景道具</button>
+      <button type="button" class="resource-filter" data-filter="材质贴图">材质贴图</button>
+      <button type="button" class="resource-filter" data-filter="UI">UI 界面</button>
+      <button type="button" class="resource-filter" data-filter="音频">音频音效</button>
     </div>
+    <div class="resource-summary"><span>🟢 官方来源与授权页面已核对</span><span>下载由原作者/平台提供，不在本站重新分发原始资产包</span></div>
+    <div class="res-grid resource-grid" id="resourceGrid" aria-live="polite"><div class="resource-empty">正在加载开源资产目录…</div></div>
+    <div class="resource-notice"><strong>使用说明</strong><span>CC0 可用于商业项目；其他许可必须按各自条款使用。资源卡片上的“已核对”仅表示来源页和许可信息已核对，不代表已经在 Unity、Godot、Unreal 或 Cocos 中逐项导入测试。导入前请检查压缩包内的 LICENSE / README。</span></div>
   </section>
 </main>
 <footer>原创游戏世界大厅 · 为创作者和玩家搭建的探索入口 · <a href="https://github.com/a2315758011/game-worlds">GitHub 项目</a></footer>
@@ -388,6 +417,48 @@ document.getElementById("saveRepo").addEventListener("click",async ()=>{
     editBarText.textContent="✗ "+(err&&err.message||"保存失败");
   }finally{saveBtn.disabled=false;}
 });
+const resourceGrid=document.getElementById("resourceGrid");
+const resourceSearch=document.getElementById("resourceSearch");
+const resourceCount=document.getElementById("resourceCount");
+const resourceFilters=document.getElementById("resourceFilters");
+let resourceItems=[];
+let activeResourceFilter="全部";
+function renderResourceCatalog(){
+  if(!resourceGrid)return;
+  const q=(resourceSearch?.value||"").trim().toLocaleLowerCase();
+  const items=resourceItems.filter(item=>{
+    const categoryMatch=activeResourceFilter==="全部"||item.type===activeResourceFilter;
+    const haystack=[item.name,item.source,item.type,item.description,item.license,...(item.formats||[]),...(item.tags||[])].join(" ").toLocaleLowerCase();
+    return categoryMatch&&(!q||haystack.includes(q));
+  });
+  if(resourceCount)resourceCount.textContent=String(items.length);
+  if(!items.length){resourceGrid.innerHTML='<div class="resource-empty">没有找到匹配的资产，换个关键词或分类试试。</div>';return;}
+  resourceGrid.innerHTML=items.map(item=>{
+    const tags=(item.formats||[]).concat(item.tags||[]).slice(0,5).map(tag=>'<span class="resource-tag">'+escapeHtml(tag)+'</span>').join("");
+    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong>'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div><span class="resource-license">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><div class="resource-foot"><span class="resource-proof">✓ 来源 / 授权已核对</span><span class="resource-links"><a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">官方下载页 ↗</a></span></div></article>';
+  }).join("");
+}
+async function loadResourceCatalog(){
+  try{
+    const response=await fetch("resource-assets.json?t="+Date.now(),{cache:"no-store"});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const data=await response.json();
+    resourceItems=Array.isArray(data.assets)?data.assets:[];
+    renderResourceCatalog();
+  }catch(error){
+    resourceGrid.innerHTML='<div class="resource-empty">资产目录暂时无法加载，请刷新页面重试。</div>';
+    console.error("loadResourceCatalog failed:",error);
+  }
+}
+resourceSearch?.addEventListener("input",renderResourceCatalog);
+resourceFilters?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-filter]");
+  if(!button)return;
+  activeResourceFilter=button.dataset.filter||"全部";
+  resourceFilters.querySelectorAll(".resource-filter").forEach(node=>node.classList.toggle("active",node===button));
+  renderResourceCatalog();
+});
+loadResourceCatalog();
 loadWorlds();
 </script>
 </body>
