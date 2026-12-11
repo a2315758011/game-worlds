@@ -214,28 +214,28 @@
   .tool:active { transform: translateY(2px); }
   .tool span, .tool::first-letter { font-size: 19px; }
   .tool i { font-style: normal; }
-  /* ---------- 多人房间行（点1V1展开） ---------- */
-  #mpBox {
+  /* ---------- 多人房间行（点1V1/合作展开） ---------- */
+  #mpBox, #coopBox {
     display: none; flex-direction: column; gap: 8px; align-items: center;
     border: 1.5px dashed rgba(56,189,248,0.4); border-radius: 12px; padding: 12px 10px; width: 100%; max-width: 380px;
     background: rgba(10,16,36,0.6);
   }
-  #mpBox.open { display: flex; }
-  #mpBox .row { display: flex; gap: 8px; }
+  #mpBox.open, #coopBox.open { display: flex; }
+  #mpBox .row, #coopBox .row { display: flex; gap: 8px; }
   #mpRoom {
     background: rgba(15,23,42,0.9); border: 1.5px solid rgba(148,163,184,0.4);
     border-radius: 8px; color: #e2e8f0; font-size: 16px; padding: 8px 12px;
     width: 110px; text-align: center; letter-spacing: 3px; text-transform: uppercase;
   }
-  #mpBox button {
+  #mpBox button, #coopBox button {
     background: linear-gradient(180deg, rgba(56,189,248,0.3), rgba(14,60,100,0.6));
     border: 2px solid #38bdf8; border-radius: 10px;
     color: #bae6fd; font-size: 14px; font-weight: bold; padding: 8px 14px; cursor: pointer;
     box-shadow: 0 3px 0 rgba(7,40,66,0.9);
     transition: transform 0.06s ease;
   }
-  #mpBox button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(7,40,66,0.9); }
-  #mpStatus { font-size: 12px; color: #64748b; min-height: 16px; }
+  #mpBox button:active, #coopBox button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(7,40,66,0.9); }
+  #mpStatus, #coopStatus { font-size: 12px; color: #64748b; min-height: 16px; }
   /* ---------- 结算屏：大数字展示感 ---------- */
   #resStats { font-size: 15px; line-height: 2.1; color: #cbd5e1; }
   #resStats b { color: #fbbf24; font-size: 22px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(251,191,36,0.35); }
@@ -323,10 +323,20 @@
     <div id="mpBox">
       <div class="row">
         <button id="mpCreateBtn">创建房间</button>
+        <button id="mpQuickBtn">⚡快速匹配</button>
+      </div>
+      <div class="row">
         <input id="mpRoom" placeholder="房间码" maxlength="4">
         <button id="mpJoinBtn">加入</button>
       </div>
       <div id="mpStatus">一人开房，好友输码加入</div>
+    </div>
+    <div id="coopBox">
+      <div class="row">
+        <button id="coopRoomBtn">创建房间</button>
+        <button id="coopQuickBtn">⚡快速匹配</button>
+      </div>
+      <div id="coopStatus">和好友一图共守，或快速匹配队友</div>
     </div>
     <div class="toolGrid">
       <a class="tool" href="editor.html"><span>🎨</span><i>地图编辑</i></a>
@@ -398,7 +408,7 @@
       const mpBox = document.getElementById('mpBox');
       const open = () => mpBox.classList.add('open');
       document.getElementById('mpModeCard').addEventListener('click', () => mpBox.classList.toggle('open'));
-      ['coopCreateBtn', 'indCreateBtn', 'dualCreateBtn', 'mpCreateBtn', 'mpJoinBtn'].forEach(id => {
+      ['indCreateBtn', 'dualCreateBtn', 'mpCreateBtn', 'mpJoinBtn'].forEach(id => {
         document.getElementById(id).addEventListener('click', open);
       });
     })();

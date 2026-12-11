@@ -158,13 +158,33 @@ if (mapJson) {
   await page.waitForSelector('#coopCreateBtn', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(1200);
   await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
-  await page.click('#coopCreateBtn');
+  await page.click('#coopCreateBtn');   // 卡片展开操作框
+  await page.click('#coopRoomBtn');     // 创建房间→连不上→3秒后人机队友
   await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.coop && window.__G.mp.botMate, null, { timeout: 20000 });
   ok(true, '合作建房连不上/无人加入→人机队友加入');
   ok((await page.textContent('#hudOpp')).trim() === '合作', '对手HUD显示合作');
   // 人机队友第1波起在自家区域建塔
   await page.waitForFunction(() => window.__G.blocks.some(b => b.bot), null, { timeout: 30000 });
   ok(true, `人机队友第1波起开始建塔（现有${await page.evaluate(() => window.__G.blocks.filter(b => b.bot).length)}座）`);
+}
+
+// ---------- 12. 1V1/合作快速匹配按钮→无人转人机（2026-12-12） ----------
+{
+  await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('#mpModeCard', { state: 'visible', timeout: 60000 });
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
+  await page.click('#mpModeCard');
+  await page.click('#mpQuickBtn');
+  await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.bot, null, { timeout: 20000 });
+  ok(true, '1V1快速匹配7秒无人→人机对战');
+  await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
+  await page.click('#coopCreateBtn');
+  await page.click('#coopQuickBtn');
+  await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.coop && window.__G.mp.botMate, null, { timeout: 20000 });
+  ok(true, '合作快速匹配7秒无人→人机队友');
 }
 
 // ---------- 汇总 ----------

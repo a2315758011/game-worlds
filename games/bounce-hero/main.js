@@ -2004,35 +2004,38 @@ $('mpCreateBtn').onclick = async () => {
 };
 // 建房后一直没人来：12秒后转人机（2026-12-12 用户定：1V1/合作服务器上只有一个人就打人机）
 function mpHostFallback(client, isCoop) {
+  const statusEl = isCoop ? $('coopStatus') : $('mpStatus');
   setTimeout(() => {
     if (G.mp.on && G.mp.isHost && !G.mp.started && G.screen === 'menu') {
       try { client.end(true); } catch (e) {}
       G.mp = freshMp();
-      $('mpStatus').textContent = isCoop ? '没等到队友，人机队友已上线' : '没等到对手，已转人机对战';
+      statusEl.textContent = isCoop ? '没等到队友，人机队友已上线' : '没等到对手，已转人机对战';
       if (isCoop) startBotCoop(); else startBotMatch();
     } else if (!G.mp.started) {
       try { client.end(true); } catch (e) {}
     }
   }, 12000);
 }
-// 合作房间：固定用内置合作地图（用户 2026-12-11 定：编辑器试玩图不再自动顶掉合作地图）
-$('coopCreateBtn').onclick = async () => {
+// 合作卡片：展开操作框（创建房间 / 快速匹配）
+$('coopCreateBtn').onclick = () => { SFX.click(); $('coopBox').classList.toggle('open'); };
+$('coopRoomBtn').onclick = async () => {
   SFX.click();
   const map = COOP_MAP;
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
     G.mp = { ...freshMp(), on: true, room, isHost: true, client, coop: true, coopMap: map };
-    $('mpStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
+    $('coopStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true, coop: true });
     mpHostFallback(client, true);
   } catch (e) {
-    $('mpStatus').textContent = '联机失败：' + e.message;
+    $('coopStatus').textContent = '联机失败：' + e.message;
     setTimeout(() => {
-      if (G.screen === 'menu' && !G.mp.on) { $('mpStatus').textContent = '联机不可用，人机队友已上线'; startBotCoop(); }
+      if (G.screen === 'menu' && !G.mp.on) { $('coopStatus').textContent = '联机不可用，人机队友已上线'; startBotCoop(); }
     }, 3000);
   }
 };
+$('coopQuickBtn').onclick = () => { SFX.click(); qmStart('coop'); };
 // 独立棋盘合作（2026-12-06 P0）：同一张经典图同种子，各守各盘，一人通关全队胜
 $('indCreateBtn').onclick = async () => {
   SFX.click();
@@ -2089,55 +2092,59 @@ $('mpJoinBtn').onclick = async () => {
 const QM_LOBBY = '_lobby';
 const QM_WAIT_MS = 7000;
 const BOT_LIFE = 15;
-$('qmBtn').onclick = () => { SFX.click(); qmStart(); };
-function qmStart() {
+// 快速匹配（2026-12-12）：mode 'mp'=1V1对战 / 'coop'=合作共守；同模式的人互相匹配，7秒没人转人机
+$('qmBtn').onclick = () => { SFX.click(); qmStart('mp'); };
+$('mpQuickBtn').onclick = () => { SFX.click(); qmStart('mp'); };
+function qmStart(mode) {
   if (G.screen !== 'menu') return;
-  toast('⚡ 正在匹配对手，最多等 7 秒…', 2600);
+  toast(mode === 'coop' ? '⚡ 正在匹配队友，最多等 7 秒…' : '⚡ 正在匹配对手，最多等 7 秒…', 2600);
   let matched = false, client = null;
   const lobbyMsg = (msg) => {
     if (msg.from === MY_ID || matched) return;
-    if (msg.t === 'qm') {
-      try { client && client.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID })); } catch (e) {}
-      if (msg.from && MY_ID < msg.from) { matched = true; qmHost(client, msg.from); }
-    } else if (msg.t === 'qm_room' && msg.to === MY_ID && msg.room) {
-      matched = true; qmJoin(msg.room);
+    if (msg.t === 'qm' && msg.mode === mode) {
+      try { client && client.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID, mode })); } catch (e) {}
+      if (msg.from && MY_ID < msg.from) { matched = true; qmHost(client, msg.from, mode); }
+    } else if (msg.t === 'qm_room' && msg.to === MY_ID && msg.room && msg.mode === mode) {
+      matched = true; qmJoin(msg.room, mode);
     }
   };
   mpConnect(QM_LOBBY, lobbyMsg).then(c => {
     client = c;
-    try { c.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID })); } catch (e) {}
+    try { c.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID, mode })); } catch (e) {}
   }).catch(() => { client = null; });
   setTimeout(() => {
     if (matched) return;
     try { client && client.end(true); } catch (e) {}
-    startBotMatch();
+    if (mode === 'coop') startBotCoop(); else startBotMatch();
   }, QM_WAIT_MS);
 }
-function qmHost(lobbyClient, peerId) {
-  // 字典序小者当房主：建房→大厅广播房间码→对方 join 后走既有 seed 流程
+function qmHost(lobbyClient, peerId, mode) {
+  // 字典序小者当房主：建房→大厅广播房间码→对方 join 后走既有开局流程
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   mpConnect(room, mpOnMsg).then(roomClient => {
-    G.mp = { ...freshMp(), on: true, room, isHost: true, client: roomClient };
-    try { lobbyClient.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm_room', room, to: peerId, from: MY_ID })); } catch (e) {}
+    G.mp = mode === 'coop'
+      ? { ...freshMp(), on: true, room, isHost: true, client: roomClient, coop: true, coopMap: COOP_MAP }
+      : { ...freshMp(), on: true, room, isHost: true, client: roomClient };
+    try { lobbyClient.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm_room', room, to: peerId, mode, from: MY_ID })); } catch (e) {}
     setTimeout(() => { try { lobbyClient.end(true); } catch (e) {} }, 1500);
     // 10秒没人进来就降级人机，别让玩家干等
     setTimeout(() => {
       if (G.mp.on && G.mp.isHost && !G.mp.started && G.screen === 'menu') {
         try { roomClient.end(true); } catch (e) {}
         G.mp = freshMp();
-        startBotMatch();
+        if (mode === 'coop') startBotCoop(); else startBotMatch();
       } else if (!G.mp.started) {
         try { roomClient.end(true); } catch (e) {}
       }
     }, 10000);
-  }).catch(() => startBotMatch());
+  }).catch(() => { if (mode === 'coop') startBotCoop(); else startBotMatch(); });
 }
-function qmJoin(room) {
+function qmJoin(room, mode) {
   mpConnect(room, mpOnMsg).then(client => {
     G.mp = { ...freshMp(), on: true, room, client };
     mpSend({ t: 'join' });
-    toast('⚡ 匹配到对手！', 1800);
-  }).catch(() => startBotMatch());
+    toast(mode === 'coop' ? '⚡ 匹配到队友！' : '⚡ 匹配到对手！', 1800);
+  }).catch(() => { if (mode === 'coop') startBotCoop(); else startBotMatch(); });
 }
 function startBotMatch() {
   if (G.screen !== 'menu') return;

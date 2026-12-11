@@ -39,10 +39,11 @@ const mk = async () => {
 const A = await mk(); // 房主
 const B = await mk(); // 队友
 
-// 1. 房主开合作房间，取房间码
+// 1. 房主开合作房间，取房间码（2026-12-12：合作卡片先展开操作框，建房在框内）
 await A.page.click('#coopCreateBtn');
+await A.page.click('#coopRoomBtn');
 await A.page.waitForTimeout(6000);
-const status = await A.page.textContent('#mpStatus');
+const status = await A.page.textContent('#coopStatus');
 const m = status.match(/合作房间 ([A-Z0-9]{4})/);
 ok(!!m, '房主开出合作房间并显示房间码', status.trim());
 
