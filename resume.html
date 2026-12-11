@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贾明 · 个人简历</title>
+<!--
+  设计判断：
+  1. 视觉锚点：求职文书的「正式打印件」气质——干净纸面、深藏青标题线，像一份认真排过版的纸质简历。
+  2. 主色相来源：取自钢笔墨水的深藏青（#1f3a5f），派生底色与强调色。
+  3. 色系：藏青 4 个明度层级 + 中性纸灰，写成 CSS 变量；强调色用最深层级，只落在姓名、分隔线和小标记上。
+  4. 底色节奏：屏幕上页面底为纸白（#f7f6f3），简历卡片为纯白；打印时整页纯白。两种底色为同一暖纸色相的相邻明度。
+  5. 封面：无图封面，超尺度标题锁合——姓名大字即第一眼，下方一行求职意向短句开场。
+  6. 编辑标记：取自简历装订孔的圆点符号，用于各节标题前的小圆点。
+-->
+<style>
+  :root {
+    --ink: #1f3a5f;        /* 藏青·最深：姓名、标题 */
+    --ink-mid: #3d5a80;    /* 藏青·中：小标题、强调 */
+    --ink-soft: #8fa3bd;   /* 藏青·浅：辅助文字 */
+    --paper: #f7f6f3;      /* 纸白·页面底 */
+    --card: #ffffff;       /* 纯白·简历面 */
+    --line: #d8dce3;       /* 细分隔线 */
+    --text: #2b2f36;       /* 正文 */
+    --muted: #6b7280;      /* 次要文字 */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--paper); }
+  body {
+    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    line-height: 1.6;
+    padding: 24px 0 40px;
+  }
+  .page {
+    width: 100%;
+    max-width: 210mm;
+    margin: 0 auto;
+    background: var(--card);
+    padding: 28px 22px 32px;
+  }
+  .fill {
+    color: var(--ink-soft);
+    background: #eef1f6;
+    border-bottom: 1px dashed var(--ink-soft);
+    padding: 0 4px;
+    border-radius: 2px;
+  }
+  /* 头部 */
+  header { text-align: center; padding-bottom: 14px; border-bottom: 3px solid var(--ink); }
+  h1 {
+    font-size: 34px;
+    letter-spacing: 6px;
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .intent {
+    margin-top: 6px;
+    font-size: 15px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  /* 联系方式行 */
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 18px;
+    margin-top: 12px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  /* 章节 */
+  section { margin-top: 20px; }
+  h2 {
+    font-size: 17px;
+    color: var(--ink);
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  h2::before {
+    content: "";
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--ink-mid);
+    flex: none;
+  }
+  h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  /* 基本信息两列 */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 24px;
+    font-size: 14px;
+  }
+  .info-grid .item strong { color: var(--ink-mid); font-weight: 600; margin-right: 6px; }
+  /* 经历条目 */
+  .entry { margin-bottom: 14px; }
+  .entry:last-child { margin-bottom: 0; }
+  .entry-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .entry-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .entry-date { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .entry-sub { font-size: 13.5px; color: var(--ink-mid); margin-top: 2px; }
+  .entry ul { margin: 6px 0 0 1.2em; font-size: 14px; }
+  .entry ul li { margin-bottom: 3px; }
+  /* 技能标签 */
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tags span {
+    font-size: 13px;
+    color: var(--ink-mid);
+    background: #eef1f6;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 2px 10px;
+  }
+  /* 自我评价 */
+  .summary { font-size: 14px; }
+  /* 打印 */
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { max-width: none; padding: 10mm 12mm; }
+    .fill { background: transparent; }
+  }
+  @media screen and (max-width: 600px) {
+    .page { padding: 22px 18px 26px; }
+    h1 { font-size: 28px; letter-spacing: 4px; }
+    .info-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body data-visualization-style="general-editorial">
+<div class="page">
+  <header>
+    <h1>贾明</h1>
+    <p class="intent">求职意向：<span class="fill">待定（如：AIGC 内容制作 / 新媒体运营）</span></p>
+    <div class="contact">
+      <span>电话：17679118293</span>
+      <span>邮箱：2315758011@qq.com</span>
+      <span>现居：萍乡市安源区</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>基本信息</h2>
+    <div class="info-grid">
+      <div class="item"><strong>性别</strong>男</div>
+      <div class="item"><strong>出生年月</strong>1998年12月</div>
+      <div class="item"><strong>学历</strong>全日制大专（4+1）</div>
+      <div class="item"><strong>毕业院校</strong>江西医药学院</div>
+      <div class="item"><strong>专业</strong>生物制药</div>
+      <div class="item"><strong>工作年限</strong>5 年（含创业与实习）</div>
+      <div class="item"><strong>到岗时间</strong><span class="fill">待填</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>工作经历</h2>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">嘉耀创影 · AIGC 漫剧制作导师（教培）</span>
+        <span class="entry-date"><span class="fill">时间待填</span> · 1 年</span>
+      </div>
+      <ul>
+        <li>负责 AIGC 漫剧制作课程的教学与学员指导，把 AI 绘图、剧本分镜到成片输出的完整流程讲透、带会。</li>
+        <li>参与漫剧内容的推广与挂载运营，熟悉从内容制作到分发变现的完整链路。</li>
+        <li>既是内容生产者也是培训者：自己能做出完整漫剧作品，还能把方法教给零基础学员，具备内容与表达双重能力。</li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">个人创业 · 油炸小吃店</span>
+        <span class="entry-date"><span class="fill">时间待填</span> · 疫情期间</span>
+      </div>
+      <ul>
+        <li>独立完成选品、选址、采购、制作与售卖的全流程经营，直接对成本和营收负责。</li>
+        <li>在疫情环境下从零跑通一门小生意，锻炼了抗压能力、成本意识和动手落地的执行力。</li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">电商网店经营 · 淘宝 / 闲鱼</span>
+        <span class="entry-date"><span class="fill">时间待填</span></span>
+      </div>
+      <ul>
+        <li>独立运营淘宝、闲鱼网店，覆盖选品、上架、客服到成交的完整流程。</li>
+        <li>熟悉线上店铺的流量逻辑和交易规则，具备一手电商实操经验。</li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">游泳教练 / 救生员（杭州）</span>
+        <span class="entry-date"><span class="fill">时间待填</span> · 2 年</span>
+      </div>
+      <p class="entry-sub">M7 健身公馆（含分店）· 游泳教练；菲练体育中心 · 救生员兼兼职教练</p>
+      <ul>
+        <li>负责学员游泳教学与水上安全监护，长期保持高强度、高责任心的服务状态。</li>
+        <li>擅长把动作拆解成学员听得懂、学得会的步骤，沟通与教学能力强。</li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">江西聚仁堂药业 · 工艺员（实习）</span>
+        <span class="entry-date"><span class="fill">时间待填</span> · 1 年</span>
+      </div>
+      <ul>
+        <li>参与生产车间的工艺执行与记录，熟悉规范化流程和标准作业要求。</li>
+        <li>养成了细致、按规程办事的职业习惯。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>技能证书</h2>
+    <div class="tags">
+      <span>AIGC 漫剧制作（可教学）</span>
+      <span>AI 视频切片制作</span>
+      <span>小游戏 Demo 开发</span>
+      <span>游泳教学<span class="fill">（证书待填）</span></span>
+      <span class="fill">其他证书待填</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>教育背景</h2>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">江西医药学院 · 生物制药</span>
+        <span class="entry-date">2019.09 – 2024.06</span>
+      </div>
+      <ul>
+        <li>全日制大专（4+1），生物制药专业</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>项目与作品</h2>
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">AI 内容制作实践</span>
+        <span class="entry-date">持续进行</span>
+      </div>
+      <ul>
+        <li>熟练使用 AI 工具制作短视频切片，能独立完成素材处理到成片输出。</li>
+        <li>独立完成过小游戏 Demo 的开发，具备把想法快速做成可玩原型的能力。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>自我评价</h2>
+    <p class="summary">五年间横跨教培、体育、餐饮和制造业，每一段都干出了结果：能教课、能创业、能带学员，也能沉下心按规程做事。近两年深耕 AI 内容制作，从漫剧成片到视频切片、小游戏原型都能独立交付——学东西快、上手能力强，缺的只是一个合适的舞台。</p>
+  </section>
+</div>
+</body>
+</html>
