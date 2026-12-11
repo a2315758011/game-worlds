@@ -717,7 +717,7 @@ const villageObstacles=[];
 const villageMills=[];
 
 // 地面大型游乐园：超大型摩天轮（独立于天空岛，位于村庄东侧空地）
-const ferrisWheelCenter={x:112,z:18,y:27};
+const ferrisWheelCenter={x:112,z:-111,y:27};
 const ferrisWheelRadius=23;
 const ferrisWheelSpin=new THREE.Group();
 ferrisWheelSpin.position.set(ferrisWheelCenter.x,ferrisWheelCenter.y,ferrisWheelCenter.z);
@@ -773,6 +773,65 @@ const ferrisSign=box(ferrisWheelCenter.x,3.15,ferrisWheelCenter.z-7.2,12,1.6,.34
 ferrisSign.rotation.y=0;
 for(let i=0;i<5;i++)box(ferrisWheelCenter.x-4+i*2,3.17,ferrisWheelCenter.z-7.0,.08,.85,.08,gold,ground);
 villageObstacles.push({x:ferrisWheelCenter.x,a:16,z:ferrisWheelCenter.z,c:7});
+
+villageObstacles.push({x:ferrisWheelCenter.x,a:16,z:ferrisWheelCenter.z,c:7});
+
+// 村庄正前方大型主题游乐园（地面区域）
+const parkGround=mat(0x667b58,{roughness:.94}),parkPath=mat(0xd7bd8b,{roughness:.9});
+const parkRed=mat(0xc94f50,{roughness:.48}),parkBlue=mat(0x477da5,{roughness:.42}),parkCream=mat(0xffe5b1,{roughness:.58});
+const parkNight=mat(0xffd36b,{emissive:0xffa52b,emissiveIntensity:1.65});
+const parkNeon=mat(0x8cecff,{emissive:0x2bbce8,emissiveIntensity:1.8}),parkPink=mat(0xff9bc5,{emissive:0xff4c9a,emissiveIntensity:1.35});
+box(62,.08,-111,190,.16,96,parkGround,ground);
+box(62,.17,-111,184,.12,3.6,parkPath,ground);box(62,.17,-159,184,.12,3.6,parkPath,ground);
+box(-30,.17,-111,3.6,.12,96,parkPath,ground);box(154,.17,-111,3.6,.12,96,parkPath,ground);
+box(64,.19,-67,9,.14,35,parkPath,ground);box(64,.2,-82,22,.16,5,parkPath,ground);box(4,.17,-105,5,.13,75,parkPath,ground);
+// 入口拱门
+box(64,5.1,-72,23,1.1,1.15,parkRed,ground);box(64,6.05,-72,19,.34,1.35,gold,ground);
+for(const x of [54,74]){box(x,3.1,-72,1.25,6.2,1.5,parkCream,ground);cone(x,6.7,-72,1.05,1.6,parkRed,8,ground);}
+box(64,5.15,-72,15,.5,.28,parkNeon,ground);
+// 售票处与排队栏杆
+const ticketOffice=new THREE.Group();ticketOffice.position.set(64,0,-61);ground.add(ticketOffice);
+box(0,2.25,0,17,4.5,5.2,parkCream,ticketOffice);box(0,4.65,0,18,.55,5.8,parkRed,ticketOffice);
+for(let i=0;i<3;i++){const x=-5.3+i*5.3;box(x,2.35,2.68,4.6,2.2,.16,parkBlue,ticketOffice);box(x,3.65,2.78,4.8,.32,.18,gold,ticketOffice);box(x,1.55,2.8,4.2,.12,.2,parkNight,ticketOffice);}
+box(0,5.25,-.1,12,.55,.35,parkNeon,ticketOffice);
+for(let i=0;i<5;i++){const x=-11+i*5.5;cyl(x,.65,7,.09,.09,1.3,gold,10,ticketOffice);if(i<4)box(x+2.75,.68,7,.12,.12,5.5,parkRed,ticketOffice);}
+villageObstacles.push({x:64,a:10,z:-61,c:5});
+// 旋转木马
+const carouselCenter={x:63,z:-111},carouselSpin=new THREE.Group();carouselSpin.position.set(carouselCenter.x,0,carouselCenter.z);ground.add(carouselSpin);
+cyl(0,.55,0,13.5,13.5,1.05,parkBlue,48,carouselSpin);cyl(0,1.12,0,12.9,12.9,.2,gold,48,carouselSpin);
+cyl(0,8.1,0,11.8,1.6,3.1,parkRed,32,carouselSpin);cyl(0,6.55,0,.75,.75,10.8,gold,20,carouselSpin);
+const carouselHorses=[];
+for(let i=0;i<16;i++){
+ const a=i*Math.PI*2/16,x=Math.cos(a)*10.8,z=Math.sin(a)*10.8;cyl(x,4.35,z,.16,.16,6.3,parkCream,10,carouselSpin);
+ const horse=new THREE.Group();horse.position.set(Math.cos(a)*8.5,2.25,Math.sin(a)*8.5);horse.rotation.y=-a;carouselSpin.add(horse);carouselHorses.push(horse);
+ const body=mesh(new THREE.CapsuleGeometry(.48,.95,4,8),i%2?parkCream:parkPink,0,0,0,horse);body.rotation.z=Math.PI/2;
+ mesh(new THREE.SphereGeometry(.36,12,10),parkCream,.65,.48,0,horse);
+ const neck=mesh(new THREE.CylinderGeometry(.15,.22,.72,8),parkCream,.52,.32,0,horse);neck.rotation.z=-.48;
+ cyl(0,-.93,0,.045,.045,2.15,gold,8,horse);for(const dx of [-.38,.35])cyl(dx,-.42,0,.055,.055,.72,gold,8,horse);
+}
+for(let i=0;i<24;i++){const a=i*Math.PI*2/24;mesh(new THREE.SphereGeometry(.25,8,6),i%2?parkNight:parkPink,Math.cos(a)*11.5,6.7,Math.sin(a)*11.5,carouselSpin);}
+cyl(0,10.9,0,2.1,.05,2.3,gold,16,carouselSpin);
+villageObstacles.push({x:carouselCenter.x,a:14,z:carouselCenter.z,c:14});
+// 过山车双轨道、支架、列车
+const coasterCenter={x:1,z:-119};
+const coasterPath=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(-27,4,-12),new THREE.Vector3(-22,10,-20),new THREE.Vector3(-12,17,-19),new THREE.Vector3(-2,7,-11),
+ new THREE.Vector3(8,5,-2),new THREE.Vector3(19,13,4),new THREE.Vector3(30,8,-3),new THREE.Vector3(27,4,12),
+ new THREE.Vector3(12,4,19),new THREE.Vector3(-8,4,18),new THREE.Vector3(-27,4,8),new THREE.Vector3(-27,4,-12)
+],true,'centripetal');
+const coasterRails=new THREE.Group();coasterRails.position.set(coasterCenter.x,0,coasterCenter.z);ground.add(coasterRails);
+for(const side of [-1,1]){const curve=new THREE.CatmullRomCurve3(coasterPath.points.map(p=>new THREE.Vector3(p.x,p.y,p.z+side*.72)),true,'centripetal');mesh(new THREE.TubeGeometry(curve,240,.22,8,true),side<0?parkRed:parkBlue,0,0,0,coasterRails);}
+for(let i=0;i<44;i++){const p=coasterPath.getPointAt(i/44);cyl(coasterCenter.x+p.x,p.y/2,coasterCenter.z+p.z,.19,.19,p.y,ferrisFrame,8,ground);}
+for(let i=0;i<30;i++){const p=coasterPath.getPointAt(i/30);box(coasterCenter.x+p.x,p.y,coasterCenter.z+p.z,1.8,.16,1.9,gold,ground);}
+const coasterTrain=new THREE.Group();ground.add(coasterTrain);
+for(let i=0;i<4;i++){const cart=new THREE.Group();coasterTrain.add(cart);box(0,0,0,2.4,.75,1.65,i%2?parkRed:parkBlue,cart);box(0,.55,0,2.1,.3,1.45,parkCream,cart);for(const x of [-.7,.7])for(const z of [-.55,.55])mesh(new THREE.SphereGeometry(.22,8,6),gold,x,-.42,z,cart);}
+villageObstacles.push({x:coasterCenter.x,a:34,z:coasterCenter.z,c:27});
+// 园区夜间灯带、路灯与装饰旗帜
+for(let i=0;i<34;i++){const x=-25+i*5.25;for(const z of [-157,-65]){cyl(x,2.1,z,.12,.12,4.2,parkBlue,8,ground);mesh(new THREE.SphereGeometry(.42,10,8),i%2?parkNight:parkPink,x,4.35,z,ground);}}
+for(const [x,z] of [[-20,-78],[-20,-145],[145,-78],[145,-145],[30,-65],[100,-65],[30,-157],[100,-157]]){cyl(x,2.4,z,.14,.14,4.8,gold,10,ground);mesh(new THREE.SphereGeometry(.62,12,8),parkNight,x,5,z,ground);}
+for(let i=0;i<12;i++){const x=-20+i*15.2,flag=box(x,7.2,-72,1.15,2.4,.12,i%2?parkBlue:parkRed,ground);flag.rotation.z=i%2?.18:-.18;}
+villageObstacles.push({x:64,a:94,z:-111,c:48});
+
 const bridgeDeck=mat(0xa47b4c);
 const bridgeDeck=mat(0xa47b4c);
 const oak=mat(0x513b30);
@@ -2181,6 +2240,13 @@ function animate(){
  updateWorldLife(time);
  kingdomMill.rotation.z=time*.65;
  ferrisWheelSpin.rotation.z=time*.18;
+ carouselSpin.rotation.y=time*.62;
+ carouselHorses.forEach((horse,i)=>{horse.position.y=2.25+Math.sin(time*2.1+i*.72)*.42;});
+ for(let i=0;i<coasterTrain.children.length;i++){
+  const cart=coasterTrain.children[i],u=(time*.055-i*.045)%1,p=coasterPath.getPointAt((u+1)%1),tangent=coasterPath.getTangentAt((u+1)%1);
+  cart.position.set(coasterCenter.x+p.x,p.y+.95,coasterCenter.z+p.z);
+  cart.rotation.y=Math.atan2(tangent.x,tangent.z);
+ }
  for(const {cabin,angle} of ferrisCabins){
   const a=angle+ferrisWheelSpin.rotation.z;
   cabin.position.set(ferrisWheelCenter.x+Math.sin(a)*(ferrisWheelRadius+1.15),ferrisWheelCenter.y+Math.cos(a)*(ferrisWheelRadius+1.15),ferrisWheelCenter.z);
