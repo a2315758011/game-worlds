@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "reviewedAt": "2026-12-11",
-  "verificationPolicy": "官方资源页与许可页面已核对；未在此处逐个下载或逐个引擎导入。每项均链接至作者/平台官方下载页。",
+  "verificationPolicy": "本目录收录原作者/平台发布的具体资产包与官方资源库。许可信息按来源页核对；部分免费包会标明免费范围，作者自定义许可需按其条款执行。未逐个下载和导入目标引擎的条目不标记为引擎实测。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -320,6 +320,345 @@
         "HDRI",
         "环境光",
         "反射"
+      ]
+    },
+    {
+      "id": "quaternius-fantasy-props-megakit",
+      "name": "Fantasy Props MegaKit",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🛡️",
+      "description": "200+ 中世纪道具：武器、工具、书籍、药水、摊位、箱子和家具；低多边形并复用纹理集。标准包约 60–70% 免费，其余版本收费；官方列出 FBX、OBJ、glTF。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/fantasypropsmegakit.html",
+      "url": "https://quaternius.com/packs/fantasypropsmegakit.html",
+      "tags": [
+        "中世纪",
+        "道具",
+        "武器",
+        "部分免费"
+      ]
+    },
+    {
+      "id": "quaternius-modular-scifi-megakit",
+      "name": "Modular Sci-Fi MegaKit",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🚀",
+      "description": "270+ 网格化科幻环境模块，包含墙体、地板、门、柱体、异形与道具；部分免费，完整套装及引擎工程版本收费。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/modularscifimegakit.html",
+      "url": "https://quaternius.com/packs/modularscifimegakit.html",
+      "tags": [
+        "科幻",
+        "模块化场景",
+        "Unity/Godot/Unreal工程",
+        "部分免费"
+      ]
+    },
+    {
+      "id": "quaternius-medieval-village-megakit",
+      "name": "Medieval Village MegaKit",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🏘️",
+      "description": "300+ 模块化中世纪村庄建筑组件，包含墙、地板、楼梯、屋顶、门窗等；部分免费，完整引擎工程版本收费。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/medievalvillagemegakit.html",
+      "url": "https://quaternius.com/packs/medievalvillagemegakit.html",
+      "tags": [
+        "中世纪村庄",
+        "建筑",
+        "模块化",
+        "部分免费"
+      ]
+    },
+    {
+      "id": "quaternius-zombie-apocalypse-kit",
+      "name": "Zombie Apocalypse Kit",
+      "source": "Quaternius",
+      "type": "人物动画",
+      "icon": "🧟",
+      "description": "末日题材游戏包：4 个可玩角色、每个约 20 个动画、4 种敌人、2 只狗，以及环境和载具模型。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/zombieapocalypsekit.html",
+      "url": "https://quaternius.com/packs/zombieapocalypsekit.html",
+      "tags": [
+        "僵尸",
+        "角色",
+        "敌人",
+        "动画"
+      ]
+    },
+    {
+      "id": "quaternius-animation-library-2",
+      "name": "Universal Animation Library 2",
+      "source": "Quaternius",
+      "type": "人物动画",
+      "icon": "🥋",
+      "description": "130+ 通用 Humanoid 动画，涵盖近战连击、跑酷、农耕、钓鱼和僵尸移动；提供 Root Motion 与非 Root Motion 导出版本，部分免费。",
+      "formats": [
+        "FBX",
+        "GLB",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/universalanimationlibrary2.html",
+      "url": "https://quaternius.com/packs/universalanimationlibrary2.html",
+      "tags": [
+        "130+动画",
+        "Humanoid",
+        "动作重定向",
+        "部分免费"
+      ]
+    },
+    {
+      "id": "quaternius-pirate-kit",
+      "name": "Pirate Kit",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🏴‍☠️",
+      "description": "海盗主题游戏包，包含多种动画角色、环境模型、船只与相关道具，适合海岛探索和海战原型。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/piratekit.html",
+      "url": "https://quaternius.com/packs/piratekit.html",
+      "tags": [
+        "海盗",
+        "船只",
+        "角色",
+        "环境"
+      ]
+    },
+    {
+      "id": "quaternius-ultimate-nature",
+      "name": "Ultimate Nature Pack",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🌳",
+      "description": "150 个低多边形自然模型，覆盖树木、岩石、草地和植物等，适合搭建森林、野外和关卡环境。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/ultimatenature.html",
+      "url": "https://quaternius.com/packs/ultimatenature.html",
+      "tags": [
+        "自然环境",
+        "树木",
+        "植被",
+        "150模型"
+      ]
+    },
+    {
+      "id": "quaternius-ultimate-monsters",
+      "name": "Ultimate Monsters",
+      "source": "Quaternius",
+      "type": "人物动画",
+      "icon": "👹",
+      "description": "50 个完整动画怪物模型，可用于 RPG、动作游戏和敌人原型。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/ultimatemonsters.html",
+      "url": "https://quaternius.com/packs/ultimatemonsters.html",
+      "tags": [
+        "怪物",
+        "敌人",
+        "50模型",
+        "动画"
+      ]
+    },
+    {
+      "id": "quaternius-scifi-essentials",
+      "name": "Sci-Fi Essentials Kit",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🤖",
+      "description": "60+ 科幻模型，包含动画机器人敌人、武器、动态屏幕和箱体；部分免费，完整引擎工程和自定义着色器版本收费。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/packs/scifiessentialskit.html",
+      "url": "https://quaternius.com/packs/scifiessentialskit.html",
+      "tags": [
+        "科幻",
+        "机器人敌人",
+        "武器",
+        "部分免费"
+      ]
+    },
+    {
+      "id": "ambientcg-library",
+      "name": "ambientCG · PBR 材质与 HDRI",
+      "source": "ambientCG",
+      "type": "材质贴图",
+      "icon": "🧱",
+      "description": "大量可下载的 PBR 材质、HDRI 和部分模型；材质包按多种分辨率提供，常见贴图通道包括 Base Color、Normal、Roughness、Metallic、AO 与 Height。",
+      "formats": [
+        "PNG",
+        "JPG",
+        "EXR",
+        "SBSAR"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "url": "https://ambientcg.com/list",
+      "tags": [
+        "PBR",
+        "HDRI",
+        "多分辨率",
+        "完整免费"
+      ]
+    },
+    {
+      "id": "game-icons-library",
+      "name": "Game-icons.net · 游戏图标库",
+      "source": "Game-icons.net",
+      "type": "UI",
+      "icon": "⚔️",
+      "description": "大量游戏主题 SVG 图标，可编辑并用于技能、装备、状态、道具和菜单 UI；使用时必须按 CC BY 3.0 标注原作者。",
+      "formats": [
+        "SVG",
+        "PNG"
+      ],
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://game-icons.net/about.html",
+      "url": "https://game-icons.net/",
+      "tags": [
+        "SVG",
+        "技能图标",
+        "装备图标",
+        "需署名"
+      ]
+    },
+    {
+      "id": "itch-desert-town-tileset",
+      "name": "Pixel Top-down Desert Town & Oasis",
+      "source": "reodesuxz（itch.io）",
+      "type": "2D",
+      "icon": "🏜️",
+      "description": "16×16 像素俯视沙漠城镇素材：97 个资源，含地砖、墙屋顶、道具、角色动物，并附 Tiled 地图示例。作者在发布说明中声明可用于商业项目且无需署名。",
+      "formats": [
+        "PNG",
+        "Spritesheet",
+        "JSON",
+        "Tiled TSX"
+      ],
+      "license": "作者声明：免费商用免署名",
+      "licenseUrl": "https://itch.io/t/7210867/4-new-free-asset-packs-today-low-poly-3d-pixel-art-2d",
+      "url": "https://reodesuxz.itch.io/free-pixel-top-down-desert-town-and-oasis-tileset-16x16",
+      "tags": [
+        "像素风",
+        "俯视角",
+        "沙漠城镇",
+        "免费"
+      ]
+    },
+    {
+      "id": "itch-underground-cave-tileset",
+      "name": "Pixel Platformer Underground Cave & Crystal",
+      "source": "reodesuxz（itch.io）",
+      "type": "2D",
+      "icon": "💎",
+      "description": "16×16 平台跳跃地下洞穴素材：209 个精灵，包含多套洞穴地形、自动拼接边缘、动画液体、水晶、矿石、危险物和矿车。作者声明可商用且无需署名。",
+      "formats": [
+        "PNG",
+        "Spritesheet",
+        "JSON"
+      ],
+      "license": "作者声明：免费商用免署名",
+      "licenseUrl": "https://itch.io/t/7210867/4-new-free-asset-packs-today-low-poly-3d-pixel-art-2d",
+      "url": "https://reodesuxz.itch.io/free-pixel-platformer-underground-cave-and-crystal-tileset-16x16",
+      "tags": [
+        "像素风",
+        "平台跳跃",
+        "洞穴",
+        "209精灵"
+      ]
+    },
+    {
+      "id": "itch-low-poly-living-room-vol3",
+      "name": "Low Poly Living Room Pack Vol. 3",
+      "source": "reodesuxz（itch.io）",
+      "type": "场景道具",
+      "icon": "🛋️",
+      "description": "28 个低多边形客厅模型，包括沙发、椅子、桌子、收纳和装饰；作者发布说明列出 FBX、GLB、OBJ、Blend，并声明可商用免署名。",
+      "formats": [
+        "FBX",
+        "GLB",
+        "OBJ",
+        "Blend"
+      ],
+      "license": "作者声明：免费商用免署名",
+      "licenseUrl": "https://itch.io/t/7210867/4-new-free-asset-packs-today-low-poly-3d-pixel-art-2d",
+      "url": "https://reodesuxz.itch.io/low-poly-living-room-vol3-pack",
+      "tags": [
+        "低多边形",
+        "室内",
+        "家具",
+        "28模型"
+      ]
+    },
+    {
+      "id": "itch-low-poly-desserts-candy",
+      "name": "Low Poly Desserts & Candy Pack",
+      "source": "reodesuxz（itch.io）",
+      "type": "场景道具",
+      "icon": "🍬",
+      "description": "28 个低多边形甜点与糖果店道具模型；作者发布说明列出 FBX、GLB、OBJ、Blend，并声明可商用免署名。",
+      "formats": [
+        "FBX",
+        "GLB",
+        "OBJ",
+        "Blend"
+      ],
+      "license": "作者声明：免费商用免署名",
+      "licenseUrl": "https://itch.io/t/7210867/4-new-free-asset-packs-today-low-poly-3d-pixel-art-2d",
+      "url": "https://reodesuxz.itch.io/low-poly-desserts-candy-pack",
+      "tags": [
+        "低多边形",
+        "食物",
+        "商店道具",
+        "28模型"
       ]
     }
   ]
