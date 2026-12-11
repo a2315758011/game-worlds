@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "reviewedAt": "2026-12-11",
+  "verificationPolicy": "官方资源页与许可页面已核对；未在此处逐个下载或逐个引擎导入。每项均链接至作者/平台官方下载页。",
+  "assets": [
+    {
+      "id": "kenney-platformer-kit",
+      "name": "Platformer Kit",
+      "source": "Kenney",
+      "type": "3D",
+      "icon": "🧱",
+      "description": "3D 平台关卡组件、角色与可动内容；官方页面列出约 150 个文件，包含动画与变体。",
+      "formats": [
+        "3D模型",
+        "动画"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/platformer-kit",
+      "tags": [
+        "平台跳跃",
+        "模块化",
+        "动画"
+      ]
+    },
+    {
+      "id": "kenney-mini-characters",
+      "name": "Mini Characters",
+      "source": "Kenney",
+      "type": "人物动画",
+      "icon": "🧍",
+      "description": "迷你风格 3D 人物资源，官方页面列出 25 个文件并标注动画特性。",
+      "formats": [
+        "3D模型",
+        "动画"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/mini-characters",
+      "tags": [
+        "人物",
+        "动画",
+        "低多边形"
+      ]
+    },
+    {
+      "id": "kenney-prototype-kit",
+      "name": "Prototype Kit",
+      "source": "Kenney",
+      "type": "3D",
+      "icon": "🧩",
+      "description": "适合快速搭建原型关卡的 3D 组件，官方页面列出 145 个文件，含动画与变体。",
+      "formats": [
+        "3D模型"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/prototype-kit",
+      "tags": [
+        "原型",
+        "场景组件"
+      ]
+    },
+    {
+      "id": "kenney-new-platformer-pack",
+      "name": "New Platformer Pack",
+      "source": "Kenney",
+      "type": "2D",
+      "icon": "🕹️",
+      "description": "2D 平台游戏角色、地形和关卡素材；官方页面列出 440 个文件。",
+      "formats": [
+        "2D图片",
+        "Sprite"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/new-platformer-pack",
+      "tags": [
+        "平台跳跃",
+        "角色",
+        "Tileset"
+      ]
+    },
+    {
+      "id": "kenney-abstract-platformer",
+      "name": "Abstract Platformer",
+      "source": "Kenney",
+      "type": "2D",
+      "icon": "🌈",
+      "description": "抽象风格 2D 平台游戏素材包，官方页面列出 370 个文件。",
+      "formats": [
+        "2D图片",
+        "Tileset"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/abstract-platformer",
+      "tags": [
+        "平台跳跃",
+        "地形"
+      ]
+    },
+    {
+      "id": "kenney-ui-pack",
+      "name": "UI Pack",
+      "source": "Kenney",
+      "type": "UI",
+      "icon": "🪟",
+      "description": "按钮、面板、滑块等通用游戏界面素材；官方页面列出 430 个文件。",
+      "formats": [
+        "UI图片",
+        "图标"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/ui-pack",
+      "tags": [
+        "HUD",
+        "菜单",
+        "按钮"
+      ]
+    },
+    {
+      "id": "kenney-pixel-ui-pack",
+      "name": "Pixel UI Pack",
+      "source": "Kenney",
+      "type": "UI",
+      "icon": "🎛️",
+      "description": "像素风按钮与面板素材，官方页面列出 750 个文件。",
+      "formats": [
+        "UI图片",
+        "图标"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/pixel-ui-pack",
+      "tags": [
+        "像素风",
+        "HUD",
+        "菜单"
+      ]
+    },
+    {
+      "id": "kenney-ui-audio",
+      "name": "UI Audio",
+      "source": "Kenney",
+      "type": "音频",
+      "icon": "🔊",
+      "description": "按钮、开关、点击等界面交互音效；官方页面列出 50 个文件。",
+      "formats": [
+        "音频"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/ui-audio",
+      "tags": [
+        "按钮音效",
+        "UI"
+      ]
+    },
+    {
+      "id": "kenney-interface-sounds",
+      "name": "Interface Sounds",
+      "source": "Kenney",
+      "type": "音频",
+      "icon": "🎵",
+      "description": "界面点击、按钮等常用交互音效，官方页面列出 100 个文件。",
+      "formats": [
+        "音频"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/interface-sounds",
+      "tags": [
+        "交互音效",
+        "UI"
+      ]
+    },
+    {
+      "id": "quaternius-animated-characters",
+      "name": "Ultimate Animated Character Pack",
+      "source": "Quaternius",
+      "type": "人物动画",
+      "icon": "🧙",
+      "description": "50 多种动画人物，官方页面列出 FBX、OBJ、Blend 格式；适合角色原型与动画测试。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/license",
+      "url": "https://quaternius.com/packs/ultimatedanimatedcharacter",
+      "tags": [
+        "人物",
+        "骨骼",
+        "动画"
+      ]
+    },
+    {
+      "id": "quaternius-base-characters",
+      "name": "Universal Base Characters",
+      "source": "Quaternius",
+      "type": "人物动画",
+      "icon": "🧑‍🚀",
+      "description": "6 个基础人物模型，Humanoid 骨骼，可重定向动画；提供 FBX、glTF 等格式。",
+      "formats": [
+        "FBX",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/license",
+      "url": "https://quaternius.com/packs/universalbasecharacters.html",
+      "tags": [
+        "人物",
+        "Humanoid",
+        "动画重定向"
+      ]
+    },
+    {
+      "id": "quaternius-modular-ruins",
+      "name": "Ultimate Modular Ruins Pack",
+      "source": "Quaternius",
+      "type": "场景道具",
+      "icon": "🏛️",
+      "description": "约 90 个模块化遗迹、地牢组件、道具及动画角色，适合 RPG 场景搭建。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/license",
+      "url": "https://quaternius.com/packs/ultimatemodularruins.html",
+      "tags": [
+        "遗迹",
+        "地牢",
+        "模块化"
+      ]
+    },
+    {
+      "id": "quaternius-animated-animals",
+      "name": "Ultimate Animated Animal Pack",
+      "source": "Quaternius",
+      "type": "人物动画",
+      "icon": "🐾",
+      "description": "12 种动物，每种包含多种动作；官方页面列出 FBX、OBJ、glTF、Blend 格式。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://quaternius.com/license",
+      "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+      "tags": [
+        "动物",
+        "骨骼",
+        "动画"
+      ]
+    },
+    {
+      "id": "polyhaven-models",
+      "name": "Poly Haven · 3D 模型库",
+      "source": "Poly Haven",
+      "type": "场景道具",
+      "icon": "🪑",
+      "description": "公共 3D 模型库，含家具、植物、道具、建筑等分类；每个模型进入详情页选择可用格式下载。",
+      "formats": [
+        "3D模型",
+        "按模型提供"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "url": "https://polyhaven.com/models",
+      "tags": [
+        "写实模型",
+        "家具",
+        "植物",
+        "道具"
+      ]
+    },
+    {
+      "id": "polyhaven-textures",
+      "name": "Poly Haven · PBR 材质库",
+      "source": "Poly Haven",
+      "type": "材质贴图",
+      "icon": "🪨",
+      "description": "高分辨率扫描材质与 PBR 贴图，适用于地面、墙面、木材、金属等场景表面。",
+      "formats": [
+        "PBR贴图",
+        "按材质提供"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "url": "https://polyhaven.com/textures",
+      "tags": [
+        "PBR",
+        "贴图",
+        "材质"
+      ]
+    },
+    {
+      "id": "polyhaven-hdris",
+      "name": "Poly Haven · HDRI 环境库",
+      "source": "Poly Haven",
+      "type": "材质贴图",
+      "icon": "🌄",
+      "description": "高动态范围环境贴图，可用于 3D 场景环境照明与反射。",
+      "formats": [
+        "HDRI",
+        "EXR/HDR"
+      ],
+      "license": "CC0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "url": "https://polyhaven.com/hdris",
+      "tags": [
+        "HDRI",
+        "环境光",
+        "反射"
+      ]
+    }
+  ]
+}
