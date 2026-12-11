@@ -1,0 +1,299 @@
+// logic.js — 方块公国纯逻辑引擎（可被测试直接 import，不碰 DOM）
+import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS } from './data.js';
+
+export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS };
+
+export function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+export function newState(factionId, seed = (Date.now() % 2147483647) + 1) {
+  const f = FACTIONS[factionId];
+  const s = {
+    v: 1, faction: factionId, seed, rng: seed,
+    turn: 1, grid: Array(ROWS * COLS).fill(null),
+    res: { food: 0, wood: 0, gold: 0, stone: 0, ...f.start },
+    pros: 0, score: 0,
+    buildings: [], deck: [...f.deck], discard: [], hand: [], offers: null,
+    research: [], questIdx: 0, acc: { food: 0, wood: 0, gold: 0, stone: 0 }, built: 0,
+    piece: null, rush: false, phase: 'play', result: null,
+    events: [], // 本回合事件，供 UI 播放动画/音效
+  };
+  shuffleDeck(s);
+  spawnPiece(s);
+  return s;
+}
+
+// ---------- RNG ----------
+function rnd(s) { const r = mulberry32(s.rng); const v = r(); s.rng = (s.rng * 1664525 + 1013904223) % 2147483647; if (s.rng <= 0) s.rng += 2147483646; return v; }
+function pick(s, arr) { return arr[Math.floor(rnd(s) * arr.length)]; }
+function weighted(s, pairs) {
+  let total = pairs.reduce((a, p) => a + p[1], 0), v = rnd(s) * total;
+  for (const [k, w] of pairs) { v -= w; if (v < 0) return k; }
+  return pairs[0][0];
+}
+function shuffleDeck(s) {
+  for (let i = s.deck.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [s.deck[i], s.deck[j]] = [s.deck[j], s.deck[i]]; }
+}
+
+// ---------- 网格 ----------
+export const idx = (c, r) => r * COLS + c;
+export const cellAt = (s, c, r) => (c < 0 || c >= COLS || r < 0 || r >= ROWS) ? undefined : s.grid[idx(c, r)];
+function neighbors(c, r) { return [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]]; }
+
+// ---------- 方块 ----------
+export function spawnPiece(s) {
+  const t = weighted(s, TERRAIN_WEIGHTS);
+  const key = pick(s, SHAPE_KEYS);
+  const cells = SHAPES[key].cells.map(([c, r]) => [c, r]);
+  const maxC = Math.max(...cells.map(x => x[0]));
+  const x = Math.floor(rnd(s) * (COLS - maxC - 1));
+  const piece = { t, key, cells: cells.map(([c, r]) => [c + x, r]) };
+  if (collides(s, piece.cells)) { gameOver(s, 'full'); return false; }
+  s.piece = piece;
+  return true;
+}
+export function collides(s, cells) {
+  return cells.some(([c, r]) => c < 0 || c >= COLS || r >= ROWS || (r >= 0 && s.grid[idx(c, r)]));
+}
+export function movePiece(s, dx) {
+  if (!s.piece || s.phase !== 'play') return false;
+  const cells = s.piece.cells.map(([c, r]) => [c + dx, r]);
+  if (collides(s, cells)) return false;
+  s.piece.cells = cells; return true;
+}
+export function rotatePiece(s) {
+  if (!s.piece || s.phase !== 'play') return false;
+  const cs = s.piece.cells;
+  const minC = Math.min(...cs.map(x => x[0])), minR = Math.min(...cs.map(x => x[1]));
+  const w = Math.max(...cs.map(x => x[0])) - minC + 1, h = Math.max(...cs.map(x => x[1])) - minR + 1;
+  const rot = cs.map(([c, r]) => [minC + (h - 1 - (r - minR)), minR + (c - minC)]);
+  if (collides(s, rot)) return false;
+  s.piece.cells = rot; return true;
+}
+export function stepDown(s) {
+  if (!s.piece || s.phase !== 'play') return 'none';
+  const cells = s.piece.cells.map(([c, r]) => [c, r + 1]);
+  if (collides(s, cells)) { landPiece(s); return 'landed'; }
+  s.piece.cells = cells; return 'moved';
+}
+export function hardDrop(s) {
+  if (!s.piece || s.phase !== 'play') return false;
+  while (stepDown(s) === 'moved') { /* 落到底 */ }
+  return true;
+}
+export function ghostRow(s) {
+  if (!s.piece) return -1;
+  let drop = 0;
+  while (!collides(s, s.piece.cells.map(([c, r]) => [c, r + drop + 1]))) drop++;
+  return drop;
+}
+
+// ---------- 落地与消除 ----------
+function landPiece(s) {
+  const ev = s.events;
+  if (s.piece.cells.some(([, r]) => r < 0)) { gameOver(s, 'full'); return; } // 顶到天花板
+  for (const [c, r] of s.piece.cells) s.grid[idx(c, r)] = { t: s.piece.t };
+  s.piece = null;
+  ev.push({ e: 'land' });
+  clearRows(s);
+  endTurn(s);
+  if (s.phase === 'play' && !s.piece) spawnPiece(s);
+}
+function clearRows(s) {
+  const ev = s.events;
+  let cleared = 0;
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (s.grid.slice(r * COLS, r * COLS + COLS).every(c => c)) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = s.grid[idx(c, r)];
+        const resKey = TERRAIN[cell.t].res;
+        gainRes(s, resKey, 1);
+        addPros(s, 1);
+        s.score += 2;
+      }
+      addPros(s, 5); // 整行消除额外+5繁荣
+      s.grid.splice(r * COLS, COLS);
+      s.grid.unshift(...Array(COLS).fill(null));
+      cleared++;
+    }
+  }
+  if (cleared) ev.push({ e: 'clear', n: cleared });
+}
+
+// ---------- 资源与繁荣 ----------
+export function gainRes(s, key, n) { s.res[key] += n; s.acc[key] += n; }
+export function addPros(s, n) {
+  if (s.research.includes('crown')) n = Math.ceil(n * 1.25);
+  s.pros += n; s.score += n * 10;
+}
+export function costOf(s, bid) {
+  const base = BUILDINGS[bid].cost;
+  if (!s.research.includes('cheap_build')) return { ...base };
+  const out = {};
+  for (const k in base) out[k] = Math.ceil(base[k] * 0.75);
+  return out;
+}
+export function canAfford(s, cost) { return Object.entries(cost).every(([k, v]) => s.res[k] >= v); }
+function pay(s, cost) { for (const k in cost) s.res[k] -= cost[k]; }
+
+// ---------- 建筑产出 ----------
+export function buildingOutput(s, b) {
+  const def = BUILDINGS[b.bid], out = {};
+  for (const k in def.prod) out[k] = (out[k] || 0) + def.prod[k];
+  if (def.adjTerrain) for (const [c, r] of neighbors(b.c, b.r)) {
+    const cell = cellAt(s, c, r);
+    if (cell && def.adjTerrain[cell.t]) for (const k in def.adjTerrain[cell.t]) out[k] = (out[k] || 0) + def.adjTerrain[cell.t][k];
+  }
+  if (def.adjBuilding || def.adjBuildingType) for (const [c, r] of neighbors(b.c, b.r)) {
+    const nb = s.buildings.find(x => x.c === c && x.r === r);
+    if (!nb) continue;
+    if (def.adjBuilding) for (const k in def.adjBuilding) out[k] = (out[k] || 0) + def.adjBuilding[k];
+    if (def.adjBuildingType && def.adjBuildingType[nb.bid]) for (const k in def.adjBuildingType[nb.bid]) out[k] = (out[k] || 0) + def.adjBuildingType[nb.bid][k];
+  }
+  if (b.bid === 'farm' && s.research.includes('deep_farming')) out.food += 1;
+  if (b.bid === 'sawmill' && s.research.includes('deep_wood')) out.wood += 1;
+  if (b.bid === 'market' && s.research.includes('minting')) out.gold += 1;
+  if (s.rush) for (const k in out) out[k] *= 2;
+  return out;
+}
+
+// ---------- 回合推进 ----------
+function production(s) {
+  const ev = s.events;
+  let total = 0;
+  for (const b of s.buildings) {
+    const out = buildingOutput(s, b);
+    for (const k in out) { gainRes(s, k, out[k]); s.score += out[k]; total += out[k]; }
+  }
+  if (total >= 8) addPros(s, Math.floor(total / 8)); // 产出折算繁荣：每8资源+1
+  if (s.buildings.length) ev.push({ e: 'produce', n: s.buildings.length });
+}
+function questCheck(s) {
+  const f = FACTIONS[s.faction];
+  while (s.questIdx < f.quests.length) {
+    const q = f.quests[s.questIdx];
+    if (!questDone(s, q)) break;
+    const ev = s.events;
+    for (const k in (q.reward || {})) {
+      if (k === 'card') { s.deck.push(q.reward.card); shuffleDeck(s); }
+      else gainRes(s, k, q.reward[k]);
+    }
+    if (q.rwPros) addPros(s, q.rwPros);
+    ev.push({ e: 'quest', name: q.name });
+    s.questIdx++;
+  }
+}
+function questDone(s, q) {
+  switch (q.type) {
+    case 'acc_food': return s.acc.food >= q.target;
+    case 'acc_wood': return s.acc.wood >= q.target;
+    case 'acc_gold': return s.acc.gold >= q.target;
+    case 'count_b': return s.buildings.length >= q.target;
+    case 'built': return s.built >= q.target;
+    case 'count_food_b': return s.buildings.filter(b => { const p = BUILDINGS[b.bid].prod; return p && p.food; }).length >= q.target;
+    case 'pros': return s.pros >= q.target;
+    default: return false;
+  }
+}
+export function endTurn(s) {
+  if (s.events.length > 12) s.events.splice(0, s.events.length - 12); // 事件封顶，防存档膨胀
+  production(s);
+  s.rush = false;
+  questCheck(s);
+  if (s.pros >= TARGET) { gameOver(s, 'win'); return; }
+  s.turn++;
+  if (s.turn > MAX_TURNS) { gameOver(s, 'time'); return; }
+  if (s.turn % 3 === 0) drawOffers(s);
+}
+function gameOver(s, result) {
+  s.phase = 'over'; s.result = result; s.piece = null; s.offers = null;
+  s.score += Object.values(s.res).reduce((a, b) => a + b, 0);
+}
+
+// ---------- 牌 ----------
+function drawOffers(s) {
+  if (!s.deck.length) { s.deck = s.discard; s.discard = []; shuffleDeck(s); }
+  s.offers = s.deck.splice(0, Math.min(3, s.deck.length));
+}
+export function pickOffer(s, i) {
+  if (!s.offers || s.phase !== 'play') return false;
+  const card = s.offers[i];
+  if (!card) return false;
+  if (s.hand.length < HAND_MAX) s.hand.push(card);
+  else s.discard.push(card); // 手牌满则进弃牌堆
+  s.offers.forEach((c, j) => { if (j !== i) s.discard.push(c); }); // 未选的回弃牌堆
+  s.offers = null;
+  return true;
+}
+export function skipOffers(s) { if (s.offers) { s.discard.push(...s.offers); s.offers = null; } }
+
+export function playCard(s, handIdx, target) {
+  if (s.phase !== 'play') return false;
+  const cardId = s.hand[handIdx];
+  const card = CARDS[cardId];
+  if (!card) return false;
+  const ev = s.events;
+  if (card.type === 'building') {
+    const bid = card.bid;
+    const cost = costOf(s, bid);
+    if (!target || !canAfford(s, cost)) return false;
+    const { c, r } = target;
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS || s.grid[idx(c, r)] || s.buildings.some(b => b.c === c && b.r === r)) return false;
+    pay(s, cost);
+    s.buildings.push({ bid, c, r });
+    addPros(s, BUILDINGS[bid].pros);
+    s.built++;
+    s.hand.splice(handIdx, 1);
+    s.discard.push(cardId);
+    ev.push({ e: 'build', bid });
+    questCheck(s);
+    return true;
+  }
+  // 行动牌
+  if (cardId === 'c_swap') { if (!s.piece) return false; spawnPiece(s); }
+  else if (cardId === 'c_morph') { if (!s.piece) return false; s.piece.t = 'grass'; }
+  else if (cardId === 'c_rush') { s.rush = true; }
+  else if (cardId === 'c_demolish') {
+    if (!target) return false;
+    const { c, r } = target;
+    const cell = cellAt(s, c, r);
+    if (!cell || s.buildings.some(b => b.c === c && b.r === r)) return false;
+    s.grid[idx(c, r)] = null;
+    gainRes(s, TERRAIN[cell.t].res, 1);
+  } else return false;
+  s.hand.splice(handIdx, 1);
+  s.discard.push(cardId);
+  ev.push({ e: 'action', card: cardId });
+  return true;
+}
+
+// ---------- 研究 ----------
+export function canResearch(s, id) {
+  const r = RESEARCH[id];
+  return s.phase === 'play' && !s.research.includes(id) && r.req.every(q => s.research.includes(q)) && canAfford(s, r.cost);
+}
+export function research(s, id) {
+  if (!canResearch(s, id)) return false;
+  pay(s, RESEARCH[id].cost);
+  s.research.push(id);
+  if (RESEARCH[id].effect === 'add_morph') { s.deck.push('c_morph', 'c_morph'); shuffleDeck(s); }
+  s.events.push({ e: 'research', id });
+  return true;
+}
+
+// ---------- 存档 ----------
+export const SAVE_KEY = 'dd_save_v1', BEST_KEY = 'dd_best_v1';
+export function serialize(s) { return JSON.stringify(s); }
+export function deserialize(str) {
+  try {
+    const s = JSON.parse(str);
+    if (s && s.v === 1 && FACTIONS[s.faction] && Array.isArray(s.grid) && s.grid.length === ROWS * COLS) return s;
+  } catch (e) { /* 坏档当无档 */ }
+  return null;
+}

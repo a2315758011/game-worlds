@@ -222,6 +222,17 @@
       "icon": "🎮",
       "status": "open",
       "src_url": "https://raw.githubusercontent.com/a2315758011/new-game/main/index.html"
+    },
+    {
+      "num": 21,
+      "id": "drop-duchy",
+      "name": "方块公国",
+      "creator": "jiaming",
+      "description": "落块消除×领地经营：俄罗斯式落块拼地形，满行收资源盖建筑，抽卡点研究，选农耕/商业/行会一条任务线走到头，24回合攒够60繁荣称霸公国！",
+      "url": "games/drop-duchy/index.html",
+      "cover": "forest",
+      "icon": "🏛️",
+      "status": "open"
     }
   ]
 }
