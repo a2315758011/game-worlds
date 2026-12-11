@@ -52,7 +52,7 @@ export function spawnPiece(s) {
   const key = pick(s, SHAPE_KEYS);
   const cells = SHAPES[key].cells.map(([c, r]) => [c, r]);
   const maxC = Math.max(...cells.map(x => x[0]));
-  const x = Math.floor(rnd(s) * (COLS - maxC - 1));
+  const x = Math.floor(rnd(s) * (COLS - maxC));
   const piece = { t, key, cells: cells.map(([c, r]) => [c + x, r]) };
   if (collides(s, piece.cells)) { gameOver(s, 'full'); return false; }
   s.piece = piece;
@@ -108,8 +108,9 @@ function landPiece(s) {
 function clearRows(s) {
   const ev = s.events;
   let cleared = 0;
+  // 自底向上扫描；每消一行，上方所有格子和建筑整体下移一行，再继续检查同一行（下移后可能又满）
   for (let r = ROWS - 1; r >= 0; r--) {
-    if (s.grid.slice(r * COLS, r * COLS + COLS).every(c => c)) {
+    while (r >= 0 && s.grid.slice(r * COLS, r * COLS + COLS).every(c => c)) {
       for (let c = 0; c < COLS; c++) {
         const cell = s.grid[idx(c, r)];
         const resKey = TERRAIN[cell.t].res;
@@ -118,8 +119,13 @@ function clearRows(s) {
         s.score += 2;
       }
       addPros(s, 5); // 整行消除额外+5繁荣
-      s.grid.splice(r * COLS, COLS);
-      s.grid.unshift(...Array(COLS).fill(null));
+      // 上方行整体下移一行（含建筑坐标）
+      // 注：建筑放在空格上（不占地形格），含建筑的行永远不满、不会被消；建筑只需坐标跟随下移
+      for (let rr = r; rr > 0; rr--) {
+        for (let c = 0; c < COLS; c++) s.grid[idx(c, rr)] = s.grid[idx(c, rr - 1)];
+        for (const b of s.buildings) if (b.r === rr - 1) b.r = rr;
+      }
+      for (let c = 0; c < COLS; c++) s.grid[idx(c, 0)] = null;
       cleared++;
     }
   }
@@ -207,9 +213,9 @@ export function endTurn(s) {
   s.rush = false;
   questCheck(s);
   if (s.pros >= TARGET) { gameOver(s, 'win'); return; }
+  if (s.turn >= MAX_TURNS) { gameOver(s, 'time'); return; } // 最后一回合不再发牌，防牌蒸发
+  if (s.turn % 3 === 0) drawOffers(s); // 每完整3回合（第3/6/9…次落块结算后）发牌
   s.turn++;
-  if (s.turn > MAX_TURNS) { gameOver(s, 'time'); return; }
-  if (s.turn % 3 === 0) drawOffers(s);
 }
 function gameOver(s, result) {
   s.phase = 'over'; s.result = result; s.piece = null; s.offers = null;

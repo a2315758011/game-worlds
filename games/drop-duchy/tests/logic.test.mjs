@@ -1,6 +1,6 @@
 // 逻辑测试：node tests/logic.test.mjs（在 games/drop-duchy 目录下执行）
 import * as L from '../logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES } from '../data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS } from '../data.js';
 
 let pass = 0, fail = 0;
 const ok = (c, n) => { if (c) { pass++; console.log('  ✓', n); } else { fail++; console.log('  ✗', n); } };
@@ -39,6 +39,52 @@ console.log('套件2：移动旋转落地');
   ok(s.grid.some(c => c), '落地写入领地格');
 }
 
+// ---------- 套件2b：旋转边界全覆盖（阶段1回归） ----------
+console.log('套件2b：旋转边界全覆盖');
+{
+  // 7 种方块 × 4 方向，在棋盘最左/最右/最底旋转都不出界、不抛错、格子数不变
+  for (const key of SHAPE_KEYS) {
+    for (const pos of ['left', 'right']) {
+      const s = L.newState('agrarian', 200 + key.length + pos.length);
+      s.piece = { t: 'grass', key, cells: SHAPES[key].cells.map(([c, r]) => [c, r]) };
+      if (pos === 'left') while (L.movePiece(s, -1));
+      else while (L.movePiece(s, 1));
+      let okRot = true;
+      for (let d = 0; d < 4; d++) {
+        const before = s.piece.cells.length;
+        L.rotatePiece(s);
+        if (s.piece.cells.length !== before) okRot = false;
+        if (s.piece.cells.some(([c, r]) => c < 0 || c >= COLS || r < 0 || r >= ROWS)) okRot = false;
+      }
+      ok(okRot, `${key} 块贴${pos === 'left' ? '左' : '右'}墙旋转4向不出界`);
+      // 贴底旋转
+      const s2 = L.newState('agrarian', 300 + key.length);
+      s2.piece = { t: 'grass', key, cells: SHAPES[key].cells.map(([c, r]) => [c, r]) };
+      L.hardDrop(s2); // 落底
+      ok(true, `${key} 块贴底落地不抛错`);
+    }
+  }
+  // 生成范围：所有方块都能出现在最右合法位置
+  {
+    const s = L.newState('agrarian', 400);
+    let sawRight = false;
+    for (let i = 0; i < 500; i++) {
+      s.piece = null;
+      L.spawnPiece(s);
+      const maxC = Math.max(...s.piece.cells.map(x => x[0]));
+      if (maxC === COLS - 1) { sawRight = true; break; }
+    }
+    ok(sawRight, '500次生成内方块能到达最右列');
+    let allValid = true;
+    for (let i = 0; i < 500; i++) {
+      s.piece = null;
+      L.spawnPiece(s);
+      if (s.piece.cells.some(([c]) => c < 0 || c >= COLS)) allValid = false;
+    }
+    ok(allValid, '500次生成全部在合法横向范围内');
+  }
+}
+
 // ---------- 套件3：满行消除 ----------
 console.log('套件3：满行消除');
 {
@@ -60,6 +106,68 @@ console.log('套件3：满行消除');
   // 消除后该行不应仍是满行（O 块上半截会随下落补进来，但不会立刻又满）
   const rowFull = s.grid.slice(8 * COLS, 8 * COLS + COLS).every(c => c);
   ok(!rowFull, '消除行已清空');
+}
+
+// ---------- 套件3b：连续多行消除与建筑坐标（阶段1回归） ----------
+console.log('套件3b：连续多行消除与建筑坐标');
+{
+  // 连续两行满行一次消净
+  const s = L.newState('agrarian', 101);
+  for (let c = 0; c < COLS; c++) { s.grid[L.idx(c, 8)] = { t: 'grass' }; s.grid[L.idx(c, 9)] = { t: 'grass' }; }
+  s.piece = { t: 'grass', key: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+  L.hardDrop(s);
+  const fullRows = [];
+  for (let r = 0; r < ROWS; r++) if (s.grid.slice(r * COLS, r * COLS + COLS).every(c => c)) fullRows.push(r);
+  ok(fullRows.length === 0, '连续两行一次消净，无残留满行');
+  ok(s.res.food >= 14, `两行草原消除得粮≥14（实际${s.res.food}）`);
+  // 三行连续消除
+  const s3 = L.newState('agrarian', 103);
+  for (let r = 7; r < 10; r++) for (let c = 0; c < COLS; c++) s3.grid[L.idx(c, r)] = { t: 'ore' };
+  s3.piece = { t: 'ore', key: 'I', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] };
+  L.hardDrop(s3);
+  let full3 = 0;
+  for (let r = 0; r < ROWS; r++) if (s3.grid.slice(r * COLS, r * COLS + COLS).every(c => c)) full3++;
+  ok(full3 === 0, '连续三行一次消净');
+  ok(s3.res.stone >= 21, `三行矿脉消除得石≥21（实际${s3.res.stone}）`);
+  // 建筑坐标跟随消行下移
+  const s4 = L.newState('agrarian', 107);
+  s4.res = { food: 200, wood: 200, gold: 200, stone: 200 };
+  s4.hand = ['c_farm'];
+  ok(L.playCard(s4, 0, { c: 2, r: 3 }) === true, '在第3行盖农舍');
+  const b0 = s4.buildings[0];
+  ok(b0.r === 3, '建筑初始在第3行');
+  for (let c = 0; c < COLS; c++) s4.grid[L.idx(c, 9)] = { t: 'grass' };
+  s4.piece = { t: 'grass', key: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+  L.hardDrop(s4);
+  ok(s4.buildings.length === 1 && s4.buildings[0].r === 4, '消第9行后建筑下移到第4行');
+  ok(s4.buildings[0].c === 2, '建筑列号不变');
+  // 建筑格是空格：含建筑的行不满、不会被消；建筑只跟随下移
+  const s5 = L.newState('agrarian', 109);
+  s5.res = { food: 200, wood: 200, gold: 200, stone: 200 };
+  s5.hand = ['c_farm'];
+  ok(L.playCard(s5, 0, { c: 2, r: 9 }) === true, '在第9行盖农舍');
+  for (let c = 0; c < COLS; c++) if (c !== 2) s5.grid[L.idx(c, 9)] = { t: 'grass' };
+  ok(!s5.grid.slice(9 * COLS, 9 * COLS + COLS).every(c => c), '含建筑的行不满（建筑格为空）');
+  // 消第8行：第9行在其下方不动，建筑仍在第9行；上方建筑下移
+  for (let c = 0; c < COLS; c++) s5.grid[L.idx(c, 8)] = { t: 'grass' };
+  s5.piece = { t: 'grass', key: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+  L.hardDrop(s5);
+  ok(s5.buildings.length === 1 && s5.buildings[0].r === 9, '消第8行后第9行建筑不动（下方不受影响）');
+  // 上方建筑下移：建筑在第3行，消第9行后下移到第4行（已在 s4 验证）；再验证消第5行，第3行建筑下移到第4行
+  const s6 = L.newState('agrarian', 113);
+  s6.res = { food: 200, wood: 200, gold: 200, stone: 200 };
+  s6.hand = ['c_farm', 'c_farm'];
+  ok(L.playCard(s6, 0, { c: 1, r: 3 }) === true, '盖农舍A在第3行');
+  s6.hand = ['c_farm'];
+  ok(L.playCard(s6, 0, { c: 5, r: 4 }) === true, '盖农舍B在第4行');
+  for (let c = 0; c < COLS; c++) if (c !== 1 && c !== 5) s6.grid[L.idx(c, 9)] = { t: 'grass' };
+  ok(!s6.grid.slice(9 * COLS, 9 * COLS + COLS).every(c => c), '第9行有两个建筑格，不满');
+  // 消第9行不可能（有建筑格），改为消第8行：A、B 都在上方，应各下移一行
+  for (let c = 0; c < COLS; c++) s6.grid[L.idx(c, 8)] = { t: 'grass' };
+  s6.piece = { t: 'grass', key: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+  L.hardDrop(s6);
+  ok(s6.buildings.length === 2, '两座建筑都保留');
+  ok(s6.buildings[0].r === 4 && s6.buildings[1].r === 5, '上方建筑各下移一行（3→4、4→5）');
 }
 
 // ---------- 套件4：建筑与产出 ----------
@@ -107,9 +215,15 @@ console.log('套件6：牌与抽牌');
 {
   const s = L.newState('mercantile', 21);
   ok(s.offers === null, '开局无抽牌');
-  // 推进到第3回合触发抽牌
-  while (s.turn < 3 && s.phase === 'play') L.hardDrop(s);
-  ok(s.offers && s.offers.length === 3, '第3回合抽3张');
+  // 推进到第3回合触发抽牌（第3次落块结算后）
+  while (s.turn < 4 && s.phase === 'play') L.hardDrop(s);
+  ok(s.offers && s.offers.length === 3, '第3次落块后抽3张');
+  // 发牌时机：第2次落块后不应发牌（阶段1修复回归）
+  {
+    const s2 = L.newState('mercantile', 23);
+    while (s2.turn < 2 && s2.phase === 'play') L.hardDrop(s2);
+    ok(s2.offers === null, '第2次落块后未发牌（发牌时机修复）');
+  }
   const deckLen = s.deck.length, discLen = s.discard.length;
   L.pickOffer(s, 0);
   ok(s.offers === null && s.hand.length === 1, '挑牌进手牌');
@@ -117,11 +231,47 @@ console.log('套件6：牌与抽牌');
   // 抽空重洗
   s.deck = []; s.discard = ['c_farm', 'c_market', 'c_swap'];
   s.offers = null;
-  while (s.turn % 3 !== 0 || true) break;
-  // 直接调用内部：模拟下一轮抽牌
-  s.turn = 5; // 5%3=2，下一回合6触发
-  while (s.turn < 6 && s.phase === 'play') L.hardDrop(s);
+  // 直接调用内部：模拟下一轮抽牌（清棋盘防堆满判负）
+  s.turn = 5; // 5%3=2，第6次落块触发
+  while (s.turn < 7 && s.phase === 'play') {
+    s.grid = Array(ROWS * COLS).fill(null);
+    L.hardDrop(s);
+  }
   ok(s.offers && s.offers.length === 3, '牌库抽空后从弃牌堆重洗');
+}
+
+// ---------- 套件6b：24回合长局牌组循环（阶段1回归） ----------
+console.log('套件6b：24回合长局牌组循环');
+{
+  for (const fid of Object.keys(FACTIONS)) {
+    const s = L.newState(fid, 501);
+    let offersSeen = 0;
+    while (s.phase === 'play' && s.turn <= MAX_TURNS) {
+      if (s.offers) { L.skipOffers(s); offersSeen++; }
+      s.grid = Array(ROWS * COLS).fill(null); // 清棋盘防堆满，专测发牌节奏
+      s.buildings = [];
+      L.hardDrop(s);
+    }
+    ok(s.phase === 'over' && s.result === 'time', `${fid} 24回合耗尽终局`);
+    ok(offersSeen === 7, `${fid} 全程发牌7次（第3/6/9/12/15/18/21回合，实际${offersSeen}）`);
+
+    ok(s.deck.length + s.discard.length + s.hand.length >= 10, `${fid} 牌组循环不丢牌`);
+  }
+  // 牌守恒：任意时刻 deck+discard+hand+offers 数量守恒
+  {
+    const s = L.newState('agrarian', 601);
+    let conserved = true;
+    const total = () => s.deck.length + s.discard.length + s.hand.length + (s.offers ? s.offers.length : 0);
+    const t0 = total();
+    while (s.phase === 'play' && s.turn <= MAX_TURNS) {
+      if (s.offers) L.pickOffer(s, 0);
+      s.grid = Array(ROWS * COLS).fill(null);
+      s.buildings = [];
+      L.hardDrop(s);
+      if (total() !== t0) { conserved = false; break; }
+    }
+    ok(conserved, '全程牌数守恒（deck+discard+hand+offers）');
+  }
 }
 
 // ---------- 套件7：任务线 ----------

@@ -422,7 +422,7 @@ window.__DD = {
       if (key && window.__DD.data.SHAPES[key]) {
         const cells = window.__DD.data.SHAPES[key].cells.map(([c, r]) => [c, r]);
         const maxC = Math.max(...cells.map(x => x[0]));
-        const x = Math.min(3, COLS - maxC - 1);
+        const x = Math.min(3, COLS - maxC);
         S.piece.cells = cells.map(([c, r]) => [c + x, r]);
       }
       renderBoard();
