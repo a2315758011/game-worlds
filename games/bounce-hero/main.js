@@ -455,6 +455,7 @@ function startWave(w, fromNet) {
   toast(bossW ? `⚠️ 第 ${w} 波 · ${G.waveQueue.some(m => m.bossType) ? BOSSES[G.waveQueue.find(m => m.bossType).bossType].icon + BOSSES[G.waveQueue.find(m => m.bossType).bossType].name + ' 来了！' : 'BOSS 来了！'}` : `第 ${w} 波开始`, 1400);
   if (G.mp.coop && G.mp.isHost) mpSend({ t: 'wave', w });
   if (G.mp.bot) botWaveTick(w);
+  if (G.mp.coop && G.mp.botMate) botMateWaveTick(w);
   updateHud();
 }
 function endWave() {
@@ -1977,7 +1978,7 @@ function mpSend(o) {
 }
 // 联机状态统一出口：7 处复制粘贴的字面量收敛成一个构造函数，新增字段只改这里
 function freshMp() {
-  return { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, bot: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+  return { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, bot: false, botMate: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
 }
 function mpLeave() {
   mpSend({ t: 'leave' });
@@ -1992,8 +1993,28 @@ $('mpCreateBtn').onclick = async () => {
     G.mp = { ...freshMp(), on: true, room, isHost: true, client };
     $('mpStatus').textContent = `房间码 ${room} · 等待对手加入…`;
     mpSend({ t: 'hello', host: true });
-  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
+    mpHostFallback(client, false);
+  } catch (e) {
+    $('mpStatus').textContent = '联机失败：' + e.message;
+    // 连不上服务器≈服务器上没别人，3秒后也转人机
+    setTimeout(() => {
+      if (G.screen === 'menu' && !G.mp.on) { $('mpStatus').textContent = '联机不可用，已转人机对战'; startBotMatch(); }
+    }, 3000);
+  }
 };
+// 建房后一直没人来：12秒后转人机（2026-12-12 用户定：1V1/合作服务器上只有一个人就打人机）
+function mpHostFallback(client, isCoop) {
+  setTimeout(() => {
+    if (G.mp.on && G.mp.isHost && !G.mp.started && G.screen === 'menu') {
+      try { client.end(true); } catch (e) {}
+      G.mp = freshMp();
+      $('mpStatus').textContent = isCoop ? '没等到队友，人机队友已上线' : '没等到对手，已转人机对战';
+      if (isCoop) startBotCoop(); else startBotMatch();
+    } else if (!G.mp.started) {
+      try { client.end(true); } catch (e) {}
+    }
+  }, 12000);
+}
 // 合作房间：固定用内置合作地图（用户 2026-12-11 定：编辑器试玩图不再自动顶掉合作地图）
 $('coopCreateBtn').onclick = async () => {
   SFX.click();
@@ -2004,7 +2025,13 @@ $('coopCreateBtn').onclick = async () => {
     G.mp = { ...freshMp(), on: true, room, isHost: true, client, coop: true, coopMap: map };
     $('mpStatus').textContent = `合作房间 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
     mpSend({ t: 'hello', host: true, coop: true });
-  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
+    mpHostFallback(client, true);
+  } catch (e) {
+    $('mpStatus').textContent = '联机失败：' + e.message;
+    setTimeout(() => {
+      if (G.screen === 'menu' && !G.mp.on) { $('mpStatus').textContent = '联机不可用，人机队友已上线'; startBotCoop(); }
+    }, 3000);
+  }
 };
 // 独立棋盘合作（2026-12-06 P0）：同一张经典图同种子，各守各盘，一人通关全队胜
 $('indCreateBtn').onclick = async () => {
@@ -2131,6 +2158,39 @@ function botWaveTick(w) {
   }
   updateHud();
 }
+// ---------- 人机队友合作（2026-12-12）：合作建房没人来，队友由人机顶上 ----------
+function startBotCoop() {
+  if (G.screen !== 'menu') return;
+  G.mp = { ...freshMp(), on: true, isHost: true, coop: true, coopMap: COOP_MAP, botMate: true };
+  G.cmap = COOP_MAP;
+  refreshCmapZones();
+  toast('🤖 没等到真人，人机队友加入！', 2400);
+  setTimeout(startGame, 500);
+}
+// 人机队友每波上一座塔（第1波起，最多10座），星级随波次成长
+function botMateWaveTick(w) {
+  if (G.blocks.filter(b => b.bot).length >= 10) return;
+  const zone = cmapZones[1] || [];
+  if (!zone.length) return;
+  const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
+  const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
+  if (!free.length) return;
+  const [col, row] = free[Math.floor(G.rng() * free.length)];
+  const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
+  const type = pool[Math.floor(G.rng() * pool.length)];
+  G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
+  floatText(col + 0.5, row, '🤖', '#7dd3fc');
+}
+// 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
+setInterval(() => {
+  if (G.screen !== 'playing' || !G.mp.coop || !G.mp.botMate || !G.mp.isHost) return;
+  if (!G.monsters.some(m => m.hp > 0)) return;
+  for (const b of G.blocks) {
+    if (!b.bot || (b.cd || 0) > 0) continue;
+    b.cd = BLOCK_COOLDOWN;
+    coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star });
+  }
+}, 1500);
 function mpOnMsg(msg) {
   if (msg.from === MY_ID) return; // 自己发的回声，忽略
   if ((msg.t === 'hello' || msg.t === 'join') && G.mp.isHost && !G.mp.started) {
