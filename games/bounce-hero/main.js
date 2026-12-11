@@ -2036,44 +2036,12 @@ $('coopRoomBtn').onclick = async () => {
   }
 };
 $('coopQuickBtn').onclick = () => { SFX.click(); qmStart('coop'); };
-// 独立棋盘合作（2026-12-06 P0）：同一张经典图同种子，各守各盘，一人通关全队胜
-$('indCreateBtn').onclick = async () => {
-  SFX.click();
-  const room = Math.random().toString(36).slice(2, 6).toUpperCase();
-  try {
-    const client = await mpConnect(room, mpOnMsg);
-    G.mp = { ...freshMp(), on: true, room, isHost: true, client, coopInd: true };
-    $('mpStatus').textContent = `独立棋盘合作 ${room} · 把房间码发给好友，点「加入」`;
-    mpSend({ t: 'hello', host: true });
-  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
-};
-// 双路线对战（2026-12-06 用户定）：内置对称双路图；编辑器最近试玩过带 path2 的图则优先用
+// 双路线内置对称图：入口已撤（2026-12-12），仅作休眠 dual 分支坏图回退用
 const DUAL_MAP = { v: 1, name: '双路线竞技场', cols: 5, rows: 6,
   path: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5]],
   path2: [[4, 0], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5]],
   towerCells: [1, 2, 3].flatMap(c => [0, 1, 2, 3, 4, 5].map(r => [c, r])),
   walls: [], players: [] };
-function pickDualMap() {
-  try {
-    const raw = localStorage.getItem('bhero_custom_map');
-    if (raw) {
-      const d = JSON.parse(raw);
-      if (!validateMap(d) && Array.isArray(d.path2) && d.path2.length >= 2) return d;
-    }
-  } catch (e) {}
-  return DUAL_MAP;
-}
-$('dualCreateBtn').onclick = async () => {
-  SFX.click();
-  const map = pickDualMap();
-  const room = Math.random().toString(36).slice(2, 6).toUpperCase();
-  try {
-    const client = await mpConnect(room, mpOnMsg);
-    G.mp = { ...freshMp(), on: true, room, isHost: true, client, dual: true, coopMap: map };
-    $('mpStatus').textContent = `双路线对战 ${room} ·「${map.name}」· 把房间码发给好友，点「加入」`;
-    mpSend({ t: 'hello', host: true });
-  } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
-};
 $('mpJoinBtn').onclick = async () => {
   SFX.click();
   const room = ($('mpRoom').value || '').trim().toUpperCase();
@@ -2093,7 +2061,6 @@ const QM_LOBBY = '_lobby';
 const QM_WAIT_MS = 7000;
 const BOT_LIFE = 15;
 // 快速匹配（2026-12-12）：mode 'mp'=1V1对战 / 'coop'=合作共守；同模式的人互相匹配，7秒没人转人机
-$('qmBtn').onclick = () => { SFX.click(); qmStart('mp'); };
 $('mpQuickBtn').onclick = () => { SFX.click(); qmStart('mp'); };
 function qmStart(mode) {
   if (G.screen !== 'menu') return;

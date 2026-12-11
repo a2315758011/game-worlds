@@ -123,14 +123,15 @@ if (mapJson) {
   ok(life > 0 && life <= 15, `自定义图波次运行正常（生命=${life}）`);
 }
 
-// ---------- 9. 快速对战：无MQTT环境7秒后降级人机（2026-12-12） ----------
+// ---------- 9. 1V1快速匹配：无MQTT环境7秒后降级人机（2026-12-12） ----------
 {
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForSelector('#qmBtn', { state: 'visible', timeout: 60000 });
+  await page.waitForSelector('#mpModeCard', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(1200);
   // 屏蔽 mqtt 组件：mpConnect 立即拒绝，走「7秒没人→人机」降级路径，测试不依赖外网
   await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
-  await page.click('#qmBtn');
+  await page.click('#mpModeCard');
+  await page.click('#mpQuickBtn');
   await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.bot, null, { timeout: 20000 });
   ok(true, '快速对战7秒无人匹配→自动进入人机对战');
   await page.waitForFunction(() => window.__G.wave >= 1 && window.__G.mp.oppLife !== null && window.__G.mp.oppLife < 15, null, { timeout: 20000 });
@@ -168,16 +169,8 @@ if (mapJson) {
   ok(true, `人机队友第1波起开始建塔（现有${await page.evaluate(() => window.__G.blocks.filter(b => b.bot).length)}座）`);
 }
 
-// ---------- 12. 1V1/合作快速匹配按钮→无人转人机（2026-12-12） ----------
+// ---------- 12. 合作快速匹配按钮→无人转人机队友（2026-12-12） ----------
 {
-  await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForSelector('#mpModeCard', { state: 'visible', timeout: 60000 });
-  await page.waitForTimeout(1200);
-  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
-  await page.click('#mpModeCard');
-  await page.click('#mpQuickBtn');
-  await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.bot, null, { timeout: 20000 });
-  ok(true, '1V1快速匹配7秒无人→人机对战');
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForTimeout(1200);
   await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });

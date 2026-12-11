@@ -197,8 +197,6 @@
   }
   .modeCard:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.45); }
   .modeCard:hover { border-color: #38bdf8; }
-  .modeCard.wide { grid-column: span 2; border-color: rgba(250,204,21,0.55); }
-  .modeCard.wide b { color: #facc15; }
   .modeCard b { font-size: 15px; color: #7dd3fc; }
   .modeCard i { font-style: normal; font-size: 10.5px; color: #64748b; }
   .modeCard span.ic { font-size: 24px; }
@@ -314,11 +312,8 @@
     </div>
     <button class="big" id="startBtn">开始游戏</button>
     <div class="modeGrid">
-      <button class="modeCard wide" id="qmBtn"><span class="ic">⚡</span><b>快速对战</b><i>有人匹配真人 · 没人打人机</i></button>
       <button class="modeCard" id="mpModeCard"><span class="ic">⚔️</span><b>1V1 对战</b><i>点开输入房间码</i></button>
       <button class="modeCard" id="coopCreateBtn"><span class="ic">🤝</span><b>合作共守</b><i>两人一图共守一波怪</i></button>
-      <button class="modeCard" id="indCreateBtn"><span class="ic">🛡️</span><b>独立棋盘</b><i>各守各盘 一通全胜</i></button>
-      <button class="modeCard" id="dualCreateBtn"><span class="ic">🗡️</span><b>双路线对战</b><i>你一条路我一条路</i></button>
     </div>
     <div id="mpBox">
       <div class="row">
@@ -408,7 +403,7 @@
       const mpBox = document.getElementById('mpBox');
       const open = () => mpBox.classList.add('open');
       document.getElementById('mpModeCard').addEventListener('click', () => mpBox.classList.toggle('open'));
-      ['indCreateBtn', 'dualCreateBtn', 'mpCreateBtn', 'mpJoinBtn'].forEach(id => {
+      ['mpCreateBtn', 'mpJoinBtn'].forEach(id => {
         document.getElementById(id).addEventListener('click', open);
       });
     })();

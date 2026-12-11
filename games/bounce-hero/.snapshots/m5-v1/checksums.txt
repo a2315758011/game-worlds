@@ -1,0 +1,3 @@
+a88d4236d0181ed5b0e2356162c6d9d7  index.html
+7525ac711dceb7d2096871ebd84b3ca1  main.js
+af40cbbaffe7dcd5213e8f87ca5a7247  logic.js
