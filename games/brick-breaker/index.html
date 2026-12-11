@@ -830,7 +830,7 @@ villageObstacles.push({x:coasterCenter.x,a:34,z:coasterCenter.z,c:27});
 for(let i=0;i<34;i++){const x=-25+i*5.25;for(const z of [-157,-65]){cyl(x,2.1,z,.12,.12,4.2,parkBlue,8,ground);mesh(new THREE.SphereGeometry(.42,10,8),i%2?parkNight:parkPink,x,4.35,z,ground);}}
 for(const [x,z] of [[-20,-78],[-20,-145],[145,-78],[145,-145],[30,-65],[100,-65],[30,-157],[100,-157]]){cyl(x,2.4,z,.14,.14,4.8,gold,10,ground);mesh(new THREE.SphereGeometry(.62,12,8),parkNight,x,5,z,ground);}
 for(let i=0;i<12;i++){const x=-20+i*15.2,flag=box(x,7.2,-72,1.15,2.4,.12,i%2?parkBlue:parkRed,ground);flag.rotation.z=i%2?.18:-.18;}
-villageObstacles.push({x:64,a:94,z:-111,c:48});
+// 园区内部保持开放，允许玩家步行探索各游乐设施。
 
 const bridgeDeck=mat(0xa47b4c);
 const bridgeDeck=mat(0xa47b4c);
