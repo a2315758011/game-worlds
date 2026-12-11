@@ -1,273 +1,105 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>贾明 · 个人简历</title>
-<!--
-  设计判断：
-  1. 视觉锚点：求职文书的「正式打印件」气质——干净纸面、深藏青标题线，像一份认真排过版的纸质简历。
-  2. 主色相来源：取自钢笔墨水的深藏青（#1f3a5f），派生底色与强调色。
-  3. 色系：藏青 4 个明度层级 + 中性纸灰，写成 CSS 变量；强调色用最深层级，只落在姓名、分隔线和小标记上。
-  4. 底色节奏：屏幕上页面底为纸白（#f7f6f3），简历卡片为纯白；打印时整页纯白。两种底色为同一暖纸色相的相邻明度。
-  5. 封面：无图封面，超尺度标题锁合——姓名大字即第一眼，下方一行求职意向短句开场。
-  6. 编辑标记：取自简历装订孔的圆点符号，用于各节标题前的小圆点。
--->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f1eb">
+<meta name="description" content="贾明的个人简历与数字创作能力介绍：AIGC 漫剧制作、AI 视频内容、小游戏 Demo 与教学实践。">
+<title>贾明 — AIGC 内容创作与数字实践</title>
 <style>
-  :root {
-    --ink: #1f3a5f;        /* 藏青·最深：姓名、标题 */
-    --ink-mid: #3d5a80;    /* 藏青·中：小标题、强调 */
-    --ink-soft: #8fa3bd;   /* 藏青·浅：辅助文字 */
-    --paper: #f7f6f3;      /* 纸白·页面底 */
-    --card: #ffffff;       /* 纯白·简历面 */
-    --line: #d8dce3;       /* 细分隔线 */
-    --text: #2b2f36;       /* 正文 */
-    --muted: #6b7280;      /* 次要文字 */
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { background: var(--paper); }
-  body {
-    font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
-    color: var(--text);
-    line-height: 1.6;
-    padding: 24px 0 40px;
-  }
-  .page {
-    width: 100%;
-    max-width: 210mm;
-    margin: 0 auto;
-    background: var(--card);
-    padding: 28px 22px 32px;
-  }
-  .fill {
-    color: var(--ink-soft);
-    background: #eef1f6;
-    border-bottom: 1px dashed var(--ink-soft);
-    padding: 0 4px;
-    border-radius: 2px;
-  }
-  /* 头部 */
-  header { text-align: center; padding-bottom: 14px; border-bottom: 3px solid var(--ink); }
-  h1 {
-    font-size: 34px;
-    letter-spacing: 6px;
-    color: var(--ink);
-    font-weight: 700;
-  }
-  .intent {
-    margin-top: 6px;
-    font-size: 15px;
-    color: var(--muted);
-    letter-spacing: 1px;
-  }
-  /* 联系方式行 */
-  .contact {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px 18px;
-    margin-top: 12px;
-    font-size: 13.5px;
-    color: var(--muted);
-  }
-  /* 章节 */
-  section { margin-top: 20px; }
-  h2 {
-    font-size: 17px;
-    color: var(--ink);
-    letter-spacing: 2px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  h2::before {
-    content: "";
-    width: 9px; height: 9px;
-    border-radius: 50%;
-    background: var(--ink-mid);
-    flex: none;
-  }
-  h2::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--line);
-  }
-  /* 基本信息两列 */
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 24px;
-    font-size: 14px;
-  }
-  .info-grid .item strong { color: var(--ink-mid); font-weight: 600; margin-right: 6px; }
-  /* 经历条目 */
-  .entry { margin-bottom: 14px; }
-  .entry:last-child { margin-bottom: 0; }
-  .entry-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .entry-title { font-size: 15px; font-weight: 600; color: var(--text); }
-  .entry-date { font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .entry-sub { font-size: 13.5px; color: var(--ink-mid); margin-top: 2px; }
-  .entry ul { margin: 6px 0 0 1.2em; font-size: 14px; }
-  .entry ul li { margin-bottom: 3px; }
-  /* 技能标签 */
-  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tags span {
-    font-size: 13px;
-    color: var(--ink-mid);
-    background: #eef1f6;
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    padding: 2px 10px;
-  }
-  /* 自我评价 */
-  .summary { font-size: 14px; }
-  /* 打印 */
-  @media print {
-    body { background: #fff; padding: 0; }
-    .page { max-width: none; padding: 10mm 12mm; }
-    .fill { background: transparent; }
-  }
-  @media screen and (max-width: 600px) {
-    .page { padding: 22px 18px 26px; }
-    h1 { font-size: 28px; letter-spacing: 4px; }
-    .info-grid { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition: none !important; }
-  }
+:root{--paper:#f3f1eb;--white:#fffefa;--ink:#17211e;--muted:#68736d;--line:#dcded6;--green:#c8f169;--blue:#3459e6;--orange:#f16c43;--serif:Georgia,"Songti SC","Noto Serif SC",serif;--sans:Inter,"PingFang SC","Microsoft YaHei",sans-serif;--max:1180px}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:88px}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.65;-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}button,a{-webkit-tap-highlight-color:transparent}.shell{width:min(var(--max),calc(100% - 64px));margin:auto}
+.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:relative;z-index:3}.brand{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:800;letter-spacing:.04em}.brand-mark{width:34px;height:34px;background:var(--ink);color:var(--green);display:grid;place-items:center;border-radius:10px;font-size:17px}.nav{display:flex;gap:30px;align-items:center;font-size:12px;color:#56615b}.nav a:hover{color:var(--blue)}.nav .contact-link{background:var(--ink);color:white;padding:11px 17px;border-radius:4px}
+.hero{padding:76px 0 62px;display:grid;grid-template-columns:1.08fr .92fr;gap:52px;align-items:center;min-height:590px}.eyebrow{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.18em;font-weight:800;color:var(--muted);text-transform:uppercase}.eyebrow:before{content:"";width:28px;height:2px;background:var(--orange)}h1{font-size:clamp(64px,8.5vw,112px);line-height:.98;letter-spacing:-.075em;margin:27px 0 18px;font-weight:850}.hero-name{display:block}.hero-name em{font-family:var(--serif);font-weight:400;color:var(--blue);font-style:italic;letter-spacing:-.08em}.hero-lead{font-size:clamp(17px,2vw,21px);line-height:1.55;max-width:530px;margin:0;color:#34413b}.hero-lead strong{font-weight:750;color:var(--ink)}.hero-note{margin-top:25px;display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}.status-dot{width:8px;height:8px;border-radius:50%;background:#7ba93b;box-shadow:0 0 0 4px #dcebc3}.hero-actions{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:14px 19px;font-size:12px;font-weight:750;border:1px solid var(--ink);transition:.2s}.btn-primary{background:var(--ink);color:white}.btn-primary:hover{background:var(--blue);border-color:var(--blue);transform:translateY(-2px)}.btn-quiet:hover{background:var(--white);transform:translateY(-2px)}
+.hero-art{position:relative;min-height:430px;border-radius:5px;overflow:hidden;background:#172a37;isolation:isolate}.hero-art:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(12,26,36,.12),rgba(9,16,25,.52)),url("https://cdn.prod.website-files.com/63a2e065f5ac0c75c9233bf0/664c981b187097d514036ec6_byBrick2023-vr.jpg") center/cover;z-index:-2;transform:scale(1.01)}.hero-art:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,18,25,.8),transparent 58%);z-index:-1}.art-index{position:absolute;top:22px;left:24px;color:#fff;font:11px/1.2 monospace;letter-spacing:.18em}.art-label{position:absolute;left:26px;right:26px;bottom:25px;color:white;display:flex;align-items:end;justify-content:space-between;gap:20px}.art-label strong{display:block;font-size:24px;letter-spacing:-.04em}.art-label span{font-size:10px;letter-spacing:.16em;color:#d7e2e4}.art-stamp{width:72px;height:72px;border:1px solid rgba(255,255,255,.6);border-radius:50%;display:grid;place-items:center;font:11px monospace;transform:rotate(-12deg);flex:none}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0}.metric{padding:0 22px;border-right:1px solid var(--line)}.metric:first-child{padding-left:0}.metric:last-child{border:0}.metric strong{font-size:28px;letter-spacing:-.06em;display:block;line-height:1.15}.metric span{font-size:11px;color:var(--muted);display:block;margin-top:6px}
+.section{padding:92px 0}.section-head{display:flex;align-items:end;justify-content:space-between;gap:30px;margin-bottom:34px}.section-kicker{font:11px monospace;letter-spacing:.18em;color:var(--blue);font-weight:700}.section h2{font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-.06em;margin:10px 0 0}.section-intro{max-width:390px;color:var(--muted);font-size:13px;margin:0 0 4px}
+.work-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:18px}.work-card{background:var(--white);border:1px solid #e5e4dc;min-width:0}.work-card:first-child{grid-row:span 2}.work-visual{height:235px;position:relative;overflow:hidden;background:#101f32}.work-card:first-child .work-visual{height:320px}.visual-a{background:radial-gradient(circle at 68% 44%,#ffb56e 0 5%,transparent 20%),radial-gradient(circle at 54% 50%,#3158d7 0 12%,transparent 42%),linear-gradient(135deg,#091b2d,#132d42 55%,#e96d45)}.visual-a:before{content:"";position:absolute;width:230px;height:230px;border:1px solid rgba(255,255,255,.6);border-radius:50%;left:48%;top:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 18px rgba(255,255,255,.04),0 0 0 42px rgba(255,255,255,.035),0 0 90px #f58b54}.visual-a:after{content:"AI / STORY / MOTION";position:absolute;bottom:20px;left:24px;color:#fff;font:11px monospace;letter-spacing:.2em}.visual-b{background:linear-gradient(120deg,#d4edff,#a6c7ef 42%,#f6a16f 43%,#f4d2b4)}.visual-b:before{content:"";position:absolute;width:180%;height:100px;top:30%;left:-25%;border:22px solid rgba(255,255,255,.7);border-radius:50%;transform:rotate(-18deg);filter:drop-shadow(0 12px 12px rgba(26,59,104,.15))}.visual-b:after{content:"CUT / EDIT / DELIVER";position:absolute;right:18px;bottom:16px;font:10px monospace;letter-spacing:.15em;color:#243b58}.visual-c{background:linear-gradient(135deg,#18231f,#283f37 58%,#b5d866)}.visual-c:before{content:"";position:absolute;width:170px;height:170px;left:50%;top:50%;transform:translate(-50%,-50%) rotate(30deg);border:1px solid rgba(218,255,150,.8);box-shadow:0 0 0 18px rgba(200,241,105,.08),0 0 0 38px rgba(200,241,105,.06)}.visual-c:after{content:"PLAYABLE PROTOTYPE";position:absolute;left:20px;bottom:16px;color:#e5f6c8;font:10px monospace;letter-spacing:.14em}.visual-word{position:absolute;z-index:1;color:#fff;font-size:clamp(34px,5vw,60px);font-weight:850;letter-spacing:-.08em;left:25px;top:22px}.work-copy{padding:22px 24px 24px}.work-meta{display:flex;justify-content:space-between;gap:12px;font:10px monospace;color:var(--muted);letter-spacing:.12em}.work-copy h3{font-size:20px;margin:12px 0 7px;letter-spacing:-.04em}.work-copy p{font-size:12px;color:var(--muted);margin:0;max-width:520px}.visual-disclaimer{font-size:10px!important;margin-top:12px!important;color:#8b918a!important}
+.split{display:grid;grid-template-columns:.78fr 1.22fr;gap:80px}.skill-panel{background:var(--green);padding:30px;align-self:start}.skill-panel .mini{font:10px monospace;letter-spacing:.18em}.skill-panel h3{font-size:30px;line-height:1.12;letter-spacing:-.06em;margin:34px 0 18px;max-width:260px}.skill-panel p{font-size:12px;max-width:270px;margin:0;color:#3f4a36}.skill-list{display:flex;flex-wrap:wrap;gap:9px;margin-top:28px}.skill-list span{font-size:11px;border:1px solid rgba(23,33,30,.32);padding:8px 10px;border-radius:2px}.timeline{border-top:1px solid var(--line)}.timeline-item{display:grid;grid-template-columns:118px 1fr;gap:22px;padding:22px 0;border-bottom:1px solid var(--line)}.time{font:11px monospace;color:var(--muted);padding-top:4px}.timeline-item h3{font-size:16px;margin:0 0 5px}.timeline-item .role{font-size:11px;color:var(--blue);font-weight:700}.timeline-item p{font-size:12px;color:var(--muted);margin:9px 0 0;max-width:620px}
+.education{display:grid;grid-template-columns:1fr 1fr;gap:18px}.edu-card{background:var(--white);padding:26px;border:1px solid #e5e4dc}.edu-card .label{font:10px monospace;letter-spacing:.16em;color:var(--blue)}.edu-card h3{font-size:20px;margin:12px 0 5px}.edu-card p{font-size:12px;color:var(--muted);margin:0}
+.summary-band{background:var(--ink);color:#f6f5ee;padding:54px 58px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:30px}.summary-band .section-kicker{color:var(--green)}.summary-band h2{font-size:clamp(28px,4vw,44px);line-height:1.2;letter-spacing:-.05em;margin:12px 0 0;max-width:760px}.summary-band p{font-size:12px;color:#b8c0ba;max-width:700px;margin:18px 0 0}.summary-mark{width:82px;height:82px;border-radius:50%;background:var(--green);color:var(--ink);display:grid;place-items:center;font:12px monospace;transform:rotate(-10deg)}
+.footer{padding:38px 0 44px;display:flex;justify-content:space-between;gap:24px;align-items:center;color:var(--muted);font-size:11px}.footer strong{color:var(--ink)}.footer-links{display:flex;gap:20px}.footer a:hover{color:var(--blue)}
+@media(max-width:800px){.shell{width:min(100% - 40px,var(--max))}.nav{gap:16px}.hero{grid-template-columns:1fr;gap:28px;padding:55px 0 40px;min-height:auto}.hero-art{min-height:340px}.metrics{grid-template-columns:repeat(2,1fr);gap:20px 0}.metric:nth-child(2){border-right:0}.metric:nth-child(3){padding-left:0}.section{padding:68px 0}.work-grid{grid-template-columns:1fr}.work-card:first-child{grid-row:auto}.work-card:first-child .work-visual{height:270px}.split{grid-template-columns:1fr;gap:32px}.skill-panel{max-width:none}.summary-band{padding:38px 30px}.summary-mark{width:64px;height:64px}}
+@media(max-width:520px){.shell{width:calc(100% - 32px)}.topbar{height:64px}.nav a:not(.contact-link){display:none}.brand{font-size:12px}.hero{padding-top:44px}h1{font-size:68px}.hero-art{min-height:280px}.art-label strong{font-size:19px}.metrics{padding:18px 0}.metric{padding:0 12px}.metric strong{font-size:24px}.section-head{display:block}.section-intro{margin-top:16px}.work-visual,.work-card:first-child .work-visual{height:220px}.work-copy{padding:18px}.timeline-item{grid-template-columns:78px 1fr;gap:12px}.education{grid-template-columns:1fr}.summary-band{grid-template-columns:1fr;padding:30px 22px}.summary-mark{display:none}.footer{align-items:flex-start;flex-direction:column}.footer-links{flex-wrap:wrap}}
+@media print{body{background:#fff;color:#111}.shell{width:100%;max-width:none}.topbar,.hero-actions,.footer-links{display:none!important}.hero{min-height:0;padding:20px 0 25px;grid-template-columns:1.2fr .8fr;gap:20px}.hero-art{min-height:220px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hero h1{font-size:58px}.metrics{padding:12px 0}.section{padding:28px 0;break-inside:avoid}.work-grid{grid-template-columns:1fr 1fr}.work-card:first-child{grid-row:auto}.work-card:first-child .work-visual,.work-visual{height:145px}.split{grid-template-columns:.7fr 1.3fr;gap:25px}.skill-panel,.summary-band,.work-visual{print-color-adjust:exact;-webkit-print-color-adjust:exact}.summary-band{padding:25px;break-inside:avoid}.footer{padding:15px 0}.timeline-item{padding:12px 0}a{color:inherit}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
-<body data-visualization-style="general-editorial">
-<div class="page">
-  <header>
-    <h1>贾明</h1>
-    <p class="intent">求职意向：<span class="fill">待定（如：AIGC 内容制作 / 新媒体运营）</span></p>
-    <div class="contact">
-      <span>电话：17679118293</span>
-      <span>邮箱：2315758011@qq.com</span>
-      <span>现居：萍乡市安源区</span>
-    </div>
-  </header>
+<body>
+<div class="shell">
+  <nav class="topbar" aria-label="主导航">
+    <a class="brand" href="#top"><span class="brand-mark">J.</span><span>JAMING / PERSONAL PROFILE</span></a>
+    <div class="nav"><a href="#work">作品实践</a><a href="#experience">经历</a><a href="#skills">能力</a><a class="contact-link" href="mailto:2315758011@qq.com">联系我 ↗</a></div>
+  </nav>
 
-  <section>
-    <h2>基本信息</h2>
-    <div class="info-grid">
-      <div class="item"><strong>性别</strong>男</div>
-      <div class="item"><strong>出生年月</strong>1998年12月</div>
-      <div class="item"><strong>学历</strong>全日制大专（4+1）</div>
-      <div class="item"><strong>毕业院校</strong>江西医药学院</div>
-      <div class="item"><strong>专业</strong>生物制药</div>
-      <div class="item"><strong>工作年限</strong>5 年（含创业与实习）</div>
-      <div class="item"><strong>到岗时间</strong><span class="fill">待填</span></div>
-    </div>
-  </section>
+  <main id="top">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">AIGC CREATOR · DIGITAL PRACTICE</div>
+        <h1><span class="hero-name">你好，</span><span class="hero-name"><em>我是贾明。</em></span></h1>
+        <p class="hero-lead"><strong>把创意变成内容，把想法做成作品。</strong><br>专注 AIGC 漫剧制作与教学，具备 AI 视频内容制作、小游戏 Demo 实践，以及从内容生产到运营执行的跨领域经验。</p>
+        <div class="hero-note"><span class="status-dot"></span>持续学习与实践 · 萍乡 / 可沟通到岗时间</div>
+        <div class="hero-actions"><a class="btn btn-primary" href="#work">查看能力与实践 <span>↘</span></a><a class="btn btn-quiet" href="mailto:2315758011@qq.com">邮件联系 <span>↗</span></a></div>
+      </div>
+      <div class="hero-art" role="img" aria-label="蓝橙色数字创意视觉氛围图">
+        <div class="art-index">VISUAL STUDY / 001</div>
+        <div class="art-label"><div><strong>CREATIVE IN MOTION</strong><span>AI CONTENT · STORY · INTERACTION</span></div><div class="art-stamp">MAKE<br>IT REAL</div></div>
+      </div>
+    </section>
 
-  <section>
-    <h2>工作经历</h2>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">嘉耀创影 · AIGC 漫剧制作导师（教培）</span>
-        <span class="entry-date"><span class="fill">时间待填</span> · 1 年</span>
-      </div>
-      <ul>
-        <li>负责 AIGC 漫剧制作课程的教学与学员指导，把 AI 绘图、剧本分镜到成片输出的完整流程讲透、带会。</li>
-        <li>参与漫剧内容的推广与挂载运营，熟悉从内容制作到分发变现的完整链路。</li>
-        <li>既是内容生产者也是培训者：自己能做出完整漫剧作品，还能把方法教给零基础学员，具备内容与表达双重能力。</li>
-      </ul>
+    <div class="metrics" aria-label="经历概览">
+      <div class="metric"><strong>5 年</strong><span>多领域工作与实践经历</span></div>
+      <div class="metric"><strong>1 年</strong><span>AIGC 漫剧教学与制作</span></div>
+      <div class="metric"><strong>2 年</strong><span>游泳教学与安全服务</span></div>
+      <div class="metric"><strong>全流程</strong><span>内容制作 · 教学 · 执行</span></div>
     </div>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">个人创业 · 油炸小吃店</span>
-        <span class="entry-date"><span class="fill">时间待填</span> · 疫情期间</span>
-      </div>
-      <ul>
-        <li>独立完成选品、选址、采购、制作与售卖的全流程经营，直接对成本和营收负责。</li>
-        <li>在疫情环境下从零跑通一门小生意，锻炼了抗压能力、成本意识和动手落地的执行力。</li>
-      </ul>
-    </div>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">电商网店经营 · 淘宝 / 闲鱼</span>
-        <span class="entry-date"><span class="fill">时间待填</span></span>
-      </div>
-      <ul>
-        <li>独立运营淘宝、闲鱼网店，覆盖选品、上架、客服到成交的完整流程。</li>
-        <li>熟悉线上店铺的流量逻辑和交易规则，具备一手电商实操经验。</li>
-      </ul>
-    </div>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">游泳教练 / 救生员（杭州）</span>
-        <span class="entry-date"><span class="fill">时间待填</span> · 2 年</span>
-      </div>
-      <p class="entry-sub">M7 健身公馆（含分店）· 游泳教练；菲练体育中心 · 救生员兼兼职教练</p>
-      <ul>
-        <li>负责学员游泳教学与水上安全监护，长期保持高强度、高责任心的服务状态。</li>
-        <li>擅长把动作拆解成学员听得懂、学得会的步骤，沟通与教学能力强。</li>
-      </ul>
-    </div>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">江西聚仁堂药业 · 工艺员（实习）</span>
-        <span class="entry-date"><span class="fill">时间待填</span> · 1 年</span>
-      </div>
-      <ul>
-        <li>参与生产车间的工艺执行与记录，熟悉规范化流程和标准作业要求。</li>
-        <li>养成了细致、按规程办事的职业习惯。</li>
-      </ul>
-    </div>
-  </section>
 
-  <section>
-    <h2>技能证书</h2>
-    <div class="tags">
-      <span>AIGC 漫剧制作（可教学）</span>
-      <span>AI 视频切片制作</span>
-      <span>小游戏 Demo 开发</span>
-      <span>游泳教学<span class="fill">（证书待填）</span></span>
-      <span class="fill">其他证书待填</span>
-    </div>
-  </section>
-
-  <section>
-    <h2>教育背景</h2>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">江西医药学院 · 生物制药</span>
-        <span class="entry-date">2019.09 – 2024.06</span>
+    <section class="section" id="work">
+      <div class="section-head"><div><div class="section-kicker">01 / SELECTED PRACTICE</div><h2>作品方向与实践</h2></div><p class="section-intro">以真实做过的工作和实践为基础，展示能力覆盖面。视觉画面为方向示意，不代表已发布的个人成片或项目截图。</p></div>
+      <div class="work-grid">
+        <article class="work-card">
+          <div class="work-visual visual-a"><span class="visual-word">AI STORY</span></div>
+          <div class="work-copy"><div class="work-meta"><span>01 / AIGC PRODUCTION</span><span>CONTENT</span></div><h3>AIGC 漫剧制作与教学</h3><p>参与漫剧课程教学与学员指导，覆盖 AI 绘图、剧本拆解、分镜设计到成片输出；能够独立制作，也能将流程拆解成零基础学员可理解的步骤。</p><p class="visual-disclaimer">能力方向示意图 · 非个人作品截图</p></div>
+        </article>
+        <article class="work-card">
+          <div class="work-visual visual-b"><span class="visual-word">VIDEO</span></div>
+          <div class="work-copy"><div class="work-meta"><span>02 / SHORT-FORM</span><span>EDITING</span></div><h3>AI 视频切片制作</h3><p>熟悉素材处理、内容拆分与短视频成片流程，能围绕传播需求完成视频切片制作。</p><p class="visual-disclaimer">能力方向示意图 · 非个人作品截图</p></div>
+        </article>
+        <article class="work-card">
+          <div class="work-visual visual-c"><span class="visual-word">PLAY</span></div>
+          <div class="work-copy"><div class="work-meta"><span>03 / GAME DEMO</span><span>PROTOTYPE</span></div><h3>小游戏 Demo 开发</h3><p>有独立完成小游戏 Demo 的实践，能够把初步想法转化为可体验的交互原型，理解玩法与实现之间的衔接。</p><p class="visual-disclaimer">能力方向示意图 · 非个人作品截图</p></div>
+        </article>
       </div>
-      <ul>
-        <li>全日制大专（4+1），生物制药专业</li>
-      </ul>
-    </div>
-  </section>
+    </section>
 
-  <section>
-    <h2>项目与作品</h2>
-    <div class="entry">
-      <div class="entry-head">
-        <span class="entry-title">AI 内容制作实践</span>
-        <span class="entry-date">持续进行</span>
+    <section class="section" id="skills">
+      <div class="section-head"><div><div class="section-kicker">02 / CAPABILITIES</div><h2>能做什么</h2></div><p class="section-intro">不仅会使用工具，也有把流程讲清楚、带着别人完成任务，以及独立推进实际工作的经验。</p></div>
+      <div class="split">
+        <aside class="skill-panel"><div class="mini">CORE STRENGTH / 01</div><h3>从制作到教学，从想法到执行。</h3><p>能够独立推进任务，也能把复杂步骤拆成清晰、可操作的流程。</p><div class="skill-list"><span>AIGC 漫剧</span><span>AI 绘图</span><span>剧本分镜</span><span>视频切片</span><span>小游戏 Demo</span><span>课程教学</span></div></aside>
+        <div class="timeline" id="experience">
+          <article class="timeline-item"><div class="time">近 1 年</div><div><h3>嘉耀创影</h3><div class="role">AIGC 漫剧制作导师 · 教培</div><p>负责 AIGC 漫剧课程教学和学员指导；讲解 AI 绘图、剧本分镜、成片输出流程，并参与内容推广与挂载运营。</p></div></article>
+          <article class="timeline-item"><div class="time">约 2 年</div><div><h3>M7 健身公馆 / 菲练体育中心</h3><div class="role">游泳教练 / 救生员 · 杭州</div><p>负责游泳教学、水上安全监护与学员指导，擅长将动作拆解成容易理解和练习的步骤。</p></div></article>
+          <article class="timeline-item"><div class="time">创业实践</div><div><h3>个人创业 · 油炸小吃店</h3><div class="role">独立经营</div><p>独立完成选品、选址、采购、制作与售卖，承担日常经营执行。</p></div></article>
+          <article class="timeline-item"><div class="time">电商实践</div><div><h3>淘宝 / 闲鱼网店经营</h3><div class="role">店铺运营</div><p>独立处理选品、商品上架、客户沟通与成交环节，熟悉线上交易基本流程。</p></div></article>
+          <article class="timeline-item"><div class="time">约 1 年</div><div><h3>江西聚仁堂药业</h3><div class="role">工艺员 · 实习</div><p>参与生产工艺执行与记录，熟悉规范化流程和标准作业要求。</p></div></article>
+        </div>
       </div>
-      <ul>
-        <li>熟练使用 AI 工具制作短视频切片，能独立完成素材处理到成片输出。</li>
-        <li>独立完成过小游戏 Demo 的开发，具备把想法快速做成可玩原型的能力。</li>
-      </ul>
-    </div>
-  </section>
+    </section>
 
-  <section>
-    <h2>自我评价</h2>
-    <p class="summary">五年间横跨教培、体育、餐饮和制造业，每一段都干出了结果：能教课、能创业、能带学员，也能沉下心按规程做事。近两年深耕 AI 内容制作，从漫剧成片到视频切片、小游戏原型都能独立交付——学东西快、上手能力强，缺的只是一个合适的舞台。</p>
-  </section>
+    <section class="section">
+      <div class="section-head"><div><div class="section-kicker">03 / EDUCATION & PROFILE</div><h2>教育背景与个人信息</h2></div></div>
+      <div class="education">
+        <article class="edu-card"><div class="label">EDUCATION</div><h3>江西医药学院</h3><p>生物制药 · 全日制大专（4+1）<br>2019.09 — 2024.06</p></article>
+        <article class="edu-card"><div class="label">PERSONAL PROFILE</div><h3>贾明 · 个人简历</h3><p>1998 年 12 月生 · 男<br>现居：萍乡市安源区<br>求职意向：可根据岗位方向进一步明确<br>到岗时间：面议</p></article>
+      </div>
+    </section>
+
+    <section class="summary-band">
+      <div><div class="section-kicker">04 / ABOUT ME</div><h2>跨过不同领域，最终把重心放在 AI 内容创作与数字实践。</h2><p>有教培、体育、餐饮、制造业与电商实践经历。近两年持续接触 AI 内容制作，既能动手完成内容，也有教学、沟通和独立执行经验。希望在实际项目中持续提升，把创意稳定地转化为可交付的成果。</p></div>
+      <div class="summary-mark">JAMING<br>2026</div>
+    </section>
+  </main>
+  <footer class="footer"><div><strong>贾明 / JAMING</strong><br>电话：17679118293　·　邮箱：2315758011@qq.com</div><div class="footer-links"><a href="mailto:2315758011@qq.com">发送邮件 ↗</a><a href="#top">返回顶部 ↑</a></div></footer>
 </div>
 </body>
 </html>
