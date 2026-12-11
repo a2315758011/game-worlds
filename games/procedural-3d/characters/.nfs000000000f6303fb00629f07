@@ -1,6 +1,0 @@
-{
-  "chars": [
-    { "id": "sweetgirl", "name": "甜美少女", "style": "甜美 · 双马尾蓬蓬裙", "file": "characters/sweetgirl.js", "v": 1, "size": "约3KB", "color": "ff8fb5" },
-    { "id": "princess", "name": "梦幻公主", "style": "梦幻 · 公主裙与星之杖", "file": "characters/princess.js", "v": 1, "size": "约3KB", "color": "b48ce8" }
-  ]
-}
