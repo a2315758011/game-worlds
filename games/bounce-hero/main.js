@@ -454,6 +454,7 @@ function startWave(w, fromNet) {
   const bossW = isBossWave(w);
   toast(bossW ? `⚠️ 第 ${w} 波 · ${G.waveQueue.some(m => m.bossType) ? BOSSES[G.waveQueue.find(m => m.bossType).bossType].icon + BOSSES[G.waveQueue.find(m => m.bossType).bossType].name + ' 来了！' : 'BOSS 来了！'}` : `第 ${w} 波开始`, 1400);
   if (G.mp.coop && G.mp.isHost) mpSend({ t: 'wave', w });
+  if (G.mp.bot) botWaveTick(w);
   updateHud();
 }
 function endWave() {
@@ -1647,7 +1648,7 @@ function resetGame() {
   $('upgradeOv').classList.add('hide');
   $('relicOv').classList.add('hide');
   $('evoOv').classList.add('hide');
-  G.mp.over = false; G.mp.oppLife = null; G.mp.oppWave = null; G.mp.mateDead = false;
+  G.mp.over = false; G.mp.oppLife = G.mp.bot ? BOT_LIFE : null; G.mp.oppWave = null; G.mp.mateDead = false;
   // 开局发球：自定义地图画了玩家位置时，每人一颗、只在各自区域内随机出现；经典模式按 START_BALLS
   // （2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
   // 合作模式：只发自己那颗球，队友的球队友自己发
@@ -1715,7 +1716,7 @@ function finish(win) {
     : null;
   $('resTitle').textContent = win ? '🏆 通关胜利！' : '💀 基地失守';
   $('resTitle').style.color = win ? '#fbbf24' : '#f43f5e';
-  $('resSub').textContent = G.cmap ? `自定义地图「${G.cmap.name}」` : (G.endless ? '♾️ 无尽模式' : '经典 15 波');
+  $('resSub').textContent = G.cmap ? `自定义地图「${G.cmap.name}」` : (G.endless ? '♾️ 无尽模式' : G.mp.bot ? '⚡ 人机对战' : '经典 15 波');
   // 敌人战斗统计（OVERNIGHT-002 G7）：本局各兵种击杀/漏过
   const c0 = G._codex0 || { kills: {}, leaked: {} };
   const eTypes = new Set([...Object.keys(G.codex.kills), ...Object.keys(G.codex.leaked)]);
@@ -1873,7 +1874,7 @@ function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY) |
 function recordMatch(win) {
   try {
     const arr = loadStats();
-    const mode = G.cmap ? '自定义图' : G.endless ? '无尽' : G.mp.coop ? '合作' : G.mp.coopInd ? '独立合作' : G.mp.dual ? '双路线' : G.mp.on ? '1V1' : '经典';
+    const mode = G.cmap ? '自定义图' : G.endless ? '无尽' : G.mp.coop ? '合作' : G.mp.coopInd ? '独立合作' : G.mp.dual ? '双路线' : G.mp.bot ? '人机' : G.mp.on ? '1V1' : '经典';
     arr.push({
       t: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
       mode, wave: G.wave, kills: G.kills, win: win ? 1 : 0, life: G.life,
@@ -1976,7 +1977,7 @@ function mpSend(o) {
 }
 // 联机状态统一出口：7 处复制粘贴的字面量收敛成一个构造函数，新增字段只改这里
 function freshMp() {
-  return { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
+  return { on: false, room: '', isHost: false, oppLife: null, oppWave: null, client: null, over: false, coop: false, coopInd: false, dual: false, bot: false, mateDead: false, myIdx: 0, coopMap: null, snapT: 0, started: false };
 }
 function mpLeave() {
   mpSend({ t: 'leave' });
@@ -2054,6 +2055,82 @@ $('mpJoinBtn').onclick = async () => {
     $('mpStatus').textContent = `已加入 ${room}，等待开始…`;
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
 };
+
+// ---------- 快速对战（2026-12-12）：MQTT大厅匹配真人，7秒没人就人机 ----------
+// 大厅主题：所有人往 bhero/_lobby 广播 {t:'qm'}；收到别人qm回一声自己的qm（错峰进场也能互相看见）；
+// 双方都看见彼此后按 id 字典序定房主，房主建房并把房间码 {t:'qm_room'} 发回大厅，对方收码加入走既有1V1流程。
+const QM_LOBBY = '_lobby';
+const QM_WAIT_MS = 7000;
+const BOT_LIFE = 15;
+$('qmBtn').onclick = () => { SFX.click(); qmStart(); };
+function qmStart() {
+  if (G.screen !== 'menu') return;
+  toast('⚡ 正在匹配对手，最多等 7 秒…', 2600);
+  let matched = false, client = null;
+  const lobbyMsg = (msg) => {
+    if (msg.from === MY_ID || matched) return;
+    if (msg.t === 'qm') {
+      try { client && client.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID })); } catch (e) {}
+      if (msg.from && MY_ID < msg.from) { matched = true; qmHost(client, msg.from); }
+    } else if (msg.t === 'qm_room' && msg.to === MY_ID && msg.room) {
+      matched = true; qmJoin(msg.room);
+    }
+  };
+  mpConnect(QM_LOBBY, lobbyMsg).then(c => {
+    client = c;
+    try { c.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID })); } catch (e) {}
+  }).catch(() => { client = null; });
+  setTimeout(() => {
+    if (matched) return;
+    try { client && client.end(true); } catch (e) {}
+    startBotMatch();
+  }, QM_WAIT_MS);
+}
+function qmHost(lobbyClient, peerId) {
+  // 字典序小者当房主：建房→大厅广播房间码→对方 join 后走既有 seed 流程
+  const room = Math.random().toString(36).slice(2, 6).toUpperCase();
+  mpConnect(room, mpOnMsg).then(roomClient => {
+    G.mp = { ...freshMp(), on: true, room, isHost: true, client: roomClient };
+    try { lobbyClient.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm_room', room, to: peerId, from: MY_ID })); } catch (e) {}
+    setTimeout(() => { try { lobbyClient.end(true); } catch (e) {} }, 1500);
+    // 10秒没人进来就降级人机，别让玩家干等
+    setTimeout(() => {
+      if (G.mp.on && G.mp.isHost && !G.mp.started && G.screen === 'menu') {
+        try { roomClient.end(true); } catch (e) {}
+        G.mp = freshMp();
+        startBotMatch();
+      } else if (!G.mp.started) {
+        try { roomClient.end(true); } catch (e) {}
+      }
+    }, 10000);
+  }).catch(() => startBotMatch());
+}
+function qmJoin(room) {
+  mpConnect(room, mpOnMsg).then(client => {
+    G.mp = { ...freshMp(), on: true, room, client };
+    mpSend({ t: 'join' });
+    toast('⚡ 匹配到对手！', 1800);
+  }).catch(() => startBotMatch());
+}
+function startBotMatch() {
+  if (G.screen !== 'menu') return;
+  G.mp = { ...freshMp(), on: true, bot: true, oppLife: BOT_LIFE, oppWave: null };
+  toast('🤖 没等到真人，人机对战开始！', 2400);
+  setTimeout(startGame, 500);
+}
+// 人机波次推进：与玩家同波，前期少漏后期多漏，带随机方差（约10~14波间倒下）
+function botWaveTick(w) {
+  G.mp.oppWave = w;
+  const dmg = Math.max(1, Math.round(0.4 + w * 0.14 + (G.rng() - 0.4) * 1.6));
+  G.mp.oppLife = Math.max(0, G.mp.oppLife - dmg);
+  if (G.mp.oppLife <= 0 && !G.mp.over) {
+    G.mp.over = true;
+    toast('🤖 人机倒下了！', 1600);
+    setTimeout(() => finish(true), 700);
+    return;
+  }
+  updateHud();
+}
 function mpOnMsg(msg) {
   if (msg.from === MY_ID) return; // 自己发的回声，忽略
   if ((msg.t === 'hello' || msg.t === 'join') && G.mp.isHost && !G.mp.started) {

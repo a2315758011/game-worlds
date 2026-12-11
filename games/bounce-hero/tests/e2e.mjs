@@ -123,6 +123,23 @@ if (mapJson) {
   ok(life > 0 && life <= 15, `自定义图波次运行正常（生命=${life}）`);
 }
 
+// ---------- 9. 快速对战：无MQTT环境7秒后降级人机（2026-12-12） ----------
+{
+  await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('#qmBtn', { state: 'visible', timeout: 60000 });
+  await page.waitForTimeout(1200);
+  // 屏蔽 mqtt 组件：mpConnect 立即拒绝，走「7秒没人→人机」降级路径，测试不依赖外网
+  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
+  await page.click('#qmBtn');
+  await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.bot, null, { timeout: 20000 });
+  ok(true, '快速对战7秒无人匹配→自动进入人机对战');
+  await page.waitForFunction(() => window.__G.wave >= 1 && window.__G.mp.oppLife !== null && window.__G.mp.oppLife < 15, null, { timeout: 20000 });
+  const botLife1 = await page.evaluate(() => window.__G.mp.oppLife);
+  ok(botLife1 >= 13 && botLife1 <= 14, `人机第1波同步掉血（人机生命=${botLife1}，应为13~14）`);
+  const oppHud = (await page.textContent('#hudOpp')).trim();
+  ok(oppHud.length > 0 && oppHud !== '-', `对手HUD芯片显示人机生命（HUD=${oppHud}）`);
+}
+
 // ---------- 汇总 ----------
 console.log('=== E2E 结果 ===');
 console.log(results.join('\n'));
