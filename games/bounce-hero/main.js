@@ -1741,22 +1741,7 @@ function finish(win) {
   resultEl.classList.remove('hide');
 }
 $('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; refreshCmapZones(); startGame(); };
-// 自定义关卡：从 localStorage 读编辑器传来的地图
-$('customBtn').onclick = () => {
-  SFX.click();
-  try {
-    const raw = localStorage.getItem('bhero_custom_map');
-    if (!raw) { toast('还没有地图数据，请先在地图编辑器里画一张并点「试玩」', 2600); return; }
-    const data = JSON.parse(raw);
-    const err = validateMap(data);
-    if (err) { toast('地图数据有问题：' + err, 2600); return; }
-    G.mp.on = false;
-    G.cmap = data;
-    refreshCmapZones();
-    startGame();
-    toast(`🗺 自定义「${data.name}」：怪物沿黄线走，绿格才能摆塔`, 3200);
-  } catch (e) { toast('地图数据读取失败', 2000); }
-};
+// 自定义关卡入口已按用户 2026-12-11 要求移除；编辑器「试玩」仍走 ?map=1 进游戏
 $('restartBtn').onclick = () => {
   SFX.click();
   if (G.mp.on) {
@@ -2008,18 +1993,10 @@ $('mpCreateBtn').onclick = async () => {
     mpSend({ t: 'hello', host: true });
   } catch (e) { $('mpStatus').textContent = '联机失败：' + e.message; }
 };
-// 合作房间：优先用编辑器最近试玩的图（需≥2块玩家区域），否则用内置合作地图
+// 合作房间：固定用内置合作地图（用户 2026-12-11 定：编辑器试玩图不再自动顶掉合作地图）
 $('coopCreateBtn').onclick = async () => {
   SFX.click();
-  let map = null;
-  try {
-    const raw = localStorage.getItem('bhero_custom_map');
-    if (raw) {
-      const d = JSON.parse(raw);
-      if (!validateMap(d) && Array.isArray(d.playerAreas) && d.playerAreas.length >= 2) map = d;
-    }
-  } catch (e) {}
-  if (!map) map = COOP_MAP;
+  const map = COOP_MAP;
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
   try {
     const client = await mpConnect(room, mpOnMsg);
