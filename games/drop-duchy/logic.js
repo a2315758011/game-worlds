@@ -1,7 +1,7 @@
 // logic.js — 方块公国纯逻辑引擎（可被测试直接 import，不碰 DOM）
-import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET } from './data.js';
 
-export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS };
+export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET };
 
 export function mulberry32(a) {
   return function () {
@@ -17,11 +17,12 @@ export function newState(factionId, seed = (Date.now() % 2147483647) + 1) {
   const s = {
     v: 1, faction: factionId, seed, rng: seed,
     turn: 1, grid: Array(ROWS * COLS).fill(null),
-    res: { food: 0, wood: 0, gold: 0, stone: 0, ...f.start },
+    res: { food: 0, wood: 0, gold: 0, stone: 0, pop: 0, ...f.start },
     pros: 0, score: 0,
     buildings: [], deck: [...f.deck], discard: [], hand: [], offers: null,
-    research: [], questIdx: 0, acc: { food: 0, wood: 0, gold: 0, stone: 0 }, built: 0,
-    piece: null, rush: false, phase: 'play', result: null,
+    research: [], questIdx: 0, acc: { food: 0, wood: 0, gold: 0, stone: 0, pop: 0 }, built: 0,
+    upgrades: {}, // 卡牌升级等级：{ cardId: 1..2 }
+    piece: null, rush: false, rushMul: 1, phase: 'play', result: null,
     events: [], // 本回合事件，供 UI 播放动画/音效
   };
   shuffleDeck(s);
@@ -115,7 +116,7 @@ function clearRows(s) {
         const cell = s.grid[idx(c, r)];
         const resKey = TERRAIN[cell.t].res;
         gainRes(s, resKey, 1);
-        addPros(s, 1);
+        addPros(s, s.research.includes('festival') ? 2 : 1); // 嘉年华：每格繁荣+1
         s.score += 2;
       }
       addPros(s, 5); // 整行消除额外+5繁荣
@@ -165,9 +166,17 @@ export function buildingOutput(s, b) {
   if (b.bid === 'farm' && s.research.includes('deep_farming')) out.food += 1;
   if (b.bid === 'sawmill' && s.research.includes('deep_wood')) out.wood += 1;
   if (b.bid === 'market' && s.research.includes('minting')) out.gold += 1;
-  if (s.rush) for (const k in out) out[k] *= 2;
+  if (b.bid === 'quarry' && s.research.includes('masonry')) out.stone += 1;
+  if (b.bid === 'cottage' && s.research.includes('urbanization')) out.pop += 1;
+  const lvl = b.lvl || 0; // 卡牌升级：每级所有产出+1
+  if (lvl > 0) for (const k in out) out[k] += lvl;
+  const mul = s.rush ? (s.rushMul || 2) : 1;
+  if (mul > 1) for (const k in out) out[k] *= mul;
   return out;
 }
+
+// 手牌上限：档案馆研究后+1
+export function handMax(s) { return HAND_MAX + (s.research.includes('archive') ? 1 : 0); }
 
 // ---------- 回合推进 ----------
 function production(s) {
@@ -210,7 +219,7 @@ function questDone(s, q) {
 export function endTurn(s) {
   if (s.events.length > 12) s.events.splice(0, s.events.length - 12); // 事件封顶，防存档膨胀
   production(s);
-  s.rush = false;
+  s.rush = false; s.rushMul = 1;
   questCheck(s);
   if (s.pros >= TARGET) { gameOver(s, 'win'); return; }
   if (s.turn >= MAX_TURNS) { gameOver(s, 'time'); return; } // 最后一回合不再发牌，防牌蒸发
@@ -231,7 +240,7 @@ export function pickOffer(s, i) {
   if (!s.offers || s.phase !== 'play') return false;
   const card = s.offers[i];
   if (!card) return false;
-  if (s.hand.length < HAND_MAX) s.hand.push(card);
+  if (s.hand.length < handMax(s)) s.hand.push(card);
   else s.discard.push(card); // 手牌满则进弃牌堆
   s.offers.forEach((c, j) => { if (j !== i) s.discard.push(c); }); // 未选的回弃牌堆
   s.offers = null;
@@ -245,6 +254,7 @@ export function playCard(s, handIdx, target) {
   const card = CARDS[cardId];
   if (!card) return false;
   const ev = s.events;
+  const upg = s.upgrades[cardId] || 0;
   if (card.type === 'building') {
     const bid = card.bid;
     const cost = costOf(s, bid);
@@ -252,8 +262,16 @@ export function playCard(s, handIdx, target) {
     const { c, r } = target;
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS || s.grid[idx(c, r)] || s.buildings.some(b => b.c === c && b.r === r)) return false;
     pay(s, cost);
-    s.buildings.push({ bid, c, r });
+    s.buildings.push({ bid, c, r, lvl: upg });
     addPros(s, BUILDINGS[bid].pros);
+    if (s.research.includes('engineering')) addPros(s, 2); // 工程学：每座建筑建成额外+2繁荣
+    // 建筑组合：与相邻建筑成对触发额外繁荣
+    for (const [nc, nr] of neighbors(c, r)) {
+      const nb = s.buildings.find(x => x.c === nc && x.r === nr);
+      if (!nb) continue;
+      const combo = COMBOS.find(m => (m.a === bid && m.b === nb.bid) || (m.a === nb.bid && m.b === bid));
+      if (combo) { addPros(s, combo.pros); ev.push({ e: 'combo', name: combo.name }); }
+    }
     s.built++;
     s.hand.splice(handIdx, 1);
     s.discard.push(cardId);
@@ -261,21 +279,71 @@ export function playCard(s, handIdx, target) {
     questCheck(s);
     return true;
   }
-  // 行动牌
-  if (cardId === 'c_swap') { if (!s.piece) return false; spawnPiece(s); }
-  else if (cardId === 'c_morph') { if (!s.piece) return false; s.piece.t = 'grass'; }
-  else if (cardId === 'c_rush') { s.rush = true; }
+  // 行动牌（升级后效果增强）
+  if (cardId === 'c_swap') { if (!s.piece) return false; spawnPiece(s); if (upg) addPros(s, 1); }
+  else if (cardId === 'c_morph') { if (!s.piece) return false; s.piece.t = 'grass'; if (upg) addPros(s, 2); }
+  else if (cardId === 'c_ore') { if (!s.piece) return false; s.piece.t = 'ore'; if (upg) addPros(s, 2); }
+  else if (cardId === 'c_rush') { s.rush = true; s.rushMul = upg ? 3 : 2; }
+  else if (cardId === 'c_bless') { addPros(s, upg ? 8 : 5); }
   else if (cardId === 'c_demolish') {
     if (!target) return false;
     const { c, r } = target;
     const cell = cellAt(s, c, r);
     if (!cell || s.buildings.some(b => b.c === c && b.r === r)) return false;
     s.grid[idx(c, r)] = null;
-    gainRes(s, TERRAIN[cell.t].res, 1);
+    gainRes(s, TERRAIN[cell.t].res, upg ? 2 : 1);
+  } else if (cardId === 'c_remodel') {
+    if (!target) return false;
+    const cell = cellAt(s, target.c, target.r);
+    if (!cell || s.buildings.some(b => b.c === target.c && b.r === target.r)) return false;
+    const others = Object.keys(TERRAIN).filter(t => t !== cell.t);
+    s.grid[idx(target.c, target.r)] = { t: pick(s, others) };
   } else return false;
   s.hand.splice(handIdx, 1);
   s.discard.push(cardId);
   ev.push({ e: 'action', card: cardId });
+  return true;
+}
+
+// ---------- 市场 ----------
+export function tradeSell(s, key) {
+  if (s.phase !== 'play' || key === 'gold' || key === 'pop') return false;
+  if (s.res[key] === undefined || s.res[key] < MARKET.sell_n) return false;
+  s.res[key] -= MARKET.sell_n;
+  gainRes(s, 'gold', s.research.includes('trade_routes') ? MARKET.sell_gain_trade : MARKET.sell_gain);
+  s.events.push({ e: 'market' });
+  return true;
+}
+export function tradeBuy(s, key) {
+  if (s.phase !== 'play' || key === 'gold' || key === 'pop') return false;
+  if (s.res[key] === undefined || s.res.gold < MARKET.buy_cost) return false;
+  s.res.gold -= MARKET.buy_cost;
+  gainRes(s, key, MARKET.buy_n);
+  s.events.push({ e: 'market' });
+  return true;
+}
+export function marketBuyCard(s) {
+  if (s.phase !== 'play' || s.res.gold < MARKET.card_price) return false;
+  s.res.gold -= MARKET.card_price;
+  const cid = pick(s, Object.keys(CARDS));
+  if (s.hand.length < handMax(s)) s.hand.push(cid); else s.discard.push(cid);
+  s.events.push({ e: 'market', card: cid });
+  return true;
+}
+export function marketSellCard(s, deckIdx) {
+  if (s.phase !== 'play' || !Number.isInteger(deckIdx) || deckIdx < 0 || deckIdx >= s.deck.length) return false;
+  s.res.gold += MARKET.sell_card;
+  s.deck.splice(deckIdx, 1);
+  s.events.push({ e: 'market' });
+  return true;
+}
+export function marketUpgradeCard(s, cardId) {
+  if (s.phase !== 'play' || !CARDS[cardId]) return false;
+  const cur = s.upgrades[cardId] || 0;
+  if (cur >= MARKET.upgrade_max || s.res.gold < MARKET.upgrade_cost) return false;
+  s.res.gold -= MARKET.upgrade_cost;
+  s.upgrades[cardId] = cur + 1;
+  s.events.push({ e: 'market', card: cardId });
   return true;
 }
 
@@ -299,7 +367,11 @@ export function serialize(s) { return JSON.stringify(s); }
 export function deserialize(str) {
   try {
     const s = JSON.parse(str);
-    if (s && s.v === 1 && FACTIONS[s.faction] && Array.isArray(s.grid) && s.grid.length === ROWS * COLS) return s;
+    if (s && s.v === 1 && FACTIONS[s.faction] && Array.isArray(s.grid) && s.grid.length === ROWS * COLS) {
+      s.upgrades = s.upgrades || {}; // 旧档兼容：阶段2新增字段
+      if (!s.res.pop) s.res.pop = 0;
+      return s;
+    }
   } catch (e) { /* 坏档当无档 */ }
   return null;
 }

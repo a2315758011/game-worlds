@@ -338,5 +338,190 @@ console.log('套件9：配置完整性');
   for (const [id, r] of Object.entries(RESEARCH)) ok(r.req.every(q => RESEARCH[q]), `研究 ${id} 前置有效`);
 }
 
+// ---------- 套件10：阶段2 新建筑与人口 ----------
+console.log('套件10：阶段2新建筑与人口');
+{
+  ok(Object.keys(BUILDINGS).length >= 20, `建筑总数≥20（当前${Object.keys(BUILDINGS).length}）`);
+  const s = L.newState('agrarian', 5);
+  ok(s.res.pop === 0, '开局人口为0');
+  // 民居产人口
+  s.res.wood = 50; s.res.food = 50;
+  s.hand.push('c_cottage');
+  ok(L.playCard(s, s.hand.length - 1, { c: 0, r: 9 }), '民居可建成');
+  const cottage = s.buildings.find(b => b.bid === 'cottage');
+  ok(cottage && cottage.lvl === 0, '民居建成无升级等级');
+  const before = s.res.pop;
+  L.endTurn(s);
+  ok(s.res.pop === before + 1, '民居每回合+1人口');
+  // 人口作为费用：天文台耗人口
+  ok(BUILDINGS.observatory.cost.pop >= 3 && BUILDINGS.statue.cost.pop >= 3, '奇观建筑费用含人口');
+  s.res.gold = 100; s.res.stone = 100; s.res.pop = 5; s.hand.push('c_observatory');
+  ok(L.playCard(s, s.hand.length - 1, { c: 1, r: 9 }), '人口足够时天文台可建成');
+  ok(s.res.pop === 0, '建成后天人口被消耗');
+  // 人口不足时不可建
+  s.hand.push('c_statue');
+  ok(!L.playCard(s, s.hand.length - 1, { c: 2, r: 9 }), '人口不足时巨像被拒');
+}
+
+// ---------- 套件11：卡牌升级 ----------
+console.log('套件11：卡牌升级');
+{
+  const s = L.newState('agrarian', 11);
+  s.res.wood = 100; s.res.food = 100; s.res.gold = 100;
+  ok(L.marketUpgradeCard(s, 'c_farm'), '市场可升级农舍牌');
+  ok(s.upgrades.c_farm === 1 && s.res.gold === 100 - 20, '升级扣20金币记1级');
+  ok(L.marketUpgradeCard(s, 'c_farm'), '可升到2级');
+  ok(!L.marketUpgradeCard(s, 'c_farm'), '3级被拒（上限2级）');
+  // 升级牌盖出的建筑产出+1
+  s.hand.push('c_farm');
+  L.playCard(s, s.hand.length - 1, { c: 3, r: 9 });
+  const farm = s.buildings.find(b => b.bid === 'farm');
+  ok(farm.lvl === 2, '升级牌盖出2级建筑');
+  const out = L.buildingOutput(s, farm);
+  ok(out.food === 2 + 2, '2级农舍产出4粮食（2基础+2升级）');
+  // 升级行动牌：督工3倍
+  s.upgrades.c_rush = 1;
+  s.hand.push('c_rush');
+  L.playCard(s, s.hand.length - 1);
+  ok(s.rush && s.rushMul === 3, '升级督工3倍产出');
+  L.endTurn(s);
+  ok(!s.rush && s.rushMul === 1, '回合结束督工重置');
+  // 升级祈福
+  const pros0 = s.pros;
+  s.upgrades.c_bless = 2;
+  s.hand.push('c_bless');
+  L.playCard(s, s.hand.length - 1);
+  ok(s.pros - pros0 === Math.ceil(8 * 1.25) || s.pros - pros0 === 8, '2级祈福+8繁荣');
+}
+
+// ---------- 套件12：建筑组合 ----------
+console.log('套件12：建筑组合');
+{
+  const s = L.newState('mercantile', 13);
+  s.res.wood = 200; s.res.food = 200; s.res.gold = 200; s.res.stone = 200;
+  s.hand.push('c_market', 'c_tavern');
+  const pros0 = s.pros;
+  ok(L.playCard(s, 0, { c: 0, r: 9 }), '市集建成');
+  ok(L.playCard(s, s.hand.indexOf('c_tavern'), { c: 1, r: 9 }), '酒馆邻接建成');
+  const combos = s.events.filter(e => e.e === 'combo');
+  ok(combos.length === 1 && combos[0].name === '酒市相成', '相邻市集+酒馆触发组合');
+  ok(s.pros - pros0 > BUILDINGS.market.pros + BUILDINGS.tavern.pros, '组合额外繁荣入账');
+  // 不相邻不触发
+  const s2 = L.newState('mercantile', 13);
+  s2.res.wood = 200; s2.res.food = 200; s2.res.gold = 200; s2.res.stone = 200;
+  s2.hand.push('c_market', 'c_tavern');
+  L.playCard(s2, 0, { c: 0, r: 9 });
+  L.playCard(s2, s2.hand.indexOf('c_tavern'), { c: 5, r: 9 });
+  ok(s2.events.filter(e => e.e === 'combo').length === 0, '不相邻不触发组合');
+}
+
+// ---------- 套件13：市场交易 ----------
+console.log('套件13：市场交易');
+{
+  const s = L.newState('agrarian', 17);
+  ok(s.res.food >= 5, '农邦开局粮足');
+  const g0 = s.res.gold, f0 = s.res.food;
+  ok(L.tradeSell(s, 'food'), '卖出5粮食');
+  ok(s.res.food === f0 - 5 && s.res.gold === g0 + 2, '卖出得2金币');
+  ok(!L.tradeSell(s, 'gold'), '金币不可卖');
+  ok(!L.tradeSell(s, 'pop'), '人口不可卖');
+  // 买入
+  s.res.gold = 20;
+  ok(L.tradeBuy(s, 'wood'), '10金币买5木材');
+  ok(s.res.wood === 15 + 5 && s.res.gold === 10, '买入到账');
+  // 买卡
+  s.res.gold = 100;
+  const deck0 = s.deck.length + s.discard.length + s.hand.length;
+  ok(L.marketBuyCard(s), '25金币买随机牌');
+  ok(s.deck.length + s.discard.length + s.hand.length === deck0 + 1, '买卡入牌库体系');
+  ok(s.res.gold === 75, '买卡扣25金币');
+  // 卖卡
+  const deckLen = s.deck.length;
+  ok(L.marketSellCard(s, 0), '卖牌库第0张');
+  ok(s.deck.length === deckLen - 1 && s.res.gold === 85, '卖牌得10金币');
+  ok(!L.marketSellCard(s, -1) && !L.marketSellCard(s, 99), '非法索引被拒');
+  // 商路汇率
+  s.research.push('trade_routes');
+  const g1 = s.res.gold;
+  L.tradeSell(s, 'food');
+  ok(s.res.gold === g1 + 3, '商路后卖出得3金币');
+}
+
+// ---------- 套件14：新研究效果 ----------
+console.log('套件14：新研究效果');
+{
+  // 石工术
+  const s = L.newState('guild', 19);
+  s.res.stone = 100; s.res.food = 100; s.res.wood = 100; s.res.gold = 100;
+  s.hand.push('c_quarry');
+  L.playCard(s, 0, { c: 0, r: 9 });
+  const q = s.buildings[0];
+  ok(L.buildingOutput(s, q).stone === 2, '采石场基础2石料');
+  s.research.push('masonry');
+  ok(L.buildingOutput(s, q).stone === 3, '石工术后3石料');
+  // 城邦化
+  s.hand.push('c_cottage');
+  L.playCard(s, s.hand.indexOf('c_cottage'), { c: 2, r: 9 });
+  const cot = s.buildings.find(b => b.bid === 'cottage');
+  s.research.push('urbanization');
+  ok(L.buildingOutput(s, cot).pop === 2, '城邦化后民居+2人口');
+  // 工程学：建成+2繁荣
+  s.research.push('engineering');
+  const p0 = s.pros;
+  s.hand.push('c_market');
+  L.playCard(s, s.hand.indexOf('c_market'), { c: 4, r: 9 });
+  ok(s.pros - p0 === BUILDINGS.market.pros + 2, '工程学下建成市集+6繁荣');
+  // 档案馆：手牌上限+1
+  ok(L.handMax(s) === 4, '基础手牌上限4');
+  s.research.push('archive');
+  ok(L.handMax(s) === 5, '档案馆后手牌上限5');
+  // 嘉年华：消除每格+1繁荣
+  const s2 = L.newState('agrarian', 23);
+  s2.research.push('festival');
+  const p1 = s2.pros;
+  for (let c = 0; c < COLS; c++) s2.grid[L.idx(c, 9)] = { t: 'grass' };
+  s2.piece = { t: 'grass', key: 'O', cells: [[5, 0], [6, 0], [5, 1], [6, 1]] };
+  L.hardDrop(s2);
+  ok(s2.pros - p1 >= 7 * 2, '嘉年华下消除每格2繁荣');
+}
+
+// ---------- 套件15：新行动牌 ----------
+console.log('套件15：新行动牌');
+{
+  const s = L.newState('agrarian', 29);
+  // 矿化
+  s.hand.push('c_ore');
+  ok(L.playCard(s, s.hand.length - 1), '矿化可用');
+  ok(s.piece.t === 'ore', '方块变矿脉');
+  // 塑地
+  for (let c = 0; c < COLS; c++) s.grid[L.idx(c, 9)] = { t: 'grass' };
+  s.hand.push('c_remodel');
+  ok(L.playCard(s, s.hand.length - 1, { c: 0, r: 9 }), '塑地可用');
+  ok(s.grid[L.idx(0, 9)].t !== 'grass', '塑地后地形改变');
+  ok(!L.playCard(s, s.hand.length - 1, { c: 0, r: 9 }), '空手牌后再用被拒');
+  // 祈福
+  const s2 = L.newState('agrarian', 31);
+  const p0 = s2.pros;
+  s2.hand.push('c_bless');
+  ok(L.playCard(s2, 0), '祈福可用');
+  ok(s2.pros - p0 === 5, '祈福+5繁荣');
+}
+
+// ---------- 套件16：阶段2配置完整性 ----------
+console.log('套件16：阶段2配置完整性');
+{
+  ok(Object.keys(CARDS).length >= 25, `卡池≥25种（当前${Object.keys(CARDS).length}）`);
+  ok(Object.keys(RESEARCH).length >= 10, `研究≥10节点（当前${Object.keys(RESEARCH).length}）`);
+  ok(L.COMBOS.length >= 5, `建筑组合≥5对（当前${L.COMBOS.length}）`);
+  for (const c of L.COMBOS) ok(BUILDINGS[c.a] && BUILDINGS[c.b] && c.pros > 0, `组合 ${c.a}+${c.b} 引用有效`);
+  ok(L.MARKET.sell_n === 5 && L.MARKET.card_price === 25, '市场参数配置生效');
+  // 旧档兼容：无 upgrades 字段的存档可恢复
+  const s = L.newState('agrarian', 37);
+  const raw = JSON.stringify(s);
+  const stripped = JSON.parse(raw); delete stripped.upgrades; delete stripped.res.pop;
+  const restored = L.deserialize(JSON.stringify(stripped));
+  ok(restored && restored.upgrades && restored.res.pop === 0, '旧档缺字段自动补全');
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

@@ -1,6 +1,6 @@
 // main.js — 方块公国：渲染/输入/音效/存档（逻辑全在 logic.js）
 import * as L from './logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET } from './data.js';
 
 // ---------- 报错上报钩子（稳定观察用） ----------
 window.__DD_ERRORS = window.__DD_ERRORS || [];
@@ -37,6 +37,7 @@ const SFX = {
   quest: () => { tone(523, 0.12, 'triangle', 0.13); tone(659, 0.12, 'triangle', 0.13, 0.1); tone(784, 0.2, 'triangle', 0.13, 0.2); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.14)),
   lose: () => [400, 320, 240, 170].forEach((f, i) => tone(f, 0.25, 'sawtooth', 0.1, i * 0.16)),
+  combo: () => { tone(660, 0.08, 'triangle', 0.12); tone(880, 0.12, 'triangle', 0.12, 0.08); },
   err: () => tone(150, 0.12, 'square', 0.1),
 };
 
@@ -150,15 +151,16 @@ function renderHand() {
   if (!S) return;
   S.hand.forEach((cid, i) => {
     const card = CARDS[cid];
+    const lvl = S.upgrades[cid] || 0;
     const d = document.createElement('div');
     d.className = 'card' + (card.rarity > 1 ? ' r' + card.rarity : '') + (buildSel === i ? ' sel' : '');
     if (card.type === 'building') {
       const b = BUILDINGS[card.bid], cost = L.costOf(S, card.bid);
       const afford = L.canAfford(S, cost);
       if (!afford) d.classList.add('dis');
-      d.innerHTML = `<span class="ic">${b.icon}</span><span>${b.name}</span><span class="cost">${costStr(cost)}</span>`;
+      d.innerHTML = `<span class="ic">${b.icon}</span><span>${b.name}${lvl ? '<em class="up">' + '★'.repeat(lvl) + '</em>' : ''}</span><span class="cost">${costStr(cost)}</span>`;
     } else {
-      d.innerHTML = `<span class="ic">${card.icon}</span><span>${card.name}</span><span class="cost">行动</span>`;
+      d.innerHTML = `<span class="ic">${card.icon}</span><span>${card.name}${lvl ? '<em class="up">' + '★'.repeat(lvl) + '</em>' : ''}</span><span class="cost">行动</span>`;
     }
     d.onclick = () => onHandTap(i);
     el.appendChild(d);
@@ -205,6 +207,8 @@ function playEvents() {
     else if (ev.e === 'build') SFX.build();
     else if (ev.e === 'research') SFX.research();
     else if (ev.e === 'quest') SFX.quest();
+    else if (ev.e === 'combo') SFX.combo();
+    else if (ev.e === 'market') SFX.coin();
   }
   S.events = [];
 }
@@ -311,11 +315,13 @@ function showOffers() {
   let html = '<h2>🃏 挑一张牌</h2>';
   S.offers.forEach((cid, i) => {
     const card = CARDS[cid];
+    const lvl = S.upgrades[cid] || 0;
+    const stars = lvl ? `<em class="up">${'★'.repeat(lvl)}</em>` : '';
     if (card.type === 'building') {
       const b = BUILDINGS[card.bid];
-      html += `<div class="offer-card" data-i="${i}"><span class="oic">${b.icon}</span><div><div class="oname">${b.name}${card.rarity > 1 ? ' ★'.repeat(card.rarity - 1) : ''}</div><div class="odesc">${b.desc}</div><div class="odesc">费用 ${costStr(L.costOf(S, card.bid))}</div></div></div>`;
+      html += `<div class="offer-card" data-i="${i}"><span class="oic">${b.icon}</span><div><div class="oname">${b.name}${card.rarity > 1 ? ' ★'.repeat(card.rarity - 1) : ''}${stars}</div><div class="odesc">${b.desc}</div><div class="odesc">费用 ${costStr(L.costOf(S, card.bid))}</div></div></div>`;
     } else {
-      html += `<div class="offer-card" data-i="${i}"><span class="oic">${card.icon}</span><div><div class="oname">${card.name}</div><div class="odesc">${card.desc}</div></div></div>`;
+      html += `<div class="offer-card" data-i="${i}"><span class="oic">${card.icon}</span><div><div class="oname">${card.name}${stars}</div><div class="odesc">${card.desc}</div></div></div>`;
     }
   });
   html += '<div class="btn-row"><button class="mbtn ghost" id="offer-skip">跳过</button></div>';
@@ -326,6 +332,57 @@ function showOffers() {
     closeModal(); save(); renderHand();
   });
   $('offer-skip').onclick = () => { SFX.click(); L.skipOffers(S); closeModal(); save(); };
+}
+
+// ---------- 市场 ----------
+function showMarket() {
+  const rate = S.research.includes('trade_routes') ? MARKET.sell_gain_trade : MARKET.sell_gain;
+  const tradable = ['food', 'wood', 'stone'];
+  let html = `<h2>🏪 市场</h2><p style="text-align:center;font-size:12px;opacity:.75">金币 ${S.res.gold} · 卖出汇率 5资源→${rate}金币${S.research.includes('trade_routes') ? '（商路加成）' : ''}</p>`;
+  html += '<h3>💱 资源兑换</h3><div class="mkt-grid">';
+  for (const k of tradable) {
+    html += `<div class="mkt-row"><span>${RES[k].icon}${RES[k].name} ×${S.res[k]}</span><span><button class="mbtn ghost mkt-s" data-k="${k}" ${S.res[k] >= MARKET.sell_n ? '' : 'disabled'}>卖5→${rate}🪙</button><button class="mbtn ghost mkt-b" data-k="${k}" ${S.res.gold >= MARKET.buy_cost ? '' : 'disabled'}>买5 🪙${MARKET.buy_cost}</button></span></div>`;
+  }
+  html += '</div>';
+  html += `<h3>🃏 卡牌交易</h3><div class="btn-row"><button class="mbtn" id="mkt-buycard" ${S.res.gold >= MARKET.card_price ? '' : 'disabled'}>买一张随机牌 🪙${MARKET.card_price}</button></div>`;
+  html += '<h3>✂️ 精简牌组（卖牌）</h3><div class="mkt-list">';
+  if (!S.deck.length) html += '<p style="font-size:12px;opacity:.6">牌库空了（都在手里/弃牌堆）</p>';
+  S.deck.forEach((cid, i) => {
+    const card = CARDS[cid];
+    const nm = card.type === 'building' ? BUILDINGS[card.bid].name : card.name;
+    const ic = card.type === 'building' ? BUILDINGS[card.bid].icon : card.icon;
+    html += `<div class="mkt-row"><span>${ic}${nm}${S.upgrades[cid] ? '<em class="up">' + '★'.repeat(S.upgrades[cid]) + '</em>' : ''}</span><button class="mbtn ghost mkt-sell" data-i="${i}">卖 🪙${MARKET.sell_card}</button></div>`;
+  });
+  html += '</div>';
+  html += `<h3>⭐ 升级卡牌（每级产出/效果+1，上限${MARKET.upgrade_max}级）</h3><div class="mkt-list">`;
+  const upgradable = [...new Set([...S.deck, ...S.hand])];
+  if (!upgradable.length) html += '<p style="font-size:12px;opacity:.6">没有可升级的牌</p>';
+  upgradable.forEach(cid => {
+    const card = CARDS[cid];
+    const nm = card.type === 'building' ? BUILDINGS[card.bid].name : card.name;
+    const ic = card.type === 'building' ? BUILDINGS[card.bid].icon : card.icon;
+    const cur = S.upgrades[cid] || 0;
+    const maxed = cur >= MARKET.upgrade_max;
+    html += `<div class="mkt-row"><span>${ic}${nm}${cur ? '<em class="up">' + '★'.repeat(cur) + '</em>' : ''}</span><button class="mbtn ghost mkt-up" data-c="${cid}" ${maxed || S.res.gold < MARKET.upgrade_cost ? 'disabled' : ''}>${maxed ? '已满级' : `升级 🪙${MARKET.upgrade_cost}`}</button></div>`;
+  });
+  html += '</div><div class="btn-row"><button class="mbtn ghost" id="mkt-close">关闭</button></div>';
+  showModal(html);
+  document.querySelectorAll('.mkt-s').forEach(el => el.onclick = () => {
+    if (L.tradeSell(S, el.dataset.k)) { save(); renderHUD(); showMarket(); } else SFX.err();
+  });
+  document.querySelectorAll('.mkt-b').forEach(el => el.onclick = () => {
+    if (L.tradeBuy(S, el.dataset.k)) { save(); renderHUD(); showMarket(); } else SFX.err();
+  });
+  $('mkt-buycard').onclick = () => {
+    if (L.marketBuyCard(S)) { save(); renderHUD(); renderHand(); showMarket(); } else SFX.err();
+  };
+  document.querySelectorAll('.mkt-sell').forEach(el => el.onclick = () => {
+    if (L.marketSellCard(S, +el.dataset.i)) { save(); renderHUD(); showMarket(); } else SFX.err();
+  });
+  document.querySelectorAll('.mkt-up').forEach(el => el.onclick = () => {
+    if (L.marketUpgradeCard(S, el.dataset.c)) { save(); renderHUD(); renderHand(); showMarket(); } else SFX.err();
+  });
+  $('mkt-close').onclick = () => { SFX.click(); closeModal(); };
 }
 
 function showResearch() {
@@ -384,6 +441,7 @@ function showSettlement() {
 // ---------- 底部按钮 ----------
 $('btn-research').onclick = () => { SFX.click(); showResearch(); };
 $('btn-quests').onclick = () => { SFX.click(); showQuests(); };
+$('btn-market').onclick = () => { SFX.click(); showMarket(); };
 
 // ---------- 自动下落 ----------
 function startAuto() {

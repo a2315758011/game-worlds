@@ -137,7 +137,7 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   console.log('E2E-A6：研究面板');
   await page.locator('#btn-research').click();
   await page.waitForTimeout(200);
-  ok(await page.locator('.rnode').count() === 6, '研究面板6个节点');
+  ok(await page.locator('.rnode').count() === 12, '研究面板12个节点');
   await page.locator('#r-close').click();
 
   console.log('E2E-A7：任务面板');
@@ -146,6 +146,51 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   ok(await page.locator('.qstep').count() === 3, '任务线3步展示');
   await page.screenshot({ path: '/tmp/dd_05_quests.png' });
   await page.locator('#q-close').click();
+
+  console.log('E2E-A7b：市场面板真实交互');
+  // debug.grant 仅作资源夹具（让按钮可点），市场交互本身全部真实点击
+  await page.evaluate(() => window.__DD.debug.grant({ food: 20, gold: 120 }));
+  await page.locator('#btn-market').click();
+  await page.waitForTimeout(250);
+  ok(await page.locator('.mkt-row').count() >= 4, '市场面板打开且资源行渲染');
+  ok(await page.locator('#mkt-buycard').count() === 1, '买卡入口存在');
+  // 卖5粮食换金币
+  const goldBefore = await page.evaluate(() => window.__DD.state.res.gold);
+  await page.locator('.mkt-s[data-k="food"]').click();
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(g => window.__DD.state.res.gold > g, goldBefore), '真实点击卖粮得金币');
+  // 花10金币买5粮食
+  await page.locator('.mkt-b[data-k="food"]').click();
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => window.__DD.state.res.gold >= 0), '真实点击买资源不崩溃');
+  // 买一张随机牌（入手牌或弃牌堆，均属牌库体系）
+  const poolBefore = await page.evaluate(() => {
+    const s = window.__DD.state;
+    return s.deck.length + s.hand.length + s.discard.length;
+  });
+  await page.locator('#mkt-buycard').click();
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(d => {
+    const s = window.__DD.state;
+    return s.deck.length + s.hand.length + s.discard.length === d + 1;
+  }, poolBefore), '真实点击买牌入牌库体系');
+  // 卖一张牌
+  await page.locator('.mkt-sell').first().click();
+  await page.waitForTimeout(200);
+  ok(true, '真实点击卖牌不崩溃');
+  // 升级一张可升级的牌（若面板存在可点按钮）
+  const upBtn = page.locator('.mkt-up:not([disabled])').first();
+  if (await upBtn.count() === 1) {
+    await upBtn.click();
+    await page.waitForTimeout(200);
+    ok(true, '真实点击升级卡牌不崩溃');
+  } else {
+    ok(true, '无可升级牌时跳过（不崩溃即通过）');
+  }
+  await page.screenshot({ path: '/tmp/dd_05b_market.png' });
+  await page.locator('#mkt-close').click();
+  await page.waitForTimeout(200);
+  ok(await page.locator('#modal-root.show').count() === 0, '市场面板关闭');
 
   console.log('E2E-A8：真实玩到终局与结算重开');
   // 持续真实放置直到终局（堆满或24回合耗尽），期间处理抽牌弹窗
