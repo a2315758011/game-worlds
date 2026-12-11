@@ -265,7 +265,7 @@ function toast(msg) {
 }
 
 function showFactionSelect() {
-  let html = '<h2>🏛️ 选择你的公国</h2><p style="text-align:center;opacity:.75;font-size:12px">20 回合内繁荣达到 100 即获胜</p>';
+  let html = `<h2>🏛️ 选择你的公国</h2><p style="text-align:center;opacity:.75;font-size:12px">${MAX_TURNS} 回合内繁荣达到 ${TARGET} 即获胜</p>`;
   for (const [id, f] of Object.entries(FACTIONS)) {
     html += `<div class="faction-card" data-f="${id}"><span class="fic">${f.icon}</span><div><div class="fname" style="color:${f.color}">${f.name}</div><div class="ftag">${f.tagline}</div></div></div>`;
   }
@@ -289,7 +289,7 @@ function startGame(faction) {
 function showTutorial() {
   const steps = [
     { ic: '🧱', t: '落块造领地', d: '左右移动方块，按「⬇ 放置」落进领地。凑满一整行会消除，变成粮食、木材、金币、石料。' },
-    { ic: '🏡', t: '盖建筑赚繁荣', d: '每 3 回合抽 3 张牌挑 1 张。建筑牌点一下，再点空地就能盖。建筑每回合产出，繁荣满 100 就赢。' },
+    { ic: '🏡', t: '盖建筑赚繁荣', d: `每 3 回合抽 3 张牌挑 1 张。建筑牌点一下，再点空地就能盖。建筑每回合产出，繁荣满 ${TARGET} 就赢。` },
     { ic: '🔬', t: '研究定打法', d: '资源投入研究解锁加成，任务给奖励。三个公国开局、专属建筑和任务各不相同。' },
   ];
   let i = 0;
