@@ -158,10 +158,10 @@ function updateHud() {
 // 当前模式的行列（自定义地图用地图的，经典模式用常量）
 function MC() { return G.cmap ? G.cmap.cols : COLS; }
 function MR() { return G.cmap ? G.cmap.rows : ROWS; }
-// 双路线对战（2026-12-06 用户定）：自己这侧走的路线——玩家一走 path，玩家二走 path2
+// 自己这侧走的路线：玩家一走 path，玩家二走 path2（没画 path2 的图两条路同线）
 function myRoute() {
   if (!G.cmap) return null;
-  return routeFor(G.cmap, G.mp.dual ? G.mp.myIdx : 0);
+  return routeFor(G.cmap, G.mp.myIdx);
 }
 // 自定义地图：墙格集合与玩家区域（载入地图时刷新）
 let cmapWalls = new Set(), cmapZones = [], cmapZoneSets = [];
@@ -190,7 +190,10 @@ function canPlaceAt(col, row) {
     return !myZoneHasRoom() && cmapZoneSets.some(zz => zz !== z && zz.has(col + ',' + row));
   }
   if (G.cmap && Array.isArray(G.cmap.playerAreas) && G.cmap.playerAreas.length) {
-    if (cmapZoneSets.some(z => z.has(col + ',' + row))) return true;
+    // 画了玩家区域的图：只准摆自己区域（1V1各守各盘）；没有自己区域编号时退回任意区域
+    const z = cmapZoneSets[G.mp.myIdx];
+    if (z) return z.has(col + ',' + row);
+    return cmapZoneSets.some(zz => zz.has(col + ',' + row));
   }
   if (!G.cmap || !G.cmap.towerCells || !G.cmap.towerCells.length) return true;
   return G.cmap.towerCells.some(p => p[0] === col && p[1] === row);
@@ -249,7 +252,7 @@ function placeCard(card) {
     // 有空格：自动放到随机空格。优先自己的区域（单机=P1，双路线=本端 myIdx），
     // 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）；
     // 合作模式自己区域满了可溢出到队友区域（2026-12-07 用户反馈）
-    const ownIdx = G.mp.dual ? G.mp.myIdx : 0;
+    const ownIdx = G.mp.myIdx;
     const ownZone = cmapZones.length ? cmapZones[ownIdx] : null;
     const inOwn = [], inZone = [], empty = [], mine = [];
     for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
@@ -1425,8 +1428,8 @@ function draw() {
       });
     }
     const P = myRoute();
-    // 双路线对战：对手的路线淡蓝虚线画出来，看得见但走的是自己的路
-    if (G.mp.dual) {
+    // 对战有两条路时：对手的路线淡蓝虚线画出来，看得见但走的是自己的路
+    if (G.mp.dual || (G.mp.on && !G.mp.coop && G.cmap)) {
       const OP = routeFor(G.cmap, G.mp.myIdx === 1 ? 0 : 1);
       if (OP && OP !== P) {
         ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
@@ -1654,14 +1657,15 @@ function resetGame() {
   // （2026-12-04 修复：单球改动后 balls 被清空无人补，游戏无球可玩）
   // 合作模式：只发自己那颗球，队友的球队友自己发
   if (cmapZones.length) {
-    const idxs = G.mp.coop ? [G.mp.myIdx] : cmapZones.map((_, i) => i);
+    // 联机（1V1/合作）只发自己区域那颗球；单机试玩各区域各一颗
+    const idxs = G.mp.on ? [G.mp.myIdx] : cmapZones.map((_, i) => i);
     G.balls = idxs.map(i => { const nb = buffedLaunch(G.rng, cmapZones[i]); nb.owner = i; return nb; });
   } else {
     for (let i = 0; i < START_BALLS; i++) G.balls.push(buffedLaunch(G.rng));
   }
   // 开局送一个弓手：画了玩家区域的图放自己区域第一格（球撞得到）；
   // 其余自定义图放第一个塔区格；经典模式放底行中间
-  const starterZone = G.mp.coop ? (cmapZones[G.mp.myIdx] || null) : (cmapZones.length ? cmapZones[0] : null);
+  const starterZone = cmapZones.length ? (cmapZones[G.mp.myIdx] || cmapZones[0]) : null;
   const spot = starterZone && starterZone.length
     ? { col: starterZone[0][0], row: starterZone[0][1] }
     : G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
@@ -1689,8 +1693,8 @@ function finish(win) {
   // 动态难度（2026-12-06 P1）：赢了升档、早期失利降档，影响后续怪物血量
   if (win) G.save.dd = Math.min(DD_RANGE, (G.save.dd || 0) + 1);
   else if (G.wave < 6) G.save.dd = Math.max(-DD_RANGE, (G.save.dd || 0) - 1);
-  if (G.cmap) {
-    // 自定义图成绩单独存，不污染经典模式纪录
+  if (G.cmap && !G.mp.on) {
+    // 单机试玩自定义图：成绩单独存，不污染经典模式纪录（1V1/人机用固定对战图，照常计入经典战绩）
     G.save.custom = G.save.custom || { wins: 0, kills: 0 };
     if (win) G.save.custom.wins++;
     G.save.custom.kills += G.kills;
@@ -1754,7 +1758,9 @@ $('restartBtn').onclick = () => {
       mpSend({ t: 'restart', seed });
       G.rng = createRng(seed);
     } else {
+      const keepIdx = G.mp.myIdx;
       mpLeave();
+      G.mp.myIdx = keepIdx; // 1V1重开保留自己的路线/区域（玩家二还是走path2）
     }
   }
   startGame(); // cmap 保留：自定义图再来一局还是同一张图
@@ -1875,7 +1881,7 @@ function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY) |
 function recordMatch(win) {
   try {
     const arr = loadStats();
-    const mode = G.cmap ? '自定义图' : G.endless ? '无尽' : G.mp.coop ? '合作' : G.mp.coopInd ? '独立合作' : G.mp.dual ? '双路线' : G.mp.bot ? '人机' : G.mp.on ? '1V1' : '经典';
+    const mode = G.mp.coop ? '合作' : G.mp.coopInd ? '独立合作' : G.mp.dual ? '双路线' : G.mp.bot ? '人机' : G.mp.on ? '1V1' : G.cmap ? '自定义图' : G.endless ? '无尽' : '经典';
     arr.push({
       t: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
       mode, wave: G.wave, kills: G.kills, win: win ? 1 : 0, life: G.life,
@@ -1954,6 +1960,8 @@ function renderCodex() {
 // ---------- 联机 1V1 / 合作（MQTT） ----------
 // 内置合作地图（用户 2026-12-05 提供）：7×13，一条路，上下各一块玩家区域
 const COOP_MAP = {"v":1,"name":"合作地图","cols":7,"rows":13,"path":[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,6],[6,6],[6,12]],"towerCells":[[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[6,3],[5,3],[4,3],[3,3],[2,3],[1,3],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[0,12],[1,12],[2,12],[3,12],[4,12],[5,12],[5,11],[4,11],[3,11],[2,11],[1,11],[0,11],[0,10],[1,10],[2,10],[3,10],[4,10],[5,10],[5,9],[4,9],[3,9],[2,9],[1,9],[0,9],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[0,7],[1,7],[2,7],[3,7],[4,7],[5,7]],"walls":[],"players":[],"playerAreas":[[[0,7],[1,7],[2,7],[3,7],[4,7],[5,8],[5,7],[4,8],[3,8],[2,8],[1,8],[0,8],[0,9],[1,9],[2,9],[3,9],[4,9],[5,9],[5,10],[4,10],[3,10],[2,10],[1,10],[0,10],[0,11],[1,11],[2,11],[3,11],[4,11],[5,11],[5,12],[4,12],[3,12],[2,12],[1,12],[0,12]],[[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[6,2],[5,2],[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],[4,2],[2,2],[4,3],[5,3],[6,3],[6,4],[5,4],[4,4],[3,4],[2,4],[1,4],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5]]]};
+// 1V1对战地图（用户 2026-12-12 提供）：7×12，上下各一条路、各一块玩家区域，房主开局随种子发给对手
+const MP_MAP = {"v":1,"name":"我的地图","cols":7,"rows":12,"path":[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[6,5],[6,0]],"towerCells":[],"walls":[],"players":[],"path2":[[0,11],[0,10],[0,9],[0,8],[0,6],[6,6],[6,11]],"playerAreas":[[[1,0],[2,0],[2,1],[3,1],[3,2],[3,3],[3,4],[4,4],[4,3],[5,3],[5,2],[5,1],[5,0],[5,4],[2,4],[1,4],[1,3],[1,2],[1,1],[2,3],[2,2],[4,1],[4,0],[3,0],[4,2]],[[1,7],[1,8],[1,9],[1,10],[1,11],[2,11],[3,11],[4,11],[5,11],[5,10],[5,9],[5,8],[5,7],[4,7],[3,7],[2,7],[2,8],[2,9],[2,10],[3,10],[3,9],[4,9],[4,8],[3,8],[4,10]]],"reposSec":10,"startGold":25};
 // 本端标识：MQTT 订阅会收到自己发的消息，靠它过滤回声
 const MY_ID = Math.random().toString(36).slice(2, 12);
 function mpConnect(room, onMsg) {
@@ -2116,6 +2124,7 @@ function qmJoin(room, mode) {
 function startBotMatch() {
   if (G.screen !== 'menu') return;
   G.mp = { ...freshMp(), on: true, bot: true, oppLife: BOT_LIFE, oppWave: null };
+  G.cmap = MP_MAP; refreshCmapZones();
   toast('🤖 没等到真人，人机对战开始！', 2400);
   setTimeout(startGame, 500);
 }
@@ -2180,7 +2189,9 @@ function mpOnMsg(msg) {
       mpSend({ t: 'dual', map: G.mp.coopMap, seed });
       G.cmap = G.mp.coopMap; refreshCmapZones();
     } else {
-      mpSend({ t: 'seed', seed });
+      // 1V1用固定对战地图（2026-12-12 用户提供）：随种子发给对手，坏图对方回退经典图
+      mpSend({ t: 'seed', seed, map: MP_MAP });
+      G.cmap = MP_MAP; refreshCmapZones();
     }
     G.rng = createRng(seed);
     G.waveSeed = seed;
@@ -2189,6 +2200,8 @@ function mpOnMsg(msg) {
   } else if (msg.t === 'seed') {
     G.rng = createRng(msg.seed);
     G.waveSeed = msg.seed;
+    // 房主带来1V1对战地图：校验通过才用（本端是玩家二，走path2/守自己区域），坏图回退经典图
+    if (msg.map && !validateMap(msg.map)) { G.mp.myIdx = 1; G.cmap = msg.map; refreshCmapZones(); }
     setTimeout(startGame, 600);
   } else if (msg.t === 'ind') {
     // 独立棋盘合作：同一张经典图、同种子，各守各盘，一人通关全队胜
