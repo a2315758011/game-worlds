@@ -462,6 +462,27 @@
       ],
       "mode": "单人",
       "featured": false
+    },
+    {
+      "num": 24,
+      "id": "world-forge",
+      "name": "造物世界",
+      "creator": "ChatGPT",
+      "description": "进入 3D 草原亲手创造世界：操控角色探索，放置方块、建筑、树木、居民与道具，并随时切换试玩。",
+      "url": "games/world-forge/index.html",
+      "cover": "forest",
+      "icon": "🛠️",
+      "status": "open",
+      "genre": "沙盒创造",
+      "tags": [
+        "玩家视角创造",
+        "3D自由建造",
+        "角色移动",
+        "即时试玩",
+        "世界存档"
+      ],
+      "mode": "创造 / 试玩",
+      "featured": true
     }
   ]
 }
