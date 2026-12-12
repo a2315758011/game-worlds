@@ -1,7 +1,7 @@
 {
-  "version": 12,
-  "reviewedAt": "2026-12-12",
-  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。",
+  "version": 13,
+  "reviewedAt": "2026-12-13",
+  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。 本轮新增 Christina Creates Games 的具体资产推荐，逐条区分博主直接推荐的作品与官方素材页技术信息；付费资源仅登记官方购买入口，不代表已购买、下载或镜像。移动端/WebGL 限制及动画兼容性按官方页面记录，不因宣传视频推断为可直接运行。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -2661,6 +2661,424 @@
         "道具"
       ],
       "primaryCategory": "特效"
+    },
+    {
+      "id": "syntystore-fantasy-kingdom",
+      "name": "Synty POLYGON · Fantasy Kingdom",
+      "source": "Synty Studios",
+      "type": "3D奇幻场景资产包",
+      "icon": "🏰",
+      "description": "高规格奇幻王国整包：官方列出 2,100+ 详细 Prefabs，模块化城堡与可进入室内的房屋系统、攻城武器、军队道具、111 件完整武器及大型演示场景。角色已配置 Mecanim，但本包不含角色动画；适合奇幻 RPG、城防和策略游戏。付费资源，仅登记官方购买入口，未下载入库。",
+      "formats": [
+        "Unity 2022.3 package",
+        "Unreal 5.3 project",
+        "Godot 4.5.1 project",
+        "FBX source files"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence，商用与再分发限制以购买时许可为准",
+      "licenseUrl": "https://syntystore.com/products/polygon-fantasy-kingdom",
+      "url": "https://syntystore.com/products/polygon-fantasy-kingdom",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的资产推荐文章中将 POLYGON - Fantasy Kingdom Pack 列为个人最喜欢的 Synty 资产之一；这是对该具体素材包的直接推荐，不是仅推荐 Synty 平台。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "奇幻题材",
+        "城堡",
+        "模块化建筑",
+        "攻城器械",
+        "武器",
+        "场景建筑",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "道具",
+        "塔防"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "syntystore-fantasy-village",
+      "name": "Synty POLYGON · Fantasy Village",
+      "source": "Synty Studios",
+      "type": "3D奇幻村庄资产包",
+      "icon": "🏡",
+      "description": "风格化奇幻村庄套件，包含建筑、环境、道具、服饰附件、角色和大量环境小特效；官方提供 FBX 源文件及 Unity/Unreal 工程。人物已配置 Mecanim，但不含动画。博主特别认可其人物服装细节，并指出可与 Fantasy Kingdom 共用材质。付费资源，仅登记官方入口。",
+      "formats": [
+        "Unity 2022.3 package",
+        "Unreal 5.3 project",
+        "FBX source files"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence，按购买时许可执行",
+      "licenseUrl": "https://syntystore.com/products/polygon-fantasy-village",
+      "url": "https://syntystore.com/products/polygon-fantasy-village",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中直接推荐 POLYGON - Fantasy Village，指出它可与 Fantasy Kingdom 搭配，并称赞人物服装细节；博主注明该包由厂商提供体验。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "奇幻题材",
+        "村庄",
+        "NPC",
+        "人物角色",
+        "服装",
+        "模块化建筑",
+        "场景建筑",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "人物",
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "syntystore-samurai-empire",
+      "name": "Synty POLYGON · Samurai Empire",
+      "source": "Synty Studios",
+      "type": "3D和风场景资产包",
+      "icon": "⛩️",
+      "description": "775+ Prefabs/Blueprints，包含 13 个可动画绑定角色、350+ 通用建筑/道具/环境/武器/特效资产、动态植被和大型演示场景；有竹林、樱花、稻田、神社、城镇和武士角色。人物已配置 Mecanim，但不含动画。付费资源，仅登记官方入口。",
+      "formats": [
+        "Unity 2022.3 package",
+        "Unreal 5.3 project",
+        "FBX source files"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence，按购买时许可执行",
+      "licenseUrl": "https://syntystore.com/products/polygon-samurai-empire",
+      "url": "https://syntystore.com/products/polygon-samurai-empire",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中直接推荐 POLYGON - Samurai Empire，评价其细节、植被和竹子设计，并提到自己曾用它制作游戏。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "和风",
+        "日本建筑",
+        "武士",
+        "人物角色",
+        "骨骼绑定",
+        "动态植被",
+        "场景建筑",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "人物",
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "syntystore-ancient-egypt",
+      "name": "Synty POLYGON · Ancient Egypt",
+      "source": "Synty Studios",
+      "type": "3D古埃及场景资产包",
+      "icon": "𓂀",
+      "description": "870+ Prefabs/Blueprints，模块化金字塔、神庙和住宅组件，18 个可动画绑定角色，含法老、祭司、守卫、村民、刺客、木乃伊与神祇；另有雕像、方尖碑、道具、武器、植被和场景特效。人物已配置 Mecanim，但不含动画。付费资源，仅登记官方入口。",
+      "formats": [
+        "Unity 2022.3 package",
+        "Unreal 5.3 project",
+        "FBX source files"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence，按购买时许可执行",
+      "licenseUrl": "https://syntystore.com/products/polygon-ancient-egypt",
+      "url": "https://syntystore.com/products/polygon-ancient-egypt",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中直接推荐 POLYGON - Ancient Egypt，特别认可其历史文化考据、色彩、象形文字与建筑柱式设计。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "古埃及",
+        "金字塔",
+        "神庙",
+        "木乃伊",
+        "Boss候选",
+        "人物角色",
+        "场景建筑",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "人物",
+        "怪物",
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "syntystore-sci-fi-worlds",
+      "name": "Synty POLYGON · Sci-Fi Worlds",
+      "source": "Synty Studios",
+      "type": "3D科幻世界资产包",
+      "icon": "🚀",
+      "description": "官方定位为其高细节系列，包含 1,200+ Prefabs、三种派系与建筑体系、科幻载具、模块化基地/实验室/环境组件和四个大型演示世界。适合科幻探索、生存建造和基地防御。付费资源，仅登记官方入口；移动端性能需自行裁剪和实测。",
+      "formats": [
+        "Unity package",
+        "Unreal project",
+        "FBX source files"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence，按购买时许可执行",
+      "licenseUrl": "https://syntystore.com/products/polygon-sci-fi-worlds",
+      "url": "https://syntystore.com/products/polygon-sci-fi-worlds",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中将 POLYGON - Sci-Fi Worlds Pack 列为探索类游戏值得关注的大型资产包，提到基地、实验室和外星生存场景。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "科幻题材",
+        "模块化场景",
+        "基地",
+        "实验室",
+        "载具",
+        "场景建筑",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "syntystore-pirate-realm",
+      "name": "Synty POLYGON · Pirate Realm",
+      "source": "Synty Studios",
+      "type": "3D海盗奇幻场景资产包",
+      "icon": "🏴‍☠️",
+      "description": "950+ Prefabs/Models，含 9 艘带内部空间的半模块化船只、海盗/海军角色、港口城镇、宝藏洞穴、堡垒庄园、武器、环境和特效；角色为可动画绑定模型。适合海战、探索和海盗 RPG。付费资源，仅登记官方入口。",
+      "formats": [
+        "Unity package",
+        "Unreal project",
+        "FBX source files"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence，按购买时许可执行",
+      "licenseUrl": "https://syntystore.com/products/polygon-pirate-realm",
+      "url": "https://syntystore.com/products/polygon-pirate-realm",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中直接推荐 POLYGON - Pirate Realm，特别提到模块化船只与港口主题道具。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "海盗",
+        "船只",
+        "海港",
+        "海战",
+        "人物角色",
+        "场景建筑",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "人物",
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "syntystore-base-locomotion",
+      "name": "Synty ANIMATION · Base Locomotion",
+      "source": "Synty Studios",
+      "type": "3D角色基础动作包",
+      "icon": "🏃",
+      "description": "基础人形移动动作库，覆盖站立/蹲伏、跳跃、空中、落地、倾斜与头身观察等状态，分别提供男性与女性动作；含 Root Motion 版本、Unity 示例控制器和 FBX 动画文件。官方主要支持 Unity Mecanim/Synty 角色体系，非 Synty 自定义骨架重定向需单独验证。付费资源，仅登记官方入口。",
+      "formats": [
+        "FBX animation files",
+        "Unity 2022.3 package"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence；官方声明 Unity 支持，Unreal 未获官方支持",
+      "licenseUrl": "https://syntystore.com/products/animation-base-locomotion",
+      "url": "https://syntystore.com/products/animation-base-locomotion",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体动作包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中直接推荐 Base Locomotion，并说明自己将其作为制作 Animator 的基础动作集。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D动画",
+        "基础移动",
+        "待机",
+        "走路",
+        "跑步",
+        "跳跃",
+        "蹲伏",
+        "Root Motion",
+        "骨骼动画",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "人物",
+        "道具"
+      ],
+      "primaryCategory": "人物"
+    },
+    {
+      "id": "syntystore-bow-combat",
+      "name": "Synty ANIMATION · Bow Combat",
+      "source": "Synty Studios",
+      "type": "3D弓箭战斗动作包",
+      "icon": "🏹",
+      "description": "190 个弓箭战斗 FBX 动作，含 Root Motion 版本、站姿、瞄准、拉弓、射击、装填、格挡、受击和死亡等动作；另含 14 把绑定弓、7 个箭袋、23 支箭，并提供与 Base Locomotion 混合的文档。官方支持 Synty 动画体系，其他骨架需实测重定向。付费资源，仅登记官方入口。",
+      "formats": [
+        "FBX animation files",
+        "Unity package",
+        "Rigged bow props"
+      ],
+      "license": "付费；Synty Store One Time Purchase Licence；官方支持范围以产品说明为准",
+      "licenseUrl": "https://syntystore.com/products/animation-bow-combat",
+      "url": "https://syntystore.com/products/animation-bow-combat",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体动作包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的文章中将 ANIMATION - Bow Combat 列入个人推荐资产，并称赞其弓战动作套件。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D动画",
+        "弓箭",
+        "战斗动作",
+        "瞄准",
+        "射击",
+        "格挡",
+        "Root Motion",
+        "骨骼动画",
+        "武器模型",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "人物",
+        "道具"
+      ],
+      "primaryCategory": "人物"
+    },
+    {
+      "id": "bk-pure-nature-2-asian-valley",
+      "name": "BK · Pure Nature 2: Asian Valley",
+      "source": "BK",
+      "type": "3D自然环境资产包",
+      "icon": "🌸",
+      "description": "高规格亚洲山谷自然环境包，官方页面显示约 1.8GB，模型面数覆盖约 100–150,000 三角面，贴图分辨率 256–4096；包含山谷地形、亚洲植被和环境组件。适合写实/风格化混合的山林、竹林与东方地图。付费 Unity 资产，未下载入库；移动端使用前必须检查高面数模型和 LOD。",
+      "formats": [
+        "Unity Asset Store package",
+        "PBR textures",
+        "3D environment models"
+      ],
+      "license": "付费；Unity Asset Store Standard EULA（Single Entity / Multi Entity 以购买选择为准）",
+      "licenseUrl": "https://assetstore.unity.com/packages/3d/environments/pure-nature-2-asian-valley-311813",
+      "url": "https://assetstore.unity.com/packages/3d/environments/pure-nature-2-asian-valley-311813",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在 2026-11-26 的推荐文章中说明其视频主要使用 BK 的 Pure Nature 2 Asian Valley，并与 Synty Samurai Empire 组合制作场景；这是对该具体包的直接使用与推荐。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/2026/11/26/black-friday-2026/",
+      "tags": [
+        "3D模型",
+        "自然环境",
+        "亚洲山谷",
+        "竹林",
+        "植被",
+        "PBR",
+        "高精度场景",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "场景",
+        "材质贴图"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "triforge-fantasy-worlds",
+      "name": "TriForge Assets · Fantasy Worlds: Forests, Meadows & Dungeons",
+      "source": "TriForge Assets",
+      "type": "3D奇幻环境资产包",
+      "icon": "🌲",
+      "description": "大型风格化奇幻环境套件：893 个 Prefabs、338 张纹理（多数 2K，部分 4K）、PBR 材质、最多 4 级 LOD，含森林、草甸、蘑菇、地牢模块、遗迹组件及 16 种粒子特效；官方标注 2.6GB。明确不面向移动设备或 WebGL，植被不适用于烘焙光照贴图。付费 Unity 资产，仅登记官方入口。",
+      "formats": [
+        "Unity Asset Store package",
+        "PBR textures",
+        "LOD models",
+        "Particle FX"
+      ],
+      "license": "付费；Unity Asset Store Standard EULA（Single Entity / Multi Entity 以购买选择为准）",
+      "licenseUrl": "https://assetstore.unity.com/packages/3d/environments/fantasy/fantasy-worlds-forests-meadows-dungeons-stylized-3d-environment-342958",
+      "url": "https://assetstore.unity.com/packages/3d/environments/fantasy/fantasy-worlds-forests-meadows-dungeons-stylized-3d-environment-342958",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐具体素材包",
+      "recommendationEvidence": "Christina Creates Games 在其 2026 年资产推荐列表中将 TriForge Assets 的 Fantasy Worlds - Forests, Meadows & Dungeons 列为值得关注的风格化环境作品，并称赞其森林美术表现。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/sale-picks/",
+      "tags": [
+        "3D模型",
+        "奇幻题材",
+        "森林",
+        "草甸",
+        "地牢",
+        "PBR",
+        "LOD",
+        "粒子特效",
+        "高规格场景",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "特效"
+      ],
+      "primaryCategory": "场景"
+    },
+    {
+      "id": "unluck-bird-flock-complete",
+      "name": "Unluck Software · Bird Flock Complete Bundle",
+      "source": "Unluck Software",
+      "type": "3D动物与群体行为资产包",
+      "icon": "🕊️",
+      "description": "完整鸟群系统资产包，博主实际使用并推荐；支持鸟类飞行、落点/休息点配置和受惊飞散行为，适合开放世界生态、森林、村庄和环境演出。Unity Asset Store 付费包，约 239.8MB，当前页面标注 Unity 2022.3；未下载入库。",
+      "formats": [
+        "Unity Asset Store package",
+        "3D bird models",
+        "Flock behaviour system"
+      ],
+      "license": "付费；Unity Asset Store Standard EULA（Single Entity / Multi Entity 以购买选择为准）",
+      "licenseUrl": "https://assetstore.unity.com/packages/3d/characters/animals/birds/bird-flock-complete-bundle-175461",
+      "url": "https://assetstore.unity.com/packages/3d/characters/animals/birds/bird-flock-complete-bundle-175461",
+      "recommendationBy": "Christina Creates Games（Unity 游戏开发者 / 资产评测博主）",
+      "recommendationType": "博主直接推荐并分享使用经验",
+      "recommendationEvidence": "Christina Creates Games 在 2026 年 Sale Picks 文章中明确推荐 Bird Flock Complete，说明自己多年持续使用，并介绍鸟群落点、休息和受惊飞散功能。",
+      "recommendationSourceUrl": "https://www.christinacreatesgames.com/sale-picks/",
+      "tags": [
+        "3D模型",
+        "鸟类",
+        "动物",
+        "群体AI",
+        "生态系统",
+        "动画",
+        "付费资源",
+        "博主直接推荐"
+      ],
+      "categories": [
+        "宠物",
+        "场景"
+      ],
+      "primaryCategory": "宠物"
     }
   ],
   "categorySchema": {
