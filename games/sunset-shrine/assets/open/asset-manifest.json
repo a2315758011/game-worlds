@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "pack": "sunset-shrine-open-assets-001",
+  "author": "Quaternius",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "runtime": "local GLB files; no third-party runtime CDN",
+  "assets": [
+    {
+      "file": "tower-watchtower.glb",
+      "originalName": "WatchTower_SecondAge_Level3.glb",
+      "pack": "Ultimate Fantasy RTS",
+      "source": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "sourceRepository": "trebeljahr/quaternius-showcase",
+      "sourceCommit": "e47a86cdc6a7c57ea8c8e515602953da2e24c50e",
+      "sourcePath": "public/glb/real_time_strategy_pack/WatchTower_SecondAge_Level3.glb",
+      "role": "rapid-defense-tower",
+      "bytes": 189788,
+      "sha256": "d67209fc1dd681347796386114a1c2215ae2e83a5da9c0ccd7598541ea8398d1",
+      "license": "CC0-1.0",
+      "runtimeScale": 3.5,
+      "assetId": "TW-001"
+    },
+    {
+      "file": "tower-temple.glb",
+      "originalName": "Temple_SecondAge_Level3.glb",
+      "pack": "Ultimate Fantasy RTS",
+      "source": "https://quaternius.com/packs/ultimatefantasyrts.html",
+      "sourceRepository": "trebeljahr/quaternius-showcase",
+      "sourceCommit": "e47a86cdc6a7c57ea8c8e515602953da2e24c50e",
+      "sourcePath": "public/glb/real_time_strategy_pack/Temple_SecondAge_Level3.glb",
+      "role": "frost-celestial-tower",
+      "bytes": 292004,
+      "sha256": "bb5b65e2bcdf88dc7768ec8208d010982dda38c4cf29162b20e0fb4f0b2917cf",
+      "license": "CC0-1.0",
+      "runtimeScale": 1.2,
+      "assetId": "TW-002"
+    },
+    {
+      "file": "enemy-spider.glb",
+      "originalName": "Spider.glb",
+      "pack": "Easy Enemy Pack",
+      "source": "https://quaternius.com/packs/easyenemy.html",
+      "sourceRepository": "trebeljahr/quaternius-showcase",
+      "sourceCommit": "e47a86cdc6a7c57ea8c8e515602953da2e24c50e",
+      "sourcePath": "public/glb/easy_enemies_pack/Spider.glb",
+      "role": "scout-variant",
+      "bytes": 449008,
+      "sha256": "d759e35f6cf5adc7eb7e3f70135cd2a808787fc36337a523015592ba840ccd6d",
+      "license": "CC0-1.0",
+      "animations": [
+        "Spider_Walk",
+        "Spider_Attack",
+        "Spider_Jump",
+        "Spider_Death"
+      ],
+      "runtimeScale": 0.82,
+      "collisionRadius": 0.95,
+      "assetId": "EN-001"
+    },
+    {
+      "file": "enemy-slime.glb",
+      "originalName": "Slime.glb",
+      "pack": "LowPoly Animated Monsters",
+      "source": "https://quaternius.itch.io/lowpoly-animated-monsters",
+      "sourceRepository": "euuuuuuan/cairnfall-public",
+      "sourcePath": "assets/vendor/quaternius_monsters/Slime.glb",
+      "licenseEvidence": "assets/vendor/quaternius_monsters/LICENSE.txt",
+      "role": "scout-variant",
+      "bytes": 192132,
+      "sha256": "0b40dc5f5488c7861b0f5ff16ffcc93bc3462ef19baacc8ba58ff3a4a596f429",
+      "license": "CC0-1.0",
+      "animations": [
+        "Idle",
+        "Running_A",
+        "2H_Melee_Attack_Chop",
+        "Death_A"
+      ],
+      "runtimeScale": 0.85,
+      "collisionRadius": 0.7,
+      "assetId": "EN-002"
+    },
+    {
+      "file": "enemy-orc.glb",
+      "originalName": "Orc.glb",
+      "pack": "Ultimate Monsters",
+      "source": "https://quaternius.com/packs/ultimatemonsters.html",
+      "sourceRepository": "kikoncuo/jevfire",
+      "sourceCommit": "5df83b558bf635e006d31f8f2fc2798d0e3ff051",
+      "sourcePath": "web/public/assets/orc.glb",
+      "licenseEvidence": "web/ASSETS.md",
+      "role": "heavy-enemy",
+      "bytes": 671652,
+      "sha256": "e4c3058ecbbcf7388edc709e107c501800c7837efc50a4c52ae48be33b2e5442",
+      "license": "CC0-1.0",
+      "animations": [
+        "Idle",
+        "Run",
+        "Walk",
+        "Punch",
+        "HitReact",
+        "Death"
+      ],
+      "runtimeScale": 1,
+      "collisionRadius": 0.9,
+      "assetId": "EN-003"
+    }
+  ],
+  "status": "integrated-and-browser-verified",
+  "qa": {
+    "desktop": {
+      "pageLoaded": true,
+      "consoleErrors": 0,
+      "glbHttp200": 5,
+      "enemySkeletonsVerified": [
+        "Spider",
+        "Slime",
+        "Orc"
+      ],
+      "animationsVerified": [
+        "Spider_Walk",
+        "Running_A",
+        "Run",
+        "Spider_Attack",
+        "Death"
+      ],
+      "towerModelsInstantiated": 2,
+      "buildGhostModelsVerified": 2,
+      "towerFiringEvents": 4,
+      "frostPulseEvents": 2
+    },
+    "mobile": {
+      "viewport": "390x844 requested; browser content viewport 355x767",
+      "pageLoaded": true,
+      "canvasPresent": true,
+      "primaryControlsVisible": true,
+      "consoleErrors": 0
+    },
+    "knownWarnings": [
+      "Existing Three.js Clock deprecation warning",
+      "Existing PCFSoftShadowMap deprecation warning"
+    ]
+  },
+  "assetIdScheme": {
+    "enemy": "EN-###",
+    "tower": "TW-###",
+    "catalog": "ASSET_CATALOG.md",
+    "scope": "games/sunset-shrine only"
+  }
+}

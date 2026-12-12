@@ -1,14 +1,16 @@
-// 投射物与视觉特效（追踪弹 / 脉冲环 / 弹道闪光）
+// 投射物与视觉特效（真实模型塔顶发射追踪弹 / 脉冲环 / 弹道闪光）
 import * as THREE from 'three';
 
 export class Projectile {
   constructor(from, target, def, scene) {
-    this.target = target; this.def = def; this.scene = scene;
+    this.target = target;
+    this.def = def;
+    this.scene = scene;
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 8, 8),
+      new THREE.SphereGeometry(0.14, 10, 8),
       new THREE.MeshBasicMaterial({ color: def.color })
     );
-    this.mesh.position.set(from.x, 2.2, from.z);
+    this.mesh.position.set(from.x, from.muzzleY || 2.2, from.z);
     scene.add(this.mesh);
     this.dead = false;
   }
@@ -18,19 +20,23 @@ export class Projectile {
     const t = this.target;
     if (t.dead) { this.dead = true; this.scene.remove(this.mesh); return; }
     const p = this.mesh.position;
-    const dx = t.mesh.position.x - p.x, dy = 0.9 - p.y, dz = t.mesh.position.z - p.z;
+    const dx = t.mesh.position.x - p.x;
+    const dy = (t.hitY || 1.0) - p.y;
+    const dz = t.mesh.position.z - p.z;
     const d = Math.hypot(dx, dy, dz);
     const step = this.def.projSpeed * dt;
     if (d <= step) {
       t.hit(this.def.damage) && battle.onEnemyKilled(t);
-      this.dead = true; this.scene.remove(this.mesh);
+      this.dead = true;
+      this.scene.remove(this.mesh);
       return;
     }
-    p.x += dx / d * step; p.y += dy / d * step; p.z += dz / d * step;
+    p.x += dx / d * step;
+    p.y += dy / d * step;
+    p.z += dz / d * step;
   }
 }
 
-// 短命特效统一管理（弹道线 / 脉冲环 / 技能爆发环）
 export class Effects {
   constructor(scene) { this.scene = scene; this.list = []; }
 
