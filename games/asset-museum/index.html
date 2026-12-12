@@ -89,6 +89,10 @@ const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
 const sounds={};
 function loadSound(url){return fetchAsset(url).then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).catch(()=>null);}
 
+// 进馆不等待：先开馆，展品后台陆续加载、到了就上架
+$('load').style.opacity=0;setTimeout(()=>$('load').remove(),300);
+$('hint').style.opacity=1;setTimeout(()=>$('hint').style.opacity=0,5000);
+
 fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
   const manifests=[];
   for(const id of packIds){
@@ -96,9 +100,9 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
   }
   const items=manifests.flatMap(m=>m.items.map(it=>({...it,_pack:m.name,_license:m.license,_dir:m._dir})));
   total=items.length;
-  $('sub').textContent=`共 ${total} 件展品`;
+  $('sub').textContent=`共 ${total} 件展品，陆续上架`;
   const R=10;
-  for(let i=0;i<items.length;i++){
+  items.forEach((it,i)=>{
     const a=i/items.length*Math.PI*2-Math.PI/2;
     const x=Math.cos(a)*R,z=Math.sin(a)*R;
     // 底座
@@ -106,35 +110,33 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
     ped.position.set(x,.25,z);scene.add(ped);
     const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
     halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);
-    const ex={...items[i],pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
+    const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
     ex.group.position.set(x,.5,z);
-    try{
-      let gltf;
-      try{gltf=await loader.loadAsync(`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`);}
-      catch(e){gltf=await loader.loadAsync(`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`);}
-      const box=new THREE.Box3().setFromObject(gltf.scene);
-      const h=box.max.y-box.min.y||1;
-      const s=(ex.scale||1)*2.2/h;
-      gltf.scene.scale.setScalar(s);
-      gltf.scene.position.y=-box.min.y*s;
-      gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
-      ex.group.add(gltf.scene);
-      if(gltf.animations.length){
-        ex.mixer=new THREE.AnimationMixer(gltf.scene);
-        ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
-          .map(n=>gltf.animations.find(a=>a.name===n)).filter(Boolean)
-          .map(clip=>ex.mixer.clipAction(clip));
-      }
-      if(ex.sound&&!sounds[ex.sound])sounds[ex.sound]=await loadSound(ex.sound);
-    }catch(e){console.warn('加载失败',ex.name,e);}
     scene.add(ex.group);exhibits.push(ex);
-    done++;$('barIn').style.width=(done/total*100)+'%';$('pct').textContent=`${done} / ${total}`;
-  }
-  // 公共音效
-  if(!sounds['audio/attack-whoosh.wav'])sounds['audio/attack-whoosh.wav']=await loadSound('audio/attack-whoosh.wav');
-  sounds['audio/exhibit-reveal.wav']=await loadSound('audio/exhibit-reveal.wav');
-  $('load').style.opacity=0;setTimeout(()=>$('load').remove(),600);
-  $('hint').style.opacity=1;setTimeout(()=>$('hint').style.opacity=0,5000);
+    loader.loadAsync(`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`)
+      .catch(()=>loader.loadAsync(`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`))
+      .then(gltf=>{
+        const box=new THREE.Box3().setFromObject(gltf.scene);
+        const h=box.max.y-box.min.y||1;
+        const s=(ex.scale||1)*2.2/h;
+        gltf.scene.scale.setScalar(s);
+        gltf.scene.position.y=-box.min.y*s;
+        gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
+        ex.group.add(gltf.scene);
+        if(gltf.animations.length){
+          ex.mixer=new THREE.AnimationMixer(gltf.scene);
+          ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
+            .map(n=>gltf.animations.find(a=>a.name===n)).filter(Boolean)
+            .map(clip=>ex.mixer.clipAction(clip));
+        }
+        if(ex.sound&&!sounds[ex.sound])loadSound(ex.sound).then(b=>{if(b)sounds[ex.sound]=b;});
+      })
+      .catch(e=>console.warn('加载失败',ex.name,e))
+      .finally(()=>{done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;});
+  });
+  // 公共音效后台加载
+  loadSound('audio/attack-whoosh.wav').then(b=>{if(b&&!sounds['audio/attack-whoosh.wav'])sounds['audio/attack-whoosh.wav']=b;});
+  loadSound('audio/exhibit-reveal.wav').then(b=>{if(b)sounds['audio/exhibit-reveal.wav']=b;});
 });
 
 function play(name,vol=.6){
