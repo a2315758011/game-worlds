@@ -25,6 +25,11 @@ main{max-width:1320px;margin:0 auto;padding:0 24px 52px}.hero{display:flex;align
 @media(max-width:900px){.viewer-layout{grid-template-columns:1fr}.control-card{display:grid;grid-template-columns:1fr 1fr}.selected-block,.meta-box{grid-column:1/-1}.meta-box{margin-top:0}.stage{height:390px}.effect-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.topbar{padding:13px 14px}.brand-mark{width:38px;height:38px}.back{font-size:10px;padding:9px 11px}main{padding:0 12px 34px}.hero{display:block;padding:14px 2px 18px}.hero h1{font-size:29px}.hero p{font-size:11px}.license-pill{display:inline-block;margin-top:11px}.viewer-layout{gap:11px}.stage-card,.control-card,.catalog-card,.flip-card{border-radius:17px}.stage{height:310px;min-height:260px}.control-card{padding:13px;gap:12px}.selected-name{font-size:17px}.control-btn{padding:9px 11px}.effect-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.effect-tile{padding:9px;gap:8px}.swatch{width:30px;height:30px}.flip-grid{grid-template-columns:1fr}.flip-card{grid-template-columns:100px 1fr;padding:10px}.flip-canvas{width:100px;height:100px}.section-head{align-items:flex-start;flex-direction:column}.section-head p{margin-top:3px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
+html.embed-mode,html.embed-mode body{min-height:100%;background:#f5fbfd}
+html.embed-mode .topbar,html.embed-mode .hero{display:none}
+html.embed-mode main{max-width:100%;padding:10px 12px 18px}
+html.embed-mode .viewer-layout{margin-top:0}
+html.embed-mode .catalog-card{margin-top:12px!important}
 </style>
 </head>
 <body>
@@ -57,13 +62,16 @@ import {effectCatalog} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets
 import {ambientEffect} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/ambient.js';
 import {environmentEffect} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/environment.js';
 import {disposeEffect} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/shapes.js';
+const pageParams=new URLSearchParams(window.location.search);
+if(pageParams.get('embed')==='1')document.documentElement.classList.add('embed-mode');
+
 const BASE='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/';
 const labels={
 rain_shower:['阵雨','天气与氛围','雨线与地面积水涟漪'],waterfall_spray:['瀑布水花','水体','水滴向外飞溅并形成水雾'],falling_leaves:['飘落树叶','植物与自然','暖色树叶随风翻转飘落'],drifting_petals:['飘散花瓣','植物与自然','粉色花瓣在空中缓慢旋转'],floating_seeds:['蒲公英种子','植物与自然','细小种子被气流托起'],creek_ripples:['溪流涟漪','水体','水面扩散的细小银色波纹'],marsh_bubbles:['沼泽气泡','水体','气泡从水面升起并破裂'],chimney_embers:['烟囱余烬','火焰与烟雾','红橙色火星向上飘散'],dust_gust:['扬尘阵风','天气与氛围','低矮尘带横向掠过地面'],mushroom_spores:['蘑菇孢子','植物与自然','暖色孢子在蘑菇上方漂浮'],roof_drips:['屋檐滴水','水体','屋檐水滴落地并形成涟漪'],snow_flurries:['飘雪','天气与氛围','雪花在侧向风中缓慢翻转'],watch_fire:['篝火','火焰与烟雾','火焰、烟雾与火星组成的营火效果'],woodland_shafts:['林间光束','天气与氛围','斜向光柱照亮林间浮尘'],cave_dust:['洞穴尘埃','天气与氛围','冷色光束下缓慢沉降的石尘'],pond_foam:['池塘泡沫','水体','水面泡沫环缓慢漂移']
 };
 const palette=['#8dcfe0','#9adbd0','#e6b66d','#e9a6b8','#b9c5a0','#b5d9e5','#a8c5a0','#ef9b59','#c9b394','#c4c68f','#a6cdd7','#dce9f1','#ef9a4e','#e4d1a6','#bfc9c9','#d9e4d6'];
 const stage=document.getElementById('stage'),loading=document.getElementById('loading'),state=document.getElementById('stageState');
-let renderer,scene,camera,root=null,updates=[],selected='watch_fire',paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=0,speed=1,intensity=1,raf=0;
+let renderer,scene,camera,root=null,updates=[],selected=pageParams.get('effect')||'watch_fire',paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=0,speed=1,intensity=1,raf=0;
 const clock=new THREE.Clock();
 const rendererInit=()=>{
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
@@ -118,6 +126,7 @@ document.getElementById('resetViewBtn').addEventListener('click',()=>{camera.pos
 document.getElementById('speed').addEventListener('input',e=>{speed=Number(e.target.value);document.getElementById('speedValue').textContent=speed.toFixed(2)+'×';});
 document.getElementById('intensity').addEventListener('input',e=>{setIntensity(Number(e.target.value));document.getElementById('intensityValue').textContent=intensity.toFixed(1);});
 function startAtlas(canvasId,file,fps){const canvas=document.getElementById(canvasId),ctx=canvas.getContext('2d'),img=new Image();img.crossOrigin='anonymous';img.src=BASE+'textures/'+file;let frame=0,lastFrame=0;img.onload=()=>{function draw(t){if(!ctx)return;if(t-lastFrame>1000/fps){ctx.clearRect(0,0,160,160);const col=frame%6,row=Math.floor(frame/6);ctx.drawImage(img,col*256,row*256,256,256,0,0,160,160);frame=(frame+1)%36;lastFrame=t;}requestAnimationFrame(draw);}requestAnimationFrame(draw);};img.onerror=()=>{ctx.fillStyle='#dceaf0';ctx.fillRect(0,0,160,160);ctx.fillStyle='#557487';ctx.font='11px sans-serif';ctx.fillText('图集加载失败',34,82);};}
+if(!effectCatalog.some(entry=>entry.id===selected))selected='watch_fire';
 try{rendererInit();bindOrbit();renderCatalog('全部');await selectEffect(selected);startAtlas('fireAtlas','spell-fire-explosion-atlas.png',30);startAtlas('smokeAtlas','spell-smoke-atlas.png',24);loading.classList.add('hidden');state.textContent=paused?'已暂停':'正在播放 · 循环';}
 catch(error){loading.textContent='3D 引擎初始化失败：'+error.message;state.textContent='初始化失败';console.error(error);}
 window.addEventListener('beforeunload',()=>{cancelAnimationFrame(raf);if(root)disposeEffect(root);if(renderer)renderer.dispose();});
