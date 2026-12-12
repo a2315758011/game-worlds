@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "reviewedAt": "2026-12-12",
   "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。",
   "assets": [
@@ -2551,6 +2551,114 @@
       ],
       "categories": [
         "特效"
+      ],
+      "primaryCategory": "特效"
+    },
+    {
+      "id": "hub-eric-wang-free-urp-vfx-10",
+      "name": "Eric Wang · Free Unity Game VFX Collection (URP)",
+      "source": "Eric Wang · Unity VFX Artist（Itch.io 创作者）",
+      "type": "3D特效",
+      "icon": "✨",
+      "description": "10 个 Unity Particle System 魔法特效 Prefab，支持缩放和旋转；作者页面标注 Unity 2022.3.45f1、URP，下载包约 4.6 MB。页面未明确写出完整授权条款，因此这里只登记免费获取入口，商用和再分发前必须向作者确认许可。",
+      "formats": [
+        "Unity Prefab",
+        "Particle System",
+        "Shader",
+        "3D Demo"
+      ],
+      "license": "免费获取；页面未明确标注许可，商用授权待确认",
+      "licenseUrl": "https://wangray0110.itch.io/free-unity-game-vfx-collectionurp",
+      "url": "https://wangray0110.itch.io/free-unity-game-vfx-collectionurp",
+      "recommendationEvidence": "作者页面列出 10 个 VFX Prefab、Unity Particle System、Unity 2022.3.45f1、URP 和 4.6 MB 下载包；未列明许可条款。",
+      "recommendationSourceUrl": "https://wangray0110.itch.io/free-unity-game-vfx-collectionurp",
+      "tags": [
+        "3D特效",
+        "创作者推荐",
+        "Unity",
+        "URP",
+        "魔法粒子",
+        "10个Prefab",
+        "免费获取",
+        "授权待确认",
+        "粒子系统"
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
+    },
+    {
+      "id": "hub-cs5475-free-retro-3d-vfx",
+      "name": "cs5475 · Free Retro 3D Effects（CC0）",
+      "source": "cs5475（Itch.io 游戏特效创作者）",
+      "type": "3D特效素材",
+      "icon": "💥",
+      "description": "N64 / PS1 复古风格的爆炸、烟雾和火焰 Flipbook 特效，供 3D 游戏粒子系统的 Texture Sheet Animation 使用；Unity、Godot 4 可用。注意这是 2D Sprite Sheet 驱动的 3D 游戏特效，不是独立 3D 网格模型。",
+      "formats": [
+        "PNG Sprite Sheet",
+        "Flipbook",
+        "Unity",
+        "Godot 4",
+        "3D Demo"
+      ],
+      "license": "CC0 1.0（作者页面明确标注）",
+      "licenseUrl": "https://cs5475.itch.io/free-retro-3d-effects",
+      "url": "https://cs5475.itch.io/free-retro-3d-effects",
+      "recommendationEvidence": "作者页面明确标注 CC0 1.0，并说明资源用于 Unity Texture Sheet Animation（4×4）及 Godot 4。",
+      "recommendationSourceUrl": "https://cs5475.itch.io/free-retro-3d-effects",
+      "tags": [
+        "3D特效",
+        "创作者推荐",
+        "复古特效",
+        "N64风格",
+        "PS1风格",
+        "爆炸",
+        "烟雾",
+        "火焰",
+        "Flipbook",
+        "CC0",
+        "免费",
+        "可商用"
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
+    },
+    {
+      "id": "hub-acidlemon-free-sampler-vfx",
+      "name": "Acidlemon Games · Free Sampler（2 张投射物 VFX）",
+      "source": "Acidlemon Games（Itch.io 游戏资产创作者）",
+      "type": "3D投射物特效",
+      "icon": "🎯",
+      "description": "CC0 免费采样包，含 5 个低模道具和 2 张投射物 VFX Sprite Sheets（墨水弹、等离子弹），提供 GLB、FBX、PNG；可用于 Godot、Three.js、Unity、Unreal 和 Blender。仅其中两张 Flipbook 是特效内容，其余为模型道具。",
+      "formats": [
+        "GLB",
+        "FBX",
+        "PNG Sprite Sheet",
+        "3D Demo"
+      ],
+      "license": "CC0 1.0（作者页面明确标注）",
+      "licenseUrl": "https://acidlemongaming.itch.io/free-sampler",
+      "url": "https://acidlemongaming.itch.io/free-sampler",
+      "recommendationEvidence": "作者页面明确标注 CC0，列出 2 张 1024×256、8 帧投射物 VFX Sprite Sheets，并说明 Godot、Three.js、Unity、Unreal、Blender 的导入方式。",
+      "recommendationSourceUrl": "https://acidlemongaming.itch.io/free-sampler",
+      "tags": [
+        "3D特效",
+        "创作者推荐",
+        "投射物",
+        "墨水弹",
+        "等离子弹",
+        "Flipbook",
+        "CC0",
+        "免费",
+        "可商用",
+        "GLB"
+      ],
+      "categories": [
+        "特效",
+        "道具"
       ],
       "primaryCategory": "特效"
     }
