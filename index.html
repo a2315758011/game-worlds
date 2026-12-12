@@ -479,11 +479,30 @@ const resourceCount=document.getElementById("resourceCount");
 const resourceFilters=document.getElementById("resourceFilters");
 let resourceItems=[];
 let activeResourceFilter="全部";
+function matchesResourceCategory(item,filter){
+  if(!filter||filter==="全部")return true;
+  const tags=(item.tags||[]).map(v=>String(v).toLocaleLowerCase());
+  const formats=(item.formats||[]).map(v=>String(v).toLocaleLowerCase());
+  const type=String(item.type||"").toLocaleLowerCase();
+  const hasTag=(...terms)=>tags.some(tag=>terms.some(term=>tag.includes(term)));
+  const hasFormat=(...terms)=>formats.some(format=>terms.some(term=>format.includes(term)));
+  if(filter==="3D")return hasTag("3d")||
+    hasFormat("glb","gltf","fbx","obj","blend","dae","stl","3d");
+  if(filter==="2D")return hasTag("2d","像素","精灵表","tileset")||
+    hasFormat("png","sprite","tileset","aseprite","gif","webp","2d");
+  if(filter==="人物动画")return type==="人物动画"||hasTag("人物角色","角色动画","骨骼动画","动画角色","可用角色");
+  if(filter==="场景道具")return hasTag("场景建筑","场景","建筑","道具","防御塔","塔防资产","武器","家具","环境场景");
+  if(filter==="材质贴图")return hasTag("材质","贴图","纹理","pbr","shader","texture")||hasFormat("pbr","texture","material");
+  if(filter==="UI")return hasTag("ui","界面","图标","字体")||hasFormat("svg","ttf","otf");
+  if(filter==="音频")return hasTag("音频","音效","音乐","配音")||hasFormat("wav","ogg","mp3","flac","audio");
+  if(filter==="资源合集")return type==="资源合集";
+  return type===filter||hasTag(filter.toLocaleLowerCase());
+}
 function renderResourceCatalog(){
   if(!resourceGrid)return;
   const q=(resourceSearch?.value||"").trim().toLocaleLowerCase();
   const items=resourceItems.filter(item=>{
-    const categoryMatch=activeResourceFilter==="全部"||item.type===activeResourceFilter;
+    const categoryMatch=matchesResourceCategory(item,activeResourceFilter);
     const haystack=[item.name,item.source,item.type,item.description,item.license,...(item.formats||[]),...(item.tags||[])].join(" ").toLocaleLowerCase();
     return categoryMatch&&(!q||haystack.includes(q));
   });
