@@ -53,8 +53,8 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/c18bbddee0ea01c40ea03af4ee901f6135086ea2';
-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@c18bbddee0ea01c40ea03af4ee901f6135086ea2';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/18b09d0add203f591f3c54fe5988e11d79cec937';
+const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@18b09d0add203f591f3c54fe5988e11d79cec937';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -103,6 +103,26 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
     try{const m=await fetchAsset(`packs/${id}/manifest.json`).then(r=>r.json());m._dir=id;manifests.push(m);}catch(e){}
   }
   const items=manifests.flatMap(m=>m.items.map(it=>({...it,_pack:m.name,_license:m.license,_dir:m._dir,_storageMode:m.storage_mode||'warehouse',_packSource:m.source||''})));
+  // 特效展区：从 vfx/index.json 读取特效包，翻页图集播动画，静态贴图做发光广告牌
+  const KENNEY_PICK=new Set(['fire_01','flame_03','magic_02','muzzle_01','smoke_05','spark_02','star_04','slash_01','light_01','twirl_02','trace_03','symbol_01']);
+  const alphaCounter={n:0};
+  try{
+    const vfxIds=await fetchAsset('vfx/index.json').then(r=>r.json());
+    for(const vid of vfxIds){
+      try{
+        const m=await fetchAsset(`vfx/${vid}/manifest.json`).then(r=>r.json());
+        for(const it of (m.items||[])){
+          let vfx=null;
+          if(m.id==='blender-25-effects')vfx={grid:[6,5],frames:30,fps:20,additive:false};
+          else if(m.id==='holokat-3d-world-effects')vfx={grid:[6,6],frames:36,fps:30,additive:true};
+          else if(m.id==='kenney-particle-pack'&&KENNEY_PICK.has(it.id))vfx=null;
+          else if(m.id==='public-domain-alphas'&&(alphaCounter.n++)%15===0)vfx=null;
+          else continue;
+          items.push({...it,_pack:m.name,_license:m.license,_vfxDir:m.id,_vfx:vfx,_packSource:m.source||'',kind:'3D特效',sourceUrl:m.source});
+        }
+      }catch(e){}
+    }
+  }catch(e){}
   total=items.length;
   $('sub').textContent=`共 ${total} 件展品，陆续上架`;
   // 多环展厅：按展品数量自动扩圈
@@ -122,7 +142,8 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
       // 底座
       const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.5,24),new THREE.MeshStandardMaterial({color:0x1c2436,roughness:.8,metalness:.2}));
       ped.position.set(x,.25,z);scene.add(ped);
-      const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
+      const isVfx=!!it._vfxDir;
+      const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:isVfx?0xff9a4d:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
       halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);
       const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
       ex.group.position.set(x,.5,z);
@@ -140,6 +161,30 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
         sp.scale.set(1.7,.85,1);sp.position.set(x,3.6,z);scene.add(sp);
       }
       pump(()=>{
+        if(ex._vfxDir){
+          // 特效展品：加载贴图，翻页图集播动画，静态贴图做发光广告牌
+          const texLoader=new THREE.TextureLoader();
+          const vsrc=`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`;
+          const vfb=`${ASSET_FALLBACK}/vfx/${ex._vfxDir}/${ex.file}`;
+          const loadTex=src=>texLoader.loadAsync(src).catch(()=>texLoader.loadAsync(vfb));
+          return loadTex(vsrc).then(tex=>{
+            tex.colorSpace=THREE.SRGBColorSpace;
+            let mat;
+            if(ex._vfx){
+              tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+              tex.repeat.set(1/ex._vfx.grid[0],1/ex._vfx.grid[1]);
+              mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfx.additive?THREE.AdditiveBlending:THREE.NormalBlending});
+              ex.flip={tex,grid:ex._vfx.grid,frames:ex._vfx.frames,fps:ex._vfx.fps,t:0,frame:-1};
+            }else{
+              mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
+            }
+            ex.billboard=true;
+            const plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
+            plane.position.y=1.7;
+            ex.group.add(plane);ex.plane=plane;
+            done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;
+          }).catch(e=>{done++;console.warn('特效加载失败',e&&e.name,e);});
+        }
         const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
         const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
         const load=fallback?loader.loadAsync(src).catch(()=>loader.loadAsync(fallback)):loader.loadAsync(src);
@@ -221,10 +266,10 @@ function activate(ex){
   $('cName').textContent=(ex.asset_id?'#'+ex.asset_id+' · ':'')+ex.name;
   const meta=[ex._pack,ex.kind||'素材',ex.rig||null,ex.category||null,ex.clip_count?`${ex.clip_count} 段动作`:null,ex.license||ex._license,ex._storageMode==='mirrored_cc0_glb'?'仓库内 GLB':ex._storageMode==='external_cc0_links'?'外部 CC0 直连':null,ex.aiGenerated?'AI 辅助生成':null].filter(Boolean);
   $('cMeta').textContent=meta.join(' · ');
-  $('cAnims').textContent=ex.actions.length?('动作：'+ex.actions.map(a=>a.getClip().name).join(' / ')):'静态模型';
-  const modelUrl=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
+  $('cAnims').textContent=ex.actions.length?('动作：'+ex.actions.map(a=>a.getClip().name).join(' / ')):(ex._vfx?`翻页动画 ${ex._vfx.frames} 帧`:(ex._vfxDir?'特效贴图':'静态模型'));
+  const modelUrl=ex._vfxDir?`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`:(ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`);
   const sourceLink=$('cSource');sourceLink.hidden=!ex.sourceUrl;if(ex.sourceUrl)sourceLink.href=ex.sourceUrl;
-  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;
+  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;downloadLink.textContent=ex._vfxDir?'下载贴图':'下载 GLB';
   card.classList.add('on');
   play('audio/exhibit-reveal.wav',.4);
   if(ex.actions.length){ex.idx=0;showAction(ex);}
@@ -276,7 +321,23 @@ function tick(){
   camera.lookAt(player.position.x,1.2,player.position.z);
   // 展品
   for(const ex of exhibits){
-    ex.group.rotation.y+=dt*.3;
+    if(ex.billboard){
+      ex.group.quaternion.copy(camera.quaternion);
+      if(ex.flip){
+        ex.flip.t+=dt;
+        const f=Math.floor(ex.flip.t*ex.flip.fps)%ex.flip.frames;
+        if(f!==ex.flip.frame){
+          ex.flip.frame=f;
+          const c=ex.flip.grid[0],r=ex.flip.grid[1];
+          ex.flip.tex.offset.set((f%c)/c,(r-1-Math.floor(f/c))/r);
+        }
+      }else if(ex.plane){
+        const s=1+.08*Math.sin(t*2+ex.pos.x);
+        ex.plane.scale.setScalar(s);
+      }
+    }else{
+      ex.group.rotation.y+=dt*.3;
+    }
     if(ex.mixer)ex.mixer.update(dt);
     const d=player.position.distanceTo(ex.pos);
     if(!ex.active&&d<4.5)activate(ex);
