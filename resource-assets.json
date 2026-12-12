@@ -1,7 +1,7 @@
 {
-  "version": 3,
+  "version": 4,
   "reviewedAt": "2026-12-12",
-  "verificationPolicy": "资源合集入口与单项资产分开管理。合集入口只代表可检索/下载来源，不代表其中全部内容开源或免费；混合许可、市场商品和作者自定义许可必须逐项复核。Quaternius 同时存在 CC0 与 QAL，QAL 禁止独立再分发资产文件。未下载和导入的资源不得标记为引擎实测。",
+  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -1034,6 +1034,293 @@
         "3D",
         "UI",
         "音频"
+      ]
+    },
+    {
+      "id": "hub-gametech-vault-5355",
+      "name": "GameTech 素材仓库 · 5,355 项",
+      "source": "麦冬 / GameTech（中文整理）",
+      "type": "资源合集",
+      "icon": "🏆",
+      "description": "中文游戏素材聚合库，页面列出 5,355 项：244 个 PixelFX 像素特效、846 个音效、25 组 2D 素材、52 组 3D 模型、4,180 个 SVG 图标和 8 款字体；支持预览/试听和分类检索。它是第三方整理索引，不是全部由站点作者原创；下载时仍应保留各条目原作者和许可证信息。",
+      "formats": [
+        "PNG",
+        "SVG",
+        "GLB",
+        "WAV",
+        "TTF",
+        "JSON"
+      ],
+      "license": "混合：MIT、CC0、OFL、CC BY；逐项查看",
+      "licenseUrl": "https://gametech.byte888.com/vault/",
+      "url": "https://gametech.byte888.com/vault/",
+      "tags": [
+        "5355项",
+        "中文资源库",
+        "2D特效",
+        "3D模型",
+        "音效",
+        "图标",
+        "抖音推荐线索"
+      ]
+    },
+    {
+      "id": "hub-patch-gg-pixelfx",
+      "name": "PixelFX · 244 个代码生成像素特效",
+      "source": "Patch / patch-gg（抖音：范老师AI推荐）",
+      "type": "资源合集",
+      "icon": "✨",
+      "description": "244 个可实时运行、改色、镜像和导出 Sprite Sheet 的像素特效，分布在 21 类：火焰、爆炸、水、冰、闪电、科幻、近战、打击、投射物、奥术、神圣、暗影、天气、UI 等；含 12 组完整攻击动作链。它是代码驱动特效库，不是传统 PNG 素材包。MIT；可用于商业项目。",
+      "formats": [
+        "JavaScript",
+        "Canvas",
+        "Sprite Sheet",
+        "GIF"
+      ],
+      "license": "MIT",
+      "licenseUrl": "https://github.com/patch-gg/pixelfx/blob/main/LICENSE",
+      "url": "https://github.com/patch-gg/pixelfx",
+      "tags": [
+        "244特效",
+        "21分类",
+        "像素特效",
+        "技能动作",
+        "可导出精灵表",
+        "抖音博主推荐",
+        "MIT"
+      ]
+    },
+    {
+      "id": "hub-pvfx-foundry-353",
+      "name": "PVFX Foundry · 353 个 CC0 像素特效",
+      "source": "Pixel VFX Studio / nerijs",
+      "type": "资源合集",
+      "icon": "💥",
+      "description": "353 个透明背景像素 VFX，22 个家族，含平台动作反馈、BOSS 预警/AOE、RPG 表情、掉落光柱、暗黑魔法、近战、爆炸、火冰雷、神圣/暗影法术、自然、水、烟雾、状态光环和科幻武器；每个特效带 JSON 帧元数据，可在网页工作室改色和导出。支持 Godot 4、Unity、Phaser、Aseprite、Defold、GameMaker。",
+      "formats": [
+        "PNG Sprite Sheet",
+        "JSON",
+        "GIF",
+        "WebP"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://nerijs.itch.io/pvfx-foundry",
+      "url": "https://nerijs.itch.io/pvfx-foundry",
+      "tags": [
+        "353特效",
+        "22分类",
+        "BOSS预警",
+        "技能特效",
+        "精灵表",
+        "CC0",
+        "多引擎"
+      ]
+    },
+    {
+      "id": "hub-baroncyrus-pixeleffects-unity",
+      "name": "PixelEffects · Unity 版 244 像素特效",
+      "source": "BaronCyrus（基于 Patch PixelFX 的非官方 Unity 移植）",
+      "type": "资源合集",
+      "icon": "🎇",
+      "description": "将 PixelFX 的 244 个效果打包为 Unity 资产：切片精灵、Prefab、播放器组件、辉光 Shader 和编辑器图库；适合 Unity 2022.3+，URP 演示在 Unity 6000.6 验证。注意完整 PixelFxLibrary 会拉入约 1.7GB 资源，不应在正式游戏中整体引用；按需挑选效果。",
+      "formats": [
+        "PNG",
+        "Unity Prefab",
+        "C#",
+        "Shader"
+      ],
+      "license": "MIT（含第三方来源声明，见 NOTICE）",
+      "licenseUrl": "https://github.com/BaronCyrus/PixelEffects/blob/main/LICENSE",
+      "url": "https://github.com/BaronCyrus/PixelEffects",
+      "tags": [
+        "Unity",
+        "244特效",
+        "Prefab",
+        "Shader",
+        "编辑器图库",
+        "按需导入"
+      ]
+    },
+    {
+      "id": "hub-tiddybub-2d-assets-1101",
+      "name": "Tiddybub/2d-assets · 1,101 组 CC0 2D 素材",
+      "source": "Tiddybub（GitHub 整理仓库）",
+      "type": "资源合集",
+      "icon": "🧩",
+      "description": "按题材整理的 1,101 组 2D 游戏素材：角色、怪物、动物、Tileset、UI、奇幻、科幻、自然和特效；每个素材包附 SOURCE.md 记录原作者、许可证和来源。仓库声明所有收录包均为 CC0，可商用免署名；入库前仍建议抽检原始来源和文件。",
+      "formats": [
+        "PNG",
+        "Sprite Sheet",
+        "JSON",
+        "Tileset"
+      ],
+      "license": "仓库声明 CC0 1.0（逐包保留来源记录）",
+      "licenseUrl": "https://github.com/Tiddybub/2d-assets/blob/main/LICENSE",
+      "url": "https://github.com/Tiddybub/2d-assets",
+      "tags": [
+        "1101素材包",
+        "2D",
+        "像素",
+        "角色",
+        "怪物",
+        "特效",
+        "Tileset",
+        "CC0"
+      ]
+    },
+    {
+      "id": "hub-toxsam-open-3d-991",
+      "name": "Open Source 3D Assets · 991+ GLB 模型登记库",
+      "source": "ToxSam / Polygonal Mind 等创作者",
+      "type": "资源合集",
+      "icon": "🧊",
+      "description": "结构化 3D 资产登记库，项目页声明收录 991+ GLB 模型，提供直接下载地址、预览图、格式和单项许可；包含 MomusPark、公园、博物馆、科幻交通、复古霓虹街区、埃及金字塔、日式霓虹建筑、中世纪集市及 60 个绑定生物等合集。各合集许可分别核对，Polygonal Mind 系列声明 CC0。",
+      "formats": [
+        "GLB",
+        "glTF",
+        "FBX",
+        "OBJ",
+        "JSON"
+      ],
+      "license": "混合许可；Polygonal Mind 系列 CC0，其余逐合集核验",
+      "licenseUrl": "https://github.com/toxsam/open-source-3d-assets#license",
+      "url": "https://github.com/toxsam/open-source-3d-assets",
+      "tags": [
+        "991+模型",
+        "3D",
+        "GLB",
+        "环境场景",
+        "角色生物",
+        "可预览",
+        "结构化数据"
+      ]
+    },
+    {
+      "id": "hub-holokat-game-assets",
+      "name": "Holokat Game Assets · 角色、农场、装备与特效",
+      "source": "holokat / Brackenwake",
+      "type": "资源合集",
+      "icon": "🏰",
+      "description": "带浏览器预览与可下载 GLB 的开源资产项目。仓库列出 903 个盔甲/农场资产、1,765 个 GLB 变体，另有程序化角色装备、建筑、生物、77 个能力预览和 36 个动作；视觉特效区含 22 个环境/法术/武器附魔效果。MIT；部分动画动作来源 Quaternius，保留其 CC0 来源说明。",
+      "formats": [
+        "GLB",
+        "Blender",
+        "JavaScript",
+        "JSON"
+      ],
+      "license": "MIT（第三方动作素材按来源另行授权）",
+      "licenseUrl": "https://github.com/holokat/game-assets/blob/main/LICENSE",
+      "url": "https://github.com/holokat/game-assets",
+      "tags": [
+        "1765 GLB变体",
+        "盔甲",
+        "农场建筑",
+        "程序化角色",
+        "法术特效",
+        "动作"
+      ]
+    },
+    {
+      "id": "hub-shooter-asset-library-3309",
+      "name": "Shooter Asset Library · 3,309 个 FPS 3D 模型",
+      "source": "Touhid-HZ（GitHub 聚合项目）",
+      "type": "资源合集",
+      "icon": "🔫",
+      "description": "面向 FPS/射击游戏的 GLB 聚合库，README 声称包含 3,309 个模型，覆盖武器、人物、敌人、车辆、城市、自然和科幻场景；每个模型配预览图及网页 3D 查看器。仓库声明 CC0，但项目社区规模较小，必须逐条检查 ATTRIBUTION.md 与原作者来源后再用于正式商业版本。",
+      "formats": [
+        "GLB",
+        "glTF",
+        "PNG"
+      ],
+      "license": "仓库声明 CC0；原作者来源需抽检",
+      "licenseUrl": "https://github.com/Touhid-HZ/shooter-asset-library/blob/main/LICENSE",
+      "url": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "tags": [
+        "3309模型",
+        "FPS",
+        "武器",
+        "敌人",
+        "车辆",
+        "3D预览",
+        "待抽检"
+      ]
+    },
+    {
+      "id": "hub-free-game-dev-assets-466",
+      "name": "Free Game Dev Assets · 466 个授权审查来源",
+      "source": "TMHSDigital",
+      "type": "资源合集",
+      "icon": "📚",
+      "description": "不是素材打包下载站，而是高质量授权检索目录：当前页面列出 466 个来源，涵盖 3D、2D、音频、角色、字体、环境、Shader/VFX、动画和开发工具。每条记录授权原文、核验日期和署名义务，支持 JSON/CSV、MCP、CLI 和按游戏类型的 Starter Stack。适合作为资源大厅的授权审查底库。",
+      "formats": [
+        "JSON",
+        "CSV",
+        "Markdown",
+        "MCP"
+      ],
+      "license": "目录元数据 CC0；第三方素材保留原始许可",
+      "licenseUrl": "https://github.com/TMHSDigital/Free-Game-Dev-Assets/blob/main/LICENSE",
+      "url": "https://github.com/TMHSDigital/Free-Game-Dev-Assets",
+      "tags": [
+        "466来源",
+        "授权审查",
+        "2D",
+        "3D",
+        "VFX",
+        "音频",
+        "MCP",
+        "许可日期"
+      ]
+    },
+    {
+      "id": "hub-gdquest-godot-vfx",
+      "name": "GDQuest Godot Visual Effects · 2D 特效工程",
+      "source": "GDQuest",
+      "type": "资源合集",
+      "icon": "⚡",
+      "description": "Godot 社区知名教学团队公开的 2D 特效工程，包含爆炸、激光束、角色残影、星空背景和跟随角色的拖尾；每种效果在独立目录中，带依赖，可复制到 Godot 项目。它是可编辑的 Godot 工程效果，不是跨引擎 PNG 素材包。使用前核对仓库 LICENSE。",
+      "formats": [
+        "Godot Project",
+        "GDScript",
+        "Shader",
+        "PNG"
+      ],
+      "license": "以仓库 LICENSE 文件为准",
+      "licenseUrl": "https://github.com/gdquest-demos/godot-visual-effects/blob/master/LICENSE",
+      "url": "https://github.com/gdquest-demos/godot-visual-effects",
+      "tags": [
+        "Godot",
+        "2D特效",
+        "爆炸",
+        "激光",
+        "残影",
+        "拖尾",
+        "可编辑工程"
+      ]
+    },
+    {
+      "id": "hub-pixel-srpg-forge",
+      "name": "PixelSRPG-Forge · 像素 RPG / 战棋整套素材",
+      "source": "Huu-Yuu",
+      "type": "资源合集",
+      "icon": "⚔️",
+      "description": "面向像素 RPG 和 SRPG 战棋的成套素材仓库，整理角色/NPC、怪物、建筑地块、武器装备、技能特效、UI 和战斗音效，部分角色包含行走与攻击动画。风格集中在奇幻像素题材；授权和商业使用范围以仓库当前 LICENSE 与各来源说明为准。",
+      "formats": [
+        "PNG",
+        "Sprite Sheet",
+        "Tileset",
+        "JSON"
+      ],
+      "license": "待逐项核验仓库及第三方素材许可",
+      "licenseUrl": "https://github.com/Huu-Yuu/PixelSRPG-Forge",
+      "url": "https://github.com/Huu-Yuu/PixelSRPG-Forge",
+      "tags": [
+        "像素RPG",
+        "SRPG",
+        "角色动画",
+        "怪物",
+        "技能特效",
+        "整套素材"
       ]
     }
   ]
