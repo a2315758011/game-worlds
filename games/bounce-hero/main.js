@@ -1665,16 +1665,7 @@ function resetGame() {
   } else {
     for (let i = 0; i < START_BALLS; i++) G.balls.push(buffedLaunch(G.rng));
   }
-  // 开局送一个弓手：画了玩家区域的图放自己区域第一格（球撞得到）；
-  // 其余自定义图放第一个塔区格；经典模式放底行中间
-  const starterZone = cmapZones.length ? (cmapZones[G.mp.myIdx] || cmapZones[0]) : null;
-  const spot = starterZone && starterZone.length
-    ? { col: starterZone[0][0], row: starterZone[0][1] }
-    : G.cmap && G.cmap.towerCells && G.cmap.towerCells.length
-      ? { col: G.cmap.towerCells[0][0], row: G.cmap.towerCells[0][1] }
-      : { col: 2, row: 5 };
-  G.blocks.push({ ...spot, type: 'archer', rarity: 0, star: 1, cd: 0 });
-  if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: 'archer', rarity: 0, star: 1 });
+  // 开局不再默认送弓手（2026-12-12 用户反馈「这个不要默出现」）：所有模式开局空场，塔全靠抽卡
   G.reposT = 0;
   updateHud();
 }
