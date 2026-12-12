@@ -442,6 +442,26 @@
       ],
       "mode": "单人",
       "featured": false
+    },
+    {
+      "num": 23,
+      "id": "asset-museum",
+      "name": "素材博物馆",
+      "creator": "灵光",
+      "description": "走进 3D 展馆，靠近任何展品自动播放它的动画和音效——素材中央仓库的游戏式展示，新素材入库即可看。",
+      "url": "games/asset-museum/index.html",
+      "cover": "forest",
+      "icon": "🏛️",
+      "status": "open",
+      "genre": "探索体验",
+      "tags": [
+        "素材展馆",
+        "3D浏览",
+        "自动演示",
+        "中央仓库"
+      ],
+      "mode": "单人",
+      "featured": false
     }
   ]
 }

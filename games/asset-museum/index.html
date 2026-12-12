@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>素材博物馆 · game-assets</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0a0e1a;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+  #c{display:block;width:100%;height:100%}
+  /* 加载页 */
+  #load{position:fixed;inset:0;background:#0a0e1a;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10;transition:opacity .5s}
+  #load h1{color:#e8ecf4;font-size:22px;font-weight:600;margin:0 0 6px}
+  #load p{color:#6b7690;font-size:13px;margin:0 0 24px}
+  #bar{width:min(60vw,280px);height:5px;background:#1c2436;border-radius:3px;overflow:hidden}
+  #barIn{height:100%;width:0;background:linear-gradient(90deg,#3fa9f5,#7cd4ff);border-radius:3px;transition:width .2s}
+  #pct{color:#6b7690;font-size:12px;margin-top:10px}
+  /* 顶部 */
+  #title{position:fixed;top:12px;left:14px;color:#e8ecf4;font-size:15px;font-weight:600;z-index:5;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none}
+  #title small{display:block;font-size:11px;color:#6b7690;font-weight:400;margin-top:2px}
+  #fs{position:fixed;top:10px;right:12px;z-index:5;width:38px;height:38px;border-radius:10px;background:rgba(28,36,54,.75);border:1px solid #2c3a55;color:#9fb4d8;font-size:17px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  /* 展品信息卡：靠近才出现 */
+  #card{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);z-index:5;background:rgba(16,22,38,.88);border:1px solid #2c3a55;border-radius:14px;padding:12px 18px;color:#e8ecf4;max-width:min(86vw,340px);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;backdrop-filter:blur(6px)}
+  #card.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  #card h3{margin:0 0 3px;font-size:16px}
+  #card .meta{font-size:12px;color:#8fa3c4;margin-bottom:5px}
+  #card .anims{font-size:11px;color:#5f9bd6}
+  /* 摇杆 */
+  #stick{position:fixed;left:26px;bottom:30px;width:110px;height:110px;border-radius:50%;background:rgba(28,36,54,.4);border:1px solid rgba(60,80,120,.5);z-index:5;display:none}
+  #nub{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(127,180,240,.55);transform:translate(-50%,-50%)}
+  @media (pointer:coarse){#stick{display:block}}
+  /* 提示 */
+  #hint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#8fa3c4;font-size:14px;z-index:4;text-align:center;transition:opacity 1s;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load"><h1>素材博物馆</h1><p>game-assets 中央仓库 · 走近展品自动演示</p><div id="bar"><div id="barIn"></div></div><div id="pct">准备中…</div></div>
+<div id="title">素材博物馆<small id="sub">加载中…</small></div>
+<div id="fs">⛶</div>
+<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div></div>
+<div id="stick"><div id="nub"></div></div>
+<div id="hint">方向键 / WASD 走动，靠近展品自动演示<br>手机：左下摇杆</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { DRACOLoader } from './vendor/DRACOLoader.js';
+
+const $=id=>document.getElementById(id);
+// 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
+const ASSET_BASE='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@main';
+const ASSET_FALLBACK='https://raw.githubusercontent.com/a2315758011/game-assets/main';
+async function fetchAsset(path){
+  try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
+}
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0a0e1a);
+scene.fog=new THREE.Fog(0x0a0e1a,30,70);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,200);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+scene.add(new THREE.HemisphereLight(0x8899cc,0x1a2030,.9));
+const sun=new THREE.DirectionalLight(0xfff2dd,1.1);sun.position.set(12,20,8);scene.add(sun);
+
+// 地面
+const ground=new THREE.Mesh(new THREE.CircleGeometry(60,64),new THREE.MeshStandardMaterial({color:0x141b2c,roughness:.95}));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+const ring=new THREE.Mesh(new THREE.RingGeometry(10.4,10.6,96),new THREE.MeshBasicMaterial({color:0x2c3a55,side:THREE.DoubleSide}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.01;scene.add(ring);
+
+// 玩家
+const player=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.35,.7,6,12),new THREE.MeshStandardMaterial({color:0x3fa9f5,emissive:0x1a5f8f,roughness:.4}));
+body.position.y=.9;player.add(body);
+const glow=new THREE.PointLight(0x3fa9f5,1.2,10);glow.position.y=1.4;player.add(glow);
+scene.add(player);
+
+// ── 加载素材 ──
+const loader=new GLTFLoader();
+const draco=new DRACOLoader();
+draco.setDecoderPath('./vendor/draco/');
+loader.setDRACOLoader(draco);
+const exhibits=[];let total=0,done=0;
+const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+const sounds={};
+function loadSound(url){return fetchAsset(url).then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).catch(()=>null);}
+
+fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
+  const manifests=[];
+  for(const id of packIds){
+    try{const m=await fetchAsset(`packs/${id}/manifest.json`).then(r=>r.json());m._dir=id;manifests.push(m);}catch(e){}
+  }
+  const items=manifests.flatMap(m=>m.items.map(it=>({...it,_pack:m.name,_license:m.license,_dir:m._dir})));
+  total=items.length;
+  $('sub').textContent=`共 ${total} 件展品`;
+  const R=10;
+  for(let i=0;i<items.length;i++){
+    const a=i/items.length*Math.PI*2-Math.PI/2;
+    const x=Math.cos(a)*R,z=Math.sin(a)*R;
+    // 底座
+    const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.5,24),new THREE.MeshStandardMaterial({color:0x1c2436,roughness:.8,metalness:.2}));
+    ped.position.set(x,.25,z);scene.add(ped);
+    const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
+    halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);
+    const ex={...items[i],pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
+    ex.group.position.set(x,.5,z);
+    try{
+      let gltf;
+      try{gltf=await loader.loadAsync(`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`);}
+      catch(e){gltf=await loader.loadAsync(`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`);}
+      const box=new THREE.Box3().setFromObject(gltf.scene);
+      const h=box.max.y-box.min.y||1;
+      const s=(ex.scale||1)*2.2/h;
+      gltf.scene.scale.setScalar(s);
+      gltf.scene.position.y=-box.min.y*s;
+      gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
+      ex.group.add(gltf.scene);
+      if(gltf.animations.length){
+        ex.mixer=new THREE.AnimationMixer(gltf.scene);
+        ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
+          .map(n=>gltf.animations.find(a=>a.name===n)).filter(Boolean)
+          .map(clip=>ex.mixer.clipAction(clip));
+      }
+      if(ex.sound&&!sounds[ex.sound])sounds[ex.sound]=await loadSound(ex.sound);
+    }catch(e){console.warn('加载失败',ex.name,e);}
+    scene.add(ex.group);exhibits.push(ex);
+    done++;$('barIn').style.width=(done/total*100)+'%';$('pct').textContent=`${done} / ${total}`;
+  }
+  // 公共音效
+  if(!sounds['audio/attack-whoosh.wav'])sounds['audio/attack-whoosh.wav']=await loadSound('audio/attack-whoosh.wav');
+  sounds['audio/exhibit-reveal.wav']=await loadSound('audio/exhibit-reveal.wav');
+  $('load').style.opacity=0;setTimeout(()=>$('load').remove(),600);
+  $('hint').style.opacity=1;setTimeout(()=>$('hint').style.opacity=0,5000);
+});
+
+function play(name,vol=.6){
+  const buf=sounds[name];
+  if(buf&&audioCtx.state==='running'){
+    const src=audioCtx.createBufferSource(),g=audioCtx.createGain();
+    g.gain.value=vol;src.buffer=buf;src.connect(g);g.connect(audioCtx.destination);src.start();
+  }
+}
+['pointerdown','touchstart','keydown'].forEach(ev=>addEventListener(ev,()=>audioCtx.resume(),{once:false}));
+
+// ── 操作 ──
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick={x:0,y:0,id:null};
+const stickEl=$('stick'),nub=$('nub');
+function stickMove(t){
+  const r=stickEl.getBoundingClientRect();
+  let dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.top+r.height/2);
+  const len=Math.hypot(dx,dy),max=r.width/2;
+  if(len>max){dx*=max/len;dy*=max/len;}
+  nub.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+  stick.x=dx/max;stick.y=dy/max;
+}
+stickEl.addEventListener('touchstart',e=>{stick.id=e.changedTouches[0].identifier;stickMove(e.changedTouches[0]);e.preventDefault();});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===stick.id)stickMove(t);},{passive:false});
+addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===stick.id){stick.id=null;stick.x=stick.y=0;nub.style.transform='translate(-50%,-50%)';}});
+$('fs').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();});
+
+// ── 展品演示逻辑 ──
+const card=$('card');let activeEx=null;
+function activate(ex){
+  ex.active=true;activeEx=ex;
+  ex.halo.material.opacity=.5;
+  $('cName').textContent=ex.name;
+  $('cMeta').textContent=`${ex._pack} · ${ex.kind||'素材'} · ${ex._license}`;
+  $('cAnims').textContent=ex.actions.length?('动作：'+ex.actions.map(a=>a.getClip().name).join(' / ')):'静态模型';
+  card.classList.add('on');
+  play('audio/exhibit-reveal.wav',.4);
+  if(ex.actions.length){ex.idx=0;showAction(ex);}
+  else play(ex.sound,.7);
+}
+function showAction(ex){
+  const act=ex.actions[ex.idx];
+  act.reset().setLoop(THREE.LoopOnce).clampWhenFinished=true;
+  act.play();
+  const clipName=act.getClip().name;
+  if(ex.soundOn&&clipName.includes(ex.soundOn.split('|').pop()))play(ex.sound,.7);
+  act.getMixer().addEventListener('finished',onFinish);
+  function onFinish(e){
+    if(e.action!==act)return;
+    act.getMixer().removeEventListener('finished',onFinish);
+    if(ex.active){ex.idx=(ex.idx+1)%ex.actions.length;showAction(ex);}
+  }
+}
+function deactivate(ex){
+  ex.active=false;if(activeEx===ex)activeEx=null;
+  ex.halo.material.opacity=0;
+  ex.actions.forEach(a=>a.stop());
+  card.classList.remove('on');
+}
+
+// ── 主循环 ──
+const clock=new THREE.Clock();
+const V=new THREE.Vector3();
+function tick(){
+  requestAnimationFrame(tick);
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  // 移动（相对相机方向）
+  let mx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+stick.x;
+  let mz=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)+stick.y;
+  const len=Math.hypot(mx,mz);
+  if(len>0.01){
+    mx/=Math.max(len,1);mz/=Math.max(len,1);
+    const fwd=V.set(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
+    const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
+    player.position.addScaledVector(fwd,-mz*6*dt).addScaledVector(right,mx*6*dt);
+    if(player.position.length()>55)player.position.setLength(55);
+    body.rotation.y=Math.atan2(mx,mz)+0; // 朝向移动方向
+    body.position.y=.9+Math.sin(t*10)*.03;
+  }
+  // 相机跟随
+  const camTarget=new THREE.Vector3().copy(player.position).add(new THREE.Vector3(0,9,-11));
+  camera.position.lerp(camTarget,1-Math.pow(.001,dt));
+  camera.lookAt(player.position.x,1,player.position.z);
+  // 展品
+  for(const ex of exhibits){
+    ex.group.rotation.y+=dt*.3;
+    if(ex.mixer)ex.mixer.update(dt);
+    const d=player.position.distanceTo(ex.pos);
+    if(!ex.active&&d<4.5)activate(ex);
+    else if(ex.active&&d>5.5)deactivate(ex);
+    if(ex.active)ex.halo.material.opacity=.35+Math.sin(t*4)*.15;
+  }
+  renderer.render(scene,camera);
+}
+tick();
+window.__museum={player,exhibits};
+</script>
+</body>
+</html>
