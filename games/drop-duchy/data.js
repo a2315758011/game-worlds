@@ -1,5 +1,60 @@
-// data.js — 方块公国配置表（地形/方块/建筑/卡牌/研究/阵营/任务/组合/市场），扩展改这里
+// data.js — 方块公国配置表（地形/方块/建筑/卡牌/研究/阵营/任务/组合/市场/冒险地图），扩展改这里
 export const COLS = 7, ROWS = 10, TARGET = 60, MAX_TURNS = 24, HAND_MAX = 4;
+
+// 冒险地图（阶段4）：一局分 segments 段区域，每段 turnsPerSegment 回合；
+// 第 8/16 回合段末选分支路线；第 24 回合段末打 Boss（打赢=通关 boss_win）
+// early_pros：段末（第8/16回合）提前胜利门槛（高于 TARGET，让 24 回合 Boss 成为主要通关终点，速build流派可提前获胜）
+export const REGIONS = { segments: 3, turnsPerSegment: 8, early_pros: 90 };
+
+// 分支路线池：段末随机抽 3 条供选择；grant 开局赠送 / repair 修城堡 / terrainBias 下一区域地形偏向 / encounter 遭遇类型
+export const ROUTES = {
+  rich_ore:   { name: '富矿区', icon: '⛏️', desc: '获得石料25与金币15，下一区域矿脉更多', grant: { stone: 25, gold: 15 }, terrainBias: 'ore' },
+  supply:     { name: '补给镇', icon: '🏘️', desc: '获得粮食20与木材20，并修复城堡10点耐久', grant: { food: 20, wood: 20 }, repair: 10 },
+  market_town:{ name: '商会镇', icon: '🏪', desc: '随行商店开张：低价买牌、招兵、修城堡', encounter: 'shop' },
+  event_cross:{ name: '岔路村', icon: '🎲', desc: '随机事件，福祸难料', encounter: 'event' },
+  peril_pass: { name: '险峻关', icon: '🗡️', desc: '遭遇伏击战：胜得12繁荣+10金币，败则城堡受损', encounter: 'ambush', reward: { pros: 12, gold: 10 } },
+};
+
+// 随机事件：options 带选择；cost 支付 / gain 收获 / unit 招兵 [兵种,数量] / random 随机结果之一
+export const EVENTS = [
+  { id: 'wanderers', name: '流浪者队伍', icon: '🧑‍🤝‍🧑', desc: '一队流浪者请求分些口粮，承诺日后报答。', options: [
+    { label: '分给他们口粮（-15粮食）', cost: { food: 15 }, gain: { pros: 8, pop: 2 } },
+    { label: '婉言拒绝（+5金币）', gain: { gold: 5 } },
+  ]},
+  { id: 'ruins', name: '古代遗迹', icon: '🏛️', desc: '荒废的石柱群中似乎藏着宝物。', options: [
+    { label: '派人探索（-10木材）', cost: { wood: 10 }, random: [
+      { gain: { stone: 30, gold: 15 }, text: '找到了石料与金币！' },
+      { gain: { pros: 5 }, text: '只带回些古老浮雕。' },
+    ]},
+    { label: '绕开遗迹', gain: {} },
+  ]},
+  { id: 'festival', name: '路边庆典', icon: '🎪', desc: '村庄正举办丰收庆典，邀请队伍休整。', options: [
+    { label: '参加庆典（-10粮食）', cost: { food: 10 }, gain: { pros: 10 } },
+    { label: '婉拒赶路（+8金币）', gain: { gold: 8 } },
+  ]},
+  { id: 'storm', name: '山洪暴发', icon: '🌊', desc: '暴雨引发山洪，辎重车队受困。', options: [
+    { label: '抢修辎重（-12木材）', cost: { wood: 12 }, gain: { pros: 6 } },
+    { label: '弃车保帅（-5繁荣）', gain: { pros: -5 } },
+  ]},
+  { id: 'deserter', name: '敌军逃兵', icon: '🗡️', desc: '一名敌军逃兵愿投效你，但索要安家费。', options: [
+    { label: '收编入伍（-20金币）', cost: { gold: 20 }, unit: ['sword', 2] },
+    { label: '礼送出境（+3繁荣）', gain: { pros: 3 } },
+  ]},
+];
+
+// 商店（商会镇路线）：比市场略便宜的即时补给
+export const SHOP = {
+  card_price: 20,          // 买随机牌（市场25）
+  unit_cost: 25, unit_n: 2, // 25金币招2名随机兵种
+  repair_cost: 15, repair_n: 5, // 15金币修5点城堡耐久
+  res_cost: 8, res_n: 5,   // 8金币买5资源
+};
+
+// 最终Boss（第24回合段末）：从兵种池随机2种各2/1名3级兵；打赢=通关（boss_win）
+export const BOSS = {
+  name: '要塞领主', icon: '👹',
+  win_pros: 15, win_gold: 30,
+};
 
 export const TERRAIN = {
   grass:  { name: '草原', color: '#8fbf5a', res: 'food',  icon: '🌱' },

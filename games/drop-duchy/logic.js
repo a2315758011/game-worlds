@@ -1,7 +1,7 @@
 // logic.js — 方块公国纯逻辑引擎（可被测试直接 import，不碰 DOM）
-import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET, UNITS, SIEGE } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS } from './data.js';
 
-export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET, UNITS, SIEGE };
+export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS };
 
 export function mulberry32(a) {
   return function () {
@@ -26,6 +26,10 @@ export function newState(factionId, seed = (Date.now() % 2147483647) + 1) {
     castleHp: SIEGE.castle_hp, // 城堡耐久，归零判负
     wave: 0,      // 已到来的敌军波数
     piece: null, rush: false, rushMul: 1, phase: 'play', result: null,
+    region: 1,        // 当前区域（阶段4冒险地图，1-3）
+    routeChoice: null, // 段末待选分支路线（路线id数组，选后清除）
+    pendingEvent: null, // 待决事件（{id}，选后清除）
+    terrainBias: null,  // 路线带来的地形偏向（下一区域生效）
     events: [], // 本回合事件，供 UI 播放动画/音效
   };
   shuffleDeck(s);
@@ -52,7 +56,10 @@ function neighbors(c, r) { return [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1
 
 // ---------- 方块 ----------
 export function spawnPiece(s) {
-  const t = weighted(s, TERRAIN_WEIGHTS);
+  // 路线地形偏向：偏向地形权重+35，其余-10（下限5）
+  let weights = TERRAIN_WEIGHTS;
+  if (s.terrainBias) weights = TERRAIN_WEIGHTS.map(([t, w]) => [t, t === s.terrainBias ? w + 35 : Math.max(5, w - 10)]);
+  const t = weighted(s, weights);
   const key = pick(s, SHAPE_KEYS);
   const cells = SHAPES[key].cells.map(([c, r]) => [c, r]);
   const maxC = Math.max(...cells.map(x => x[0]));
@@ -107,7 +114,7 @@ function landPiece(s) {
   ev.push({ e: 'land' });
   clearRows(s);
   endTurn(s);
-  if (s.phase === 'play' && !s.piece) spawnPiece(s);
+  if (s.phase === 'play' && !s.piece && !s.routeChoice && !s.pendingEvent) spawnPiece(s);
 }
 function clearRows(s) {
   const ev = s.events;
@@ -225,11 +232,20 @@ export function endTurn(s) {
   production(s);
   s.rush = false; s.rushMul = 1;
   questCheck(s);
-  if (s.pros >= TARGET) { gameOver(s, 'win'); return; }
   if (s.turn % SIEGE.interval === 0) { siege(s); if (s.phase !== 'play') return; } // 每4回合敌军进攻
-  if (s.turn >= MAX_TURNS) { gameOver(s, 'time'); return; } // 最后一回合不再发牌，防牌蒸发
+  if (s.turn >= MAX_TURNS) { bossBattle(s); return; } // 第24回合段末：最终Boss战
+  if (isRegionEnd(s.turn)) { // 段末（第8/16回合）：繁荣达标提前获胜，否则选分支路线
+    if (s.pros >= REGIONS.early_pros) { gameOver(s, 'win'); return; }
+    offerRoutes(s);
+    s.turn++;
+    return;
+  }
   if (s.turn % 3 === 0) drawOffers(s); // 每完整3回合（第3/6/9…次落块结算后）发牌
   s.turn++;
+}
+// 区域段末：每 turnsPerSegment 回合（第8/16回合；第24回合由 Boss 战收尾）
+export function isRegionEnd(turn) {
+  return turn % REGIONS.turnsPerSegment === 0 && turn < MAX_TURNS;
 }
 function gameOver(s, result) {
   s.phase = 'over'; s.result = result; s.piece = null; s.offers = null;
@@ -402,9 +418,9 @@ export function mergeUnits(s, t, lvl) {
   s.events.push({ e: 'merge', t, lvl: lvl + 1 });
   return true;
 }
-// 敌军波次：规模随回合增长（第4回合1名 → 第24回合5名），兵种按 RNG 随机
+// 敌军波次：规模随回合增长（第4回合1名 → 第24回合4名），兵种按 RNG 随机
 function makeWave(s) {
-  const n = Math.min(6, 1 + Math.floor(s.turn / 6));
+  const n = Math.min(5, 1 + Math.floor(s.turn / 8));
   const types = Object.keys(UNITS);
   const groups = {};
   for (let i = 0; i < n; i++) { const t = pick(s, types); groups[t] = (groups[t] || 0) + 1; }
@@ -433,6 +449,150 @@ function siege(s) {
   }
 }
 
+// ---------- 冒险地图（阶段4）：分支路线 / 事件 / 商店 / 伏击 / Boss ----------
+// 段末发牌：从路线池随机抽 3 条不重复路线供选择
+function offerRoutes(s) {
+  const pool = Object.keys(ROUTES);
+  const chosen = [];
+  while (chosen.length < 3 && pool.length) {
+    const i = Math.floor(rnd(s) * pool.length);
+    chosen.push(pool.splice(i, 1)[0]);
+  }
+  s.routeChoice = chosen;
+  s.events.push({ e: 'routes' });
+}
+// 选路线：应用赠送/修堡/地形偏向，按遭遇类型进入事件/商店/伏击
+export function chooseRoute(s, i) {
+  if (s.phase !== 'play' || !Array.isArray(s.routeChoice) || !s.routeChoice[i]) return false;
+  const route = ROUTES[s.routeChoice[i]];
+  s.routeChoice = null;
+  const ev = s.events;
+  ev.push({ e: 'route', id: s.routeChoice });
+  if (route.grant) for (const k in route.grant) gainRes(s, k, route.grant[k]);
+  if (route.repair) s.castleHp = Math.min(SIEGE.castle_hp, s.castleHp + route.repair);
+  if (route.terrainBias) s.terrainBias = route.terrainBias;
+  if (route.encounter === 'event') {
+    const evt = pick(s, EVENTS);
+    s.pendingEvent = { id: evt.id };
+    ev.push({ e: 'event', id: evt.id });
+  } else if (route.encounter === 'ambush') {
+    ambush(s, route.reward);
+  }
+  questCheck(s);
+  if (s.phase === 'play' && !s.piece && !s.routeChoice && !s.pendingEvent) spawnPiece(s);
+  return true;
+}
+// 事件抉择：支付费用获得收益（random 选项随机取一）；付不起的选择被拒
+export function resolveEvent(s, optIdx) {
+  if (s.phase !== 'play' || !s.pendingEvent) return false;
+  const evt = EVENTS.find(e => e.id === s.pendingEvent.id);
+  if (!evt || !evt.options[optIdx]) return false;
+  const opt = evt.options[optIdx];
+  if (opt.cost && !canAfford(s, opt.cost)) return false;
+  s.pendingEvent = null;
+  const ev = s.events;
+  if (opt.cost) pay(s, opt.cost);
+  let text = '';
+  if (opt.random) { const out = pick(s, opt.random); text = out.text || ''; if (out.gain) for (const k in out.gain) {
+    if (k === 'pros') addPros(s, out.gain[k]);
+    else gainRes(s, k, out.gain[k]);
+  } }
+  if (opt.gain) for (const k in opt.gain) {
+    if (k === 'pros') addPros(s, opt.gain[k]);
+    else gainRes(s, k, opt.gain[k]);
+  }
+  if (opt.unit) addUnit(s, opt.unit[0], opt.unit[1]);
+  ev.push({ e: 'event_done', id: evt.id, opt: optIdx, text });
+  questCheck(s);
+  if (s.phase === 'play' && !s.piece && !s.routeChoice && !s.pendingEvent) spawnPiece(s);
+  return true;
+}
+// ---------- 商店（商会镇路线） ----------
+export function shopBuyCard(s) {
+  if (s.phase !== 'play' || s.res.gold < SHOP.card_price) return false;
+  s.res.gold -= SHOP.card_price;
+  const cid = pick(s, Object.keys(CARDS));
+  if (s.hand.length < handMax(s)) s.hand.push(cid); else s.discard.push(cid);
+  s.events.push({ e: 'shop', card: cid });
+  return true;
+}
+export function shopRecruit(s) {
+  if (s.phase !== 'play' || s.res.gold < SHOP.unit_cost) return false;
+  s.res.gold -= SHOP.unit_cost;
+  const types = Object.keys(UNITS);
+  for (let i = 0; i < SHOP.unit_n; i++) addUnit(s, pick(s, types), 1);
+  s.events.push({ e: 'shop', unit: SHOP.unit_n });
+  return true;
+}
+export function shopRepair(s) {
+  if (s.phase !== 'play' || s.res.gold < SHOP.repair_cost) return false;
+  if (s.castleHp >= SIEGE.castle_hp) return false;
+  s.res.gold -= SHOP.repair_cost;
+  s.castleHp = Math.min(SIEGE.castle_hp, s.castleHp + SHOP.repair_n);
+  s.events.push({ e: 'shop', repair: SHOP.repair_n });
+  return true;
+}
+export function shopBuyRes(s, key) {
+  if (s.phase !== 'play' || key === 'gold' || key === 'pop') return false;
+  if (s.res[key] === undefined || s.res.gold < SHOP.res_cost) return false;
+  s.res.gold -= SHOP.res_cost;
+  gainRes(s, key, SHOP.res_n);
+  s.events.push({ e: 'shop' });
+  return true;
+}
+// 伏击战（险峻关路线）：敌军规模介于普通波与Boss之间；复用攻城结算
+function ambush(s, reward) {
+  const ev = s.events;
+  const n = 2 + s.region; // 区域1:3名 / 区域2:4名
+  const types = Object.keys(UNITS);
+  const groups = {};
+  for (let i = 0; i < n; i++) { const t = pick(s, types); groups[t] = (groups[t] || 0) + 1; }
+  const enemy = Object.entries(groups).map(([t, n2]) => ({ t, lvl: 1, n: n2 }));
+  const etypes = enemy.map(g => g.t);
+  const ptypes = [...new Set(s.army.filter(g => g.n > 0).map(g => g.t))];
+  const pPow = armyPower(s.army, etypes);
+  const ePow = armyPower(enemy, ptypes);
+  if (pPow >= ePow) {
+    if (reward) { if (reward.gold) gainRes(s, 'gold', reward.gold); if (reward.pros) addPros(s, reward.pros); }
+    ev.push({ e: 'ambush', win: true, pPow, ePow });
+  } else {
+    const dmg = Math.ceil(ePow - pPow);
+    s.castleHp -= dmg;
+    for (const g of s.army) g.n -= Math.ceil(g.n / 2);
+    s.army = s.army.filter(g => g.n > 0);
+    ev.push({ e: 'ambush', win: false, dmg, pPow, ePow });
+    if (s.castleHp <= 0) gameOver(s, 'siege');
+  }
+}
+// 最终Boss战（第24回合段末）：打赢=通关（boss_win）；败则扣城堡耐久，存活按繁荣给普通结局
+function bossBattle(s) {
+  const ev = s.events;
+  // Boss：随机2种兵种各2/1名3级兵（精锐亲兵，军事成型的队伍可以战胜）
+  const types = Object.keys(UNITS);
+  const a = pick(s, types);
+  let b = pick(s, types); if (b === a) b = null;
+  const boss = [{ t: a, lvl: 3, n: 2 }];
+  if (b) boss.push({ t: b, lvl: 3, n: 1 });
+  const etypes = boss.map(g => g.t);
+  const ptypes = [...new Set(s.army.filter(g => g.n > 0).map(g => g.t))];
+  const pPow = armyPower(s.army, etypes);
+  const ePow = armyPower(boss, ptypes);
+  if (pPow >= ePow) {
+    gainRes(s, 'gold', BOSS.win_gold);
+    addPros(s, BOSS.win_pros);
+    ev.push({ e: 'boss', win: true, pPow, ePow });
+    gameOver(s, 'boss_win');
+  } else {
+    const dmg = Math.ceil(ePow - pPow);
+    s.castleHp -= dmg;
+    for (const g of s.army) g.n -= Math.ceil(g.n / 2);
+    s.army = s.army.filter(g => g.n > 0);
+    ev.push({ e: 'boss', win: false, dmg, pPow, ePow });
+    if (s.castleHp <= 0) gameOver(s, 'siege');
+    else gameOver(s, s.pros >= TARGET ? 'win' : 'time');
+  }
+}
+
 // ---------- 存档 ----------
 export const SAVE_KEY = 'dd_save_v1', BEST_KEY = 'dd_best_v1';
 export function serialize(s) { return JSON.stringify(s); }
@@ -445,6 +605,11 @@ export function deserialize(str) {
       s.army = Array.isArray(s.army) ? s.army : []; // 旧档兼容：阶段3新增字段
       if (typeof s.castleHp !== 'number') s.castleHp = SIEGE.castle_hp;
       if (!s.wave) s.wave = 0;
+      // 阶段4旧档兼容：冒险地图字段（region 按回合推算，其余默认无待决状态）
+      if (!Number.isInteger(s.region)) s.region = Math.min(REGIONS.segments, 1 + Math.floor(((s.turn || 1) - 1) / REGIONS.turnsPerSegment));
+      if (!Array.isArray(s.routeChoice)) s.routeChoice = null;
+      if (typeof s.pendingEvent !== 'object' || s.pendingEvent === null) s.pendingEvent = null;
+      if (typeof s.terrainBias !== 'string') s.terrainBias = null;
       return s;
     }
   } catch (e) { /* 坏档当无档 */ }

@@ -1,9 +1,14 @@
 // 逻辑测试：node tests/logic.test.mjs（在 games/drop-duchy 目录下执行）
 import * as L from '../logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS } from '../data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, ROUTES, EVENTS, SHOP, SIEGE, REGIONS } from '../data.js';
 
 let pass = 0, fail = 0;
 const ok = (c, n) => { if (c) { pass++; console.log('  ✓', n); } else { fail++; console.log('  ✗', n); } };
+// 阶段4：段末路线/事件待决时自动处理，保证测试循环可继续
+function autoResolve(s) {
+  if (s.routeChoice) { s.routeChoice = null; if (!s.piece) L.spawnPiece(s); }
+  if (s.pendingEvent) { s.pendingEvent = null; if (!s.piece) L.spawnPiece(s); }
+}
 
 // ---------- 套件1：新局与方块 ----------
 console.log('套件1：新局与方块');
@@ -254,6 +259,7 @@ console.log('套件6b：24回合长局牌组循环');
       s.grid = Array(ROWS * COLS).fill(null); // 清棋盘防堆满，专测发牌节奏
       s.buildings = [];
       L.hardDrop(s);
+      autoResolve(s);
     }
     ok(s.phase === 'over' && s.result === 'time', `${fid} 24回合耗尽终局`);
     ok(offersSeen === 7, `${fid} 全程发牌7次（第3/6/9/12/15/18/21回合，实际${offersSeen}）`);
@@ -271,6 +277,7 @@ console.log('套件6b：24回合长局牌组循环');
       s.grid = Array(ROWS * COLS).fill(null);
       s.buildings = [];
       L.hardDrop(s);
+      autoResolve(s);
       if (total() !== t0) { conserved = false; break; }
     }
     ok(conserved, '全程牌数守恒（deck+discard+hand+offers）');
@@ -302,7 +309,16 @@ console.log('套件8：胜负与结算');
   const s = L.newState('guild', 55);
   L.addPros(s, TARGET);
   L.hardDrop(s);
-  ok(s.phase === 'over' && s.result === 'win', '繁荣达标获胜');
+  ok(s.phase === 'play', '回合中繁荣达标不立即获胜（阶段4改为段末判定）');
+  s.castleHp = 99999; // 防段末敌军进攻干扰
+  s.turn = 8; // 第8回合段末：门槛为 early_pros=80，60 不够
+  L.hardDrop(s);
+  ok(s.phase === 'play' && Array.isArray(s.routeChoice), '第8回合繁荣60未达提前胜利门槛，进入选路');
+  s.routeChoice = null; if (!s.piece) L.spawnPiece(s);
+  L.addPros(s, REGIONS.early_pros - TARGET);
+  s.turn = 8;
+  L.hardDrop(s);
+  ok(s.phase === 'over' && s.result === 'win', '段末繁荣达门槛获胜');
   ok(s.score > 0, '结算有得分');
   // 存档序列化
   const str = L.serialize(s);
@@ -634,6 +650,7 @@ console.log('套件20：进攻节奏');
     s.grid = Array(ROWS * COLS).fill(null);
     const t0 = s.turn; // 进攻发生在本次落块的回合结算内
     L.hardDrop(s);
+    autoResolve(s);
     const ev = s.events.find(e => e.e === 'siege');
     if (ev) waveTurns.push(t0);
     s.events = []; // 清事件防累积误判
@@ -648,6 +665,7 @@ console.log('套件20：进攻节奏');
     if (s2.offers) L.skipOffers(s2);
     s2.grid = Array(ROWS * COLS).fill(null);
     L.hardDrop(s2);
+    autoResolve(s2);
     const ev = s2.events.find(e => e.e === 'siege');
     if (ev) sizes.push(ev.ePow);
     s2.events = [];
@@ -664,6 +682,172 @@ console.log('套件21：阶段3旧档兼容');
   const restored = L.deserialize(JSON.stringify(stripped));
   ok(restored && Array.isArray(restored.army) && restored.army.length === 0, '旧档缺 army 自动补全为空军队');
   ok(restored.castleHp === 20 && restored.wave === 0, '旧档缺城堡耐久/波数自动补全');
+}
+
+// ---------- 套件22：区域推进与分支路线（阶段4冒险地图） ----------
+console.log('套件22：区域推进与分支路线');
+{
+  const s = L.newState('agrarian', 91);
+  s.castleHp = 99999;
+  s.turn = 8;
+  L.hardDrop(s);
+  ok(Array.isArray(s.routeChoice) && s.routeChoice.length === 3, '第8回合段末弹出3条分支路线');
+  ok(new Set(s.routeChoice).size === 3 && s.routeChoice.every(id => ROUTES[id]), '路线不重复且来自路线池');
+  ok(s.turn === 9 && s.phase === 'play', '段末回合推进且对局未结束');
+  ok(!L.chooseRoute(s, -1) && !L.chooseRoute(s, 5), '非法路线索引被拒');
+  const g0 = { ...s.res };
+  const route = ROUTES[s.routeChoice[0]];
+  ok(L.chooseRoute(s, 0), '选择第1条路线');
+  ok(s.routeChoice === null, '选后待选路线清空');
+  if (route.grant) ok(Object.entries(route.grant).every(([k, v]) => s.res[k] === g0[k] + v), `路线赠送到账（${route.name}）`);
+  if (route.terrainBias) ok(s.terrainBias === route.terrainBias, '地形偏向生效');
+  if (route.repair) ok(s.castleHp <= SIEGE.castle_hp, '修堡不超耐久上限');
+  if (route.encounter === 'event') ok(s.pendingEvent && EVENTS.some(e => e.id === s.pendingEvent.id), '岔路村进入随机事件');
+  else if (route.encounter === 'ambush') ok(s.events.some(e => e.e === 'ambush'), '险峻关触发伏击战');
+  else ok(s.piece, '无遭遇路线直接继续落块');
+}
+
+// ---------- 套件23：地形偏向（阶段4冒险地图） ----------
+console.log('套件23：地形偏向');
+{
+  const count = (bias, n) => {
+    const s = L.newState('agrarian', 123);
+    s.terrainBias = bias;
+    let hits = 0;
+    for (let i = 0; i < n; i++) { s.piece = null; L.spawnPiece(s); if (s.piece && s.piece.t === bias) hits++; }
+    return hits;
+  };
+  const biased = count('ore', 300);
+  ok(biased > 300 * 0.35, `矿脉偏向显著（300块中${biased}块矿脉，期望约47%）`);
+  const s2 = L.newState('agrarian', 321);
+  let ore0 = 0;
+  for (let i = 0; i < 300; i++) { s2.piece = null; L.spawnPiece(s2); if (s2.piece && s2.piece.t === 'ore') ore0++; }
+  ok(ore0 < biased, `无偏向时矿脉占比更低（${ore0} 对 ${biased}）`);
+}
+
+// ---------- 套件24：随机事件（阶段4冒险地图） ----------
+console.log('套件24：随机事件');
+{
+  const s = L.newState('agrarian', 101);
+  s.pendingEvent = { id: 'wanderers' };
+  s.res.food = 0;
+  ok(!L.resolveEvent(s, 0), '付不起口粮的选择被拒');
+  s.res.food = 100;
+  const f0 = s.res.food, p0 = s.pros, pop0 = s.res.pop;
+  ok(L.resolveEvent(s, 0), '选择分口粮');
+  ok(s.res.food === f0 - 15 && s.pros === p0 + 8 && s.res.pop === pop0 + 2, '分口粮：扣15粮得8繁荣2人口');
+  ok(s.pendingEvent === null, '事件决断后清除');
+  ok(s.piece, '事件结束后可继续落块');
+  // 拒绝选项：不付代价只拿收益
+  s.pendingEvent = { id: 'wanderers' };
+  const g0 = s.res.gold;
+  ok(L.resolveEvent(s, 1), '选择婉拒');
+  ok(s.res.gold === g0 + 5, '婉拒不付代价得5金币');
+  // random 事件：随机结果之一入账
+  s.pendingEvent = { id: 'ruins' };
+  s.res.wood = 100;
+  const st0 = s.res.stone, pr0 = s.pros;
+  ok(L.resolveEvent(s, 0), '派人探索遗迹');
+  ok(s.res.wood === 90, '探索扣10木材');
+  ok(s.res.stone === st0 + 30 || s.pros === pr0 + 5, '随机结果之一入账');
+  // 非法输入
+  ok(!L.resolveEvent(s, 9), '非法选项被拒');
+  ok(!L.resolveEvent(s, 0), '无待决事件时被拒');
+}
+
+// ---------- 套件25：随行商店（阶段4冒险地图） ----------
+console.log('套件25：随行商店');
+{
+  const s = L.newState('agrarian', 103);
+  s.res.gold = 100;
+  const deck0 = s.deck.length + s.discard.length + s.hand.length;
+  ok(L.shopBuyCard(s), '20金币买牌');
+  ok(s.res.gold === 80 && s.deck.length + s.discard.length + s.hand.length === deck0 + 1, '买牌入牌库体系');
+  const a0 = s.army.reduce((a, g) => a + g.n, 0);
+  ok(L.shopRecruit(s), '30金币招兵');
+  ok(s.army.reduce((a, g) => a + g.n, 0) === a0 + 2, '一次招2名兵');
+  s.castleHp = 10;
+  ok(L.shopRepair(s), '15金币修城堡');
+  ok(s.castleHp === 15, '修5点耐久到账');
+  s.castleHp = SIEGE.castle_hp;
+  ok(!L.shopRepair(s), '满耐久时修堡被拒');
+  const w0 = s.res.wood;
+  ok(L.shopBuyRes(s, 'wood'), '8金币买资源');
+  ok(s.res.wood === w0 + 5, '买5木材到账');
+  ok(!L.shopBuyRes(s, 'gold'), '金币不可买');
+  s.res.gold = 5;
+  ok(!L.shopBuyCard(s) && !L.shopRecruit(s), '金币不足时被拒');
+}
+
+// ---------- 套件26：伏击战与Boss战（阶段4冒险地图） ----------
+console.log('套件26：伏击战与Boss战');
+{
+  // 伏击：强军获胜得奖励
+  const s = L.newState('guild', 107);
+  s.army = [{ t: 'sword', lvl: 3, n: 6 }];
+  s.routeChoice = ['peril_pass'];
+  const p0 = s.pros, g0 = s.res.gold;
+  ok(L.chooseRoute(s, 0), '选择险峻关');
+  const amb = s.events.find(e => e.e === 'ambush');
+  ok(amb && amb.win, '6名3级剑士击退伏击');
+  ok(s.pros === p0 + 12 && s.res.gold === g0 + 10, '伏击胜利得12繁荣10金币');
+  // 伏击：无军战败受损
+  const s2 = L.newState('agrarian', 109);
+  s2.routeChoice = ['peril_pass'];
+  ok(L.chooseRoute(s2, 0), '无军队走险峻关');
+  const amb2 = s2.events.find(e => e.e === 'ambush');
+  ok(amb2 && !amb2.win && amb2.dmg > 0, '无军队伏击战败受损');
+  // Boss：强军通关
+  const s3 = L.newState('guild', 111);
+  s3.turn = MAX_TURNS;
+  s3.army = [{ t: 'sword', lvl: 3, n: 10 }, { t: 'bow', lvl: 3, n: 10 }, { t: 'cavalry', lvl: 3, n: 10 }];
+  L.hardDrop(s3);
+  ok(s3.phase === 'over' && s3.result === 'boss_win', '强军击败Boss通关（boss_win）');
+  // Boss：弱军战败，存活按繁荣给普通结局
+  const s4 = L.newState('agrarian', 113);
+  s4.turn = MAX_TURNS;
+  s4.castleHp = 99999;
+  L.hardDrop(s4);
+  ok(s4.phase === 'over' && (s4.result === 'win' || s4.result === 'time'), '弱军败于Boss，按繁荣给普通结局');
+  const bossEv = s4.events.find(e => e.e === 'boss');
+  ok(bossEv && bossEv.win === false && bossEv.dmg > 0, 'Boss战败记录伤害');
+  // Boss：耐久被击穿则陷落判负（耐久50可撑过第24回合普通波，撑不过Boss）
+  const s5 = L.newState('agrarian', 115);
+  s5.turn = MAX_TURNS;
+  s5.castleHp = 50;
+  L.hardDrop(s5);
+  ok(s5.phase === 'over' && s5.result === 'siege', 'Boss战败且城堡陷落判负');
+}
+
+// ---------- 套件27：胜利条件改版与阶段4旧档兼容 ----------
+console.log('套件27：胜利条件与阶段4旧档兼容');
+{
+  // 第10回合繁荣达标：非段末不获胜
+  const s = L.newState('agrarian', 117);
+  s.castleHp = 99999;
+  s.pros = TARGET;
+  s.turn = 10;
+  L.hardDrop(s);
+  ok(s.phase === 'play' && s.turn === 11, '第10回合繁荣达标不立即获胜');
+  // 第16回合段末获胜（门槛为 early_pros）
+  s.pros = REGIONS.early_pros;
+  s.turn = 16;
+  L.hardDrop(s);
+  ok(s.phase === 'over' && s.result === 'win', '第16回合段末繁荣达门槛获胜');
+  // 旧档兼容：缺阶段4字段
+  const s2 = L.newState('mercantile', 119);
+  s2.turn = 13;
+  const stripped = JSON.parse(JSON.stringify(s2));
+  delete stripped.region; delete stripped.routeChoice; delete stripped.pendingEvent; delete stripped.terrainBias;
+  const restored = L.deserialize(JSON.stringify(stripped));
+  ok(restored && restored.region === 2, '旧档缺 region 按回合推算（第13回合→第2段）');
+  ok(restored.routeChoice === null && restored.pendingEvent === null && restored.terrainBias === null, '旧档缺待决状态自动补全');
+  // 存档往返：待决状态保留
+  const s3 = L.newState('agrarian', 121);
+  s3.routeChoice = ['supply', 'market_town', 'event_cross'];
+  s3.pendingEvent = { id: 'festival' };
+  const back = L.deserialize(L.serialize(s3));
+  ok(back.routeChoice.length === 3 && back.pendingEvent.id === 'festival', '待决状态存档往返保留');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

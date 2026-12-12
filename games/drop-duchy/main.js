@@ -1,6 +1,6 @@
 // main.js — 方块公国：渲染/输入/音效/存档（逻辑全在 logic.js）
 import * as L from './logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS } from './data.js';
 
 // ---------- 报错上报钩子（稳定观察用） ----------
 window.__DD_ERRORS = window.__DD_ERRORS || [];
@@ -43,6 +43,12 @@ const SFX = {
   },
   merge: () => { tone(440, 0.08, 'triangle', 0.12); tone(660, 0.12, 'triangle', 0.12, 0.07); },
   combo: () => { tone(660, 0.08, 'triangle', 0.12); tone(880, 0.12, 'triangle', 0.12, 0.08); },
+  route: () => { tone(392, 0.1, 'triangle', 0.11); tone(523, 0.14, 'triangle', 0.11, 0.08); },
+  event: () => { tone(500, 0.08, 'sine', 0.1); tone(700, 0.1, 'sine', 0.1, 0.06); },
+  boss: win => {
+    if (win) [523, 659, 784, 880, 1046].forEach((f, i) => tone(f, 0.24, 'triangle', 0.15, i * 0.13));
+    else { tone(160, 0.25, 'sawtooth', 0.15); tone(110, 0.35, 'sawtooth', 0.15, 0.14); tone(70, 0.5, 'sine', 0.15, 0.3); }
+  },
   err: () => tone(150, 0.12, 'square', 0.1),
 };
 
@@ -75,6 +81,10 @@ function renderHUD() {
   t.className = 'chip'; t.id = 'turn-chip';
   t.innerHTML = `⏳<span>${Math.min(S.turn, MAX_TURNS)}/${MAX_TURNS}回合</span>`;
   row.appendChild(t);
+  const rg = document.createElement('div');
+  rg.className = 'chip'; rg.id = 'region-chip';
+  rg.innerHTML = `🗺️<span>第${S.region}/${REGIONS.segments}段</span>`;
+  row.appendChild(rg);
   $('pros-fill').style.width = Math.min(100, S.pros / TARGET * 100) + '%';
   $('pros-num').textContent = `${S.pros}/${TARGET}`;
   $('castle-num').textContent = `🏰${S.castleHp}/${SIEGE.castle_hp}`;
@@ -87,13 +97,17 @@ let CELL = 36;
 function fitCanvas() {
   const wrap = $('board-wrap');
   const w = wrap.clientWidth - 8, h = wrap.clientHeight - 8;
-  CELL = Math.max(24, Math.floor(Math.min(w / COLS, h / ROWS)));
+  const nc = Math.max(24, Math.floor(Math.min(w / COLS, h / ROWS)));
   const dpr = Math.min(devicePixelRatio || 1, 2);
+  if (nc === CELL && cv.width === Math.round(COLS * nc * dpr)) return; // 尺寸未变不重绘
+  CELL = nc;
   cv.width = COLS * CELL * dpr; cv.height = ROWS * CELL * dpr;
   cv.style.width = COLS * CELL + 'px'; cv.style.height = ROWS * CELL + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 addEventListener('resize', () => { fitCanvas(); renderBoard(); });
+// 手牌渲染/弹窗开关等布局变化不触发 window resize，用 ResizeObserver 跟随棋盘容器
+if (window.ResizeObserver) new ResizeObserver(() => { fitCanvas(); if (S) renderBoard(); }).observe($('board-wrap'));
 
 function renderBoard() {
   if (!S) return;
@@ -221,6 +235,17 @@ function playEvents() {
       SFX.siege(ev.win);
       toast(ev.win ? `⚔️ 击退第${ev.wave}波敌军！+${SIEGE.win_pros}繁荣` : `🏰 城堡受损 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
     }
+    else if (ev.e === 'routes') SFX.route();
+    else if (ev.e === 'event') SFX.event();
+    else if (ev.e === 'event_done') { if (ev.text) toast(ev.text); }
+    else if (ev.e === 'ambush') {
+      SFX.siege(ev.win);
+      toast(ev.win ? `🗡️ 伏击战告捷！我军${ev.pPow} vs 敌军${ev.ePow}` : `🗡️ 伏击战失利 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
+    }
+    else if (ev.e === 'boss') {
+      SFX.boss(ev.win);
+      toast(ev.win ? `👹 击败${BOSS.name}！通关！` : `👹 ${BOSS.name}击破城墙 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
+    }
   }
   S.events = [];
 }
@@ -228,22 +253,31 @@ function playEvents() {
 // ---------- 回合推进 ----------
 function doStep() {
   if (!S || S.phase !== 'play' || S.offers || $('modal-root').classList.contains('show')) return;
+  if (S.routeChoice) { showRoutes(); return; }
+  if (S.pendingEvent) { showEvent(); return; }
   L.stepDown(S);
   playEvents();
   save(); renderHUD(); renderBoard(); renderHand();
   if (S.offers) showOffers();
+  if (S.routeChoice) { showRoutes(); return; }
+  if (S.pendingEvent) { showEvent(); return; }
   checkEnd();
 }
-function checkEnd() { if (S && S.phase === 'over') showSettlement(); }
 
 function playerDrop() {
   if (!S || S.phase !== 'play' || $('modal-root').classList.contains('show')) return;
+  if (S.routeChoice) { showRoutes(); return; }
+  if (S.pendingEvent) { showEvent(); return; }
   L.hardDrop(S);
   playEvents();
   save(); renderHUD(); renderBoard(); renderHand();
   if (S.offers) showOffers();
+  if (S.routeChoice) { showRoutes(); return; }
+  if (S.pendingEvent) { showEvent(); return; }
   checkEnd();
 }
+
+function checkEnd() { if (S && S.phase === 'over') showSettlement(); }
 
 // ---------- 输入 ----------
 $('btn-left').onclick = () => { SFX.click(); if (L.movePiece(S, -1)) renderBoard(); };
@@ -281,7 +315,7 @@ function toast(msg) {
 }
 
 function showFactionSelect() {
-  let html = `<h2>🏛️ 选择你的公国</h2><p style="text-align:center;opacity:.75;font-size:12px">${MAX_TURNS} 回合内繁荣达到 ${TARGET} 即获胜</p>`;
+  let html = `<h2>🏛️ 选择你的公国</h2><p style="text-align:center;opacity:.75;font-size:12px">3段冒险：繁荣达 ${TARGET} 提前获胜；走完全程并击败要塞领主即通关</p>`;
   for (const [id, f] of Object.entries(FACTIONS)) {
     html += `<div class="faction-card" data-f="${id}"><span class="fic">${f.icon}</span><div><div class="fname" style="color:${f.color}">${f.name}</div><div class="ftag">${f.tagline}</div></div></div>`;
   }
@@ -414,6 +448,68 @@ function showArmy() {
   $('army-close').onclick = () => { SFX.click(); closeModal(); };
 }
 
+// ---------- 冒险地图：分支路线 / 事件 / 商店 ----------
+function showRoutes() {
+  if (!S.routeChoice) return;
+  let html = `<h2>🗺️ 第${S.region}段路程结束</h2><p style="text-align:center;font-size:12px;opacity:.75">选择下一段要走的路</p>`;
+  S.routeChoice.forEach((rid, i) => {
+    const r = ROUTES[rid];
+    html += `<div class="offer-card route-card" data-i="${i}"><span class="oic">${r.icon}</span><div><div class="oname">${r.name}</div><div class="odesc">${r.desc}</div></div></div>`;
+  });
+  showModal(html);
+  document.querySelectorAll('.route-card').forEach(el => el.onclick = () => {
+    SFX.route();
+    const rid = S.routeChoice[+el.dataset.i];
+    if (!L.chooseRoute(S, +el.dataset.i)) { SFX.err(); return; }
+    save(); renderHUD(); renderHand(); renderBoard();
+    closeModal();
+    if (S.pendingEvent) showEvent();
+    else if (ROUTES[rid] && ROUTES[rid].encounter === 'shop') showShop();
+    else { playEvents(); checkEnd(); }
+  });
+}
+function showEvent() {
+  if (!S.pendingEvent) return;
+  const evt = EVENTS.find(e => e.id === S.pendingEvent.id);
+  if (!evt) { S.pendingEvent = null; return; }
+  let html = `<h2>${evt.icon} ${evt.name}</h2><p style="text-align:center;font-size:13px;line-height:1.6">${evt.desc}</p>`;
+  evt.options.forEach((opt, i) => {
+    const afford = !opt.cost || L.canAfford(S, opt.cost);
+    html += `<div class="offer-card event-opt" data-i="${i}" style="${afford ? '' : 'opacity:.45'}"><span class="oic">${i === 0 ? '🅰️' : '🅱️'}</span><div><div class="oname" style="font-size:13px">${opt.label}</div></div></div>`;
+  });
+  showModal(html);
+  document.querySelectorAll('.event-opt').forEach(el => el.onclick = () => {
+    if (!L.resolveEvent(S, +el.dataset.i)) { SFX.err(); return; }
+    SFX.event();
+    save(); renderHUD(); renderHand(); renderBoard();
+    closeModal();
+    playEvents();
+    checkEnd();
+  });
+}
+function showShop() {
+  const canRepair = S.castleHp < SIEGE.castle_hp;
+  let html = `<h2>🏪 随行商店</h2><p style="text-align:center;font-size:12px;opacity:.75">金币 ${S.res.gold} · 商队价格比市场优惠</p>`;
+  html += `<div class="mkt-row"><span>🃏 随机卡牌</span><button class="mbtn ghost shop-b" data-act="card" ${S.res.gold >= SHOP.card_price ? '' : 'disabled'}>🪙${SHOP.card_price}</button></div>`;
+  html += `<div class="mkt-row"><span>⚔️ 招募2名士兵</span><button class="mbtn ghost shop-b" data-act="unit" ${S.res.gold >= SHOP.unit_cost ? '' : 'disabled'}>🪙${SHOP.unit_cost}</button></div>`;
+  html += `<div class="mkt-row"><span>🏰 修复城堡+${SHOP.repair_n}</span><button class="mbtn ghost shop-b" data-act="repair" ${canRepair && S.res.gold >= SHOP.repair_cost ? '' : 'disabled'}>🪙${SHOP.repair_cost}</button></div>`;
+  for (const k of ['food', 'wood', 'stone']) {
+    html += `<div class="mkt-row"><span>${RES[k].icon}${RES[k].name} ×${S.res[k]}</span><button class="mbtn ghost shop-b" data-act="res" data-k="${k}" ${S.res.gold >= SHOP.res_cost ? '' : 'disabled'}>🪙${SHOP.res_cost}</button></div>`;
+  }
+  html += '<div class="btn-row"><button class="mbtn ghost" id="shop-close">启程</button></div>';
+  showModal(html);
+  document.querySelectorAll('.shop-b').forEach(el => el.onclick = () => {
+    const act = el.dataset.act;
+    let ok = false;
+    if (act === 'card') ok = L.shopBuyCard(S);
+    else if (act === 'unit') ok = L.shopRecruit(S);
+    else if (act === 'repair') ok = L.shopRepair(S);
+    else if (act === 'res') ok = L.shopBuyRes(S, el.dataset.k);
+    if (ok) { SFX.coin(); save(); renderHUD(); renderHand(); showShop(); } else SFX.err();
+  });
+  $('shop-close').onclick = () => { SFX.click(); closeModal(); playEvents(); checkEnd(); };
+}
+
 function showResearch() {
   let html = '<h2>🔬 研究</h2>';
   for (const [id, r] of Object.entries(RESEARCH)) {
@@ -443,24 +539,25 @@ function showQuests() {
   $('q-close').onclick = () => { SFX.click(); closeModal(); };
 }
 
-function rating(pros, win) {
+function rating(pros, win, bossWin) {
+  if (bossWin) return { t: '传奇通关', ic: '👑' };
   if (!win) return { t: '领地待兴', ic: '🌧️' };
-  if (pros >= 160) return { t: '传奇公国', ic: '👑' };
-  if (pros >= 130) return { t: '大公之治', ic: '🏰' };
+  if (pros >= 160) return { t: '大公之治', ic: '🏰' };
   return { t: '繁荣公国', ic: '🎉' };
 }
 
 function showSettlement() {
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
-  const win = S.result === 'win';
+  const bossWin = S.result === 'boss_win';
+  const win = S.result === 'win' || bossWin;
   saveBest(S.score, S.faction);
   const best = loadBest();
-  const r = rating(S.pros, win);
+  const r = rating(S.pros, win, bossWin);
   const f = FACTIONS[S.faction];
-  let title = win ? '🏆 繁荣达成！' : S.result === 'full' ? '⛰️ 领地满了' : S.result === 'siege' ? '🏰 城堡陷落' : '⏳ 回合耗尽';
+  let title = bossWin ? '👑 击败要塞领主，通关！' : win ? '🏆 繁荣达成！' : S.result === 'full' ? '⛰️ 领地满了' : S.result === 'siege' ? '🏰 城堡陷落' : '⏳ 回合耗尽';
   showModal(`<h2>${title}</h2><div class="rate">${r.ic}</div><p style="text-align:center;font-size:16px;font-weight:800">${r.t}</p>
   <p style="text-align:center">得分 <b>${S.score}</b> · 繁荣 <b>${S.pros}</b> · 最佳 <b>${best.score || S.score}</b></p>
-  <p style="text-align:center;font-size:12px;opacity:.7">${f.icon}${f.name} · 建筑${S.built}座 · 任务${S.questIdx}/${f.quests.length}</p>
+  <p style="text-align:center;font-size:12px;opacity:.7">${f.icon}${f.name} · 第${S.region}段 · 建筑${S.built}座 · 任务${S.questIdx}/${f.quests.length}</p>
   <div class="btn-row"><button class="mbtn" id="s-retry">再来一局</button><button class="mbtn ghost" id="s-faction">换公国</button></div>`);
   if (win) SFX.win(); else SFX.lose();
   $('s-retry').onclick = () => { SFX.click(); startGame(S.faction); };
@@ -489,8 +586,8 @@ function boot() {
   if (saved && saved.phase === 'play') {
     S = saved;
     renderHUD(); renderHand(); renderBoard(); startAuto();
-    showModal(`<h2>继续上局？</h2><p style="text-align:center">${FACTIONS[S.faction].icon}${FACTIONS[S.faction].name} · 第 ${S.turn} 回合 · 繁荣 ${S.pros}</p><div class="btn-row"><button class="mbtn" id="c-yes">继续</button><button class="mbtn ghost" id="c-no">重新开始</button></div>`);
-    $('c-yes').onclick = () => { SFX.click(); closeModal(); };
+    showModal(`<h2>继续上局？</h2><p style="text-align:center">${FACTIONS[S.faction].icon}${FACTIONS[S.faction].name} · 第${S.region}段 · 第 ${S.turn} 回合 · 繁荣 ${S.pros}</p><div class="btn-row"><button class="mbtn" id="c-yes">继续</button><button class="mbtn ghost" id="c-no">重新开始</button></div>`);
+    $('c-yes').onclick = () => { SFX.click(); closeModal(); if (S.routeChoice) showRoutes(); else if (S.pendingEvent) showEvent(); };
     $('c-no').onclick = () => { SFX.click(); S = null; localStorage.removeItem(L.SAVE_KEY); showFactionSelect(); };
   } else {
     showFactionSelect();
