@@ -68,13 +68,17 @@ const clock=new THREE.Clock();
 const rendererInit=()=>{
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
- stage.prepend(renderer.domElement);scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,.1,80);camera.position.set(5.8,4.2,6.2);camera.lookAt(0,.75,0);
+ stage.prepend(renderer.domElement);scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,.1,80);orbitYaw=Math.PI/4;orbitPitch=.43;orbitRadius=9.4;updateCamera();
  scene.add(new THREE.HemisphereLight(0xffffff,0xb6cbd0,2.1));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,7,4);scene.add(key);const fill=new THREE.PointLight(0x9ddbed,22,14);fill.position.set(-3,2,2);scene.add(fill);
  const floor=new THREE.Mesh(new THREE.CircleGeometry(3.5,80),new THREE.MeshStandardMaterial({color:0xe0eff0,roughness:1,transparent:true,opacity:.7}));floor.rotation.x=-Math.PI/2;floor.position.y=-.035;scene.add(floor);
  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.7,.012,6,120),new THREE.MeshBasicMaterial({color:0x8fcbd2,transparent:true,opacity:.65}));ring.rotation.x=Math.PI/2;ring.position.y=-.02;scene.add(ring);
  resize();window.addEventListener('resize',resize);animate();
 };
+let orbitYaw=Math.PI/4,orbitPitch=.43,orbitRadius=9.4,dragState=null;
+const orbitTarget=new THREE.Vector3(0,.75,0);
+function updateCamera(){camera.position.set(orbitTarget.x+Math.sin(orbitYaw)*Math.cos(orbitPitch)*orbitRadius,orbitTarget.y+Math.sin(orbitPitch)*orbitRadius,orbitTarget.z+Math.cos(orbitYaw)*Math.cos(orbitPitch)*orbitRadius);camera.lookAt(orbitTarget);}
 function resize(){if(!renderer)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function bindOrbit(){const el=renderer.domElement;el.style.touchAction='none';el.addEventListener('pointerdown',e=>{dragState={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId);});el.addEventListener('pointermove',e=>{if(!dragState)return;const dx=e.clientX-dragState.x,dy=e.clientY-dragState.y;dragState={x:e.clientX,y:e.clientY};orbitYaw-=dx*.008;orbitPitch=Math.max(.08,Math.min(1.35,orbitPitch+dy*.006));updateCamera();});const stop=()=>{dragState=null;};el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('wheel',e=>{e.preventDefault();orbitRadius=Math.max(4,Math.min(18,orbitRadius+e.deltaY*.009));updateCamera();},{passive:false});}
 function setIntensity(v){intensity=v;if(!root)return;root.traverse(o=>{const mats=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of mats){if(m.uniforms&&m.uniforms.intensity)m.uniforms.intensity.value=v;if(m.emissiveIntensity!==undefined)m.emissiveIntensity=v;}});}
 async function selectEffect(id){
  const entry=effectCatalog.find(x=>x.id===id);if(!entry)return;
@@ -114,7 +118,7 @@ document.getElementById('resetViewBtn').addEventListener('click',()=>{camera.pos
 document.getElementById('speed').addEventListener('input',e=>{speed=Number(e.target.value);document.getElementById('speedValue').textContent=speed.toFixed(2)+'×';});
 document.getElementById('intensity').addEventListener('input',e=>{setIntensity(Number(e.target.value));document.getElementById('intensityValue').textContent=intensity.toFixed(1);});
 function startAtlas(canvasId,file,fps){const canvas=document.getElementById(canvasId),ctx=canvas.getContext('2d'),img=new Image();img.crossOrigin='anonymous';img.src=BASE+'textures/'+file;let frame=0,lastFrame=0;img.onload=()=>{function draw(t){if(!ctx)return;if(t-lastFrame>1000/fps){ctx.clearRect(0,0,160,160);const col=frame%6,row=Math.floor(frame/6);ctx.drawImage(img,col*256,row*256,256,256,0,0,160,160);frame=(frame+1)%36;lastFrame=t;}requestAnimationFrame(draw);}requestAnimationFrame(draw);};img.onerror=()=>{ctx.fillStyle='#dceaf0';ctx.fillRect(0,0,160,160);ctx.fillStyle='#557487';ctx.font='11px sans-serif';ctx.fillText('图集加载失败',34,82);};}
-try{rendererInit();renderCatalog('全部');await selectEffect(selected);startAtlas('fireAtlas','spell-fire-explosion-atlas.png',30);startAtlas('smokeAtlas','spell-smoke-atlas.png',24);loading.classList.add('hidden');state.textContent=paused?'已暂停':'正在播放 · 循环';}
+try{rendererInit();bindOrbit();renderCatalog('全部');await selectEffect(selected);startAtlas('fireAtlas','spell-fire-explosion-atlas.png',30);startAtlas('smokeAtlas','spell-smoke-atlas.png',24);loading.classList.add('hidden');state.textContent=paused?'已暂停':'正在播放 · 循环';}
 catch(error){loading.textContent='3D 引擎初始化失败：'+error.message;state.textContent='初始化失败';console.error(error);}
 window.addEventListener('beforeunload',()=>{cancelAnimationFrame(raf);if(root)disposeEffect(root);if(renderer)renderer.dispose();});
 </script>
