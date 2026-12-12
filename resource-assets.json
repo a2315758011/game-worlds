@@ -1,7 +1,7 @@
 {
-  "version": 2,
-  "reviewedAt": "2026-12-11",
-  "verificationPolicy": "本目录收录原作者/平台发布的具体资产包与官方资源库。许可信息按来源页核对；部分免费包会标明免费范围，作者自定义许可需按其条款执行。未逐个下载和导入目标引擎的条目不标记为引擎实测。",
+  "version": 3,
+  "reviewedAt": "2026-12-12",
+  "verificationPolicy": "资源合集入口与单项资产分开管理。合集入口只代表可检索/下载来源，不代表其中全部内容开源或免费；混合许可、市场商品和作者自定义许可必须逐项复核。Quaternius 同时存在 CC0 与 QAL，QAL 禁止独立再分发资产文件。未下载和导入的资源不得标记为引擎实测。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -188,7 +188,7 @@
         "OBJ",
         "Blend"
       ],
-      "license": "CC0",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
       "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/ultimatedanimatedcharacter",
       "tags": [
@@ -209,7 +209,7 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
       "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/universalbasecharacters.html",
       "tags": [
@@ -230,7 +230,7 @@
         "OBJ",
         "Blend"
       ],
-      "license": "CC0",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
       "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/ultimatemodularruins.html",
       "tags": [
@@ -252,7 +252,7 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
       "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
       "tags": [
@@ -334,8 +334,8 @@
         "OBJ",
         "glTF"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/fantasypropsmegakit.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/fantasypropsmegakit.html",
       "tags": [
         "中世纪",
@@ -357,8 +357,8 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/modularscifimegakit.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/modularscifimegakit.html",
       "tags": [
         "科幻",
@@ -380,8 +380,8 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/medievalvillagemegakit.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/medievalvillagemegakit.html",
       "tags": [
         "中世纪村庄",
@@ -403,8 +403,8 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/zombieapocalypsekit.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/zombieapocalypsekit.html",
       "tags": [
         "僵尸",
@@ -425,8 +425,8 @@
         "GLB",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/universalanimationlibrary2.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/universalanimationlibrary2.html",
       "tags": [
         "130+动画",
@@ -448,8 +448,8 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/piratekit.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/piratekit.html",
       "tags": [
         "海盗",
@@ -470,8 +470,8 @@
         "OBJ",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/ultimatenature.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/ultimatenature.html",
       "tags": [
         "自然环境",
@@ -493,8 +493,8 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/ultimatemonsters.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/ultimatemonsters.html",
       "tags": [
         "怪物",
@@ -516,8 +516,8 @@
         "glTF",
         "Blend"
       ],
-      "license": "CC0",
-      "licenseUrl": "https://quaternius.com/packs/scifiessentialskit.html",
+      "license": "CC0 或 Quaternius Asset License（QAL），以具体资产包页面及下载包内许可文件为准",
+      "licenseUrl": "https://quaternius.com/license",
       "url": "https://quaternius.com/packs/scifiessentialskit.html",
       "tags": [
         "科幻",
@@ -659,6 +659,381 @@
         "食物",
         "商店道具",
         "28模型"
+      ]
+    },
+    {
+      "id": "hub-kenney-complete",
+      "name": "Kenney · 综合游戏资产合集",
+      "source": "Kenney",
+      "type": "资源合集",
+      "icon": "🎮",
+      "description": "知名综合游戏素材库，按主题提供 2D 精灵、像素素材、3D 模型、地形、建筑、UI、输入提示、音效和音乐包。适合快速搭建风格统一的原型和完整游戏。每个资产包页面核对许可。",
+      "formats": [
+        "PNG",
+        "SVG",
+        "FBX",
+        "OBJ",
+        "glTF",
+        "WAV",
+        "OGG"
+      ],
+      "license": "多数资产包为 CC0；以具体资产包页面为准",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets",
+      "tags": [
+        "大型合集",
+        "2D",
+        "3D",
+        "UI",
+        "音效",
+        "主题套装"
+      ]
+    },
+    {
+      "id": "hub-kaykit",
+      "name": "KayKit · 低多边形游戏资产合集",
+      "source": "Kay Lousberg / KayKit",
+      "type": "资源合集",
+      "icon": "🧸",
+      "description": "统一美术风格的低多边形游戏资产系列，覆盖角色、怪物、地牢、城镇、建筑、道具、自然环境和动画，适合移动端 3D 游戏。具体包的许可和下载条件以官方页面为准。",
+      "formats": [
+        "FBX",
+        "GLB",
+        "PNG",
+        "Blend"
+      ],
+      "license": "以具体资产包许可为准（官方免费包需逐包核验）",
+      "licenseUrl": "https://kaylousberg.com/",
+      "url": "https://kaylousberg.com/",
+      "tags": [
+        "大型合集",
+        "Low Poly",
+        "角色",
+        "怪物",
+        "场景"
+      ]
+    },
+    {
+      "id": "hub-opengameart",
+      "name": "OpenGameArt · 开源游戏美术档案库",
+      "source": "OpenGameArt",
+      "type": "资源合集",
+      "icon": "🖼️",
+      "description": "社区型大型游戏资源档案，涵盖 2D 精灵、Tileset、背景、3D 模型、音乐、音效和界面素材。可按类型与许可筛选；每个条目必须单独检查作者、许可证和署名要求。",
+      "formats": [
+        "PNG",
+        "SVG",
+        "PSD",
+        "BLEND",
+        "OBJ",
+        "OGG",
+        "WAV",
+        "MP3"
+      ],
+      "license": "混合许可（CC0、CC-BY、CC-BY-SA、GPL 等，逐条核验）",
+      "licenseUrl": "https://opengameart.org/content/faq",
+      "url": "https://opengameart.org/",
+      "tags": [
+        "大型社区库",
+        "2D",
+        "3D",
+        "音乐",
+        "音效",
+        "逐项授权"
+      ]
+    },
+    {
+      "id": "hub-itch-game-assets",
+      "name": "itch.io · 独立游戏素材与 Bundle 合集",
+      "source": "itch.io",
+      "type": "资源合集",
+      "icon": "🕹️",
+      "description": "独立作者发布的海量素材与主题 Bundle，覆盖像素角色、地牢、RPG、塔防、UI、音效、音乐和 3D 模型。可找到免费、付费和 Pay-what-you-want 套装；下载前逐包确认商业用途、署名和再分发限制。",
+      "formats": [
+        "PNG",
+        "GIF",
+        "PSD",
+        "ASE",
+        "WAV",
+        "OGG",
+        "FBX",
+        "GLB"
+      ],
+      "license": "作者自定义/混合许可（逐包核验）",
+      "licenseUrl": "https://itch.io/docs/creators/faq",
+      "url": "https://itch.io/game-assets",
+      "tags": [
+        "大型合集",
+        "Bundle",
+        "像素风",
+        "独立作者",
+        "免费与付费"
+      ]
+    },
+    {
+      "id": "hub-polyhaven",
+      "name": "Poly Haven · CC0 影视级 3D 资产库",
+      "source": "Poly Haven",
+      "type": "资源合集",
+      "icon": "🌄",
+      "description": "高质量 PBR 材质、HDRI 环境贴图和 3D 模型库，适合写实场景、环境光照、地表和道具。资产采用 CC0，可用于商业项目；保留来源记录仍有助于项目管理。",
+      "formats": [
+        "EXR",
+        "HDR",
+        "JPG",
+        "PNG",
+        "BLEND",
+        "FBX",
+        "GLB"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "url": "https://polyhaven.com/",
+      "tags": [
+        "CC0",
+        "HDRI",
+        "PBR",
+        "3D模型",
+        "写实"
+      ]
+    },
+    {
+      "id": "hub-ambientcg",
+      "name": "ambientCG · PBR 材质与环境合集",
+      "source": "ambientCG",
+      "type": "资源合集",
+      "icon": "🧱",
+      "description": "大量可平铺 PBR 材质、HDRI 和模型资源，常见 Base Color、Normal、Roughness、Metalness、Ambient Occlusion 与 Height 通道，并提供多种分辨率。",
+      "formats": [
+        "JPG",
+        "PNG",
+        "EXR",
+        "BLEND"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "url": "https://ambientcg.com/",
+      "tags": [
+        "CC0",
+        "PBR",
+        "材质",
+        "HDRI",
+        "多分辨率"
+      ]
+    },
+    {
+      "id": "hub-freesound",
+      "name": "Freesound · 游戏音效与录音素材库",
+      "source": "Freesound",
+      "type": "资源合集",
+      "icon": "🔊",
+      "description": "社区录音与声音素材库，可搜索脚步、武器、爆炸、环境、怪物、机械和 UI 音效。每个声音文件具有独立许可，特别注意 CC-BY 署名和 CC-BY-NC 非商业限制。",
+      "formats": [
+        "WAV",
+        "FLAC",
+        "MP3",
+        "OGG"
+      ],
+      "license": "混合许可（CC0、CC-BY、CC-BY-NC 等，逐文件核验）",
+      "licenseUrl": "https://freesound.org/help/faq/",
+      "url": "https://freesound.org/",
+      "tags": [
+        "音效",
+        "环境录音",
+        "脚步",
+        "战斗",
+        "逐文件授权"
+      ]
+    },
+    {
+      "id": "hub-sonniss-gdc",
+      "name": "Sonniss · GDC Game Audio Bundle",
+      "source": "Sonniss",
+      "type": "资源合集",
+      "icon": "🎧",
+      "description": "知名年度游戏音效合集，提供大量专业录制的 WAV 音效，适合战斗、爆炸、科幻、怪物、环境和机械。使用前保存对应年度 Bundle 的许可文本，不要将原始音效包作为素材库重新分发。",
+      "formats": [
+        "WAV",
+        "MP3"
+      ],
+      "license": "Sonniss Bundle 专用许可（按年度包条款）",
+      "licenseUrl": "https://sonniss.com/terms-of-use",
+      "url": "https://sonniss.com/gameaudiogdc",
+      "tags": [
+        "GDC",
+        "大型音效包",
+        "专业录音",
+        "战斗音效"
+      ]
+    },
+    {
+      "id": "hub-mixamo",
+      "name": "Adobe Mixamo · Humanoid 骨骼与动画库",
+      "source": "Adobe Mixamo",
+      "type": "资源合集",
+      "icon": "🦴",
+      "description": "在线自动绑定与 Humanoid 动画资源库，可为兼容角色进行自动骨骼绑定并下载动作片段，适合待机、行走、跑步、攻击和舞蹈动作原型。角色来源、Adobe 条款及目标骨架兼容性需分别确认。",
+      "formats": [
+        "FBX",
+        "COLLADA",
+        "动画"
+      ],
+      "license": "Adobe 服务条款（非 CC0；使用范围需核验）",
+      "licenseUrl": "https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html",
+      "url": "https://www.mixamo.com/",
+      "tags": [
+        "动画库",
+        "Humanoid",
+        "自动绑定",
+        "动作捕捉风格"
+      ]
+    },
+    {
+      "id": "hub-fab-marketplace",
+      "name": "Fab · Epic 游戏资产统一市场",
+      "source": "Epic Games / Fab",
+      "type": "资源合集",
+      "icon": "🛒",
+      "description": "大型数字资产市场，包含 Unreal Engine、Unity、Blender 等工作流可用的环境、角色、道具、动画、材质、音效和插件；包含免费与付费资产，按商品页及 Fab 许可判断可用范围。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "GLB",
+        "UASSET",
+        "PNG",
+        "WAV"
+      ],
+      "license": "Fab Standard / Custom 等市场许可（逐商品核验）",
+      "licenseUrl": "https://www.fab.com/eula",
+      "url": "https://www.fab.com/",
+      "tags": [
+        "大型市场",
+        "Unreal",
+        "Unity",
+        "Blender",
+        "免费与付费"
+      ]
+    },
+    {
+      "id": "hub-craftpix",
+      "name": "CraftPix · 2D 游戏美术素材合集",
+      "source": "CraftPix",
+      "type": "资源合集",
+      "icon": "🎨",
+      "description": "以 2D 游戏美术为主的素材商店，包含角色、敌人、Tileset、背景、UI、图标和动画 Sprite Sheet；有免费区和付费包，需检查免费资源及商业授权条件。",
+      "formats": [
+        "PNG",
+        "PSD",
+        "SVG",
+        "Sprite Sheet"
+      ],
+      "license": "免费与付费混合许可（逐包核验）",
+      "licenseUrl": "https://craftpix.net/license/",
+      "url": "https://craftpix.net/",
+      "tags": [
+        "2D",
+        "像素素材",
+        "角色",
+        "Tileset",
+        "UI"
+      ]
+    },
+    {
+      "id": "hub-sketchfab-downloads",
+      "name": "Sketchfab · 可下载 3D 模型库",
+      "source": "Sketchfab",
+      "type": "资源合集",
+      "icon": "🧊",
+      "description": "大型 3D 模型社区，可筛选可下载模型及 Creative Commons 许可，适合寻找角色、怪物、建筑、武器和场景道具。模型质量、拓扑、贴图和骨骼状态差异较大，必须逐模型检查许可与技术规格。",
+      "formats": [
+        "GLB",
+        "GLTF",
+        "FBX",
+        "OBJ",
+        "BLEND"
+      ],
+      "license": "混合许可（CC0、CC-BY 等，逐模型核验）",
+      "licenseUrl": "https://sketchfab.com/licenses",
+      "url": "https://sketchfab.com/features/free-3d-models",
+      "tags": [
+        "3D模型",
+        "可下载",
+        "角色",
+        "场景",
+        "逐模型授权"
+      ]
+    },
+    {
+      "id": "hub-polypizza",
+      "name": "Poly Pizza · 低多边形 3D 模型合集",
+      "source": "Poly Pizza",
+      "type": "资源合集",
+      "icon": "🍕",
+      "description": "专注低多边形风格的 3D 模型检索库，适合移动端场景、道具和原型开发。模型许可可能不同，下载前确认具体模型的 CC0 或 CC-BY 条件。",
+      "formats": [
+        "GLB",
+        "GLTF"
+      ],
+      "license": "混合许可（逐模型核验）",
+      "licenseUrl": "https://poly.pizza/",
+      "url": "https://poly.pizza/",
+      "tags": [
+        "Low Poly",
+        "3D模型",
+        "移动端",
+        "逐模型授权"
+      ]
+    },
+    {
+      "id": "hub-gamedevmarket",
+      "name": "GameDev Market · 游戏素材市场",
+      "source": "GameDev Market",
+      "type": "资源合集",
+      "icon": "🏪",
+      "description": "面向游戏开发者的综合素材市场，提供 2D/3D 美术、角色、Tileset、GUI、音效和音乐包，包含免费与付费商品；购买或下载前检查商品许可、席位及再分发限制。",
+      "formats": [
+        "PNG",
+        "PSD",
+        "FBX",
+        "OBJ",
+        "WAV",
+        "OGG"
+      ],
+      "license": "市场商品许可（逐商品核验）",
+      "licenseUrl": "https://www.gamedevmarket.net/terms-conditions/",
+      "url": "https://www.gamedevmarket.net/",
+      "tags": [
+        "大型市场",
+        "2D",
+        "3D",
+        "音效",
+        "免费与付费"
+      ]
+    },
+    {
+      "id": "hub-gameassetsdaily",
+      "name": "Game Assets Daily · 分类游戏资产包合集",
+      "source": "Game Assets Daily",
+      "type": "资源合集",
+      "icon": "📦",
+      "description": "按 2D、3D、UI、音频和贴图分类整理的资产包目录，可用于发现主题套装和组合包。此处作为外部索引入口，具体素材的原作者、下载地址和许可仍需回到原始发布页核验。",
+      "formats": [
+        "PNG",
+        "FBX",
+        "GLB",
+        "WAV",
+        "多格式"
+      ],
+      "license": "索引目录；原始资产逐包核验",
+      "licenseUrl": "https://gameassetsdaily.com/",
+      "url": "https://gameassetsdaily.com/",
+      "tags": [
+        "资产包目录",
+        "分类合集",
+        "2D",
+        "3D",
+        "UI",
+        "音频"
       ]
     }
   ]
