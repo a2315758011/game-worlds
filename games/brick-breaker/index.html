@@ -1937,7 +1937,30 @@ for(const [i,npc] of lowerNPCs.entries()){
  const [name,line]=villagerLines[i];
  conversations.push({npc,name,talk:()=>line});
 }
+
 for(const npc of npcs)conversations.push({npc,name:npc.name,talk:()=>npc.line});
+// 世界各地来到游乐园的游客：不同肤色、发色、服装与国籍对话
+const internationalVisitors=[
+ {country:'日本',name:'佐藤葵',x:35,z:-78,coat:petal[2],v:1,line:'你好！我是从日本来的。旋转木马的灯光真漂亮，我想拍一张夜景照片。'},
+ {country:'法国',name:'克莱尔',x:88,z:-78,coat:cream,v:0,line:'Bonsoir！我来自法国。这里的游乐园像童话一样，晚上的灯光尤其迷人。'},
+ {country:'巴西',name:'卢卡斯',x:139,z:-91,coat:leaf,v:2,line:'Olá！我从巴西来，最期待坐过山车！听说最高的坡道特别刺激。'},
+ {country:'埃及',name:'纳迪娅',x:139,z:-139,coat:petal[1],v:2,line:'你好，我来自埃及。第一次看到这么大的摩天轮，想从最高处看看整个村庄。'},
+ {country:'韩国',name:'金敏书',x:105,z:-151,coat:blue,v:1,line:'안녕하세요！我来自韩国。旋转木马的音乐很可爱，等会儿还想去买棉花糖。'},
+ {country:'意大利',name:'马可',x:54,z:-151,coat:coral,v:0,line:'Ciao！我来自意大利。这里的建筑和灯饰很有节日气氛，适合和朋友一起游玩。'},
+ {country:'印度',name:'阿妮卡',x:12,z:-151,coat:gold,v:2,line:'Namaste！我来自印度。过山车看起来很有挑战性，我准备第一个去尝试。'},
+ {country:'加拿大',name:'艾登',x:-19,z:-135,coat:blue,v:0,line:'嗨！我从加拿大来。这里的游客来自好多国家，大家都在一起玩，真热闹。'},
+ {country:'墨西哥',name:'索菲亚',x:-18,z:-91,coat:petal[0],v:2,line:'¡Hola！我来自墨西哥。音乐和灯光让我想起家乡的节庆。'},
+ {country:'英国',name:'奥利弗',x:27,z:-91,coat:leaf,v:0,line:'Hello！我来自英国。摩天轮很壮观，我想在夜晚乘坐它看星星。'},
+ {country:'肯尼亚',name:'阿玛尼',x:91,z:-143,coat:coral,v:2,line:'Jambo！我来自肯尼亚。这里的夜间灯光真漂亮，我还想认识更多新朋友。'},
+ {country:'澳大利亚',name:'艾拉',x:126,z:-112,coat:cream,v:1,line:'G’day！我从澳大利亚来。听说过山车会绕完整个园区，我已经迫不及待了。'}
+];
+const visitorModels=internationalVisitors.map((v,i)=>{
+ const n=person(v.x,v.z,v.coat,'resident',v.v,ground);
+ n.phase=i*.83;n.homeX=v.x;n.homeZ=v.z;
+ conversations.push({npc:n,name:v.country+'游客 '+v.name,talk:()=>v.line});
+ return n;
+});
+
 const dialog=document.createElement('section');
 dialog.hidden=true;
 dialog.setAttribute('role','dialog');
@@ -2053,14 +2076,53 @@ function atGate(p){
  const gate=onGround?groundGate:skyGate;
  return distanceTo(p,gate.x,gate.z)<(onGround?3.4:2.1);
 }
+function nearbyParkRide(p){
+ if(!onGround)return null;
+ const rides=[
+  {id:'ferris',name:'摩天轮',x:ferrisWheelCenter.x,z:ferrisWheelCenter.z,r:8,price:20},
+  {id:'carousel',name:'旋转木马',x:carouselCenter.x,z:carouselCenter.z,r:8,price:10},
+  {id:'coaster',name:'过山车',x:coasterCenter.x,z:coasterCenter.z,r:8,price:30}
+ ];
+ return rides.find(ride=>distanceTo(p,ride.x,ride.z)<ride.r)||null;
+}
+let activeParkRide=null;
+function startParkRide(ride){
+ if(expedition.coins<ride.price){showNotice(`乘坐${ride.name}需要 ${ride.price} 金币，你还差 ${ride.price-expedition.coins} 金币。`);return;}
+ expedition.coins-=ride.price;saveExpedition();refreshStatus();
+ activeParkRide={...ride,start:performance.now()/1000,duration:ride.id==='coaster'?22:18};
+ keys.clear();
+ showNotice(`已购票！正在体验${ride.name}，游玩结束会自动下车。`);
+}
+function updateParkRide(time){
+ if(!activeParkRide)return;
+ const ride=activeParkRide,elapsed=time-ride.start,u=Math.min(1,elapsed/ride.duration);
+ if(ride.id==='ferris'){
+  const a=u*Math.PI*2;
+  hero.g.position.set(ferrisWheelCenter.x+Math.sin(a)*(ferrisWheelRadius+1.15),ferrisWheelCenter.y+Math.cos(a)*(ferrisWheelRadius+1.15),ferrisWheelCenter.z);
+ }else if(ride.id==='carousel'){
+  const a=u*Math.PI*2*2;
+  hero.g.position.set(carouselCenter.x+Math.sin(a)*8.5,2.8+Math.sin(a*8)*.28,carouselCenter.z+Math.cos(a)*8.5);
+ }else{
+  const p=coasterPath.getPointAt((u*2.6)%1),tangent=coasterPath.getTangentAt((u*2.6)%1);
+  hero.g.position.set(coasterCenter.x+p.x,p.y+1.15,coasterCenter.z+p.z);
+  hero.g.rotation.y=Math.atan2(tangent.x,tangent.z);
+ }
+ if(u>=1){
+  hero.g.position.set(ride.x+9,0,ride.z+7);
+  activeParkRide=null;
+  showNotice(`已结束${ride.name}体验，欢迎继续游玩！`);
+ }
+}
 function updateAction(){
  const p=hero.g.position;
  const chest=nearbyChest(p), gate=atGate(p), opportunity=opportunityAt(p), tablet=nearAncientTablet(p);
- const conversation=gate?null:nearbyConversation(p);
- travel.hidden=villageOverview||!dialog.hidden||!(chest||gate||opportunity||conversation||tablet);
+ const conversation=gate?null:nearbyConversation(p),parkRide=nearbyParkRide(p);
+ travel.hidden=villageOverview||!dialog.hidden||!(activeParkRide||parkRide||chest||gate||opportunity||conversation||tablet);
  if(travel.hidden)return;
  let label;
- if(tablet)label='调查古代石碑';
+ if(activeParkRide)label='结束游玩（稍后自动下车）';
+ else if(parkRide)label=`乘坐${parkRide.name} · ${parkRide.price} 金币`;
+ else if(tablet)label='调查古代石碑';
  else if(chest)label='打开宝箱';
  else if(opportunity)label=opportunity==='bell'?'捡起铜铃':'打开暗匣';
  else if(conversation)label='交谈 · '+conversation.name;
@@ -2070,8 +2132,13 @@ function updateAction(){
  if(travel.textContent!==label)travel.textContent=label;
 }
 function interact(){
+ if(activeParkRide){
+  const ride=activeParkRide;hero.g.position.set(ride.x+9,0,ride.z+7);activeParkRide=null;keys.clear();showNotice('已提前结束游玩。');return;
+ }
  if(!dialog.hidden)return;
  const p=hero.g.position;
+ const parkRide=nearbyParkRide(p);
+ if(parkRide){startParkRide(parkRide);return;}
  const chest=nearbyChest(p);
  if(nearAncientTablet(p)){
   tabletFound=true;tabletMarker.visible=false;mainQuestStage='返回浮岛王宫，寻找地下核心入口';
@@ -2151,6 +2218,7 @@ function canWalk(x,z){
  return (!overWater||onDeck)&&!houseWalls.some(w=>Math.abs(x-w.x)<w.a+.32&&Math.abs(z-w.z)<w.c+.32);
 }
 function actors(t,dt){
+ if(activeParkRide)return;
  const x=Number(keys.has('d'))-Number(keys.has('a')),z=Number(keys.has('s'))-Number(keys.has('w'));
  let moving=false;
  if(dialog.hidden&&(x||z)){
@@ -2238,6 +2306,8 @@ function animate(){
  camera.position.add(follow);
  controls.target.add(follow);
  updateWorldLife(time);
+ for(const [i,n] of visitorModels.entries()){n.g.position.x=n.homeX+Math.sin(time*.22+n.phase)*1.15;n.g.position.z=n.homeZ+Math.cos(time*.19+n.phase)*.85;n.g.rotation.y=Math.sin(time*.22+n.phase)*.45;}
+ updateParkRide(time);
  kingdomMill.rotation.z=time*.65;
  ferrisWheelSpin.rotation.z=time*.18;
  carouselSpin.rotation.y=time*.62;
