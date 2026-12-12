@@ -169,7 +169,7 @@ export class Battle {
 
   // ---- 塔与投射物 ----
   spawnProjectile(tower, target) { this.projectiles.push(new Projectile(tower, target, tower.def, this.scene)); }
-  spawnPulse(tower) { this.effects.ring(tower.x, tower.z, tower.def.range, 0x7ad8ff, 0.45); }
+  spawnPulse(tower) { this.effects.ring(tower.x, tower.z, tower.def.range, tower.def.color || 0x7ad8ff, 0.45); }
   placeTower(kind, x, z) {
     const t = new Tower(kind, x, z, this.scene);
     this.towers.push(t);
@@ -192,7 +192,7 @@ export class Battle {
     for (const p of this.projectiles) p.update(dt, this);
     // 清理
     for (let i = this.enemies.length - 1; i >= 0; i--) {
-      if (this.enemies[i].dead) { this.enemies[i].dispose(this.scene); this.enemies.splice(i, 1); }
+      if (this.enemies[i].dead && this.enemies[i].deathTimer <= 0) { this.enemies[i].dispose(this.scene); this.enemies.splice(i, 1); }
     }
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       if (this.projectiles[i].dead) this.projectiles.splice(i, 1);

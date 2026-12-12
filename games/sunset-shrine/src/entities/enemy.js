@@ -1,93 +1,196 @@
-// 敌人实体：低模几何体 + 状态（减速 / 攻击节奏），向神殿核心推进
+// 敌人实体：Quaternius CC0 骨骼怪物，独立骨骼克隆与动作混合
 import * as THREE from 'three';
 import { CONFIG } from '../data/config.js';
+import { cloneGameAsset } from '../core/asset-library.js';
 
 const _v = new THREE.Vector3();
+const VARIANTS = {
+  scout: [
+    { key: 'enemySpider', scale: 0.82, radius: 0.95, clips: { idle: ['idle'], move: ['walk'], attack: ['attack'], hit: ['hit'], death: ['death'] } },
+    { key: 'enemySlime', scale: 0.85, radius: 0.7, clips: { idle: ['idle'], move: ['running', 'run'], attack: ['attack'], hit: ['hit'], death: ['death'] } },
+  ],
+  brute: [
+    { key: 'enemyOrc', scale: 1, clips: { idle: ['idle'], move: ['run', 'walk'], attack: ['punch', 'weapon', 'attack'], hit: ['hitreact', 'hit'], death: ['death'] } },
+  ],
+};
+
+function findClip(clips, terms) {
+  return clips.find((clip) => terms.some((term) => clip.name.toLowerCase().includes(term))) || null;
+}
+
+function cloneMaterials(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.58);
+    }
+  });
+}
 
 export class Enemy {
   constructor(type, x, z, scene) {
     const def = CONFIG.enemies[type];
-    this.type = type; this.def = def;
-    this.hp = def.hp; this.maxHp = def.hp;
+    this.type = type;
+    this.def = def;
+    this.hp = def.hp;
+    this.maxHp = def.hp;
     this.radius = def.radius;
-    this.slowUntil = 0; this.slowFactor = 1;
-    this.attackTimer = def.attackInterval;   // 落地即可开始蓄攻击
+    this.slowUntil = 0;
+    this.slowFactor = 1;
+    this.burnUntil = 0;
+    this.burnDps = 0;
+    this.burnAcc = 0;
+    this.attackTimer = def.attackInterval;
     this.dead = false;
-    this.tangentBias = (Math.random() < 0.5 ? 1 : -1);   // 绕障切向偏好
+    this.deathTimer = 0;
+    this.tangentBias = Math.random() < 0.5 ? 1 : -1;
 
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      type === 'brute'
-        ? new THREE.BoxGeometry(1.1, 1.7, 1.1)
-        : new THREE.ConeGeometry(0.55, 1.5, 6),
-      new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.75, emissive: def.color, emissiveIntensity: 0.12 })
-    );
-    body.position.y = type === 'brute' ? 0.85 : 0.75;
-    body.castShadow = true;
-    g.add(body);
-    // 眼部微光，便于远距离识别
-    const eye = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffe08a })
-    );
-    eye.position.set(0, type === 'brute' ? 1.35 : 1.1, -0.45);
-    g.add(eye);
-    // 血条（面向相机的 sprite 式小面片，简单用双面 plane）
-    const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.09), new THREE.MeshBasicMaterial({ color: 0x301010, depthWrite: false }));
-    this.hpBar = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.09), new THREE.MeshBasicMaterial({ color: 0xff5a3a, depthWrite: false }));
-    this.hpBar.scale.x = 1;
-    hpBg.position.y = this.hpBar.position.y = type === 'brute' ? 2.1 : 1.8;
-    g.add(hpBg); g.add(this.hpBar);
+    const choices = VARIANTS[type] || VARIANTS.scout;
+    const variant = choices[Math.floor(Math.random() * choices.length)];
+    this.radius = variant.radius || def.radius;
+    const asset = cloneGameAsset(variant.key);
+    const model = asset.scene;
+    model.scale.multiplyScalar(variant.scale);
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    this.height = bounds.max.y - bounds.min.y;
+    this.hitY = Math.max(0.75, this.height * 0.55);
+    model.position.y -= bounds.min.y;
+    cloneMaterials(model);
 
-    g.position.set(x, 0, z);
-    this.mesh = g;
-    scene.add(g);
+    this.mesh = new THREE.Group();
+    this.mesh.name = 'Enemy_' + variant.key;
+    this.model = model;
+    this.mesh.add(model);
+
+    this.clips = {};
+    for (const [state, terms] of Object.entries(variant.clips)) {
+      this.clips[state] = findClip(asset.animations, terms);
+    }
+    this.mixer = new THREE.AnimationMixer(model);
+    this.activeAction = null;
+    this.animationState = '';
+    this.mixer.addEventListener('finished', (event) => {
+      if (event.action !== this.activeAction) return;
+      if (this.dead) {
+        this.deathTimer = 0;
+      } else {
+        this.activeAction = null;
+        this._play('idle');
+      }
+    });
+    this._play('idle');
+
+    const hpY = this.height + 0.42;
+    this.hpBg = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 0.105),
+      new THREE.MeshBasicMaterial({ color: 0x21151c, depthWrite: false, side: THREE.DoubleSide })
+    );
+    this.hpBar = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 0.105),
+      new THREE.MeshBasicMaterial({ color: 0xff7259, depthWrite: false, side: THREE.DoubleSide })
+    );
+    this.hpBg.position.y = this.hpBar.position.y = hpY;
+    this.mesh.add(this.hpBg, this.hpBar);
+
+    this.mesh.position.set(x, 0, z);
+    scene.add(this.mesh);
+  }
+
+  _play(state) {
+    const clip = this.clips[state] || (state !== 'idle' ? this.clips.idle : null);
+    if (!clip || !this.mixer) return;
+    const action = this.mixer.clipAction(clip);
+    if (this.activeAction === action) return;
+    const oneShot = state === 'attack' || state === 'hit' || state === 'death';
+    action.reset();
+    action.enabled = true;
+    action.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
+    action.clampWhenFinished = oneShot;
+    action.fadeIn(0.12);
+    if (this.activeAction) this.activeAction.fadeOut(0.12);
+    action.play();
+    this.activeAction = action;
+    this.animationState = state;
   }
 
   applySlow(factor, duration, now) {
     if (factor <= this.slowFactor && this.slowUntil > now) return;
-    this.slowFactor = factor; this.slowUntil = now + duration;
+    this.slowFactor = factor;
+    this.slowUntil = now + duration;
+  }
+
+  applyBurn(dps, duration, now) {
+    this.burnDps = Math.max(this.burnDps, dps);
+    this.burnUntil = Math.max(this.burnUntil, now + duration);
   }
 
   hit(dmg) {
     if (this.dead) return false;
     this.hp -= dmg;
-    if (this.hp <= 0) { this.dead = true; return true; }
+    if (this.hp <= 0) {
+      this.dead = true;
+      const deathDuration = this.clips.death?.duration || 0.8;
+      this.deathTimer = Math.max(0.65, deathDuration + 0.08);
+      this._play('death');
+      return true;
+    }
+    if (this.clips.hit) this._play('hit');
     this.hpBar.scale.x = Math.max(0.02, this.hp / this.maxHp);
     return false;
   }
 
   update(dt, now, battle) {
-    if (this.dead) return;
+    this.mixer?.update(dt);
+    if (this.dead) {
+      this.deathTimer = Math.max(0, this.deathTimer - dt);
+      return;
+    }
+
+    // 燃烧持续掉血（每秒结算一次，取整扣血）
+    if (now < this.burnUntil && this.burnDps > 0) {
+      this.burnAcc += this.burnDps * dt;
+      if (this.burnAcc >= 1) {
+        const dmg = Math.floor(this.burnAcc);
+        this.burnAcc -= dmg;
+        this.hit(dmg) && battle.onEnemyKilled(this);
+        if (this.dead) return;
+      }
+    }
+
     const core = battle.corePos;
     const speed = this.def.speed * (now < this.slowUntil ? this.slowFactor : 1);
-    const dx = core.x - this.mesh.position.x, dz = core.z - this.mesh.position.z;
+    const dx = core.x - this.mesh.position.x;
+    const dz = core.z - this.mesh.position.z;
     const dist = Math.hypot(dx, dz);
+    if (dist > 0.001) this.mesh.rotation.y = Math.atan2(dx, dz);
 
     if (dist <= this.def.attackRange) {
-      // 攻击核心
+      if (this.animationState === 'move') this._play('idle');
       this.attackTimer -= dt;
       if (this.attackTimer <= 0) {
         this.attackTimer = this.def.attackInterval;
         battle.damageCore(this.def.damage, this.mesh.position);
+        this._play('attack');
       }
-      // 攻击动画：轻微前倾
-      this.mesh.rotation.x = Math.sin(now * 10) * 0.12;
     } else {
-      this.mesh.rotation.x = 0;
+      this._play('move');
       _v.set(dx / dist, 0, dz / dist).multiplyScalar(speed * dt);
       this.mesh.position.x += _v.x;
       this.mesh.position.z += _v.z;
-      // 面向移动方向
-      this.mesh.rotation.y = Math.atan2(dx, dz);
-      // 阻挡推离（塔 / 浑天仪 / 大门挡墙），带切向偏移防死锁
+
       for (const o of battle.obstacles()) {
-        const ox = this.mesh.position.x - o.x, oz = this.mesh.position.z - o.z;
-        const d = Math.hypot(ox, oz), min = o.r + this.radius;
+        const ox = this.mesh.position.x - o.x;
+        const oz = this.mesh.position.z - o.z;
+        const d = Math.hypot(ox, oz);
+        const min = o.r + this.radius;
         if (d < min && d > 0.001) {
-          const push = (min - d);
+          const push = min - d;
           const nx = ox / d, nz = oz / d;
-          this.mesh.position.x += nx * push + -nz * this.tangentBias * push * 0.6;
+          this.mesh.position.x += nx * push - nz * this.tangentBias * push * 0.6;
           this.mesh.position.z += nz * push + nx * this.tangentBias * push * 0.6;
         }
       }
@@ -97,21 +200,34 @@ export class Enemy {
       }
     }
 
-    // 同伴轻推挤散
     for (const e of battle.enemies) {
       if (e === this || e.dead) continue;
-      const sx = this.mesh.position.x - e.mesh.position.x, sz = this.mesh.position.z - e.mesh.position.z;
-      const d = Math.hypot(sx, sz), min = this.radius + e.radius;
+      const sx = this.mesh.position.x - e.mesh.position.x;
+      const sz = this.mesh.position.z - e.mesh.position.z;
+      const d = Math.hypot(sx, sz);
+      const min = this.radius + e.radius;
       if (d < min && d > 0.001) {
         const push = (min - d) * 0.5;
-        this.mesh.position.x += sx / d * push; this.mesh.position.z += sz / d * push;
+        this.mesh.position.x += sx / d * push;
+        this.mesh.position.z += sz / d * push;
       }
     }
 
-    // 血条朝向相机
-    this.hpBar.quaternion.copy(battle.camera.quaternion);
-    this.hpBar.quaternion.premultiply(this.mesh.quaternion.clone().invert());
+    const billboard = battle.camera.quaternion.clone().premultiply(this.mesh.quaternion.clone().invert());
+    this.hpBg.quaternion.copy(billboard);
+    this.hpBar.quaternion.copy(billboard);
   }
 
-  dispose(scene) { scene.remove(this.mesh); }
+  dispose(scene) {
+    scene.remove(this.mesh);
+    this.model.traverse((o) => {
+      if (!o.isMesh) return;
+      if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+      else o.material.dispose();
+    });
+    this.hpBg.geometry.dispose();
+    this.hpBg.material.dispose();
+    this.hpBar.geometry.dispose();
+    this.hpBar.material.dispose();
+  }
 }

@@ -31,7 +31,7 @@ export const CONFIG = {
 
   build: {
     modeDist: 14,            // 建造最大放置距离
-    towerRadius: 1.2,        // 塔占地半径
+    towerRadius: 1.5,        // 塔占地半径
     minCoreDist: 5,          // 距核心最近距离
     minOrreryDist: 3.2,      // 距浑天仪基座最近距离
     minSpawnDist: 4,         // 距刷怪点最近距离
@@ -39,14 +39,19 @@ export const CONFIG = {
     doorFront: [0, -18],     // 通路校验目标点（大门前）
     towers: {
       rapid: {
-        name: '速射塔', cost: 40,
+        name: '守望速射塔', cost: 40,
         range: 14, damage: 8, interval: 0.5,
         projSpeed: 26, color: 0xffce7a,
       },
       frost: {
-        name: '冰霜塔', cost: 60,
+        name: '星辉神殿塔', cost: 60,
         range: 9, damage: 4, interval: 1.5,
         slowFactor: 0.45, slowDuration: 1.5, color: 0x7ad8ff,
+      },
+      fire: {
+        name: '烈焰图腾塔', cost: 80,
+        range: 8, damage: 10, interval: 1.2,
+        burnDps: 6, burnDuration: 3, color: 0xff8a4a,
       },
     },
   },
@@ -68,7 +73,7 @@ export const CONFIG = {
   ],
 
   enemies: {
-    scout: { name: '沙蝎兵', hp: 30, speed: 3.0, damage: 2, attackInterval: 1.0, attackRange: 6, radius: 0.55, color: 0xd88a3a, reward: 6 },
-    brute: { name: '石像卫', hp: 90, speed: 1.8, damage: 5, attackInterval: 1.2, attackRange: 6, radius: 0.9, color: 0x9a5adf, reward: 15 },
+    scout: { name: '沙海异兽', hp: 30, speed: 3.0, damage: 2, attackInterval: 1.0, attackRange: 6, radius: 0.55, color: 0xd88a3a, reward: 6 },
+    brute: { name: '远古兽人', hp: 90, speed: 1.8, damage: 5, attackInterval: 1.2, attackRange: 6, radius: 0.9, color: 0x9a5adf, reward: 15 },
   },
 };

@@ -2,22 +2,81 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>落日神殿</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9B%3C/text%3E%3C/svg%3E">
-<style>html,body{margin:0;height:100%;background:#0f1220}#err{display:none;color:#e8e8f0;font-family:system-ui,sans-serif;padding:40px;text-align:center}</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a0e2e;font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+  #app{position:fixed;inset:0}
+  #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#2b1240,#c4522a);color:#ffe8d0;z-index:10;transition:opacity .6s}
+  #load h1{font-size:28px;font-weight:600;letter-spacing:.2em;margin:0 0 12px}
+  #load p{font-size:13px;opacity:.8;margin:4px}
+  #bar{width:220px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin-top:16px;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:#ffce7a;border-radius:2px;transition:width .3s}
+  #hud{position:fixed;left:0;right:0;bottom:0;text-align:center;color:rgba(255,240,220,.75);font-size:12px;padding:10px;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6);z-index:5}
+  #title{position:fixed;top:14px;left:0;right:0;text-align:center;color:rgba(255,232,200,.9);font-size:15px;letter-spacing:.35em;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.5);z-index:5}
+  #stick{position:fixed;left:26px;bottom:36px;width:104px;height:104px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);display:none;z-index:6}
+  #stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(255,232,200,.35)}
+  /* ---- 战斗 HUD ---- */
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,232,200,.85);box-shadow:0 0 6px rgba(255,206,122,.8);z-index:5;pointer-events:none}
+  #topbar{position:fixed;top:38px;left:14px;right:14px;display:flex;align-items:flex-start;gap:14px;z-index:5;pointer-events:none;color:#ffe8d0;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  #coreBox{width:200px}
+  #coreBox .lbl{font-size:11px;opacity:.8;letter-spacing:.1em}
+  #coreTrack{height:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,232,200,.35);border-radius:5px;overflow:hidden}
+  #coreBar{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a4a,#ffce7a);transition:width .25s}
+  #waveBox{flex:1;text-align:center;font-size:14px;letter-spacing:.12em}
+  #resBox{text-align:right;font-size:14px}
+  #resBox .lbl{font-size:11px;opacity:.8;letter-spacing:.1em}
+  #skillBtn{position:fixed;right:26px;bottom:36px;width:72px;height:72px;border-radius:50%;border:1px solid rgba(255,206,122,.6);background:rgba(43,18,64,.55);color:#ffe8d0;font-size:12px;letter-spacing:.06em;z-index:6;overflow:hidden}
+  #skillFill{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);height:0}
+  #skillBtn span{position:relative;z-index:1}
+  #skillBtn.ready{border-color:#ffce7a;box-shadow:0 0 12px rgba(255,206,122,.55)}
+  #buildBtn{position:fixed;right:112px;bottom:36px;width:72px;height:72px;border-radius:50%;border:1px solid rgba(122,216,255,.6);background:rgba(43,18,64,.55);color:#cfeaff;font-size:12px;z-index:6}
+  #buildBtn.active{border-color:#7ad8ff;box-shadow:0 0 12px rgba(122,216,255,.55)}
+  #battleBtn{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);padding:12px 34px;border-radius:24px;border:1px solid rgba(255,206,122,.7);background:rgba(43,18,64,.7);color:#ffe8d0;font-size:15px;letter-spacing:.25em;z-index:6}
+  #buildBar{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:8px;z-index:6;background:rgba(26,14,46,.72);border:1px solid rgba(255,232,200,.25);border-radius:12px;padding:10px 14px}
+  #buildBar .row{display:flex;gap:8px}
+  #buildBar button{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,232,200,.35);background:rgba(255,255,255,.06);color:#ffe8d0;font-size:12px}
+  #buildBar button.sel{border-color:#ffce7a;background:rgba(255,206,122,.18)}
+  #buildBar button.poor{opacity:.45}
+  #buildValid{font-size:12px;color:#9fe8a0}
+  #result{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(20,8,32,.72);z-index:8;color:#ffe8d0}
+  #result h2{font-size:34px;letter-spacing:.3em;margin:0 0 10px;font-weight:600}
+  #result p{margin:0 0 24px;opacity:.85;font-size:14px}
+  #restartBtn{padding:12px 40px;border-radius:24px;border:1px solid rgba(255,206,122,.7);background:rgba(255,206,122,.15);color:#ffe8d0;font-size:15px;letter-spacing:.2em}
+</style>
 </head>
 <body>
-<div id="err">加载失败，请刷新重试</div>
-<script>
-// 挂载壳：游戏源码在 creator-worlds 仓库开发，这里实时拉最新版原地运行。
-// 网址仍是 jmqxgp.5yu.fun/games/sunset-shrine/，布局存档（localStorage）不受影响。
-// vendor/、utils/、assets/ 是 creator-worlds 的同步副本（raw 的 MIME 挡 ES module，
-// 外网 CDN 在部分网络不稳），页面里的相对路径直接落在本域名下，改资产后需同步副本。
-const SRC='https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html';
-fetch(SRC).then(r=>{if(!r.ok)throw 0;return r.text()}).then(html=>{
-  document.open();document.write(html);document.close();
-}).catch(()=>{document.getElementById('err').style.display='block'});
+<div id="app"></div>
+<div id="title">落 日 神 殿</div>
+<div id="cross"></div>
+<div id="topbar">
+  <div id="coreBox"><div class="lbl">神殿核心 <span id="coreNum">100</span></div><div id="coreTrack"><i id="coreBar"></i></div></div>
+  <div id="waveBox"><span id="waveLabel">守卫战未开始</span></div>
+  <div id="resBox"><div class="lbl">凝晶</div><span id="resNum">120</span></div>
+</div>
+<div id="hud">点击画面开始探索 · WASD / 左侧摇杆移动 · 拖动视角</div>
+<div id="stick"><i></i></div>
+<button id="battleBtn">⚔ 开 始 守 卫 战</button>
+<button id="skillBtn"><span>日耀<br>爆发 Q</span><i id="skillFill"></i></button>
+<button id="buildBtn">建造<br>B</button>
+<div id="buildBar">
+  <div class="row">
+    <button data-kind="rapid">守望塔 40</button>
+    <button data-kind="frost">星辉神殿 60</button>
+    <button data-kind="fire">烈焰图腾 80</button>
+  </div>
+  <div id="buildValid">✔ 可放置</div>
+  <div class="row">
+    <button id="placeBtn">放置</button>
+    <button id="cancelBuildBtn">收起</button>
+  </div>
+</div>
+<div id="result"><h2 id="resultTitle"></h2><p id="resultDesc"></p><button id="restartBtn">再 守 一 次</button></div>
+<div id="load"><h1>落日神殿</h1><p>AI 概念图定调 · Blender 出资产 · Three.js 实时渲染</p><div id="bar"><i></i></div></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+<script type="module">
+  import './src/main.js';
 </script>
 </body>
 </html>
