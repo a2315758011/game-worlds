@@ -2,26 +2,29 @@
 // 用法：node tests/bot.mjs [每流派局数，默认50]
 // 机器人策略：落块选消行最多的位置；按流派优先级盖建筑/研究/用市场；发牌按流派偏好挑牌。
 import * as L from '../logic.js';
-import { BUILDINGS, CARDS, RESEARCH, FACTIONS, MARKET, COLS, ROWS, SHAPES, SHAPE_KEYS } from '../data.js';
+import { BUILDINGS, CARDS, RESEARCH, FACTIONS, MARKET, COLS, ROWS, SHAPES, SHAPE_KEYS, UNITS, SIEGE } from '../data.js';
 
 const STRATS = {
   economy: {
     label: '经济流（市集/钱庄/港口+市场交易）',
-    builds: ['market', 'bank', 'harbor', 'tavern', 'bakery', 'foundry', 'cottage', 'granary', 'farm', 'sawmill', 'quarry', 'plaza', 'academy', 'temple', 'castle', 'windmill', 'workshop', 'chapel', 'lighthouse', 'observatory', 'statue'],
+    builds: ['farm', 'sawmill', 'barracks', 'market', 'bank', 'harbor', 'tavern', 'bakery', 'foundry', 'cottage', 'granary', 'quarry', 'plaza', 'academy', 'temple', 'castle', 'windmill', 'workshop', 'chapel', 'lighthouse', 'observatory', 'statue', 'archery', 'stable'],
     research: ['minting', 'trade_routes', 'crown', 'archive', 'deep_farming', 'deep_wood', 'masonry', 'cheap_build', 'urbanization', 'engineering', 'festival', 'morph2'],
     market: true,
+    military: [2, 2, 3, 1], // 每局随机抽取本局军事建筑数量上限（25%概率只建1座，防城堡压力不足）
   },
   build: {
     label: '建造流（粮仓/神殿/城堡+营造工程）',
-    builds: ['granary', 'temple', 'castle', 'workshop', 'farm', 'sawmill', 'quarry', 'cottage', 'market', 'bakery', 'foundry', 'plaza', 'academy', 'harbor', 'tavern', 'bank', 'chapel', 'lighthouse', 'observatory', 'statue', 'windmill'],
+    builds: ['farm', 'sawmill', 'stable', 'granary', 'temple', 'castle', 'workshop', 'quarry', 'cottage', 'market', 'bakery', 'foundry', 'plaza', 'academy', 'harbor', 'tavern', 'bank', 'chapel', 'lighthouse', 'observatory', 'statue', 'barracks', 'archery', 'windmill'],
     research: ['cheap_build', 'engineering', 'deep_farming', 'deep_wood', 'masonry', 'crown', 'minting', 'trade_routes', 'archive', 'urbanization', 'festival', 'morph2'],
     market: false,
+    military: [2, 2, 3, 1],
   },
   wonder: {
     label: '奇观流（巨像/天文台+人口引擎）',
-    builds: ['statue', 'observatory', 'academy', 'plaza', 'cottage', 'chapel', 'tavern', 'temple', 'castle', 'granary', 'market', 'harbor', 'bakery', 'foundry', 'lighthouse', 'farm', 'sawmill', 'quarry', 'bank', 'windmill', 'workshop'],
+    builds: ['farm', 'sawmill', 'statue', 'observatory', 'academy', 'plaza', 'cottage', 'barracks', 'chapel', 'tavern', 'temple', 'castle', 'granary', 'market', 'harbor', 'bakery', 'foundry', 'lighthouse', 'quarry', 'bank', 'archery', 'stable', 'windmill', 'workshop'],
     research: ['urbanization', 'crown', 'festival', 'engineering', 'cheap_build', 'minting', 'trade_routes', 'archive', 'deep_farming', 'deep_wood', 'masonry', 'morph2'],
     market: false,
+    military: [1, 1, 2, 0], // 奇观流轻军事：25%概率不设防，验证敌军压力真实可败
   },
 };
 
@@ -58,13 +61,15 @@ function botDrop(s) {
   else L.hardDrop(s);
 }
 
-// 盖建筑：按流派优先级找可负担的牌，选加成最大的空格
-function botBuild(s, strat) {
+// 盖建筑：按流派优先级找可负担的牌，选加成最大的空格；军事建筑受本局数量上限约束
+function botBuild(s, strat, milCap) {
   let built = true;
   while (built) {
     built = false;
+    const milBuilt = s.buildings.filter(b => BUILDINGS[b.bid].unit).length;
     const hand = s.hand.map((cid, i) => ({ cid, i, card: CARDS[cid] }));
     const cands = hand.filter(h => h.card.type === 'building' && L.canAfford(s, L.costOf(s, h.card.bid)))
+      .filter(h => !BUILDINGS[h.card.bid].unit || milBuilt < milCap)
       .sort((a, b) => strat.builds.indexOf(a.card.bid) - strat.builds.indexOf(b.card.bid));
     if (!cands.length) break;
     const bid = cands[0].card.bid;
@@ -100,10 +105,11 @@ function botResearch(s, strat) {
 }
 
 // 市场：经济流卖多余资源换金、买卡、升卡
-function botMarket(s, strat) {
+function botMarket(s, strat, reserve) {
   if (!strat.market) return;
   for (const k of ['food', 'wood', 'stone']) {
-    while (s.res[k] >= 15 && s.res.gold < 60) if (!L.tradeSell(s, k)) break;
+    const floor = reserve[k] || 0;
+    while (s.res[k] >= 15 + floor && s.res.gold < 60) if (!L.tradeSell(s, k)) break;
   }
   if (s.res.gold >= MARKET.card_price + 15) L.marketBuyCard(s);
   // 升级金币建筑
@@ -114,13 +120,14 @@ function botMarket(s, strat) {
   }
 }
 
-// 发牌：按流派优先级挑
-function botPick(s, strat) {
+// 发牌：按流派优先级挑；有军事配额时优先抓军事牌（敌军每4回合来攻，无军队必败）
+function botPick(s, strat, needMil) {
   if (!s.offers) return;
   let bestI = -1, bestRank = 1e9;
   s.offers.forEach((cid, i) => {
     const card = CARDS[cid];
-    const rank = card.type === 'building' ? strat.builds.indexOf(card.bid) : 50 + strat.research.length + i;
+    let rank = card.type === 'building' ? strat.builds.indexOf(card.bid) : 50 + strat.research.length + i;
+    if (needMil && card.type === 'building' && BUILDINGS[card.bid].unit) rank -= 100; // 军事牌优先
     if (rank < bestRank) { bestRank = rank; bestI = i; }
   });
   L.pickOffer(s, bestI);
@@ -137,13 +144,20 @@ function botActions(s) {
 function runGame(faction, stratName, seed) {
   const strat = STRATS[stratName];
   const s = L.newState(faction, seed);
+  const milCap = strat.military[seed % strat.military.length]; // 本局军事建筑上限（由种子决定，制造策略差异）
   let guard = 0;
   while (s.phase === 'play' && guard++ < 400) {
-    if (s.offers) { botPick(s, strat); continue; }
+    if (s.offers) {
+      const milBuilt = s.buildings.filter(b => BUILDINGS[b.bid].unit).length;
+      botPick(s, strat, milBuilt < milCap);
+      continue;
+    }
     botActions(s);
-    botBuild(s, strat);
+    botBuild(s, strat, milCap);
     botResearch(s, strat);
-    botMarket(s, strat);
+    const milDone = s.buildings.filter(b => BUILDINGS[b.bid].unit).length >= milCap;
+    botMarket(s, strat, milDone ? {} : { wood: 25, food: 15 });
+    for (const t of Object.keys(UNITS)) for (let lvl = 1; lvl < SIEGE.max_lvl; lvl++) while (L.mergeUnits(s, t, lvl)) { /* 同兵种同等级两两合并 */ }
     if (s.phase !== 'play') break;
     botDrop(s);
   }
@@ -156,19 +170,21 @@ console.log(`平衡性模拟：每流派 ${N} 局（三阵营轮换）\n`);
 let allOk = true;
 const summary = {};
 for (const [name, strat] of Object.entries(STRATS)) {
-  let wins = 0, prosSum = 0, turnsSum = 0;
+  let wins = 0, falls = 0, prosSum = 0, turnsSum = 0;
   const factions = Object.keys(FACTIONS);
   for (let i = 0; i < N; i++) {
     const s = runGame(factions[i % factions.length], name, 1000 + i * 7919);
     if (s.result === 'win') wins++;
+    if (s.result === 'siege') falls++;
     prosSum += s.pros; turnsSum += Math.min(s.turn, 24);
   }
-  const wr = wins / N;
-  summary[name] = { wr, pros: prosSum / N };
+  const wr = wins / N, fr = falls / N;
+  summary[name] = { wr, fr, pros: prosSum / N };
   const inRange = wr >= 0.3 && wr <= 0.7;
-  if (!inRange) allOk = false;
+  const fallOk = fr >= 0.05 && fr <= 0.5; // 城堡陷落率：真实可败但不崩盘
+  if (!inRange || !fallOk) allOk = false;
   console.log(`${strat.label}`);
-  console.log(`  胜率 ${(wr * 100).toFixed(0)}%（${wins}/${N}）· 平均繁荣 ${prosSum / N} · 平均回合 ${(turnsSum / N).toFixed(1)} ${inRange ? '✓ 在30%-70%区间' : '✗ 出区间，需调参'}\n`);
+  console.log(`  胜率 ${(wr * 100).toFixed(0)}%（${wins}/${N}）· 城堡陷落率 ${(fr * 100).toFixed(0)}%（${falls}/${N}）· 平均繁荣 ${prosSum / N} · 平均回合 ${(turnsSum / N).toFixed(1)} ${inRange ? '✓' : '✗ 胜率出区间'} ${fallOk ? '✓ 陷落率在5%-50%' : '✗ 陷落率出区间，需调参'}\n`);
 }
-console.log(allOk ? '结论：三流派胜率全部落在 30%-70% 区间，流派间差异可测。' : '结论：存在流派出区间，需要继续调数值。');
+console.log(allOk ? '结论：三流派胜率全部落在 30%-70% 区间，城堡陷落率在 5%-50%，敌军压力真实可败。' : '结论：存在指标出区间，需要继续调数值。');
 process.exit(allOk ? 0 : 1);

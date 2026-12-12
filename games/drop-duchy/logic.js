@@ -1,7 +1,7 @@
 // logic.js — 方块公国纯逻辑引擎（可被测试直接 import，不碰 DOM）
-import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET, UNITS, SIEGE } from './data.js';
 
-export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET };
+export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET, UNITS, SIEGE };
 
 export function mulberry32(a) {
   return function () {
@@ -22,6 +22,9 @@ export function newState(factionId, seed = (Date.now() % 2147483647) + 1) {
     buildings: [], deck: [...f.deck], discard: [], hand: [], offers: null,
     research: [], questIdx: 0, acc: { food: 0, wood: 0, gold: 0, stone: 0, pop: 0 }, built: 0,
     upgrades: {}, // 卡牌升级等级：{ cardId: 1..2 }
+    army: [],     // 军队：[{ t: 兵种, lvl: 等级, n: 数量 }]（阶段3军事）
+    castleHp: SIEGE.castle_hp, // 城堡耐久，归零判负
+    wave: 0,      // 已到来的敌军波数
     piece: null, rush: false, rushMul: 1, phase: 'play', result: null,
     events: [], // 本回合事件，供 UI 播放动画/音效
   };
@@ -185,6 +188,7 @@ function production(s) {
   for (const b of s.buildings) {
     const out = buildingOutput(s, b);
     for (const k in out) { gainRes(s, k, out[k]); s.score += out[k]; total += out[k]; }
+    if (BUILDINGS[b.bid].unit) addUnit(s, BUILDINGS[b.bid].unit, 1); // 军事建筑每回合招募
   }
   if (total >= 8) addPros(s, Math.floor(total / 8)); // 产出折算繁荣：每8资源+1
   if (s.buildings.length) ev.push({ e: 'produce', n: s.buildings.length });
@@ -222,6 +226,7 @@ export function endTurn(s) {
   s.rush = false; s.rushMul = 1;
   questCheck(s);
   if (s.pros >= TARGET) { gameOver(s, 'win'); return; }
+  if (s.turn % SIEGE.interval === 0) { siege(s); if (s.phase !== 'play') return; } // 每4回合敌军进攻
   if (s.turn >= MAX_TURNS) { gameOver(s, 'time'); return; } // 最后一回合不再发牌，防牌蒸发
   if (s.turn % 3 === 0) drawOffers(s); // 每完整3回合（第3/6/9…次落块结算后）发牌
   s.turn++;
@@ -361,6 +366,73 @@ export function research(s, id) {
   return true;
 }
 
+// ---------- 军队与战斗（阶段3军事） ----------
+// 单位战力倍率：等级超线性增长，保证合并严格不亏（L1×1 / L2×3.2 / L3×7）
+export function unitMul(lvl) { return lvl * (1 + 0.6 * (lvl - 1)); }
+// 军队总战力：Σ 数量×攻击×等级倍率×克制倍率（克敌1.5 / 被克0.75 / 平1）
+export function armyPower(army, enemyTypes) {
+  let p = 0;
+  for (const g of army) {
+    if (!g.n) continue;
+    const u = UNITS[g.t];
+    let mult = 1;
+    if (enemyTypes && enemyTypes.length) {
+      if (enemyTypes.includes(u.beats)) mult = 1.5;
+      else if (enemyTypes.some(t => UNITS[t] && UNITS[t].beats === g.t)) mult = 0.75;
+    }
+    p += g.n * u.atk * unitMul(g.lvl) * mult;
+  }
+  return p;
+}
+export function addUnit(s, t, n = 1, lvl = 1) {
+  if (!UNITS[t]) return false;
+  const g = s.army.find(x => x.t === t && x.lvl === lvl);
+  if (g) g.n += n; else s.army.push({ t, lvl, n });
+  return true;
+}
+// 合并：同兵种同等级 2 名 → 1 名高一级（上限 SIEGE.max_lvl）
+export function mergeUnits(s, t, lvl) {
+  if (s.phase !== 'play' || !UNITS[t]) return false;
+  if (lvl < 1 || lvl >= SIEGE.max_lvl) return false;
+  const g = s.army.find(x => x.t === t && x.lvl === lvl);
+  if (!g || g.n < 2) return false;
+  g.n -= 2;
+  if (!g.n) s.army.splice(s.army.indexOf(g), 1);
+  addUnit(s, t, 1, lvl + 1);
+  s.events.push({ e: 'merge', t, lvl: lvl + 1 });
+  return true;
+}
+// 敌军波次：规模随回合增长（第4回合1名 → 第24回合5名），兵种按 RNG 随机
+function makeWave(s) {
+  const n = Math.min(6, 1 + Math.floor(s.turn / 6));
+  const types = Object.keys(UNITS);
+  const groups = {};
+  for (let i = 0; i < n; i++) { const t = pick(s, types); groups[t] = (groups[t] || 0) + 1; }
+  return Object.entries(groups).map(([t, n]) => ({ t, lvl: 1, n }));
+}
+// 敌军进攻：双方按克制结算战力；胜得奖励，败扣城堡耐久并折损半数军队；耐久归零整局失败
+function siege(s) {
+  const ev = s.events;
+  s.wave++;
+  const enemy = makeWave(s);
+  const etypes = enemy.map(g => g.t);
+  const ptypes = [...new Set(s.army.filter(g => g.n > 0).map(g => g.t))];
+  const pPow = armyPower(s.army, etypes);
+  const ePow = armyPower(enemy, ptypes);
+  if (pPow >= ePow) {
+    gainRes(s, 'gold', SIEGE.win_gold);
+    addPros(s, SIEGE.win_pros);
+    ev.push({ e: 'siege', win: true, wave: s.wave, pPow, ePow });
+  } else {
+    const dmg = Math.ceil(ePow - pPow);
+    s.castleHp -= dmg;
+    for (const g of s.army) g.n -= Math.ceil(g.n / 2); // 战败折损半数（向上取整）
+    s.army = s.army.filter(g => g.n > 0);
+    ev.push({ e: 'siege', win: false, dmg, wave: s.wave, pPow, ePow });
+    if (s.castleHp <= 0) { gameOver(s, 'siege'); return; }
+  }
+}
+
 // ---------- 存档 ----------
 export const SAVE_KEY = 'dd_save_v1', BEST_KEY = 'dd_best_v1';
 export function serialize(s) { return JSON.stringify(s); }
@@ -370,6 +442,9 @@ export function deserialize(str) {
     if (s && s.v === 1 && FACTIONS[s.faction] && Array.isArray(s.grid) && s.grid.length === ROWS * COLS) {
       s.upgrades = s.upgrades || {}; // 旧档兼容：阶段2新增字段
       if (!s.res.pop) s.res.pop = 0;
+      s.army = Array.isArray(s.army) ? s.army : []; // 旧档兼容：阶段3新增字段
+      if (typeof s.castleHp !== 'number') s.castleHp = SIEGE.castle_hp;
+      if (!s.wave) s.wave = 0;
       return s;
     }
   } catch (e) { /* 坏档当无档 */ }

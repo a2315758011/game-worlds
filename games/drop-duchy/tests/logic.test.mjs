@@ -10,7 +10,7 @@ console.log('套件1：新局与方块');
 {
   const s = L.newState('agrarian', 42);
   ok(s.res.food === 30, '农邦开局30粮食');
-  ok(s.deck.length === 10, '开局牌库10张');
+  ok(s.deck.length === 11, '开局牌库11张（含1张军事牌）');
   ok(s.piece && s.piece.cells.length === 4, '首块已生成4格');
   ok(s.phase === 'play' && s.turn === 1, '开局第1回合进行中');
   ok(!L.collides(s, s.piece.cells), '首块不与网格冲突');
@@ -18,6 +18,8 @@ console.log('套件1：新局与方块');
   ok(s2.res.gold === 40, '商邦开局40金币');
   const s3 = L.newState('guild', 7);
   ok(s3.res.wood === 25 && s3.res.stone === 15, '匠邦开局25木15石');
+  // 阶段3：军队与城堡初始状态
+  ok(s.army.length === 0 && s.castleHp === 20 && s.wave === 0, '开局无军队、城堡满耐久20、0波敌军');
 }
 
 // ---------- 套件2：移动/旋转/落地 ----------
@@ -245,6 +247,7 @@ console.log('套件6b：24回合长局牌组循环');
 {
   for (const fid of Object.keys(FACTIONS)) {
     const s = L.newState(fid, 501);
+    s.castleHp = 99999; // 高耐久防城堡陷落，专测发牌节奏
     let offersSeen = 0;
     while (s.phase === 'play' && s.turn <= MAX_TURNS) {
       if (s.offers) { L.skipOffers(s); offersSeen++; }
@@ -336,6 +339,20 @@ console.log('套件9：配置完整性');
     ok(f.quests.every(q => q.name && q.desc && q.target), `阵营 ${fid} 任务字段完整`);
   }
   for (const [id, r] of Object.entries(RESEARCH)) ok(r.req.every(q => RESEARCH[q]), `研究 ${id} 前置有效`);
+  // 阶段3：兵种/军事建筑/克制链完整性
+  for (const [id, u] of Object.entries(L.UNITS)) {
+    ok(u.name && u.icon && u.atk > 0 && L.UNITS[u.beats], `兵种 ${id} 字段完整且克制目标存在`);
+  }
+  for (const [id, b] of Object.entries(BUILDINGS)) {
+    if (b.unit) ok(L.UNITS[b.unit], `军事建筑 ${id} 指向存在的兵种`);
+  }
+  // 克制链成环：剑士→弓手→骑兵→剑士
+  {
+    const chain = ['sword', 'bow', 'cavalry'];
+    ok(chain.every(t => L.UNITS[L.UNITS[t].beats] !== undefined) &&
+       L.UNITS.sword.beats === 'bow' && L.UNITS.bow.beats === 'cavalry' && L.UNITS.cavalry.beats === 'sword',
+      '克制链成环：剑士克弓手、弓手克骑兵、骑兵克剑士');
+  }
 }
 
 // ---------- 套件10：阶段2 新建筑与人口 ----------
@@ -521,6 +538,132 @@ console.log('套件16：阶段2配置完整性');
   const stripped = JSON.parse(raw); delete stripped.upgrades; delete stripped.res.pop;
   const restored = L.deserialize(JSON.stringify(stripped));
   ok(restored && restored.upgrades && restored.res.pop === 0, '旧档缺字段自动补全');
+}
+
+// ---------- 套件17：兵种招募（阶段3军事） ----------
+console.log('套件17：兵种招募');
+{
+  const s = L.newState('agrarian', 61);
+  s.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s.hand = ['c_barracks'];
+  ok(L.playCard(s, 0, { c: 0, r: 9 }), '兵营建成');
+  ok(s.army.length === 0, '建成当回合未招募（招募在回合结算时）');
+  L.endTurn(s);
+  ok(s.army.length === 1 && s.army[0].t === 'sword' && s.army[0].n === 1 && s.army[0].lvl === 1, '兵营每回合招募1剑士');
+  // 两座军事建筑各招各的
+  s.hand = ['c_archery'];
+  ok(L.playCard(s, 0, { c: 2, r: 9 }), '射箭场建成');
+  L.endTurn(s);
+  ok(s.army.length === 2, '两座军事建筑各招募');
+  ok(s.army.find(g => g.t === 'sword').n === 2 && s.army.find(g => g.t === 'bow').n === 1, '剑士累计2、弓手1');
+  // 非军事建筑不招募
+  const n0 = s.army.reduce((a, g) => a + g.n, 0);
+  s.hand = ['c_farm'];
+  L.playCard(s, 0, { c: 4, r: 9 });
+  L.endTurn(s);
+  ok(s.army.reduce((a, g) => a + g.n, 0) === n0 + 2, '下一回合只新增2名（兵营+射箭场），农舍不招兵');
+}
+
+// ---------- 套件18：克制与战斗结算（阶段3军事） ----------
+console.log('套件18：克制与战斗结算');
+{
+  // 战力：克制1.5 / 被克0.75
+  ok(L.armyPower([{ t: 'sword', lvl: 1, n: 1 }], ['bow']) === 4.5, '剑士克弓手：3×1.5=4.5');
+  ok(L.armyPower([{ t: 'sword', lvl: 1, n: 1 }], ['cavalry']) === 2.25, '剑士被骑兵克：3×0.75=2.25');
+  ok(L.armyPower([{ t: 'sword', lvl: 1, n: 1 }], ['sword']) === 3, '同兵种无克制：3');
+  ok(L.armyPower([{ t: 'bow', lvl: 2, n: 1 }], []) === 3 * 3.2, '2级弓手倍率3.2');
+  // 完整战斗：无军队时第4回合城堡受损（第4次落块结算时触发进攻）
+  const s = L.newState('agrarian', 63);
+  while (s.turn <= 4 && s.phase === 'play') L.hardDrop(s);
+  ok(s.wave === 1, '第4回合第1波敌军到来');
+  ok(s.castleHp < 20, `无军队时城堡受损（耐久${s.castleHp}）`);
+  const ev = s.events.find(e => e.e === 'siege');
+  ok(ev && ev.win === false && ev.dmg > 0, '战败事件记录伤害');
+  // 有军队时击退敌军得奖励
+  const s2 = L.newState('guild', 65);
+  s2.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s2.hand = ['c_stable', 'c_stable'];
+  L.playCard(s2, 0, { c: 0, r: 9 });
+  L.playCard(s2, 0, { c: 1, r: 9 });
+  while (s2.turn <= 4 && s2.phase === 'play') L.hardDrop(s2);
+  const ev2 = s2.events.find(e => e.e === 'siege');
+  ok(ev2 && ev2.win === true, '两座马厩（6骑兵）击退第1波');
+  ok(s2.castleHp === 20, '胜利不扣城堡耐久');
+  // 城堡陷落判负
+  const s3 = L.newState('agrarian', 67);
+  s3.castleHp = 1;
+  while (s3.turn <= 4 && s3.phase === 'play') L.hardDrop(s3);
+  ok(s3.phase === 'over' && s3.result === 'siege', '城堡耐久归零整局失败（result=siege）');
+  // 战败折损半数军队
+  const s4 = L.newState('agrarian', 69);
+  s4.army = [{ t: 'sword', lvl: 1, n: 2 }];
+  s4.castleHp = 100; // 高耐久防陷落，专测折损
+  while (s4.turn <= 4 && s4.phase === 'play') L.hardDrop(s4);
+  const ev4 = s4.events.find(e => e.e === 'siege');
+  if (ev4 && !ev4.win) ok(s4.army.every(g => g.n === 1), '战败后军队折损半数（2→1）');
+  else ok(s4.army.some(g => g.n >= 2), '该波我军占优未折损（克制生效）');
+}
+
+// ---------- 套件19：军队合并（阶段3军事） ----------
+console.log('套件19：军队合并');
+{
+  const s = L.newState('agrarian', 71);
+  L.addUnit(s, 'sword', 2, 1);
+  const p0 = L.armyPower(s.army, []);
+  ok(L.mergeUnits(s, 'sword', 1), '2名1级剑士可合并');
+  ok(s.army.length === 1 && s.army[0].lvl === 2 && s.army[0].n === 1, '合并为1名2级剑士');
+  ok(L.armyPower(s.army, []) > p0, '合并后战力严格提升（超线性等级）');
+  ok(!L.mergeUnits(s, 'sword', 2), '只剩1名无法再合并');
+  L.addUnit(s, 'sword', 2, 2);
+  ok(L.mergeUnits(s, 'sword', 2), '2名2级可合并');
+  ok(s.army.find(g => g.lvl === 3), '合并出3级剑士');
+  ok(!L.mergeUnits(s, 'sword', 3), '3级为上限，无法再合并');
+  // 异常输入
+  ok(!L.mergeUnits(s, 'dragon', 1), '不存在兵种被拒');
+  ok(!L.mergeUnits(s, 'bow', 0), '非法等级被拒');
+}
+
+// ---------- 套件20：进攻节奏（阶段3军事） ----------
+console.log('套件20：进攻节奏');
+{
+  const s = L.newState('agrarian', 73);
+  s.castleHp = 99999; // 高耐久防陷落，专测波次节奏
+  const waveTurns = [];
+  while (s.phase === 'play' && s.turn <= 24) {
+    if (s.offers) L.skipOffers(s);
+    s.grid = Array(ROWS * COLS).fill(null);
+    const t0 = s.turn; // 进攻发生在本次落块的回合结算内
+    L.hardDrop(s);
+    const ev = s.events.find(e => e.e === 'siege');
+    if (ev) waveTurns.push(t0);
+    s.events = []; // 清事件防累积误判
+  }
+  ok(JSON.stringify(waveTurns) === JSON.stringify([4, 8, 12, 16, 20, 24]), `每4回合进攻一波（实际：${waveTurns.join(',')}）`);
+  ok(s.wave === 6, '全程共6波敌军');
+  // 波次规模随回合增长
+  const s2 = L.newState('agrarian', 75);
+  s2.castleHp = 99999;
+  const sizes = [];
+  while (s2.phase === 'play' && s2.turn <= 24) {
+    if (s2.offers) L.skipOffers(s2);
+    s2.grid = Array(ROWS * COLS).fill(null);
+    L.hardDrop(s2);
+    const ev = s2.events.find(e => e.e === 'siege');
+    if (ev) sizes.push(ev.ePow);
+    s2.events = [];
+  }
+  ok(sizes.every((v, i) => i === 0 || v >= sizes[i - 1] * 0.9), '敌军战力总体递增（压力曲线）');
+}
+
+// ---------- 套件21：阶段3旧档兼容 ----------
+console.log('套件21：阶段3旧档兼容');
+{
+  const s = L.newState('agrarian', 81);
+  const stripped = JSON.parse(JSON.stringify(s));
+  delete stripped.army; delete stripped.castleHp; delete stripped.wave;
+  const restored = L.deserialize(JSON.stringify(stripped));
+  ok(restored && Array.isArray(restored.army) && restored.army.length === 0, '旧档缺 army 自动补全为空军队');
+  ok(restored.castleHp === 20 && restored.wave === 0, '旧档缺城堡耐久/波数自动补全');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

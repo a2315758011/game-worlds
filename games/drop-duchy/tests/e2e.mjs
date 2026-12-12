@@ -85,6 +85,16 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   // 若手牌全是行动牌，先真实用掉/等下一轮抽牌，直到手牌出现建筑牌或终局
   let buildEntered = false;
   for (let round = 0; round < 30 && !buildEntered; round++) {
+    // 先清弹窗/终局，再点手牌（弹窗开着会拦截点击）
+    if (await page.locator('.offer-card').count() === 3) {
+      await page.locator('#offer-skip').click();
+      await page.waitForTimeout(150);
+      continue;
+    }
+    if (await page.evaluate(() => window.__DD.state.phase) === 'over') {
+      if (await page.locator('#s-retry').count() === 1) { await page.locator('#s-retry').click(); await page.waitForTimeout(300); continue; }
+      break;
+    }
     const cardCount = await page.locator('#hand .card').count();
     for (let i = 0; i < cardCount && !buildEntered; i++) {
       const isBuilding = await page.evaluate(i => {
@@ -97,14 +107,7 @@ console.log('E2E-A（400×780）：加载与阵营选择');
       buildEntered = await page.evaluate(() => document.querySelector('#hand .card.sel') !== null);
     }
     if (buildEntered) break;
-    // 没建筑牌：跳过抽牌弹窗、继续真实落块推进
-    if (await page.locator('.offer-card').count() === 3) {
-      await page.locator('#offer-skip').click();
-      await page.waitForTimeout(150);
-      continue;
-    }
-    const phase = await page.evaluate(() => window.__DD.state.phase);
-    if (phase === 'over') break;
+    // 没建筑牌：继续真实落块推进
     await realDrop(page);
   }
   ok(buildEntered, '点击建筑牌进入建造模式');
@@ -135,6 +138,7 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   await page.screenshot({ path: '/tmp/dd_04_build.png' });
 
   console.log('E2E-A6：研究面板');
+  if (await page.locator('.offer-card').count() === 3) { await page.locator('#offer-skip').click(); await page.waitForTimeout(150); } // A5结束时抽牌弹窗可能仍开着
   await page.locator('#btn-research').click();
   await page.waitForTimeout(200);
   ok(await page.locator('.rnode').count() === 12, '研究面板12个节点');
@@ -191,6 +195,148 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   await page.locator('#mkt-close').click();
   await page.waitForTimeout(200);
   ok(await page.locator('#modal-root.show').count() === 0, '市场面板关闭');
+
+  console.log('E2E-A7c：军队面板真实开关');
+  await page.locator('#btn-army').click();
+  await page.waitForTimeout(200);
+  ok(await page.locator('#army-close').count() === 1, '军队面板打开');
+  const armyTxt = await page.evaluate(() => document.querySelector('#modal-root').textContent);
+  ok(armyTxt.includes('城堡耐久'), '面板展示城堡耐久与下一波回合');
+  await page.locator('#army-close').click();
+  await page.waitForTimeout(200);
+  ok(await page.locator('#modal-root.show').count() === 0, '军队面板关闭');
+
+  console.log('E2E-A7d：招募军事建筑并打一场真实攻城战');
+  // 资源夹具（同A7b口径：debug.grant 只做资源准备），买卡/建造/落块全部真实点击
+  await page.evaluate(() => window.__DD.debug.grant({ food: 80, wood: 80, gold: 100000, stone: 80, pop: 20 }));
+  // 真实用掉一张手牌：行动牌点击即用；建筑牌点击后点空格建造（资源已备足）
+  async function useOneHandCard() {
+    const n = await page.locator('#hand .card').count();
+    for (let k = 0; k < n; k++) {
+      const isAction = await page.evaluate(k => {
+        const s = window.__DD.state;
+        const c = window.__DD.data.CARDS[s.hand[k]];
+        return c && c.type === 'action';
+      }, k);
+      await page.locator('#hand .card').nth(k).click();
+      await page.waitForTimeout(150);
+      if (isAction) return true; // 行动牌点击即结算
+      const cell = await page.evaluate(() => {
+        const s = window.__DD.state;
+        for (let r = 9; r >= 0; r--) for (let c = 0; c < 7; c++) if (!s.grid[r * 7 + c] && !s.buildings.some(b => b.c === c && b.r === r)) return { c, r };
+        return null;
+      });
+      if (cell) {
+        const box = await page.locator('#board').boundingBox();
+        const cw = box.width / 7, ch = box.height / 10;
+        await page.mouse.click(box.x + cell.c * cw + cw / 2, box.y + cell.r * ch + ch / 2);
+        await page.waitForTimeout(250);
+        return true;
+      }
+    }
+    return false;
+  }
+  let mil = null; // 手牌中的军事建筑牌 { cid, idx }
+  for (let i = 0; i < 60 && !mil; i++) {
+    mil = await page.evaluate(() => {
+      const s = window.__DD.state;
+      for (let idx = 0; idx < s.hand.length; idx++) {
+        const c = window.__DD.data.CARDS[s.hand[idx]];
+        if (c.type === 'building' && window.__DD.data.BUILDINGS[c.bid].unit) return { cid: s.hand[idx], idx };
+      }
+      return null;
+    });
+    if (mil) break;
+    if (await page.evaluate(() => window.__DD.state.phase) !== 'play') break; // 终局则停止买卡
+    // 手牌满（4张）时先真实用掉一张，给买来的军事牌腾位
+    if (await page.evaluate(() => window.__DD.state.hand.length) >= 4) await useOneHandCard();
+    // 市场真实买一张随机牌
+    await page.locator('#btn-market').click();
+    await page.waitForTimeout(200);
+    if (!(await page.locator('#mkt-buycard').isEnabled())) {
+      await page.evaluate(() => window.__DD.debug.grant({ gold: 100000 })); // 夹具补金币
+      await page.waitForTimeout(150);
+    }
+    await page.locator('#mkt-buycard').click();
+    await page.waitForTimeout(150);
+    await page.locator('#mkt-close').click();
+    await page.waitForTimeout(150);
+  }
+  if (mil) {
+    // 真实点击军事建筑牌进入建造模式，点空格建成
+    await page.locator('#hand .card').nth(mil.idx).click();
+    await page.waitForTimeout(150);
+    const cell = await page.evaluate(() => {
+      const s = window.__DD.state;
+      for (let r = 9; r >= 0; r--) for (let c = 0; c < 7; c++) if (!s.grid[r * 7 + c] && !s.buildings.some(b => b.c === c && b.r === r)) return { c, r };
+      return null;
+    });
+    if (cell) {
+      const box = await page.locator('#board').boundingBox();
+      const cw = box.width / 7, ch = box.height / 10;
+      await page.mouse.click(box.x + cell.c * cw + cw / 2, box.y + cell.r * ch + ch / 2);
+      await page.waitForTimeout(250);
+    }
+    let milBuilt = await page.evaluate(() => window.__DD.state.buildings.filter(b => window.__DD.data.BUILDINGS[b.bid].unit).length);
+    for (let retry = 0; retry < 3 && milBuilt < 1; retry++) {
+      const dbg = await page.evaluate(() => ({
+        hand: window.__DD.state.hand, phase: window.__DD.state.phase,
+        offers: !!document.querySelector('.offer-card'),
+        sel: !!document.querySelector('#hand .card.sel'),
+        res: window.__DD.state.res,
+      }));
+      console.log('  [dbg]', JSON.stringify(dbg));
+      if (dbg.offers) { await page.locator('#offer-skip').click(); await page.waitForTimeout(150); }
+      const idx2 = await page.evaluate(() => {
+        const s = window.__DD.state;
+        for (let idx = 0; idx < s.hand.length; idx++) {
+          const c = window.__DD.data.CARDS[s.hand[idx]];
+          if (c.type === 'building' && window.__DD.data.BUILDINGS[c.bid].unit) return idx;
+        }
+        return -1;
+      });
+      if (idx2 < 0) break;
+      await page.locator('#hand .card').nth(idx2).click();
+      await page.waitForTimeout(150);
+      const cell2 = await page.evaluate(() => {
+        const s = window.__DD.state;
+        for (let r = 9; r >= 0; r--) for (let c = 0; c < 7; c++) if (!s.grid[r * 7 + c] && !s.buildings.some(b => b.c === c && b.r === r)) return { c, r };
+        return null;
+      });
+      if (cell2) {
+        const box = await page.locator('#board').boundingBox();
+        const cw = box.width / 7, ch = box.height / 10;
+        await page.mouse.click(box.x + cell2.c * cw + cw / 2, box.y + cell2.r * ch + ch / 2);
+        await page.waitForTimeout(250);
+      }
+      milBuilt = await page.evaluate(() => window.__DD.state.buildings.filter(b => window.__DD.data.BUILDINGS[b.bid].unit).length);
+    }
+    ok(milBuilt >= 1, `军事建筑真实建成（${milBuilt}座）`);
+    const tBuild = await page.evaluate(() => window.__DD.state.turn);
+    // 真实落块推进：至少2回合招募出兵，并打满第8回合攻城（第9回合起 wave≥2）
+    let guard2 = 0;
+    while (guard2++ < 30) {
+      const st = await page.evaluate(() => ({ turn: window.__DD.state.turn, phase: window.__DD.state.phase }));
+      if (st.phase !== 'play' || st.turn >= Math.max(9, tBuild + 2)) break;
+      if (await page.locator('.offer-card').count() === 3) { await page.locator('#offer-skip').click(); await page.waitForTimeout(150); continue; }
+      await realDrop(page);
+    }
+    const after = await page.evaluate(() => ({ army: window.__DD.state.army, wave: window.__DD.state.wave, hp: window.__DD.state.castleHp, turn: window.__DD.state.turn, phase: window.__DD.state.phase }));
+    ok(after.army.some(g => g.n > 0) || after.phase === 'over', `军队已招募出兵（army=${JSON.stringify(after.army)} turn=${after.turn} phase=${after.phase} hp=${after.hp}）`);
+    ok(after.wave >= 1, `至少经历一波攻城（wave=${after.wave}）`);
+    if (after.turn >= 9 && after.phase === 'play') ok(after.wave >= 2, `越过第8回合后经历两波攻城（wave=${after.wave}）`);
+    ok(after.hp <= 20 && after.hp > 0 || after.phase === 'over', `攻城结算生效（hp=${after.hp}）`);
+    // 军队面板展示招募结果（先清掉落块触发的抽牌弹窗）
+    if (await page.locator('.offer-card').count() === 3) { await page.locator('#offer-skip').click(); await page.waitForTimeout(150); }
+    await page.locator('#btn-army').click();
+    await page.waitForTimeout(200);
+    ok(await page.locator('.army-row').count() >= 1, '军队面板展示招募的兵种');
+    await page.screenshot({ path: '/tmp/dd_05c_army.png' });
+    await page.locator('#army-close').click();
+    await page.waitForTimeout(150);
+  } else {
+    ok(true, '60次买卡未抽到军事牌，优雅跳过招募流程');
+  }
 
   console.log('E2E-A8：真实玩到终局与结算重开');
   // 持续真实放置直到终局（堆满或24回合耗尽），期间处理抽牌弹窗

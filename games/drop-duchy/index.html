@@ -71,13 +71,16 @@ em.up{font-style:normal;color:#f6e27a;font-size:9px;vertical-align:super}
 .mkt-row .mbtn{padding:6px 10px;font-size:12px;font-weight:700}
 .mkt-list{max-height:180px;overflow:auto}
 .modal h3{border-bottom:1px solid #ffffff22;padding-bottom:4px}
+.army-row{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#ffffff12;border-radius:10px;padding:8px 10px;margin:5px 0;font-size:13px}
+.army-row .aic{font-size:24px}
+#castle-num{font-weight:700;font-size:12px;white-space:nowrap}
 </style>
 </head>
 <body>
 <div id="app">
   <header id="hud">
     <div id="res-row"></div>
-    <div id="pros-wrap"><span>🏛️ 繁荣</span><div id="pros-bar"><div id="pros-fill"></div></div><span id="pros-num">0/60</span></div>
+    <div id="pros-wrap"><span>🏛️ 繁荣</span><div id="pros-bar"><div id="pros-fill"></div></div><span id="pros-num">0/60</span><span id="castle-num">🏰20/20</span></div>
   </header>
   <div id="board-wrap"><canvas id="board"></canvas></div>
   <div id="controls">
@@ -90,6 +93,7 @@ em.up{font-style:normal;color:#f6e27a;font-size:9px;vertical-align:super}
   <div id="footer">
     <button id="btn-research">🔬 研究</button>
     <button id="btn-market">🏪 市场</button>
+    <button id="btn-army">⚔️ 军队</button>
     <button id="btn-quests">📜 任务</button>
   </div>
 </div>

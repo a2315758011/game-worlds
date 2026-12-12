@@ -17,8 +17,24 @@ export const RES = {
   pop:   { name: '人口', icon: '👥' },
 };
 
-// 建筑：cost 建造费 / pros 建成繁荣 / prod 每回合产出 / adjTerrain 相邻地形加成 / adjBuilding 相邻建筑加成 / adjBuildingType 相邻指定建筑加成
-// 定位：基础产出（farm/sawmill/market/quarry）· 聚合（granary/temple/castle）· 人口（cottage/tavern/chapel/academy/plaza）· 转换（foundry/bakery）· 地形协同（harbor/lighthouse）· 奇观（observatory/statue）
+// 兵种：atk 攻击力 / beats 克制的兵种（克制链：剑士→弓手→骑兵→剑士）；克制时攻击×1.5，被克×0.75
+export const UNITS = {
+  sword:   { name: '剑士', icon: '⚔️', atk: 3, beats: 'bow',     desc: '克制弓手' },
+  bow:     { name: '弓手', icon: '🏹', atk: 3, beats: 'cavalry', desc: '克制骑兵' },
+  cavalry: { name: '骑兵', icon: '🐎', atk: 4, beats: 'sword',   desc: '克制剑士' },
+};
+
+// 敌军进攻（阶段3军事）：每 interval 回合敌军来攻一波；城堡耐久归零整局失败（result='siege'）
+export const SIEGE = {
+  interval: 4,        // 第4/8/12/16/20/24回合各一波，共6波
+  castle_hp: 20,      // 城堡耐久
+  win_gold: 3,        // 击退奖励金币
+  win_pros: 2,        // 击退奖励繁荣
+  max_lvl: 3,         // 兵种合并等级上限
+};
+
+// 建筑：cost 建造费 / pros 建成繁荣 / prod 每回合产出 / adjTerrain 相邻地形加成 / adjBuilding 相邻建筑加成 / adjBuildingType 相邻指定建筑加成 / unit 每回合招募的兵种
+// 定位：基础产出（farm/sawmill/market/quarry）· 聚合（granary/temple/castle）· 人口（cottage/tavern/chapel/academy/plaza）· 转换（foundry/bakery）· 地形协同（harbor/lighthouse）· 奇观（observatory/statue）· 军事（barracks/archery/stable）
 export const BUILDINGS = {
   farm:       { name: '农舍',   icon: '🏡', cost: { wood: 12 },              pros: 3,  prod: { food: 2 }, adjTerrain: { water: { food: 1 } }, desc: '每回合+2粮食；相邻每格水域再+1' },
   sawmill:    { name: '锯木厂', icon: '🪚', cost: { food: 15 },              pros: 3,  prod: { wood: 2 }, adjTerrain: { forest: { wood: 1 } }, desc: '每回合+2木材；相邻每格林地+1' },
@@ -41,6 +57,9 @@ export const BUILDINGS = {
   lighthouse: { name: '灯塔',   icon: '🗼', cost: { stone: 20, gold: 15 },   pros: 6,  prod: { gold: 1 }, adjTerrain: { water: { food: 1 } }, desc: '每回合+1金币；相邻每格水域+1粮食' },
   observatory:{ name: '天文台', icon: '🔭', cost: { gold: 40, stone: 30, pop: 5 }, pros: 15, prod: { gold: 2 }, desc: '奇观：耗人口建成，+15繁荣，每回合+2金币' },
   statue:     { name: '巨像',   icon: '🗿', cost: { stone: 45, gold: 20, pop: 3 }, pros: 18, prod: {}, desc: '奇观：耗人口建成，+18繁荣' },
+  barracks:   { name: '兵营',   icon: '🛡️', cost: { wood: 18, food: 10 },    pros: 4,  unit: 'sword', desc: '军事：每回合招募1名剑士（克弓手）' },
+  archery:    { name: '射箭场', icon: '🎯', cost: { wood: 15, gold: 8 },    pros: 4,  unit: 'bow', desc: '军事：每回合招募1名弓手（克骑兵）' },
+  stable:     { name: '马厩',   icon: '🎪', cost: { wood: 18, stone: 10 },   pros: 5,  unit: 'cavalry', desc: '军事：每回合招募1名骑兵（克剑士）' },
 };
 
 // 卡牌：建筑牌由 BUILDINGS 生成（c_<bid>），行动牌在此定义；rarity 1普通 2稀有 3史诗
@@ -66,6 +85,9 @@ export const CARDS = {
   c_lighthouse:{ type: 'building', bid: 'lighthouse', rarity: 2 },
   c_observatory:{ type: 'building', bid: 'observatory', rarity: 3 },
   c_statue:   { type: 'building', bid: 'statue',   rarity: 3 },
+  c_barracks: { type: 'building', bid: 'barracks', rarity: 2 },
+  c_archery:  { type: 'building', bid: 'archery',  rarity: 2 },
+  c_stable:   { type: 'building', bid: 'stable',   rarity: 2 },
   c_swap:     { type: 'action', name: '换块', icon: '🔄', desc: '把当前方块换成新方块', rarity: 1 },
   c_morph:    { type: 'action', name: '沃土', icon: '🌱', desc: '当前方块整块变草原', rarity: 1 },
   c_rush:     { type: 'action', name: '督工', icon: '📣', desc: '本回合产出翻倍', rarity: 2 },
@@ -111,7 +133,7 @@ export const FACTIONS = {
   agrarian: {
     name: '绿野农邦', icon: '🌾', color: '#5a9e3d', start: { food: 30, wood: 15 }, unique: 'windmill',
     tagline: '产粮流 · 开局多30粮食',
-    deck: ['c_farm', 'c_farm', 'c_sawmill', 'c_granary', 'c_swap', 'c_windmill', 'c_farm', 'c_market', 'c_morph', 'c_rush'],
+    deck: ['c_farm', 'c_farm', 'c_sawmill', 'c_granary', 'c_swap', 'c_windmill', 'c_farm', 'c_market', 'c_morph', 'c_rush', 'c_barracks'],
     quests: [
       { name: '垦荒',     desc: '累计获得40粮食',        type: 'acc_food', target: 40, reward: { wood: 20 }, rwPros: 5 },
       { name: '谷仓满盈', desc: '同时拥有2座产粮建筑',    type: 'count_food_b', target: 2, reward: { gold: 25 }, rwPros: 8 },
@@ -121,7 +143,7 @@ export const FACTIONS = {
   mercantile: {
     name: '金潮商邦', icon: '💰', color: '#c9932a', start: { gold: 40, wood: 15 }, unique: 'bank',
     tagline: '金币流 · 开局多40金币',
-    deck: ['c_market', 'c_market', 'c_bank', 'c_rush', 'c_swap', 'c_farm', 'c_sawmill', 'c_quarry', 'c_market', 'c_demolish'],
+    deck: ['c_market', 'c_market', 'c_bank', 'c_rush', 'c_swap', 'c_farm', 'c_sawmill', 'c_quarry', 'c_market', 'c_demolish', 'c_archery'],
     quests: [
       { name: '第一桶金', desc: '累计获得50金币',        type: 'acc_gold', target: 50, reward: { food: 20 }, rwPros: 5 },
       { name: '商路通达', desc: '同时拥有3座建筑',        type: 'count_b', target: 3, reward: { stone: 20 }, rwPros: 8 },
@@ -131,7 +153,7 @@ export const FACTIONS = {
   guild: {
     name: '岩匠行会', icon: '⚒️', color: '#7a6a8a', start: { wood: 25, stone: 15 }, unique: 'workshop',
     tagline: '建造流 · 开局多木材石料',
-    deck: ['c_workshop', 'c_sawmill', 'c_quarry', 'c_morph', 'c_swap', 'c_market', 'c_granary', 'c_temple', 'c_demolish', 'c_rush'],
+    deck: ['c_workshop', 'c_sawmill', 'c_quarry', 'c_morph', 'c_swap', 'c_market', 'c_granary', 'c_temple', 'c_demolish', 'c_rush', 'c_stable'],
     quests: [
       { name: '备料',     desc: '累计获得30木材',        type: 'acc_wood', target: 30, reward: { food: 20 }, rwPros: 5 },
       { name: '大兴土木', desc: '累计建造4座建筑',        type: 'built', target: 4, reward: { gold: 25 }, rwPros: 8 },

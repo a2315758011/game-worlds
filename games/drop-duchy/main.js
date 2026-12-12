@@ -1,6 +1,6 @@
 // main.js — 方块公国：渲染/输入/音效/存档（逻辑全在 logic.js）
 import * as L from './logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE } from './data.js';
 
 // ---------- 报错上报钩子（稳定观察用） ----------
 window.__DD_ERRORS = window.__DD_ERRORS || [];
@@ -37,6 +37,11 @@ const SFX = {
   quest: () => { tone(523, 0.12, 'triangle', 0.13); tone(659, 0.12, 'triangle', 0.13, 0.1); tone(784, 0.2, 'triangle', 0.13, 0.2); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.14)),
   lose: () => [400, 320, 240, 170].forEach((f, i) => tone(f, 0.25, 'sawtooth', 0.1, i * 0.16)),
+  siege: win => {
+    if (win) { tone(392, 0.12, 'square', 0.12); tone(523, 0.16, 'square', 0.12, 0.1); tone(659, 0.22, 'triangle', 0.12, 0.2); }
+    else { tone(180, 0.2, 'sawtooth', 0.14); tone(120, 0.3, 'sawtooth', 0.14, 0.12); tone(80, 0.4, 'sine', 0.14, 0.26); }
+  },
+  merge: () => { tone(440, 0.08, 'triangle', 0.12); tone(660, 0.12, 'triangle', 0.12, 0.07); },
   combo: () => { tone(660, 0.08, 'triangle', 0.12); tone(880, 0.12, 'triangle', 0.12, 0.08); },
   err: () => tone(150, 0.12, 'square', 0.1),
 };
@@ -72,6 +77,8 @@ function renderHUD() {
   row.appendChild(t);
   $('pros-fill').style.width = Math.min(100, S.pros / TARGET * 100) + '%';
   $('pros-num').textContent = `${S.pros}/${TARGET}`;
+  $('castle-num').textContent = `🏰${S.castleHp}/${SIEGE.castle_hp}`;
+  $('castle-num').style.color = S.castleHp <= SIEGE.castle_hp * 0.35 ? '#e05548' : '';
 }
 
 // ---------- 棋盘渲染 ----------
@@ -209,6 +216,11 @@ function playEvents() {
     else if (ev.e === 'quest') SFX.quest();
     else if (ev.e === 'combo') SFX.combo();
     else if (ev.e === 'market') SFX.coin();
+    else if (ev.e === 'merge') SFX.merge();
+    else if (ev.e === 'siege') {
+      SFX.siege(ev.win);
+      toast(ev.win ? `⚔️ 击退第${ev.wave}波敌军！+${SIEGE.win_pros}繁荣` : `🏰 城堡受损 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
+    }
   }
   S.events = [];
 }
@@ -385,6 +397,23 @@ function showMarket() {
   $('mkt-close').onclick = () => { SFX.click(); closeModal(); };
 }
 
+// ---------- 军队 ----------
+function nextSiegeTurn() { return S.turn + (SIEGE.interval - (S.turn % SIEGE.interval)); }
+function showArmy() {
+  let html = `<h2>⚔️ 军队</h2><p style="text-align:center;font-size:12px;opacity:.75">🏰 城堡耐久 ${S.castleHp}/${SIEGE.castle_hp} · 下一波敌军第 ${Math.min(nextSiegeTurn(), MAX_TURNS)} 回合</p>`;
+  if (!S.army.length) html += '<p style="text-align:center;font-size:12px;opacity:.6">暂无军队——建造兵营/射箭场/马厩招募士兵，敌军每4回合来攻</p>';
+  for (const g of S.army) {
+    const u = UNITS[g.t];
+    html += `<div class="army-row"><span class="aic">${u.icon}</span><div><div class="oname">${u.name} Lv.${g.lvl} ×${g.n}</div><div class="odesc">攻击${u.atk} · ${u.desc}</div></div>${g.n >= 2 && g.lvl < SIEGE.max_lvl ? `<button class="mbtn ghost army-m" data-t="${g.t}" data-l="${g.lvl}">合并</button>` : ''}</div>`;
+  }
+  html += '<div class="btn-row"><button class="mbtn ghost" id="army-close">关闭</button></div>';
+  showModal(html);
+  document.querySelectorAll('.army-m').forEach(el => el.onclick = () => {
+    if (L.mergeUnits(S, el.dataset.t, +el.dataset.l)) { save(); renderHUD(); showArmy(); } else SFX.err();
+  });
+  $('army-close').onclick = () => { SFX.click(); closeModal(); };
+}
+
 function showResearch() {
   let html = '<h2>🔬 研究</h2>';
   for (const [id, r] of Object.entries(RESEARCH)) {
@@ -428,7 +457,7 @@ function showSettlement() {
   const best = loadBest();
   const r = rating(S.pros, win);
   const f = FACTIONS[S.faction];
-  let title = win ? '🏆 繁荣达成！' : S.result === 'full' ? '⛰️ 领地满了' : '⏳ 回合耗尽';
+  let title = win ? '🏆 繁荣达成！' : S.result === 'full' ? '⛰️ 领地满了' : S.result === 'siege' ? '🏰 城堡陷落' : '⏳ 回合耗尽';
   showModal(`<h2>${title}</h2><div class="rate">${r.ic}</div><p style="text-align:center;font-size:16px;font-weight:800">${r.t}</p>
   <p style="text-align:center">得分 <b>${S.score}</b> · 繁荣 <b>${S.pros}</b> · 最佳 <b>${best.score || S.score}</b></p>
   <p style="text-align:center;font-size:12px;opacity:.7">${f.icon}${f.name} · 建筑${S.built}座 · 任务${S.questIdx}/${f.quests.length}</p>
@@ -442,6 +471,7 @@ function showSettlement() {
 $('btn-research').onclick = () => { SFX.click(); showResearch(); };
 $('btn-quests').onclick = () => { SFX.click(); showQuests(); };
 $('btn-market').onclick = () => { SFX.click(); showMarket(); };
+$('btn-army').onclick = () => { SFX.click(); showArmy(); };
 
 // ---------- 自动下落 ----------
 function startAuto() {
