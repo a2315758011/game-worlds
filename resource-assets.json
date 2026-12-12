@@ -1,7 +1,7 @@
 {
-  "version": 9,
+  "version": 10,
   "reviewedAt": "2026-12-12",
-  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。",
+  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -2260,6 +2260,223 @@
         "怪物"
       ],
       "primaryCategory": "人物"
+    },
+    {
+      "id": "hub-blogger-3dassetsdev-glb-library",
+      "name": "3DAssets.dev · 22,849 个 CC0 游戏级 GLB 模型目录",
+      "source": "3DAssets.dev（宋宋 @songsong 转发推荐；原始推荐者 @pavegrowth）",
+      "type": "3D模型资源库",
+      "icon": "🧊",
+      "description": "面向游戏开发的 GLB 模型目录，页面当前列出 22,849 个模型与 300+ 套主题包，覆盖建筑、自然、车辆、人物生物、动物、道具家具、武器工具、环境场景和特效。模型为自包含 GLB，嵌入 WebP 贴图，面向 three.js、Blender、Godot、Unity、Unreal；可通过网页/API/MCP检索并直接使用 CDN。注意：这是外部模型目录索引，本条未将 22,849 个文件复制进本地仓库。",
+      "formats": [
+        "GLB",
+        "WebP",
+        "JSON API",
+        "MCP"
+      ],
+      "license": "CC0 1.0 Universal（平台说明；具体资产仍应保留来源记录）",
+      "licenseUrl": "https://3dassets.dev/docs",
+      "url": "https://3dassets.dev/assets",
+      "recommendationEvidence": "宋宋 @songsong 转发推荐免费 3D 模型库 3dassets.dev，注明感谢原推荐者 @pavegrowth；证据检索页：https://offmedian.com/kol/songsong。博主推荐的是该平台，不是逐一推荐目录中的每个模型。",
+      "recommendationSourceUrl": "https://offmedian.com/kol/songsong",
+      "tags": [
+        "3D模型",
+        "GLB",
+        "CC0",
+        "博主推荐",
+        "外部资源索引",
+        "人物角色",
+        "3D怪物",
+        "3D宠物",
+        "场景建筑",
+        "道具",
+        "武器"
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "塔防"
+      ],
+      "primaryCategory": "综合合集"
+    },
+    {
+      "id": "hub-blogger-ambientcg-pbr-library",
+      "name": "ambientCG · CC0 PBR 材质、HDRI 与 3D 模型库",
+      "source": "ambientCG（宋宋 @songsong 公开推荐）",
+      "type": "3D材质与模型资源库",
+      "icon": "🧱",
+      "description": "免费 PBR 材质、HDRI 环境贴图与 3D 模型资源库。适合给现有模型补齐 Albedo、Normal、Roughness、AO、Displacement 等贴图，改善地表、墙体、金属、木材和环境光照；官网当前列出约 2,877 项资源。",
+      "formats": [
+        "PBR",
+        "PNG",
+        "JPG",
+        "HDRI",
+        "3D模型"
+      ],
+      "license": "CC0 1.0（官网声明全部资产可用于商业项目且无需署名）",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "url": "https://ambientcg.com/",
+      "recommendationEvidence": "宋宋 @songsong 于 2026-11-18 公开推荐 ambientCG，明确提到免费 CC0、PBR 贴图组、HDRI 与 3D 模型；帖子镜像：https://www.teapawt.net/songsong/status/2123237532485951780。博主推荐的是资源网站。",
+      "recommendationSourceUrl": "https://www.teapawt.net/songsong/status/2123237532485951780",
+      "tags": [
+        "3D模型",
+        "PBR材质",
+        "贴图",
+        "HDRI",
+        "CC0",
+        "博主推荐",
+        "材质贴图",
+        "场景建筑"
+      ],
+      "categories": [
+        "材质贴图",
+        "场景"
+      ],
+      "primaryCategory": "材质贴图"
+    },
+    {
+      "id": "hub-blogger-quaternius-animated-animals",
+      "name": "Quaternius Ultimate Animated Animal Pack · 12 种动物动画",
+      "source": "Quaternius（Uniday Studio 游戏素材推荐视频推荐该资源站）",
+      "type": "人物动画",
+      "icon": "🐾",
+      "description": "包含 12 种动物，每种提供 12 段以上动画，包含攻击、死亡、踢击、奔跑、行走、跳跃等；官方提供 FBX、OBJ、glTF、Blend 格式，适合宠物、野生动物、坐骑与生态 NPC。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "glTF",
+        "Blend",
+        "动画"
+      ],
+      "license": "CC0 1.0（官方资源页明确允许个人与商业项目使用）",
+      "licenseUrl": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+      "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+      "recommendationEvidence": "Uniday Studio 于 2026-07-24 发布《THOUSANDS of FREE ASSETS for Your GAME!》，视频在 01:06 介绍 Quaternius；该视频推荐的是 Quaternius 资源站，本动物包是从其官方目录中进一步筛选，并非视频逐一单独点名。",
+      "recommendationSourceUrl": "https://www.youtube.com/watch?v=iX8gFRSEUZ8",
+      "tags": [
+        "3D模型",
+        "动物",
+        "宠物角色",
+        "骨骼动画",
+        "动画",
+        "CC0",
+        "博主推荐",
+        "人物角色",
+        "3D宠物"
+      ],
+      "categories": [
+        "宠物",
+        "人物"
+      ],
+      "primaryCategory": "宠物"
+    },
+    {
+      "id": "hub-blogger-quaternius-cute-monsters",
+      "name": "Quaternius Cute Animated Monsters Pack · 21 个动画怪物",
+      "source": "Quaternius（Uniday Studio 游戏素材推荐视频推荐该资源站）",
+      "type": "3D怪物",
+      "icon": "👾",
+      "description": "包含 21 个可爱风格 3D 怪物，每个怪物带独立动画与贴图；官方提供 FBX、OBJ、Blend、glTF 格式。适合休闲塔防、Roguelike、宠物收集和低多边形怪物原型。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "Blend",
+        "glTF",
+        "动画",
+        "贴图"
+      ],
+      "license": "CC0 1.0（官方资源页明确允许个人与商业项目使用）",
+      "licenseUrl": "https://quaternius.com/packs/cutemonsters.html",
+      "url": "https://quaternius.com/packs/cutemonsters.html",
+      "recommendationEvidence": "Uniday Studio 于 2026-07-24 发布《THOUSANDS of FREE ASSETS for Your GAME!》，视频在 01:06 介绍 Quaternius；该视频推荐的是 Quaternius 资源站，本怪物包是从其官方目录中进一步筛选，并非视频逐一单独点名。",
+      "recommendationSourceUrl": "https://www.youtube.com/watch?v=iX8gFRSEUZ8",
+      "tags": [
+        "3D模型",
+        "3D怪物",
+        "怪物敌人",
+        "动画",
+        "贴图",
+        "低多边形",
+        "CC0",
+        "博主推荐"
+      ],
+      "categories": [
+        "怪物"
+      ],
+      "primaryCategory": "怪物"
+    },
+    {
+      "id": "hub-blogger-quaternius-steampunk-turrets",
+      "name": "Quaternius Steampunk Turret Pack · 37 款蒸汽朋克炮塔",
+      "source": "Quaternius（Uniday Studio 游戏素材推荐视频推荐该资源站）",
+      "type": "3D塔防模型",
+      "icon": "🏰",
+      "description": "包含 37 款蒸汽朋克风格炮塔模型，官方提供 FBX、OBJ、Blend 格式；适合塔防、防守建造、科幻/奇幻混合题材。官方页面没有明确标注动画，不将其标记为骨骼动画资源。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "Blend"
+      ],
+      "license": "CC0 1.0（官方资源页明确允许个人与商业项目使用）",
+      "licenseUrl": "https://quaternius.com/packs/turretpack.html",
+      "url": "https://quaternius.com/packs/turretpack.html",
+      "recommendationEvidence": "Uniday Studio 于 2026-07-24 发布《THOUSANDS of FREE ASSETS for Your GAME!》，视频在 01:06 介绍 Quaternius；该视频推荐的是 Quaternius 资源站，本炮塔包是从其官方目录中进一步筛选，并非视频逐一单独点名。",
+      "recommendationSourceUrl": "https://www.youtube.com/watch?v=iX8gFRSEUZ8",
+      "tags": [
+        "3D模型",
+        "防御塔",
+        "塔防资产",
+        "蒸汽朋克",
+        "炮塔",
+        "CC0",
+        "博主推荐"
+      ],
+      "categories": [
+        "塔防",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "塔防"
+    },
+    {
+      "id": "hub-blogger-polyhaven-3d-library",
+      "name": "Poly Haven · CC0 写实 3D 模型、PBR 贴图与 HDRI",
+      "source": "Poly Haven（Uniday Studio 游戏素材推荐视频推荐）",
+      "type": "3D资源库",
+      "icon": "🌄",
+      "description": "公共 3D 资产库，提供写实模型、照片扫描 PBR 材质和高分辨率 HDRI 环境贴图；适合写实场景、地表材质、建筑道具与环境光照。官网声明资产为 CC0，无需注册或署名。",
+      "formats": [
+        "3D模型",
+        "PBR",
+        "HDRI",
+        "贴图"
+      ],
+      "license": "CC0 1.0（官网声明）",
+      "licenseUrl": "https://polyhaven.com/license",
+      "url": "https://polyhaven.com/",
+      "recommendationEvidence": "Uniday Studio 于 2026-07-24 发布《THOUSANDS of FREE ASSETS for Your GAME!》，视频在 02:55 介绍 Poly Haven；此处记录的是博主对平台的推荐。",
+      "recommendationSourceUrl": "https://www.youtube.com/watch?v=iX8gFRSEUZ8",
+      "tags": [
+        "3D模型",
+        "PBR材质",
+        "HDRI",
+        "CC0",
+        "博主推荐",
+        "场景建筑",
+        "材质贴图"
+      ],
+      "categories": [
+        "综合合集",
+        "场景",
+        "建筑",
+        "材质贴图"
+      ],
+      "primaryCategory": "场景"
     }
   ],
   "categorySchema": {
