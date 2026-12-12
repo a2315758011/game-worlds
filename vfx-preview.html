@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf8ff">
+<meta name="description" content="游戏素材大厅 3D 特效实验室：16 种实时 3D 环境特效与火焰爆炸、烟雾 Flipbook 预览。">
+<title>3D 特效实验室 · 奇趣游戏世界</title>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}
+</script>
+<style>
+:root{color-scheme:light;--ink:#29465a;--muted:#7890a0;--line:#dfedf1;--blue:#5abfe0;--mint:#6bcda8;--paper:#fff;--shadow:0 14px 36px rgba(55,105,130,.11)}
+*{box-sizing:border-box}html{min-height:100%;background:#f3fbff}body{margin:0;color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:radial-gradient(circle at 5% 3%,#dff8ef 0,transparent 24rem),radial-gradient(circle at 95% 0,#e2f4ff 0,transparent 27rem),linear-gradient(180deg,#f3fbff,#fffaf1);min-height:100vh}
+button,a,input{font:inherit}a{color:inherit;text-decoration:none}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #45b6d8;outline-offset:3px}
+.topbar{max-width:1320px;margin:auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{display:flex;align-items:center;gap:11px;font-weight:950}.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(140deg,#64c8e9,#72d5b0);color:white;font-size:23px;box-shadow:0 5px 0 #4db3bf}.brand small{display:block;font-size:9px;letter-spacing:.14em;color:#91a7b3;margin-top:2px}.back{padding:10px 15px;border-radius:999px;background:#fff;border:1px solid var(--line);color:#528ba0;font-size:12px;font-weight:900}
+main{max-width:1320px;margin:0 auto;padding:0 24px 52px}.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:16px 4px 22px}.eyebrow{color:#55a9b8;font-size:10px;font-weight:950;letter-spacing:.16em}.hero h1{font-size:clamp(28px,4vw,42px);margin:7px 0;color:#2d5368;letter-spacing:-.04em}.hero p{margin:0;max-width:700px;color:var(--muted);font-size:13px;line-height:1.7}.license-pill{flex:none;padding:9px 13px;border-radius:999px;background:#e9f8ef;color:#4d9d75;font-size:10px;font-weight:950}
+.viewer-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.8fr);gap:17px;align-items:stretch}.stage-card,.control-card,.catalog-card,.flip-card{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}.stage-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 18px;border-bottom:1px solid #edf3f4}.stage-title{font-weight:950;font-size:14px}.stage-state{font-size:10px;color:#6fa38a;font-weight:850}.stage{position:relative;height:430px;min-height:300px;background:radial-gradient(ellipse at 50% 70%,#e0f3f5 0,#eaf8fc 40%,#f5fbff 78%);overflow:hidden}.stage canvas{width:100%;height:100%;display:block;touch-action:pan-y}.stage-hint{position:absolute;left:15px;bottom:12px;padding:6px 9px;border-radius:9px;background:#ffffffb8;color:#8aa0aa;font-size:9px;pointer-events:none}
+.control-card{padding:17px;display:flex;flex-direction:column;gap:15px}.selected-name{font-size:20px;font-weight:950;color:#2e5368}.selected-desc{font-size:11px;color:var(--muted);line-height:1.7;margin-top:5px;min-height:38px}.control-row{display:flex;gap:8px;flex-wrap:wrap}.control-btn{border:1px solid #dcebf0;background:#f6fbfd;color:#54869a;border-radius:12px;padding:10px 13px;font-size:11px;font-weight:900}.control-btn.primary{background:linear-gradient(135deg,#5dc5e5,#6dcfa9);border:0;color:#fff;box-shadow:0 4px 0 #4eabb6}.control-btn:disabled{opacity:.55;cursor:default}.range-block{display:grid;gap:7px}.range-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:850;color:#557487}.range-top output{color:#43a5b4;font-variant-numeric:tabular-nums}.range-block input{width:100%;accent-color:#5bbfd3}.meta-box{margin-top:auto;padding:12px;border-radius:14px;background:#f6fbfc;border:1px solid #e8f1f3;font-size:10px;color:#78909d;line-height:1.7}.meta-box strong{color:#4c7182}.meta-box a{color:#359db4;font-weight:900}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:25px 2px 12px}.section-head h2{font-size:17px;margin:0;color:#34596d}.section-head p{font-size:10px;color:#91a4ad;margin:4px 0 0}.filters{display:flex;gap:7px;overflow:auto;padding:2px 1px 8px;scrollbar-width:thin}.filter{flex:none;border:1px solid #dcebf0;background:#fff;color:#658292;border-radius:999px;padding:8px 13px;font-size:10px;font-weight:900}.filter.active{background:#e5f7fa;border-color:#a8dce5;color:#348fa6}
+.effect-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.effect-tile{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e2edf0;border-radius:15px;background:#fff;padding:11px;min-width:0;transition:transform .15s,border-color .15s,box-shadow .15s}.effect-tile:hover{transform:translateY(-2px);box-shadow:0 8px 18px #4e9fb018}.effect-tile.active{border-color:#70c9d5;box-shadow:0 0 0 2px #70c9d522;background:#f3fcfd}.swatch{width:34px;height:34px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px #ffffff80}.tile-copy{min-width:0;display:grid;gap:3px}.tile-copy strong{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile-copy small{font-size:9px;color:#91a4ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.flip-card{padding:13px;display:grid;grid-template-columns:120px 1fr;align-items:center;gap:13px}.flip-canvas{width:120px;height:120px;object-fit:contain;border-radius:13px;background:radial-gradient(circle,#273c52,#101d2b)}.flip-copy strong{font-size:13px}.flip-copy p{font-size:10px;line-height:1.6;color:var(--muted);margin:6px 0}.flip-copy small{font-size:9px;color:#77a18b;font-weight:850}
+.notice{margin-top:18px;padding:13px 15px;border-radius:14px;background:#fff9eb;border:1px solid #f1e8ce;color:#897d60;font-size:10px;line-height:1.7}.notice strong{color:#806d40}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#7e9aa8;font-size:12px;font-weight:800;pointer-events:none}.loading.hidden{display:none}
+@media(max-width:900px){.viewer-layout{grid-template-columns:1fr}.control-card{display:grid;grid-template-columns:1fr 1fr}.selected-block,.meta-box{grid-column:1/-1}.meta-box{margin-top:0}.stage{height:390px}.effect-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.topbar{padding:13px 14px}.brand-mark{width:38px;height:38px}.back{font-size:10px;padding:9px 11px}main{padding:0 12px 34px}.hero{display:block;padding:14px 2px 18px}.hero h1{font-size:29px}.hero p{font-size:11px}.license-pill{display:inline-block;margin-top:11px}.viewer-layout{gap:11px}.stage-card,.control-card,.catalog-card,.flip-card{border-radius:17px}.stage{height:310px;min-height:260px}.control-card{padding:13px;gap:12px}.selected-name{font-size:17px}.control-btn{padding:9px 11px}.effect-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.effect-tile{padding:9px;gap:8px}.swatch{width:30px;height:30px}.flip-grid{grid-template-columns:1fr}.flip-card{grid-template-columns:100px 1fr;padding:10px}.flip-canvas{width:100px;height:100px}.section-head{align-items:flex-start;flex-direction:column}.section-head p{margin-top:3px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="./"><span class="brand-mark">✦</span><span>奇趣游戏世界<small>3D VFX LAB · 素材实时预览</small></span></a><a class="back" href="./#resources">← 返回资源大厅</a></header>
+<main>
+<section class="hero"><div><div class="eyebrow">REALTIME PARTICLE SHOWCASE</div><h1>3D 特效实验室</h1><p>点击下方特效即可在三维场景中实时播放。可切换分类、暂停、调整播放速度与粒子强度；下方另有火焰/爆炸和烟雾 Flipbook 动画预览。</p></div><span class="license-pill">16 种实时特效 · MIT</span></section>
+<section class="viewer-layout" aria-label="3D 实时预览器">
+<div class="stage-card"><div class="stage-head"><span class="stage-title">实时场景预览</span><span class="stage-state" id="stageState">正在加载 3D 引擎…</span></div><div class="stage" id="stage"><div class="loading" id="loading">正在加载 Three.js 与特效模块…</div><span class="stage-hint">拖动旋转视角 · 滚轮缩放</span></div></div>
+<aside class="control-card"><div class="selected-block"><div class="eyebrow">CURRENT EFFECT</div><div class="selected-name" id="selectedName">篝火</div><div class="selected-desc" id="selectedDesc">实时粒子效果加载中。</div></div>
+<div class="control-row"><button class="control-btn primary" id="pauseBtn" type="button">暂停</button><button class="control-btn" id="restartBtn" type="button">重新播放</button><button class="control-btn" id="resetViewBtn" type="button">重置视角</button></div>
+<label class="range-block"><span class="range-top"><span>播放速度</span><output id="speedValue">1.0×</output></span><input id="speed" type="range" min=".25" max="2" step=".05" value="1"></label>
+<label class="range-block"><span class="range-top"><span>粒子强度</span><output id="intensityValue">1.0</output></span><input id="intensity" type="range" min=".2" max="2.5" step=".1" value="1"></label>
+<div class="meta-box"><strong>资源来源与授权</strong><br>Holokat · MIT 开源许可。保留许可文件可修改和商用。<br><a href="https://github.com/a2315758011/game-assets/tree/main/vfx/holokat-3d-world-effects" target="_blank" rel="noopener">查看素材仓库与接入说明 ↗</a><br><a href="https://github.com/holokat/game-assets" target="_blank" rel="noopener">查看上游作者项目 ↗</a></div>
+</aside>
+</section>
+<section class="catalog-card" style="margin-top:18px;padding:16px">
+<div class="section-head" style="margin-top:0"><div><h2>实时 3D 环境特效</h2><p>16 个可切换的 Three.js 粒子效果，按内容类型筛选。</p></div><span class="license-pill">16 / 16</span></div>
+<div class="filters" id="filters"><button class="filter active" type="button" data-category="全部">全部</button><button class="filter" type="button" data-category="天气与氛围">天气与氛围</button><button class="filter" type="button" data-category="水体">水体</button><button class="filter" type="button" data-category="植物与自然">植物与自然</button><button class="filter" type="button" data-category="火焰与烟雾">火焰与烟雾</button></div>
+<div class="effect-grid" id="effectGrid"></div>
+</section>
+<section>
+<div class="section-head"><div><h2>Flipbook 特效动画</h2><p>36 帧图集按原始帧率循环播放，可用于 3D Billboard / 粒子材质。</p></div><span class="license-pill">1536 × 1536 · 6 × 6</span></div>
+<div class="flip-grid"><article class="flip-card"><canvas class="flip-canvas" id="fireAtlas" width="160" height="160" aria-label="火焰爆炸 Flipbook 动画"></canvas><div class="flip-copy"><strong>火焰 / 爆炸</strong><p>36 帧 · 30 FPS · 建议加法混合。可用于技能命中、爆炸与火球冲击。</p><small>MIT · 原创程序生成图集</small></div></article><article class="flip-card"><canvas class="flip-canvas" id="smokeAtlas" width="160" height="160" aria-label="烟雾 Flipbook 动画"></canvas><div class="flip-copy"><strong>烟雾</strong><p>36 帧 · 24 FPS · 建议普通透明混合。可用于爆炸余烟、尘雾与环境烟柱。</p><small>MIT · 原创程序生成图集</small></div></article></div>
+</section>
+<div class="notice"><strong>使用边界：</strong>上方 16 种实时效果由素材仓库内的 Holokat MIT 运行时代码驱动；Flipbook 图集可作为 Cocos、Unity、Godot、Unreal 的贴图输入，但各引擎仍需自行配置粒子材质和帧动画。这里的 Three.js 预览不等同于已完成 Cocos 导入验收。其他博主推荐的付费/授权待确认资源仍只提供官方入口，不会伪装成已下载素材。</div>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {effectCatalog} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/effect-catalog.js';
+import {ambientEffect} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/ambient.js';
+import {environmentEffect} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/environment.js';
+import {disposeEffect} from 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/runtime/shapes.js';
+const BASE='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7acf11b884974f6715498b624049653faa67ac64/vfx/holokat-3d-world-effects/';
+const labels={
+rain_shower:['阵雨','天气与氛围','雨线与地面积水涟漪'],waterfall_spray:['瀑布水花','水体','水滴向外飞溅并形成水雾'],falling_leaves:['飘落树叶','植物与自然','暖色树叶随风翻转飘落'],drifting_petals:['飘散花瓣','植物与自然','粉色花瓣在空中缓慢旋转'],floating_seeds:['蒲公英种子','植物与自然','细小种子被气流托起'],creek_ripples:['溪流涟漪','水体','水面扩散的细小银色波纹'],marsh_bubbles:['沼泽气泡','水体','气泡从水面升起并破裂'],chimney_embers:['烟囱余烬','火焰与烟雾','红橙色火星向上飘散'],dust_gust:['扬尘阵风','天气与氛围','低矮尘带横向掠过地面'],mushroom_spores:['蘑菇孢子','植物与自然','暖色孢子在蘑菇上方漂浮'],roof_drips:['屋檐滴水','水体','屋檐水滴落地并形成涟漪'],snow_flurries:['飘雪','天气与氛围','雪花在侧向风中缓慢翻转'],watch_fire:['篝火','火焰与烟雾','火焰、烟雾与火星组成的营火效果'],woodland_shafts:['林间光束','天气与氛围','斜向光柱照亮林间浮尘'],cave_dust:['洞穴尘埃','天气与氛围','冷色光束下缓慢沉降的石尘'],pond_foam:['池塘泡沫','水体','水面泡沫环缓慢漂移']
+};
+const palette=['#8dcfe0','#9adbd0','#e6b66d','#e9a6b8','#b9c5a0','#b5d9e5','#a8c5a0','#ef9b59','#c9b394','#c4c68f','#a6cdd7','#dce9f1','#ef9a4e','#e4d1a6','#bfc9c9','#d9e4d6'];
+const stage=document.getElementById('stage'),loading=document.getElementById('loading'),state=document.getElementById('stageState');
+let renderer,scene,camera,root=null,updates=[],selected='watch_fire',paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=0,speed=1,intensity=1,raf=0;
+const clock=new THREE.Clock();
+const rendererInit=()=>{
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ stage.prepend(renderer.domElement);scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,.1,80);camera.position.set(5.8,4.2,6.2);camera.lookAt(0,.75,0);
+ scene.add(new THREE.HemisphereLight(0xffffff,0xb6cbd0,2.1));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,7,4);scene.add(key);const fill=new THREE.PointLight(0x9ddbed,22,14);fill.position.set(-3,2,2);scene.add(fill);
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(3.5,80),new THREE.MeshStandardMaterial({color:0xe0eff0,roughness:1,transparent:true,opacity:.7}));floor.rotation.x=-Math.PI/2;floor.position.y=-.035;scene.add(floor);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(2.7,.012,6,120),new THREE.MeshBasicMaterial({color:0x8fcbd2,transparent:true,opacity:.65}));ring.rotation.x=Math.PI/2;ring.position.y=-.02;scene.add(ring);
+ resize();window.addEventListener('resize',resize);animate();
+};
+function resize(){if(!renderer)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function setIntensity(v){intensity=v;if(!root)return;root.traverse(o=>{const mats=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of mats){if(m.uniforms&&m.uniforms.intensity)m.uniforms.intensity.value=v;if(m.emissiveIntensity!==undefined)m.emissiveIntensity=v;}});}
+async function selectEffect(id){
+ const entry=effectCatalog.find(x=>x.id===id);if(!entry)return;
+ if(root){disposeEffect(root);scene.remove(root);root=null;}
+ selected=id;elapsed=0;updates=[];
+ root=new THREE.Group();root.name=id;root.userData.effectId=id;
+ try{
+  updates=await (['rain','leaves','spray'].includes(entry.style)?ambientEffect(root,entry):environmentEffect(root,entry));
+  scene.add(root);setIntensity(intensity);
+  const label=labels[id]||[entry.name,'其他',entry.description];
+  document.getElementById('selectedName').textContent=label[0];document.getElementById('selectedDesc').textContent=label[2];
+  document.querySelectorAll('.effect-tile').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  state.textContent=paused?'已暂停':'正在播放 · 循环';
+  document.getElementById('pauseBtn').textContent=paused?'继续播放':'暂停';
+ }catch(error){state.textContent='加载失败';document.getElementById('selectedDesc').textContent='特效加载失败：'+error.message;console.error(error);}
+}
+function animate(now){
+ raf=requestAnimationFrame(animate);if(!renderer)return;
+ const dt=last?Math.min((now-last)/1000,.05):0;last=now;
+ if(!paused&&root){elapsed+=dt*speed;for(const update of updates)update(elapsed);}
+ renderer.render(scene,camera);
+}
+const grid=document.getElementById('effectGrid');
+function renderCatalog(category){
+ grid.innerHTML='';
+ effectCatalog.forEach((entry,i)=>{
+  const info=labels[entry.id]||[entry.name,'其他',entry.description];if(category!=='全部'&&info[1]!==category)return;
+  const button=document.createElement('button');button.type='button';button.className='effect-tile'+(entry.id===selected?' active':'');button.dataset.id=entry.id;
+  const swatch=document.createElement('span');swatch.className='swatch';swatch.style.background='radial-gradient(circle at 35% 30%,#fff,'+palette[i]+' 55%,#dcecf0)';
+  const copy=document.createElement('span');copy.className='tile-copy';const title=document.createElement('strong');title.textContent=info[0];const sub=document.createElement('small');sub.textContent=info[1];copy.append(title,sub);button.append(swatch,copy);button.addEventListener('click',()=>selectEffect(entry.id));grid.append(button);
+ });
+}
+document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderCatalog(b.dataset.category);});
+document.getElementById('pauseBtn').addEventListener('click',()=>{paused=!paused;document.getElementById('pauseBtn').textContent=paused?'继续播放':'暂停';state.textContent=paused?'已暂停':'正在播放 · 循环';});
+document.getElementById('restartBtn').addEventListener('click',()=>{elapsed=0;paused=false;document.getElementById('pauseBtn').textContent='暂停';state.textContent='正在播放 · 循环';});
+document.getElementById('resetViewBtn').addEventListener('click',()=>{camera.position.set(5.8,4.2,6.2);camera.lookAt(0,.75,0);});
+document.getElementById('speed').addEventListener('input',e=>{speed=Number(e.target.value);document.getElementById('speedValue').textContent=speed.toFixed(2)+'×';});
+document.getElementById('intensity').addEventListener('input',e=>{setIntensity(Number(e.target.value));document.getElementById('intensityValue').textContent=intensity.toFixed(1);});
+function startAtlas(canvasId,file,fps){const canvas=document.getElementById(canvasId),ctx=canvas.getContext('2d'),img=new Image();img.crossOrigin='anonymous';img.src=BASE+'textures/'+file;let frame=0,lastFrame=0;img.onload=()=>{function draw(t){if(!ctx)return;if(t-lastFrame>1000/fps){ctx.clearRect(0,0,160,160);const col=frame%6,row=Math.floor(frame/6);ctx.drawImage(img,col*256,row*256,256,256,0,0,160,160);frame=(frame+1)%36;lastFrame=t;}requestAnimationFrame(draw);}requestAnimationFrame(draw);};img.onerror=()=>{ctx.fillStyle='#dceaf0';ctx.fillRect(0,0,160,160);ctx.fillStyle='#557487';ctx.font='11px sans-serif';ctx.fillText('图集加载失败',34,82);};}
+try{rendererInit();renderCatalog('全部');await selectEffect(selected);startAtlas('fireAtlas','spell-fire-explosion-atlas.png',30);startAtlas('smokeAtlas','spell-smoke-atlas.png',24);loading.classList.add('hidden');state.textContent=paused?'已暂停':'正在播放 · 循环';}
+catch(error){loading.textContent='3D 引擎初始化失败：'+error.message;state.textContent='初始化失败';console.error(error);}
+window.addEventListener('beforeunload',()=>{cancelAnimationFrame(raf);if(root)disposeEffect(root);if(renderer)renderer.dispose();});
+</script>
+</body>
+</html>

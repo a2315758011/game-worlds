@@ -323,6 +323,13 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+.vfx-lab-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px;padding:16px 19px;border:1px solid #d8edf1;border-radius:18px;background:linear-gradient(110deg,#e9f9ff,#f0fff5 58%,#fff8e9);box-shadow:0 8px 22px rgba(72,150,166,.08);text-decoration:none;transition:transform .18s,box-shadow .18s}
+.vfx-lab-entry:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(72,150,166,.14)}
+.vfx-lab-entry-copy{display:grid;gap:4px}.vfx-lab-entry-copy strong{font-size:14px;color:#31576a}.vfx-lab-entry-copy span{font-size:11px;color:#718c9a;line-height:1.5}
+.vfx-lab-entry-action{flex:none;padding:10px 15px;border-radius:999px;background:linear-gradient(135deg,#55c4e4,#6acda7);color:#fff;font-size:11px;font-weight:950;box-shadow:0 4px 0 #49aeb4}
+@media(max-width:620px){.vfx-lab-entry{align-items:flex-start;flex-direction:column;padding:14px}.vfx-lab-entry-action{align-self:stretch;text-align:center}}
+
 </style>
 </head>
 <body>
@@ -443,6 +450,10 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
         </div>
       </div>
     </div>
+    <a class="vfx-lab-entry" href="vfx-preview.html" aria-label="打开 3D 特效实验室">
+      <span class="vfx-lab-entry-copy"><strong>✨ 3D 特效实验室 · 实时预览</strong><span>16 种可播放的环境粒子特效 + 火焰爆炸、烟雾 Flipbook 动画。支持分类、暂停、速度与强度调节。</span></span>
+      <span class="vfx-lab-entry-action">打开特效实验室 →</span>
+    </a>
     <div class="resource-summary"><span>🟢 官方来源与授权页面已核对</span><span>下载由原作者/平台提供，不在本站重新分发原始资产包</span></div>
     <div class="res-grid resource-grid" id="resourceGrid" aria-live="polite"><div class="resource-empty">正在加载开源资产目录…</div></div>
     <div class="resource-notice"><strong>使用说明</strong><span>CC0 可用于商业项目；其他许可必须按各自条款使用。资源卡片上的“已核对”仅表示来源页和许可信息已核对，不代表已经在 Unity、Godot、Unreal 或 Cocos 中逐项导入测试。导入前请检查压缩包内的 LICENSE / README。</span></div>
