@@ -5,234 +5,443 @@
       "id": "bounce-hero",
       "name": "弹球英雄",
       "creator": "jiaming",
-      "description": "弹球反弹×抽卡守卫的缝合怪：小球在场内乱弹，撞到你的方块就开火打怪，抽卡合成拼阵容，15波怪物守住就赢，还能1V1约战！",
+      "description": "弹球反弹×抽卡守卫：小球撞击你的方块后自动开火，抽卡合成搭建阵容；守住怪物波次，并可与好友 1V1 或合作。",
       "url": "games/bounce-hero/index.html",
       "cover": "candy",
       "icon": "🏓",
-      "status": "open"
+      "status": "open",
+      "genre": "塔防策略",
+      "tags": [
+        "弹球反射",
+        "抽卡合成",
+        "1V1",
+        "合作"
+      ],
+      "mode": "单人 / 多人",
+      "featured": false
     },
     {
       "num": 2,
       "id": "procedural-3d-4",
       "name": "球球塔防",
       "creator": "jiaming",
-      "description": "球球英雄式 3D 塔防：抽球拼运气、同球合成升星，9 种球球各有所长，10 波怪物带 Boss 压轴；支持单机、双人合作与 1V1，四张地图任选。",
+      "description": "3D 球球塔防：抽取并合成球球升星，利用 9 种球球能力守住 10 波怪物；支持单机、双人合作和 1V1。",
       "url": "games/procedural-3d-4/index.html",
       "cover": "forest",
       "icon": "🎯",
-      "status": "open"
+      "status": "open",
+      "genre": "塔防策略",
+      "tags": [
+        "3D塔防",
+        "球球合成",
+        "Boss挑战",
+        "合作对战"
+      ],
+      "mode": "单人 / 合作 / 对战",
+      "featured": false
     },
     {
       "num": 3,
       "id": "procedural-3d",
-      "name": "3D测试",
+      "name": "轻量程序化 3D 世界",
       "creator": "jiaming",
-      "description": "代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，还能一键重新生成整个世界。",
+      "description": "轻量程序化 3D 开放世界：探索小岛、采集与建造，经营背包、商店和皮肤，并支持联机与 UGC 创作。",
       "url": "games/procedural-3d/index.html",
       "cover": "forest",
       "icon": "🌲",
-      "status": "open"
+      "status": "open",
+      "genre": "沙盒创造",
+      "tags": [
+        "3D开放世界",
+        "自由建造",
+        "角色成长",
+        "联机UGC"
+      ],
+      "mode": "单人 / 联机",
+      "featured": true
     },
     {
       "num": 4,
       "id": "brick-breaker",
       "name": "鼠鼠大大",
       "creator": "何伟",
-      "description": "拖动挡板弹球撞碎霓虹砖块，顶排硬砖要敲两下，三关打穿看你能拿多少分！",
+      "description": "扮演熊猫女孩从山村深入森林寻宝，寻找钥匙或用金币购票登上天空岛；沿途探索怪物与地标。",
       "url": "games/brick-breaker/index.html",
       "cover": "candy",
       "icon": "🧱",
-      "status": "open"
+      "status": "open",
+      "genre": "动作冒险",
+      "tags": [
+        "3D探索",
+        "森林寻宝",
+        "天空岛",
+        "冒险解锁"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 5,
       "id": "neon-runner",
       "name": "霓虹跑酷",
       "creator": "jiaming",
-      "description": "霓虹夜色里的无尽跑酷：跳跃、二段跳躲开障碍，越跑越快，看你能冲多远。",
+      "description": "无尽霓虹跑酷：跳跃与二段跳躲避障碍，速度持续提升，挑战更远距离。",
       "url": "games/neon-runner/index.html",
       "cover": "candy",
       "icon": "🏃",
-      "status": "open"
+      "status": "open",
+      "genre": "动作冒险",
+      "tags": [
+        "2D跑酷",
+        "跳跃",
+        "二段跳",
+        "无尽挑战"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 6,
       "id": "cw",
-      "name": "cw",
+      "name": "三跑道跑酷",
       "creator": "jiaming",
-      "description": "霓虹夜色里的三跑道躲避跑酷，←→或点屏幕左右换道，速度越跑越快，看你能冲多远。",
+      "description": "三跑道躲避跑酷：用方向键或触屏切换跑道，避开障碍并应对不断加快的速度。",
       "url": "games/cw/index.html",
       "cover": "forest",
       "icon": "🛤️",
-      "status": "open"
+      "status": "open",
+      "genre": "动作冒险",
+      "tags": [
+        "三跑道",
+        "障碍躲避",
+        "触屏操作",
+        "无尽挑战"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 7,
       "id": "star-raider",
       "name": "星海突袭",
       "creator": "jiaming",
-      "description": "星海深处舰队来袭，左右移动迎击一波波敌舰，拾取火力、护盾与补给，敌舰越打越硬，看你能撑到第几波！",
+      "description": "太空舰队来袭：左右移动迎击敌舰，拾取火力、护盾与补给，挑战逐渐增强的敌潮。",
       "url": "games/star-raider/index.html",
       "cover": "end",
       "icon": "🚀",
-      "status": "open"
+      "status": "open",
+      "genre": "动作冒险",
+      "tags": [
+        "太空射击",
+        "弹幕躲避",
+        "火力升级",
+        "波次挑战"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 8,
       "id": "mc-sandbox",
       "name": "我的世界（MC）",
       "creator": "CJL",
-      "description": "像MC一样的沙盒开放世界：WASD走动、鼠标转视角，挖方块、搭方块，草地树林湖泊随心改造，改动自动保存，手机电脑都能玩。",
+      "description": "方块沙盒开放世界：第一人称行走、挖掘与搭建，自由改造草地、树林和湖泊，改动自动保存。",
       "url": "games/mc-sandbox/index.html",
       "cover": "grass",
       "icon": "⛏️",
-      "status": "open"
+      "status": "open",
+      "genre": "沙盒创造",
+      "tags": [
+        "方块建造",
+        "自由探索",
+        "地形改造",
+        "自动存档"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 9,
       "id": "procedural-3d-6",
       "name": "星光小岛",
       "creator": "cw",
-      "description": "默认进入公共联机岛，点联机标记可建房、输房间码或复制邀请链接。樱花林与风车小屋连成粉色林地，日式别院有暖灯、琉璃瓦和环溪木桥，可沿石阶登上山顶大亭；山脊环抱四合院左侧与后侧，院门可开启进入，瓦顶与墙身已衔接。星露谷像素风完全版：2560×2560 大岛八大新景，砍树升级斧头（铜→钢→金→铱）；星光商店卖货赚金币，买镐子锄头猎弓平底锅汤锅和 10 款皮肤；种子袋种番茄玉米南瓜，猎弓捕猎鹿与野猪，篝火厨房五道菜谱回血回饱；湖边钓鱼开启图鉴收集，8 种鱼按季节昼夜水域出没，集齐奖 500 金币；流云飞鸟蝴蝶点缀小岛；8 格背包、仓库小屋、传送阵，集齐 15 颗星星点亮彩虹！带上苹果和胡萝卜喂熟小鹿野猪，喂满信任收进图鉴，它会跟着你散步！",
+      "description": "星露谷式 3D 小岛生活：种田、钓鱼、采集、烹饪与宠物互动；探索樱花林、雪山、灯塔和四合院，并可联机。",
       "url": "games/procedural-3d-6/index.html",
       "cover": "forest",
       "icon": "🏝️",
-      "status": "open"
+      "status": "open",
+      "genre": "模拟经营",
+      "tags": [
+        "种田钓鱼",
+        "采集烹饪",
+        "宠物互动",
+        "多人小岛"
+      ],
+      "mode": "单人 / 多人",
+      "featured": true
     },
     {
       "num": 10,
       "id": "procedural-3d-5",
       "name": "生存建造",
       "creator": "jiaming",
-      "description": "3D 生存建造原型：采集资源、合成装备、盖房扎营，白天囤积、夜晚打怪，NPC 给任务，自动存档断点续玩。",
+      "description": "3D 生存建造原型：采集资源、合成装备、建造营地，白天准备、夜晚抵御怪物；包含 NPC 任务与自动存档。",
       "url": "games/procedural-3d-5/index.html",
       "cover": "forest",
       "icon": "⛺",
-      "status": "open"
+      "status": "open",
+      "genre": "生存建造",
+      "tags": [
+        "资源采集",
+        "装备合成",
+        "基地建造",
+        "昼夜生存"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 11,
       "id": "procedural-3d-3",
       "name": "轻量程序化 3D 世界 II",
       "creator": "jiaming",
-      "description": "黑衣小侠生存岛：砍树钓鱼喂那兔，新增仓库小屋（走近可存取 24 格物资，随存档保存）、可开关的背包面板（快捷键 B，物品可使用/丢弃），丢在地上的东西按 Q 捡回来；集星星升级那兔，探索樱花林、雪山、灯塔等地标！",
+      "description": "3D 生存岛实验副本：砍树、钓鱼、探索地标与宠物养成；背包、仓库和物资存档用于验证新玩法。",
       "url": "games/procedural-3d-3/index.html",
       "cover": "forest",
       "icon": "🌊",
-      "status": "open"
+      "status": "open",
+      "genre": "沙盒创造",
+      "tags": [
+        "3D生存岛",
+        "背包仓库",
+        "宠物成长",
+        "实验副本"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 12,
       "id": "world-20",
-      "name": "星光贪吃蛇-测试",
+      "name": "星光贪吃蛇",
       "creator": "jiaming",
-      "description": "方向键或滑动屏幕控制小蛇吃星星，越吃越快，别咬到自己。",
+      "description": "通过方向键或滑动控制小蛇吃星星，速度逐渐提升；当前保留为测试版本。",
       "url": "games/world-20/index.html",
       "cover": "ice",
       "icon": "🐍",
-      "status": "open"
+      "status": "open",
+      "genre": "休闲益智",
+      "tags": [
+        "贪吃蛇",
+        "反应挑战",
+        "速度递增",
+        "测试版"
+      ],
+      "mode": "单人 · 测试版",
+      "featured": false
     },
     {
       "num": 13,
       "id": "world-30",
       "name": "江卫要塞",
       "creator": "jiaming",
-      "description": "生存建造塔防——白天砍树采石、合成建材修墙架塔、合成兵营「江」出兵迎敌，夜晚怪物攻城，守住你的城堡！",
+      "description": "雪原野外生存：采集、狩猎、凿鱼、合成工具与搭建避寒设施，在昼夜变化和低温威胁中尽可能活下去。",
       "url": "games/world-30/index.html",
       "cover": "forest",
       "icon": "🏰",
-      "status": "open"
+      "status": "open",
+      "genre": "生存建造",
+      "tags": [
+        "雪原生存",
+        "采集狩猎",
+        "工具合成",
+        "昼夜挑战"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 14,
       "id": "teemo-rift-survival",
       "name": "提莫峡谷大冒险",
       "creator": "a2315758011",
-      "description": "召唤师峡谷危险四伏，帮提莫躲开飞来的技能和地面预警，撑得越久分越高，3 颗心、难度渐涨，手机电脑都能玩。",
+      "description": "帮助提莫躲避飞行技能和地面预警，存活越久得分越高；支持键鼠与触屏操作。",
       "url": "games/teemo-rift-survival/index.html",
       "cover": "forest",
       "icon": "🍄",
-      "status": "open"
+      "status": "open",
+      "genre": "动作冒险",
+      "tags": [
+        "躲避挑战",
+        "生存计分",
+        "渐进难度",
+        "手机触控"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 15,
       "id": "headline-production",
       "name": "头条生产线",
       "creator": "cw",
-      "description": "五型编辑小游戏。白天在街角拍摄，夜晚选取景、标题和渠道发稿。你的头条会影响流量、信誉、稳定度，以及街角路人的阵营。",
+      "description": "连续三天在街角拍摄报道；每晚选择镜头、标题与发布渠道，影响流量、信誉、稳定度和路人阵营。",
       "url": "games/headline-production/index.html",
       "cover": "ice",
       "icon": "📰",
-      "status": "open"
+      "status": "open",
+      "genre": "模拟经营",
+      "tags": [
+        "媒体经营",
+        "选择决策",
+        "阵营关系",
+        "剧情模拟"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 16,
       "id": "vitrine-snowy-river",
-      "name": "雪夜江钓",
+      "name": "雪夜江钓 · 场景展厅",
       "creator": "jiaming",
-      "description": "开源项目 Vitrine 的实时 3D 场景：大熊猫风雪江面独钓，6.5 万片雪花实时飘落，点水面荡涟漪、点松树抖落积雪，360° 拖拽环视，还有传送门和猎豹战场两个场景可逛。",
+      "description": "交互式实时 3D 场景展厅：雪夜江钓、传送门与猎豹战场；拖拽环视，点击水面和松树触发环境互动。",
       "url": "games/vitrine-snowy-river/index.html",
       "cover": "ice",
       "icon": "🎣",
-      "status": "open"
+      "status": "open",
+      "genre": "探索体验",
+      "tags": [
+        "实时3D",
+        "动态雪景",
+        "环境互动",
+        "场景画廊"
+      ],
+      "mode": "场景体验",
+      "featured": false
     },
     {
       "num": 17,
       "id": "conf-room",
       "name": "会议室",
       "creator": "jiaming",
-      "description": "把会议室搬进游戏：Tab 一键切换编辑/游玩，游玩模式第一人称逛会议室，编辑模式拖动桌椅重新布置，布局自动保存。",
+      "description": "第一人称会议室沙盒：Tab 切换编辑与游玩，拖动桌椅重新布置空间，布局自动保存。",
       "url": "games/conf-room/index.html",
       "cover": "candy",
       "icon": "🏢",
       "status": "open",
-      "src_url": "https://github.com/a2315758011/creator-worlds/blob/main/games/conf-room/index.html"
+      "src_url": "https://github.com/a2315758011/creator-worlds/blob/main/games/conf-room/index.html",
+      "genre": "沙盒创造",
+      "tags": [
+        "第一人称",
+        "空间编辑",
+        "家具布置",
+        "自动保存"
+      ],
+      "mode": "编辑 / 游玩",
+      "featured": false
     },
     {
       "num": 18,
       "id": "snowy-river-10x",
       "name": "雪江独钓·十倍江湖",
       "creator": "jiaming",
-      "description": "雪夜江钓扩大十倍：撑乌篷船在126米大雪江上找钓点，长按抛竿、咬钩提竿，收鱼进图鉴、升级钓具，天黑前结算；玩家周围5米实时高清渲染，远处自动省性能，手机也流畅。",
+      "description": "驾驶乌篷船在 126 米雪江寻找钓点，抛竿、等待咬钩并提竿收鱼；升级钓具、收集图鉴，在天黑前结算。",
       "url": "games/snowy-river-10x/index.html",
       "cover": "forest",
       "icon": "🎣",
-      "status": "open"
+      "status": "open",
+      "genre": "模拟经营",
+      "tags": [
+        "钓鱼模拟",
+        "开放江面",
+        "船只驾驶",
+        "图鉴养成"
+      ],
+      "mode": "单人",
+      "featured": false
     },
     {
       "num": 19,
       "id": "sunset-shrine",
       "name": "落日神殿",
       "creator": "jiaming",
-      "description": "落日沙漠中的神殿探索：浑天仪缓缓转动，断柱大道通向大门，第一人称自由行走，WASD或触屏摇杆，适合拍照打卡。",
+      "description": "落日沙漠中的 3D 神殿漫游：沿断柱大道探索主殿，观察旋转浑天仪，支持键鼠与触屏移动。",
       "url": "games/sunset-shrine/index.html",
       "cover": "desert",
       "icon": "🏛️",
       "status": "open",
-      "src_url": "https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html"
+      "src_url": "https://raw.githubusercontent.com/a2315758011/creator-worlds/main/games/sunset-shrine/index.html",
+      "genre": "探索体验",
+      "tags": [
+        "3D探索",
+        "沙漠神殿",
+        "自由漫游",
+        "拍照打卡"
+      ],
+      "mode": "自由探索",
+      "featured": false
     },
     {
       "num": 20,
       "id": "new-game",
       "name": "新游戏",
       "creator": "jiaming",
-      "description": "大厅第 20 号占位小游戏：先给一个能玩的接方块底子，左右移动接住下落方块，玩法待定，源码在 new-game 仓库。",
+      "description": "左右移动接住下落方块的轻量原型，当前作为玩法试验位，正式玩法方向尚未定稿。",
       "url": "games/new-game/index.html",
       "cover": "candy",
       "icon": "🎮",
       "status": "open",
-      "src_url": "https://raw.githubusercontent.com/a2315758011/new-game/main/index.html"
+      "src_url": "https://raw.githubusercontent.com/a2315758011/new-game/main/index.html",
+      "genre": "休闲益智",
+      "tags": [
+        "接方块",
+        "反应挑战",
+        "轻量原型",
+        "玩法试验"
+      ],
+      "mode": "原型试玩",
+      "featured": false
     },
     {
       "num": 21,
       "id": "drop-duchy",
       "name": "方块公国",
       "creator": "jiaming",
-      "description": "落块消除×领地经营：俄罗斯式落块拼地形，满行收资源盖建筑，抽卡点研究，选农耕/商业/行会一条任务线走到头，24回合攒够60繁荣称霸公国！",
+      "description": "落块消除×领地经营的策略肉鸽：拼地形获取资源、建设城邦、研究卡牌、招募军队，穿越三段区域并挑战最终 Boss。",
       "url": "games/drop-duchy/index.html",
       "cover": "forest",
       "icon": "🏛️",
-      "status": "open"
+      "status": "open",
+      "genre": "策略肉鸽",
+      "tags": [
+        "落块消除",
+        "城邦经营",
+        "卡牌构筑",
+        "Boss冒险"
+      ],
+      "mode": "单人",
+      "featured": true
+    },
+    {
+      "num": 22,
+      "id": "redwood-realm",
+      "name": "红杉秘境",
+      "creator": "灵光",
+      "description": "第一人称漫步红杉森林，收集 12 枚林间光萤完成挑战；植被随风摆动、湖面波光与萤火虫营造沉浸式自然秘境。",
+      "url": "games/redwood-realm/index.html",
+      "cover": "forest",
+      "icon": "🌲",
+      "status": "open",
+      "genre": "探索体验",
+      "tags": [
+        "红杉森林",
+        "第一人称",
+        "光萤收集",
+        "CC0模型"
+      ],
+      "mode": "单人",
+      "featured": false
     }
   ]
 }
