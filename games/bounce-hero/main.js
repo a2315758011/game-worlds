@@ -9,18 +9,18 @@ import {
   SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
   bossPhase, BOSS_ENRAGE_SPEED,
   validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
-} from './logic.js';
+} from './logic.js?v=20261212a';
 // P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
 import {
   RELICS, offerRelics, LUCKY_MULT, rollLuckyCells,
   AFFIXES, evolveOptions, MAP_EVENTS, rollMapEvent, MERCHANT_COST, mergeBonus,
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE, CLASSES,
-} from './logic.js';
+} from './logic.js?v=20261212a';
 import {
   ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST, EVENT_LIST, COMBO_LIST,
   buildWave, previewWave, bossForWave, tickEnemies, enemyDamage, enemyOnHit,
   onEnemyDeath, applyBattleEvent, deckTraits, loadCodex, saveCodex, threatStars,
-} from './enemy.js';
+} from './enemy.js?v=20261212a';
 
 // ---------- 常量 ----------
 const SAVE_KEY = 'bhero_save_v1';
@@ -190,10 +190,12 @@ function canPlaceAt(col, row) {
     return !myZoneHasRoom() && cmapZoneSets.some(zz => zz !== z && zz.has(col + ',' + row));
   }
   if (G.cmap && Array.isArray(G.cmap.playerAreas) && G.cmap.playerAreas.length) {
-    // 画了玩家区域的图：只准摆自己区域（1V1各守各盘）；没有自己区域编号时退回任意区域
+    // 画了玩家区域的图：优先自己区域；自己区域满了同样溢出到其他玩家区域
+    // （2026-12-12 用户反馈：1V1自己区域满后抽卡全堆待选栏，对手区域空着却不让放）
     const z = cmapZoneSets[G.mp.myIdx];
-    if (z) return z.has(col + ',' + row);
-    return cmapZoneSets.some(zz => zz.has(col + ',' + row));
+    if (!z) return cmapZoneSets.some(zz => zz.has(col + ',' + row));
+    if (z.has(col + ',' + row)) return true;
+    return !myZoneHasRoom() && cmapZoneSets.some(zz => zz !== z && zz.has(col + ',' + row));
   }
   if (!G.cmap || !G.cmap.towerCells || !G.cmap.towerCells.length) return true;
   return G.cmap.towerCells.some(p => p[0] === col && p[1] === row);
