@@ -255,6 +255,16 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
 .resource-links{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .resource-links a{color:#409bb3;font-size:10px;font-weight:950;text-decoration:none;white-space:nowrap}
 .resource-links a:hover{text-decoration:underline}
+.vfx-preview-modal{position:fixed;inset:0;z-index:100;display:none;place-items:center;padding:clamp(8px,2vw,24px);background:rgba(25,48,62,.62);backdrop-filter:blur(8px)}
+.vfx-preview-modal.show{display:grid}
+.vfx-preview-dialog{position:relative;width:min(1320px,96vw);height:min(900px,94vh);display:flex;flex-direction:column;overflow:hidden;border:1px solid #fff;border-radius:22px;background:#f7fcfd;box-shadow:0 24px 70px #142b3c55}
+.vfx-preview-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 14px 8px 18px;background:#fff;border-bottom:1px solid #e5eef2}
+.vfx-preview-dialog-head strong{font-size:13px;color:#3b5869}
+.vfx-preview-close{width:34px;height:34px;border:0;border-radius:11px;background:#edf5f7;color:#557384;font-size:21px;font-weight:800;cursor:pointer}
+.vfx-preview-frame{width:100%;height:100%;min-height:0;border:0;background:#f5fbfd}
+.resource-preview-btn{display:inline-flex;align-items:center;justify-content:center;min-height:31px;padding:0 10px;border:0;border-radius:9px;background:linear-gradient(135deg,#65c9e3,#6bcfa8);color:#fff;font-size:10px;font-weight:950;cursor:pointer;box-shadow:0 3px 0 #55aeb2}
+.resource-preview-btn:hover{filter:brightness(1.04);transform:translateY(-1px)}
+@media(max-width:620px){.vfx-preview-modal{padding:0}.vfx-preview-dialog{width:100vw;height:100dvh;border-radius:0}.vfx-preview-dialog-head{min-height:48px}}
 .resource-empty{grid-column:1/-1;padding:30px 15px;text-align:center;color:#8999a6;background:#f8fbfb;border:1px dashed #dce8e9;border-radius:16px;font-size:12px}
 .resource-notice{display:flex;gap:10px;align-items:flex-start;margin-top:17px;padding:13px 15px;border:1px solid #f1e8cf;border-radius:13px;background:#fffaf0;color:#8d805e;font-size:10px;line-height:1.65}
 .resource-notice strong{flex:none;color:#806b39}
@@ -450,15 +460,17 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
         </div>
       </div>
     </div>
-    <a class="vfx-lab-entry" href="vfx-preview.html" aria-label="打开 3D 特效实验室">
-      <span class="vfx-lab-entry-copy"><strong>✨ 3D 特效实验室 · 实时预览</strong><span>16 种可播放的环境粒子特效 + 火焰爆炸、烟雾 Flipbook 动画。支持分类、暂停、速度与强度调节。</span></span>
-      <span class="vfx-lab-entry-action">打开特效实验室 →</span>
-    </a>
     <div class="resource-summary"><span>🟢 官方来源与授权页面已核对</span><span>下载由原作者/平台提供，不在本站重新分发原始资产包</span></div>
     <div class="res-grid resource-grid" id="resourceGrid" aria-live="polite"><div class="resource-empty">正在加载开源资产目录…</div></div>
     <div class="resource-notice"><strong>使用说明</strong><span>CC0 可用于商业项目；其他许可必须按各自条款使用。资源卡片上的“已核对”仅表示来源页和许可信息已核对，不代表已经在 Unity、Godot、Unreal 或 Cocos 中逐项导入测试。导入前请检查压缩包内的 LICENSE / README。</span></div>
   </section>
 </main>
+<div class="vfx-preview-modal" id="vfxPreviewModal" aria-hidden="true">
+  <section class="vfx-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="vfxPreviewTitle">
+    <div class="vfx-preview-dialog-head"><strong id="vfxPreviewTitle">✨ 3D 特效实时预览</strong><button class="vfx-preview-close" id="vfxPreviewClose" type="button" aria-label="关闭预览">×</button></div>
+    <iframe class="vfx-preview-frame" id="vfxPreviewFrame" title="3D 特效实时预览" loading="lazy" allow="fullscreen"></iframe>
+  </section>
+</div>
 <footer>原创游戏世界大厅 · 为创作者和玩家搭建的探索入口 · <a href="https://github.com/a2315758011/game-worlds">GitHub 项目</a></footer>
 <div class="edit-bar" id="editBar">
   <span id="editBarText">暂无改动</span>
@@ -796,7 +808,8 @@ function renderResourceCatalog(){
     const remaining=visibleCategories.length-shownCategories.length;
     const moreTag=remaining>0?'<span class="resource-category-more">+'+remaining+'</span>':"";
     const tags=(item.formats||[]).slice(0,3).concat((item.tags||[]).slice(0,2)).map(tag=>'<span class="resource-tag">'+escapeHtml(tag)+'</span>').join("");
-    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong title="'+escapeHtml(item.name)+'">'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div></div><div class="resource-category-tags" aria-label="资源内容分类">'+categoryTags+moreTag+'</div><div class="resource-license-row"><span class="resource-license" title="'+escapeHtml(item.license)+'">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><details class="resource-details"><summary>授权与资源说明</summary><p>'+escapeHtml(item.description)+'</p><p><strong>内容分类：</strong>'+escapeHtml(allCategories.join("、"))+'</p><p><strong>授权：</strong>'+escapeHtml(item.license)+'</p></details><div class="resource-foot"><span class="resource-proof">✓ 来源信息已核对</span><span class="resource-links"><a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可条款</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">官方下载页 ↗</a></span></div></article>';
+    const previewButton=item.id==="hub-holokat-3d-world-effects-16"?'<button type="button" class="resource-preview-btn" data-vfx-preview="watch_fire">▶ 实时预览</button>':"";
+    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong title="'+escapeHtml(item.name)+'">'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div></div><div class="resource-category-tags" aria-label="资源内容分类">'+categoryTags+moreTag+'</div><div class="resource-license-row"><span class="resource-license" title="'+escapeHtml(item.license)+'">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><details class="resource-details"><summary>授权与资源说明</summary><p>'+escapeHtml(item.description)+'</p><p><strong>内容分类：</strong>'+escapeHtml(allCategories.join("、"))+'</p><p><strong>授权：</strong>'+escapeHtml(item.license)+'</p></details><div class="resource-foot"><span class="resource-proof">✓ 来源信息已核对</span><span class="resource-links">'+previewButton+'<a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可条款</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">资源页 ↗</a></span></div></article>';
   }).join("");
 }
 async function loadResourceCatalog(){
@@ -813,6 +826,30 @@ async function loadResourceCatalog(){
   }
 }
 resourceSearch?.addEventListener("input",renderResourceCatalog);
+const vfxPreviewModal=document.getElementById("vfxPreviewModal");
+const vfxPreviewFrame=document.getElementById("vfxPreviewFrame");
+function openVfxPreview(effectId="watch_fire"){
+  if(!vfxPreviewModal||!vfxPreviewFrame)return;
+  vfxPreviewFrame.src="vfx-preview.html?embed=1&effect="+encodeURIComponent(effectId);
+  vfxPreviewModal.classList.add("show");
+  vfxPreviewModal.setAttribute("aria-hidden","false");
+  document.body.style.overflow="hidden";
+}
+function closeVfxPreview(){
+  if(!vfxPreviewModal)return;
+  vfxPreviewModal.classList.remove("show");
+  vfxPreviewModal.setAttribute("aria-hidden","true");
+  vfxPreviewFrame.src="about:blank";
+  document.body.style.overflow="";
+}
+resourceGrid?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-vfx-preview]");
+  if(button)openVfxPreview(button.dataset.vfxPreview);
+});
+document.getElementById("vfxPreviewClose")?.addEventListener("click",closeVfxPreview);
+vfxPreviewModal?.addEventListener("click",event=>{if(event.target===vfxPreviewModal)closeVfxPreview();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&vfxPreviewModal?.classList.contains("show"))closeVfxPreview();});
+
 function bindCategoryFilters(container){
   container?.addEventListener("click",event=>{
     const button=event.target.closest("[data-filter]");
