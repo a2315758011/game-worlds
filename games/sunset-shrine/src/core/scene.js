@@ -1,6 +1,16 @@
 // 场景底座：渲染器、天穹、光照、资产加载（自 index.html 原样迁移）
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/DRACOLoader.js';
+import { preloadGameAssets, getLoadedAssetKeys } from './asset-library.js';
+
+function makeLoader() {
+  const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('./vendor/draco/');
+  loader.setDRACOLoader(draco);
+  return loader;
+}
 
 export function createWorld(appEl) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -53,19 +63,22 @@ export function createWorld(appEl) {
   scene.add(sun);
   scene.add(new THREE.HemisphereLight(0x8a5a9c, 0xc07848, 1.05));
 
-  const world = { renderer, scene, sun, orrery: null, loaded: false };
+  const world = { renderer, scene, sun, orrery: null, loaded: false, assetKeys: [] };
 
-  // ---- 资产加载 ----
-  world.load = () => new Promise((resolve, reject) => {
-    new GLTFLoader().load('./assets/sunset-shrine.glb', (g) => {
-      const root = g.scene;
-      root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      scene.add(root);
-      world.orrery = root.getObjectByName('Orrery_Assembly');
-      world.loaded = true;
-      resolve(world);
-    }, undefined, reject);
-  });
+  // ---- 资产加载：先只等主场景（进游戏更快），塔/怪模型后台补载 ----
+  world.load = async (onProgress) => {
+    const g = await makeLoader().loadAsync('./assets/sunset-shrine.glb', (e) => {
+      if (onProgress && e.total) onProgress(e.loaded / e.total);
+    });
+    const root = g.scene;
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(root);
+    world.orrery = root.getObjectByName('Orrery_Assembly');
+    world.assetKeys = getLoadedAssetKeys();
+    world.loaded = true;
+    preloadGameAssets().catch(() => {});
+    return world;
+  };
 
   return world;
 }
