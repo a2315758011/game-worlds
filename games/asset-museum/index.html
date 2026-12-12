@@ -53,8 +53,8 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/21280a3e67eb91512405441cbb1011d88ebe22e7';
-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@21280a3e67eb91512405441cbb1011d88ebe22e7';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/961138b69fa955fe655e74fbe3857fd90bb70129';
+const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@961138b69fa955fe655e74fbe3857fd90bb70129';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -127,6 +127,18 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
       const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
       ex.group.position.set(x,.5,z);
       scene.add(ex.group);exhibits.push(ex);
+      // 展品编号牌：悬浮在展品上方，走动时一眼看到几号
+      if(ex.asset_id){
+        const cv=document.createElement('canvas');cv.width=160;cv.height=80;
+        const g=cv.getContext('2d');
+        g.fillStyle='rgba(16,22,38,.85)';
+        g.beginPath();g.roundRect(8,8,144,52,14);g.fill();
+        g.strokeStyle='#3fa9f5';g.lineWidth=3;g.stroke();
+        g.fillStyle='#e8ecf4';g.font='700 34px -apple-system,"PingFang SC",sans-serif';
+        g.textAlign='center';g.textBaseline='middle';g.fillText('#'+ex.asset_id,80,35);
+        const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+        sp.scale.set(1.7,.85,1);sp.position.set(x,3.6,z);scene.add(sp);
+      }
       pump(()=>{
         const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
         const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
@@ -206,7 +218,7 @@ const card=$('card');let activeEx=null;
 function activate(ex){
   ex.active=true;activeEx=ex;
   ex.halo.material.opacity=.5;
-  $('cName').textContent=ex.name;
+  $('cName').textContent=(ex.asset_id?'#'+ex.asset_id+' · ':'')+ex.name;
   const meta=[ex._pack,ex.kind||'素材',ex.rig||null,ex.category||null,ex.clip_count?`${ex.clip_count} 段动作`:null,ex.license||ex._license,ex._storageMode==='mirrored_cc0_glb'?'仓库内 GLB':ex._storageMode==='external_cc0_links'?'外部 CC0 直连':null,ex.aiGenerated?'AI 辅助生成':null].filter(Boolean);
   $('cMeta').textContent=meta.join(' · ');
   $('cAnims').textContent=ex.actions.length?('动作：'+ex.actions.map(a=>a.getClip().name).join(' / ')):'静态模型';
