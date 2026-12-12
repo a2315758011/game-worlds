@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "reviewedAt": "2026-12-12",
   "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。",
   "assets": [
@@ -2477,6 +2477,82 @@
         "材质贴图"
       ],
       "primaryCategory": "场景"
+    },
+    {
+      "id": "hub-holokat-3d-world-effects-16",
+      "name": "Holokat 3D World Effects · 16 种实时 3D 环境特效",
+      "source": "Holokat（MIT 开源作者；已镜像至 game-assets 中央仓库）",
+      "type": "3D实时特效",
+      "icon": "✨",
+      "description": "已实际镜像入库的 Three.js 实时 3D 特效包：16 种环境特效，包括雨、瀑布水花、落叶、花瓣、种子、溪流涟漪、沼泽气泡、余烬、扬尘、孢子、屋檐滴水、飘雪、篝火、林间光束、洞穴尘埃和池塘泡沫；另含火焰/爆炸与烟雾两张 1536×1536、36 帧 Flipbook 图集。运行时需 Three.js r169+；PNG 图集可用于其他引擎自建 3D 粒子材质。",
+      "formats": [
+        "Three.js",
+        "JavaScript",
+        "PNG Flipbook",
+        "JSON",
+        "3D实时特效"
+      ],
+      "license": "MIT（允许商业使用与修改；再分发需保留许可声明）",
+      "licenseUrl": "https://github.com/a2315758011/game-assets/blob/main/vfx/holokat-3d-world-effects/LICENSE.txt",
+      "url": "https://github.com/a2315758011/game-assets/tree/main/vfx/holokat-3d-world-effects",
+      "tags": [
+        "3D特效",
+        "实时3D",
+        "Three.js",
+        "粒子系统",
+        "Flipbook",
+        "火焰",
+        "爆炸",
+        "烟雾",
+        "水花",
+        "落叶",
+        "雪",
+        "MIT",
+        "可商用",
+        "已镜像入库"
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
+    },
+    {
+      "id": "hub-blogger-gabriel-aguiar-3d-vfx",
+      "name": "Gabriel Aguiar Prod. · 3D 游戏 VFX 博主推荐",
+      "source": "Gabriel Aguiar Prod.（YouTube 游戏实时特效创作者）",
+      "type": "3D特效推荐目录",
+      "icon": "🎇",
+      "description": "VFX 博主本人公开展示和销售的高品质 Unity 3D 特效作品目录：Unique VFX Ultra Pack 含 37 种风格化爆炸、20 种剑斩、18 种科幻效果、护盾、投射物、Shader 与 Flipbook；VFX Graph Mega Pack Vol.1 含 75+ 火焰、烟雾、龙卷风、陨石、电弧和冰系效果；Vol.2 含 90+ 法球、武器、传送门、掉落、闪电、枪口和命中特效。此条目只登记博主作品与官方购买入口，均为外部付费资源，不复制未经购买授权的文件。",
+      "formats": [
+        "Unity VFX Graph",
+        "Unity Particle System",
+        "Shader Graph",
+        "3D Demo",
+        "Flipbook"
+      ],
+      "license": "付费资源；按 Unity Asset Store EULA 或作者销售页对应授权执行",
+      "licenseUrl": "https://assetstore.unity.com/packages/vfx/unique-vfx-ultra-pack-318234",
+      "url": "https://github.com/a2315758011/game-assets/blob/main/vfx/recommendations/gabriel-aguiar-prod.json",
+      "recommendationEvidence": "Gabriel Aguiar Prod. 的官方 YouTube 频道（约 15.2 万订阅）公开列出其 VFX 资产套件；官方产品页列明 Unique VFX Ultra Pack 的 37 种爆炸、20 种剑斩等内容，VFX Graph Mega Pack Vol.1/Vol.2 也有独立产品说明。此处登记的是作者本人作品，不声称为免费资源。",
+      "recommendationSourceUrl": "https://www.youtube.com/channel/UCtb1s859RTxx-RIgFs5ZVQA",
+      "tags": [
+        "3D特效",
+        "博主推荐",
+        "Unity",
+        "VFX Graph",
+        "Shader Graph",
+        "爆炸",
+        "剑气",
+        "投射物",
+        "魔法",
+        "护盾",
+        "付费资源",
+        "官方商店"
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
     }
   ],
   "categorySchema": {
