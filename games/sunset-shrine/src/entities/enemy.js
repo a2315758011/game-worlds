@@ -1,7 +1,7 @@
 // 敌人实体：Quaternius CC0 骨骼怪物，独立骨骼克隆与动作混合
 import * as THREE from 'three';
 import { CONFIG } from '../data/config.js';
-import { cloneGameAsset } from '../core/asset-library.js';
+import { cloneGameAsset, umVariantsFor } from '../core/asset-library.js';
 
 const _v = new THREE.Vector3();
 const VARIANTS = {
@@ -40,15 +40,12 @@ export class Enemy {
     this.radius = def.radius;
     this.slowUntil = 0;
     this.slowFactor = 1;
-    this.burnUntil = 0;
-    this.burnDps = 0;
-    this.burnAcc = 0;
     this.attackTimer = def.attackInterval;
     this.dead = false;
     this.deathTimer = 0;
     this.tangentBias = Math.random() < 0.5 ? 1 : -1;
 
-    const choices = VARIANTS[type] || VARIANTS.scout;
+    const choices = [...(VARIANTS[type] || VARIANTS.scout), ...umVariantsFor(type)];
     const variant = choices[Math.floor(Math.random() * choices.length)];
     this.radius = variant.radius || def.radius;
     const asset = cloneGameAsset(variant.key);
@@ -123,11 +120,6 @@ export class Enemy {
     this.slowUntil = now + duration;
   }
 
-  applyBurn(dps, duration, now) {
-    this.burnDps = Math.max(this.burnDps, dps);
-    this.burnUntil = Math.max(this.burnUntil, now + duration);
-  }
-
   hit(dmg) {
     if (this.dead) return false;
     this.hp -= dmg;
@@ -148,17 +140,6 @@ export class Enemy {
     if (this.dead) {
       this.deathTimer = Math.max(0, this.deathTimer - dt);
       return;
-    }
-
-    // 燃烧持续掉血（每秒结算一次，取整扣血）
-    if (now < this.burnUntil && this.burnDps > 0) {
-      this.burnAcc += this.burnDps * dt;
-      if (this.burnAcc >= 1) {
-        const dmg = Math.floor(this.burnAcc);
-        this.burnAcc -= dmg;
-        this.hit(dmg) && battle.onEnemyKilled(this);
-        if (this.dead) return;
-      }
     }
 
     const core = battle.corePos;

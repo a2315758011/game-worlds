@@ -48,16 +48,6 @@ export const CONFIG = {
         range: 9, damage: 4, interval: 1.5,
         slowFactor: 0.45, slowDuration: 1.5, color: 0x7ad8ff,
       },
-      fire: {
-        name: '烈焰图腾塔', cost: 80,
-        range: 8, damage: 10, interval: 1.2,
-        burnDps: 6, burnDuration: 3, color: 0xff8a4a,
-      },
-      bolt: {
-        name: '雷暴尖塔', cost: 100,
-        range: 12, damage: 14, interval: 1.1,
-        chainCount: 3, chainRange: 5, chainFalloff: 0.7, color: 0xc9a6ff,
-      },
     },
   },
 

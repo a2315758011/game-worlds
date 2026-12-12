@@ -104,6 +104,14 @@
       "runtimeScale": 1,
       "collisionRadius": 0.9,
       "assetId": "EN-003"
+    },
+    {
+      "file": "um/ (40 files)",
+      "originalName": "<Monster>-transformed.glb x40",
+      "pack": "Ultimate Monsters",
+      "source": "https://quaternius.com/packs/ultimatemonsters.html",
+      "sourceRepository": "drcmda/projects (sandboxes/cc0-monsters/public) + master copy in a2315758011/game-assets packs/quaternius-ultimate-monsters",
+      "note": "40 monsters, Draco-compressed variants, 14 animations each; background-loaded from ./assets/open/um/ with jsDelivr/raw fallback"
     }
   ],
   "status": "integrated-and-browser-verified",

@@ -169,7 +169,7 @@ export class Battle {
 
   // ---- 塔与投射物 ----
   spawnProjectile(tower, target) { this.projectiles.push(new Projectile(tower, target, tower.def, this.scene)); }
-  spawnPulse(tower) { this.effects.ring(tower.x, tower.z, tower.def.range, tower.def.color || 0x7ad8ff, 0.45); }
+  spawnPulse(tower) { this.effects.ring(tower.x, tower.z, tower.def.range, 0x7ad8ff, 0.45); }
   placeTower(kind, x, z) {
     const t = new Tower(kind, x, z, this.scene);
     this.towers.push(t);

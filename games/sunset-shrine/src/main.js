@@ -6,7 +6,7 @@ import { Player } from './core/player.js';
 import { Battle } from './combat/battle.js';
 import { BuildSystem } from './systems/build.js';
 import { HUD } from './ui/hud.js';
-import { preloadGameAssets } from './core/asset-library.js';
+import { preloadGameAssets, preloadUmMonsters, getLoadedAssetKeys } from './core/asset-library.js';
 
 const app = document.getElementById('app');
 const loadEl = document.getElementById('load');
@@ -14,6 +14,8 @@ const barEl = document.querySelector('#bar i');
 
 // 塔/怪模型改为进游戏后后台补载；开战或建造前先等它就绪
 const assetsReady = () => preloadGameAssets().catch((err) => { console.error(err); });
+// Quaternius UM 怪物包（40只，game-assets 中央仓库）后台补载，不阻塞任何交互
+assetsReady().then(() => preloadUmMonsters().catch(() => {}));
 
 const world = createWorld(app);
 const cam = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 500);
@@ -93,5 +95,7 @@ window.__SHRINE__ = {
     give: (n) => { battle.resources += n; battle.emit(); },
     toggleBuild: () => assetsReady().then(() => build.toggle()),
     placeTower: (kind, x, z) => battle.placeTower(kind || 'rapid', x, z),   // 测试用：跳过校验直接放置
+    assets: () => getLoadedAssetKeys(),
+    enemyModels: () => battle.enemies.map((e) => e.mesh.name),
   },
 };

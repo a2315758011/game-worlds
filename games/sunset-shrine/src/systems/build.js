@@ -9,8 +9,6 @@ const _hit = new THREE.Vector3();
 const TOWER_MODEL = {
   rapid: { key: 'towerRapid', scale: 3.5 },
   frost: { key: 'towerFrost', scale: 1.2 },
-  fire: { key: 'towerRapid', scale: 3.2 },
-  bolt: { key: 'towerFrost', scale: 1.35 },
 };
 
 export class BuildSystem {

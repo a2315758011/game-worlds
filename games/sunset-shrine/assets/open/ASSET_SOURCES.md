@@ -20,6 +20,9 @@ The pack's official page lists 128 models, glTF format and CC0. The selected GLB
 | EN-001 | `enemy-spider.glb` | `Spider` | [Easy Enemy Pack](https://quaternius.com/packs/easyenemy.html) | CC0 1.0 | Scout variant: walk, attack, jump, death |
 | EN-002 | `enemy-slime.glb` | `Slime` | [LowPoly Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) | CC0 1.0 | Scout variant: run, attack, death |
 | EN-003 | `enemy-orc.glb` | `Orc` | [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) | CC0 1.0 | Heavy enemy: run, punch, hit reaction, death |
+| EN-UM | `um/*.glb` (40 files) | Ultimate Monsters 全套 40 只（含 Evolved 变体） | [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) | CC0 1.0 | 敌人外观池扩充：进游戏后台补载，按 scout/brute 分池随机出场 |
+
+The 40-file Ultimate Monsters set is Draco-compressed (gltf-transform), master copy stored in the game-assets central repo (`packs/quaternius-ultimate-monsters`), bundled locally here with CDN fallback. Source mirror: [drcmda/projects cc0-monsters sandbox](https://github.com/drcmda/projects/tree/master/sandboxes/cc0-monsters).
 
 The Spider is sourced from the pinned Quaternius Showcase mirror. The Slime's source and CC0 status are documented in the public [cairnfall asset license record](https://github.com/euuuuuuan/cairnfall-public/blob/main/assets/vendor/quaternius_monsters/LICENSE.txt). The Orc's source, original GLB packaging and CC0 status are documented in [jevfire's asset register](https://github.com/kikoncuo/jevfire/blob/5df83b558bf635e006d31f8f2fc2798d0e3ff051/web/ASSETS.md).
 
