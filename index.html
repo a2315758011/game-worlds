@@ -167,6 +167,61 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
 .resource-notice{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:13px 15px;border:1px solid #f1e8cf;border-radius:13px;background:#fffaf0;color:#8d805e;font-size:11px;line-height:1.65}
 .resource-notice strong{flex:none;color:#806b39}
 @media(max-width:650px){.resource-search{width:100%;min-width:100%}.resource-grid{grid-template-columns:1fr}.resource-notice{display:block}.resource-notice strong{display:block;margin-bottom:4px}}
+
+/* Resource hall layout refinement — 2026-12-12 */
+.site-header,.hero,main{max-width:1440px}
+.resource-hall{padding:clamp(20px,2.4vw,34px)}
+.resource-hall .resource-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);align-items:center;gap:22px}
+.resource-hall .section-title{min-width:0}
+.resource-hall .section-title>div:last-child{min-width:0}
+.resource-hall .section-title h2{line-height:1.25}
+.resource-hall .section-title p{max-width:760px;line-height:1.65}
+.resource-search{width:100%;min-width:0}
+.resource-filters{gap:9px;margin:22px 0 16px}
+.resource-filter{min-height:38px;padding:8px 15px;font-size:13px}
+.resource-summary{font-size:12px;line-height:1.5;margin-bottom:18px}
+#resourceGrid.res-grid.resource-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;align-items:stretch}
+.resource-card{min-width:0;padding:18px;gap:12px;border-radius:20px;box-shadow:0 5px 18px rgba(67,111,126,.08)}
+.resource-card-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.resource-icon{width:48px;height:48px;border-radius:15px;font-size:25px}
+.resource-title{flex:1 1 0;min-width:0}
+.resource-title strong{display:-webkit-box;min-width:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;word-break:normal;font-size:15px;line-height:1.42}
+.resource-provider{line-height:1.45;overflow-wrap:anywhere}
+.resource-license-row{min-width:0;min-height:28px;display:flex;align-items:flex-start}
+.resource-license{display:inline-flex;align-items:center;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4;padding:5px 9px;border-radius:9px;font-size:11px}
+.resource-description{min-height:60px;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;line-height:1.65}
+.resource-meta{min-height:27px;align-content:flex-start;gap:6px}
+.resource-tag{font-size:11px;padding:5px 8px}
+.resource-details{border-top:1px solid #edf1f2;padding-top:9px;color:#728493;font-size:12px;line-height:1.65}
+.resource-details summary{width:max-content;max-width:100%;color:#438da2;font-weight:850;cursor:pointer;list-style-position:inside}
+.resource-details p{margin:8px 0 0;overflow-wrap:anywhere}
+.resource-details p strong{color:#53697a}
+.resource-foot{align-items:flex-start;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
+.resource-proof{font-size:11px}
+.resource-links{gap:12px;flex-wrap:wrap}
+.resource-links a{font-size:12px;white-space:nowrap}
+.resource-notice{margin-top:20px;padding:15px 17px;font-size:12px}
+@media(max-width:1180px){
+  #resourceGrid.res-grid.resource-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .site-header,.hero,main{max-width:1120px}
+}
+@media(max-width:850px){
+  #resourceGrid.res-grid.resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .resource-hall .resource-top{grid-template-columns:1fr}
+  .resource-search{max-width:none}
+}
+@media(max-width:560px){
+  .site-header,.hero,main{max-width:none}
+  .resource-hall{padding:18px 14px}
+  #resourceGrid.res-grid.resource-grid{grid-template-columns:1fr;gap:13px}
+  .resource-card{padding:16px;border-radius:17px}
+  .resource-title strong{font-size:15px}
+  .resource-description{min-height:0;-webkit-line-clamp:3}
+  .resource-filters{flex-wrap:nowrap;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:thin}
+  .resource-filter{flex:none}
+  .resource-summary{display:grid;gap:4px}
+}
+
 </style>
 </head>
 <body>
@@ -436,7 +491,7 @@ function renderResourceCatalog(){
   if(!items.length){resourceGrid.innerHTML='<div class="resource-empty">没有找到匹配的资产，换个关键词或分类试试。</div>';return;}
   resourceGrid.innerHTML=items.map(item=>{
     const tags=(item.formats||[]).concat(item.tags||[]).slice(0,5).map(tag=>'<span class="resource-tag">'+escapeHtml(tag)+'</span>').join("");
-    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong>'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div><span class="resource-license">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><div class="resource-foot"><span class="resource-proof">✓ 来源 / 授权已核对</span><span class="resource-links"><a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">官方下载页 ↗</a></span></div></article>';
+    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong title="'+escapeHtml(item.name)+'">'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div></div><div class="resource-license-row"><span class="resource-license" title="'+escapeHtml(item.license)+'">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><details class="resource-details"><summary>授权与资源说明</summary><p>'+escapeHtml(item.description)+'</p><p><strong>授权：</strong>'+escapeHtml(item.license)+'</p></details><div class="resource-foot"><span class="resource-proof">✓ 来源信息已核对</span><span class="resource-links"><a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可条款</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">官方下载页 ↗</a></span></div></article>';
   }).join("");
 }
 async function loadResourceCatalog(){
