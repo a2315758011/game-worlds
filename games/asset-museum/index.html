@@ -207,7 +207,7 @@ function activate(ex){
   ex.active=true;activeEx=ex;
   ex.halo.material.opacity=.5;
   $('cName').textContent=ex.name;
-  const meta=[ex._pack,ex.kind||'素材',ex.license||ex._license,ex._storageMode==='mirrored_cc0_glb'?'仓库内 GLB':ex._storageMode==='external_cc0_links'?'外部 CC0 直连':null,ex.aiGenerated?'AI 辅助生成':null].filter(Boolean);
+  const meta=[ex._pack,ex.kind||'素材',ex.rig||null,ex.category||null,ex.clip_count?`${ex.clip_count} 段动作`:null,ex.license||ex._license,ex._storageMode==='mirrored_cc0_glb'?'仓库内 GLB':ex._storageMode==='external_cc0_links'?'外部 CC0 直连':null,ex.aiGenerated?'AI 辅助生成':null].filter(Boolean);
   $('cMeta').textContent=meta.join(' · ');
   $('cAnims').textContent=ex.actions.length?('动作：'+ex.actions.map(a=>a.getClip().name).join(' / ')):'静态模型';
   const modelUrl=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
