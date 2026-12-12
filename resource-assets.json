@@ -1232,7 +1232,7 @@
         "glTF",
         "PNG"
       ],
-      "license": "仓库声明 CC0；原作者来源需抽检",
+      "license": "模型来源声明为 Kenney/Quaternius CC0；仓库查看器/脚本为 MIT",
       "licenseUrl": "https://github.com/Touhid-HZ/shooter-asset-library/blob/main/LICENSE",
       "url": "https://github.com/Touhid-HZ/shooter-asset-library",
       "tags": [
@@ -1278,14 +1278,14 @@
       "source": "GDQuest",
       "type": "资源合集",
       "icon": "⚡",
-      "description": "Godot 社区知名教学团队公开的 2D 特效工程，包含爆炸、激光束、角色残影、星空背景和跟随角色的拖尾；每种效果在独立目录中，带依赖，可复制到 Godot 项目。它是可编辑的 Godot 工程效果，不是跨引擎 PNG 素材包。使用前核对仓库 LICENSE。",
+      "description": "Godot 社区知名教学团队公开的 2D 特效工程，包含爆炸、激光束、角色残影、星空背景和跟随角色的拖尾；每种效果在独立目录中，带依赖，可复制到 Godot 项目。授权是双许可证：脚本/场景/Shader 为 MIT，但图像纹理与 3D 模型为 CC-BY-NC-SA 4.0，因此不能把含这些美术资源的效果直接用于商业游戏；可研究技术或自行替换素材。",
       "formats": [
         "Godot Project",
         "GDScript",
         "Shader",
         "PNG"
       ],
-      "license": "以仓库 LICENSE 文件为准",
+      "license": "代码/场景/Shader：MIT；图像纹理与 3D 模型：CC-BY-NC-SA 4.0（非商业，不能直接用于商业游戏）",
       "licenseUrl": "https://github.com/gdquest-demos/godot-visual-effects/blob/master/LICENSE",
       "url": "https://github.com/gdquest-demos/godot-visual-effects",
       "tags": [
