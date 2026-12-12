@@ -19,11 +19,15 @@
   #title small{display:block;font-size:11px;color:#6b7690;font-weight:400;margin-top:2px}
   #fs{position:fixed;top:10px;right:12px;z-index:5;width:38px;height:38px;border-radius:10px;background:rgba(28,36,54,.75);border:1px solid #2c3a55;color:#9fb4d8;font-size:17px;display:flex;align-items:center;justify-content:center;cursor:pointer}
   /* 展品信息卡：靠近才出现 */
-  #card{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);z-index:5;background:rgba(16,22,38,.88);border:1px solid #2c3a55;border-radius:14px;padding:12px 18px;color:#e8ecf4;max-width:min(86vw,340px);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;backdrop-filter:blur(6px)}
+  #card{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);z-index:5;background:rgba(16,22,38,.88);border:1px solid #2c3a55;border-radius:14px;padding:12px 18px;color:#e8ecf4;max-width:min(88vw,360px);opacity:0;transition:opacity .25s,transform .25s;pointer-events:auto;backdrop-filter:blur(6px)}
   #card.on{opacity:1;transform:translateX(-50%) translateY(0)}
   #card h3{margin:0 0 3px;font-size:16px}
   #card .meta{font-size:12px;color:#8fa3c4;margin-bottom:5px}
   #card .anims{font-size:11px;color:#5f9bd6}
+  #card .actions{display:flex;gap:8px;margin-top:10px}
+  #card .actions a{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border-radius:9px;background:#203653;border:1px solid #36577f;color:#cfe5ff;text-decoration:none;font-size:12px;font-weight:600}
+  #card .actions a.primary{background:#2476b9;border-color:#3fa9f5;color:#fff}
+  #card .actions a[hidden]{display:none}
   /* 摇杆 */
   #stick{position:fixed;left:26px;bottom:30px;width:110px;height:110px;border-radius:50%;background:rgba(28,36,54,.4);border:1px solid rgba(60,80,120,.5);z-index:5;display:none}
   #nub{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(127,180,240,.55);transform:translate(-50%,-50%)}
@@ -38,7 +42,7 @@
 <div id="load"><h1>素材博物馆</h1><p>game-assets 中央仓库 · 走近展品自动演示</p><div id="bar"><div id="barIn"></div></div><div id="pct">准备中…</div></div>
 <div id="title">素材博物馆<small id="sub">加载中…</small></div>
 <div id="fs">⛶</div>
-<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div></div>
+<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cDownload" class="primary" target="_blank" rel="noopener noreferrer">下载 GLB</a></div></div>
 <div id="stick"><div id="nub"></div></div>
 <div id="hint">WASD 走动，按住屏幕拖动转视角，滚轮缩放<br>手机：左下摇杆移动，其余区域拖动转视角</div>
 
@@ -49,8 +53,8 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@main';
-const ASSET_FALLBACK='https://raw.githubusercontent.com/a2315758011/game-assets/main';
+const ASSET_BASE='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@7475b1a';
+const ASSET_FALLBACK='https://raw.githubusercontent.com/a2315758011/game-assets/7475b1a';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -98,7 +102,7 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
   for(const id of packIds){
     try{const m=await fetchAsset(`packs/${id}/manifest.json`).then(r=>r.json());m._dir=id;manifests.push(m);}catch(e){}
   }
-  const items=manifests.flatMap(m=>m.items.map(it=>({...it,_pack:m.name,_license:m.license,_dir:m._dir})));
+  const items=manifests.flatMap(m=>m.items.map(it=>({...it,_pack:m.name,_license:m.license,_dir:m._dir,_storageMode:m.storage_mode||'warehouse',_packSource:m.source||''})));
   total=items.length;
   $('sub').textContent=`共 ${total} 件展品，陆续上架`;
   // 多环展厅：按展品数量自动扩圈
@@ -203,8 +207,12 @@ function activate(ex){
   ex.active=true;activeEx=ex;
   ex.halo.material.opacity=.5;
   $('cName').textContent=ex.name;
-  $('cMeta').textContent=`${ex._pack} · ${ex.kind||'素材'} · ${ex._license}`;
+  const meta=[ex._pack,ex.kind||'素材',ex.license||ex._license,ex._storageMode==='mirrored_cc0_glb'?'仓库内 GLB':ex._storageMode==='external_cc0_links'?'外部 CC0 直连':null,ex.aiGenerated?'AI 辅助生成':null].filter(Boolean);
+  $('cMeta').textContent=meta.join(' · ');
   $('cAnims').textContent=ex.actions.length?('动作：'+ex.actions.map(a=>a.getClip().name).join(' / ')):'静态模型';
+  const modelUrl=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
+  const sourceLink=$('cSource');sourceLink.hidden=!ex.sourceUrl;if(ex.sourceUrl)sourceLink.href=ex.sourceUrl;
+  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;
   card.classList.add('on');
   play('audio/exhibit-reveal.wav',.4);
   if(ex.actions.length){ex.idx=0;showAction(ex);}
