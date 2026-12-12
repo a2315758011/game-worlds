@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "reviewedAt": "2026-12-12",
   "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。",
   "assets": [
@@ -25,7 +25,13 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物",
+        "场景",
+        "道具"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "kenney-mini-characters",
@@ -49,7 +55,11 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "kenney-prototype-kit",
@@ -70,7 +80,13 @@
         "骨骼动画",
         "3D模型",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "kenney-new-platformer-pack",
@@ -93,7 +109,12 @@
         "人物角色",
         "2D像素",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物",
+        "场景"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "kenney-abstract-platformer",
@@ -113,7 +134,11 @@
         "平台跳跃",
         "地形",
         "2D像素"
-      ]
+      ],
+      "categories": [
+        "场景"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "kenney-ui-pack",
@@ -133,7 +158,11 @@
         "HUD",
         "菜单",
         "按钮"
-      ]
+      ],
+      "categories": [
+        "UI"
+      ],
+      "primaryCategory": "UI"
     },
     {
       "id": "kenney-pixel-ui-pack",
@@ -154,7 +183,11 @@
         "HUD",
         "菜单",
         "2D像素"
-      ]
+      ],
+      "categories": [
+        "UI"
+      ],
+      "primaryCategory": "UI"
     },
     {
       "id": "kenney-ui-audio",
@@ -172,7 +205,11 @@
       "tags": [
         "按钮音效",
         "UI"
-      ]
+      ],
+      "categories": [
+        "音频"
+      ],
+      "primaryCategory": "音频"
     },
     {
       "id": "kenney-interface-sounds",
@@ -190,7 +227,11 @@
       "tags": [
         "交互音效",
         "UI"
-      ]
+      ],
+      "categories": [
+        "音频"
+      ],
+      "primaryCategory": "音频"
     },
     {
       "id": "quaternius-animated-characters",
@@ -215,7 +256,11 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "quaternius-base-characters",
@@ -240,7 +285,11 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "quaternius-modular-ruins",
@@ -267,7 +316,14 @@
         "奇幻题材",
         "场景建筑",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "道具",
+        "人物"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "quaternius-animated-animals",
@@ -292,7 +348,11 @@
         "骨骼动画",
         "3D模型",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "宠物"
+      ],
+      "primaryCategory": "宠物"
     },
     {
       "id": "polyhaven-models",
@@ -315,7 +375,13 @@
         "道具",
         "3D模型",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "道具",
+        "建筑",
+        "场景"
+      ],
+      "primaryCategory": "道具"
     },
     {
       "id": "polyhaven-textures",
@@ -336,7 +402,11 @@
         "贴图",
         "材质",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "材质贴图"
+      ],
+      "primaryCategory": "材质贴图"
     },
     {
       "id": "polyhaven-hdris",
@@ -358,7 +428,11 @@
         "反射",
         "3D模型",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "材质贴图"
+      ],
+      "primaryCategory": "材质贴图"
     },
     {
       "id": "quaternius-fantasy-props-megakit",
@@ -382,7 +456,11 @@
         "部分免费",
         "3D模型",
         "奇幻题材"
-      ]
+      ],
+      "categories": [
+        "道具"
+      ],
+      "primaryCategory": "道具"
     },
     {
       "id": "quaternius-modular-scifi-megakit",
@@ -408,7 +486,13 @@
         "3D模型",
         "科幻题材",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "道具"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "quaternius-medieval-village-megakit",
@@ -434,7 +518,12 @@
         "3D模型",
         "奇幻题材",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "建筑",
+        "场景"
+      ],
+      "primaryCategory": "建筑"
     },
     {
       "id": "quaternius-zombie-apocalypse-kit",
@@ -464,7 +553,15 @@
         "可用角色",
         "3D怪物",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "人物",
+        "怪物",
+        "宠物",
+        "场景",
+        "道具"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "quaternius-animation-library-2",
@@ -492,7 +589,11 @@
         "怪物敌人",
         "可用角色",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "quaternius-pirate-kit",
@@ -519,7 +620,13 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物",
+        "场景",
+        "道具"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "quaternius-ultimate-nature",
@@ -542,7 +649,12 @@
         "植被",
         "150模型",
         "3D模型"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "道具"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "quaternius-ultimate-monsters",
@@ -570,7 +682,11 @@
         "奇幻题材",
         "怪物敌人",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "怪物"
+      ],
+      "primaryCategory": "怪物"
     },
     {
       "id": "quaternius-scifi-essentials",
@@ -598,7 +714,13 @@
         "科幻题材",
         "怪物敌人",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "怪物",
+        "道具",
+        "场景"
+      ],
+      "primaryCategory": "怪物"
     },
     {
       "id": "ambientcg-library",
@@ -622,7 +744,11 @@
         "多分辨率",
         "完整免费",
         "3D模型"
-      ]
+      ],
+      "categories": [
+        "材质贴图"
+      ],
+      "primaryCategory": "材质贴图"
     },
     {
       "id": "game-icons-library",
@@ -644,7 +770,11 @@
         "装备图标",
         "需署名",
         "特效"
-      ]
+      ],
+      "categories": [
+        "UI"
+      ],
+      "primaryCategory": "UI"
     },
     {
       "id": "itch-desert-town-tileset",
@@ -672,7 +802,15 @@
         "可商用",
         "可用角色",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "建筑",
+        "道具",
+        "人物",
+        "宠物"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "itch-underground-cave-tileset",
@@ -697,7 +835,12 @@
         "骨骼动画",
         "2D像素",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "道具"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "itch-low-poly-living-room-vol3",
@@ -722,7 +865,12 @@
         "28模型",
         "3D模型",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "道具"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "itch-low-poly-desserts-candy",
@@ -747,7 +895,11 @@
         "28模型",
         "3D模型",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "道具"
+      ],
+      "primaryCategory": "道具"
     },
     {
       "id": "hub-kenney-complete",
@@ -778,7 +930,19 @@
         "2D像素",
         "3D模型",
         "场景建筑"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-kaykit",
@@ -810,7 +974,17 @@
         "怪物敌人",
         "可用角色",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-opengameart",
@@ -841,7 +1015,20 @@
         "逐项授权",
         "2D像素",
         "3D模型"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-itch-game-assets",
@@ -876,7 +1063,21 @@
         "奇幻题材",
         "塔防资产",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "塔防",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-polyhaven",
@@ -905,7 +1106,14 @@
         "写实",
         "场景建筑",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "道具",
+        "建筑",
+        "材质贴图"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "hub-ambientcg",
@@ -931,7 +1139,11 @@
         "多分辨率",
         "3D模型",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "材质贴图"
+      ],
+      "primaryCategory": "材质贴图"
     },
     {
       "id": "hub-freesound",
@@ -958,7 +1170,11 @@
         "特效",
         "怪物敌人",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "音频"
+      ],
+      "primaryCategory": "音频"
     },
     {
       "id": "hub-sonniss-gdc",
@@ -983,7 +1199,11 @@
         "特效",
         "怪物敌人",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "音频"
+      ],
+      "primaryCategory": "音频"
     },
     {
       "id": "hub-mixamo",
@@ -1009,7 +1229,11 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-fab-marketplace",
@@ -1039,7 +1263,21 @@
         "骨骼动画",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "材质贴图",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-craftpix",
@@ -1069,7 +1307,19 @@
         "怪物敌人",
         "可用角色",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-sketchfab-downloads",
@@ -1100,7 +1350,17 @@
         "怪物敌人",
         "可用角色",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-polypizza",
@@ -1123,7 +1383,13 @@
         "逐模型授权",
         "场景建筑",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "道具",
+        "建筑"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "hub-gamedevmarket",
@@ -1153,7 +1419,20 @@
         "2D像素",
         "3D模型",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-gameassetsdaily",
@@ -1180,7 +1459,21 @@
         "UI",
         "音频",
         "3D模型"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "材质贴图",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-gametech-vault-5355",
@@ -1210,7 +1503,18 @@
         "抖音推荐线索",
         "2D像素",
         "特效"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-patch-gg-pixelfx",
@@ -1242,7 +1546,11 @@
         "特效",
         "可商用",
         "博主推荐"
-      ]
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
     },
     {
       "id": "hub-pvfx-foundry-353",
@@ -1275,7 +1583,11 @@
         "特效",
         "可商用",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
     },
     {
       "id": "hub-baroncyrus-pixeleffects-unity",
@@ -1302,7 +1614,11 @@
         "按需导入",
         "2D像素",
         "特效"
-      ]
+      ],
+      "categories": [
+        "特效"
+      ],
+      "primaryCategory": "特效"
     },
     {
       "id": "hub-tiddybub-2d-assets-1101",
@@ -1338,7 +1654,19 @@
         "可用角色",
         "3D怪物",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-toxsam-open-3d-991",
@@ -1373,7 +1701,16 @@
         "可商用",
         "可用角色",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-holokat-game-assets",
@@ -1407,7 +1744,18 @@
         "可商用",
         "可用角色",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-shooter-asset-library-3309",
@@ -1440,7 +1788,17 @@
         "怪物敌人",
         "可用角色",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-free-game-dev-assets-466",
@@ -1472,7 +1830,21 @@
         "3D模型",
         "特效",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "材质贴图",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-gdquest-godot-vfx",
@@ -1504,7 +1876,12 @@
         "特效",
         "可商用",
         "可用角色"
-      ]
+      ],
+      "categories": [
+        "特效",
+        "场景"
+      ],
+      "primaryCategory": "特效"
     },
     {
       "id": "hub-pixel-srpg-forge",
@@ -1538,7 +1915,19 @@
         "怪物敌人",
         "可用角色",
         "3D怪物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-jaigod-rpg-pixel-pack",
@@ -1575,7 +1964,19 @@
         "可用角色",
         "3D怪物",
         "3D宠物"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-eturner-kenney-asset-library",
@@ -1607,7 +2008,20 @@
         "2D像素",
         "3D模型",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "宠物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-awesome-game-assets-412",
@@ -1636,7 +2050,20 @@
         "3D模型",
         "特效",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "怪物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "材质贴图",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-polyfork-3d",
@@ -1661,7 +2088,13 @@
         "Three.js",
         "CC-BY",
         "3D模型"
-      ]
+      ],
+      "categories": [
+        "场景",
+        "道具",
+        "建筑"
+      ],
+      "primaryCategory": "场景"
     },
     {
       "id": "hub-gametech-mirror-5355",
@@ -1692,7 +2125,18 @@
         "2D像素",
         "特效",
         "可商用"
-      ]
+      ],
+      "categories": [
+        "综合合集",
+        "人物",
+        "道具",
+        "场景",
+        "建筑",
+        "UI",
+        "音频",
+        "特效"
+      ],
+      "primaryCategory": "人物"
     },
     {
       "id": "hub-kenney-tower-defense-kit",
@@ -1728,7 +2172,15 @@
         "怪物敌人",
         "3D怪物"
       ],
-      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，提及 CC0、免费商用、数万项 2D/3D/UI/音频资源；该包属于 Kenney 官方塔防分类资产。"
+      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，提及 CC0、免费商用、数万项 2D/3D/UI/音频资源；该包属于 Kenney 官方塔防分类资产。",
+      "categories": [
+        "塔防",
+        "建筑",
+        "道具",
+        "怪物",
+        "场景"
+      ],
+      "primaryCategory": "塔防"
     },
     {
       "id": "hub-kenney-cube-pets",
@@ -1762,7 +2214,11 @@
         "可用角色",
         "3D宠物"
       ],
-      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，明确称其 CC0、可商用、2D/3D/UI/音频一站配齐；Cube Pets 是 Kenney 官方宠物套装。"
+      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，明确称其 CC0、可商用、2D/3D/UI/音频一站配齐；Cube Pets 是 Kenney 官方宠物套装。",
+      "categories": [
+        "宠物"
+      ],
+      "primaryCategory": "宠物"
     },
     {
       "id": "hub-kenney-animated-characters-survivors",
@@ -1798,7 +2254,30 @@
         "可用角色",
         "3D怪物"
       ],
-      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，明确称其 CC0、免费商用、风格统一；本包属于 Kenney 官方动画角色系列。"
+      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，明确称其 CC0、免费商用、风格统一；本包属于 Kenney 官方动画角色系列。",
+      "categories": [
+        "人物",
+        "怪物"
+      ],
+      "primaryCategory": "人物"
     }
-  ]
+  ],
+  "categorySchema": {
+    "version": 1,
+    "categories": [
+      "人物",
+      "宠物",
+      "怪物",
+      "道具",
+      "场景",
+      "建筑",
+      "塔防",
+      "UI",
+      "特效",
+      "材质贴图",
+      "音频",
+      "综合合集"
+    ],
+    "description": "categories 是资源内容分类，允许多选；primaryCategory 是卡片主分类。2D/3D 属于资源规格，不属于内容分类。"
+  }
 }
