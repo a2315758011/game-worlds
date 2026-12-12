@@ -1,7 +1,7 @@
 {
-  "version": 5,
+  "version": 6,
   "reviewedAt": "2026-12-12",
-  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。",
+  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -1455,6 +1455,90 @@
         "音效",
         "Agent Skill"
       ]
+    },
+    {
+      "id": "hub-kenney-tower-defense-kit",
+      "name": "Kenney Tower Defense Kit · 160+ 塔防 3D 模型",
+      "source": "Kenney（宋宋 @songsong 曾公开推荐 Kenney 全站游戏素材库；本包为该库内的具体塔防套件）",
+      "type": "资源合集",
+      "icon": "🏰",
+      "description": "塔防专用 3D 资产包，包含 160+ 模型：模块化塔体组件、武器、地块和 UFO 敌人。支持 OBJ、FBX、DAE、STL、glTF，可导入 Cocos 工作流前先转换/检查材质与动画。博主推荐证据：宋宋在公开推荐中明确介绍 Kenney 为 CC0、可商用、2D/3D/UI/音频一站式素材库；并非其单独点名此塔防包。官方原包 5.1 MB。",
+      "formats": [
+        "FBX",
+        "OBJ",
+        "DAE",
+        "STL",
+        "glTF"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://kenney-assets.itch.io/tower-defense-kit",
+      "url": "https://kenney-assets.itch.io/tower-defense-kit",
+      "tags": [
+        "塔防",
+        "160+模型",
+        "模块化炮塔",
+        "武器",
+        "敌人",
+        "博主推荐Kenney",
+        "CC0",
+        "可商用"
+      ],
+      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，提及 CC0、免费商用、数万项 2D/3D/UI/音频资源；该包属于 Kenney 官方塔防分类资产。"
+    },
+    {
+      "id": "hub-kenney-cube-pets",
+      "name": "Kenney Cube Pets · 24 只可动宠物",
+      "source": "Kenney（宋宋 @songsong 曾公开推荐 Kenney 全站游戏素材库）",
+      "type": "资源合集",
+      "icon": "🐾",
+      "description": "24 个方块风格 3D 宠物角色，包括狗、猫等；Kenney 官方目录标注该套装含动画，适合宠物跟随、收集、养成和展示。博主推荐证据对应 Kenney 全站资源库推荐，不是单独点名 Cube Pets。格式以官方包实际下载内容为准，资源库镜像可查看 GLB。",
+      "formats": [
+        "3D模型",
+        "动画",
+        "GLB"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/cube-pets",
+      "tags": [
+        "宠物",
+        "24角色",
+        "猫",
+        "狗",
+        "动画",
+        "博主推荐Kenney",
+        "CC0",
+        "可商用"
+      ],
+      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，明确称其 CC0、可商用、2D/3D/UI/音频一站配齐；Cube Pets 是 Kenney 官方宠物套装。"
+    },
+    {
+      "id": "hub-kenney-animated-characters-survivors",
+      "name": "Kenney Animated Characters Survivors · 8 个动画角色",
+      "source": "Kenney（宋宋 @songsong 曾公开推荐 Kenney 全站游戏素材库）",
+      "type": "人物动画",
+      "icon": "🧟",
+      "description": "8 个低多边形幸存者/僵尸角色，带动画，适合生存游戏、塔防敌人和 NPC 原型。博主推荐证据对应 Kenney 全站素材库推荐，不是单独点名本包。建议下载 FBX/GLTF 后检查骨骼命名、动画片段和材质。",
+      "formats": [
+        "FBX",
+        "GLTF",
+        "3D模型",
+        "动画"
+      ],
+      "license": "CC0 1.0",
+      "licenseUrl": "https://kenney.nl/support",
+      "url": "https://kenney.nl/assets/animated-characters-survivors",
+      "tags": [
+        "人物角色",
+        "僵尸",
+        "幸存者",
+        "8角色",
+        "动画",
+        "博主推荐Kenney",
+        "CC0",
+        "可商用"
+      ],
+      "recommendationEvidence": "宋宋 @songsong 公开帖子推荐 Kenney 全站素材库，明确称其 CC0、免费商用、风格统一；本包属于 Kenney 官方动画角色系列。"
     }
   ]
 }
