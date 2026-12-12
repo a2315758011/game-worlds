@@ -222,6 +222,29 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
   .resource-summary{display:grid;gap:4px}
 }
 
+
+/* Resource taxonomy filters — 2026-12-12 */
+.resource-filter-groups{display:grid;gap:12px;margin:20px 0 16px}
+.resource-filter-group{display:flex;align-items:flex-start;gap:14px;min-width:0}
+.resource-filter-heading{flex:none;width:76px;padding-top:10px;color:#718493;font-size:12px;font-weight:900;letter-spacing:.02em}
+.resource-filter-group .resource-filters{display:flex;flex:1;min-width:0;gap:8px;flex-wrap:wrap;margin:0}
+.resource-filter{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 12px;font-size:12px}
+.filter-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#eaf0f2;color:#718493;font-size:10px;font-weight:900}
+.resource-filter.active .filter-count{background:#ccefd5;color:#24834a}
+.resource-format-group{padding-top:10px;border-top:1px dashed #e3ebed}
+.resource-format-group .resource-filter{background:#fff;color:#81909c}
+.resource-format-group .resource-filter.active{background:#eaf5fb;border-color:#a9d6e6;color:#3687a2}
+.resource-format-group .resource-filter.active .filter-count{background:#d9eef7;color:#3687a2}
+.resource-category-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:25px}
+.resource-category-tag{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid #cfead6;border-radius:8px;background:#effaf1;color:#27894b;font-size:11px;font-weight:900;line-height:1.35}
+.resource-category-more{display:inline-flex;align-items:center;padding:4px 7px;border-radius:8px;background:#f1f5f6;color:#718493;font-size:10px;font-weight:850}
+@media(max-width:650px){
+ .resource-filter-group{display:block}
+ .resource-filter-heading{display:block;width:auto;padding:0 0 7px}
+ .resource-filter-group .resource-filters{gap:7px}
+ .resource-filter{min-height:35px;padding:7px 10px}
+}
+
 </style>
 </head>
 <body>
@@ -269,16 +292,38 @@ footer a{color:#45a8bd;font-weight:800;text-decoration:none}
       </div>
       <label class="resource-search"><span>⌕</span><input id="resourceSearch" type="search" placeholder="搜索人物、城堡、动画、贴图、音效…" autocomplete="off" aria-label="搜索开源资产"></label>
     </div>
-    <div class="resource-filters" id="resourceFilters" aria-label="资产分类">
-      <button type="button" class="resource-filter active" data-filter="全部">全部资产</button>
-      <button type="button" class="resource-filter" data-filter="2D">2D 素材</button>
-      <button type="button" class="resource-filter" data-filter="3D">3D 模型</button>
-      <button type="button" class="resource-filter" data-filter="人物动画">人物动画</button>
-      <button type="button" class="resource-filter" data-filter="场景道具">场景道具</button>
-      <button type="button" class="resource-filter" data-filter="材质贴图">材质贴图</button>
-      <button type="button" class="resource-filter" data-filter="UI">UI 界面</button>
-      <button type="button" class="resource-filter" data-filter="音频">音频音效</button>
-      <button type="button" class="resource-filter" data-filter="资源合集">知名资源合集</button>
+    <div class="resource-filter-groups" aria-label="资源分类筛选">
+      <div class="resource-filter-group">
+        <span class="resource-filter-heading">游戏内容</span>
+        <div class="resource-filters" id="resourceFilters" aria-label="游戏内容分类">
+          <button type="button" class="resource-filter active" data-filter="全部">全部资产 <span class="filter-count">65</span></button>
+          <button type="button" class="resource-filter" data-filter="人物">人物</button>
+          <button type="button" class="resource-filter" data-filter="宠物">宠物</button>
+          <button type="button" class="resource-filter" data-filter="怪物">怪物</button>
+          <button type="button" class="resource-filter" data-filter="道具">道具</button>
+          <button type="button" class="resource-filter" data-filter="场景">场景</button>
+          <button type="button" class="resource-filter" data-filter="建筑">建筑</button>
+          <button type="button" class="resource-filter" data-filter="塔防">塔防</button>
+        </div>
+      </div>
+      <div class="resource-filter-group">
+        <span class="resource-filter-heading">制作资源</span>
+        <div class="resource-filters" id="resourceSupportFilters" aria-label="制作资源分类">
+          <button type="button" class="resource-filter" data-filter="UI">UI 界面</button>
+          <button type="button" class="resource-filter" data-filter="特效">特效</button>
+          <button type="button" class="resource-filter" data-filter="材质贴图">材质贴图</button>
+          <button type="button" class="resource-filter" data-filter="音频">音频音效</button>
+          <button type="button" class="resource-filter" data-filter="综合合集">综合资源库</button>
+        </div>
+      </div>
+      <div class="resource-filter-group resource-format-group">
+        <span class="resource-filter-heading">资源规格</span>
+        <div class="resource-filters" id="resourceFormatFilters" aria-label="资源规格筛选">
+          <button type="button" class="resource-filter active" data-format="全部">不限规格</button>
+          <button type="button" class="resource-filter" data-format="2D">2D</button>
+          <button type="button" class="resource-filter" data-format="3D">3D</button>
+        </div>
+      </div>
     </div>
     <div class="resource-summary"><span>🟢 官方来源与授权页面已核对</span><span>下载由原作者/平台提供，不在本站重新分发原始资产包</span></div>
     <div class="res-grid resource-grid" id="resourceGrid" aria-live="polite"><div class="resource-empty">正在加载开源资产目录…</div></div>
@@ -479,38 +524,74 @@ const resourceCount=document.getElementById("resourceCount");
 const resourceFilters=document.getElementById("resourceFilters");
 let resourceItems=[];
 let activeResourceFilter="全部";
+let activeResourceFormat="全部";
 function matchesResourceCategory(item,filter){
   if(!filter||filter==="全部")return true;
+  return Array.isArray(item.categories)&&item.categories.includes(filter);
+}
+function matchesResourceDimension(item,dimension){
+  if(!dimension||dimension==="全部")return true;
   const tags=(item.tags||[]).map(v=>String(v).toLocaleLowerCase());
   const formats=(item.formats||[]).map(v=>String(v).toLocaleLowerCase());
   const type=String(item.type||"").toLocaleLowerCase();
   const hasTag=(...terms)=>tags.some(tag=>terms.some(term=>tag.includes(term)));
   const hasFormat=(...terms)=>formats.some(format=>terms.some(term=>format.includes(term)));
-  if(filter==="3D")return hasTag("3d")||
+  if(dimension==="3D")return type==="3d"||hasTag("3d")||
     hasFormat("glb","gltf","fbx","obj","blend","dae","stl","3d");
-  if(filter==="2D")return hasTag("2d","像素","精灵表","tileset")||
+  if(dimension==="2D")return type==="2d"||hasTag("2d","像素","精灵表","tileset")||
     hasFormat("png","sprite","tileset","aseprite","gif","webp","2d");
-  if(filter==="人物动画")return type==="人物动画"||hasTag("人物角色","角色动画","骨骼动画","动画角色","可用角色");
-  if(filter==="场景道具")return hasTag("场景建筑","场景","建筑","道具","防御塔","塔防资产","武器","家具","环境场景");
-  if(filter==="材质贴图")return hasTag("材质","贴图","纹理","pbr","shader","texture")||hasFormat("pbr","texture","material");
-  if(filter==="UI")return hasTag("ui","界面","图标","字体")||hasFormat("svg","ttf","otf");
-  if(filter==="音频")return hasTag("音频","音效","音乐","配音")||hasFormat("wav","ogg","mp3","flac","audio");
-  if(filter==="资源合集")return type==="资源合集";
-  return type===filter||hasTag(filter.toLocaleLowerCase());
+  return true;
+}
+function refreshResourceFilterCounts(){
+  resourceFilters?.querySelectorAll("[data-filter]").forEach(button=>{
+    const filter=button.dataset.filter;
+    const count=filter==="全部"?resourceItems.length:
+      resourceItems.filter(item=>matchesResourceCategory(item,filter)).length;
+    const node=button.querySelector(".filter-count");
+    if(node)node.textContent=String(count);
+    else if(filter!=="全部"){
+      const countNode=document.createElement("span");
+      countNode.className="filter-count";
+      countNode.textContent=String(count);
+      button.appendChild(countNode);
+    }
+  });
+  resourceSupportFilters?.querySelectorAll("[data-filter]").forEach(button=>{
+    const count=resourceItems.filter(item=>matchesResourceCategory(item,button.dataset.filter)).length;
+    const node=document.createElement("span");
+    node.className="filter-count";
+    node.textContent=String(count);
+    button.appendChild(node);
+  });
+  resourceFormatFilters?.querySelectorAll("[data-format]").forEach(button=>{
+    const count=button.dataset.format==="全部"?resourceItems.length:
+      resourceItems.filter(item=>matchesResourceDimension(item,button.dataset.format)).length;
+    const node=document.createElement("span");
+    node.className="filter-count";
+    node.textContent=String(count);
+    button.appendChild(node);
+  });
 }
 function renderResourceCatalog(){
   if(!resourceGrid)return;
   const q=(resourceSearch?.value||"").trim().toLocaleLowerCase();
   const items=resourceItems.filter(item=>{
     const categoryMatch=matchesResourceCategory(item,activeResourceFilter);
-    const haystack=[item.name,item.source,item.type,item.description,item.license,...(item.formats||[]),...(item.tags||[])].join(" ").toLocaleLowerCase();
-    return categoryMatch&&(!q||haystack.includes(q));
+    const dimensionMatch=matchesResourceDimension(item,activeResourceFormat);
+    const haystack=[item.name,item.source,item.type,item.description,item.license,...(item.formats||[]),...(item.tags||[]),...(item.categories||[])].join(" ").toLocaleLowerCase();
+    return categoryMatch&&dimensionMatch&&(!q||haystack.includes(q));
   });
   if(resourceCount)resourceCount.textContent=String(items.length);
   if(!items.length){resourceGrid.innerHTML='<div class="resource-empty">没有找到匹配的资产，换个关键词或分类试试。</div>';return;}
   resourceGrid.innerHTML=items.map(item=>{
-    const tags=(item.formats||[]).concat(item.tags||[]).slice(0,5).map(tag=>'<span class="resource-tag">'+escapeHtml(tag)+'</span>').join("");
-    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong title="'+escapeHtml(item.name)+'">'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div></div><div class="resource-license-row"><span class="resource-license" title="'+escapeHtml(item.license)+'">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><details class="resource-details"><summary>授权与资源说明</summary><p>'+escapeHtml(item.description)+'</p><p><strong>授权：</strong>'+escapeHtml(item.license)+'</p></details><div class="resource-foot"><span class="resource-proof">✓ 来源信息已核对</span><span class="resource-links"><a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可条款</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">官方下载页 ↗</a></span></div></article>';
+    const allCategories=(item.categories||[]);
+    const visibleCategories=allCategories.filter(category=>category!=="综合合集");
+    const shownCategories=(visibleCategories.length?visibleCategories:allCategories).slice(0,4);
+    const categoryTags=shownCategories.map(category=>'<span class="resource-category-tag">'+escapeHtml(category)+'</span>').join("");
+    const remaining=visibleCategories.length-shownCategories.length;
+    const moreTag=remaining>0?'<span class="resource-category-more">+'+remaining+'</span>':"";
+    const tags=(item.formats||[]).slice(0,3).concat((item.tags||[]).slice(0,2)).map(tag=>'<span class="resource-tag">'+escapeHtml(tag)+'</span>').join("");
+    return '<article class="resource-card"><div class="resource-card-head"><div class="resource-icon" aria-hidden="true">'+escapeHtml(item.icon||"📦")+'</div><div class="resource-title"><strong title="'+escapeHtml(item.name)+'">'+escapeHtml(item.name)+'</strong><span class="resource-provider">'+escapeHtml(item.source)+" · "+escapeHtml(item.type)+'</span></div></div><div class="resource-category-tags" aria-label="资源内容分类">'+categoryTags+moreTag+'</div><div class="resource-license-row"><span class="resource-license" title="'+escapeHtml(item.license)+'">'+escapeHtml(item.license)+'</span></div><p class="resource-description">'+escapeHtml(item.description)+'</p><div class="resource-meta">'+tags+'</div><details class="resource-details"><summary>授权与资源说明</summary><p>'+escapeHtml(item.description)+'</p><p><strong>内容分类：</strong>'+escapeHtml(allCategories.join("、"))+'</p><p><strong>授权：</strong>'+escapeHtml(item.license)+'</p></details><div class="resource-foot"><span class="resource-proof">✓ 来源信息已核对</span><span class="resource-links"><a href="'+escapeHtml(item.licenseUrl)+'" target="_blank" rel="noopener noreferrer">许可条款</a><a href="'+escapeHtml(item.url)+'" target="_blank" rel="noopener noreferrer">官方下载页 ↗</a></span></div></article>';
   }).join("");
 }
 async function loadResourceCatalog(){
@@ -519,6 +600,7 @@ async function loadResourceCatalog(){
     if(!response.ok)throw new Error("HTTP "+response.status);
     const data=await response.json();
     resourceItems=Array.isArray(data.assets)?data.assets:[];
+    refreshResourceFilterCounts();
     renderResourceCatalog();
   }catch(error){
     resourceGrid.innerHTML='<div class="resource-empty">资产目录暂时无法加载，请刷新页面重试。</div>';
@@ -526,11 +608,24 @@ async function loadResourceCatalog(){
   }
 }
 resourceSearch?.addEventListener("input",renderResourceCatalog);
-resourceFilters?.addEventListener("click",event=>{
-  const button=event.target.closest("[data-filter]");
+function bindCategoryFilters(container){
+  container?.addEventListener("click",event=>{
+    const button=event.target.closest("[data-filter]");
+    if(!button)return;
+    activeResourceFilter=button.dataset.filter||"全部";
+    document.querySelectorAll("#resourceFilters [data-filter],#resourceSupportFilters [data-filter]").forEach(node=>{
+      node.classList.toggle("active",node===button);
+    });
+    renderResourceCatalog();
+  });
+}
+bindCategoryFilters(resourceFilters);
+bindCategoryFilters(resourceSupportFilters);
+resourceFormatFilters?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-format]");
   if(!button)return;
-  activeResourceFilter=button.dataset.filter||"全部";
-  resourceFilters.querySelectorAll(".resource-filter").forEach(node=>node.classList.toggle("active",node===button));
+  activeResourceFormat=button.dataset.format||"全部";
+  resourceFormatFilters.querySelectorAll("[data-format]").forEach(node=>node.classList.toggle("active",node===button));
   renderResourceCatalog();
 });
 loadResourceCatalog();
