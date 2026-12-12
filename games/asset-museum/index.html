@@ -40,7 +40,7 @@
 <div id="fs">⛶</div>
 <div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div></div>
 <div id="stick"><div id="nub"></div></div>
-<div id="hint">方向键 / WASD 走动，靠近展品自动演示<br>手机：左下摇杆</div>
+<div id="hint">WASD 走动，按住屏幕拖动转视角，滚轮缩放<br>手机：左下摇杆移动，其余区域拖动转视角</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -59,7 +59,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0a0e1a);
-scene.fog=new THREE.Fog(0x0a0e1a,30,70);
+scene.fog=new THREE.Fog(0x0a0e1a,45,140);
 const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,200);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
@@ -67,7 +67,7 @@ scene.add(new THREE.HemisphereLight(0x8899cc,0x1a2030,.9));
 const sun=new THREE.DirectionalLight(0xfff2dd,1.1);sun.position.set(12,20,8);scene.add(sun);
 
 // 地面
-const ground=new THREE.Mesh(new THREE.CircleGeometry(60,64),new THREE.MeshStandardMaterial({color:0x141b2c,roughness:.95}));
+const ground=new THREE.Mesh(new THREE.CircleGeometry(85,64),new THREE.MeshStandardMaterial({color:0x141b2c,roughness:.95}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
 const ring=new THREE.Mesh(new THREE.RingGeometry(10.4,10.6,96),new THREE.MeshBasicMaterial({color:0x2c3a55,side:THREE.DoubleSide}));
 ring.rotation.x=-Math.PI/2;ring.position.y=.01;scene.add(ring);
@@ -101,38 +101,50 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
   const items=manifests.flatMap(m=>m.items.map(it=>({...it,_pack:m.name,_license:m.license,_dir:m._dir})));
   total=items.length;
   $('sub').textContent=`共 ${total} 件展品，陆续上架`;
-  const R=10;
-  items.forEach((it,i)=>{
-    const a=i/items.length*Math.PI*2-Math.PI/2;
-    const x=Math.cos(a)*R,z=Math.sin(a)*R;
-    // 底座
-    const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.5,24),new THREE.MeshStandardMaterial({color:0x1c2436,roughness:.8,metalness:.2}));
-    ped.position.set(x,.25,z);scene.add(ped);
-    const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
-    halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);
-    const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
-    ex.group.position.set(x,.5,z);
-    scene.add(ex.group);exhibits.push(ex);
-    loader.loadAsync(`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`)
-      .catch(()=>loader.loadAsync(`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`))
-      .then(gltf=>{
-        const box=new THREE.Box3().setFromObject(gltf.scene);
-        const h=box.max.y-box.min.y||1;
-        const s=(ex.scale||1)*2.2/h;
-        gltf.scene.scale.setScalar(s);
-        gltf.scene.position.y=-box.min.y*s;
-        gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
-        ex.group.add(gltf.scene);
-        if(gltf.animations.length){
-          ex.mixer=new THREE.AnimationMixer(gltf.scene);
-          ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
-            .map(n=>gltf.animations.find(a=>a.name===n)).filter(Boolean)
-            .map(clip=>ex.mixer.clipAction(clip));
-        }
-        if(ex.sound&&!sounds[ex.sound])loadSound(ex.sound).then(b=>{if(b)sounds[ex.sound]=b;});
-      })
-      .catch(e=>console.warn('加载失败',ex.name,e))
-      .finally(()=>{done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;});
+  // 多环展厅：按展品数量自动扩圈
+  const ringPlan=[];let remaining=items.length,ringR=10;
+  while(remaining>0){const cap=Math.max(1,Math.floor(2*Math.PI*ringR/3.8));ringPlan.push(Math.min(remaining,cap));remaining-=cap;ringR+=7;}
+  // 限流加载，避免上百个模型同时拉
+  let active=0;const queue=[];
+  const runQ=()=>{while(active<6&&queue.length){active++;queue.shift()().catch(e=>console.warn('加载失败',e&&e.name,e)).finally(()=>{active--;runQ();});}};
+  const pump=task=>{queue.push(task);runQ();};
+  let idx=0;
+  ringPlan.forEach((cap,ring)=>{
+    const R=10+ring*7;
+    for(let i=0;i<cap;i++){
+      const it=items[idx++];
+      const a=i/cap*Math.PI*2-Math.PI/2;
+      const x=Math.cos(a)*R,z=Math.sin(a)*R;
+      // 底座
+      const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.5,24),new THREE.MeshStandardMaterial({color:0x1c2436,roughness:.8,metalness:.2}));
+      ped.position.set(x,.25,z);scene.add(ped);
+      const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
+      halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);
+      const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
+      ex.group.position.set(x,.5,z);
+      scene.add(ex.group);exhibits.push(ex);
+      pump(()=>{
+        const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
+        const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
+        const load=fallback?loader.loadAsync(src).catch(()=>loader.loadAsync(fallback)):loader.loadAsync(src);
+        return load.then(gltf=>{
+          const box=new THREE.Box3().setFromObject(gltf.scene);
+          const h=box.max.y-box.min.y||1;
+          const s=(ex.scale||1)*2.2/h;
+          gltf.scene.scale.setScalar(s);
+          gltf.scene.position.y=-box.min.y*s;
+          gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
+          ex.group.add(gltf.scene);
+          if(gltf.animations.length){
+            ex.mixer=new THREE.AnimationMixer(gltf.scene);
+            ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
+              .map(n=>gltf.animations.find(a=>a.name===n)).filter(Boolean)
+              .map(clip=>ex.mixer.clipAction(clip));
+          }
+          if(ex.sound&&!sounds[ex.sound])loadSound(ex.sound).then(b=>{if(b)sounds[ex.sound]=b;});
+        }).finally(()=>{done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;});
+      });
+    }
   });
   // 公共音效后台加载
   loadSound('audio/attack-whoosh.wav').then(b=>{if(b&&!sounds['audio/attack-whoosh.wav'])sounds['audio/attack-whoosh.wav']=b;});
@@ -166,6 +178,24 @@ stickEl.addEventListener('touchstart',e=>{stick.id=e.changedTouches[0].identifie
 addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===stick.id)stickMove(t);},{passive:false});
 addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===stick.id){stick.id=null;stick.x=stick.y=0;nub.style.transform='translate(-50%,-50%)';}});
 $('fs').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();});
+
+// ── 视角：按住拖动转视角（同和平精英），滚轮缩放 ──
+let yaw=0,pitch=.55,camDist=14;
+let dragId=null,lastX=0,lastY=0;
+const canvasEl=$('c');
+canvasEl.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#stick')||e.target.closest('#fs'))return;
+  dragId=e.pointerId;lastX=e.clientX;lastY=e.clientY;
+});
+addEventListener('pointermove',e=>{
+  if(e.pointerId!==dragId)return;
+  yaw-=(e.clientX-lastX)*.005;
+  pitch=Math.min(1.35,Math.max(.12,pitch+(e.clientY-lastY)*.005));
+  lastX=e.clientX;lastY=e.clientY;
+});
+addEventListener('pointerup',e=>{if(e.pointerId===dragId)dragId=null;});
+addEventListener('pointercancel',e=>{if(e.pointerId===dragId)dragId=null;});
+addEventListener('wheel',e=>{camDist=Math.min(30,Math.max(7,camDist+e.deltaY*.01));},{passive:true});
 
 // ── 展品演示逻辑 ──
 const card=$('card');let activeEx=null;
@@ -215,14 +245,15 @@ function tick(){
     const fwd=V.set(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
     const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
     player.position.addScaledVector(fwd,-mz*6*dt).addScaledVector(right,mx*6*dt);
-    if(player.position.length()>55)player.position.setLength(55);
+    if(player.position.length()>78)player.position.setLength(78);
     body.rotation.y=Math.atan2(mx,mz)+0; // 朝向移动方向
     body.position.y=.9+Math.sin(t*10)*.03;
   }
-  // 相机跟随
-  const camTarget=new THREE.Vector3().copy(player.position).add(new THREE.Vector3(0,9,-11));
+  // 相机：绕玩家轨道，随拖动转视角
+  const off=V.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(camDist);
+  const camTarget=new THREE.Vector3().copy(player.position).add(off);
   camera.position.lerp(camTarget,1-Math.pow(.001,dt));
-  camera.lookAt(player.position.x,1,player.position.z);
+  camera.lookAt(player.position.x,1.2,player.position.z);
   // 展品
   for(const ex of exhibits){
     ex.group.rotation.y+=dt*.3;
@@ -235,7 +266,7 @@ function tick(){
   renderer.render(scene,camera);
 }
 tick();
-window.__museum={player,exhibits};
+window.__museum={player,exhibits,camera};
 </script>
 </body>
 </html>
