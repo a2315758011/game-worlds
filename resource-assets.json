@@ -1,7 +1,7 @@
 {
-  "version": 4,
+  "version": 5,
   "reviewedAt": "2026-12-12",
-  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。",
+  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。",
   "assets": [
     {
       "id": "kenney-platformer-kit",
@@ -1321,6 +1321,139 @@
         "怪物",
         "技能特效",
         "整套素材"
+      ]
+    },
+    {
+      "id": "hub-jaigod-rpg-pixel-pack",
+      "name": "JaiGod RPG Pixel Pack · 完整像素 RPG 世界素材",
+      "source": "JaiGod / Jaineil Rana",
+      "type": "资源合集",
+      "icon": "⚔️",
+      "description": "完整 32×32 像素 RPG 开源素材包：52 个分层角色、76 种怪物、11 套生物群系 Tileset、40 栋建筑、35 种室内场景、120 件家具，并包含装备、动画、角色编辑器和可玩网页 Demo。角色可导出完整 Sprite Sheet。美术 CC0，代码 MIT。",
+      "formats": [
+        "PNG",
+        "GIF",
+        "Sprite Sheet",
+        "JSON",
+        "GPL Palette"
+      ],
+      "license": "美术 CC0 1.0；代码 MIT",
+      "licenseUrl": "https://github.com/JaiGod/rpg-pixel-pack/blob/main/LICENSE",
+      "url": "https://github.com/JaiGod/rpg-pixel-pack",
+      "tags": [
+        "完整RPG素材",
+        "52角色",
+        "76怪物",
+        "11生物群系",
+        "120家具",
+        "角色编辑器",
+        "CC0"
+      ]
+    },
+    {
+      "id": "hub-eturner-kenney-asset-library",
+      "name": "Game Asset Library · Kenney 276 包可视化资产库",
+      "source": "eturner58 / Kenney",
+      "type": "资源合集",
+      "icon": "📚",
+      "description": "将 Kenney Game Assets All-in-1 v3.9.0 实际文件整理进仓库，不只是链接索引：276 个 CC0 包、93,179 个文件，包含 2D 精灵、3D GLB、UI、图标、音频和切片 Tileset；可视化浏览器、JSON 目录和文件索引。另有 LimeZu 付费素材仅保留元数据，不含可再分发美术文件。",
+      "formats": [
+        "PNG",
+        "SVG",
+        "GLB",
+        "GLTF",
+        "OGG",
+        "JSON",
+        "HTML"
+      ],
+      "license": "Kenney 资产 CC0 1.0；LimeZu 仅元数据且原资产受其许可约束",
+      "licenseUrl": "https://github.com/eturner58/game-assets/blob/main/LICENSES.md",
+      "url": "https://github.com/eturner58/game-assets",
+      "tags": [
+        "276包",
+        "93179文件",
+        "CC0",
+        "Kenney",
+        "2D",
+        "3D",
+        "可视化目录"
+      ]
+    },
+    {
+      "id": "hub-awesome-game-assets-412",
+      "name": "Awesome Game Assets · 412 个资源精选目录",
+      "source": "jammyfu",
+      "type": "资源合集",
+      "icon": "🧭",
+      "description": "跨 15 个类别整理 412 个游戏开发资源与工具：2D/3D、美术 UI、PBR、音频、VFX/Shader、技能战斗演示、动画/Mocap、程序生成、引擎工具和 AI 资产工具。项目会标注原始预览、实际授权条件和风险仓库；它是检索目录，不代表 412 项全部免费或都可商用。",
+      "formats": [
+        "Markdown",
+        "HTML",
+        "链接目录"
+      ],
+      "license": "目录按项目许可；第三方资产逐项核验",
+      "licenseUrl": "https://github.com/jammyfu/awesome-game-assets",
+      "url": "https://github.com/jammyfu/awesome-game-assets",
+      "tags": [
+        "412资源",
+        "15类别",
+        "VFX",
+        "3D",
+        "动画",
+        "许可审查",
+        "中文"
+      ]
+    },
+    {
+      "id": "hub-polyfork-3d",
+      "name": "Polyfork · 3,000+ 低多边形 3D 模型",
+      "source": "Polyfork",
+      "type": "资源合集",
+      "icon": "🧊",
+      "description": "超过 3,000 个低多边形 3D 网格模型，GLB 格式并提供 Three.js ES module；适合移动端游戏、道具和环境快速搭建。免费低模可按 CC-BY 4.0 或 Polyfork 许可使用，需署名或遵守其不再分发条款；HD 版本和模块另有授权。",
+      "formats": [
+        "GLB",
+        "JavaScript",
+        "Three.js"
+      ],
+      "license": "免费低模：CC-BY 4.0 或 Polyfork License；HD/模块另行授权",
+      "licenseUrl": "https://polyfork.org/license",
+      "url": "https://polyfork.org/",
+      "tags": [
+        "3000+模型",
+        "GLB",
+        "Low Poly",
+        "3D",
+        "Three.js",
+        "CC-BY"
+      ]
+    },
+    {
+      "id": "hub-gametech-mirror-5355",
+      "name": "GameTech Vault · 5,355 项可预览游戏素材库",
+      "source": "GameTech / byte888",
+      "type": "资源合集",
+      "icon": "🧰",
+      "description": "中文可视化游戏素材库，包含 244 个 PixelFX、846 个音效、25 组 2D、52 组 3D、4,180 个 SVG 图标和 8 款字体。可预览/试听、调色和下载，页面提供 Agent Skill 与公开 index.json。MIT、CC0、OFL、CC BY 混合授权，按条目保存署名。",
+      "formats": [
+        "PNG",
+        "SVG",
+        "GLB",
+        "WAV",
+        "TTF",
+        "JSON"
+      ],
+      "license": "混合：MIT、CC0、OFL、CC BY；逐项核验",
+      "licenseUrl": "https://gametech.byte888.com/vault/",
+      "url": "https://gametech.byte888.com/vault/",
+      "tags": [
+        "5355项",
+        "中文",
+        "可预览",
+        "2D特效",
+        "3D模型",
+        "音效",
+        "Agent Skill"
       ]
     }
   ]
