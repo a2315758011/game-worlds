@@ -10,7 +10,7 @@ const browser = await chromium.launch({
   executablePath: '/usr/local/bin/google-chrome',
   args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
 });
-const page = await browser.newPage({ viewport: { width: 720, height: 1280 } });
+const page = await browser.newPage({ viewport: { width: 720, height: 1280 }, ignoreHTTPSErrors: true });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

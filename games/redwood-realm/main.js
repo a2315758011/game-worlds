@@ -1,5 +1,7 @@
-// 红杉秘境 - 主程序（风格化红杉森林，致敬 Pure Nature 2: Redwood 的资源与效果清单）
+// 红杉秘境 - 主程序（真实 CC0 模型版：Quaternius Nature Pack，CC0-1.0）
 import * as THREE from './three.module.min.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
 import {
   mulberry32, terrainHeight, isInLake, isOnPath, pathX, LAKE, WATER_LEVEL,
   computeMove, scatterPositions, orbSpots, ORB_COUNT,
@@ -12,21 +14,21 @@ const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference:
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 document.getElementById('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe4f0, 40, 240);
+scene.fog = new THREE.Fog(0xd6e4ec, 45, 260);
 
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600);
 camera.rotation.order = 'YXZ';
 
 // ---------- 光照 ----------
-const sun = new THREE.DirectionalLight(0xfff0d8, 1.7);
+const sun = new THREE.DirectionalLight(0xffe9c4, 2.1);
 sun.position.set(60, 90, 35);
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x33422a, 0.95));
-scene.add(new THREE.AmbientLight(0xffffff, 0.15));
+scene.add(new THREE.HemisphereLight(0xc4dcff, 0x3a4a2c, 1.0));
+scene.add(new THREE.AmbientLight(0xffffff, 0.18));
 
 // ---------- 天空与云 ----------
 const sky = new THREE.Mesh(
@@ -39,7 +41,7 @@ const sky = new THREE.Mesh(
       varying vec3 vDir; uniform vec3 uSunDir;
       void main(){
         float h = clamp(vDir.y, -0.1, 1.0);
-        vec3 zen = vec3(0.22,0.47,0.80), hor = vec3(0.83,0.90,0.94);
+        vec3 zen = vec3(0.22,0.47,0.80), hor = vec3(0.85,0.91,0.94);
         vec3 col = mix(hor, zen, pow(max(h,0.0), 0.6));
         float s = pow(max(dot(vDir, uSunDir), 0.0), 220.0);
         float glow = pow(max(dot(vDir, uSunDir), 0.0), 6.0) * 0.18;
@@ -92,94 +94,14 @@ function makeSway(mat, amp) {
   };
 }
 
-// ---------- 程序化贴图 ----------
-function canvasTex(w, h, draw, repeat) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
-  return t;
-}
-const barkTex = canvasTex(128, 256, (g, w, h) => {
-  g.fillStyle = '#6e4230'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) {
-    const x = Math.random() * w, wd = 1 + Math.random() * 3;
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(60,32,22,0.5)' : 'rgba(150,95,70,0.35)';
-    g.fillRect(x, 0, wd, h);
-  }
-  for (let i = 0; i < 14; i++) { // 红杉特有的纤维状纵向条纹
-    const x = Math.random() * w;
-    g.fillStyle = 'rgba(40,20,14,0.6)'; g.fillRect(x, Math.random() * h * 0.3, 2 + Math.random() * 2, h * (0.4 + Math.random() * 0.6));
-  }
-}, [2, 4]);
-
-const grassTex = canvasTex(64, 64, (g, w, h) => {
-  g.clearRect(0, 0, w, h);
-  for (let i = 0; i < 11; i++) {
-    const x0 = 3 + i * 5.6 + Math.random() * 3, tip = 3 + Math.random() * 8;
-    g.strokeStyle = ['#5da345', '#6fb04f', '#4c8f38'][i % 3];
-    g.lineWidth = 1.8;
-    g.beginPath(); g.moveTo(x0, h);
-    g.quadraticCurveTo(x0 + (Math.random() * 8 - 4), h * 0.5, x0 + tip - 4, 3 + Math.random() * 9);
-    g.stroke();
-  }
-});
-const fernTex = canvasTex(128, 128, (g, w, h) => {
-  g.clearRect(0, 0, w, h);
-  g.strokeStyle = '#2f6b33'; g.lineWidth = 3;
-  for (let f = 0; f < 7; f++) {
-    const a = -Math.PI / 2 + (f - 3) * 0.42, len = 46 + Math.random() * 16;
-    const cx = 64, cy = 122, ex = cx + Math.cos(a) * len, ey = cy + Math.sin(a) * len;
-    g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + Math.cos(a) * len * 0.5, cy + Math.sin(a) * len * 0.55 - 8, ex, ey); g.stroke();
-    g.lineWidth = 1.6;
-    for (let s = 1; s <= 6; s++) {
-      const t = s / 7, px = cx + (ex - cx) * t, py = cy + (ey - cy) * t;
-      g.beginPath(); g.moveTo(px, py); g.lineTo(px - 7 * (1 - t * 0.4), py - 3); g.stroke();
-      g.beginPath(); g.moveTo(px, py); g.lineTo(px + 7 * (1 - t * 0.4), py - 3); g.stroke();
-    }
-    g.lineWidth = 3;
-  }
-});
-const flowerTex = canvasTex(64, 64, (g, w, h) => {
-  g.clearRect(0, 0, w, h);
-  g.strokeStyle = '#3c7a30'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(32, 64); g.lineTo(32, 34); g.stroke();
-  const cols = ['#fff6f8', '#ffd7e8', '#e6d4ff', '#fff3b8'];
-  g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
-  for (let p = 0; p < 5; p++) {
-    const a = (p / 5) * Math.PI * 2;
-    g.beginPath(); g.arc(32 + Math.cos(a) * 8, 26 + Math.sin(a) * 8, 6.5, 0, Math.PI * 2); g.fill();
-  }
-  g.fillStyle = '#ffcf4d'; g.beginPath(); g.arc(32, 26, 4.5, 0, Math.PI * 2); g.fill();
-});
-const glowTex = canvasTex(64, 64, (g) => {
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
   const rg = g.createRadialGradient(32, 32, 2, 32, 32, 30);
   rg.addColorStop(0, 'rgba(255,244,180,1)'); rg.addColorStop(0.4, 'rgba(255,230,120,0.55)'); rg.addColorStop(1, 'rgba(255,220,100,0)');
   g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
-});
-
-// ---------- 几何工具：合并两个平面为交叉面片 ----------
-function crossPlanes(w, h) {
-  const p1 = new THREE.PlaneGeometry(w, h); p1.translate(0, h / 2, 0);
-  const p2 = new THREE.PlaneGeometry(w, h); p2.translate(0, h / 2, 0); p2.rotateY(Math.PI / 2);
-  const merge = (a, b) => {
-    const g = new THREE.BufferGeometry();
-    const pos = [], nor = [], uv = [], idx = [];
-    for (const src of [a, b]) {
-      const base = pos.length / 3;
-      pos.push(...src.attributes.position.array);
-      nor.push(...src.attributes.normal.array);
-      uv.push(...src.attributes.uv.array);
-      for (let i = 0; i < src.index.count; i++) idx.push(src.index.getX(i) + base);
-    }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    return g;
-  };
-  return merge(p1, p2);
-}
+  return new THREE.CanvasTexture(c);
+})();
 
 // ---------- 地形 ----------
 const rng = mulberry32(20261212);
@@ -231,147 +153,225 @@ const waterMat = new THREE.ShaderMaterial({
   scene.add(water);
 }
 
-// ---------- 植被与岩石（实例化） ----------
+// ---------- 真实模型实例化（Quaternius Nature Pack, CC0） ----------
 const colliders = []; // {x,z,r}
-function setInstances(mesh, items, colorJitter = 0, tint = null) {
+const loader = new GLTFLoader();
+const modelCache = new Map();
+function loadModel(name) {
+  if (!modelCache.has(name)) {
+    modelCache.set(name, new Promise((res, rej) => loader.load(`./models/${name}.glb`, res, undefined, rej)));
+  }
+  return modelCache.get(name);
+}
+
+function applyItems(im, items, jitter, tint) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const c = new THREE.Color();
   items.forEach((it, i) => {
-    e.set(0, it.rot ?? 0, 0); q.setFromEuler(e);
+    e.set(it.rx ?? 0, it.rot ?? 0, it.rz ?? 0); q.setFromEuler(e);
     m.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.sx ?? 1, it.sy ?? 1, it.sx ?? 1));
-    mesh.setMatrixAt(i, m);
-    if (colorJitter) {
+    im.setMatrixAt(i, m);
+    if (jitter) {
       c.set(tint || '#ffffff');
-      c.offsetHSL((rng() - 0.5) * 0.05, (rng() - 0.5) * 0.15, (rng() - 0.5) * colorJitter);
-      mesh.setColorAt(i, c);
+      c.offsetHSL((rng() - 0.5) * 0.05, (rng() - 0.5) * 0.15, (rng() - 0.5) * jitter);
+      im.setColorAt(i, c);
     }
   });
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  scene.add(mesh);
+  im.instanceMatrix.needsUpdate = true;
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
 }
 
-// 巨型红杉
-const redwoods = scatterPositions(rng, 46, { minGap: 10, avoidPath: true });
-{
-  const trunkGeo = new THREE.CylinderGeometry(0.5, 1.7, 1, 9, 1);
-  trunkGeo.translate(0, 0.5, 0);
-  const trunkMat = new THREE.MeshLambertMaterial({ map: barkTex });
-  const items = redwoods.map(t => {
-    const H = 26 + rng() * 18;
-    colliders.push({ x: t.x, z: t.z, r: 1.7 });
-    return { x: t.x, y: t.y - 0.3, z: t.z, sy: H, sx: 0.8 + rng() * 0.5, rot: rng() * Math.PI * 2 };
+// 把 GLB 铺成实例：归一化到目标高度，模型底部贴 y=0、xz 居中
+async function scatterModel(name, items, { sway = 0, jitter = 0, tint = null } = {}) {
+  const gltf = await loadModel(name);
+  gltf.scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = box.getSize(new THREE.Vector3());
+  const geos = [], mats = [];
+  gltf.scene.traverse(o => {
+    if (o.isMesh) {
+      const g = o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      g.translate(-(box.min.x + size.x / 2), -box.min.y, -(box.min.z + size.z / 2));
+      geos.push(g);
+      mats.push((Array.isArray(o.material) ? o.material[0] : o.material).clone());
+    }
   });
-  setInstances(new THREE.InstancedMesh(trunkGeo, trunkMat, items.length), items);
-
-  const foliageMat = new THREE.MeshLambertMaterial({ color: '#4a8a52', emissive: '#12240f', emissiveIntensity: 0.5 });
-  makeSway(foliageMat, 0.05);
-  const layers = [
-    { r: 4.4, h: 7.5, f: 0.50 }, { r: 3.3, h: 6.5, f: 0.66 }, { r: 2.2, h: 6.0, f: 0.82 },
-  ];
-  for (const L of layers) {
-    const g = new THREE.ConeGeometry(L.r, L.h, 8); g.translate(0, L.h / 2, 0);
-    // 树冠层高直接取树干实例的缩放，保证与树干对齐
-    const hi = redwoods.map((t, i) => items[i].sy);
-    const liItems = redwoods.map((t, i) => ({
-      x: t.x, y: t.y + hi[i] * L.f, z: t.z, rot: rng() * Math.PI * 2, sx: 0.85 + rng() * 0.4, sy: 0.9 + rng() * 0.3,
-    }));
-    setInstances(new THREE.InstancedMesh(g, foliageMat, liItems.length), liItems, 0.08, '#4a8a52');
+  if (!geos.length) return;
+  // 提亮：素材基色偏深且带金属度，统一转为哑光并抬升明度
+  for (const m of mats) {
+    m.metalness = 0; m.roughness = 0.95;
+    const hsl = { h: 0, s: 0, l: 0 };
+    m.color.getHSL(hsl);
+    m.color.setHSL(hsl.h, Math.min(0.62, Math.max(hsl.s, 0.28)), Math.max(hsl.l, 0.34));
   }
-  // 树下阴影盘
+  if (sway) mats.forEach(m => makeSway(m, sway));
+  try {
+    const merged = geos.length > 1 ? BufferGeometryUtils.mergeGeometries(geos, true) : geos[0];
+    if (!merged) throw new Error('merge failed');
+    const mat = geos.length > 1 ? mats : mats[0];
+    const im = new THREE.InstancedMesh(merged, mat, items.length);
+    applyItems(im, items, jitter, tint);
+    scene.add(im);
+  } catch (_) {
+    // 合并失败则按子网格分别实例化（几何已烘焙到模型空间）
+    for (let i = 0; i < geos.length; i++) {
+      const im = new THREE.InstancedMesh(geos[i], mats[i], items.length);
+      applyItems(im, items, jitter, tint);
+      scene.add(im);
+    }
+  }
+}
+
+// ---------- 植被布点（同步生成，保证布局确定） ----------
+// 原点附近保持畅通（出生点与自动化测试位）
+const clearOfOrigin = (pts) => pts.filter(t => Math.hypot(t.x, t.z) > 3.5);
+const redwoodSpots = clearOfOrigin(scatterPositions(rng, 46, { minGap: 10, avoidPath: true }));
+const pineSpots = clearOfOrigin(scatterPositions(rng, 70, { minGap: 5, avoidPath: true }));
+const grassSpotsA = scatterPositions(rng, 650, {});
+const grassSpotsB = scatterPositions(rng, 650, {});
+const grassSpotsC = scatterPositions(rng, 650, {});
+const plantSpotsA = scatterPositions(rng, 90, { minGap: 1.6, avoidPath: true });
+const plantSpotsB = scatterPositions(rng, 80, { minGap: 1.6, avoidPath: true });
+const flowerSpots = scatterPositions(rng, 150, { minGap: 1.4 });
+const bushSpots = clearOfOrigin(scatterPositions(rng, 90, { minGap: 3, avoidPath: true }));
+const rockSpots = clearOfOrigin(scatterPositions(rng, 55, { minGap: 3, avoidPath: true }));
+const stumpSpots = clearOfOrigin(scatterPositions(rng, 6, { minGap: 6, avoidPath: true }));
+const willowSpots = [];
+for (let i = 0; i < 60 && willowSpots.length < 12; i++) {
+  const a = rng() * Math.PI * 2, d = LAKE.r + 3 + rng() * 9;
+  const x = LAKE.x + Math.cos(a) * d, z = LAKE.z + Math.sin(a) * d;
+  if (Math.abs(x) > 100 || Math.abs(z) > 100 || isOnPath(x, z)) continue;
+  const h = terrainHeight(x, z);
+  if (h < WATER_LEVEL + 0.3) continue;
+  willowSpots.push({ x, y: h, z });
+}
+const lilySpots = [];
+for (let i = 0; i < 30 && lilySpots.length < 9; i++) {
+  const a = rng() * Math.PI * 2, d = rng() * LAKE.r * 0.65;
+  lilySpots.push({ x: LAKE.x + Math.cos(a) * d, y: WATER_LEVEL + 0.02, z: LAKE.z + Math.sin(a) * d, rot: rng() * Math.PI * 2 });
+}
+
+// 巨型红杉：PineTree 等比放大 + 树下阴影盘
+{
+  const items = redwoodSpots.map(t => {
+    const H = 16 + rng() * 9;
+    colliders.push({ x: t.x, z: t.z, r: H * 0.09 });
+    return { x: t.x, y: t.y - 0.3, z: t.z, sy: H, sx: H / 2.7, rot: rng() * Math.PI * 2 };
+  });
   const discGeo = new THREE.CircleGeometry(1, 14); discGeo.rotateX(-Math.PI / 2);
   const discMat = new THREE.MeshBasicMaterial({ color: '#16240f', transparent: true, opacity: 0.22, depthWrite: false });
-  const di = redwoods.map(t => ({ x: t.x, y: t.y + 0.03, z: t.z, sx: 3.4 + rng() * 1.6, sy: 1, rot: 0 }));
-  setInstances(new THREE.InstancedMesh(discGeo, discMat, di.length), di);
+  const di = redwoodSpots.map(t => ({ x: t.x, y: t.y + 0.03, z: t.z, sx: 3.4 + rng() * 1.6, sy: 1, rot: 0 }));
+  const dim = new THREE.InstancedMesh(discGeo, discMat, di.length);
+  applyItems(dim, di);
+  scene.add(dim);
+  const kinds = ['PineTree_1', 'PineTree_2', 'PineTree_3', 'PineTree_4', 'PineTree_5'];
+  for (let k = 0; k < kinds.length; k++) {
+    scatterModel(kinds[k], items.filter((_, i) => i % kinds.length === k), { jitter: 0.08, tint: '#5a7a4a' });
+  }
 }
 
 // 松树
 {
-  const spots = scatterPositions(rng, 70, { minGap: 5, avoidPath: true });
-  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.34, 1, 6, 1); trunkGeo.translate(0, 0.5, 0);
-  const items = spots.map(t => {
-    const H = 7 + rng() * 7;
-    colliders.push({ x: t.x, z: t.z, r: 0.5 });
-    return { x: t.x, y: t.y - 0.2, z: t.z, sy: H, sx: 1, rot: rng() * Math.PI * 2 };
+  const items = pineSpots.map(t => {
+    const H = 5 + rng() * 4.5;
+    colliders.push({ x: t.x, z: t.z, r: H * 0.09 });
+    return { x: t.x, y: t.y - 0.2, z: t.z, sy: H, sx: H / 2.7, rot: rng() * Math.PI * 2 };
   });
-  setInstances(new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: '#5a3a28' }), items.length), items);
-  const folMat = new THREE.MeshLambertMaterial({ color: '#4a8a63', emissive: '#0f2018', emissiveIntensity: 0.5 });
-  makeSway(folMat, 0.04);
-  const layers = [{ r: 1.9, h: 3.4, f: 0.42 }, { r: 1.5, h: 3.0, f: 0.62 }, { r: 1.0, h: 2.6, f: 0.82 }];
-  for (const L of layers) {
-    const g = new THREE.ConeGeometry(L.r, L.h, 7); g.translate(0, L.h / 2, 0);
-    const li = spots.map((t, i) => ({ x: t.x, y: t.y + items[i].sy * L.f, z: t.z, rot: rng() * Math.PI * 2, sx: 0.9 + rng() * 0.3, sy: 0.9 + rng() * 0.3 }));
-    setInstances(new THREE.InstancedMesh(g, folMat, li.length), li, 0.09, '#4a8a63');
+  const kinds = ['PineTree_1', 'PineTree_2', 'PineTree_3', 'PineTree_4', 'PineTree_5'];
+  for (let k = 0; k < kinds.length; k++) {
+    scatterModel(kinds[k], items.filter((_, i) => i % kinds.length === k), { sway: 0.03, jitter: 0.09, tint: '#4a8a63' });
   }
-  const discGeo = new THREE.CircleGeometry(1, 12); discGeo.rotateX(-Math.PI / 2);
-  const discMat = new THREE.MeshBasicMaterial({ color: '#16240f', transparent: true, opacity: 0.18, depthWrite: false });
-  const di = spots.map(t => ({ x: t.x, y: t.y + 0.03, z: t.z, sx: 1.4 + rng() * 0.8, sy: 1, rot: 0 }));
-  setInstances(new THREE.InstancedMesh(discGeo, discMat, di.length), di);
 }
 
-// 草地
+// 湖边柳树
 {
-  const mat = new THREE.MeshLambertMaterial({ map: grassTex, alphaTest: 0.45, side: THREE.DoubleSide });
-  makeSway(mat, 0.16);
-  const spots = scatterPositions(rng, 2600, {});
-  const items = spots.map(t => ({ x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sx: 0.6 + rng() * 0.7, sy: 0.5 + rng() * 0.7 }));
-  setInstances(new THREE.InstancedMesh(crossPlanes(1.0, 0.8), mat, items.length), items, 0.14, '#6a9a4a');
+  const items = willowSpots.map(t => {
+    colliders.push({ x: t.x, z: t.z, r: 0.7 });
+    const H = 4.5 + rng() * 3;
+    return { x: t.x, y: t.y - 0.1, z: t.z, sy: H, sx: H / 2.85, rot: rng() * Math.PI * 2 };
+  });
+  const kinds = ['Willow_1', 'Willow_2', 'Willow_3'];
+  for (let k = 0; k < kinds.length; k++) {
+    scatterModel(kinds[k], items.filter((_, i) => i % kinds.length === k), { sway: 0.04, jitter: 0.08, tint: '#5a9a55' });
+  }
 }
 
-// 蕨类
+// 灌木
 {
-  const mat = new THREE.MeshLambertMaterial({ map: fernTex, alphaTest: 0.4, side: THREE.DoubleSide });
-  makeSway(mat, 0.10);
-  const spots = scatterPositions(rng, 170, { minGap: 1.6, avoidPath: true });
-  const items = spots.map(t => ({ x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sx: 1.2 + rng() * 1.2, sy: 1.1 + rng() * 1.0 }));
-  setInstances(new THREE.InstancedMesh(crossPlanes(1.5, 1.3), mat, items.length), items, 0.10, '#3f7a3a');
+  const kinds = [['Bush_1', 0], ['Bush_2', 1], ['BushBerries_1', 2]];
+  const items = bushSpots.map(t => {
+    const H = 0.7 + rng() * 0.9;
+    return { x: t.x, y: t.y - 0.05, z: t.z, sy: H, sx: H / 1.24, rot: rng() * Math.PI * 2 };
+  });
+  for (const [name, k] of kinds) {
+    scatterModel(name, items.filter((_, i) => i % 3 === k), { sway: 0.06, jitter: 0.1, tint: '#4a8a4a' });
+  }
+}
+
+// 草地（三种混铺）
+{
+  const mk = (spots, name, ratio) => scatterModel(name, spots.map(t => {
+    const H = 0.45 + rng() * 0.5;
+    return { x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / ratio };
+  }), { sway: 0.14, jitter: 0.14, tint: '#6a9a4a' });
+  mk(grassSpotsA, 'Grass', 1.01); mk(grassSpotsB, 'Grass_2', 1.01); mk(grassSpotsC, 'Grass_Short', 1.01);
+}
+
+// 蕨类与植物
+{
+  scatterModel('Plant_1', plantSpotsA.map(t => {
+    const H = 0.45 + rng() * 0.5;
+    return { x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / 0.51 };
+  }), { sway: 0.09, jitter: 0.1, tint: '#3f7a3a' });
+  scatterModel('Plant_2', plantSpotsB.map(t => {
+    const H = 0.45 + rng() * 0.5;
+    return { x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / 0.51 };
+  }), { sway: 0.09, jitter: 0.1, tint: '#3f7a3a' });
 }
 
 // 花卉
 {
-  const mat = new THREE.MeshLambertMaterial({ map: flowerTex, alphaTest: 0.4, side: THREE.DoubleSide });
-  makeSway(mat, 0.12);
-  const spots = scatterPositions(rng, 150, { minGap: 1.4 });
-  const items = spots.map(t => ({ x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sx: 0.8 + rng() * 0.7, sy: 0.8 + rng() * 0.7 }));
-  setInstances(new THREE.InstancedMesh(crossPlanes(0.7, 0.7), mat, items.length), items);
+  scatterModel('Flowers', flowerSpots.map(t => {
+    const H = 0.35 + rng() * 0.4;
+    return { x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / 0.83 };
+  }), { sway: 0.1, jitter: 0.08 });
 }
 
-// 岩石（带苔藓顶）
+// 岩石（大块加碰撞）
 {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    p.setXYZ(i, p.getX(i) * (0.8 + rng() * 0.4), p.getY(i) * (0.6 + rng() * 0.4), p.getZ(i) * (0.8 + rng() * 0.4));
-  }
-  geo.computeVertexNormals();
-  const colors = new Float32Array(p.count * 3);
-  const n = geo.attributes.normal, c = new THREE.Color(), moss = new THREE.Color('#5f7d4a'), base = new THREE.Color('#8a8a86');
-  for (let i = 0; i < p.count; i++) {
-    c.copy(base);
-    if (n.getY(i) > 0.45) c.lerp(moss, Math.min(1, (n.getY(i) - 0.45) * 2.4));
-    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const spots = scatterPositions(rng, 55, { minGap: 3, avoidPath: true });
-  const items = spots.map(t => {
-    const s = 0.5 + rng() * 1.8;
-    if (s > 1.2) colliders.push({ x: t.x, z: t.z, r: s * 0.8 });
-    return { x: t.x, y: t.y - s * 0.25, z: t.z, rot: rng() * Math.PI * 2, sx: s, sy: s * 0.8 };
+  const kinds = ['Rock_1', 'Rock_2', 'Rock_3', 'Rock_Moss_1', 'Rock_Moss_2', 'Rock_Moss_3'];
+  const items = rockSpots.map(t => {
+    const H = 0.6 + rng() * 1.7;
+    if (H > 1.4) colliders.push({ x: t.x, z: t.z, r: H * 0.45 });
+    return { x: t.x, y: t.y - H * 0.1, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / 0.88 };
   });
-  setInstances(new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), items.length), items);
+  for (let k = 0; k < kinds.length; k++) {
+    scatterModel(kinds[k], items.filter((_, i) => i % kinds.length === k), { jitter: 0.06 });
+  }
 }
 
-// 空心枯木
+// 枯木与树桩
 {
-  const logGeo = new THREE.CylinderGeometry(1.0, 1.15, 6, 14, 1, true);
-  const logMat = new THREE.MeshLambertMaterial({ map: barkTex, side: THREE.DoubleSide, color: '#8a6a52' });
-  for (const [lx, lz, ry] of [[2, -18, 0.6], [-24, 30, -1.2]]) {
-    const log = new THREE.Mesh(logGeo, logMat);
-    log.rotation.set(0, ry, Math.PI / 2);
-    log.position.set(lx, terrainHeight(lx, lz) + 1.0, lz);
-    scene.add(log);
-    colliders.push({ x: lx, z: lz, r: 1.5 });
-  }
+  scatterModel('WoodLog_Moss', [
+    { x: 2, y: terrainHeight(2, -18), z: -18, rot: 0.6, sy: 1.6, sx: 1.6 },
+    { x: -24, y: terrainHeight(-24, 30), z: 30, rot: -1.2, sy: 1.6, sx: 1.6 },
+  ], { jitter: 0.05 });
+  colliders.push({ x: 2, z: -18, r: 1.5 }, { x: -24, z: 30, r: 1.5 });
+  scatterModel('TreeStump', stumpSpots.slice(0, 3).map(t => {
+    const H = 0.7 + rng() * 0.5;
+    return { x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / 0.62 };
+  }), { jitter: 0.06 });
+  scatterModel('TreeStump_Moss', stumpSpots.slice(3).map(t => {
+    const H = 0.7 + rng() * 0.5;
+    return { x: t.x, y: t.y - 0.05, z: t.z, rot: rng() * Math.PI * 2, sy: H, sx: H / 0.62 };
+  }), { jitter: 0.06 });
+  stumpSpots.forEach(t => colliders.push({ x: t.x, z: t.z, r: 0.6 }));
+}
+
+// 湖面睡莲
+{
+  scatterModel('Lilypad', lilySpots.map(s => ({ ...s, sy: 1.4, sx: 1.4 })), { jitter: 0.05 });
 }
 
 // ---------- 萤火虫 ----------
@@ -396,7 +396,17 @@ let fireflies;
 // ---------- 收集目标：林间光萤 ----------
 const orbs = [];
 {
-  const spots = orbSpots(rng);
+  // 光萤不落在树干/岩石碰撞体内，且彼此保持间距
+  const spots = [];
+  let guard = 0;
+  while (spots.length < ORB_COUNT && guard++ < 30) {
+    for (const s of orbSpots(rng)) {
+      if (spots.length >= ORB_COUNT) break;
+      if (colliders.some(c => Math.hypot(c.x - s.x, c.z - s.z) < c.r + 1.2)) continue;
+      if (spots.some(p => Math.hypot(p.x - s.x, p.z - s.z) < 12)) continue;
+      spots.push(s);
+    }
+  }
   const orbGeo = new THREE.SphereGeometry(0.26, 12, 10);
   const orbMat = new THREE.MeshBasicMaterial({ color: '#fff3b0' });
   spots.forEach((s, i) => {
