@@ -2079,9 +2079,9 @@ function atGate(p){
 function nearbyParkRide(p){
  if(!onGround)return null;
  const rides=[
-  {id:'ferris',name:'摩天轮',x:ferrisWheelCenter.x,z:ferrisWheelCenter.z,r:8,price:20},
-  {id:'carousel',name:'旋转木马',x:carouselCenter.x,z:carouselCenter.z,r:8,price:10},
-  {id:'coaster',name:'过山车',x:coasterCenter.x,z:coasterCenter.z,r:8,price:30}
+  {id:'ferris',name:'摩天轮',x:ferrisWheelCenter.x,z:ferrisWheelCenter.z,r:19,price:20},
+  {id:'carousel',name:'旋转木马',x:carouselCenter.x,z:carouselCenter.z,r:17,price:10},
+  {id:'coaster',name:'过山车',x:coasterCenter.x,z:coasterCenter.z,r:37,price:30}
  ];
  return rides.find(ride=>distanceTo(p,ride.x,ride.z)<ride.r)||null;
 }
@@ -2089,7 +2089,7 @@ let activeParkRide=null;
 function startParkRide(ride){
  if(expedition.coins<ride.price){showNotice(`乘坐${ride.name}需要 ${ride.price} 金币，你还差 ${ride.price-expedition.coins} 金币。`);return;}
  expedition.coins-=ride.price;saveExpedition();refreshStatus();
- activeParkRide={...ride,start:performance.now()/1000,duration:ride.id==='coaster'?22:18};
+ activeParkRide={...ride,start:time,duration:ride.id==='coaster'?22:18};
  keys.clear();
  showNotice(`已购票！正在体验${ride.name}，游玩结束会自动下车。`);
 }
