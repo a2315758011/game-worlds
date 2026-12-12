@@ -8,3 +8,4 @@
 2026-12-13 | 灵光 | 新内容 | 新增 17 只动物宠物展品：Quaternius 动物包（猫、狗、哈巴狗、赤狐、狼、小鸟、小鸡、老鹰、猪、绵羊、奶牛、马、羊驼、斑马、小鱼、食人鱼、鲸鱼），均带骨骼动画；FBX 转 GLB 入库 game-assets（packs/quaternius-animal-pets），素材源提交号升至 d5471ae
 2026-12-13 | 灵光 | 新内容 | 夜间素材采集：新增6个CC0动画角色包55只模型入库game-assets（KayKit骷髅×4各95段动作、Kenney方块人×18各27段、墓地怪物×5各32段、迷你小人×12各32段、Quaternius终极动画角色×10各17段、末日求生角色×6含德牧巴哥各11-20段，合计约51MB）；素材源提交号切至11e5006，展品总数139→194
 2026-12-13 | 灵光 | 新内容 | 新增 53 件 3D 机关与陷阱展品：从 3DAssets.dev 的 Animated Mechanisms Kit（动画机关套件）与 Dungeon Room Builder（地牢建造套件）精选——地刺陷阱、落石压碎机、摆动斧刃、滚石、飞镖墙、旋转刺柱、轨道圆锯、火焰喷口、压力板、拉杆、齿轮组、曲柄活塞、各类门闸（铰链门/卷帘门/虹膜防爆门/平移门/吊桥/升降闸门/铁栅门）、囚笼、宝箱、火把火盆等，全部 CC0 镜像入库 game-assets（packs/animated-mechanisms-picks，1.25 MB，逐件记录来源页与 SHA-256）；素材源提交号切至 85a1c2d
+2026-12-13 | 灵光 | bug修复 | jsDelivr 对超 50MB 仓库部分文件返回 403（Package size exceeded），博物馆主路切换为 GitHub raw 直连（CORS 已核验），jsDelivr 降为兜底；素材源提交号升至 5fa0569
