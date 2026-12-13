@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=16';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=17';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -841,6 +841,12 @@ function consumeEvents() {
         // 取还没有视图的那颗阳光，避免同帧多颗时视图错位产生"看得见点不着"的孤儿阳光
         const s = game.suns.find(x => !entities.suns.has(x.id));
         if (s) spawnSunView(s);
+        // 向日葵产的阳光：本体做一个"抛"的动作（后仰再向前甩头）
+        if (!ev.fromSky) {
+          const col = Math.floor(ev.x), row = Math.floor(ev.z);
+          const pe = [...entities.plants.values()].find(x => x.data.type === 'sunflower' && x.data.row === row && x.data.col === col);
+          if (pe) pe.throwT = 0.5;
+        }
         break;
       }
       case 'sunCollected': removeSunView(ev.id); sfx.collect(); break;
@@ -956,22 +962,21 @@ function pointerToLawn(e) {
 }
 
 function collectSunsNear(e, radius) {
-  // 收集点击/划过位置附近的所有阳光：直接命中或距离在半径内都算
+  // 收集点击/划过位置附近的所有阳光：按落点水平距离算，radius=1.5约覆盖3×3格
   pointerNDC(e);
   raycaster.setFromCamera(pointer, camera);
+  const pt = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(lawnPlane, pt)) {
+    // 没打到草地（点到天上了）：取射线前方一点近似
+    pt.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 8);
+  }
   const ids = [];
   for (const [id, e2] of entities.suns) {
-    if (raycaster.intersectObject(e2.model, true).length) { ids.push(id); continue; }
-    const d = hitPointDistance(raycaster, e2.model.position);
-    if (d < radius) ids.push(id);
+    const p = e2.model.position;
+    if (Math.hypot(p.x - pt.x, p.z - pt.z) < radius) ids.push(id);
   }
   for (const id of ids) game.collectSun(id);
   return ids.length;
-}
-function hitPointDistance(raycaster, pos) {
-  const v = pos.clone().sub(raycaster.ray.origin);
-  const t = v.dot(raycaster.ray.direction);
-  return t < 0 ? 1e9 : v.clone().sub(raycaster.ray.direction.clone().multiplyScalar(t)).length();
 }
 
 renderer.domElement.addEventListener('pointermove', e => {
@@ -1029,11 +1034,11 @@ renderer.domElement.addEventListener('pointerdown', e => {
       hoverTile.visible = false;
       return;
     }
-    collectSunsNear(e, 0.9);
+    collectSunsNear(e, 1.5);
     return;
   }
   // 点一下，附近一小片的阳光全收走
-  if (collectSunsNear(e, 1.2) > 0) return;
+  if (collectSunsNear(e, 1.5) > 0) return;
   const hit = pointerToLawn(e);
   if (!hit) return;
   if (shovelMode) {
@@ -1049,7 +1054,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 renderer.domElement.addEventListener('pointermove', e => {
   if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && activePointers.size >= 2) { updatePinch(); return; }
-  if (dragging && game && game.state === 'playing') collectSunsNear(e, 0.7);
+  if (dragging && game && game.state === 'playing') collectSunsNear(e, 0.9);
 });
 const stopDrag = e => {
   if (e && e.pointerId != null) activePointers.delete(e.pointerId);
@@ -1334,6 +1339,13 @@ function animate() {
     }
     if (p.type === 'sunflower' && e.model.userData.head) {
       e.model.userData.head.rotation.y = Math.sin(game.time * 1.2 + id) * 0.3;
+      // 抛阳光动作：先后仰蓄力，再向前甩头把阳光抛出去
+      if (e.throwT > 0) {
+        e.throwT -= dt;
+        const t = 1 - Math.max(0, e.throwT) / 0.5;
+        e.model.userData.head.rotation.x = t < 0.4 ? -0.9 * (t / 0.4) : -0.9 + 1.5 * ((t - 0.4) / 0.6);
+        if (e.throwT <= 0) e.model.userData.head.rotation.x = 0;
+      }
     }
     if (p.type === 'wallnut') {
       // 损伤表现：血量越低整体越矮（沉入地里），快死时几乎消失
@@ -1431,7 +1443,10 @@ function animate() {
   for (const [id, e] of entities.suns) {
     const s = e.data;
     e.phase += dt * 2;
-    if (s.fromSky && e.model.position.y > 0.9) e.model.position.y -= dt * 2.2;
+    if (s.tossed && !s.settled) {
+      // 抛掷中的阳光跟随逻辑位置飞抛物线
+      e.model.position.set(s.x, s.y, s.z);
+    } else if (s.fromSky && e.model.position.y > 0.9) e.model.position.y -= dt * 2.2;
     e.model.position.y += Math.sin(e.phase) * 0.002;
     e.model.rotation.y += dt * 1.5;
     const blink = s.life < 3 ? (Math.sin(game.time * 10) > 0 ? 1 : 0.3) : 1;

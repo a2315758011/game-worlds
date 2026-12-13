@@ -214,8 +214,16 @@ class Game {
     return s.value;
   }
 
-  spawnSun(x, y, z, fromSky) {
-    this.suns.push({ id: this.sunId++, x, y, z, value: 25, life: fromSky ? 12 : 9, fromSky, fallTo: fromSky ? 0.4 : y });
+  spawnSun(x, y, z, fromSky, toss) {
+    const s = { id: this.sunId++, x, y, z, value: 25, life: fromSky ? 12 : 9, fromSky, fallTo: fromSky ? 0.4 : y };
+    if (toss) {
+      // 向日葵抛掷：向右前方抛物线飞出，落在本格或右隔一格内
+      s.tossed = true;
+      s.settled = false;
+      s.vx = 0.25 + this.rng() * 0.65;
+      s.vy = 2.2;
+    }
+    this.suns.push(s);
     this.emit('sunSpawned', { x, y, z, fromSky });
   }
 
@@ -282,6 +290,13 @@ class Game {
     // 阳光存活
     for (const s of [...this.suns]) {
       s.life -= dt;
+      if (s.tossed && !s.settled) {
+        // 抛物线飞行：重力下坠，落到草面就停
+        s.vy -= 6 * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y <= 0.35 && s.vy < 0) { s.y = 0.35; s.settled = true; s.vx = 0; s.vy = 0; }
+      }
       if (s.life <= 0) { this.suns.splice(this.suns.indexOf(s), 1); this.emit('sunExpired', { id: s.id }); }
     }
 
@@ -347,7 +362,7 @@ class Game {
         if (p.fireT >= def.sunEvery && p.t >= def.firstSun - 0.01) {
           if (p.fireT >= (p.nextSun || def.firstSun)) {
             p.nextSun = def.sunEvery;
-            this.spawnSun(p.col + 0.5, 1.2, p.row + 0.5, false);
+            this.spawnSun(p.col + 0.5, 1.2, p.row + 0.5, false, true);
             p.fireT = 0;
           }
         }
