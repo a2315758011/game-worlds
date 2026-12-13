@@ -59,7 +59,7 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { clone as skeletonClone } from './utils/SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
-// 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
+// 素材统一从 game-assets 中央仓库取：GitHub raw 主路，jsDelivr 兜底
 const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/09f5fcaa2f33cb529c382ee0fc8c9335955302ae';
 const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@09f5fcaa2f33cb529c382ee0fc8c9335955302ae';
 async function fetchAsset(path){
