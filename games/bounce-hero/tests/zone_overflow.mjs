@@ -15,7 +15,7 @@ const zoneSets = zones.map(z => new Set(z.map(p => p.join(','))));
 function makeG(blocks, mode, myIdx = 0) {
   return {
     blocks, pending: [], gold: 0, rng: () => 0.42, // 固定随机，取池子中间偏前的格子
-    mp: { on: false, coop: mode === 'coop', dual: mode === 'dual', myIdx, client: null },
+    mp: { on: mode === 'mp', coop: mode === 'coop', dual: mode === 'dual', myIdx, client: null },
     cmap: map,
   };
 }
@@ -82,11 +82,16 @@ run = fn(makeG([], 'mp', 0), zones, zoneSets, map);
 ok(run.canPlaceAt(0, 0) === true, '1V1·自己区域有空位：自己格子可摆');
 ok(run.canPlaceAt(2, 0) === false, '1V1·自己区域有空位：对手格子不可摆');
 
-// 8. 1V1：自己区域满 → 溢出到对手区域（此前全堆待选栏）
+// 8. 1V1（2026-12-13 用户反馈）：自己区域满 → 不再往对手区域塞，直接进待选栏
 run = fn(makeG([block(0, 0), block(1, 0)], 'mp', 0), zones, zoneSets, map);
-ok(run.canPlaceAt(2, 0) === true, '1V1·自己区域满：对手格子可摆（溢出）');
+ok(run.canPlaceAt(2, 0) === false, '1V1·自己区域满：对手格子不可摆');
+ok(run.placeCard({ ...card }) === 'pending', '1V1·自己区域满：抽卡进待选栏');
+
+// 9. 单机自定义图（2026-12-13）：保留多区域溢出，自己满后落其他区域
+run = fn(makeG([block(0, 0), block(1, 0)], 'dual', 0), zones, zoneSets, map);
+ok(run.canPlaceAt(2, 0) === true, '单机图·自己区域满：其他区域格子可摆');
 const where5 = run.placeCard({ ...card });
-ok(where5 === 'field' && run.G.blocks.some(b => b.col === 2 || b.col === 3), '1V1·自己区域满：抽卡落进对手区域');
+ok(where5 === 'field' && run.G.blocks.some(b => b.col === 2 || b.col === 3), '单机图·自己区域满：抽卡落其他区域');
 
 console.log(fail === 0 ? `溢出校验 PASS（${pass}项）` : `溢出校验 FAIL（${fail}项）`);
 process.exit(fail === 0 ? 0 : 1);

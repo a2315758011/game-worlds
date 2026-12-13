@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, UNLOCK_SCHEDULE, GRID_ROWS, GRID_COLS } from './core.js?v=11';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=12';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -388,6 +388,15 @@ hoverTile.position.y = 0.02;
 hoverTile.visible = false;
 scene.add(hoverTile);
 
+/* 教程目标格高亮（脉冲发光，告诉玩家往哪种） */
+const tutorialTile = new THREE.Mesh(
+  new THREE.BoxGeometry(1.06, 0.18, 1.06),
+  new THREE.MeshBasicMaterial({ color: 0xffe23b, transparent: true, opacity: 0.45 })
+);
+tutorialTile.position.y = 0.03;
+tutorialTile.visible = false;
+scene.add(tutorialTile);
+
 /* ================= 植物模型 ================= */
 function buildPlantModel(type) {
   const g = new THREE.Group();
@@ -427,6 +436,25 @@ function buildPlantModel(type) {
       vox(g, 0.1, 0.14, 0.05, -0.14, 0.62, 0.32, 0x3e2723);
       vox(g, 0.1, 0.14, 0.05, 0.14, 0.62, 0.32, 0x3e2723);
       vox(g, 0.26, 0.06, 0.05, 0, 0.42, 0.32, 0x3e2723);
+      // 损伤三档（照原作：满血完好 → 血量≤2/3 出现裂纹 → ≤1/3 裂得快碎）
+      const crack1 = new THREE.Group();
+      vox(crack1, 0.05, 0.32, 0.05, -0.1, 0.78, 0.33, 0x4a3119);
+      vox(crack1, 0.05, 0.24, 0.05, 0.16, 0.5, 0.33, 0x4a3119);
+      vox(crack1, 0.24, 0.05, 0.05, 0.04, 0.62, 0.335, 0x4a3119);
+      crack1.visible = false;
+      g.add(crack1);
+      const crack2 = new THREE.Group();
+      vox(crack2, 0.05, 0.42, 0.05, 0.05, 0.86, 0.33, 0x2b1d0e);
+      vox(crack2, 0.05, 0.36, 0.05, -0.24, 0.46, 0.33, 0x2b1d0e);
+      vox(crack2, 0.05, 0.3, 0.05, 0.25, 0.34, 0.33, 0x2b1d0e);
+      vox(crack2, 0.32, 0.05, 0.05, -0.06, 0.28, 0.335, 0x2b1d0e);
+      vox(crack2, 0.28, 0.05, 0.05, 0.12, 0.72, 0.335, 0x2b1d0e);
+      vox(crack2, 0.05, 0.3, 0.05, 0.34, 0.6, 0.12, 0x2b1d0e);   // 侧面裂纹
+      vox(crack2, 0.05, 0.26, 0.05, -0.34, 0.55, -0.1, 0x2b1d0e); // 背面裂纹
+      crack2.visible = false;
+      g.add(crack2);
+      g.userData.crack1 = crack1;
+      g.userData.crack2 = crack2;
       break;
     }
     case 'cherrybomb': {
@@ -646,7 +674,7 @@ function selectCard(type) {
   if (!game || game.state !== 'playing') return;
   if (!game.isUnlocked(type)) {
     sfx.click();
-    showToast(game.tutorial && !game.tutorial.done ? '先完成教程步骤再选它' : `该植物第 ${UNLOCK_SCHEDULE[type]} 波解锁`);
+    showToast('先完成教程步骤再选它');
     return;
   }
   sfx.click();
@@ -666,9 +694,7 @@ function updateCards() {
     el.classList.toggle('selected', selectedCard === type);
     el.classList.toggle('disabled', !afford);
     el.classList.toggle('locked', locked);
-    el.querySelector('.lock').textContent = locked
-      ? (game.tutorial && !game.tutorial.done ? '🔒' : `🔒第${UNLOCK_SCHEDULE[type]}波`)
-      : '';
+    el.querySelector('.lock').textContent = locked ? '🔒' : '';
     const cdEl = el.querySelector('.cd');
     if (cd > 0) {
       cdEl.style.display = 'block';
@@ -687,10 +713,16 @@ function showToast(text) {
 }
 
 /* ---- 新手教程 UI（第一波即教程） ---- */
+function showTutorialTile(target) {
+  if (!target) return;
+  tutorialTile.position.set(target.col + 0.5, 0.03, target.row + 0.5);
+  tutorialTile.visible = true;
+}
 function syncTutorial() {
   const t = game && game.tutorial;
   const active = !!(t && !t.done && game.state === 'playing');
   tutorialSpot.style.display = 'none';
+  tutorialTile.visible = false;
   tutorialTip.style.display = active ? 'block' : 'none';
   tutorialSkip.style.display = active ? 'block' : 'none';
   if (!active) return;
@@ -698,10 +730,12 @@ function syncTutorial() {
     tutorialTip.textContent = `先收集阳光：点击空中发光的太阳（${t.collected}/3）`;
   } else if (t.step === 'plant_sunflower') {
     spotOn(cardEls.sunflower);
-    tutorialTip.textContent = '点击向日葵卡片，再点草地种下';
+    showTutorialTile(t.target);
+    tutorialTip.textContent = '点击向日葵卡片，再点发光的格子种下';
   } else if (t.step === 'plant_peashooter') {
     spotOn(cardEls.peashooter);
-    tutorialTip.textContent = '很好！点击豌豆射手卡片，种在向日葵旁边';
+    showTutorialTile(t.target);
+    tutorialTip.textContent = '很好！点击豌豆射手卡片，种在旁边发光的格子上';
   }
 }
 function spotOn(el) {
@@ -842,12 +876,6 @@ function consumeEvents() {
       case 'mowerGo': sfx.mower(); break;
       case 'waveStart': sfx.wave(ev.bigWave); showWaveBanner(ev); break;
       case 'cherryFuse': break;
-      case 'cardsUnlocked': {
-        const names = ev.types.map(t => PLANTS[t].name).join('、');
-        showToast(`🌱 新植物解锁：${names}`);
-        sfx.collect();
-        break;
-      }
       case 'tutorialStep': syncTutorial(); break;
       case 'tutorialDone': {
         localStorage.setItem(SAVE_KEY + '-tutorial', '1');
@@ -1127,7 +1155,7 @@ function saveRun() {
     plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun })),
     zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
-    tutorial: game.tutorial ? { step: game.tutorial.step, collected: game.tutorial.collected, done: game.tutorial.done } : null,
+    tutorial: game.tutorial ? { step: game.tutorial.step, collected: game.tutorial.collected, done: game.tutorial.done, target: game.tutorial.target } : null,
   };
   try { localStorage.setItem(SAVE_KEY + '-run', JSON.stringify(data)); } catch (e) { /* 忽略 */ }
 }
@@ -1227,6 +1255,12 @@ function animate() {
     }
     if (p.type === 'sunflower' && e.model.userData.head) {
       e.model.userData.head.rotation.y = Math.sin(game.time * 1.2 + id) * 0.3;
+    }
+    if (p.type === 'wallnut') {
+      // 三档损伤外观：>2/3 完好，≤2/3 出裂纹，≤1/3 裂得快碎
+      const r = p.hp / p.maxHp;
+      if (e.model.userData.crack1) e.model.userData.crack1.visible = r <= 2 / 3;
+      if (e.model.userData.crack2) e.model.userData.crack2.visible = r <= 1 / 3;
     }
     if (p.type === 'potatomine') {
       const light = e.model.userData.mineLight;
@@ -1358,6 +1392,11 @@ function animate() {
   if (bannerT > 0) {
     bannerT -= dt;
     if (bannerT <= 0) $('wave-banner').style.opacity = '0';
+  }
+
+  /* 教程目标格脉冲发光 */
+  if (tutorialTile.visible) {
+    tutorialTile.material.opacity = 0.35 + Math.sin(clock.elapsedTime * 5) * 0.18;
   }
 
   /* 相机轻微呼吸感 */

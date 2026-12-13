@@ -190,11 +190,13 @@ function canPlaceAt(col, row) {
     return !myZoneHasRoom() && cmapZoneSets.some(zz => zz !== z && zz.has(col + ',' + row));
   }
   if (G.cmap && Array.isArray(G.cmap.playerAreas) && G.cmap.playerAreas.length) {
-    // 画了玩家区域的图：优先自己区域；自己区域满了同样溢出到其他玩家区域
-    // （2026-12-12 用户反馈：1V1自己区域满后抽卡全堆待选栏，对手区域空着却不让放）
+    // 画了玩家区域的图：优先自己区域。
+    // 对战模式（1V1，含人机）自己区域满后不再往对手区域塞，直接进待选栏
+    // （2026-12-13 用户反馈：方块会装到对手王家傲区域里）；单机自定义图保留多区域溢出
     const z = cmapZoneSets[G.mp.myIdx];
     if (!z) return cmapZoneSets.some(zz => zz.has(col + ',' + row));
     if (z.has(col + ',' + row)) return true;
+    if (G.mp.on) return false;
     return !myZoneHasRoom() && cmapZoneSets.some(zz => zz !== z && zz.has(col + ',' + row));
   }
   if (!G.cmap || !G.cmap.towerCells || !G.cmap.towerCells.length) return true;
@@ -930,6 +932,21 @@ function loop(now) {
       }
     }
   }
+  }
+  // 球逃逸保险丝（2026-12-13 用户反馈：球可能穿墙飞出玩家区域外）：不管哪张图、哪种模式，
+  // 每帧检查每颗球——出场地或不在主人区域内，立即拉回主人区域随机格重置位置和速度
+  for (const b of G.balls) {
+    const outField = b.x < 0 || b.x > MC() || b.y < 0 || b.y > MR();
+    const zone = cmapZones.length && b.owner != null ? cmapZones[b.owner] : null;
+    let escaped = outField;
+    if (!escaped && zone && zone.length) {
+      const col = Math.floor(b.x), row = Math.floor(b.y);
+      escaped = !zone.some(p => p[0] === col && p[1] === row);
+    }
+    if (escaped) {
+      const nb = buffedLaunch(G.rng, zone && zone.length ? zone : null);
+      b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
+    }
   }
   // 弹珠在主人区域内随机换位：间隔可由地图配置（编辑器「球换位间隔」），0=不换位；老地图默认10秒
   if (cmapZones.length) {
@@ -2368,7 +2385,44 @@ function coopApplySnapshot(msg) {
 // ---------- 启动 ----------
 loadSave();
 // 测试钩子：URL 带 ?debug=1 时暴露内部状态，供自动游玩测试读取（不影响正常游玩）
-if (new URLSearchParams(location.search).has('debug')) window.__G = G;
+if (new URLSearchParams(location.search).has('debug')) {
+  window.__G = G;
+  // 逃逸探针（2026-12-13 用户反馈「球能卡bug飞出玩家区域外」）：拉满攻速快进，
+  // 逐子步检查每颗弹珠是否离开主人区域或场地，返回前几条逃逸样本（空数组=无逃逸）
+  // 塞满塔压力场景：把主人区域摆满塔（留 n 格），供逃逸探针复现方块推挤
+  window.__fillZone = (keep = 3) => {
+    const z = cmapZoneSets[G.mp.myIdx];
+    if (!z) return 0;
+    const cells = [...z].map(k => k.split(',').map(Number));
+    const empty = new Set(cells.slice(0, keep).map(p => p.join(',')));
+    let n = 0;
+    for (const [c, r] of cells) if (!empty.has(c + ',' + r) && !G.blocks.some(b => b.col === c && b.row === r)) { G.blocks.push({ col: c, row: r, type: 'archer', rarity: 0, star: 1, cd: 0 }); n++; }
+    return n;
+  };
+  window.__escapeProbe = (frames = 3600) => {
+    const out = [];
+    const savedSpeed = G.buffs.speed;
+    G.buffs.speed = 25;
+    for (let f = 0; f < frames && out.length < 5; f++) {
+      const dt = 1 / 60;
+      const chillK = G.chillT > 0 ? 0.7 : 1;
+      const maxMove = BALL_SPEED * (1 + 0.08 * G.buffs.speed) * dt * chillK;
+      const sub = Math.max(1, Math.ceil(maxMove / 0.2));
+      const sdt = dt / sub;
+      for (let s = 0; s < sub && out.length < 5; s++) {
+        for (const b of G.balls) {
+          stepBall(b, sdt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
+          const inField = b.x >= 0 && b.x <= MC() && b.y >= 0 && b.y <= MR();
+          const z = b.owner != null ? cmapZoneSets[b.owner] : null;
+          const inZone = !z || z.has(Math.floor(b.x) + ',' + Math.floor(b.y));
+          if (!inField || !inZone) out.push({ f, x: +b.x.toFixed(3), y: +b.y.toFixed(3), inField, inZone, owner: b.owner });
+        }
+      }
+    }
+    G.buffs.speed = savedSpeed;
+    return out;
+  };
+}
 $('muteBtn').textContent = G.muted ? '🔇' : '🔊';
 refreshMenuStats();
 renderDeckPicker(); // 五球阵容选择（2026-12-06 P0）

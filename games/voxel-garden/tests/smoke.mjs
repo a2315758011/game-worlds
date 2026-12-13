@@ -1,5 +1,5 @@
 /* 逻辑冒烟测试：node tests/smoke.mjs */
-import { Game, PLANTS, LEVEL, UNLOCK_SCHEDULE, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
+import { Game, PLANTS, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
 
 let passed = 0, failed = 0;
 function ok(cond, msg) {
@@ -198,22 +198,16 @@ section('读报僵尸狂暴');
   ok(z.speed > 0.4, '狂暴后速度提升');
 }
 
-/* ---------- 渐进解锁 ---------- */
-section('渐进解锁');
+/* ---------- 教程外全解锁 ---------- */
+section('教程外全解锁');
 {
   const g = new Game({ rng: mulberry32(42), tutorial: false });
   g.events.length = 0;
-  ok(g.isUnlocked('sunflower') && g.isUnlocked('peashooter'), '开局解锁向日葵和豌豆');
-  ok(!g.isUnlocked('wallnut'), '开局未解锁坚果墙');
+  for (const type of Object.keys(PLANTS)) {
+    ok(g.isUnlocked(type), `教程外 ${PLANTS[type].name} 开局即可用`);
+  }
   g.sun = 1000;
-  ok(g.plant('wallnut', 0, 0) === null, '未解锁卡片不能种植');
-  g.waveIndex = 1; // 第 2 波开始
-  ok(g.isUnlocked('wallnut'), '第 2 波解锁坚果墙');
-  g.waveIndex = 4;
-  ok(g.isUnlocked('snowpea') && !g.isUnlocked('chomper'), '第 5 波解锁寒冰，第 6 波才解锁大嘴花');
-  ok(Object.keys(UNLOCK_SCHEDULE).length === Object.keys(PLANTS).length, '解锁表覆盖全部植物');
-  const g2 = new Game({ rng: mulberry32(42), tutorial: false, unlockAll: true });
-  ok(g2.isUnlocked('chomper'), 'unlockAll 跳过解锁限制');
+  ok(g.plant('wallnut', 0, 0) !== null, '开局就能种坚果墙');
 }
 
 /* ---------- 新手教程 ---------- */
@@ -229,9 +223,11 @@ section('新手教程');
   for (let i = 0; i < 3; i++) g.spawnSun(1.5, 1, 1.5, false);
   for (const s of [...g.suns]) g.collectSun(s.id);
   ok(g.tutorial.step === 'plant_sunflower', '收满 3 颗进入种向日葵步骤');
+  ok(g.tutorial.target && g.tutorial.target.row === 2 && g.tutorial.target.col === 3, '种向日葵步骤有目标格');
   g.sun = 1000;
   g.plant('sunflower', 0, 0);
   ok(g.tutorial.step === 'plant_peashooter', '种下向日葵进入种豌豆步骤');
+  ok(g.tutorial.target && g.tutorial.target.row === 2 && g.tutorial.target.col === 4, '种豌豆步骤目标格换到旁边');
   g.plant('peashooter', 0, 1);
   ok(g.tutorial.done, '种下豌豆完成教程');
   ok(g.events.some(e => e.type === 'tutorialDone' && !e.skipped), '发出教程完成事件');
@@ -248,6 +244,17 @@ section('新手教程');
   // 关闭教程选项
   const g3 = new Game({ rng: mulberry32(42), tutorial: false });
   ok(g3.tutorial === null, '关闭教程选项不创建教程状态');
+  // 教程后第一波僵尸从教程种植行出现
+  const g4 = new Game({ rng: mulberry32(42), tutorial: true });
+  g4.events.length = 0;
+  g4.skipTutorial();
+  g4.waveTimer = 0.05;
+  for (let i = 0; i < 100 && g4.zombies.length === 0; i++) g4.step(0.1);
+  ok(g4.zombies.length > 0 && g4.zombies[0].row === 2, '教程后第一波僵尸从教程行出现');
+  const g5 = new Game({ rng: mulberry32(42), tutorial: false });
+  g5.waveTimer = 0.05;
+  for (let i = 0; i < 100 && g5.zombies.length === 0; i++) g5.step(0.1);
+  ok(g5.zombies.length > 0, '无教程局第一波正常出怪');
 }
 
 /* ---------- 确定性 ---------- */

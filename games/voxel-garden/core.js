@@ -49,12 +49,6 @@ const LEVEL = {
   skySunEvery: 7.5,   // 天降阳光间隔
 };
 
-/* 渐进解锁：第 X 波开始时解锁该植物（第 1 波 = 开局可用） */
-const UNLOCK_SCHEDULE = {
-  sunflower: 1, peashooter: 1,
-  wallnut: 2, potatomine: 3, cherrybomb: 4, snowpea: 5, chomper: 6,
-};
-
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -89,21 +83,17 @@ class Game {
     this.zombieId = 1;
     this.plantId = 1;
     this.bestWave = opts.bestWave || 0;
-    this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过渐进解锁
+    this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过教程锁卡
     /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → done */
-    this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false } : null;
+    this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false, target: null } : null;
     this.hintedShooter = false;
     this.hintedBigWave = false;
-    this.notifiedUnlocks = new Set();
-    for (const type of Object.keys(UNLOCK_SCHEDULE)) {
-      if (this.isUnlocked(type)) this.notifiedUnlocks.add(type);
-    }
     this.emit('start', {});
   }
 
   emit(type, data) { this.events.push(Object.assign({}, data, { type })); }
 
-  /* ---------- 渐进解锁 ---------- */
+  /* ---------- 教程锁卡（仅教程期间，教程外全部可用） ---------- */
   isUnlocked(type) {
     if (this.unlockAll) return true;
     if (this.tutorial && !this.tutorial.done) {
@@ -111,20 +101,7 @@ class Game {
       if (type === 'peashooter') return this.tutorial.step === 'plant_peashooter';
       return false;
     }
-    const w = UNLOCK_SCHEDULE[type] || 1;
-    if (this.waveIndex < 0) return w <= 1;
-    return this.waveIndex + 1 >= w;
-  }
-
-  notifyUnlocks() {
-    const fresh = [];
-    for (const type of Object.keys(UNLOCK_SCHEDULE)) {
-      if (!this.notifiedUnlocks.has(type) && this.isUnlocked(type)) {
-        this.notifiedUnlocks.add(type);
-        fresh.push(type);
-      }
-    }
-    if (fresh.length) this.emit('cardsUnlocked', { types: fresh });
+    return true;
   }
 
   /* ---------- 种植 / 铲除 ---------- */
@@ -154,7 +131,8 @@ class Game {
     if (this.tutorial && !this.tutorial.done) {
       if (this.tutorial.step === 'plant_sunflower' && type === 'sunflower') {
         this.tutorial.step = 'plant_peashooter';
-        this.emit('tutorialStep', { step: this.tutorial.step });
+        this.tutorial.target = { row: 2, col: 4 };
+        this.emit('tutorialStep', { step: this.tutorial.step, target: this.tutorial.target });
       } else if (this.tutorial.step === 'plant_peashooter' && type === 'peashooter') {
         this.finishTutorial(false);
       }
@@ -185,7 +163,8 @@ class Game {
       this.tutorial.collected++;
       if (this.tutorial.collected >= 3) {
         this.tutorial.step = 'plant_sunflower';
-        this.emit('tutorialStep', { step: this.tutorial.step });
+        this.tutorial.target = { row: 2, col: 3 };
+        this.emit('tutorialStep', { step: this.tutorial.step, target: this.tutorial.target });
       }
     }
     return s.value;
@@ -270,7 +249,9 @@ class Game {
         for (const item of [...w.queue]) {
           if (w.t >= item.delay) {
             w.queue.splice(w.queue.indexOf(item), 1);
-            this.spawnZombie(item.type, Math.floor(this.rng() * GRID_ROWS));
+            // 教程后的第一波：僵尸固定从教程种植行出现，让豌豆射手学以致用
+            const row = (this.tutorial && this.waveIndex === 0) ? 2 : Math.floor(this.rng() * GRID_ROWS);
+            this.spawnZombie(item.type, row);
           }
         }
         if (w.queue.length === 0) this.waveSpawning = null;
@@ -284,7 +265,6 @@ class Game {
           this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z })), t: 0 };
           this.waveTimer = this.level.waveBreak;
           this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length });
-          this.notifyUnlocks();
           if (wave.bigWave && !this.hintedBigWave) {
             this.hintedBigWave = true;
             this.emit('hint', { key: 'bigWave' });
@@ -453,4 +433,4 @@ class Game {
   }
 }
 
-export { Game, PLANTS, ZOMBIES, LEVEL, UNLOCK_SCHEDULE, GRID_ROWS, GRID_COLS, mulberry32 };
+export { Game, PLANTS, ZOMBIES, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 };
