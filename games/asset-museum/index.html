@@ -50,6 +50,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
+import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
@@ -88,6 +89,7 @@ const loader=new GLTFLoader();
 const draco=new DRACOLoader();
 draco.setDecoderPath('./vendor/draco/');
 loader.setDRACOLoader(draco);
+loader.setMeshoptDecoder(MeshoptDecoder);
 const exhibits=[];let total=0,done=0;
 const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
 const sounds={};
