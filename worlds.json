@@ -58,7 +58,7 @@
         "联机UGC"
       ],
       "mode": "单人 / 联机",
-      "featured": true
+      "featured": false
     },
     {
       "num": 4,
@@ -178,7 +178,7 @@
         "多人小岛"
       ],
       "mode": "单人 / 多人",
-      "featured": true
+      "featured": false
     },
     {
       "num": 10,
@@ -421,7 +421,7 @@
         "Boss冒险"
       ],
       "mode": "单人",
-      "featured": true
+      "featured": false
     },
     {
       "num": 22,
@@ -484,7 +484,7 @@
         "WF2世界种子"
       ],
       "mode": "创造 / 探索 / 种子分享",
-      "featured": true
+      "featured": false
     },
     {
       "num": 25,
