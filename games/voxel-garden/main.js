@@ -724,7 +724,8 @@ function consumeEvents() {
         break;
       }
       case 'sunSpawned': {
-        const s = game.suns[game.suns.length - 1];
+        // 取还没有视图的那颗阳光，避免同帧多颗时视图错位产生"看得见点不着"的孤儿阳光
+        const s = game.suns.find(x => !entities.suns.has(x.id));
         if (s) spawnSunView(s);
         break;
       }
@@ -795,16 +796,15 @@ function pointerToLawn(e) {
   return { row, col, world: pt };
 }
 
-function pointerToSun(e, directOnly) {
+function pointerToSun(e, radius) {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  let best = null, bestD = 1.2;
+  let best = null, bestD = radius ?? 1.2;
   for (const [id, e2] of entities.suns) {
     const hit = raycaster.intersectObject(e2.model, true);
     if (hit.length) { best = id; break; }
-    if (directOnly) continue; // 直接命中模式：不做近距离吸附
     const d = hitPointDistance(raycaster, e2.model.position);
     if (d < bestD) { bestD = d; best = id; }
   }
@@ -829,17 +829,17 @@ renderer.domElement.addEventListener('pointermove', e => {
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
-  // 选中卡片时种植优先：阳光只有被直接点中才收集，避免种植物被旁边的阳光截胡
+  // 选中卡片时种植优先；没种上（点到草地外或格子被占）就顺手收阳光，收阳光判定圈收窄到0.8
   if (selectedCard) {
-    const directSun = pointerToSun(e, true);
-    if (directSun !== null) { game.collectSun(directSun); return; }
     const lawnHit = pointerToLawn(e);
-    if (!lawnHit) return;
-    if (game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
+    if (lawnHit && game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
       selectedCard = null;
       updateCards();
       hoverTile.visible = false;
+      return;
     }
+    const nearSun = pointerToSun(e, 0.8);
+    if (nearSun !== null) { game.collectSun(nearSun); return; }
     return;
   }
   // 1) 优先收集阳光
@@ -1146,8 +1146,10 @@ animate();
 window.__vg = {
   get game() { return game; },
   get entities() { return entities; },
+  get camera() { return camera; },
   startGame,
   selectCard,
   saveRun,
+  consumeEvents,
   stats: () => stats,
 };
