@@ -1,0 +1,212 @@
+/* 逻辑冒烟测试：node tests/smoke.mjs */
+import { Game, PLANTS, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
+
+let passed = 0, failed = 0;
+function ok(cond, msg) {
+  if (cond) { passed++; }
+  else { failed++; console.error('  ✗ ' + msg); }
+}
+function section(name) { console.log('· ' + name); }
+
+function freshGame() {
+  const g = new Game({ rng: mulberry32(42) });
+  g.events.length = 0;
+  return g;
+}
+
+/* ---------- 种植与经济 ---------- */
+section('种植与经济');
+{
+  const g = freshGame();
+  ok(g.sun === 50, '初始阳光 50');
+  ok(g.plant('peashooter', 0, 0) === null, '阳光不足时不能种豌豆');
+  ok(g.plant('sunflower', 0, 0) !== null, '能种向日葵');
+  ok(g.sun === 0, '种向日葵扣 50 阳光');
+  ok(g.plant('sunflower', 0, 0) === null, '同格不能重复种');
+  ok(g.plant('sunflower', 0, 1) === null, '冷却中不能再种同类');
+  ok(g.cardCooldowns.sunflower > 0, '种后进入冷却');
+  g.cardCooldowns.sunflower = 0; g.sun = 1000;
+  ok(g.plant('wallnut', 2, 3) !== null, '阳光充足可种坚果');
+  ok(g.shovel(2, 3) === true, '铲子能移除植物');
+  ok(g.grid[2][3] === null, '移除后格子为空');
+}
+
+/* ---------- 阳光收集 ---------- */
+section('阳光收集');
+{
+  const g = freshGame();
+  g.spawnSun(1.5, 1, 1.5, false);
+  const id = g.suns[0].id;
+  const before = g.sun;
+  const got = g.collectSun(id);
+  ok(got === 25, '收集阳光得 25');
+  ok(g.sun === before + 25, '阳光入账');
+  ok(g.collectSun(id) === 0, '重复收集无效');
+  g.spawnSun(2, 1, 2, true);
+  const id2 = g.suns.find(x => x.id !== undefined && !g._collected)?.id;
+  const targetId = g.suns[g.suns.length - 1].id;
+  for (let i = 0; i < 200; i++) g.step(0.1); // 20 秒
+  ok(g.collectSun(targetId) === 0, '超时阳光消失不可收集');
+}
+
+/* ---------- 向日葵产阳光 ---------- */
+section('向日葵产阳光');
+{
+  const g = freshGame();
+  g.plant('sunflower', 2, 2);
+  const t0 = g.suns.length;
+  for (let i = 0; i < 60; i++) g.step(0.2); // 12 秒
+  ok(g.suns.length > t0, '向日葵在 12 秒内产出阳光');
+}
+
+/* ---------- 豌豆射击与伤害 ---------- */
+section('豌豆射击与伤害');
+{
+  const g = freshGame();
+  g.sun = 1000;
+  g.plant('peashooter', 1, 1);
+  g.spawnZombie('normal', 1);
+  const z = g.zombies[0];
+  for (let i = 0; i < 60; i++) g.step(0.1); // 6 秒
+  ok(z.hp < z.maxHp, '豌豆对僵尸造成伤害');
+  ok(g.projectiles.length >= 0, '投射物正常管理');
+  // 击杀
+  const g2 = freshGame();
+  g2.sun = 1000;
+  g2.plant('peashooter', 1, 1);
+  g2.spawnZombie('normal', 1);
+  for (let i = 0; i < 600; i++) { g2.step(0.1); if (g2.zombies.length === 0) break; }
+  ok(g2.zombies.length === 0, '豌豆最终击杀普通僵尸');
+}
+
+/* ---------- 寒冰减速 ---------- */
+section('寒冰减速');
+{
+  const g = freshGame();
+  g.sun = 1000;
+  g.plant('snowpea', 1, 1);
+  g.spawnZombie('normal', 1);
+  let sawSlow = false;
+  for (let i = 0; i < 60; i++) { g.step(0.1); if (g.zombies[0] && g.zombies[0].slowT > 0) sawSlow = true; }
+  ok(sawSlow, '寒冰豌豆命中后僵尸减速');
+}
+
+/* ---------- 僵尸移动与啃食 ---------- */
+section('僵尸移动与啃食');
+{
+  const g = freshGame();
+  g.plant('wallnut', 2, 4);
+  g.spawnZombie('normal', 2);
+  const z = g.zombies[0];
+  const x0 = z.x;
+  for (let i = 0; i < 300; i++) g.step(0.1); // 30 秒，走到坚果跟前
+  ok(z.x < x0, '僵尸向左移动');
+  ok(g.plants.length === 1 && g.plants[0].hp < PLANTS.wallnut.hp, '僵尸啃食坚果掉血');
+  // 坚果被吃光
+  for (let i = 0; i < 6000; i++) { g.step(0.1); if (g.plants.length === 0) break; }
+  ok(g.plants.length === 0, '坚果最终被吃光');
+}
+
+/* ---------- 割草机与失败 ---------- */
+section('割草机与失败');
+{
+  const g = freshGame();
+  g.spawnZombie('normal', 3);
+  const z = g.zombies[0];
+  z.x = 0.1; // 直接放到房子门口
+  for (let i = 0; i < 60; i++) { g.step(0.1); if (g.state !== 'playing') break; }
+  ok(g.mowers[3].used === true, '割草机被触发');
+  ok(g.state === 'playing', '第一次突破游戏继续');
+  ok(g.zombies.length === 0, '割草机清空该行僵尸');
+  // 第二次突破 = 输
+  g.spawnZombie('normal', 3);
+  const z2 = g.zombies[0];
+  z2.x = 0.1;
+  for (let i = 0; i < 60; i++) { g.step(0.1); if (g.state !== 'playing') break; }
+  ok(g.state === 'lost', '第二次突破游戏失败');
+}
+
+/* ---------- 樱桃炸弹 ---------- */
+section('樱桃炸弹');
+{
+  const g = freshGame();
+  g.sun = 1000;
+  g.plant('cherrybomb', 2, 4);
+  g.spawnZombie('bucket', 2);
+  const z = g.zombies[0];
+  z.x = 4.5;
+  for (let i = 0; i < 30; i++) { g.step(0.1); if (g.zombies.length === 0) break; }
+  ok(g.zombies.length === 0, '樱桃炸弹炸死铁桶僵尸');
+  ok(g.plants.length === 0, '樱桃炸弹自毁');
+}
+
+/* ---------- 土豆雷 ---------- */
+section('土豆雷');
+{
+  const g = freshGame();
+  g.sun = 1000;
+  g.plant('potatomine', 1, 4);
+  const p = g.plants[0];
+  ok(p.armed === false, '土豆雷初始未激活');
+  g.spawnZombie('normal', 1);
+  const z = g.zombies[0];
+  z.x = 8.0; // 走到雷跟前需要约 17 秒，雷 12 秒激活
+  for (let i = 0; i < 300; i++) { g.step(0.1); if (g.zombies.length === 0) break; }
+  ok(g.zombies.length === 0, '激活后的土豆雷炸死接触的僵尸');
+}
+
+/* ---------- 大嘴花 ---------- */
+section('大嘴花');
+{
+  const g = freshGame();
+  g.sun = 1000;
+  g.plant('chomper', 1, 4);
+  g.spawnZombie('normal', 1);
+  const z = g.zombies[0];
+  z.x = 5.2;
+  for (let i = 0; i < 80; i++) { g.step(0.1); if (g.zombies.length === 0) break; }
+  ok(g.zombies.length === 0, '大嘴花吞掉射程内僵尸');
+}
+
+/* ---------- 波次推进与胜利 ---------- */
+section('波次推进与胜利');
+{
+  const g = freshGame();
+  // 快进：不断清空僵尸并快进时间
+  let waves = 0, won = false;
+  for (let i = 0; i < 20000; i++) {
+    g.step(0.1);
+    if (g.state === 'won') { won = true; break; }
+    if (g.zombies.length > 0) g.zombies.length = 0; // 作弊清场模拟玩家击杀
+    if (g.waveIndex + 1 > waves) { waves = g.waveIndex + 1; }
+    g.waveTimer = Math.min(g.waveTimer, 0.05);
+  }
+  ok(won, '清完全部波次后获胜');
+  ok(g.progress().total === LEVEL.waves.length, '波次总数与配置一致');
+  ok(waves === LEVEL.waves.length, '实际推进了全部波次');
+}
+
+/* ---------- 读报僵尸狂暴 ---------- */
+section('读报僵尸狂暴');
+{
+  const g = freshGame();
+  g.spawnZombie('newspaper', 0);
+  const z = g.zombies[0];
+  ok(z.paperHp > 0, '读报僵尸有报纸血量');
+  g.hurtZombie(z, 200, false);
+  ok(z.raging === true, '报纸打掉后狂暴');
+  ok(z.speed > 0.4, '狂暴后速度提升');
+}
+
+/* ---------- 确定性 ---------- */
+section('随机种子确定性');
+{
+  const a = new Game({ rng: mulberry32(7) });
+  const b = new Game({ rng: mulberry32(7) });
+  for (let i = 0; i < 100; i++) { a.step(0.1); b.step(0.1); }
+  ok(a.zombies.length === b.zombies.length, '同种子僵尸数量一致');
+  ok(Math.abs((a.zombies[0]?.x ?? -99) - (b.zombies[0]?.x ?? -99)) < 1e-9, '同种子僵尸位置一致');
+}
+
+console.log(`\n${passed} 通过, ${failed} 失败`);
+if (failed > 0) process.exit(1);

@@ -1,0 +1,1061 @@
+/* 体素花园保卫战 - 渲染与交互（three.js 体素风）
+ * 画面参照：黄昏暖光下的棋盘格草坪、白栅栏、红瓦民居、右侧马路，
+ * 全部模型为程序化体素拼装，无外部素材。
+ */
+import * as THREE from './three.module.min.js';
+import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js';
+
+/* ================= 调色板（对照参照画面） ================= */
+const C = {
+  grassLight: 0x7cbf3f, grassDark: 0x5aa332,
+  dirt: 0x8a6a45, soil: 0x6d5233,
+  fence: 0xf7f4ea,
+  wall: 0xf3e6c8, wallShade: 0xe3d2ac, roof: 0xc44536, roofDark: 0xa53527,
+  door: 0x8b5a2b, glass: 0xbfe3f0, porch: 0xa8845a,
+  sidewalk: 0xa8a8a2, road: 0x46464c, roadLine: 0xd9c98a,
+  trunk: 0x6d4c33, leaf1: 0x3e7d3a, leaf2: 0x4e8f44,
+  skin: 0x9aa66e, skinDark: 0x7d8a58, shirt: 0x5a6270, pants: 0x3e4450,
+  petal: 0xffd23f, petalCore: 0xff9800, stem: 0x4caf50, stemDark: 0x3d8b40,
+  peaHead: 0x6abf4b, snowHead: 0x5db9e8,
+  nut: 0xb5854f, nutDark: 0x8d6237,
+  cherry: 0xe53935, chomper: 0x8e44ad, teeth: 0xffffff,
+  cone: 0xff9800, bucket: 0x9ea3a8, paper: 0xe8e4d8,
+  sun: 0xffe23b, sunGlow: 0xfff59f,
+  mower: 0xc62828, mowerMetal: 0x8a8f94,
+  sign: 0x2e7d32, pole: 0x8a8f94,
+};
+
+const TILE = 1;
+const LAWN_W = GRID_COLS * TILE;   // 9
+const LAWN_D = GRID_ROWS * TILE;   // 5
+
+/* ================= 音效（程序化合成） ================= */
+class SFX {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+  }
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  }
+  tone(freq, dur, { type = 'sine', vol = 0.2, slide = 0, delay = 0 } = {}) {
+    const ctx = this.ensure(); if (!ctx || !this.enabled) return;
+    const t0 = ctx.currentTime + delay;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  noise(dur, { vol = 0.2, freq = 1200, q = 1, delay = 0, type = 'bandpass' } = {}) {
+    const ctx = this.ensure(); if (!ctx || !this.enabled) return;
+    const t0 = ctx.currentTime + delay;
+    const len = Math.max(1, (dur * ctx.sampleRate) | 0);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(f).connect(g).connect(ctx.destination);
+    src.start(t0);
+  }
+  click() { this.tone(760, 0.06, { type: 'square', vol: 0.08 }); this.tone(1140, 0.05, { type: 'square', vol: 0.05, delay: 0.03 }); }
+  plant() { this.noise(0.12, { vol: 0.25, freq: 500, type: 'lowpass' }); this.tone(160, 0.15, { vol: 0.15, slide: -60 }); }
+  shovel() { this.noise(0.15, { vol: 0.2, freq: 900 }); }
+  collect() { this.tone(660, 0.1, { vol: 0.14 }); this.tone(990, 0.16, { vol: 0.14, delay: 0.07 }); }
+  shoot(snow) { this.tone(snow ? 520 : 420, 0.08, { type: 'square', vol: 0.07, slide: -220 }); }
+  hit(snow) { this.noise(0.04, { vol: 0.12, freq: snow ? 2400 : 1600 }); }
+  bite() { this.noise(0.09, { vol: 0.16, freq: 300, type: 'lowpass' }); }
+  groan() { this.tone(130, 0.5, { type: 'sawtooth', vol: 0.1, slide: -55 }); }
+  explode() { this.noise(0.6, { vol: 0.5, freq: 120, type: 'lowpass' }); this.tone(70, 0.5, { vol: 0.3, slide: -40 }); }
+  mower() {
+    this.tone(95, 1.4, { type: 'sawtooth', vol: 0.16 });
+    this.tone(72, 1.4, { type: 'square', vol: 0.1 });
+    this.noise(1.2, { vol: 0.12, freq: 400, type: 'lowpass' });
+  }
+  wave(big) {
+    this.tone(220, 0.4, { type: 'sawtooth', vol: 0.12 });
+    this.tone(277, 0.4, { type: 'sawtooth', vol: 0.1, delay: 0.12 });
+    if (big) this.tone(330, 0.7, { type: 'sawtooth', vol: 0.14, delay: 0.24 });
+  }
+  win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, { vol: 0.16, delay: i * 0.14 })); }
+  lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.16, delay: i * 0.2 })); }
+}
+const sfx = new SFX();
+
+/* ================= 体素构建工具 ================= */
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const matCache = new Map();
+function mat(color, opts = {}) {
+  const key = color + '|' + (opts.emissive || 0) + '|' + (opts.eIntensity || 0);
+  if (!matCache.has(key)) {
+    matCache.set(key, new THREE.MeshLambertMaterial({
+      color,
+      emissive: opts.emissive || 0x000000,
+      emissiveIntensity: opts.eIntensity || 0,
+    }));
+  }
+  return matCache.get(key);
+}
+/* 往 group 里加一个体素方块；单位=格 */
+function vox(parent, w, h, d, x, y, z, color, opts) {
+  const m = new THREE.Mesh(boxGeo, mat(color, opts));
+  m.scale.set(w, h, d);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/* 静态世界合并网格（顶点色），大幅降低 draw call */
+const staticGeos = [];
+function staticBox(w, h, d, x, y, z, color, ry = 0) {
+  const g = boxGeo.clone();
+  g.scale(w, h, d);
+  if (ry) g.rotateY(ry);
+  g.translate(x, y, z);
+  const c = new THREE.Color(color);
+  const count = g.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) { colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  staticGeos.push(g);
+}
+
+/* ================= 场景 ================= */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+/* 黄昏天空：渐变画布 */
+{
+  const cv = document.createElement('canvas');
+  cv.width = 2; cv.height = 256;
+  const g = cv.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#8a7a96');
+  grad.addColorStop(0.42, '#e0906a');
+  grad.addColorStop(0.75, '#ffa763');
+  grad.addColorStop(1, '#ffcf8d');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = tex;
+}
+scene.fog = new THREE.Fog(0xe8a06a, 30, 75);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
+const camLook = new THREE.Vector3(4.5, 0, 2.7);
+const camDir = new THREE.Vector3(0.14, 0.72, 0.92).normalize();
+const camBase = new THREE.Vector3();
+function fitCamera() {
+  const aspect = window.innerWidth / window.innerHeight;
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+  const halfW = 6.2, halfH = 4.3;
+  const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * 1.02;
+  camBase.copy(camDir).multiplyScalar(dist).add(camLook);
+  camera.position.copy(camBase);
+  camera.lookAt(camLook);
+}
+fitCamera();
+
+/* 光照：黄昏低角度暖光 + 长影子 */
+const hemi = new THREE.HemisphereLight(0xffd9a8, 0x4a6748, 0.85);
+scene.add(hemi);
+const sunLight = new THREE.DirectionalLight(0xffb36b, 2.4);
+sunLight.position.set(-16, 10, 4);
+sunLight.target.position.set(4.5, 0, 2.5);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.left = -14; sunLight.shadow.camera.right = 16;
+sunLight.shadow.camera.top = 12; sunLight.shadow.camera.bottom = -8;
+sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 60;
+sunLight.shadow.bias = -0.0006;
+scene.add(sunLight, sunLight.target);
+const fill = new THREE.DirectionalLight(0x8a9bd0, 0.35);
+fill.position.set(8, 6, 10);
+scene.add(fill);
+
+/* ================= 静态世界 ================= */
+function buildWorld() {
+  // 草坪棋盘格
+  for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      const light = (r + c) % 2 === 0;
+      staticBox(TILE, 0.12, TILE, c + 0.5, -0.06, r + 0.5, light ? C.grassLight : C.grassDark);
+    }
+  }
+  // 草坪外围土沿
+  staticBox(LAWN_W + 1.6, 0.1, 0.7, LAWN_W / 2 - 0.3, -0.09, -0.55, C.soil);
+  staticBox(LAWN_W + 1.6, 0.1, 0.7, LAWN_W / 2 - 0.3, -0.09, LAWN_D + 0.55, C.soil);
+  staticBox(0.7, 0.1, LAWN_D, -0.55, -0.09, LAWN_D / 2, C.soil);
+
+  // 白色尖桩栅栏（草坪后侧与前侧）
+  const picket = (x, z, ry) => {
+    staticBox(0.09, 0.62, 0.05, x, 0.31, z, C.fence, ry);
+    staticBox(0.13, 0.1, 0.06, x, 0.62, z, C.fence, ry); // 尖头
+  };
+  for (let x = -0.4; x <= LAWN_W + 0.4; x += 0.34) {
+    picket(x, -0.42, 0);
+    if (x > 0.2) picket(x, LAWN_D + 0.42, 0);
+  }
+  staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.42, -0.42, C.fence);
+  staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.42, LAWN_D + 0.42, C.fence);
+  staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.18, -0.42, C.fence);
+  staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.18, LAWN_D + 0.42, C.fence);
+
+  // 左侧民居：红瓦白墙
+  const hx = -2.6, hz = 2.5;
+  staticBox(4.4, 2.6, LAWN_D + 1.2, hx, 1.3, hz, C.wall);            // 墙体
+  staticBox(4.5, 0.3, LAWN_D + 1.3, hx, 2.75, hz, C.wallShade);      // 檐口
+  // 屋顶（错台红瓦）
+  for (let i = 0; i < 4; i++) {
+    staticBox(4.8 - i * 0.5, 0.34, LAWN_D + 1.6 - i * 0.5, hx, 3.0 + i * 0.32, hz, i % 2 ? C.roofDark : C.roof);
+  }
+  // 门（朝草坪）
+  staticBox(0.12, 1.5, 0.9, hx + 2.22, 0.75, hz - 1.2, C.door);
+  staticBox(0.14, 0.18, 0.95, hx + 2.22, 1.55, hz - 1.2, C.roofDark);
+  // 窗户
+  const win = (wy, wz) => {
+    staticBox(0.1, 0.9, 0.9, hx + 2.22, wy, wz, C.glass);
+    staticBox(0.13, 0.98, 0.1, hx + 2.22, wy, wz - 0.45, C.fence);
+    staticBox(0.13, 0.98, 0.1, hx + 2.22, wy, wz + 0.45, C.fence);
+    staticBox(0.13, 0.1, 0.98, hx + 2.22, wy + 0.48, wz, C.fence);
+    staticBox(0.13, 0.1, 0.98, hx + 2.22, wy - 0.48, wz, C.fence);
+  };
+  win(1.5, hz - 1.2 + 2.4);
+  win(1.5, hz + 1.2);
+  // 门廊
+  staticBox(1.2, 0.16, LAWN_D + 0.6, hx + 2.7, 0.08, hz, C.porch);
+  staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz - 2.2, C.porch);
+  staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz + 2.2, C.porch);
+  staticBox(1.0, 0.2, LAWN_D + 0.8, hx + 3.2, 2.3, hz, C.roof);
+
+  // 右侧人行道 + 柏油路
+  staticBox(1.2, 0.1, LAWN_D + 3, LAWN_W + 0.6, -0.08, LAWN_D / 2, C.sidewalk);
+  staticBox(3.4, 0.1, LAWN_D + 3, LAWN_W + 3.2, -0.1, LAWN_D / 2, C.road);
+  staticBox(0.16, 0.02, LAWN_D + 3, LAWN_W + 2.6, -0.04, LAWN_D / 2, C.roadLine); // 中线
+  // 路缘石
+  staticBox(0.14, 0.16, LAWN_D + 3, LAWN_W + 1.25, -0.02, LAWN_D / 2, 0xcfcfc8);
+
+  // 路牌
+  staticBox(0.08, 1.6, 0.08, LAWN_W + 2.2, 0.8, -0.9, C.pole);
+  staticBox(1.1, 0.5, 0.06, LAWN_W + 2.2, 1.7, -0.9, C.sign);
+  staticBox(1.14, 0.12, 0.07, LAWN_W + 2.2, 1.9, -0.9, 0x1b5e20);
+
+  // 背景树（栅栏外）
+  const tree = (x, z, s) => {
+    staticBox(0.5 * s, 1.6 * s, 0.5 * s, x, 0.8 * s, z, C.trunk);
+    staticBox(1.9 * s, 1.1 * s, 1.9 * s, x, 2.0 * s, z, C.leaf1);
+    staticBox(1.3 * s, 0.9 * s, 1.3 * s, x, 2.8 * s, z, C.leaf2);
+  };
+  tree(-2.2, -4.6, 1.1); tree(1.6, -5.2, 1.3); tree(5.2, -4.8, 1.0);
+  tree(8.6, -5.4, 1.4); tree(12.4, -4.4, 1.1); tree(14.6, 3.2, 1.2);
+  // 前景不留树，避免遮挡战场
+
+  // 远处第二排房子剪影
+  staticBox(3.4, 2.2, 2.4, 13.5, 1.1, -3.4, 0xd8c9a8);
+  for (let i = 0; i < 3; i++) staticBox(3.6 - i * 0.4, 0.3, 2.6 - i * 0.4, 13.5, 2.35 + i * 0.28, -3.4, C.roofDark);
+
+  // 大地面（草坪外围的草地）
+  staticBox(90, 0.08, 90, LAWN_W / 2, -0.16, LAWN_D / 2, 0x5d8a3e);
+  const merged = BufferGeometryUtils.mergeGeometries(staticGeos, false);
+  const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+buildWorld();
+
+/* 草坪高亮框（种植预览） */
+const hoverTile = new THREE.Mesh(
+  new THREE.BoxGeometry(1.02, 0.14, 1.02),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })
+);
+hoverTile.position.y = 0.02;
+hoverTile.visible = false;
+scene.add(hoverTile);
+
+/* ================= 植物模型 ================= */
+function buildPlantModel(type) {
+  const g = new THREE.Group();
+  switch (type) {
+    case 'sunflower': {
+      vox(g, 0.14, 0.55, 0.14, 0, 0.28, 0, C.stemDark);
+      vox(g, 0.3, 0.08, 0.12, 0.16, 0.3, 0, C.stem);
+      const head = new THREE.Group(); head.position.y = 0.78; g.add(head);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        vox(head, 0.2, 0.2, 0.1, Math.cos(a) * 0.32, Math.sin(a) * 0.32, -0.02, C.petal, { emissive: 0xffd23f, eIntensity: 0.35 });
+      }
+      vox(head, 0.42, 0.42, 0.14, 0, 0, 0, C.petalCore, { emissive: 0xff9800, eIntensity: 0.3 });
+      vox(head, 0.07, 0.09, 0.05, -0.1, 0.05, 0.08, 0x3e2723);
+      vox(head, 0.07, 0.09, 0.05, 0.1, 0.05, 0.08, 0x3e2723);
+      vox(head, 0.16, 0.05, 0.05, 0, -0.1, 0.08, 0x3e2723);
+      g.userData.head = head;
+      break;
+    }
+    case 'peashooter':
+    case 'snowpea': {
+      const col = type === 'snowpea' ? C.snowHead : C.peaHead;
+      vox(g, 0.14, 0.5, 0.14, 0, 0.25, 0, C.stemDark);
+      vox(g, 0.26, 0.07, 0.12, -0.16, 0.28, 0, C.stem);
+      const head = new THREE.Group(); head.position.y = 0.72; g.add(head);
+      vox(head, 0.5, 0.46, 0.46, 0, 0, 0, col);
+      vox(head, 0.3, 0.22, 0.3, 0.34, -0.02, 0, col); // 嘴管
+      vox(head, 0.34, 0.26, 0.34, 0.42, -0.02, 0, col);
+      vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, 0.24, 0x1b2a15);
+      vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, -0.24, 0x1b2a15);
+      g.userData.head = head;
+      break;
+    }
+    case 'wallnut': {
+      vox(g, 0.66, 0.95, 0.62, 0, 0.48, 0, C.nut);
+      vox(g, 0.66, 0.2, 0.62, 0, 1.0, 0, C.nutDark);
+      vox(g, 0.1, 0.14, 0.05, -0.14, 0.62, 0.32, 0x3e2723);
+      vox(g, 0.1, 0.14, 0.05, 0.14, 0.62, 0.32, 0x3e2723);
+      vox(g, 0.26, 0.06, 0.05, 0, 0.42, 0.32, 0x3e2723);
+      break;
+    }
+    case 'cherrybomb': {
+      const l = new THREE.Group(); l.position.set(-0.18, 0.55, 0); g.add(l);
+      const r = new THREE.Group(); r.position.set(0.18, 0.45, 0); g.add(r);
+      for (const [grp, s] of [[l, 1], [r, 0.9]]) {
+        vox(grp, 0.42 * s, 0.42 * s, 0.42 * s, 0, 0, 0, C.cherry, { emissive: 0xe53935, eIntensity: 0.25 });
+        vox(grp, 0.06, 0.3, 0.06, 0, 0.32 * s, 0, C.stemDark);
+        vox(grp, 0.09, 0.11, 0.05, -0.09, 0.06, 0.2, 0x1b0e0e);
+        vox(grp, 0.09, 0.11, 0.05, 0.09, 0.06, 0.2, 0x1b0e0e);
+      }
+      vox(g, 0.3, 0.06, 0.3, 0, 0.05, 0, C.stemDark);
+      break;
+    }
+    case 'potatomine': {
+      vox(g, 0.62, 0.26, 0.62, 0, 0.13, 0, C.dirt);
+      vox(g, 0.4, 0.14, 0.4, 0, 0.3, 0, C.soil);
+      const light = vox(g, 0.16, 0.16, 0.16, 0, 0.44, 0, 0x9e9e9e);
+      g.userData.mineLight = light;
+      break;
+    }
+    case 'chomper': {
+      vox(g, 0.16, 0.4, 0.16, 0, 0.2, 0, C.stemDark);
+      const head = new THREE.Group(); head.position.y = 0.62; g.add(head);
+      vox(head, 0.62, 0.4, 0.55, 0.1, 0.1, 0, C.chomper);       // 上颚
+      vox(head, 0.55, 0.26, 0.5, 0.08, -0.18, 0, 0x6c3d8e);     // 下颚
+      for (let i = 0; i < 4; i++) {
+        vox(head, 0.08, 0.14, 0.08, -0.1 + i * 0.16, 0.02, 0.24, C.teeth);
+        vox(head, 0.08, 0.14, 0.08, -0.1 + i * 0.16, 0.02, -0.24, C.teeth);
+      }
+      vox(head, 0.08, 0.1, 0.05, 0.3, 0.2, 0.14, 0x2d1b3d);
+      vox(head, 0.08, 0.1, 0.05, 0.3, 0.2, -0.14, 0x2d1b3d);
+      g.userData.head = head;
+      break;
+    }
+  }
+  return g;
+}
+
+/* ================= 僵尸模型 ================= */
+function buildZombieModel(type) {
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  // 腿
+  const legL = vox(body, 0.16, 0.5, 0.18, -0.12, 0.25, 0, C.pants);
+  const legR = vox(body, 0.16, 0.5, 0.18, 0.12, 0.25, 0, C.pants);
+  // 躯干
+  vox(body, 0.46, 0.55, 0.3, 0, 0.78, 0, C.shirt);
+  vox(body, 0.48, 0.12, 0.32, 0, 0.55, 0, C.pants);
+  // 头
+  const head = new THREE.Group(); head.position.y = 1.28; body.add(head);
+  vox(head, 0.4, 0.4, 0.38, 0, 0, 0, C.skin);
+  vox(head, 0.42, 0.12, 0.4, 0, 0.18, 0, C.skinDark); // 头发/头顶
+  vox(head, 0.1, 0.08, 0.05, -0.1, 0.02, 0.2, 0x2a2a2a);
+  vox(head, 0.1, 0.08, 0.05, 0.1, 0.02, 0.2, 0x2a2a2a);
+  vox(head, 0.2, 0.05, 0.04, 0, -0.12, 0.2, 0x4a3f35);
+  // 前伸双臂
+  const armL = vox(body, 0.5, 0.13, 0.13, -0.3, 0.95, 0.22, C.skin);
+  const armR = vox(body, 0.5, 0.13, 0.13, 0.3, 0.95, 0.22, C.skin);
+  armL.rotation.y = 0.12; armR.rotation.y = -0.12;
+
+  if (type === 'cone') {
+    vox(head, 0.3, 0.12, 0.3, 0, 0.32, 0, C.cone);
+    vox(head, 0.2, 0.16, 0.2, 0, 0.44, 0, C.cone);
+    vox(head, 0.1, 0.14, 0.1, 0, 0.56, 0, C.cone);
+  } else if (type === 'bucket') {
+    vox(head, 0.44, 0.4, 0.42, 0, 0.3, 0, C.bucket);
+    vox(head, 0.5, 0.08, 0.48, 0, 0.12, 0, 0x7d8286);
+  } else if (type === 'newspaper') {
+    const paper = new THREE.Group(); paper.position.set(0, 0.85, 0.45); body.add(paper);
+    vox(paper, 0.55, 0.4, 0.05, 0, 0, 0, C.paper);
+    vox(paper, 0.5, 0.06, 0.06, 0, 0.1, 0.01, 0x8a8a8a);
+    vox(paper, 0.5, 0.06, 0.06, 0, -0.05, 0.01, 0x9a9a9a);
+    g.userData.paper = paper;
+  } else if (type === 'flag') {
+    vox(body, 0.06, 1.5, 0.06, 0.34, 1.0, 0.1, 0x6d4c33);
+    const flag = vox(body, 0.6, 0.4, 0.05, 0.66, 1.55, 0.1, 0xc62828, { emissive: 0xc62828, eIntensity: 0.15 });
+    g.userData.flag = flag;
+  }
+  g.userData.legL = legL; g.userData.legR = legR;
+  g.userData.armL = armL; g.userData.armR = armR;
+  g.userData.head = head;
+  g.userData.body = body;
+  return g;
+}
+
+/* ================= 阳光 / 豌豆 / 割草机 ================= */
+function buildSunModel() {
+  const g = new THREE.Group();
+  const opts = { emissive: C.sun, eIntensity: 0.9 };
+  vox(g, 0.42, 0.42, 0.18, 0, 0, 0, C.sun, opts);
+  vox(g, 0.18, 0.42, 0.18, -0.3, 0, 0, C.sun, opts);
+  vox(g, 0.18, 0.42, 0.18, 0.3, 0, 0, C.sun, opts);
+  vox(g, 0.18, 0.18, 0.18, -0.22, 0.22, 0, C.sunGlow, opts);
+  vox(g, 0.18, 0.18, 0.18, 0.22, 0.22, 0, C.sunGlow, opts);
+  vox(g, 0.18, 0.18, 0.18, -0.22, -0.22, 0, C.sunGlow, opts);
+  vox(g, 0.18, 0.18, 0.18, 0.22, -0.22, 0, C.sunGlow, opts);
+  return g;
+}
+function buildPeaModel(snow) {
+  const g = new THREE.Group();
+  vox(g, 0.22, 0.22, 0.22, 0, 0, 0, snow ? 0x8fd4ff : 0x7ec850, { emissive: snow ? 0x5db9e8 : 0x7ec850, eIntensity: 0.4 });
+  return g;
+}
+function buildMowerModel() {
+  const g = new THREE.Group();
+  vox(g, 0.5, 0.3, 0.5, 0, 0.3, 0, C.mower);
+  vox(g, 0.2, 0.24, 0.44, -0.3, 0.42, 0, C.mowerMetal);
+  vox(g, 0.1, 0.4, 0.1, 0.2, 0.6, 0, C.mowerMetal);
+  vox(g, 0.16, 0.16, 0.1, 0.2, 0.78, 0, 0x3e3e42);
+  for (const dz of [-0.22, 0.22]) {
+    vox(g, 0.12, 0.24, 0.12, -0.18, 0.12, dz, 0x2b2b2e);
+    vox(g, 0.12, 0.24, 0.12, 0.18, 0.12, dz, 0x2b2b2e);
+  }
+  return g;
+}
+
+/* ================= 卡片图标（用真实模型渲染快照） ================= */
+function makeIcon(type) {
+  const size = 72;
+  const rt = new THREE.WebGLRenderTarget(size, size);
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0xdce8c8);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
+  cam.position.set(1.6, 1.7, 2.6);
+  cam.lookAt(0, 0.55, 0);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x668855, 1.4));
+  const dl = new THREE.DirectionalLight(0xffe0b0, 1.6);
+  dl.position.set(-2, 3, 2);
+  sc.add(dl);
+  const m = buildPlantModel(type);
+  sc.add(m);
+  renderer.setRenderTarget(rt);
+  renderer.render(sc, cam);
+  const buf = new Uint8Array(size * size * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf);
+  renderer.setRenderTarget(null);
+  const cv = document.createElement('canvas');
+  cv.width = size; cv.height = size;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const src = ((size - 1 - y) * size + x) * 4;
+      const dst = (y * size + x) * 4;
+      img.data[dst] = buf[src]; img.data[dst + 1] = buf[src + 1];
+      img.data[dst + 2] = buf[src + 2]; img.data[dst + 3] = buf[src + 3];
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  rt.dispose();
+  return cv.toDataURL();
+}
+
+/* ================= 游戏装配 ================= */
+const SAVE_KEY = 'voxel-garden-save-v1';
+const CARD_ORDER = ['sunflower', 'peashooter', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper'];
+
+let game = null;
+let selectedCard = null;
+let shovelMode = false;
+const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
+let stats = { bestWave: 0, wins: 0, kills: 0 };
+
+function loadStats() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (s && s.stats) stats = Object.assign(stats, s.stats);
+  } catch (e) { /* 忽略损坏存档 */ }
+}
+function saveStats() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ stats })); } catch (e) { /* 存储不可用 */ }
+}
+loadStats();
+
+/* ---- DOM 引用 ---- */
+const $ = id => document.getElementById(id);
+const sunCountEl = $('sun-count');
+const cardsEl = $('cards');
+const waveFillEl = $('wave-fill');
+const waveLabelEl = $('wave-label');
+const overlay = $('overlay');
+const hintEl = $('hint');
+
+/* ---- 卡片 ---- */
+const cardEls = {};
+function buildCards() {
+  for (const type of CARD_ORDER) {
+    const def = PLANTS[type];
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<img alt="${def.name}"><span class="cost">${def.cost}</span><div class="cd"></div>`;
+    el.querySelector('img').src = iconCache[type];
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); selectCard(type); });
+    cardsEl.appendChild(el);
+    cardEls[type] = el;
+  }
+}
+const iconCache = {};
+function buildIcons() {
+  for (const type of CARD_ORDER) iconCache[type] = makeIcon(type);
+}
+
+function selectCard(type) {
+  if (!game || game.state !== 'playing') return;
+  sfx.click();
+  shovelMode = false;
+  $('shovel').classList.remove('active');
+  if (selectedCard === type) { selectedCard = null; updateCards(); return; }
+  selectedCard = type;
+  updateCards();
+}
+function updateCards() {
+  for (const type of CARD_ORDER) {
+    const el = cardEls[type];
+    const def = PLANTS[type];
+    const cd = game ? (game.cardCooldowns[type] || 0) : 0;
+    const afford = game && game.sun >= def.cost && cd <= 0;
+    el.classList.toggle('selected', selectedCard === type);
+    el.classList.toggle('disabled', !afford);
+    const cdEl = el.querySelector('.cd');
+    if (cd > 0) {
+      cdEl.style.display = 'block';
+      cdEl.style.height = `${(cd / def.cooldown) * 100}%`;
+    } else cdEl.style.display = 'none';
+  }
+}
+
+/* ---- 实体管理 ---- */
+function tilePos(row, col) {
+  return new THREE.Vector3(col + 0.5, 0, row + 0.5);
+}
+
+function spawnPlantView(p) {
+  const model = buildPlantModel(p.type);
+  const pos = tilePos(p.row, p.col);
+  model.position.copy(pos);
+  model.scale.set(0.1, 0.1, 0.1); // 种植弹入
+  scene.add(model);
+  entities.plants.set(p.id, { model, data: p, pop: 0.25 });
+}
+function removePlantView(id) {
+  const e = entities.plants.get(id);
+  if (e) { scene.remove(e.model); entities.plants.delete(id); }
+}
+function spawnZombieView(z) {
+  const model = buildZombieModel(z.type);
+  model.position.set(z.x, 0, z.row + 0.5);
+  scene.add(model);
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2 });
+}
+function removeZombieView(id, died) {
+  const e = entities.zombies.get(id);
+  if (!e) return;
+  if (died) {
+    // 倒地渐隐
+    e.dying = 0.6;
+    dyingList.push(e);
+  } else {
+    scene.remove(e.model);
+  }
+  entities.zombies.delete(id);
+}
+const dyingList = [];
+
+function spawnSunView(s) {
+  const model = buildSunModel();
+  model.position.set(s.x, s.fromSky ? 7.5 : s.y, s.z);
+  scene.add(model);
+  entities.suns.set(s.id, { model, data: s, phase: Math.random() * 6 });
+}
+function removeSunView(id) {
+  const e = entities.suns.get(id);
+  if (e) { scene.remove(e.model); entities.suns.delete(id); }
+}
+
+function initMowers() {
+  for (let r = 0; r < GRID_ROWS; r++) {
+    const m = buildMowerModel();
+    m.position.set(-0.7, 0, r + 0.5);
+    m.rotation.y = Math.PI / 2;
+    scene.add(m);
+    entities.mowers.push({ model: m, row: r });
+  }
+}
+
+/* ---- 事件消费 ---- */
+function consumeEvents() {
+  for (const ev of game.events) {
+    switch (ev.type) {
+      case 'plant': {
+        const p = game.plants.find(x => x.id === ev.id);
+        if (p) spawnPlantView(p);
+        sfx.plant();
+        break;
+      }
+      case 'plantRemoved': removePlantView(ev.id); break;
+      case 'zombieSpawned': {
+        const z = game.zombies.find(x => x.id === ev.id);
+        if (z) spawnZombieView(z);
+        break;
+      }
+      case 'zombieDied': {
+        removeZombieView(ev.id, true);
+        stats.kills++;
+        sfx.groan();
+        break;
+      }
+      case 'zombieRage': {
+        const e = entities.zombies.get(ev.id);
+        if (e && e.model.userData.paper) e.model.userData.paper.visible = false;
+        break;
+      }
+      case 'sunSpawned': {
+        const s = game.suns[game.suns.length - 1];
+        if (s) spawnSunView(s);
+        break;
+      }
+      case 'sunCollected': removeSunView(ev.id); sfx.collect(); break;
+      case 'sunExpired': removeSunView(ev.id); break;
+      case 'peaShot': {
+        const pr = game.projectiles[game.projectiles.length - 1];
+        if (pr) {
+          const m = buildPeaModel(pr.slow);
+          m.position.set(pr.x, 0.75, pr.row + 0.5);
+          scene.add(m);
+          entities.peas.push({ model: m, ref: pr });
+        }
+        sfx.shoot(ev.snow);
+        break;
+      }
+      case 'peaHit': sfx.hit(ev.snow); break;
+      case 'explosion': sfx.explode(); spawnBoom(ev.col + 0.5, ev.row + 0.5, ev.radius); break;
+      case 'mowerGo': sfx.mower(); break;
+      case 'waveStart': sfx.wave(ev.bigWave); showWaveBanner(ev); break;
+      case 'cherryFuse': break;
+      case 'gameOver': onGameOver(ev); break;
+    }
+  }
+  game.events.length = 0;
+}
+
+/* 爆炸特效（简单膨胀方块环） */
+const booms = [];
+function spawnBoom(x, z, radius) {
+  const g = new THREE.Group();
+  const n = radius > 0 ? 10 : 6;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(boxGeo, mat(i % 2 ? 0xff7043 : 0xffca28, { emissive: 0xff7043, eIntensity: 0.8 }));
+    const a = (i / n) * Math.PI * 2;
+    m.position.set(x + Math.cos(a) * 0.3, 0.4, z + Math.sin(a) * 0.3);
+    m.scale.setScalar(0.3);
+    m.userData.v = new THREE.Vector3(Math.cos(a) * (1.5 + radius), 2.5 + Math.random(), Math.sin(a) * (1.5 + radius));
+    g.add(m);
+    scene.add(m);
+    booms.push(m);
+  }
+}
+
+/* 波次横幅 */
+let bannerT = 0;
+function showWaveBanner(ev) {
+  const b = $('wave-banner');
+  b.textContent = ev.bigWave ? '最后一波大潮！' : `第 ${ev.index + 1} 波`;
+  b.style.opacity = '1';
+  bannerT = 2.2;
+}
+
+/* ---- 指针交互 ---- */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const lawnPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function pointerToLawn(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const pt = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(lawnPlane, pt)) return null;
+  const col = Math.floor(pt.x), row = Math.floor(pt.z);
+  if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) return null;
+  return { row, col, world: pt };
+}
+
+function pointerToSun(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  let best = null, bestD = 1.2;
+  for (const [id, e2] of entities.suns) {
+    const hit = raycaster.intersectObject(e2.model, true);
+    if (hit.length) { best = id; break; }
+    const d = hitPointDistance(raycaster, e2.model.position);
+    if (d < bestD) { bestD = d; best = id; }
+  }
+  return best;
+}
+function hitPointDistance(ray, pos) {
+  const v = pos.clone().sub(ray.origin);
+  const t = v.dot(ray.direction);
+  return t < 0 ? 1e9 : v.clone().sub(ray.direction.clone().multiplyScalar(t)).length();
+}
+
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!game || game.state !== 'playing') { hoverTile.visible = false; return; }
+  const hit = pointerToLawn(e);
+  if (hit && (selectedCard || shovelMode)) {
+    hoverTile.visible = true;
+    hoverTile.position.set(hit.col + 0.5, 0.02, hit.row + 0.5);
+    hoverTile.material.color.set(shovelMode ? 0xff5252 : 0xfff176);
+  } else hoverTile.visible = false;
+});
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!game || game.state !== 'playing') return;
+  sfx.ensure();
+  // 1) 优先收集阳光
+  const sunId = pointerToSun(e);
+  if (sunId !== null) { game.collectSun(sunId); return; }
+  const hit = pointerToLawn(e);
+  if (!hit) return;
+  if (shovelMode) {
+    if (game.shovel(hit.row, hit.col)) sfx.shovel();
+    shovelMode = false;
+    $('shovel').classList.remove('active');
+    hoverTile.visible = false;
+    return;
+  }
+  if (selectedCard) {
+    if (game.plant(selectedCard, hit.row, hit.col)) {
+      selectedCard = null;
+      updateCards();
+      hoverTile.visible = false;
+    }
+  }
+});
+
+$('shovel').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  shovelMode = !shovelMode;
+  selectedCard = null;
+  updateCards();
+  $('shovel').classList.toggle('active', shovelMode);
+});
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  fitCamera();
+});
+
+/* ---- HUD ---- */
+function updateHUD() {
+  sunCountEl.textContent = game.sun;
+  const prog = game.progress();
+  waveFillEl.style.width = `${(prog.wave / prog.total) * 100}%`;
+  waveLabelEl.textContent = `${prog.wave}/${prog.total}`;
+  updateCards();
+}
+
+/* ---- 开始 / 结算 ---- */
+function startGame(resume) {
+  overlay.style.display = 'none';
+  // 清场
+  for (const e of entities.plants.values()) scene.remove(e.model);
+  for (const e of entities.zombies.values()) scene.remove(e.model);
+  for (const e of entities.suns.values()) scene.remove(e.model);
+  for (const p of entities.peas) scene.remove(p.model);
+  for (const m of entities.mowers) scene.remove(m.model);
+  entities.plants.clear(); entities.zombies.clear(); entities.suns.clear();
+  entities.peas.length = 0; entities.mowers.length = 0;
+  dyingList.length = 0;
+
+  game = new Game();
+  if (resume) restoreProgress();
+  initMowers();
+  updateHUD();
+  if (!localStorage.getItem(SAVE_KEY + '-hint')) {
+    hintEl.style.opacity = '1';
+    setTimeout(() => { hintEl.style.opacity = '0'; localStorage.setItem(SAVE_KEY + '-hint', '1'); }, 7000);
+  }
+}
+
+function onGameOver(ev) {
+  if (ev.win) {
+    stats.wins++;
+    stats.bestWave = Math.max(stats.bestWave, game.level.waves.length);
+    sfx.win();
+  } else {
+    stats.bestWave = Math.max(stats.bestWave, game.progress().wave);
+    sfx.lose();
+  }
+  saveStats();
+  localStorage.removeItem(SAVE_KEY + '-run');
+  setTimeout(() => {
+    overlay.style.display = 'flex';
+    $('panel-title').textContent = ev.win ? '花园守住了！' : '僵尸吃掉了你的脑子…';
+    $('panel-sub').textContent = ev.win
+      ? `全部 ${game.level.waves.length} 波僵尸都被击退，累计获胜 ${stats.wins} 次`
+      : `坚持到第 ${game.progress().wave} 波 · 历史最佳第 ${stats.bestWave} 波 · 累计击杀 ${stats.kills}`;
+    $('btn-start').textContent = '再来一局';
+  }, 1200);
+}
+
+/* ---- 进行中存档（关页面再进不丢） ---- */
+function saveRun() {
+  if (!game || game.state !== 'playing') return;
+  const data = {
+    sun: game.sun,
+    waveIndex: game.waveIndex,
+    waveTimer: game.waveTimer,
+    time: game.time,
+    mowers: game.mowers.map(m => ({ used: m.used })),
+    cooldowns: game.cardCooldowns,
+    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun })),
+    zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
+    waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
+  };
+  try { localStorage.setItem(SAVE_KEY + '-run', JSON.stringify(data)); } catch (e) { /* 忽略 */ }
+}
+function restoreProgress() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(SAVE_KEY + '-run')); } catch (e) { /* 忽略 */ }
+  if (!data) return;
+  localStorage.removeItem(SAVE_KEY + '-run');
+  game.sun = data.sun;
+  game.waveIndex = data.waveIndex;
+  game.waveTimer = data.waveTimer;
+  game.time = data.time;
+  data.mowers.forEach((m, i) => { if (game.mowers[i]) game.mowers[i].used = m.used; });
+  for (const [k, v] of Object.entries(data.cooldowns || {})) game.cardCooldowns[k] = v;
+  for (const p of data.plants) {
+    const def = PLANTS[p.type];
+    const np = {
+      id: game.plantId++, type: p.type, row: p.row, col: p.col,
+      hp: p.hp, maxHp: def.hp, t: p.t, fireT: p.fireT || 0,
+      armed: p.armed, fusing: p.fusing, chewing: p.chewing || 0,
+      nextSun: p.nextSun,
+    };
+    game.grid[p.row][p.col] = np;
+    game.plants.push(np);
+  }
+  for (const z of data.zombies) {
+    const nz = game.spawnZombie(z.type, z.row);
+    Object.assign(nz, { x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed });
+  }
+  if (data.waveQueue) game.waveSpawning = { t: data.waveQueue.t, queue: data.waveQueue.queue };
+  // 同步视图
+  for (const p of game.plants) spawnPlantView(p);
+  for (const z of game.zombies) spawnZombieView(z);
+  game.events.length = 0;
+}
+window.addEventListener('beforeunload', saveRun);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+
+/* ---- 开始面板 ---- */
+function showStartPanel() {
+  const hasRun = !!localStorage.getItem(SAVE_KEY + '-run');
+  overlay.style.display = 'flex';
+  $('panel-title').textContent = '体素花园保卫战';
+  $('panel-sub').innerHTML = hasRun
+    ? '检测到上一局的战场，可以接着打'
+    : `种植物、收阳光、挡住 ${game ? game.level.waves.length : 8} 波僵尸<br>点击卡片选择植物，再点草地种下`;
+  $('btn-start').textContent = hasRun ? '继续上局' : '开始游戏';
+  $('btn-restart').style.display = hasRun ? 'inline-block' : 'none';
+}
+$('btn-start').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  const hasRun = !!localStorage.getItem(SAVE_KEY + '-run');
+  startGame(hasRun);
+});
+$('btn-restart').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  localStorage.removeItem(SAVE_KEY + '-run');
+  startGame(false);
+});
+
+/* ================= 主循环 ================= */
+const clock = new THREE.Clock();
+let hudT = 0, saveT = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+
+  if (game) {
+    if (game.state === 'playing') game.step(dt);
+    consumeEvents(); // 结算等事件在任何状态下都要消费
+    if (game.state === 'playing') {
+      hudT += dt;
+      if (hudT > 0.25) { hudT = 0; updateHUD(); }
+      saveT += dt;
+      if (saveT > 5) { saveT = 0; saveRun(); }
+    }
+  }
+
+  /* 植物动画 */
+  for (const [id, e] of entities.plants) {
+    const p = e.data;
+    if (e.pop > 0) {
+      e.pop -= dt;
+      const s = 1 - Math.max(0, e.pop) / 0.25 * 0.9;
+      e.model.scale.setScalar(Math.min(1, s));
+    }
+    const sway = Math.sin(game.time * 2 + id) * 0.04;
+    e.model.rotation.z = sway;
+    if (p.type === 'sunflower' && e.model.userData.head) {
+      e.model.userData.head.rotation.y = Math.sin(game.time * 1.2 + id) * 0.3;
+    }
+    if (p.type === 'potatomine') {
+      const light = e.model.userData.mineLight;
+      if (light) {
+        if (p.armed) { light.material = mat(0xff5252, { emissive: 0xff5252, eIntensity: 1 }); light.position.y = 0.44 + Math.sin(game.time * 6) * 0.04; }
+      }
+    }
+    if ((p.type === 'peashooter' || p.type === 'snowpea') && e.model.userData.head) {
+      e.model.userData.head.position.z = p.fireT > def_fire_window(p) ? -0.06 : 0;
+    }
+  }
+  function def_fire_window(p) { return PLANTS[p.type].fireEvery - 0.12; }
+
+  /* 僵尸动画 */
+  for (const [id, e] of entities.zombies) {
+    const z = e.data;
+    e.phase += dt * (z.eating ? 6 : 4);
+    const m = e.model;
+    m.position.x = z.x;
+    m.position.z = z.row + 0.5;
+    m.position.y = Math.abs(Math.sin(e.phase)) * 0.04;
+    m.rotation.z = Math.sin(e.phase * 0.5) * 0.05;
+    const swing = Math.sin(e.phase) * 0.5;
+    m.userData.legL.rotation.x = swing;
+    m.userData.legR.rotation.x = -swing;
+    m.userData.armL.rotation.z = Math.sin(e.phase * 0.7) * 0.1;
+    m.userData.armR.rotation.z = -Math.sin(e.phase * 0.7) * 0.1;
+    m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
+    if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
+  }
+
+  /* 倒地渐隐 */
+  for (let i = dyingList.length - 1; i >= 0; i--) {
+    const e = dyingList[i];
+    e.dying -= dt;
+    e.model.rotation.x = Math.min(Math.PI / 2, e.model.rotation.x + dt * 3);
+    e.model.position.y = -(1 - e.dying / 0.6) * 0.3;
+    if (e.dying <= 0) { scene.remove(e.model); dyingList.splice(i, 1); }
+  }
+
+  /* 阳光动画 */
+  for (const [id, e] of entities.suns) {
+    const s = e.data;
+    e.phase += dt * 2;
+    if (s.fromSky && e.model.position.y > 0.9) e.model.position.y -= dt * 2.2;
+    e.model.position.y += Math.sin(e.phase) * 0.002;
+    e.model.rotation.y += dt * 1.5;
+    const blink = s.life < 3 ? (Math.sin(game.time * 10) > 0 ? 1 : 0.3) : 1;
+    e.model.visible = blink > 0.5;
+  }
+
+  /* 豌豆 */
+  for (let i = entities.peas.length - 1; i >= 0; i--) {
+    const pe = entities.peas[i];
+    const live = game.projectiles.includes(pe.ref);
+    if (!live) { scene.remove(pe.model); entities.peas.splice(i, 1); continue; }
+    pe.model.position.x = pe.ref.x;
+  }
+
+  /* 割草机 */
+  game && game.mowers.forEach((gm, r) => {
+    const e = entities.mowers[r];
+    if (!e) return;
+    e.model.position.x = gm.active ? gm.x : (gm.used ? 99 : -0.7);
+    if (gm.active) e.model.position.y = Math.abs(Math.sin(game.time * 30)) * 0.03;
+  });
+
+  /* 爆炸粒子 */
+  for (let i = booms.length - 1; i >= 0; i--) {
+    const m = booms[i];
+    m.userData.v.y -= dt * 6;
+    m.position.addScaledVector(m.userData.v, dt);
+    m.scale.multiplyScalar(1 - dt * 1.2);
+    if (m.scale.x < 0.05) { scene.remove(m); booms.splice(i, 1); }
+  }
+
+  /* 波次横幅淡出 */
+  if (bannerT > 0) {
+    bannerT -= dt;
+    if (bannerT <= 0) $('wave-banner').style.opacity = '0';
+  }
+
+  /* 相机轻微呼吸感 */
+  const t = clock.elapsedTime;
+  camera.position.x = camBase.x + Math.sin(t * 0.3) * 0.3;
+  camera.position.y = camBase.y + Math.sin(t * 0.23) * 0.18;
+  camera.lookAt(camLook);
+
+  renderer.render(scene, camera);
+}
+
+/* ---- 启动 ---- */
+buildIcons();
+buildCards();
+game = new Game();          // 先建一局用于面板展示波数
+initMowers();
+showStartPanel();
+updateHUD();
+animate();
+
+/* 调试句柄（E2E 用） */
+window.__vg = {
+  get game() { return game; },
+  get entities() { return entities; },
+  startGame,
+  selectCard,
+  saveRun,
+  stats: () => stats,
+};

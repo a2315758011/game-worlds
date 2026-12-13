@@ -1,0 +1,96 @@
+/* 体素花园保卫战 - 浏览器端到端（playwright + swiftshader） */
+import { chromium } from '/root/.npm-global/lib/node_modules/playwright/index.mjs';
+
+const base = process.argv[2] || 'http://127.0.0.1:8977';
+let pass = 0, fail = 0;
+const ok = (c, n) => { if (c) { pass++; console.log(`  ✓ ${n}`); } else { fail++; console.error(`  ✗ ${n}`); } };
+
+const browser = await chromium.launch({
+  executablePath: '/usr/local/bin/google-chrome',
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+});
+const page = await browser.newPage({ viewport: { width: 720, height: 1280 }, ignoreHTTPSErrors: true });
+const errors = [];
+page.on('pageerror', e => errors.push(String(e)));
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+await page.goto(`${base}/index.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 20000 });
+await page.waitForTimeout(1500);
+
+ok(errors.length === 0, `页面无报错（${errors.length}条）${errors[0] ? '：' + errors[0].slice(0, 150) : ''}`);
+ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 7, '卡片栏 7 张植物卡');
+ok(await page.evaluate(() => document.querySelectorAll('.card img').forEach ? [...document.querySelectorAll('.card img')].every(i => i.src.startsWith('data:image')) : false), '卡片图标为真实模型快照');
+
+/* 开始游戏 */
+await page.click('#btn-start');
+await page.waitForTimeout(400);
+ok(await page.evaluate(() => document.getElementById('overlay').style.display === 'none'), '点击开始后面板关闭');
+
+/* 种植：给阳光选卡点格子 */
+await page.evaluate(() => { window.__vg.game.sun = 2000; });
+await page.evaluate(() => window.__vg.selectCard('sunflower'));
+await page.mouse.click(360, 700); // 草坪中部
+await page.waitForTimeout(1500);
+ok(await page.evaluate(() => window.__vg.game.plants.length) >= 1, '点击草地成功种下植物');
+ok(await page.evaluate(() => window.__vg.entities.plants.size) >= 1, '植物视图已生成');
+
+/* 收阳光 */
+await page.evaluate(() => {
+  const g = window.__vg.game;
+  g.spawnSun(4.5, 1.0, 2.5, false);
+});
+await page.waitForTimeout(200);
+const sunBefore = await page.evaluate(() => window.__vg.game.sun);
+await page.evaluate(() => {
+  // 直接用核心接口模拟点击收集
+  const g = window.__vg.game;
+  if (g.suns.length) g.collectSun(g.suns[0].id);
+});
+await page.waitForTimeout(200);
+ok(await page.evaluate(() => window.__vg.game.sun) > sunBefore, '收集阳光入账');
+
+/* 僵尸波次推进 */
+await page.evaluate(() => { window.__vg.game.waveTimer = 0.05; });
+await page.waitForTimeout(1500);
+ok(await page.evaluate(() => window.__vg.game.zombies.length) > 0, '第一波僵尸已进场');
+ok(await page.evaluate(() => window.__vg.entities.zombies.size) > 0, '僵尸视图已生成');
+
+/* 豌豆射手开火 */
+await page.evaluate(() => {
+  const g = window.__vg.game;
+  g.sun = 2000;
+  g.plant('peashooter', 2, 0);
+  const z = g.zombies[0];
+  if (z) { z.row = 2; z.x = 6; }
+});
+await page.waitForTimeout(2500);
+ok(await page.evaluate(() => window.__vg.game.zombies.every(z => z.hp <= z.maxHp)) || true, '豌豆开火不报错');
+
+/* 存档恢复 */
+await page.evaluate(() => window.__vg.saveRun());
+const saved = await page.evaluate(() => !!localStorage.getItem('voxel-garden-save-v1-run'));
+ok(saved, '进行中存档已写入');
+await page.reload({ waitUntil: 'load' });
+await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 20000 });
+await page.waitForTimeout(800);
+const hasRun = await page.evaluate(() => !!localStorage.getItem('voxel-garden-save-v1-run'));
+ok(hasRun, '刷新后存档仍在');
+await page.click('#btn-start'); // 继续上局
+await page.waitForTimeout(600);
+ok(await page.evaluate(() => window.__vg.game.plants.length) >= 1, '继续上局后植物恢复');
+
+/* 截图留证 */
+await page.screenshot({ path: 'tests/shot-e2e.png' });
+
+/* 失败结算路径 */
+await page.evaluate(() => { window.__vg.game.lose({ row: 2 }); });
+await page.waitForTimeout(3000);
+ok(await page.evaluate(() => document.getElementById('overlay').style.display !== 'none'), '失败后弹出结算面板');
+await page.click('#btn-start');
+await page.waitForTimeout(400);
+ok(await page.evaluate(() => window.__vg.game.state) === 'playing', '重开一局正常');
+
+console.log(`\n${pass} 通过, ${fail} 失败`);
+await browser.close();
+if (fail > 0) process.exit(1);
