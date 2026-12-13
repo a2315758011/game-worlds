@@ -180,9 +180,17 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
             }else{
               mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
             }
-            ex.billboard=true;
             const plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
-            plane.position.y=1.7;
+            if(ex._vfx){
+              // 翻页特效：平铺在展台面上、固定在世界坐标，像真实技能的地面效果，不随镜头转动
+              ex.flat=true;
+              plane.rotation.x=-Math.PI/2;
+              plane.position.y=.56;
+            }else{
+              // 静态贴图特效：保持面向镜头的展示牌
+              ex.billboard=true;
+              plane.position.y=1.7;
+            }
             ex.group.add(plane);ex.plane=plane;ex.plane.visible=false; // 特效平时隐藏，靠近才播放
             done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;
           }).catch(e=>{done++;console.warn('特效加载失败',e&&e.name,e);});
@@ -327,9 +335,8 @@ function tick(){
   camera.lookAt(player.position.x,1.2,player.position.z);
   // 展品
   for(const ex of exhibits){
-    if(ex.billboard){
-      ex.group.quaternion.copy(camera.quaternion);
-      if(ex.flip){
+    if(ex.billboard)ex.group.quaternion.copy(camera.quaternion);
+    if(ex.flip){
         // 特效展品：靠近才像技能释放一样播放一次——从头到尾一次性播完并逐渐放大，播完消失；走开再靠近才重新触发
         if(ex.active){
           ex.plane.visible=true;
@@ -348,12 +355,11 @@ function tick(){
             ex.plane.scale.setScalar(.55+.75*p);
           }
         }else if(ex.plane.visible){ex.plane.visible=false;ex.flip.t=0;ex.flip.frame=-1;ex.plane.scale.setScalar(1);}
-      }else if(ex.plane){
-        // 静态特效贴图：同样靠近才显示
-        ex.plane.visible=ex.active;
-        if(ex.active){const s=1+.08*Math.sin(t*2+ex.pos.x);ex.plane.scale.setScalar(s);}
-      }
-    }else{
+    }else if(ex.plane&&ex.billboard){
+      // 静态特效贴图：同样靠近才显示
+      ex.plane.visible=ex.active;
+      if(ex.active){const s=1+.08*Math.sin(t*2+ex.pos.x);ex.plane.scale.setScalar(s);}
+    }else if(!ex.billboard&&!ex.flat){
       ex.group.rotation.y+=dt*.3;
     }
     if(ex.mixer)ex.mixer.update(dt);
