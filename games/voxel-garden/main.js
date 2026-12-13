@@ -444,9 +444,13 @@ function buildPlantModel(type) {
 function buildZombieModel(type) {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
-  // 腿
-  const legL = vox(body, 0.16, 0.5, 0.18, -0.12, 0.25, 0, C.pants);
-  const legR = vox(body, 0.16, 0.5, 0.18, 0.12, 0.25, 0, C.pants);
+  // 四肢用轴心组挂接：腿绕胯摆、臂绕肩摆，不再绕肢体中段打转
+  const pivot = (parent, x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
+  // 腿（轴心在胯 y=0.5，腿体下垂）
+  const legL = pivot(body, -0.12, 0.5, 0);
+  vox(legL, 0.16, 0.5, 0.18, 0, -0.25, 0, C.pants);
+  const legR = pivot(body, 0.12, 0.5, 0);
+  vox(legR, 0.16, 0.5, 0.18, 0, -0.25, 0, C.pants);
   // 躯干
   vox(body, 0.46, 0.55, 0.3, 0, 0.78, 0, C.shirt);
   vox(body, 0.48, 0.12, 0.32, 0, 0.55, 0, C.pants);
@@ -457,10 +461,13 @@ function buildZombieModel(type) {
   vox(head, 0.1, 0.08, 0.05, -0.1, 0.02, 0.2, 0x2a2a2a);
   vox(head, 0.1, 0.08, 0.05, 0.1, 0.02, 0.2, 0x2a2a2a);
   vox(head, 0.2, 0.05, 0.04, 0, -0.12, 0.2, 0x4a3f35);
-  // 前伸双臂
-  const armL = vox(body, 0.5, 0.13, 0.13, -0.3, 0.95, 0.22, C.skin);
-  const armR = vox(body, 0.5, 0.13, 0.13, 0.3, 0.95, 0.22, C.skin);
-  armL.rotation.y = 0.12; armR.rotation.y = -0.12;
+  // 前伸双臂（轴心在肩，臂体朝行进方向 +z 前伸）
+  const armL = pivot(body, -0.3, 0.95, 0.05);
+  vox(armL, 0.13, 0.13, 0.5, 0, 0, 0.25, C.skin);
+  armL.rotation.y = -0.12;
+  const armR = pivot(body, 0.3, 0.95, 0.05);
+  vox(armR, 0.13, 0.13, 0.5, 0, 0, 0.25, C.skin);
+  armR.rotation.y = 0.12;
 
   if (type === 'cone') {
     vox(head, 0.3, 0.12, 0.3, 0, 0.32, 0, C.cone);
@@ -649,6 +656,7 @@ function removePlantView(id) {
 function spawnZombieView(z) {
   const model = buildZombieModel(z.type);
   model.position.set(z.x, 0, z.row + 0.5);
+  model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
   model.scale.setScalar(1.05);
   scene.add(model);
   entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2 });
@@ -787,7 +795,7 @@ function pointerToLawn(e) {
   return { row, col, world: pt };
 }
 
-function pointerToSun(e) {
+function pointerToSun(e, directOnly) {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -796,6 +804,7 @@ function pointerToSun(e) {
   for (const [id, e2] of entities.suns) {
     const hit = raycaster.intersectObject(e2.model, true);
     if (hit.length) { best = id; break; }
+    if (directOnly) continue; // 直接命中模式：不做近距离吸附
     const d = hitPointDistance(raycaster, e2.model.position);
     if (d < bestD) { bestD = d; best = id; }
   }
@@ -820,6 +829,19 @@ renderer.domElement.addEventListener('pointermove', e => {
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
+  // 选中卡片时种植优先：阳光只有被直接点中才收集，避免种植物被旁边的阳光截胡
+  if (selectedCard) {
+    const directSun = pointerToSun(e, true);
+    if (directSun !== null) { game.collectSun(directSun); return; }
+    const lawnHit = pointerToLawn(e);
+    if (!lawnHit) return;
+    if (game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
+      selectedCard = null;
+      updateCards();
+      hoverTile.visible = false;
+    }
+    return;
+  }
   // 1) 优先收集阳光
   const sunId = pointerToSun(e);
   if (sunId !== null) { game.collectSun(sunId); return; }
@@ -831,13 +853,6 @@ renderer.domElement.addEventListener('pointerdown', e => {
     $('shovel').classList.remove('active');
     hoverTile.visible = false;
     return;
-  }
-  if (selectedCard) {
-    if (game.plant(selectedCard, hit.row, hit.col)) {
-      selectedCard = null;
-      updateCards();
-      hoverTile.visible = false;
-    }
   }
 });
 
@@ -1043,8 +1058,8 @@ function animate() {
     const swing = Math.sin(e.phase) * 0.5;
     m.userData.legL.rotation.x = swing;
     m.userData.legR.rotation.x = -swing;
-    m.userData.armL.rotation.z = Math.sin(e.phase * 0.7) * 0.1;
-    m.userData.armR.rotation.z = -Math.sin(e.phase * 0.7) * 0.1;
+    m.userData.armL.rotation.x = Math.sin(e.phase * 0.7) * 0.18 - 0.08;
+    m.userData.armR.rotation.x = -Math.sin(e.phase * 0.7) * 0.18 - 0.08;
     m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
   }
