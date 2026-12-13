@@ -986,8 +986,9 @@ function updatePinch() {
   const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
   // 双指张开=拉近、捏合=推远（符合常见手游习惯）
   view.zoom = pinch.zoom0 * (pinch.d0 / d);
+  // 跟手拖拽：手指往哪滑，画面就往哪走（上滑画面上移、右滑画面右移）
   view.yaw -= (mx - pinch.mx0) * 0.0035;
-  view.pitch += (my - pinch.my0) * 0.0035;
+  view.pitch -= (my - pinch.my0) * 0.0035;
   pinch.mx0 = mx; pinch.my0 = my;
   fitCamera();
 }
