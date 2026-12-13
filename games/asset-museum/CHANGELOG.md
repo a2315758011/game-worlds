@@ -30,3 +30,4 @@
 2026-12-13 | 灵光 | 修复 | v24 修复 loadGLB 丢失 resourcePath 导致外部贴图 GLB 解析失败、模型全不上架的回归；v25 素材源推进至 game-assets d2ec07e（补齐 kenney-blocky 18 张贴图、mini-characters/projectiles 调色板、丧尸包 Zombie_Atlas 占位贴图）；入口 v24→v25 强制刷新
 2026-12-13 | 灵光 | 修复 | v26 修复 attachModel 内引用未定义变量 z（v23 面向中心改动）导致所有模型加载抛 ReferenceError 全不上架；改用 ex.pos 计算；入口 v25→v26 强制刷新
 2026-12-13 | 灵光 | 上新 | 新增6个Kenney建造/机关包518件（模块化建筑108、城堡攻城76、地牢39、工厂机关143、海盗72、生存80），编号919-1436；素材源推进至 game-assets 122106e；入口 v26→v27 强制刷新
+2026-12-13 | 灵光 | 修复 | packs/index.json 补录6个新包（此前漏改致新展品不进馆）；素材源推进至 game-assets f02e61020d1c57d620ca10b059b9d0ecf6b666b6
