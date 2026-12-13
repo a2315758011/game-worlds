@@ -30,3 +30,5 @@
 - 2026-12-13 | ChatGPT | PBR 环境材质首轮接入 | Three.js 升级为 import map + 模块化 addon 入口；接入 Poly Haven Forest Ground 01 的 1K Base Color / OpenGL Normal / Roughness / AO 纹理，并为地形网格补齐 uv2；接入 Forest Slope 1K HDRI，经 PMREM 转换为场景环境反射/补光，原有天空背景与方向光保留为回退。新增 `games/world-forge/assets/asset-manifest.json` 记录作者、CC0、来源、地图 URL、运行分辨率及拒绝的超高面数候选。已提交运行时接入与来源清单；纹理/HDRI CDN 在真实浏览器中的加载、色彩空间观感、帧率和移动端内存尚未实机验收。
 
 - 2026-12-13 | ChatGPT | PBR 资源可用性验证 | Windows 工作站对 Forest Ground 01 的 4 张 1K 贴图与 Forest Slope 1K HDRI 共 5 个 CDN URL 执行 HEAD 检查，5/5 返回 HTTP 200 且 `Access-Control-Allow-Origin: *`；总传输体积约 5.09 MB。提取 GitHub 测试副本的 66,949 字节 ES Module 后 `node --check` 通过，本地预览服务返回 HTTP 200。尚未完成 EGO Lite 浏览器 WebGL 画面检查、移动端 GPU/内存和最终视觉验收。
+
+- 2026-12-13 | ChatGPT | 首个真实植被 GLB 接入 | 接入 Mint Giant Redwood Tree CC0 GLB（19,104 triangles、3 张内嵌贴图、约 2.18 MB），通过 GLTFLoader 异步加载并归一化至 2.8 世界单位高度；可放置树木优先使用真实模型，加载失败保留旧程序模型回退。资产来源、授权、面数、尺寸与运行时 URL 写入 asset-manifest.json；GAME.md 美术方向同步修正，明确早期卡通几何模型仅为占位。脚本语法与接入锚点待本轮验证；浏览器 CDN 加载、实际视觉与移动端性能未验收。
