@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-13",
+  "project": "a2315758011/game-worlds/games/asset-museum",
+  "asset_repository": "a2315758011/game-assets",
+  "asset_commit": "09f5fcaa2f33cb529c382ee0fc8c9335955302ae",
+  "test_engine": "Three.js vendored by asset-museum (r160)",
+  "loader": "asset-museum/vendor/GLTFLoader.js",
+  "runtime": "Three.js AnimationMixer + SkeletonUtils.clone",
+  "method": "GLB test copies were created in a temporary QA directory with only embedded images, textures, samplers and materials removed; geometry, node hierarchy, skins, animation samplers and animation channels were preserved. Each clip was parsed by the museum GLTFLoader, applied to a cloned skinned scene, advanced by 0.37 seconds, and checked for complete track bindings and a changed bone/object pose.",
+  "results": {
+    "kinemiq": {
+      "clipFiles": 35,
+      "clipsTested": 35,
+      "passed": 35,
+      "failed": 0,
+      "referenceSkeletonBones": 66,
+      "tracksPerClip": 67
+    },
+    "polyy": {
+      "characters": 16,
+      "clipsPerCharacter": 5,
+      "animationInstancesTested": 80,
+      "passed": 80,
+      "failed": 0,
+      "skeletonBonesPerCharacter": 52
+    }
+  },
+  "museum_integration": {
+    "kinemIQAnimationOnlyPairing": "Implemented: animation-only GLB clips load alongside the pack's KinemIQ_Mannequin.glb reference model.",
+    "polyyAnimationPlayback": "Implemented: four loopable clips repeat twice before the one-shot Zombie Attack clip."
+  },
+  "visual_webgl": {
+    "status": "not_verified",
+    "reason": "The workstation browser bridge returned fetch failed; the isolated Edge headless process crashed before the museum page could be rendered. AnimationMixer runtime playback and track binding were verified independently."
+  }
+}
