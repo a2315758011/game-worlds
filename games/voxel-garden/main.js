@@ -668,7 +668,7 @@ function spawnPlantView(p) {
   model.position.copy(pos);
   model.scale.setScalar(0.122); // 种植弹入（放大到参考图比例）
   scene.add(model);
-  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 1.22 });
+  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 1.22, homeX: model.position.x, shakeT: 0, attackT: 0 });
 }
 function removePlantView(id) {
   const e = entities.plants.get(id);
@@ -680,7 +680,7 @@ function spawnZombieView(z) {
   model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
   model.scale.setScalar(1.05);
   scene.add(model);
-  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2 });
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0 });
 }
 function removeZombieView(id, died) {
   const e = entities.zombies.get(id);
@@ -764,6 +764,17 @@ function consumeEvents() {
         break;
       }
       case 'peaHit': sfx.hit(ev.snow); break;
+      case 'zombieBite': {
+        // 僵尸咬一口：本体前扑一下，被啃的植物抖一抖
+        const e = entities.zombies.get(ev.id);
+        if (e) e.attackT = 0.4;
+        const z = game.zombies.find(x => x.id === ev.id);
+        if (z && z.eating) {
+          const pe = entities.plants.get(z.eating.id);
+          if (pe) pe.shakeT = 0.3;
+        }
+        break;
+      }
       case 'explosion': sfx.explode(); spawnBoom(ev.col + 0.5, ev.row + 0.5, ev.radius); break;
       case 'mowerGo': sfx.mower(); break;
       case 'waveStart': sfx.wave(ev.bigWave); showWaveBanner(ev); break;
@@ -1118,6 +1129,13 @@ function animate() {
     }
     const sway = Math.sin(game.time * 2 + id) * 0.04;
     e.model.rotation.z = sway;
+    // 被啃时左右发抖
+    if (e.shakeT > 0) {
+      e.shakeT -= dt;
+      const k = Math.max(0, e.shakeT) / 0.3;
+      e.model.position.x = e.homeX + Math.sin(game.time * 45) * 0.07 * k;
+      if (e.shakeT <= 0) e.model.position.x = e.homeX;
+    }
     if (p.type === 'sunflower' && e.model.userData.head) {
       e.model.userData.head.rotation.y = Math.sin(game.time * 1.2 + id) * 0.3;
     }
@@ -1128,26 +1146,52 @@ function animate() {
       }
     }
     if ((p.type === 'peashooter' || p.type === 'snowpea') && e.model.userData.head) {
-      e.model.userData.head.position.z = p.fireT > def_fire_window(p) ? -0.06 : 0;
+      // 开火后瞬间后坐：头部后缩回弹（fireT 刚清零时最明显）
+      const recoil = p.fireT < 0.15 ? 1 - p.fireT / 0.15 : 0;
+      e.model.userData.head.position.z = -0.16 * recoil;
+      e.model.userData.head.scale.setScalar(1 + 0.18 * recoil);
+    }
+    if (p.type === 'chomper' && e.model.userData.head) {
+      // 咀嚼：上下颚开合晃动
+      const head = e.model.userData.head;
+      if (p.chewing > 0) {
+        head.rotation.z = Math.sin(game.time * 14) * 0.18;
+        head.position.y = 0.62 + Math.abs(Math.sin(game.time * 14)) * 0.05;
+      } else {
+        head.rotation.z *= 0.85;
+        head.position.y = 0.62;
+      }
     }
   }
-  function def_fire_window(p) { return PLANTS[p.type].fireEvery - 0.12; }
 
   /* 僵尸动画 */
   for (const [id, e] of entities.zombies) {
     const z = e.data;
     e.phase += dt * (z.eating ? 6 : 4);
+    if (e.attackT > 0) e.attackT -= dt;
     const m = e.model;
     m.position.x = z.x;
     m.position.z = z.row + 0.5;
     m.position.y = Math.abs(Math.sin(e.phase)) * 0.04;
-    m.rotation.z = Math.sin(e.phase * 0.5) * 0.05;
     const swing = Math.sin(e.phase) * 0.5;
     m.userData.legL.rotation.x = swing;
     m.userData.legR.rotation.x = -swing;
-    m.userData.armL.rotation.x = Math.sin(e.phase * 0.7) * 0.18 - 0.08;
-    m.userData.armR.rotation.x = -Math.sin(e.phase * 0.7) * 0.18 - 0.08;
-    m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
+    if (z.eating) {
+      // 啃食：身体前倾、双臂前伸交替扑咬、点头咬合
+      const bite = e.attackT > 0 ? Math.sin((0.4 - e.attackT) / 0.4 * Math.PI) : 0.35;
+      m.position.x -= bite * 0.22;
+      m.rotation.z = 0.16 + Math.sin(e.phase * 0.5) * 0.05;
+      m.userData.armL.rotation.x = -1.25 + Math.sin(e.phase * 2.2) * 0.4;
+      m.userData.armR.rotation.x = -1.25 - Math.sin(e.phase * 2.2) * 0.4;
+      m.userData.head.rotation.x = 0.3 + Math.sin(e.phase * 2.2) * 0.12;
+      m.userData.head.rotation.z = 0;
+    } else {
+      m.rotation.z = Math.sin(e.phase * 0.5) * 0.05;
+      m.userData.armL.rotation.x = Math.sin(e.phase * 0.7) * 0.18 - 0.08;
+      m.userData.armR.rotation.x = -Math.sin(e.phase * 0.7) * 0.18 - 0.08;
+      m.userData.head.rotation.x = 0;
+      m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
+    }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
   }
 
