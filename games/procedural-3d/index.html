@@ -906,7 +906,7 @@ const ITEMS={
 };
 const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity,dirt:Infinity};
 // 资源商店/背包：官方资源包 + 玩家上传（UGC），放置 kind='u:'+assetId
-if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast});
+if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast,getPlayerPosition:()=>({x:playerX,z:playerZ})});
 function makeAny(kind,x,z){
   if(kind&&kind.slice(0,2)==='u:'){ if(AssetStore)return AssetStore.makePlaced(kind,x,z); const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; }
   if(!ITEMS[kind]){ const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; } // 第62轮：未知类型占位兜底（可选中拆除），防地图同步/存档恢复整链中断
