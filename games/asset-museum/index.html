@@ -54,8 +54,8 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/18b09d0add203f591f3c54fe5988e11d79cec937';
-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@18b09d0add203f591f3c54fe5988e11d79cec937';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/594ea7807f714f21b4a8ca7756523f453342d74a';
+const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@594ea7807f714f21b4a8ca7756523f453342d74a';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -330,17 +330,24 @@ function tick(){
     if(ex.billboard){
       ex.group.quaternion.copy(camera.quaternion);
       if(ex.flip){
-        // 特效展品：靠近才显示并播放翻页动画，离开即隐藏
+        // 特效展品：靠近才像技能释放一样播放一次——从头到尾一次性播完并逐渐放大，播完消失；走开再靠近才重新触发
         if(ex.active){
           ex.plane.visible=true;
           ex.flip.t+=dt;
-          const f=Math.floor(ex.flip.t*ex.flip.fps)%ex.flip.frames;
-          if(f!==ex.flip.frame){
-            ex.flip.frame=f;
-            const c=ex.flip.grid[0],r=ex.flip.grid[1];
-            ex.flip.tex.offset.set((f%c)/c,(r-1-Math.floor(f/c))/r);
+          const fi=ex.flip.t*ex.flip.fps;
+          if(fi>=ex.flip.frames){ // 播完一轮即收招
+            ex.plane.visible=false;ex.flip.t=0;ex.flip.frame=-1;
+          }else{
+            const f=Math.floor(fi);
+            if(f!==ex.flip.frame){
+              ex.flip.frame=f;
+              const c=ex.flip.grid[0],r=ex.flip.grid[1];
+              ex.flip.tex.offset.set((f%c)/c,(r-1-Math.floor(f/c))/r);
+            }
+            const p=fi/ex.flip.frames; // 释放过程逐渐放大，模拟技能扩散
+            ex.plane.scale.setScalar(.55+.75*p);
           }
-        }else if(ex.plane.visible){ex.plane.visible=false;ex.flip.t=0;ex.flip.frame=-1;}
+        }else if(ex.plane.visible){ex.plane.visible=false;ex.flip.t=0;ex.flip.frame=-1;ex.plane.scale.setScalar(1);}
       }else if(ex.plane){
         // 静态特效贴图：同样靠近才显示
         ex.plane.visible=ex.active;
