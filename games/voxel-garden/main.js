@@ -1061,7 +1061,10 @@ function collectSunsNear(e, radius) {
   const ids = [];
   for (const [id, e2] of entities.suns) {
     const p = e2.model.position;
-    if (Math.hypot(p.x - pt.x, p.z - pt.z) < radius) ids.push(id);
+    // 地面投影距离 + 射线最近距离（二取一）：天降阳光半空中也点得中、划得中
+    const ground = Math.hypot(p.x - pt.x, p.z - pt.z);
+    const onRay = raycaster.ray.distanceToPoint(p);
+    if (ground < radius || onRay < radius) ids.push(id);
   }
   for (const id of ids) game.collectSun(id);
   return ids.length;

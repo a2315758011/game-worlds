@@ -112,6 +112,40 @@ await page.evaluate(() => window.__vg.resume());
 await page.waitForTimeout(600);
 ok(await page.evaluate(() => window.__vg.game.time) > t2, '恢复后游戏时间继续推进');
 
+/* 真实点击/拖动收集半空中的天降阳光（回归：射线最近距离判定） */
+await page.evaluate(() => { window.__vg.game.spawnSun(4.5, 7.5, 2.5, true); });
+await page.waitForFunction(() => window.__vg.entities.suns.size > 0, { timeout: 5000 }); // 等视图建好，阳光还在半空
+const tapFall = await page.evaluate(() => {
+  const { game, entities, camera } = window.__vg;
+  const s = game.suns[game.suns.length - 1];
+  const e = entities.suns.get(s.id);
+  const p = e.model.position.clone(); p.project(camera);
+  const cx = (p.x * 0.5 + 0.5) * innerWidth, cy = (-p.y * 0.5 + 0.5) * innerHeight;
+  const el = document.querySelector('canvas');
+  const before = game.sun;
+  el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 91, clientX: cx, clientY: cy, bubbles: true }));
+  el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 91, clientX: cx, clientY: cy, bubbles: true }));
+  return { y: +s.y.toFixed(1), collected: game.sun > before };
+});
+ok(tapFall.collected, `半空阳光真实点击可收（高度${tapFall.y}）`);
+
+await page.evaluate(() => { window.__vg.game.spawnSun(4.5, 7.5, 2.5, true); });
+await page.waitForFunction(() => { const g = window.__vg.game; const s = g.suns[g.suns.length - 1]; return s && window.__vg.entities.suns.has(s.id); }, { timeout: 5000 });
+const dragFall = await page.evaluate(() => {
+  const { game, entities, camera } = window.__vg;
+  const s = game.suns[game.suns.length - 1];
+  const e = entities.suns.get(s.id);
+  const p = e.model.position.clone(); p.project(camera);
+  const cx = (p.x * 0.5 + 0.5) * innerWidth, cy = (-p.y * 0.5 + 0.5) * innerHeight;
+  const el = document.querySelector('canvas');
+  const before = game.sun;
+  el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 92, clientX: cx - 40, clientY: cy, bubbles: true }));
+  el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 92, clientX: cx, clientY: cy, bubbles: true }));
+  el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 92, clientX: cx, clientY: cy, bubbles: true }));
+  return game.sun > before;
+});
+ok(dragFall, '半空阳光拖动划过可收');
+
 console.log(`\n${pass} 通过, ${fail} 失败`);
 await browser.close();
 if (fail > 0) process.exit(1);
