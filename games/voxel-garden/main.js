@@ -150,6 +150,10 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+/* 全屏状态（0普通 1全屏 2强制横屏）与有效视口尺寸：强制横屏时宽高互换 */
+let fsState = 0;
+const effW = () => (fsState === 2 ? window.innerHeight : window.innerWidth);
+const effH = () => (fsState === 2 ? window.innerWidth : window.innerHeight);
 renderer.toneMappingExposure = 1.3;
 app.appendChild(renderer.domElement);
 
@@ -195,7 +199,7 @@ function applyView() {
 }
 function fitCamera() {
   applyView();
-  const aspect = window.innerWidth / window.innerHeight;
+  const aspect = effW() / effH();
   const wide = aspect > 1.2;
   camLook.copy(camLookBase);
   if (wide) camLook.x = 7.2; // 横屏：视线右移，房子只露屋角、马路进画面
@@ -927,10 +931,22 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const lawnPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-function pointerToLawn(e) {
+function pointerNDC(e) {
   const rect = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  if (fsState === 2) {
+    // 画布被CSS顺时针转了90°：把屏幕坐标反变换回画布坐标
+    const lx = e.clientY - rect.top;
+    const ly = rect.width - (e.clientX - rect.left);
+    pointer.x = (lx / rect.height) * 2 - 1;
+    pointer.y = -(ly / rect.width) * 2 + 1;
+  } else {
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+}
+
+function pointerToLawn(e) {
+  pointerNDC(e);
   raycaster.setFromCamera(pointer, camera);
   const pt = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(lawnPlane, pt)) return null;
@@ -941,9 +957,7 @@ function pointerToLawn(e) {
 
 function collectSunsNear(e, radius) {
   // 收集点击/划过位置附近的所有阳光：直接命中或距离在半径内都算
-  const rect = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  pointerNDC(e);
   raycaster.setFromCamera(pointer, camera);
   const ids = [];
   for (const [id, e2] of entities.suns) {
@@ -986,8 +1000,10 @@ function updatePinch() {
   // 双指张开=拉近、捏合=推远（符合常见手游习惯）
   view.zoom = pinch.zoom0 * (pinch.d0 / d);
   // 跟手拖拽：手指往哪滑，画面就往哪走（上滑画面上移、右滑画面右移）
-  view.yaw -= (mx - pinch.mx0) * 0.0035;
-  view.pitch -= (my - pinch.my0) * 0.0035;
+  let dx = mx - pinch.mx0, dy = my - pinch.my0;
+  if (fsState === 2) { const t = dx; dx = dy; dy = -t; } // 强制横屏时屏幕轴与画布轴互换
+  view.yaw -= dx * 0.0035;
+  view.pitch -= dy * 0.0035;
   pinch.mx0 = mx; pinch.my0 = my;
   fitCamera();
 }
@@ -1053,37 +1069,78 @@ $('shovel').addEventListener('pointerdown', e => {
   $('shovel').classList.toggle('active', shovelMode);
 });
 
-// 重置视角：双指调乱后一键回到默认机位
-$('btn-cam').addEventListener('pointerdown', e => {
-  e.stopPropagation();
-  sfx.click();
-  resetView();
-});
-
-// 锁定/解锁视角：锁定后双指和滚轮都调不动镜头，收阳光不受影响
-function syncLockBtn() {
-  const btn = $('btn-lock');
-  btn.textContent = camLocked ? '🔒' : '🔓';
+// 相机键：点一下锁定视角（🔒），再点一下恢复自由拖动（🎥）
+function syncCamBtn() {
+  const btn = $('btn-cam');
+  btn.textContent = camLocked ? '🔒' : '🎥';
+  btn.title = camLocked ? '解锁视角拖动' : '锁定视角';
   btn.classList.toggle('active', camLocked);
 }
-$('btn-lock').addEventListener('pointerdown', e => {
+$('btn-cam').addEventListener('pointerdown', e => {
   e.stopPropagation();
   sfx.click();
   camLocked = !camLocked;
   localStorage.setItem('vg_cam_locked', camLocked ? '1' : '0');
-  syncLockBtn();
+  syncCamBtn();
 });
-syncLockBtn();
+syncCamBtn();
+
+/* 全屏三态：普通 → 全屏 → 全屏+强制横屏 → 普通
+   强制横屏先试系统锁屏（安卓全屏下可用），锁不了就用CSS把画面转90°，竖屏浏览器也横着玩 */
+function syncFsBtn() {
+  const btn = $('btn-fs');
+  btn.textContent = fsState === 0 ? '⛶' : fsState === 1 ? '⤢' : '📱';
+  btn.title = fsState === 0 ? '全屏' : fsState === 1 ? '强制横屏' : '退出全屏';
+}
+function applyViewport() {
+  camera.aspect = effW() / effH();
+  camera.updateProjectionMatrix();
+  renderer.setSize(effW(), effH());
+  fitCamera();
+}
+$('btn-fs').addEventListener('click', async () => {
+  sfx.ensure(); sfx.click();
+  const doc = document;
+  if (fsState === 0) {
+    const el = doc.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { try { await req.call(el); } catch (e) { /* 用户拒绝或受限 */ } }
+    fsState = 1;
+  } else if (fsState === 1) {
+    let locked = false;
+    try {
+      if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock('landscape'); locked = true; }
+    } catch (e) { /* 不支持或被拒 */ }
+    if (!locked) document.documentElement.classList.add('vg-force-ls');
+    fsState = 2;
+  } else {
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* 忽略 */ }
+    document.documentElement.classList.remove('vg-force-ls');
+    try { (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); } catch (e) { /* 忽略 */ }
+    fsState = 0;
+  }
+  applyViewport();
+  syncFsBtn();
+});
+document.addEventListener('fullscreenchange', () => {
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (!isFs && fsState !== 0) {
+    // 系统层面退出了全屏（如Esc），状态归零
+    fsState = 0;
+    document.documentElement.classList.remove('vg-force-ls');
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* 忽略 */ }
+    applyViewport();
+    syncFsBtn();
+  }
+});
+syncFsBtn();
 
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
 });
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  fitCamera();
+  applyViewport();
 });
 
 /* ---- HUD ---- */
@@ -1443,6 +1500,19 @@ initMowers();
 showStartPanel();
 updateHUD();
 animate();
+
+/* 加载完成：进度条走满后淡出，避免玩家以为卡死去刷新 */
+(function () {
+  const boot = document.getElementById('boot');
+  if (!boot) return;
+  const fill = document.getElementById('boot-fill');
+  if (fill) { fill.style.animation = 'none'; fill.style.width = '100%'; }
+  setTimeout(() => {
+    boot.style.transition = 'opacity .4s';
+    boot.style.opacity = '0';
+    setTimeout(() => boot.remove(), 450);
+  }, 250);
+})();
 
 /* 调试句柄（E2E 用） */
 window.__vg = {

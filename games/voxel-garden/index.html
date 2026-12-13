@@ -70,8 +70,28 @@
   #btn-fs:active, #btn-cam:active { transform: scale(0.95); }
   #btn-fs { bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); }
   #btn-cam { bottom: calc(68px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); font-size: 18px; }
-  #btn-lock { bottom: calc(124px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); font-size: 18px; }
-  #btn-lock.active { border-color: #ff9a4d; box-shadow: 0 0 12px rgba(255, 154, 77, 0.7); }
+  #btn-cam.active { border-color: #ff9a4d; box-shadow: 0 0 12px rgba(255, 154, 77, 0.7); }
+
+  /* 首次加载进度条 */
+  #boot {
+    position: fixed; inset: 0; z-index: 100;
+    background: #10241a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; color: #cfe8cf;
+  }
+  #boot-title { font-size: 22px; font-weight: bold; letter-spacing: 2px; }
+  #boot-bar { width: min(60vw, 280px); height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #boot-fill { width: 0; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #7ed957, #c6ff8e); animation: boot-run 2.6s ease-out forwards; }
+  @keyframes boot-run { from { width: 4%; } to { width: 88%; } }
+  #boot-tip { font-size: 12px; opacity: 0.7; }
+
+  /* 强制横屏：系统锁不了横屏时用CSS把整个画面转过去 */
+  html.vg-force-ls { overflow: hidden; }
+  html.vg-force-ls body {
+    position: absolute; top: 0; left: 100vw;
+    width: 100vh; height: 100vw;
+    transform: rotate(90deg); transform-origin: left top;
+  }
 
   /* 波次进度 */
   #wave-box {
@@ -185,9 +205,15 @@
 <div id="tutorial-skip">跳过教程 ✕</div>
 <div id="toast"></div>
 
-<div class="hud" id="btn-lock" title="锁定/解锁视角">🔓</div>
-<div class="hud" id="btn-cam" title="重置视角">🎥</div>
+<div class="hud" id="btn-cam" title="锁定/解锁视角拖动">🎥</div>
 <div class="hud" id="btn-fs" title="全屏">⛶</div>
+
+<!-- 首次加载进度条：资源没就绪前先给个明确的加载反馈 -->
+<div id="boot">
+  <div id="boot-title">体素花园保卫战</div>
+  <div id="boot-bar"><div id="boot-fill"></div></div>
+  <div id="boot-tip">正在布置花园…</div>
+</div>
 
 <div class="panel" id="overlay">
   <h1 id="panel-title">体素花园保卫战</h1>
@@ -196,27 +222,6 @@
   <button id="btn-restart">重新开始</button>
 </div>
 
-<script>
-  // 全屏切换：进入/退出，兼容 webkit 前缀；不支持的浏览器给出提示
-  (function () {
-    var btn = document.getElementById('btn-fs');
-    var doc = document;
-    function isFs() { return !!(doc.fullscreenElement || doc.webkitFullscreenElement); }
-    function sync() { btn.textContent = isFs() ? '⤢' : '⛶'; }
-    btn.addEventListener('click', function () {
-      if (isFs()) {
-        (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
-      } else {
-        var el = doc.documentElement;
-        var req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (req) req.call(el).catch(function () {});
-        else alert('当前浏览器不支持一键全屏，可点浏览器菜单里的全屏，或把游戏添加到主屏幕打开');
-      }
-    });
-    doc.addEventListener('fullscreenchange', sync);
-    doc.addEventListener('webkitfullscreenchange', sync);
-  })();
-</script>
-<script type="module" src="./main.js?v=20"></script>
+<script type="module" src="./main.js?v=21"></script>
 </body>
 </html>
