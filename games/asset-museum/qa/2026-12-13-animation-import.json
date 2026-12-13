@@ -2,7 +2,7 @@
   "date": "2026-12-13",
   "project": "a2315758011/game-worlds/games/asset-museum",
   "asset_repository": "a2315758011/game-assets",
-  "asset_commit": "09f5fcaa2f33cb529c382ee0fc8c9335955302ae",
+  "asset_commit": "5cce6f3f129c9719ec06c742ecf54f10c8e79c39",
   "test_engine": "Three.js vendored by asset-museum (r160)",
   "loader": "asset-museum/vendor/GLTFLoader.js",
   "runtime": "Three.js AnimationMixer + SkeletonUtils.clone",
@@ -23,14 +23,43 @@
       "passed": 80,
       "failed": 0,
       "skeletonBonesPerCharacter": 52
+    },
+    "evonx": {
+      "independentGlbFiles": 12,
+      "independentClipTests": 12,
+      "independentPassed": 12,
+      "independentFailed": 0,
+      "combinedBundleGlb": true,
+      "combinedBundleClips": 12,
+      "combinedBundlePassed": 12,
+      "combinedBundleFailed": 0,
+      "referenceModelBones": 24,
+      "nominalFps": 30,
+      "runClipObservedFps": 30.3,
+      "runClipNote": "Official duration metadata is 0.66s for 20 intervals; measured interval rate is 30.3. The official generator's nominal rate is 30 FPS; all other individual clips measure 30.0.",
+      "exactDuplicateActionNames": 7,
+      "uniqueNewActionNames": 5,
+      "semanticOverlapCandidates": 5,
+      "procedural": true,
+      "motionCapture": false
     }
   },
   "museum_integration": {
     "kinemIQAnimationOnlyPairing": "Implemented: animation-only GLB clips load alongside the pack's KinemIQ_Mannequin.glb reference model.",
-    "polyyAnimationPlayback": "Implemented: four loopable clips repeat twice before the one-shot Zombie Attack clip."
+    "polyyAnimationPlayback": "Implemented: four loopable clips repeat twice before the one-shot Zombie Attack clip.",
+    "evonx": "12 self-contained action GLBs and a static 24-bone reference model; the combined bundle contains all 12 clips. Eleven clips loop twice in the museum; Fall down is one-shot."
   },
   "visual_webgl": {
     "status": "not_verified",
     "reason": "The workstation browser bridge returned fetch failed; the isolated Edge headless process crashed before the museum page could be rendered. AnimationMixer runtime playback and track binding were verified independently."
+  },
+  "runtime_summary": {
+    "primaryClipInstances": 127,
+    "primaryPassed": 127,
+    "primaryFailed": 0,
+    "additionalBundleClipTests": 12,
+    "additionalBundlePassed": 12,
+    "allTrackBindingsComplete": true,
+    "allBonePoseChangesDetected": true
   }
 }
