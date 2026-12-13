@@ -187,11 +187,11 @@ const camDir = new THREE.Vector3(0.3, 0.52, 0.95).normalize();
 const camBase = new THREE.Vector3();
 /* 玩家可调视角：缩放 + 偏航/俯仰微调，双指或滚轮操作；默认机位对齐参考构图 */
 const view = { zoom: 1, yaw: 0.16, pitch: 0.41 };
-const VIEW_LIMITS = { zoomMin: 0.55, zoomMax: 1.9, yaw: Math.PI, pitchMin: 0.06, pitchMax: 1.35 };
+const VIEW_LIMITS = { zoomMin: 0.55, zoomMax: 1.9, yaw: Math.PI };
 function applyView() {
   view.zoom = THREE.MathUtils.clamp(view.zoom, VIEW_LIMITS.zoomMin, VIEW_LIMITS.zoomMax);
   view.yaw = THREE.MathUtils.clamp(view.yaw, -VIEW_LIMITS.yaw, VIEW_LIMITS.yaw);
-  view.pitch = THREE.MathUtils.clamp(view.pitch, VIEW_LIMITS.pitchMin, VIEW_LIMITS.pitchMax);
+  // 俯仰不设限：用户要求上下随意转
 }
 function fitCamera() {
   applyView();
