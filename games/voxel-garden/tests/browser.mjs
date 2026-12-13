@@ -27,6 +27,15 @@ await page.click('#btn-start');
 await page.waitForTimeout(400);
 ok(await page.evaluate(() => document.getElementById('overlay').style.display === 'none'), '点击开始后面板关闭');
 
+/* 新手教程：第一波即教程 */
+ok(await page.evaluate(() => document.getElementById('tutorial-tip').style.display === 'block'), '教程提示已显示');
+ok(await page.evaluate(() => window.__vg.game.tutorial && !window.__vg.game.tutorial.done), '教程状态机已启动');
+ok(await page.evaluate(() => document.querySelectorAll('.card.locked').length) === 6, '教程中 6 张卡锁定');
+await page.click('#tutorial-skip');
+await page.waitForTimeout(300);
+ok(await page.evaluate(() => document.getElementById('tutorial-tip').style.display === 'none'), '跳过后教程提示隐藏');
+ok(await page.evaluate(() => window.__vg.game.tutorial.done), '跳过后教程完成');
+
 /* 种植：给阳光选卡点格子 */
 await page.evaluate(() => { window.__vg.game.sun = 2000; });
 await page.evaluate(() => window.__vg.selectCard('sunflower'));

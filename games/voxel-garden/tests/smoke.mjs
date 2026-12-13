@@ -1,5 +1,5 @@
 /* 逻辑冒烟测试：node tests/smoke.mjs */
-import { Game, PLANTS, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
+import { Game, PLANTS, LEVEL, UNLOCK_SCHEDULE, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
 
 let passed = 0, failed = 0;
 function ok(cond, msg) {
@@ -9,7 +9,7 @@ function ok(cond, msg) {
 function section(name) { console.log('· ' + name); }
 
 function freshGame() {
-  const g = new Game({ rng: mulberry32(42) });
+  const g = new Game({ rng: mulberry32(42), unlockAll: true });
   g.events.length = 0;
   return g;
 }
@@ -196,6 +196,58 @@ section('读报僵尸狂暴');
   g.hurtZombie(z, 200, false);
   ok(z.raging === true, '报纸打掉后狂暴');
   ok(z.speed > 0.4, '狂暴后速度提升');
+}
+
+/* ---------- 渐进解锁 ---------- */
+section('渐进解锁');
+{
+  const g = new Game({ rng: mulberry32(42), tutorial: false });
+  g.events.length = 0;
+  ok(g.isUnlocked('sunflower') && g.isUnlocked('peashooter'), '开局解锁向日葵和豌豆');
+  ok(!g.isUnlocked('wallnut'), '开局未解锁坚果墙');
+  g.sun = 1000;
+  ok(g.plant('wallnut', 0, 0) === null, '未解锁卡片不能种植');
+  g.waveIndex = 1; // 第 2 波开始
+  ok(g.isUnlocked('wallnut'), '第 2 波解锁坚果墙');
+  g.waveIndex = 4;
+  ok(g.isUnlocked('snowpea') && !g.isUnlocked('chomper'), '第 5 波解锁寒冰，第 6 波才解锁大嘴花');
+  ok(Object.keys(UNLOCK_SCHEDULE).length === Object.keys(PLANTS).length, '解锁表覆盖全部植物');
+  const g2 = new Game({ rng: mulberry32(42), tutorial: false, unlockAll: true });
+  ok(g2.isUnlocked('chomper'), 'unlockAll 跳过解锁限制');
+}
+
+/* ---------- 新手教程 ---------- */
+section('新手教程');
+{
+  const g = new Game({ rng: mulberry32(42), tutorial: true });
+  g.events.length = 0;
+  ok(g.tutorial && g.tutorial.step === 'collect_sun', '教程从收集阳光开始');
+  ok(!g.isUnlocked('peashooter'), '教程中豌豆尚未解锁');
+  ok(g.isUnlocked('sunflower'), '教程中向日葵可用');
+  for (let i = 0; i < 400; i++) g.step(0.1); // 40 秒
+  ok(g.waveIndex === -1, '教程未完成不开启第一波');
+  for (let i = 0; i < 3; i++) g.spawnSun(1.5, 1, 1.5, false);
+  for (const s of [...g.suns]) g.collectSun(s.id);
+  ok(g.tutorial.step === 'plant_sunflower', '收满 3 颗进入种向日葵步骤');
+  g.sun = 1000;
+  g.plant('sunflower', 0, 0);
+  ok(g.tutorial.step === 'plant_peashooter', '种下向日葵进入种豌豆步骤');
+  g.plant('peashooter', 0, 1);
+  ok(g.tutorial.done, '种下豌豆完成教程');
+  ok(g.events.some(e => e.type === 'tutorialDone' && !e.skipped), '发出教程完成事件');
+  ok(g.isUnlocked('peashooter'), '教程后豌豆解锁');
+  ok(g.waveTimer <= 8, '教程结束后第一波很快到来');
+  // 跳过教程
+  const g2 = new Game({ rng: mulberry32(42), tutorial: true });
+  g2.events.length = 0;
+  g2.skipTutorial();
+  ok(g2.tutorial.done, '跳过教程立即完成');
+  ok(g2.events.some(e => e.type === 'tutorialDone' && e.skipped), '跳过也发出教程完成事件');
+  for (let i = 0; i < 300; i++) g2.step(0.1);
+  ok(g2.waveIndex >= 0, '跳过后波次正常推进');
+  // 关闭教程选项
+  const g3 = new Game({ rng: mulberry32(42), tutorial: false });
+  ok(g3.tutorial === null, '关闭教程选项不创建教程状态');
 }
 
 /* ---------- 确定性 ---------- */

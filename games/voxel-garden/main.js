@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=10';
+import { Game, PLANTS, ZOMBIES, UNLOCK_SCHEDULE, GRID_ROWS, GRID_COLS } from './core.js?v=11';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -618,6 +618,10 @@ const waveFillEl = $('wave-fill');
 const waveLabelEl = $('wave-label');
 const overlay = $('overlay');
 const hintEl = $('hint');
+const tutorialSpot = $('tutorial-spot');
+const tutorialTip = $('tutorial-tip');
+const tutorialSkip = $('tutorial-skip');
+const toastEl = $('toast');
 
 /* ---- 卡片 ---- */
 const cardEls = {};
@@ -626,7 +630,7 @@ function buildCards() {
     const def = PLANTS[type];
     const el = document.createElement('div');
     el.className = 'card';
-    el.innerHTML = `<img alt="${def.name}"><span class="cost">${def.cost}</span><div class="cd"></div>`;
+    el.innerHTML = `<img alt="${def.name}"><span class="cost">${def.cost}</span><div class="cd"></div><div class="lock"></div>`;
     el.querySelector('img').src = iconCache[type];
     el.addEventListener('pointerdown', e => { e.stopPropagation(); selectCard(type); });
     cardsEl.appendChild(el);
@@ -640,6 +644,11 @@ function buildIcons() {
 
 function selectCard(type) {
   if (!game || game.state !== 'playing') return;
+  if (!game.isUnlocked(type)) {
+    sfx.click();
+    showToast(game.tutorial && !game.tutorial.done ? '先完成教程步骤再选它' : `该植物第 ${UNLOCK_SCHEDULE[type]} 波解锁`);
+    return;
+  }
   sfx.click();
   shovelMode = false;
   $('shovel').classList.remove('active');
@@ -652,9 +661,14 @@ function updateCards() {
     const el = cardEls[type];
     const def = PLANTS[type];
     const cd = game ? (game.cardCooldowns[type] || 0) : 0;
-    const afford = game && game.sun >= def.cost && cd <= 0;
+    const locked = game ? !game.isUnlocked(type) : false;
+    const afford = game && game.sun >= def.cost && cd <= 0 && !locked;
     el.classList.toggle('selected', selectedCard === type);
     el.classList.toggle('disabled', !afford);
+    el.classList.toggle('locked', locked);
+    el.querySelector('.lock').textContent = locked
+      ? (game.tutorial && !game.tutorial.done ? '🔒' : `🔒第${UNLOCK_SCHEDULE[type]}波`)
+      : '';
     const cdEl = el.querySelector('.cd');
     if (cd > 0) {
       cdEl.style.display = 'block';
@@ -662,6 +676,48 @@ function updateCards() {
     } else cdEl.style.display = 'none';
   }
 }
+
+/* ---- 轻提示 toast ---- */
+let toastT = null;
+function showToast(text) {
+  toastEl.textContent = text;
+  toastEl.style.opacity = '1';
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { toastEl.style.opacity = '0'; }, 3200);
+}
+
+/* ---- 新手教程 UI（第一波即教程） ---- */
+function syncTutorial() {
+  const t = game && game.tutorial;
+  const active = !!(t && !t.done && game.state === 'playing');
+  tutorialSpot.style.display = 'none';
+  tutorialTip.style.display = active ? 'block' : 'none';
+  tutorialSkip.style.display = active ? 'block' : 'none';
+  if (!active) return;
+  if (t.step === 'collect_sun') {
+    tutorialTip.textContent = `先收集阳光：点击空中发光的太阳（${t.collected}/3）`;
+  } else if (t.step === 'plant_sunflower') {
+    spotOn(cardEls.sunflower);
+    tutorialTip.textContent = '点击向日葵卡片，再点草地种下';
+  } else if (t.step === 'plant_peashooter') {
+    spotOn(cardEls.peashooter);
+    tutorialTip.textContent = '很好！点击豌豆射手卡片，种在向日葵旁边';
+  }
+}
+function spotOn(el) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  tutorialSpot.style.display = 'block';
+  tutorialSpot.style.left = `${r.left - 6}px`;
+  tutorialSpot.style.top = `${r.top - 6}px`;
+  tutorialSpot.style.width = `${r.width + 12}px`;
+  tutorialSpot.style.height = `${r.height + 12}px`;
+}
+tutorialSkip.addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  if (game) game.skipTutorial();
+});
 
 /* ---- 实体管理 ---- */
 function tilePos(row, col) {
@@ -786,6 +842,27 @@ function consumeEvents() {
       case 'mowerGo': sfx.mower(); break;
       case 'waveStart': sfx.wave(ev.bigWave); showWaveBanner(ev); break;
       case 'cherryFuse': break;
+      case 'cardsUnlocked': {
+        const names = ev.types.map(t => PLANTS[t].name).join('、');
+        showToast(`🌱 新植物解锁：${names}`);
+        sfx.collect();
+        break;
+      }
+      case 'tutorialStep': syncTutorial(); break;
+      case 'tutorialDone': {
+        localStorage.setItem(SAVE_KEY + '-tutorial', '1');
+        syncTutorial();
+        showToast(ev.skipped ? '教程已跳过，僵尸马上就来！' : '教程完成！僵尸马上就来，守住花园！');
+        break;
+      }
+      case 'hint': {
+        const hints = {
+          needShooter: '僵尸逼近！这一行需要射手防守',
+          bigWave: '大潮将至！趁喘息补种防线',
+        };
+        if (hints[ev.key]) showToast(hints[ev.key]);
+        break;
+      }
       case 'gameOver': onGameOver(ev); break;
     }
   }
@@ -988,6 +1065,7 @@ function updateHUD() {
   waveFillEl.style.width = `${(prog.wave / prog.total) * 100}%`;
   waveLabelEl.textContent = `${prog.wave}/${prog.total}`;
   updateCards();
+  syncTutorial();
 }
 
 /* ---- 开始 / 结算 ---- */
@@ -1003,10 +1081,11 @@ function startGame(resume) {
   entities.peas.length = 0; entities.mowers.length = 0;
   dyingList.length = 0;
 
-  game = new Game();
+  game = new Game({ tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial') });
   if (resume) restoreProgress();
   initMowers();
   updateHUD();
+  syncTutorial();
   if (!localStorage.getItem(SAVE_KEY + '-hint')) {
     hintEl.style.opacity = '1';
     setTimeout(() => { hintEl.style.opacity = '0'; localStorage.setItem(SAVE_KEY + '-hint', '1'); }, 7000);
@@ -1024,6 +1103,7 @@ function onGameOver(ev) {
   }
   saveStats();
   localStorage.removeItem(SAVE_KEY + '-run');
+  syncTutorial();
   setTimeout(() => {
     overlay.style.display = 'flex';
     $('panel-title').textContent = ev.win ? '花园守住了！' : '僵尸吃掉了你的脑子…';
@@ -1047,6 +1127,7 @@ function saveRun() {
     plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun })),
     zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
+    tutorial: game.tutorial ? { step: game.tutorial.step, collected: game.tutorial.collected, done: game.tutorial.done } : null,
   };
   try { localStorage.setItem(SAVE_KEY + '-run', JSON.stringify(data)); } catch (e) { /* 忽略 */ }
 }
@@ -1077,6 +1158,7 @@ function restoreProgress() {
     Object.assign(nz, { x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed });
   }
   if (data.waveQueue) game.waveSpawning = { t: data.waveQueue.t, queue: data.waveQueue.queue };
+  if (data.tutorial && game.tutorial) Object.assign(game.tutorial, data.tutorial);
   // 同步视图
   for (const p of game.plants) spawnPlantView(p);
   for (const z of game.zombies) spawnZombieView(z);
@@ -1290,7 +1372,7 @@ function animate() {
 /* ---- 启动 ---- */
 buildIcons();
 buildCards();
-game = new Game();          // 先建一局用于面板展示波数
+game = new Game({ tutorial: false });   // 先建一局用于面板展示波数
 initMowers();
 showStartPanel();
 updateHUD();

@@ -49,6 +49,12 @@ const LEVEL = {
   skySunEvery: 7.5,   // 天降阳光间隔
 };
 
+/* 渐进解锁：第 X 波开始时解锁该植物（第 1 波 = 开局可用） */
+const UNLOCK_SCHEDULE = {
+  sunflower: 1, peashooter: 1,
+  wallnut: 2, potatomine: 3, cherrybomb: 4, snowpea: 5, chomper: 6,
+};
+
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -83,15 +89,49 @@ class Game {
     this.zombieId = 1;
     this.plantId = 1;
     this.bestWave = opts.bestWave || 0;
+    this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过渐进解锁
+    /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → done */
+    this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false } : null;
+    this.hintedShooter = false;
+    this.hintedBigWave = false;
+    this.notifiedUnlocks = new Set();
+    for (const type of Object.keys(UNLOCK_SCHEDULE)) {
+      if (this.isUnlocked(type)) this.notifiedUnlocks.add(type);
+    }
     this.emit('start', {});
   }
 
   emit(type, data) { this.events.push(Object.assign({}, data, { type })); }
 
+  /* ---------- 渐进解锁 ---------- */
+  isUnlocked(type) {
+    if (this.unlockAll) return true;
+    if (this.tutorial && !this.tutorial.done) {
+      if (type === 'sunflower') return true;
+      if (type === 'peashooter') return this.tutorial.step === 'plant_peashooter';
+      return false;
+    }
+    const w = UNLOCK_SCHEDULE[type] || 1;
+    if (this.waveIndex < 0) return w <= 1;
+    return this.waveIndex + 1 >= w;
+  }
+
+  notifyUnlocks() {
+    const fresh = [];
+    for (const type of Object.keys(UNLOCK_SCHEDULE)) {
+      if (!this.notifiedUnlocks.has(type) && this.isUnlocked(type)) {
+        this.notifiedUnlocks.add(type);
+        fresh.push(type);
+      }
+    }
+    if (fresh.length) this.emit('cardsUnlocked', { types: fresh });
+  }
+
   /* ---------- 种植 / 铲除 ---------- */
   canPlant(type, row, col) {
     const def = PLANTS[type];
     if (!def || this.state !== 'playing') return false;
+    if (!this.isUnlocked(type)) return false;
     if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) return false;
     if (this.grid[row][col]) return false;
     if (this.sun < def.cost) return false;
@@ -111,6 +151,14 @@ class Game {
     this.grid[row][col] = p;
     this.plants.push(p);
     this.emit('plant', { id: p.id, type, row, col });
+    if (this.tutorial && !this.tutorial.done) {
+      if (this.tutorial.step === 'plant_sunflower' && type === 'sunflower') {
+        this.tutorial.step = 'plant_peashooter';
+        this.emit('tutorialStep', { step: this.tutorial.step });
+      } else if (this.tutorial.step === 'plant_peashooter' && type === 'peashooter') {
+        this.finishTutorial(false);
+      }
+    }
     return p;
   }
 
@@ -133,6 +181,13 @@ class Game {
     this.sun += s.value;
     this.suns.splice(this.suns.indexOf(s), 1);
     this.emit('sunCollected', { id, value: s.value });
+    if (this.tutorial && !this.tutorial.done && this.tutorial.step === 'collect_sun') {
+      this.tutorial.collected++;
+      if (this.tutorial.collected >= 3) {
+        this.tutorial.step = 'plant_sunflower';
+        this.emit('tutorialStep', { step: this.tutorial.step });
+      }
+    }
     return s.value;
   }
 
@@ -207,28 +262,43 @@ class Game {
       if (s.life <= 0) { this.suns.splice(this.suns.indexOf(s), 1); this.emit('sunExpired', { id: s.id }); }
     }
 
-    // 波次调度
-    if (this.waveSpawning) {
-      const w = this.waveSpawning;
-      w.t += dt;
-      for (const item of [...w.queue]) {
-        if (w.t >= item.delay) {
-          w.queue.splice(w.queue.indexOf(item), 1);
-          this.spawnZombie(item.type, Math.floor(this.rng() * GRID_ROWS));
+    // 波次调度（新手教程未完成时暂停开波，教程即第一波前的准备）
+    if (!(this.tutorial && !this.tutorial.done)) {
+      if (this.waveSpawning) {
+        const w = this.waveSpawning;
+        w.t += dt;
+        for (const item of [...w.queue]) {
+          if (w.t >= item.delay) {
+            w.queue.splice(w.queue.indexOf(item), 1);
+            this.spawnZombie(item.type, Math.floor(this.rng() * GRID_ROWS));
+          }
+        }
+        if (w.queue.length === 0) this.waveSpawning = null;
+      } else {
+        this.waveTimer -= dt;
+        const laneCleared = this.zombies.length === 0;
+        if (this.waveTimer <= 0 || (laneCleared && this.waveIndex >= 0 && this.waveTimer < this.level.waveBreak - 3)) {
+          this.waveIndex++;
+          if (this.waveIndex >= this.level.waves.length) { this.win(); return; }
+          const wave = this.level.waves[this.waveIndex];
+          this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z })), t: 0 };
+          this.waveTimer = this.level.waveBreak;
+          this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length });
+          this.notifyUnlocks();
+          if (wave.bigWave && !this.hintedBigWave) {
+            this.hintedBigWave = true;
+            this.emit('hint', { key: 'bigWave' });
+          }
         }
       }
-      if (w.queue.length === 0) this.waveSpawning = null;
-    } else {
-      this.waveTimer -= dt;
-      const laneCleared = this.zombies.length === 0;
-      if (this.waveTimer <= 0 || (laneCleared && this.waveIndex >= 0 && this.waveTimer < this.level.waveBreak - 3)) {
-        this.waveIndex++;
-        if (this.waveIndex >= this.level.waves.length) { this.win(); return; }
-        const wave = this.level.waves[this.waveIndex];
-        this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z })), t: 0 };
-        this.waveTimer = this.level.waveBreak;
-        this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length });
-      }
+    }
+
+    // 情境提示：第一波僵尸逼近而场上没有射手
+    if (!this.hintedShooter && this.waveIndex === 0
+        && this.zombies.some(z => z.x < 6)
+        && !this.plants.some(p => p.type === 'peashooter' || p.type === 'snowpea')) {
+      this.hintedShooter = true;
+      this.emit('hint', { key: 'needShooter' });
     }
 
     this.stepPlants(dt);
@@ -369,9 +439,18 @@ class Game {
     this.emit('gameOver', { win: false, row: z ? z.row : -1 });
   }
 
+  /* ---------- 新手教程 ---------- */
+  finishTutorial(skipped) {
+    if (!this.tutorial || this.tutorial.done) return;
+    this.tutorial.done = true;
+    this.waveTimer = Math.min(this.waveTimer, 8); // 教程结束别让玩家干等
+    this.emit('tutorialDone', { skipped });
+  }
+  skipTutorial() { this.finishTutorial(true); }
+
   progress() {
     return { wave: Math.max(0, this.waveIndex + 1), total: this.level.waves.length };
   }
 }
 
-export { Game, PLANTS, ZOMBIES, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 };
+export { Game, PLANTS, ZOMBIES, LEVEL, UNLOCK_SCHEDULE, GRID_ROWS, GRID_COLS, mulberry32 };
