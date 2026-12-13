@@ -215,7 +215,7 @@ class Game {
   }
 
   spawnSun(x, y, z, fromSky, toss) {
-    const s = { id: this.sunId++, x, y, z, value: 25, life: fromSky ? 12 : 9, fromSky, fallTo: fromSky ? 0.4 : y };
+    const s = { id: this.sunId++, x, y, z, value: 25, life: fromSky ? 15 : 12, fromSky, fallTo: fromSky ? 0.4 : y };
     if (toss) {
       // 向日葵抛掷：向右前方抛物线飞出，落在本格或右隔一格内
       s.tossed = true;
