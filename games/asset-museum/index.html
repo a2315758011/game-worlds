@@ -60,8 +60,8 @@ import { clone as skeletonClone } from './utils/SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/a2b14a1bce535ae04d8ca097ccc3651a61fd3c0d';
-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@a2b14a1bce535ae04d8ca097ccc3651a61fd3c0d';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/00875321983ec97c1096933517fc544a60e0aa5e';
+const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@00875321983ec97c1096933517fc544a60e0aa5e';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -124,6 +124,7 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
           if(m.id==='blender-25-effects'){const gc=(it.grid||'6x5').split('x').map(Number);vfx={grid:gc,frames:it.frames||gc[0]*gc[1],fps:20,additive:false};}
           else if(m.id==='holokat-3d-world-effects')vfx={grid:[6,6],frames:36,fps:30,additive:true};
           else if(m.id==='glow-wings-effects'){const gc=(it.grid||'5x1').split('x').map(Number);vfx={grid:gc,frames:it.frames||gc[0]*gc[1],fps:10,additive:true,upright:it.orient==='upright',frameSize:it.frameSize};}
+          else if(m.id==='combat-skill-effects'){const gc=(it.grid||'3x2').split('x').map(Number);vfx={grid:gc,frames:it.frames||gc[0]*gc[1],fps:12,additive:true,upright:it.orient==='upright',frameSize:it.frameSize};}
           else if(m.id==='kenney-particle-pack'&&KENNEY_PICK.has(it.id))vfx=null;
           else if(m.id==='public-domain-alphas'&&(alphaCounter.n++)%15===0)vfx=null;
           else continue;
