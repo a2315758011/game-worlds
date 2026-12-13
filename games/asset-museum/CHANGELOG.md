@@ -1,3 +1,4 @@
+2026-12-13 | GPT-6 | 测试验收 | Three.js r160 + 博物馆 GLTFLoader + AnimationMixer 实测 115/115 段通过：KinemIQ 35/35（66 骨骼、每段 67 轨道）与 Polyy 80/80（16 角色、每个 52 骨骼）；全部轨道绑定成功且姿态变化。WebGL 画面验收未完成：工作站浏览器桥接 fetch failed，独立 Edge headless 崩溃；详细报告 qa/2026-12-13-animation-import.json。
 2026-12-13 | GPT-6 | 新内容 | 中央动作素材库正式入库 Polyy.AI 僵尸包：16 个 CC0 GLB 角色、16 个 GIF 预览，每个角色 5 段动作；80 个角色动作实例归并为 5 种动作类型，52 骨骼、30 FPS。新增永久编号 3819-3834，展馆分类归入「动物·生物」，动作循环与单次攻击分别配置。
 2026-12-13 | GPT-6 | 优化 | KinemIQ 35 段 CC0 独立 GLB + 66 骨骼 mannequin 已入库，35 段均映射到既有 Quaternius UAL1/UAL2，新增去重动作数为 0。展馆新增 animation-only GLB 与 mannequin 配对加载，支持实际动作片段播放及双文件下载；同步更新中央仓库固定提交号，并修复缓存版本校验。
 2026-12-13 | 灵光 | 新内容 | 新增 3D 特效展区 65 件：从公开仓库采集三套 CC0 特效素材镜像入 game-assets vfx/——Blender 25 式特效（flamming，40 张 6×5 翻页图集，爆炸/火焰/光环/冲击波，20/30 帧自动播放）、Kenney Particle Pack（96 张粒子贴图精选 12 张）、Public Domain Alphas（OwlishMedia，181 张 2048px 降采样 768px，精选 12 张，广告牌+加色呼吸光效）、holokat 3D 世界特效 2 张；特效展台橙色光环，信息卡显示帧数与许可，下载按钮改「下载贴图」；素材源提交号升至 18b09d0，展品总数 513→578
