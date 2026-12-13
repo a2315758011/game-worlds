@@ -1152,7 +1152,15 @@ window.addEventListener('resize', () => {
 function updateHUD() {
   sunCountEl.textContent = game.sun;
   const prog = game.progress();
-  waveLabelEl.textContent = `${LEVELS[currentLevel] ? LEVELS[currentLevel].name : ''} ${prog.wave}/${prog.total}`;
+  let waveText = `${LEVELS[currentLevel] ? LEVELS[currentLevel].name : ''} ${prog.wave}/${prog.total}`;
+  if (game.state === 'playing') {
+    if (game.waveSpawning) {
+      waveText += ' · 进攻中';
+    } else if (!(game.tutorial && !game.tutorial.done)) {
+      waveText += ` · ${Math.max(0, Math.ceil(game.waveTimer))}秒后`;
+    }
+  }
+  waveLabelEl.textContent = waveText;
   waveFillEl.style.width = `${(prog.wave / prog.total) * 100}%`;
   updateCards();
   syncTutorial();
