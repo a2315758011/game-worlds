@@ -569,6 +569,7 @@ const CARD_ORDER = ['sunflower', 'peashooter', 'snowpea', 'wallnut', 'cherrybomb
 let game = null;
 let selectedCard = null;
 let shovelMode = false;
+let dragging = false; // 手指按住拖动时，划过的阳光都收走
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
 let stats = { bestWave: 0, wins: 0, kills: 0 };
 
@@ -796,24 +797,25 @@ function pointerToLawn(e) {
   return { row, col, world: pt };
 }
 
-function pointerToSun(e, radius) {
+function collectSunsNear(e, radius) {
+  // 收集点击/划过位置附近的所有阳光：直接命中或距离在半径内都算
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  let best = null, bestD = radius ?? 1.2;
+  const ids = [];
   for (const [id, e2] of entities.suns) {
-    const hit = raycaster.intersectObject(e2.model, true);
-    if (hit.length) { best = id; break; }
+    if (raycaster.intersectObject(e2.model, true).length) { ids.push(id); continue; }
     const d = hitPointDistance(raycaster, e2.model.position);
-    if (d < bestD) { bestD = d; best = id; }
+    if (d < radius) ids.push(id);
   }
-  return best;
+  for (const id of ids) game.collectSun(id);
+  return ids.length;
 }
-function hitPointDistance(ray, pos) {
-  const v = pos.clone().sub(ray.origin);
-  const t = v.dot(ray.direction);
-  return t < 0 ? 1e9 : v.clone().sub(ray.direction.clone().multiplyScalar(t)).length();
+function hitPointDistance(raycaster, pos) {
+  const v = pos.clone().sub(raycaster.ray.origin);
+  const t = v.dot(raycaster.ray.direction);
+  return t < 0 ? 1e9 : v.clone().sub(raycaster.ray.direction.clone().multiplyScalar(t)).length();
 }
 
 renderer.domElement.addEventListener('pointermove', e => {
@@ -829,7 +831,8 @@ renderer.domElement.addEventListener('pointermove', e => {
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
-  // 选中卡片时种植优先；没种上（点到草地外或格子被占）就顺手收阳光，收阳光判定圈收窄到0.8
+  dragging = true;
+  // 选中卡片时种植优先；没种上（点到草地外或格子被占）就顺手收一片阳光
   if (selectedCard) {
     const lawnHit = pointerToLawn(e);
     if (lawnHit && game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
@@ -838,13 +841,11 @@ renderer.domElement.addEventListener('pointerdown', e => {
       hoverTile.visible = false;
       return;
     }
-    const nearSun = pointerToSun(e, 0.8);
-    if (nearSun !== null) { game.collectSun(nearSun); return; }
+    collectSunsNear(e, 0.9);
     return;
   }
-  // 1) 优先收集阳光
-  const sunId = pointerToSun(e);
-  if (sunId !== null) { game.collectSun(sunId); return; }
+  // 点一下，附近一小片的阳光全收走
+  if (collectSunsNear(e, 1.2) > 0) return;
   const hit = pointerToLawn(e);
   if (!hit) return;
   if (shovelMode) {
@@ -855,6 +856,15 @@ renderer.domElement.addEventListener('pointerdown', e => {
     return;
   }
 });
+
+// 手指按住划过的地方，阳光也收走
+renderer.domElement.addEventListener('pointermove', e => {
+  if (dragging && game && game.state === 'playing') collectSunsNear(e, 0.7);
+});
+const stopDrag = () => { dragging = false; };
+renderer.domElement.addEventListener('pointerup', stopDrag);
+renderer.domElement.addEventListener('pointerleave', stopDrag);
+renderer.domElement.addEventListener('pointercancel', stopDrag);
 
 $('shovel').addEventListener('pointerdown', e => {
   e.stopPropagation();
