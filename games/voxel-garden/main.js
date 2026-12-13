@@ -437,25 +437,7 @@ function buildPlantModel(type) {
       vox(g, 0.1, 0.14, 0.05, -0.14, 0.62, 0.32, 0x3e2723);
       vox(g, 0.1, 0.14, 0.05, 0.14, 0.62, 0.32, 0x3e2723);
       vox(g, 0.26, 0.06, 0.05, 0, 0.42, 0.32, 0x3e2723);
-      // 损伤三档（照原作：满血完好 → 血量≤2/3 出现裂纹 → ≤1/3 裂得快碎）
-      const crack1 = new THREE.Group();
-      vox(crack1, 0.05, 0.32, 0.05, -0.1, 0.78, 0.33, 0x4a3119);
-      vox(crack1, 0.05, 0.24, 0.05, 0.16, 0.5, 0.33, 0x4a3119);
-      vox(crack1, 0.24, 0.05, 0.05, 0.04, 0.62, 0.335, 0x4a3119);
-      crack1.visible = false;
-      g.add(crack1);
-      const crack2 = new THREE.Group();
-      vox(crack2, 0.05, 0.42, 0.05, 0.05, 0.86, 0.33, 0x2b1d0e);
-      vox(crack2, 0.05, 0.36, 0.05, -0.24, 0.46, 0.33, 0x2b1d0e);
-      vox(crack2, 0.05, 0.3, 0.05, 0.25, 0.34, 0.33, 0x2b1d0e);
-      vox(crack2, 0.32, 0.05, 0.05, -0.06, 0.28, 0.335, 0x2b1d0e);
-      vox(crack2, 0.28, 0.05, 0.05, 0.12, 0.72, 0.335, 0x2b1d0e);
-      vox(crack2, 0.05, 0.3, 0.05, 0.34, 0.6, 0.12, 0x2b1d0e);   // 侧面裂纹
-      vox(crack2, 0.05, 0.26, 0.05, -0.34, 0.55, -0.1, 0x2b1d0e); // 背面裂纹
-      crack2.visible = false;
-      g.add(crack2);
-      g.userData.crack1 = crack1;
-      g.userData.crack2 = crack2;
+      // 损伤表现：不画裂纹，血量越低整体越矮，慢慢沉进地里直到消失（见植物逐帧更新）
       break;
     }
     case 'cherrybomb': {
@@ -1265,10 +1247,9 @@ function animate() {
       e.model.userData.head.rotation.y = Math.sin(game.time * 1.2 + id) * 0.3;
     }
     if (p.type === 'wallnut') {
-      // 三档损伤外观：>2/3 完好，≤2/3 出裂纹，≤1/3 裂得快碎
-      const r = p.hp / p.maxHp;
-      if (e.model.userData.crack1) e.model.userData.crack1.visible = r <= 2 / 3;
-      if (e.model.userData.crack2) e.model.userData.crack2.visible = r <= 1 / 3;
+      // 损伤表现：血量越低整体越矮（沉入地里），快死时几乎消失
+      const r = Math.max(0.05, p.hp / p.maxHp);
+      e.model.scale.y = e.model.scale.x * r;
     }
     if (p.type === 'potatomine') {
       const light = e.model.userData.mineLight;
