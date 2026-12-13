@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "project": "world-forge",
+  "runtimePolicy": "Remote CC0 assets are streamed at 1K for this browser prototype; production/offline packaging and mobile memory profiling remain pending.",
+  "assets": [
+    {
+      "id": "polyhaven-forrest-ground-01",
+      "name": "Forest Ground 01",
+      "type": "pbr-ground-material",
+      "provider": "Poly Haven",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "sourcePage": "https://polyhaven.com/a/forrest_ground_01",
+      "runtimeResolution": "1K",
+      "maps": {
+        "baseColor": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg",
+        "normalGL": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg",
+        "ambientOcclusion": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_ao_1k.jpg"
+      },
+      "usage": "Terrain surface; tiled by world dimensions. Base color is sRGB; normal, roughness and AO are linear.",
+      "status": "integrated-runtime-reference; URL availability not yet browser-verified"
+    },
+    {
+      "id": "polyhaven-forest-slope",
+      "name": "Forest Slope",
+      "type": "environment-hdri",
+      "provider": "Poly Haven",
+      "author": "Andreas Mischok",
+      "license": "CC0",
+      "sourcePage": "https://polyhaven.com/a/forest_slope",
+      "runtimeResolution": "1K",
+      "file": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/forest_slope_1k.hdr",
+      "usage": "PMREM-filtered scene.environment; authored sky background remains in place.",
+      "status": "integrated-runtime-reference; URL availability not yet browser-verified"
+    }
+  ],
+  "rejectedCandidates": [
+    {
+      "id": "polyhaven-tree-small-02",
+      "reason": "Official listing reports about 4.65 million polygons; despite LOD metadata, not accepted as an unverified mobile runtime asset."
+    },
+    {
+      "id": "polyhaven-island-tree-03",
+      "reason": "Official listing reports about 5 million triangles; not accepted as a mobile runtime asset without inspecting exported LOD structure."
+    }
+  ],
+  "nextGates": [
+    "Verify all 1K files load in the actual browser session.",
+    "Inspect normal-map orientation and texture repeat at gameplay camera distance.",
+    "Add a validated, mobile-budgeted GLB hero tree/rock asset with measured triangle count and LOD.",
+    "Package assets locally or through a controlled CDN manifest for offline/reliable builds.",
+    "Capture actual gameplay screenshots and profile draw calls, GPU memory and mobile frame time."
+  ]
+}
