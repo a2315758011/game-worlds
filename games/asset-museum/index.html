@@ -190,8 +190,11 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
         const load=fallback?loader.loadAsync(src).catch(()=>loader.loadAsync(fallback)):loader.loadAsync(src);
         return load.then(gltf=>{
           const box=new THREE.Box3().setFromObject(gltf.scene);
-          const h=box.max.y-box.min.y||1;
-          const s=(ex.scale||1)*2.2/h;
+          const size=new THREE.Vector3();box.getSize(size);
+          const h=size.y||1;
+          const horiz=Math.max(size.x,size.z,0.01);
+          // 等比例缩放：高度不超过 2.2m，占地最大边不超过 3.4m，防止超宽展品盖住展厅
+          const s=(ex.scale||1)*Math.min(2.2/h,3.4/horiz);
           gltf.scene.scale.setScalar(s);
           gltf.scene.position.y=-box.min.y*s;
           gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
