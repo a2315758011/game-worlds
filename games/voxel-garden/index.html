@@ -59,6 +59,17 @@
   }
   #shovel.active { border-color: #ff5252; box-shadow: 0 0 12px rgba(255, 82, 82, 0.7); }
 
+  /* 全屏按钮 */
+  #btn-fs {
+    z-index: 30;
+    bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right));
+    width: 46px; height: 46px; border-radius: 10px; border: 2px solid #8a7a4e;
+    background: linear-gradient(180deg, #e8dfc0, #cbbd93);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.35); color: #4a3c1a;
+  }
+  #btn-fs:active { transform: scale(0.95); }
+
   /* 波次进度 */
   #wave-box {
     top: calc(66px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
@@ -132,6 +143,8 @@
 <div class="hud" id="wave-banner"></div>
 <div class="hud" id="hint">点击卡片选择植物，再点草地种下<br>点击空中发光的太阳收集阳光</div>
 
+<div class="hud" id="btn-fs" title="全屏">⛶</div>
+
 <div class="panel" id="overlay">
   <h1 id="panel-title">体素花园保卫战</h1>
   <div class="sub" id="panel-sub"></div>
@@ -139,6 +152,27 @@
   <button id="btn-restart">重新开始</button>
 </div>
 
+<script>
+  // 全屏切换：进入/退出，兼容 webkit 前缀；不支持的浏览器给出提示
+  (function () {
+    var btn = document.getElementById('btn-fs');
+    var doc = document;
+    function isFs() { return !!(doc.fullscreenElement || doc.webkitFullscreenElement); }
+    function sync() { btn.textContent = isFs() ? '⤢' : '⛶'; }
+    btn.addEventListener('click', function () {
+      if (isFs()) {
+        (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
+      } else {
+        var el = doc.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) req.call(el).catch(function () {});
+        else alert('当前浏览器不支持一键全屏，可点浏览器菜单里的全屏，或把游戏添加到主屏幕打开');
+      }
+    });
+    doc.addEventListener('fullscreenchange', sync);
+    doc.addEventListener('webkitfullscreenchange', sync);
+  })();
+</script>
 <script type="module" src="./main.js?v=2"></script>
 </body>
 </html>
