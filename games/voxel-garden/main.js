@@ -76,7 +76,13 @@ class SFX {
   collect() { this.tone(660, 0.1, { vol: 0.14 }); this.tone(990, 0.16, { vol: 0.14, delay: 0.07 }); }
   shoot(snow) { this.tone(snow ? 520 : 420, 0.08, { type: 'square', vol: 0.07, slide: -220 }); }
   hit(snow) { this.noise(0.04, { vol: 0.12, freq: snow ? 2400 : 1600 }); }
-  bite() { this.noise(0.09, { vol: 0.16, freq: 300, type: 'lowpass' }); }
+  bite() {
+    // 咬合三音层：低频闷响 + 中频啃咬 + 高频咬碎，音调整体随机 ±10% 防听觉疲劳
+    const p = 0.9 + Math.random() * 0.2;
+    this.tone(90 * p, 0.09, { vol: 0.16, slide: -40 });
+    this.noise(0.07, { vol: 0.18, freq: 300 * p, type: 'lowpass' });
+    this.noise(0.05, { vol: 0.08, freq: 1800 * p, delay: 0.02 });
+  }
   groan() { this.tone(130, 0.5, { type: 'sawtooth', vol: 0.1, slide: -55 }); }
   explode() { this.noise(0.6, { vol: 0.5, freq: 120, type: 'lowpass' }); this.tone(70, 0.5, { vol: 0.3, slide: -40 }); }
   mower() {
@@ -765,7 +771,8 @@ function consumeEvents() {
       }
       case 'peaHit': sfx.hit(ev.snow); break;
       case 'zombieBite': {
-        // 僵尸咬一口：本体前扑一下，被啃的植物抖一抖
+        // 僵尸咬一口：本体前扑一下，被啃的植物抖一抖，配咬合音
+        sfx.bite();
         const e = entities.zombies.get(ev.id);
         if (e) e.attackT = 0.4;
         const z = game.zombies.find(x => x.id === ev.id);
@@ -1177,20 +1184,36 @@ function animate() {
     m.userData.legL.rotation.x = swing;
     m.userData.legR.rotation.x = -swing;
     if (z.eating) {
-      // 啃食：身体前倾、双臂前伸交替扑咬、点头咬合
-      const bite = e.attackT > 0 ? Math.sin((0.4 - e.attackT) / 0.4 * Math.PI) : 0.35;
-      m.position.x -= bite * 0.22;
-      m.rotation.z = 0.16 + Math.sin(e.phase * 0.5) * 0.05;
-      m.userData.armL.rotation.x = -1.25 + Math.sin(e.phase * 2.2) * 0.4;
-      m.userData.armR.rotation.x = -1.25 - Math.sin(e.phase * 2.2) * 0.4;
-      m.userData.head.rotation.x = 0.3 + Math.sin(e.phase * 2.2) * 0.12;
-      m.userData.head.rotation.z = 0;
+      // 啃食三段式：蓄力后仰(预备) → 猛扑咬下(夸张) → 压扁回弹(挤压拉伸+跟随)
+      const chomp = Math.sin(e.phase * 2.2);
+      let wind = 0, lunge = 0;
+      if (e.attackT > 0) {
+        const t = 1 - e.attackT / 0.4;
+        if (t < 0.3) wind = t / 0.3;
+        else if (t < 0.55) { wind = 1 - (t - 0.3) / 0.25; lunge = (t - 0.3) / 0.25; }
+        else lunge = 1 - (t - 0.55) / 0.45;
+      }
+      m.position.x -= lunge * 0.3;
+      m.position.x += wind * 0.08;
+      m.rotation.z = 0.16 + chomp * 0.06 - wind * 0.22 + lunge * 0.18;
+      const armX = -0.65 - wind * 1.1 + lunge * 1.3 + chomp * 0.25;
+      m.userData.armL.rotation.x = armX;
+      m.userData.armR.rotation.x = armX + chomp * 0.3;
+      m.userData.armL.rotation.y = -0.3 - chomp * 0.2;
+      m.userData.armR.rotation.y = 0.3 + chomp * 0.2;
+      m.userData.head.rotation.x = 0.2 - wind * 0.3 + lunge * 0.4 + chomp * 0.08;
+      m.userData.head.rotation.z = chomp * 0.1;
+      const sq = lunge * 0.1 - wind * 0.03;
+      m.scale.set(1.05 * (1 + sq * 0.5), 1.05 * (1 - sq), 1.05 * (1 + sq * 0.5));
     } else {
       m.rotation.z = Math.sin(e.phase * 0.5) * 0.05;
       m.userData.armL.rotation.x = Math.sin(e.phase * 0.7) * 0.18 - 0.08;
       m.userData.armR.rotation.x = -Math.sin(e.phase * 0.7) * 0.18 - 0.08;
+      m.userData.armL.rotation.y = -0.12;
+      m.userData.armR.rotation.y = 0.12;
       m.userData.head.rotation.x = 0;
       m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
+      m.scale.setScalar(1.05);
     }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
   }
