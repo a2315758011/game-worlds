@@ -177,17 +177,33 @@ const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerH
 const camLook = new THREE.Vector3(4.5, 0.9, 2.7);
 const camDir = new THREE.Vector3(0.3, 0.52, 0.95).normalize();
 const camBase = new THREE.Vector3();
+/* 玩家可调视角：缩放 + 偏航/俯仰微调，双指或滚轮操作 */
+const view = { zoom: 1, yaw: 0, pitch: 0 };
+const VIEW_LIMITS = { zoomMin: 0.55, zoomMax: 1.9, yaw: 0.42, pitch: 0.3 };
+function applyView() {
+  view.zoom = THREE.MathUtils.clamp(view.zoom, VIEW_LIMITS.zoomMin, VIEW_LIMITS.zoomMax);
+  view.yaw = THREE.MathUtils.clamp(view.yaw, -VIEW_LIMITS.yaw, VIEW_LIMITS.yaw);
+  view.pitch = THREE.MathUtils.clamp(view.pitch, -VIEW_LIMITS.pitch, VIEW_LIMITS.pitch);
+}
 function fitCamera() {
+  applyView();
   const aspect = window.innerWidth / window.innerHeight;
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
   const halfW = 6.0, halfH = 4.4;
-  const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * 1.02;
-  camBase.copy(camDir).multiplyScalar(dist).add(camLook);
+  const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * 1.02 * view.zoom;
+  // 方向随玩家微调旋转：先绕世界Y偏航，再绕世界X俯仰
+  const dir = camDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), view.yaw);
+  dir.applyAxisAngle(new THREE.Vector3(1, 0, 0), view.pitch).normalize();
+  camBase.copy(dir).multiplyScalar(dist).add(camLook);
   camera.position.copy(camBase);
   camera.lookAt(camLook);
+  // 雾随镜头距离走，避免窄屏推远后整个场景被雾罩住
+  scene.fog.near = dist + 6;
+  scene.fog.far = dist + 58;
 }
 fitCamera();
+function resetView() { view.zoom = 1; view.yaw = 0; view.pitch = 0; fitCamera(); }
 
 /* 光照：落日在右侧马路上空，低角度暖光 + 向左长影子 */
 const hemi = new THREE.HemisphereLight(0xffc98a, 0x3e5a3a, 0.95);
@@ -828,7 +844,33 @@ renderer.domElement.addEventListener('pointermove', e => {
   } else hoverTile.visible = false;
 });
 
+/* 双指捏合缩放 + 双指拖动调视角 */
+const activePointers = new Map();
+let pinch = null;
+function startPinch() {
+  const pts = [...activePointers.values()];
+  const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+  pinch = { d0: d, zoom0: view.zoom, mx0: (pts[0].x + pts[1].x) / 2, my0: (pts[0].y + pts[1].y) / 2 };
+}
+function updatePinch() {
+  const pts = [...activePointers.values()];
+  const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+  const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+  view.zoom = pinch.zoom0 * (d / pinch.d0);
+  view.yaw -= (mx - pinch.mx0) * 0.0035;
+  view.pitch += (my - pinch.my0) * 0.0035;
+  pinch.mx0 = mx; pinch.my0 = my;
+  fitCamera();
+}
+renderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  view.zoom *= e.deltaY > 0 ? 1.08 : 0.926;
+  fitCamera();
+}, { passive: false });
+
 renderer.domElement.addEventListener('pointerdown', e => {
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size >= 2) { startPinch(); return; }
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
   dragging = true;
@@ -857,11 +899,17 @@ renderer.domElement.addEventListener('pointerdown', e => {
   }
 });
 
-// 手指按住划过的地方，阳光也收走
+// 手指按住划过的地方，阳光也收走；双指捏合时走调视角逻辑
 renderer.domElement.addEventListener('pointermove', e => {
+  if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && activePointers.size >= 2) { updatePinch(); return; }
   if (dragging && game && game.state === 'playing') collectSunsNear(e, 0.7);
 });
-const stopDrag = () => { dragging = false; };
+const stopDrag = e => {
+  if (e && e.pointerId != null) activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinch = null;
+  dragging = activePointers.size > 0;
+};
 renderer.domElement.addEventListener('pointerup', stopDrag);
 renderer.domElement.addEventListener('pointerleave', stopDrag);
 renderer.domElement.addEventListener('pointercancel', stopDrag);
@@ -873,6 +921,13 @@ $('shovel').addEventListener('pointerdown', e => {
   selectedCard = null;
   updateCards();
   $('shovel').classList.toggle('active', shovelMode);
+});
+
+// 重置视角：双指调乱后一键回到默认机位
+$('btn-cam').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  resetView();
 });
 
 window.addEventListener('keydown', e => {

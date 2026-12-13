@@ -59,16 +59,17 @@
   }
   #shovel.active { border-color: #ff5252; box-shadow: 0 0 12px rgba(255, 82, 82, 0.7); }
 
-  /* 全屏按钮 */
-  #btn-fs {
+  /* 全屏/视角按钮 */
+  #btn-fs, #btn-cam {
     z-index: 30;
-    bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right));
     width: 46px; height: 46px; border-radius: 10px; border: 2px solid #8a7a4e;
     background: linear-gradient(180deg, #e8dfc0, #cbbd93);
     display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer;
     box-shadow: 0 3px 8px rgba(0,0,0,0.35); color: #4a3c1a;
   }
-  #btn-fs:active { transform: scale(0.95); }
+  #btn-fs:active, #btn-cam:active { transform: scale(0.95); }
+  #btn-fs { bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); }
+  #btn-cam { bottom: calc(68px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); font-size: 18px; }
 
   /* 波次进度 */
   #wave-box {
@@ -143,6 +144,7 @@
 <div class="hud" id="wave-banner"></div>
 <div class="hud" id="hint">点击卡片选择植物，再点草地种下<br>点击空中发光的太阳收集阳光</div>
 
+<div class="hud" id="btn-cam" title="重置视角">🎥</div>
 <div class="hud" id="btn-fs" title="全屏">⛶</div>
 
 <div class="panel" id="overlay">
@@ -173,6 +175,6 @@
     doc.addEventListener('webkitfullscreenchange', sync);
   })();
 </script>
-<script type="module" src="./main.js?v=5"></script>
+<script type="module" src="./main.js?v=6"></script>
 </body>
 </html>
