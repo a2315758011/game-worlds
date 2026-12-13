@@ -19,7 +19,29 @@
         "ambientOcclusion": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_ao_1k.jpg"
       },
       "usage": "Terrain surface; tiled by world dimensions. Base color is sRGB; normal, roughness and AO are linear.",
-      "status": "integrated-runtime-reference; URL availability not yet browser-verified"
+      "status": "verified: HEAD 200, Access-Control-Allow-Origin: *, Windows workstation 2026-12-13",
+      "verifiedFiles": {
+        "baseColor": {
+          "httpStatus": 200,
+          "bytes": 833711,
+          "sha1": "d5a5cfbc337ba3d1951b6604cd4dfb1571d9b7ba"
+        },
+        "normalGL": {
+          "httpStatus": 200,
+          "bytes": 1428763,
+          "sha1": "253caeeb7e9d412fbf0dcf38c5c2d6cf308f2d4b"
+        },
+        "roughness": {
+          "httpStatus": 200,
+          "bytes": 257165,
+          "sha1": "d5cdde107edaf7fbcb97b0867efa4970409849e7"
+        },
+        "ambientOcclusion": {
+          "httpStatus": 200,
+          "bytes": 660492,
+          "sha1": "21cfde01c674b468b1df67f41db7d47c3b49e502"
+        }
+      }
     },
     {
       "id": "polyhaven-forest-slope",
@@ -32,7 +54,12 @@
       "runtimeResolution": "1K",
       "file": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/forest_slope_1k.hdr",
       "usage": "PMREM-filtered scene.environment; authored sky background remains in place.",
-      "status": "integrated-runtime-reference; URL availability not yet browser-verified"
+      "status": "verified: HEAD 200, Access-Control-Allow-Origin: *, Windows workstation 2026-12-13",
+      "verifiedFile": {
+        "httpStatus": 200,
+        "bytes": 1911073,
+        "sha1": "c0d977e878007b254df612969c8612516cd4d96c"
+      }
     }
   ],
   "rejectedCandidates": [
@@ -51,5 +78,18 @@
     "Add a validated, mobile-budgeted GLB hero tree/rock asset with measured triangle count and LOD.",
     "Package assets locally or through a controlled CDN manifest for offline/reliable builds.",
     "Capture actual gameplay screenshots and profile draw calls, GPU memory and mobile frame time."
-  ]
+  ],
+  "verification": {
+    "checkedAt": "2026-12-13T11:30:05Z",
+    "method": "Windows workstation curl.exe -I",
+    "http200Count": 5,
+    "cors": "Access-Control-Allow-Origin: *",
+    "totalBytes": 5091204,
+    "localPreview": {
+      "url": "http://127.0.0.1:8098/games/world-forge/index.html",
+      "httpStatus": 200
+    },
+    "moduleSyntax": "node --check PASS on 66,949-byte module extracted from GitHub test copy",
+    "browserWebGL": "not yet verified; EGO Lite is currently in use for another project and browser bridge requests failed"
+  }
 }
