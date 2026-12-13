@@ -1,4 +1,3 @@
-import { ModelStreamingQueue } from './model-streaming-queue.mjs';
 // dlc/asset-store.js — 资源商店 + 玩家背包（迷你世界式搭建的资源来源）
 // 官方资源包：assets/packs/manifest.json（全部 CC0，随游戏分发）
 // 玩家上传：复用 UGC 包（IndexedDB gw-ugc-store，UGC 页签上传）
@@ -7,21 +6,29 @@ import { ModelStreamingQueue } from './model-streaming-queue.mjs';
 // 由 index.html 在启动时动态引入；makePlaced 在模块就绪前不可用，netPlace 有兜底
 
 let ctx = null; // {THREE, world, pickables, groundY, toast, getPlayerPosition}
-let modelLoadQueue = null;
+let modelLoadQueue = null, modelLoadQueueP = null;
+function ensureModelLoadQueue() {
+  if (modelLoadQueue) return Promise.resolve(modelLoadQueue);
+  if (!modelLoadQueueP) {
+    modelLoadQueueP = import('./model-streaming-queue.mjs').then(({ ModelStreamingQueue }) => {
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+      modelLoadQueue = new ModelStreamingQueue({
+        getPlayerPosition: () => {
+          try { return ctx && typeof ctx.getPlayerPosition === 'function' ? ctx.getPlayerPosition() : { x: 0, z: 0 }; }
+          catch (_) { return { x: 0, z: 0 }; }
+        },
+        concurrency: touch ? 1 : 2,
+        batchDelayMs: 48,
+        resortIntervalMs: 120
+      });
+      return modelLoadQueue;
+    }).catch(e => { modelLoadQueueP = null; throw e; });
+  }
+  return modelLoadQueueP;
+}
 export function initAssetStore(c) {
   ctx = c;
-  if (!modelLoadQueue) {
-    const touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
-    modelLoadQueue = new ModelStreamingQueue({
-      getPlayerPosition: () => {
-        try { return ctx && typeof ctx.getPlayerPosition === 'function' ? ctx.getPlayerPosition() : { x: 0, z: 0 }; }
-        catch (_) { return { x: 0, z: 0 }; }
-      },
-      concurrency: touch ? 1 : 2,
-      batchDelayMs: 48,
-      resortIntervalMs: 120
-    });
-  }
+  ensureModelLoadQueue().catch(e => console.warn('模型优先加载队列初始化失败', e));
 }
 const T = () => ctx.THREE;
 
@@ -180,8 +187,7 @@ export function makePlaced(kind, x, z) {
   ph.name = 'bpPlaceholder'; ph.position.y = .35; g.add(ph);
   ctx.world.add(g); ctx.pickables.push(g);
   const job = { id: kind.slice(2), x, z, group: g, isValid: () => !!g.parent };
-  if (!modelLoadQueue) initAssetStore(ctx);
-  modelLoadQueue.enqueue(job, loadPlacedModel).catch(e => {
+  ensureModelLoadQueue().then(queue => queue.enqueue(job, loadPlacedModel)).catch(e => {
     if (g.parent && ctx.toast) ctx.toast('资源加载失败：' + (e && e.message));
   });
   return g;
