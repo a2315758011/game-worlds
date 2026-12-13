@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=19';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=20';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -1157,7 +1157,8 @@ function updateHUD() {
     if (game.waveSpawning) {
       waveText += ' · 进攻中';
     } else if (!(game.tutorial && !game.tutorial.done)) {
-      waveText += ` · ${Math.max(0, Math.ceil(game.waveTimer))}秒后`;
+      const secs = game.preWave > 0 ? game.preWave : Math.max(0, game.waveTimer);
+      waveText += ` · ${Math.max(0, Math.ceil(secs))}秒后`;
     }
   }
   waveLabelEl.textContent = waveText;
@@ -1245,6 +1246,7 @@ function saveRun() {
     plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun })),
     zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
+    preWave: game.preWave || 0,
     tutorial: game.tutorial ? { step: game.tutorial.step, collected: game.tutorial.collected, done: game.tutorial.done, target: game.tutorial.target } : null,
   };
   try { localStorage.setItem(SAVE_KEY + '-run', JSON.stringify(data)); } catch (e) { /* 忽略 */ }
@@ -1276,6 +1278,7 @@ function restoreProgress() {
     Object.assign(nz, { x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed });
   }
   if (data.waveQueue) game.waveSpawning = { t: data.waveQueue.t, queue: data.waveQueue.queue };
+  game.preWave = data.preWave || 0;
   if (data.tutorial && game.tutorial) Object.assign(game.tutorial, data.tutorial);
   // 同步视图
   for (const p of game.plants) spawnPlantView(p);

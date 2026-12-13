@@ -59,9 +59,9 @@ await page.evaluate(() => {
 await page.waitForTimeout(200);
 ok(await page.evaluate(() => window.__vg.game.sun) > sunBefore, '收集阳光入账');
 
-/* 僵尸波次推进 */
+/* 僵尸波次推进（开波前有3秒强制停顿；无头渲染慢，按游戏时间放宽等待） */
 await page.evaluate(() => { window.__vg.game.waveTimer = 0.05; });
-await page.waitForTimeout(1500);
+await page.waitForTimeout(9000);
 ok(await page.evaluate(() => window.__vg.game.zombies.length) > 0, '第一波僵尸已进场');
 ok(await page.evaluate(() => window.__vg.entities.zombies.size) > 0, '僵尸视图已生成');
 

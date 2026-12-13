@@ -119,6 +119,7 @@ class Game {
     this.waveIndex = -1;       // 当前波（-1 表示还没开始）
     this.waveTimer = this.level.firstDelay;
     this.waveSpawning = null;  // {queue:[{type,delay}], t}
+    this.preWave = 0;          // 开波前停顿倒计时（秒）
     this.betweenWaves = false;
     this.state = 'playing';    // playing | won | lost
     this.time = 0;
@@ -317,17 +318,12 @@ class Game {
       } else {
         this.waveTimer -= dt;
         const laneCleared = this.zombies.length === 0;
-        if (this.waveTimer <= 0 || (laneCleared && this.waveIndex >= 0 && this.waveTimer < this.level.waveBreak - 3)) {
-          this.waveIndex++;
-          if (this.waveIndex >= this.level.waves.length) { this.win(); return; }
-          const wave = this.level.waves[this.waveIndex];
-          this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z })), t: 0 };
-          this.waveTimer = this.level.waveBreak;
-          this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length });
-          if (wave.bigWave && !this.hintedBigWave) {
-            this.hintedBigWave = true;
-            this.emit('hint', { key: 'bigWave' });
-          }
+        // 每波开波前强制停3秒，给玩家喘息
+        const due = this.waveTimer <= 0 || (laneCleared && this.waveIndex >= 0);
+        if (due && this.preWave <= 0) this.preWave = 3;
+        if (this.preWave > 0) {
+          this.preWave -= dt;
+          if (this.preWave <= 0) { this.preWave = 0; this.startWave(); }
         }
       }
     }
@@ -473,6 +469,19 @@ class Game {
   }
 
   win() { this.state = 'won'; this.emit('gameOver', { win: true }); }
+
+  startWave() {
+    this.waveIndex++;
+    if (this.waveIndex >= this.level.waves.length) { this.win(); return; }
+    const wave = this.level.waves[this.waveIndex];
+    this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z })), t: 0 };
+    this.waveTimer = this.level.waveBreak;
+    this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length });
+    if (wave.bigWave && !this.hintedBigWave) {
+      this.hintedBigWave = true;
+      this.emit('hint', { key: 'bigWave' });
+    }
+  }
   lose(z) {
     this.state = 'lost';
     this.emit('gameOver', { win: false, row: z ? z.row : -1 });
