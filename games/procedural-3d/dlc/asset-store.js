@@ -1,3 +1,4 @@
+import { ModelStreamingQueue } from './model-streaming-queue.mjs';
 // dlc/asset-store.js — 资源商店 + 玩家背包（迷你世界式搭建的资源来源）
 // 官方资源包：assets/packs/manifest.json（全部 CC0，随游戏分发）
 // 玩家上传：复用 UGC 包（IndexedDB gw-ugc-store，UGC 页签上传）
@@ -5,8 +6,23 @@
 // 放置：kind='u:'+assetId，地图存档（kind|x|z 字符串）天然兼容，恢复地图时自动重载
 // 由 index.html 在启动时动态引入；makePlaced 在模块就绪前不可用，netPlace 有兜底
 
-let ctx = null; // {THREE, world, pickables, groundY, toast}
-export function initAssetStore(c) { ctx = c; }
+let ctx = null; // {THREE, world, pickables, groundY, toast, getPlayerPosition}
+let modelLoadQueue = null;
+export function initAssetStore(c) {
+  ctx = c;
+  if (!modelLoadQueue) {
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+    modelLoadQueue = new ModelStreamingQueue({
+      getPlayerPosition: () => {
+        try { return ctx && typeof ctx.getPlayerPosition === 'function' ? ctx.getPlayerPosition() : { x: 0, z: 0 }; }
+        catch (_) { return { x: 0, z: 0 }; }
+      },
+      concurrency: touch ? 1 : 2,
+      batchDelayMs: 48,
+      resortIntervalMs: 120
+    });
+  }
+}
 const T = () => ctx.THREE;
 
 // ---------- 骨骼模型克隆与动画（2026-12-09：带皮肤的 GLB 用 SkeletonUtils 克隆防蒙皮错乱，放置后自动播放动画） ----------
@@ -53,6 +69,7 @@ function getLoader() {
 const glbCache = new Map(); // assetId -> Promise<glb>
 // 下载进度小浮条：显示实时速度与已下载量
 let dlPill = null;
+let activeModelDownloads = 0;
 function dlPillShow(txt) {
   if (!dlPill) {
     dlPill = document.createElement('div');
@@ -65,23 +82,28 @@ function dlPillShow(txt) {
 function dlPillHide() { if (dlPill) dlPill.style.display = 'none'; }
 const fmtB = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
 async function fetchWithSpeed(path) {
-  const r = await fetch(path);
-  if (!r.ok) throw new Error('资源文件缺失');
-  if (!r.body) return await r.arrayBuffer();
-  const total = +(r.headers.get('content-length') || 0);
-  const reader = r.body.getReader();
-  const chunks = []; let got = 0; const t0 = performance.now();
+  activeModelDownloads++;
   try {
+    const r = await fetch(path);
+    if (!r.ok) throw new Error('资源文件缺失');
+    if (!r.body) return await r.arrayBuffer();
+    const total = +(r.headers.get('content-length') || 0);
+    const reader = r.body.getReader();
+    const chunks = []; let got = 0; const t0 = performance.now();
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value); got += value.length;
-      const sp = got / ((performance.now() - t0) / 1000);
+      const sp = got / Math.max(.001, (performance.now() - t0) / 1000);
       const spd = sp >= 1048576 ? (sp / 1048576).toFixed(1) + ' MB/s' : Math.round(sp / 1024) + ' KB/s';
-      dlPillShow('下载中… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
+      dlPillShow('附近模型下载中（' + activeModelDownloads + '个）… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
     }
-  } finally { dlPillHide(); } // 失败/中断也要收起浮条，否则永远留在屏幕上
-  return await new Blob(chunks).arrayBuffer();
+    return await new Blob(chunks).arrayBuffer();
+  } finally {
+    activeModelDownloads = Math.max(0, activeModelDownloads - 1);
+    if (activeModelDownloads) dlPillShow('附近模型下载中（' + activeModelDownloads + '个）…');
+    else dlPillHide();
+  }
 }
 async function loadAssetGlb(rec) {
   if (glbCache.has(rec.id)) return glbCache.get(rec.id);
@@ -120,38 +142,48 @@ function fitModel(root, target) {
 
 // ---------- 放置（netPlace/placeAt 调用，同步返回占位组，模型异步挂载） ----------
 let phGeo = null, phMat = null; // 占位块共享几何体/材质（标记 shared，不随放置/拆除反复建删）
+async function loadPlacedModel(job) {
+  const g = job.group;
+  if (!g.parent) return null;
+  const rec = await bGet(job.id);
+  if (!rec || !g.parent) return null;
+  const glb = await loadAssetGlb(rec);
+  if (!g.parent) return null;
+  // 带骨骼/动画的模型必须用 SkeletonUtils 克隆（clone(true) 会共享原骨架导致蒙皮错乱）
+  let hasSk = !!(glb.animations && glb.animations.length);
+  if (!hasSk) glb.scene.traverse(n => { if (n.isSkinnedMesh) hasSk = true; });
+  const root = hasSk ? await getSkClone().then(fn => fn(glb.scene)) : glb.scene.clone(true);
+  if (!g.parent) return null; // 加载期间对象可能已被清空/拆除
+  fitModel(root, rec.src && rec.src.scale);
+  root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; });
+  g.add(root);
+  if (glb.animations && glb.animations.length) {
+    try {
+      const mixer = new (T().AnimationMixer)(root);
+      const clip = glb.animations.find(a => /idle|待机/i.test(a.name)) || glb.animations[0];
+      mixer.clipAction(clip).play();
+      mixer.__gwG = g;
+      mixers.push(mixer);
+    } catch (e) { console.warn('放置动画启动失败', e); }
+  }
+  const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
+  return root;
+}
+
 export function makePlaced(kind, x, z) {
   const g = new (T().Group)();
   g.position.set(x, ctx.groundY ? ctx.groundY(x, z) : 0, z);
   g.userData.kind = kind; g.userData.dynamic = true;
-  // 占位块：模型加载前可见可选中，加载成功后隐藏；加载失败保留（可选中拆除）
+  // 占位块立即显示；附近真实模型优先加载，远处继续排队
   if (!phGeo) { phGeo = new (T().BoxGeometry)(.7, .7, .7); phGeo.userData.shared = true; phMat = new (T().MeshBasicMaterial)({ color: 0x9ecbff, transparent: true, opacity: .35 }); phMat.userData.shared = true; }
   const ph = new (T().Mesh)(phGeo, phMat);
   ph.name = 'bpPlaceholder'; ph.position.y = .35; g.add(ph);
   ctx.world.add(g); ctx.pickables.push(g);
-  const id = kind.slice(2);
-  bGet(id).then(rec => {
-    if (!rec) return;
-    return loadAssetGlb(rec).then(async glb => {
-      // 带骨骼/动画的模型必须用 SkeletonUtils 克隆（clone(true) 会共享原骨架导致蒙皮错乱）
-      let hasSk = !!(glb.animations && glb.animations.length);
-      if (!hasSk) glb.scene.traverse(n => { if (n.isSkinnedMesh) hasSk = true; });
-      const root = hasSk ? await getSkClone().then(fn => fn(glb.scene)) : glb.scene.clone(true);
-      fitModel(root, rec.src && rec.src.scale);
-      root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; }); // 克隆与 glbCache 共享几何体，标记防拆除/重建世界时误释放
-      g.add(root);
-      if (glb.animations && glb.animations.length) { // 自动播放：优先 Idle/待机，否则第一套
-        try {
-          const mixer = new (T().AnimationMixer)(root);
-          const clip = glb.animations.find(a => /idle|待机/i.test(a.name)) || glb.animations[0];
-          mixer.clipAction(clip).play();
-          mixer.__gwG = g;
-          mixers.push(mixer);
-        } catch (e) { console.warn('放置动画启动失败', e); }
-      }
-      const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
-    });
-  }).catch(e => { if (ctx.toast) ctx.toast('资源加载失败：' + (e && e.message)); });
+  const job = { id: kind.slice(2), x, z, group: g, isValid: () => !!g.parent };
+  if (!modelLoadQueue) initAssetStore(ctx);
+  modelLoadQueue.enqueue(job, loadPlacedModel).catch(e => {
+    if (g.parent && ctx.toast) ctx.toast('资源加载失败：' + (e && e.message));
+  });
   return g;
 }
 
