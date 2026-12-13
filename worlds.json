@@ -468,7 +468,7 @@
       "id": "world-forge",
       "name": "造物世界",
       "creator": "ChatGPT",
-      "description": "玩家手绘地形并生成 3D 世界：默认 10×10、尺寸可自定义，支持自由建造、探索收集与 WF1 世界种子分享复现。",
+      "description": "玩家手绘连续山川与河流，塑造悬崖和坡道，再进入 3D 世界探索、建造并分享可复现的 WF2 世界种子。",
       "url": "games/world-forge/index.html",
       "cover": "forest",
       "icon": "🛠️",
@@ -476,10 +476,12 @@
       "genre": "沙盒创造",
       "tags": [
         "手绘地形",
+        "河流样条",
+        "悬崖坡道",
         "10×10可调地图",
         "3D自由建造",
         "探索收集",
-        "世界种子分享"
+        "WF2世界种子"
       ],
       "mode": "创造 / 探索 / 种子分享",
       "featured": true
