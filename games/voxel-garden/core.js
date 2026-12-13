@@ -26,16 +26,61 @@ const ZOMBIES = {
   flag:      { name: '旗帜僵尸',   hp: 200,  speed: 0.32 },
 };
 
-/* 波次配置表（驱动式，不写死在流程里）：每波是一组 {type, delay}，delay 为波内秒偏移 */
-const LEVEL = {
-  waves: [
+/* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮） */
+const LEVEL_BASE = { waveBreak: 15, firstDelay: 25, skySunEvery: 7.5 };
+const LEVELS = [
+  { name: '第1关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'normal', delay: 0 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 10 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 8 }, { type: 'normal', delay: 16 }] },
+    { bigWave: true, zombies: [
+      { type: 'normal', delay: 0 }, { type: 'normal', delay: 2 }, { type: 'normal', delay: 4 }, { type: 'normal', delay: 6 },
+    ] },
+  ] },
+  { name: '第2关', ...LEVEL_BASE, waves: [
     { zombies: [{ type: 'normal', delay: 0 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 10 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }, { type: 'normal', delay: 16 }] },
-    { zombies: [{ type: 'cone', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'bucket', delay: 12 }, { type: 'normal', delay: 18 }] },
-    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'normal', delay: 10 }, { type: 'newspaper', delay: 14 }, { type: 'cone', delay: 18 }] },
+    { bigWave: true, zombies: [
+      { type: 'cone', delay: 0 }, { type: 'normal', delay: 2 }, { type: 'normal', delay: 4 }, { type: 'cone', delay: 6 },
+    ] },
+  ] },
+  { name: '第3关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'cone', delay: 8 }, { type: 'normal', delay: 14 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'cone', delay: 12 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'cone', delay: 12 }, { type: 'normal', delay: 18 }] },
+    { bigWave: true, zombies: [
+      { type: 'normal', delay: 0 }, { type: 'cone', delay: 1.5 }, { type: 'cone', delay: 3 },
+      { type: 'normal', delay: 5 }, { type: 'cone', delay: 7 },
+    ] },
+  ] },
+  { name: '第4关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'bucket', delay: 12 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 8 }, { type: 'normal', delay: 14 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'bucket', delay: 12 }, { type: 'normal', delay: 18 }] },
+    { bigWave: true, zombies: [
+      { type: 'cone', delay: 0 }, { type: 'bucket', delay: 2 }, { type: 'normal', delay: 3.5 },
+      { type: 'cone', delay: 6 }, { type: 'bucket', delay: 8 },
+    ] },
+  ] },
+  { name: '第5关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 8 }, { type: 'normal', delay: 14 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'newspaper', delay: 6 }, { type: 'cone', delay: 12 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'newspaper', delay: 12 }, { type: 'normal', delay: 18 }] },
+    { bigWave: true, zombies: [
+      { type: 'bucket', delay: 0 }, { type: 'newspaper', delay: 2 }, { type: 'cone', delay: 3.5 },
+      { type: 'normal', delay: 6 }, { type: 'newspaper', delay: 8 },
+    ] },
+  ] },
+  { name: '第6关', ...LEVEL_BASE, waves: [
     { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 9 }, { type: 'bucket', delay: 14 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'bucket', delay: 7 }, { type: 'cone', delay: 12 }, { type: 'newspaper', delay: 16 }, { type: 'normal', delay: 20 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'newspaper', delay: 6 }, { type: 'cone', delay: 10 }, { type: 'bucket', delay: 15 }, { type: 'normal', delay: 20 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'newspaper', delay: 6 }, { type: 'cone', delay: 10 }, { type: 'bucket', delay: 15 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 5 }, { type: 'newspaper', delay: 10 }, { type: 'normal', delay: 14 }, { type: 'cone', delay: 18 }] },
     { bigWave: true, zombies: [
       { type: 'flag', delay: 0 },
       { type: 'cone', delay: 1 }, { type: 'normal', delay: 1.5 }, { type: 'bucket', delay: 3 },
@@ -43,11 +88,9 @@ const LEVEL = {
       { type: 'bucket', delay: 10 }, { type: 'cone', delay: 12 }, { type: 'normal', delay: 13 },
       { type: 'bucket', delay: 16 }, { type: 'normal', delay: 17 }, { type: 'cone', delay: 19 },
     ] },
-  ],
-  waveBreak: 15,      // 波与波之间的喘息秒数
-  firstDelay: 25,     // 开局到第一波的准备时间
-  skySunEvery: 7.5,   // 天降阳光间隔
-};
+  ] },
+];
+const LEVEL = LEVELS[0]; // 兼容旧引用（测试等）
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -62,7 +105,8 @@ function mulberry32(seed) {
 class Game {
   constructor(opts = {}) {
     this.rng = opts.rng || mulberry32((Math.random() * 1e9) | 0);
-    this.level = opts.level || LEVEL;
+    this.levelIndex = opts.levelIndex || 0;
+    this.level = opts.level || LEVELS[this.levelIndex];
     this.events = [];          // 视图层消费的事件队列
     this.sun = 100;
     this.grid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
@@ -433,4 +477,4 @@ class Game {
   }
 }
 
-export { Game, PLANTS, ZOMBIES, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 };
+export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, GRID_ROWS, GRID_COLS, mulberry32 };

@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=15';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=16';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -601,6 +601,16 @@ function makeIcon(type) {
 
 /* ================= 游戏装配 ================= */
 const SAVE_KEY = 'voxel-garden-save-v1';
+const LEVEL_KEY = SAVE_KEY + '-level';      // 已解锁到的关（1起）
+let currentLevel = 0;                        // 当前关卡序号（0起）
+let pendingNext = null;                      // 过关后待进入的下一关
+function getUnlockedLevel() {
+  const n = parseInt(localStorage.getItem(LEVEL_KEY) || '1', 10);
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, LEVELS.length) : 1;
+}
+function setUnlockedLevel(n) {
+  try { localStorage.setItem(LEVEL_KEY, String(Math.min(n, LEVELS.length))); } catch (e) { /* 存储不可用 */ }
+}
 const CARD_ORDER = ['sunflower', 'peashooter', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper'];
 
 let game = null;
@@ -1080,14 +1090,14 @@ window.addEventListener('resize', () => {
 function updateHUD() {
   sunCountEl.textContent = game.sun;
   const prog = game.progress();
+  waveLabelEl.textContent = `${LEVELS[currentLevel] ? LEVELS[currentLevel].name : ''} ${prog.wave}/${prog.total}`;
   waveFillEl.style.width = `${(prog.wave / prog.total) * 100}%`;
-  waveLabelEl.textContent = `${prog.wave}/${prog.total}`;
   updateCards();
   syncTutorial();
 }
 
 /* ---- 开始 / 结算 ---- */
-function startGame(resume) {
+function startGame(resume, levelIndex) {
   overlay.style.display = 'none';
   // 清场
   for (const e of entities.plants.values()) scene.remove(e.model);
@@ -1099,7 +1109,16 @@ function startGame(resume) {
   entities.peas.length = 0; entities.mowers.length = 0;
   dyingList.length = 0;
 
-  game = new Game({ tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial') });
+  if (resume) {
+    // 续档：关卡序号以进行中存档为准
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY + '-run'));
+      if (d && d.level != null) currentLevel = d.level;
+    } catch (e) { /* 忽略 */ }
+  } else if (levelIndex != null) {
+    currentLevel = levelIndex;
+  }
+  game = new Game({ levelIndex: currentLevel, tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial') });
   if (resume) restoreProgress();
   initMowers();
   updateHUD();
@@ -1111,24 +1130,34 @@ function startGame(resume) {
 }
 
 function onGameOver(ev) {
+  const lvName = LEVELS[currentLevel] ? LEVELS[currentLevel].name : `第${currentLevel + 1}关`;
   if (ev.win) {
     stats.wins++;
     stats.bestWave = Math.max(stats.bestWave, game.level.waves.length);
     sfx.win();
+    // 解锁下一关
+    const next = currentLevel + 1;
+    if (next < LEVELS.length && next + 1 > getUnlockedLevel()) setUnlockedLevel(next + 1);
+    pendingNext = next < LEVELS.length ? next : null;
   } else {
     stats.bestWave = Math.max(stats.bestWave, game.progress().wave);
     sfx.lose();
+    pendingNext = null;
   }
   saveStats();
   localStorage.removeItem(SAVE_KEY + '-run');
   syncTutorial();
   setTimeout(() => {
     overlay.style.display = 'flex';
-    $('panel-title').textContent = ev.win ? '花园守住了！' : '僵尸吃掉了你的脑子…';
+    $('panel-title').textContent = ev.win ? `${lvName} · 花园守住了！` : `${lvName} · 僵尸吃掉了你的脑子…`;
     $('panel-sub').textContent = ev.win
-      ? `全部 ${game.level.waves.length} 波僵尸都被击退，累计获胜 ${stats.wins} 次`
-      : `坚持到第 ${game.progress().wave} 波 · 历史最佳第 ${stats.bestWave} 波 · 累计击杀 ${stats.kills}`;
-    $('btn-start').textContent = '再来一局';
+      ? (pendingNext != null
+        ? `全部 ${game.level.waves.length} 波僵尸都被击退，解锁${LEVELS[pendingNext].name}`
+        : `全部 ${game.level.waves.length} 波僵尸都被击退，六关全部通关！`)
+      : `坚持到第 ${game.progress().wave} 波 · 累计击杀 ${stats.kills}`;
+    $('btn-start').textContent = ev.win
+      ? (pendingNext != null ? `进入${LEVELS[pendingNext].name}` : '再打一遍')
+      : '再试一次';
   }, 1200);
 }
 
@@ -1136,6 +1165,7 @@ function onGameOver(ev) {
 function saveRun() {
   if (!game || game.state !== 'playing') return;
   const data = {
+    level: currentLevel,
     sun: game.sun,
     waveIndex: game.waveIndex,
     waveTimer: game.waveTimer,
@@ -1188,16 +1218,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 /* ---- 开始面板 ---- */
 function showStartPanel() {
   const hasRun = !!localStorage.getItem(SAVE_KEY + '-run');
+  if (!hasRun) currentLevel = Math.min(getUnlockedLevel() - 1, LEVELS.length - 1); // 无进行中存档时从最新解锁关开始
   overlay.style.display = 'flex';
   $('panel-title').textContent = '体素花园保卫战';
   $('panel-sub').innerHTML = hasRun
     ? '检测到上一局的战场，可以接着打'
-    : `种植物、收阳光、挡住 ${game ? game.level.waves.length : 8} 波僵尸<br>点击卡片选择植物，再点草地种下`;
-  $('btn-start').textContent = hasRun ? '继续上局' : '开始游戏';
+    : `${LEVELS[currentLevel].name}：挡住 ${game ? game.level.waves.length : LEVELS[currentLevel].waves.length} 波僵尸<br>点击卡片选择植物，再点草地种下`;
+  $('btn-start').textContent = hasRun ? '继续上局' : LEVELS[currentLevel].name + ' 开打';
   $('btn-restart').style.display = hasRun ? 'inline-block' : 'none';
 }
 $('btn-start').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
+  if (pendingNext != null) { const n = pendingNext; pendingNext = null; startGame(false, n); return; }
   const hasRun = !!localStorage.getItem(SAVE_KEY + '-run');
   startGame(hasRun);
 });
