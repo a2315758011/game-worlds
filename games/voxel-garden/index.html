@@ -87,6 +87,15 @@
     pointer-events: none; opacity: 0; transition: opacity 1s; white-space: nowrap;
   }
 
+  /* 黄昏氛围：暗角 + 轻微暖色罩 */
+  #vignette {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(30, 15, 5, 0.38) 100%),
+      linear-gradient(180deg, rgba(255, 150, 70, 0.06), rgba(255, 120, 50, 0.10));
+    mix-blend-mode: multiply;
+  }
+
   /* 面板 */
   .panel {
     position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column;
@@ -111,6 +120,7 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="vignette"></div>
 
 <div class="hud" id="sun-box"><div id="sun-icon"></div><span id="sun-count">50</span></div>
 <div class="hud" id="cards"></div>
@@ -129,6 +139,6 @@
   <button id="btn-restart">重新开始</button>
 </div>
 
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=2"></script>
 </body>
 </html>

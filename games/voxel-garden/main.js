@@ -8,8 +8,8 @@ import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
-  grassLight: 0x7cbf3f, grassDark: 0x5aa332,
-  dirt: 0x8a6a45, soil: 0x6d5233,
+  grassLight: 0x82c93e, grassDark: 0x55a032,
+  dirt: 0x8a6a45, soil: 0x7a5c3a,
   fence: 0xf7f4ea,
   wall: 0xf3e6c8, wallShade: 0xe3d2ac, roof: 0xc44536, roofDark: 0xa53527,
   door: 0x8b5a2b, glass: 0xbfe3f0, porch: 0xa8845a,
@@ -142,36 +142,46 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.3;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-/* 黄昏天空：渐变画布 */
+/* 黄昏天空：渐变画布 + 右侧落日光晕 */
 {
   const cv = document.createElement('canvas');
-  cv.width = 2; cv.height = 256;
+  cv.width = 512; cv.height = 256;
   const g = cv.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#8a7a96');
-  grad.addColorStop(0.42, '#e0906a');
-  grad.addColorStop(0.75, '#ffa763');
-  grad.addColorStop(1, '#ffcf8d');
+  grad.addColorStop(0, '#7a6f9e');
+  grad.addColorStop(0.35, '#c97f8a');
+  grad.addColorStop(0.62, '#f0975e');
+  grad.addColorStop(0.82, '#ffb168');
+  grad.addColorStop(1, '#ffd894');
   g.fillStyle = grad;
-  g.fillRect(0, 0, 2, 256);
+  g.fillRect(0, 0, 512, 256);
+  // 落日光晕（画面右上角，落日在马路方向）
+  const glow = g.createRadialGradient(430, 55, 8, 430, 55, 170);
+  glow.addColorStop(0, 'rgba(255,236,180,0.95)');
+  glow.addColorStop(0.3, 'rgba(255,190,110,0.5)');
+  glow.addColorStop(1, 'rgba(255,170,90,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 512, 256);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   scene.background = tex;
 }
-scene.fog = new THREE.Fog(0xe8a06a, 30, 75);
+scene.fog = new THREE.Fog(0xf0a868, 34, 85);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
-const camLook = new THREE.Vector3(4.5, 0, 2.7);
-const camDir = new THREE.Vector3(0.14, 0.72, 0.92).normalize();
+const camLook = new THREE.Vector3(4.5, 0.9, 2.7);
+const camDir = new THREE.Vector3(0.3, 0.52, 0.95).normalize();
 const camBase = new THREE.Vector3();
 function fitCamera() {
   const aspect = window.innerWidth / window.innerHeight;
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const halfW = 6.2, halfH = 4.3;
+  const halfW = 6.0, halfH = 4.4;
   const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * 1.02;
   camBase.copy(camDir).multiplyScalar(dist).add(camLook);
   camera.position.copy(camBase);
@@ -179,21 +189,21 @@ function fitCamera() {
 }
 fitCamera();
 
-/* 光照：黄昏低角度暖光 + 长影子 */
-const hemi = new THREE.HemisphereLight(0xffd9a8, 0x4a6748, 0.85);
+/* 光照：落日在右侧马路上空，低角度暖光 + 向左长影子 */
+const hemi = new THREE.HemisphereLight(0xffc98a, 0x3e5a3a, 0.95);
 scene.add(hemi);
-const sunLight = new THREE.DirectionalLight(0xffb36b, 2.4);
-sunLight.position.set(-16, 10, 4);
+const sunLight = new THREE.DirectionalLight(0xff9a4d, 3.0);
+sunLight.position.set(20, 7, 3);
 sunLight.target.position.set(4.5, 0, 2.5);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.camera.left = -14; sunLight.shadow.camera.right = 16;
-sunLight.shadow.camera.top = 12; sunLight.shadow.camera.bottom = -8;
-sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 60;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -16; sunLight.shadow.camera.right = 18;
+sunLight.shadow.camera.top = 14; sunLight.shadow.camera.bottom = -10;
+sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 70;
 sunLight.shadow.bias = -0.0006;
 scene.add(sunLight, sunLight.target);
-const fill = new THREE.DirectionalLight(0x8a9bd0, 0.35);
-fill.position.set(8, 6, 10);
+const fill = new THREE.DirectionalLight(0x8a9bd0, 0.3);
+fill.position.set(-8, 6, 10);
 scene.add(fill);
 
 /* ================= 静态世界 ================= */
@@ -224,13 +234,19 @@ function buildWorld() {
   staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.18, -0.42, C.fence);
   staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.18, LAWN_D + 0.42, C.fence);
 
-  // 左侧民居：红瓦白墙
-  const hx = -2.6, hz = 2.5;
+  // 左侧民居：红瓦白墙（往左收，少占画面）
+  const hx = -4.2, hz = 2.5;
   staticBox(4.4, 2.6, LAWN_D + 1.2, hx, 1.3, hz, C.wall);            // 墙体
   staticBox(4.5, 0.3, LAWN_D + 1.3, hx, 2.75, hz, C.wallShade);      // 檐口
-  // 屋顶（错台红瓦）
+  // 屋顶（错台红瓦 + 瓦楞横纹）
   for (let i = 0; i < 4; i++) {
     staticBox(4.8 - i * 0.5, 0.34, LAWN_D + 1.6 - i * 0.5, hx, 3.0 + i * 0.32, hz, i % 2 ? C.roofDark : C.roof);
+  }
+  for (let i = 0; i < 4; i++) {
+    const w = 4.8 - i * 0.5, y = 3.0 + i * 0.32;
+    for (let k = 0; k < 5; k++) {
+      staticBox(w + 0.06, 0.1, 0.16, hx, y + 0.2, hz - (LAWN_D + 1.6 - i * 0.5) / 2 + 0.3 + k * ((LAWN_D + 1.6 - i * 0.5 - 0.6) / 4), k % 2 ? C.roofDark : 0xd05540);
+    }
   }
   // 门（朝草坪）
   staticBox(0.12, 1.5, 0.9, hx + 2.22, 0.75, hz - 1.2, C.door);
@@ -249,42 +265,93 @@ function buildWorld() {
   staticBox(1.2, 0.16, LAWN_D + 0.6, hx + 2.7, 0.08, hz, C.porch);
   staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz - 2.2, C.porch);
   staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz + 2.2, C.porch);
-  staticBox(1.0, 0.2, LAWN_D + 0.8, hx + 3.2, 2.3, hz, C.roof);
+  staticBox(0.7, 0.12, LAWN_D + 0.8, hx + 3.2, 2.3, hz, 0x9a6b40);
 
-  // 右侧人行道 + 柏油路
-  staticBox(1.2, 0.1, LAWN_D + 3, LAWN_W + 0.6, -0.08, LAWN_D / 2, C.sidewalk);
-  staticBox(3.4, 0.1, LAWN_D + 3, LAWN_W + 3.2, -0.1, LAWN_D / 2, C.road);
-  staticBox(0.16, 0.02, LAWN_D + 3, LAWN_W + 2.6, -0.04, LAWN_D / 2, C.roadLine); // 中线
+  // 右侧人行道 + 柏油路（加宽，落日方向）
+  staticBox(1.4, 0.1, LAWN_D + 3, LAWN_W + 0.7, -0.08, LAWN_D / 2, C.sidewalk);
+  staticBox(4.4, 0.1, LAWN_D + 3, LAWN_W + 3.6, -0.1, LAWN_D / 2, C.road);
+  staticBox(0.16, 0.02, LAWN_D + 3, LAWN_W + 3.0, -0.04, LAWN_D / 2, C.roadLine); // 中线
   // 路缘石
-  staticBox(0.14, 0.16, LAWN_D + 3, LAWN_W + 1.25, -0.02, LAWN_D / 2, 0xcfcfc8);
+  staticBox(0.14, 0.16, LAWN_D + 3, LAWN_W + 1.45, -0.02, LAWN_D / 2, 0xcfcfc8);
 
   // 路牌
   staticBox(0.08, 1.6, 0.08, LAWN_W + 2.2, 0.8, -0.9, C.pole);
   staticBox(1.1, 0.5, 0.06, LAWN_W + 2.2, 1.7, -0.9, C.sign);
   staticBox(1.14, 0.12, 0.07, LAWN_W + 2.2, 1.9, -0.9, 0x1b5e20);
 
-  // 背景树（栅栏外）
+  // 弯头路灯（人行道边两盏）
+  const lamp = (z) => {
+    const lx = LAWN_W + 1.35;
+    staticBox(0.1, 2.6, 0.1, lx, 1.3, z, 0x4a4e54);
+    staticBox(0.7, 0.08, 0.08, lx - 0.35, 2.62, z, 0x4a4e54);
+    staticBox(0.3, 0.14, 0.2, lx - 0.7, 2.55, z, 0xffe9a8);
+  };
+  lamp(-0.6); lamp(LAWN_D + 0.6);
+
+  // 背景树篱（草坪上沿一排深绿灌木，右侧留缺口让落日天空透出来）
+  let hx2 = -3.2;
+  while (hx2 < LAWN_W + 1) {
+    const w2 = 1.4 + Math.random() * 1.2, h2 = 0.8 + Math.random() * 0.5;
+    staticBox(w2, h2, 1.5 + Math.random() * 0.6, hx2 + w2 / 2, h2 / 2, -1.7 + Math.random() * 0.5, Math.random() > 0.5 ? 0x3a6b35 : 0x447a3c);
+    hx2 += w2 + 0.15;
+  }
+  // 树篱后方树冠层（只在左半边，压低推远，右侧留给落日天空）
+  let hx3 = -3.5;
+  while (hx3 < LAWN_W - 4) {
+    const w3 = 2 + Math.random() * 1.6, h3 = 0.9 + Math.random() * 0.6;
+    staticBox(w3, h3, 1.8, hx3 + w3 / 2, h3 / 2 + 0.5, -5.4 + Math.random() * 0.8, Math.random() > 0.5 ? 0x4a8544 : 0x549150);
+    hx3 += w3 + 0.2;
+  }
+
+  // 背景树（树篱之间探出的高树）
   const tree = (x, z, s) => {
     staticBox(0.5 * s, 1.6 * s, 0.5 * s, x, 0.8 * s, z, C.trunk);
     staticBox(1.9 * s, 1.1 * s, 1.9 * s, x, 2.0 * s, z, C.leaf1);
     staticBox(1.3 * s, 0.9 * s, 1.3 * s, x, 2.8 * s, z, C.leaf2);
   };
-  tree(-2.2, -4.6, 1.1); tree(1.6, -5.2, 1.3); tree(5.2, -4.8, 1.0);
-  tree(8.6, -5.4, 1.4); tree(12.4, -4.4, 1.1); tree(14.6, 3.2, 1.2);
-  // 前景不留树，避免遮挡战场
+  tree(1.6, -7.0, 1.3); tree(8.6, -7.6, 1.4); tree(14.6, 3.2, 1.2);
 
-  // 远处第二排房子剪影
-  staticBox(3.4, 2.2, 2.4, 13.5, 1.1, -3.4, 0xd8c9a8);
-  for (let i = 0; i < 3; i++) staticBox(3.6 - i * 0.4, 0.3, 2.6 - i * 0.4, 13.5, 2.35 + i * 0.28, -3.4, C.roofDark);
+  // 前景灌木（画面底部一排矮深绿灌木，放远放矮避免挡视线）
+  let fx = -4;
+  while (fx < LAWN_W + 6) {
+    const fw = 1.2 + Math.random() * 1.4, fh = 0.28 + Math.random() * 0.3;
+    staticBox(fw, fh, 1.0, fx + fw / 2, fh / 2, LAWN_D + 2.4 + Math.random() * 0.6, Math.random() > 0.5 ? 0x2f5e2c : 0x3a6b35);
+    fx += fw + 0.2;
+  }
+
+  // 远处第二排房子剪影（放远放左，不挡右侧落日）
+  staticBox(3.4, 2.2, 2.4, 1.5, 1.1, -7.5, 0xd8c9a8);
+  for (let i = 0; i < 3; i++) staticBox(3.6 - i * 0.4, 0.3, 2.6 - i * 0.4, 1.5, 2.35 + i * 0.28, -7.5, C.roofDark);
 
   // 大地面（草坪外围的草地）
-  staticBox(90, 0.08, 90, LAWN_W / 2, -0.16, LAWN_D / 2, 0x5d8a3e);
+  staticBox(90, 0.08, 90, LAWN_W / 2, -0.16, LAWN_D / 2, 0x557f38);
+  // 草丛簇 + 小花点缀（草坪边缘和外围）
+  for (let i = 0; i < 90; i++) {
+    const gx = -3 + Math.random() * (LAWN_W + 8);
+    const gz = Math.random() < 0.5 ? -1.4 - Math.random() * 3 : LAWN_D + 0.8 + Math.random() * 3;
+    staticBox(0.14, 0.22 + Math.random() * 0.18, 0.14, gx, 0.12, gz, 0x4e7d33);
+    if (Math.random() < 0.3) staticBox(0.1, 0.1, 0.1, gx + 0.15, 0.28, gz + 0.1, Math.random() < 0.5 ? 0xffd54f : 0xfff3e0);
+  }
   const merged = BufferGeometryUtils.mergeGeometries(staticGeos, false);
   const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
 buildWorld();
+
+/* 飘落树叶（氛围粒子） */
+const leaves = [];
+{
+  const leafGeo = new THREE.BoxGeometry(0.07, 0.02, 0.1);
+  const leafMat = new THREE.MeshBasicMaterial({ color: 0xc07840 });
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(leafGeo, leafMat);
+    m.position.set(-2 + Math.random() * 16, 2 + Math.random() * 6, -2 + Math.random() * 10);
+    m.userData = { vy: 0.25 + Math.random() * 0.3, ph: Math.random() * 6, spin: 0.5 + Math.random() };
+    scene.add(m);
+    leaves.push(m);
+  }
+}
 
 /* 草坪高亮框（种植预览） */
 const hoverTile = new THREE.Mesh(
@@ -571,9 +638,9 @@ function spawnPlantView(p) {
   const model = buildPlantModel(p.type);
   const pos = tilePos(p.row, p.col);
   model.position.copy(pos);
-  model.scale.set(0.1, 0.1, 0.1); // 种植弹入
+  model.scale.setScalar(0.122); // 种植弹入（放大到参考图比例）
   scene.add(model);
-  entities.plants.set(p.id, { model, data: p, pop: 0.25 });
+  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 1.22 });
 }
 function removePlantView(id) {
   const e = entities.plants.get(id);
@@ -582,6 +649,7 @@ function removePlantView(id) {
 function spawnZombieView(z) {
   const model = buildZombieModel(z.type);
   model.position.set(z.x, 0, z.row + 0.5);
+  model.scale.setScalar(1.05);
   scene.add(model);
   entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2 });
 }
@@ -944,7 +1012,7 @@ function animate() {
     if (e.pop > 0) {
       e.pop -= dt;
       const s = 1 - Math.max(0, e.pop) / 0.25 * 0.9;
-      e.model.scale.setScalar(Math.min(1, s));
+      e.model.scale.setScalar(Math.min(1, s) * (e.base || 1));
     }
     const sway = Math.sin(game.time * 2 + id) * 0.04;
     e.model.rotation.z = sway;
@@ -1024,6 +1092,15 @@ function animate() {
     m.position.addScaledVector(m.userData.v, dt);
     m.scale.multiplyScalar(1 - dt * 1.2);
     if (m.scale.x < 0.05) { scene.remove(m); booms.splice(i, 1); }
+  }
+
+  /* 飘落树叶 */
+  for (const lf of leaves) {
+    lf.position.y -= lf.userData.vy * dt;
+    lf.position.x += Math.sin(clock.elapsedTime * lf.userData.spin + lf.userData.ph) * dt * 0.4;
+    lf.rotation.x += dt * lf.userData.spin;
+    lf.rotation.y += dt * lf.userData.spin * 0.7;
+    if (lf.position.y < 0.05) { lf.position.y = 5 + Math.random() * 3; lf.position.x = -2 + Math.random() * 16; lf.position.z = -2 + Math.random() * 10; }
   }
 
   /* 波次横幅淡出 */
