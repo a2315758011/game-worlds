@@ -28,3 +28,5 @@
 - 2026-12-13 | ChatGPT | 美术方向重设 | 用户明确要求真实、高品质、以《原神》为画面品质标杆；正式废止此前低多边形玩具沙盒方向。新方向调整为高品质幻想动漫写实：真实自然地貌、精细植被、PBR 材质、精致模块建筑、完整角色资产、电影感光照。明确采用 GLB/glTF 资产管线、来源与许可证登记、垂直切片先验收再扩产。此前程序几何资产仅保留为占位，不再认定为最终美术成果。
 
 - 2026-12-13 | ChatGPT | PBR 环境材质首轮接入 | Three.js 升级为 import map + 模块化 addon 入口；接入 Poly Haven Forest Ground 01 的 1K Base Color / OpenGL Normal / Roughness / AO 纹理，并为地形网格补齐 uv2；接入 Forest Slope 1K HDRI，经 PMREM 转换为场景环境反射/补光，原有天空背景与方向光保留为回退。新增 `games/world-forge/assets/asset-manifest.json` 记录作者、CC0、来源、地图 URL、运行分辨率及拒绝的超高面数候选。已提交运行时接入与来源清单；纹理/HDRI CDN 在真实浏览器中的加载、色彩空间观感、帧率和移动端内存尚未实机验收。
+
+- 2026-12-13 | ChatGPT | PBR 资源可用性验证 | Windows 工作站对 Forest Ground 01 的 4 张 1K 贴图与 Forest Slope 1K HDRI 共 5 个 CDN URL 执行 HEAD 检查，5/5 返回 HTTP 200 且 `Access-Control-Allow-Origin: *`；总传输体积约 5.09 MB。提取 GitHub 测试副本的 66,949 字节 ES Module 后 `node --check` 通过，本地预览服务返回 HTTP 200。尚未完成 EGO Lite 浏览器 WebGL 画面检查、移动端 GPU/内存和最终视觉验收。
