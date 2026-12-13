@@ -93,6 +93,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=s=>document.querySelector(s),host=$('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bdcf2);scene.fog=new THREE.Fog(0x9bdcf2,42,125);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,220);
@@ -116,6 +117,26 @@ async function loadWorldPBR(){
  }else{for(const r of loaded)if(r.status==='fulfilled')r.value.dispose();console.warn('[WorldForge] PBR ground texture unavailable',loaded.filter(r=>r.status==='rejected').map(r=>String(r.reason)))}
  try{const hdr=await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(envUrl);const pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;scene.environmentIntensity=.62;hdr.dispose();pmrem.dispose();environmentReady=true;updateAssetCredit()}
  catch(err){console.warn('[WorldForge] Forest Slope HDRI unavailable; keeping authored lights',err)}
+}
+
+
+let heroTreeTemplate=null;
+const heroTreeAssetUrl='https://cdn.mint.gg/owned-artifacts/8d3f983a1cc17793b0dd0034d41400277c0d86bfb531f9b78a1361227bb1a3b3';
+function loadHeroTreeAsset(){
+ const loader=new GLTFLoader();
+ loader.load(heroTreeAssetUrl,gltf=>{
+  const model=gltf.scene;
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  if(!Number.isFinite(size.y)||size.y<=0)throw new Error('Hero tree GLB has invalid bounds');
+  const scale=2.8/size.y;
+  model.scale.setScalar(scale);
+  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  heroTreeTemplate=new THREE.Group();heroTreeTemplate.add(model);
+  for(const obj of objects){if(obj.userData.itemId!=='tree')continue;while(obj.children.length){const child=obj.children[0];obj.remove(child);child.traverse?.(n=>{if(n.geometry&&n.geometry!==model.geometry)n.geometry.dispose?.()})}obj.add(heroTreeTemplate.clone(true))}
+  showAssetCredit('Poly Haven · PBR 地表/HDRI + CC0 Hero Tree');
+ },undefined,error=>console.warn('[WorldForge] Hero tree GLB unavailable; keeping procedural fallback',error));
 }
 
 const mats={grass:material(0x80cf70),water:new THREE.MeshStandardMaterial({color:0x49b8df,transparent:true,opacity:.8,roughness:.2}),mountain:material(0xa2a8ae),sand:material(0xf0d995),forest:material(0x347c4b),wood:material(0x9b6137),plank:material(0xd0a064),roof:material(0xe16e4f),stone:material(0xaeb8b6),white:material(0xfff4dc),glass:new THREE.MeshStandardMaterial({color:0x9de9f4,transparent:true,opacity:.58,roughness:.24}),leaf:material(0x3e9654),leafLight:material(0x61b85c),leafDark:material(0x287344),grassBlade:new THREE.MeshStandardMaterial({color:0x62b95a,roughness:1,side:THREE.DoubleSide,vertexColors:true})};
@@ -173,7 +194,7 @@ function tree(x,z,s=1){const g=new THREE.Group();addStylizedTree(g,s,Math.round(
 function makeObject(id,x,y,z,ry=0,buildMeta=null){
  let g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;
  if(id==='grass'||id==='stone'||id==='wood'||id==='brick'||id==='crate'){const mm=id==='grass'?mats.grass:id==='stone'?mats.stone:id==='wood'?mats.wood:id==='brick'?material(0xb66e5a):mats.wood;box(1,1,1,mm,0,.5,0,g)}
- else if(id==='tree'){addStylizedTree(g,1,Math.round((x*17+z*31)%3))}
+ else if(id==='tree'){if(heroTreeTemplate)g.add(heroTreeTemplate.clone(true));else addStylizedTree(g,1,Math.round((x*17+z*31)%3))}
  else if(id==='house'){box(2.7,2,2.5,mats.white,0,1,0,g);box(2.85,.16,2.65,mats.stone,0,.12,0,g);for(const x2 of [-.7,.7]){const roofSide=box(1.62,.18,2.85,mats.roof,x2,2.32,0,g);roofSide.rotation.z=x2>0?Math.PI/4:-Math.PI/4}box(.16,.2,2.9,mats.wood,0,2.83,0,g);for(const x2 of [-.82,.82]){box(.54,.7,.1,mats.glass,x2,1.35,1.3,g);box(.62,.08,.14,mats.white,x2,1.35,1.34,g);box(.08,.78,.14,mats.white,x2,1.35,1.34,g)}box(.68,1.35,.14,mats.wood,0,.78,1.32,g);box(.09,1.15,.05,mats.plank,0,.78,1.4,g);sphere(.045,mats.white,.23,.82,1.42,g);box(1.2,.16,.55,mats.plank,0,.12,1.58,g);for(const x2 of [-.48,.48])box(.1,.48,.1,mats.wood,x2,.25,1.76,g)}
  else if(id==='tower'){box(1,3.5,1,mats.wood,0,1.75,0,g);box(2,.22,2,mats.plank,0,3.6,0,g);box(1.5,.22,1.5,mats.roof,0,3.85,0,g)}
  else if(id==='bridge'){for(let i=-1;i<=1;i++)box(.95,.2,1.6,mats.plank,i,1,0,g);for(const x2 of [-1.2,1.2])box(.18,.9,1.5,mats.wood,x2,1.45,0,g)}
@@ -289,7 +310,7 @@ function joyMove(e){const r=joyEl.getBoundingClientRect(),dx=e.clientX-r.left-r.
 $('#jumpBtn').addEventListener('pointerdown',()=>{if(onGround){velY=7;onGround=false}});$('#placeBtn').addEventListener('pointerdown',place);$('#removeBtn').addEventListener('pointerdown',removeTarget);$('#rotateBtn').addEventListener('pointerdown',()=>{placementRotation+=Math.PI/2;updateGhost()});$('#interactBtn').addEventListener('pointerdown',collectNearby);
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime,forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);move.x+=right.x*joy.x-forward.x*joy.y;move.z+=right.z*joy.x-forward.z*joy.y;const moving=move.lengthSq()>.01;if(moving){move.normalize();const hereX=Math.round(player.position.x+(mapW-1)/2),hereZ=Math.round(player.position.z+(mapH-1)/2),hereCell=cells[idx(Math.max(0,Math.min(mapW-1,hereX)),Math.max(0,Math.min(mapH-1,hereZ)))],wet=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(player.position.x+(mapW-1)/2+.5)*HEIGHT_RES-.5,(player.position.z+(mapH-1)/2+.5)*HEIGHT_RES-.5),speed=(keys.ShiftLeft||keys.ShiftRight?8:4.8)*(hereCell?.type===1||wet>.35?.65:1)*dt,nx=player.position.x+move.x*speed,nz=player.position.z+move.z*speed;if(canMoveTo(nx,nz)){player.position.x=nx;player.position.z=nz;player.rotation.y=Math.atan2(move.x,move.z)}}animateAvatar(t,moving);for(const o of objects)if(o.userData.collectible)o.rotation.y+=dt*1.2;velY-=18*dt;player.position.y+=velY*dt;const floor=walkHeightAt(player.position.x,player.position.z);if(player.position.y<floor){player.position.y=floor;velY=0;onGround=true}const boundX=mapW/2-.7,boundZ=mapH/2-.7;player.position.x=THREE.MathUtils.clamp(player.position.x,-boundX,boundX);player.position.z=THREE.MathUtils.clamp(player.position.z,-boundZ,boundZ);const look=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z),offset=new THREE.Vector3(Math.sin(yaw)*camDist*Math.cos(pitch),-Math.sin(pitch)*camDist+2.2,Math.cos(yaw)*camDist*Math.cos(pitch));camera.position.copy(look).add(offset);camera.lookAt(look);updateGhost();renderer.render(scene,camera)}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-buildTerrain();loadWorldPBR();updateCount();drawQuick();drawDrawer();loadSaved();updateQuest();
+buildTerrain();loadWorldPBR();loadHeroTreeAsset();updateCount();drawQuick();drawDrawer();loadSaved();updateQuest();
 $('#enterBtn').onclick=()=>{started=true;$('#start').classList.add('hidden');toast('欢迎来到你的世界，开始创造吧')};
 animate();
 </script>
