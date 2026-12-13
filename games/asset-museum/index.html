@@ -47,7 +47,7 @@
 <div id="load"><h1>素材博物馆</h1><p>game-assets 中央仓库 · 走近展品自动演示</p><div id="bar"><div id="barIn"></div></div><div id="pct">准备中…</div></div>
 <div id="title">素材博物馆<small id="sub">加载中…</small></div>
 <div id="fs">⛶</div>
-<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cUse" class="primary" hidden>变身</a><a id="cCast" class="primary" hidden>释放技能</a><a id="cDownload" target="_blank" rel="noopener noreferrer">下载 GLB</a></div></div>
+<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cUse" class="primary" hidden>变身</a><a id="cCast" class="primary" hidden>释放技能</a><a id="cDownload" target="_blank" rel="noopener noreferrer">下载 GLB</a><a id="cDownloadRig" target="_blank" rel="noopener noreferrer" hidden>下载参考角色</a></div></div>
 <div id="stick"><div id="nub"></div></div>
 <div id="hint">WASD 走动，按住屏幕拖动转视角，滚轮缩放<br>手机：左下摇杆移动，其余区域拖动转视角</div>
 
@@ -60,8 +60,8 @@ import { clone as skeletonClone } from './utils/SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/a70b51941746c35c7853b391c6e278fdba6bc8ad';
-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@9a5b27b3d9178da48d1e41e77c0939c5374f99e0';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/09f5fcaa2f33cb529c382ee0fc8c9335955302ae';
+const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@09f5fcaa2f33cb529c382ee0fc8c9335955302ae';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -80,7 +80,7 @@ async function fetchCached(path,expectedSize){
       const hit=await c.match(key);
       if(hit){
         const sz=+hit.headers.get('x-museum-size')||0;
-        const ok=expectedSize?sz===expectedSize:(sz>0&&hit.headers.get('x-museum-src')===COMMIT);
+        const ok=sz>0&&(!expectedSize||sz===expectedSize)&&hit.headers.get('x-museum-src')===COMMIT;
         if(ok)return hit;
         try{c.delete(key);}catch(e){}
       }
@@ -192,9 +192,9 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
   const GROUPS=['全部','人物','动物·生物','建筑','机关·陷阱','武器·载具','特效','其他'];
   const groupOf=it=>{
     if(it._vfxDir)return'特效';
-    const k=it.kind||it.category||'';
-    if(/角色|人物|镇民/.test(k))return'人物';
+    const k=[it.kind,it.category].filter(Boolean).join(' ');
     if(/宠物|动物|飞禽|水生|昆虫|古生物|怪物|僵尸/.test(k))return'动物·生物';
+    if(/角色|人物|镇民|骨架|人形/.test(k))return'人物';
     if(/quaternius-(ultimate-monsters|monster-pack-2|dinosaur-pack)/.test(it._dir||''))return'动物·生物';
     if(/建筑|城市|村落|聚落|园林|街市|石城|城下町|港湾|雪村|渔港|基地|长屋|[镇村]/.test(k))return'建筑';
     if(/机关|陷阱|塔防/.test(k))return'机关·陷阱';
@@ -355,8 +355,21 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
     const key=`${ex._dir}/${ex.file}`;
     const cached=cacheModels.get(key);
     if(cached){attachModel(ex,cached.scene,cached.clips,x,myGen);done++;updateSub();return Promise.resolve();}
+    if(ex.animationOnly){
+      const modelKey=`${ex._dir}/${ex.referenceModelFile}`;
+      const modelCached=cacheModels.get(modelKey);
+      const modelLoad=modelCached?Promise.resolve(modelCached):loadGLB(`packs/${ex._dir}/${ex.referenceModelFile}`,ex.referenceModelSize).then(gltf=>{
+        const value={scene:gltf.scene,clips:[]};cacheModels.set(modelKey,value);return value;
+      });
+      const clipLoad=loadGLB(`packs/${ex._dir}/${ex.file}`,ex.fileSize);
+      return Promise.all([modelLoad,clipLoad]).then(([base,clipGltf])=>{
+        if(!clipGltf.animations.length)throw new Error('animation-only GLB has no animation clip');
+        const value={scene:base.scene,clips:clipGltf.animations};
+        cacheModels.set(key,value);
+        attachModel(ex,value.scene,value.clips,x,myGen);
+      }).finally(()=>{if(myGen===gen){done++;updateSub();}});
+    }
     const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
-    const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
     const load=ex.url?loader.loadAsync(src):loadGLB(`packs/${ex._dir}/${ex.file}`,ex.fileSize);
     return load.then(gltf=>{
       cacheModels.set(key,{scene:gltf.scene,clips:gltf.animations});
@@ -427,7 +440,9 @@ function activate(ex){
   $('cAnims').textContent=ex.actions.length?('动作 '+ex.actions.length+' 段'):(ex._vfx?`翻页动画 ${ex._vfx.frames} 帧`:(ex._vfxDir?'特效贴图':'静态模型'));
   const modelUrl=ex._vfxDir?`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`:(ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`);
   const sourceLink=$('cSource');sourceLink.hidden=!ex.sourceUrl;if(ex.sourceUrl)sourceLink.href=ex.sourceUrl;
-  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;downloadLink.textContent=ex._vfxDir?'下载贴图':'下载 GLB';
+  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;downloadLink.textContent=ex._vfxDir?'下载贴图':(ex.animationOnly?'下载动作 GLB':'下载 GLB');
+  const rigLink=$('cDownloadRig');rigLink.hidden=!ex.animationOnly;
+  if(ex.animationOnly){rigLink.href=`${ASSET_BASE}/packs/${ex._dir}/${ex.referenceModelFile}`;rigLink.textContent='下载参考角色';}
   // 模型展品给「变身」按钮，特效展品给「释放技能」按钮
   const useBtn=$('cUse'),castBtn=$('cCast');
   if(ex._vfxDir){useBtn.hidden=true;castBtn.hidden=false;}
@@ -439,9 +454,11 @@ function activate(ex){
 }
 function showAction(ex){
   const act=ex.actions[ex.idx];
-  act.reset().setLoop(THREE.LoopOnce).clampWhenFinished=true;
-  act.play();
   const clipName=act.getClip().name;
+  const isLoop=Array.isArray(ex.loopingAnims)&&ex.loopingAnims.includes(clipName);
+  act.reset().setLoop(isLoop?THREE.LoopRepeat:THREE.LoopOnce,isLoop?2:1);
+  act.clampWhenFinished=true;
+  act.play();
   if(ex.soundOn&&clipName.includes(ex.soundOn.split('|').pop()))play(ex.sound,.7);
   act.getMixer().addEventListener('finished',onFinish);
   function onFinish(e){
