@@ -282,7 +282,7 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
     const model=skeletonClone(src);
     model.scale.setScalar(s);
     model.position.y=-box.min.y*s;
-    model.rotation.y=Math.atan2(-x,-z); // 面向中心
+    model.rotation.y=Math.atan2(-ex.pos.x,-ex.pos.z); // 面向中心
     ex.group.add(model);
     ex.model=model;ex.clips=clips; // 留引用：变身与动画复用
     if(clips.length){
