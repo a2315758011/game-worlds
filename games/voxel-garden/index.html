@@ -70,6 +70,8 @@
   #btn-fs:active, #btn-cam:active { transform: scale(0.95); }
   #btn-fs { bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); }
   #btn-cam { bottom: calc(68px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); font-size: 18px; }
+  #btn-lock { bottom: calc(124px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); font-size: 18px; }
+  #btn-lock.active { border-color: #ff9a4d; box-shadow: 0 0 12px rgba(255, 154, 77, 0.7); }
 
   /* 波次进度 */
   #wave-box {
@@ -144,6 +146,7 @@
 <div class="hud" id="wave-banner"></div>
 <div class="hud" id="hint">点击卡片选择植物，再点草地种下<br>点击空中发光的太阳收集阳光</div>
 
+<div class="hud" id="btn-lock" title="锁定/解锁视角">🔓</div>
 <div class="hud" id="btn-cam" title="重置视角">🎥</div>
 <div class="hud" id="btn-fs" title="全屏">⛶</div>
 
@@ -175,6 +178,6 @@
     doc.addEventListener('webkitfullscreenchange', sync);
   })();
 </script>
-<script type="module" src="./main.js?v=6"></script>
+<script type="module" src="./main.js?v=7"></script>
 </body>
 </html>

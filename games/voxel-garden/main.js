@@ -174,11 +174,12 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xf0a868, 34, 85);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 200);
-const camLook = new THREE.Vector3(4.5, 0.9, 2.7);
+const camLookBase = new THREE.Vector3(4.5, 0.9, 2.7);
+const camLook = new THREE.Vector3();
 const camDir = new THREE.Vector3(0.3, 0.52, 0.95).normalize();
 const camBase = new THREE.Vector3();
-/* 玩家可调视角：缩放 + 偏航/俯仰微调，双指或滚轮操作 */
-const view = { zoom: 1, yaw: 0, pitch: 0 };
+/* 玩家可调视角：缩放 + 偏航/俯仰微调，双指或滚轮操作；默认机位对齐参考构图 */
+const view = { zoom: 1, yaw: 0.16, pitch: 0.41 };
 const VIEW_LIMITS = { zoomMin: 0.55, zoomMax: 1.9, yaw: 0.42, pitch: 0.3 };
 function applyView() {
   view.zoom = THREE.MathUtils.clamp(view.zoom, VIEW_LIMITS.zoomMin, VIEW_LIMITS.zoomMax);
@@ -188,9 +189,12 @@ function applyView() {
 function fitCamera() {
   applyView();
   const aspect = window.innerWidth / window.innerHeight;
+  const wide = aspect > 1.2;
+  camLook.copy(camLookBase);
+  if (wide) camLook.x = 7.2; // 横屏：视线右移，房子只露屋角、马路进画面
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const halfW = 6.0, halfH = 4.4;
+  const halfW = 6.0, halfH = wide ? 3.4 : 4.4;
   const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * 1.02 * view.zoom;
   // 方向随玩家微调旋转：先绕世界Y偏航，再绕世界X俯仰
   const dir = camDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), view.yaw);
@@ -203,7 +207,7 @@ function fitCamera() {
   scene.fog.far = dist + 58;
 }
 fitCamera();
-function resetView() { view.zoom = 1; view.yaw = 0; view.pitch = 0; fitCamera(); }
+function resetView() { view.zoom = 1; view.yaw = 0.16; view.pitch = 0.41; fitCamera(); }
 
 /* 光照：落日在右侧马路上空，低角度暖光 + 向左长影子 */
 const hemi = new THREE.HemisphereLight(0xffc98a, 0x3e5a3a, 0.95);
@@ -844,9 +848,10 @@ renderer.domElement.addEventListener('pointermove', e => {
   } else hoverTile.visible = false;
 });
 
-/* 双指捏合缩放 + 双指拖动调视角 */
+/* 双指捏合缩放 + 双指拖动调视角；🔒锁定后不可调 */
 const activePointers = new Map();
 let pinch = null;
+let camLocked = localStorage.getItem('vg_cam_locked') === '1';
 function startPinch() {
   const pts = [...activePointers.values()];
   const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
@@ -856,7 +861,8 @@ function updatePinch() {
   const pts = [...activePointers.values()];
   const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
   const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
-  view.zoom = pinch.zoom0 * (d / pinch.d0);
+  // 双指张开=拉近、捏合=推远（符合常见手游习惯）
+  view.zoom = pinch.zoom0 * (pinch.d0 / d);
   view.yaw -= (mx - pinch.mx0) * 0.0035;
   view.pitch += (my - pinch.my0) * 0.0035;
   pinch.mx0 = mx; pinch.my0 = my;
@@ -864,13 +870,14 @@ function updatePinch() {
 }
 renderer.domElement.addEventListener('wheel', e => {
   e.preventDefault();
+  if (camLocked) return;
   view.zoom *= e.deltaY > 0 ? 1.08 : 0.926;
   fitCamera();
 }, { passive: false });
 
 renderer.domElement.addEventListener('pointerdown', e => {
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (activePointers.size >= 2) { startPinch(); return; }
+  if (activePointers.size >= 2) { if (!camLocked) startPinch(); return; }
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
   dragging = true;
@@ -929,6 +936,21 @@ $('btn-cam').addEventListener('pointerdown', e => {
   sfx.click();
   resetView();
 });
+
+// 锁定/解锁视角：锁定后双指和滚轮都调不动镜头，收阳光不受影响
+function syncLockBtn() {
+  const btn = $('btn-lock');
+  btn.textContent = camLocked ? '🔒' : '🔓';
+  btn.classList.toggle('active', camLocked);
+}
+$('btn-lock').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  camLocked = !camLocked;
+  localStorage.setItem('vg_cam_locked', camLocked ? '1' : '0');
+  syncLockBtn();
+});
+syncLockBtn();
 
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
@@ -1212,6 +1234,7 @@ window.__vg = {
   get game() { return game; },
   get entities() { return entities; },
   get camera() { return camera; },
+  view, fitCamera,
   startGame,
   selectCard,
   saveRun,
