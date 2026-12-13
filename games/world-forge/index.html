@@ -25,6 +25,33 @@
 #touch{position:absolute;inset:0;display:none;pointer-events:none}#joy{position:absolute;left:18px;bottom:80px;width:112px;height:112px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff60;pointer-events:auto;touch-action:none}#knob{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#ffffff9c}.touchbtn{position:absolute;right:20px;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff9c;background:#183b52bb;color:white;font-weight:900;pointer-events:auto;touch-action:none}.touchbtn.jump{bottom:150px}.touchbtn.use{bottom:80px}.touchbtn.remove{right:90px;bottom:80px}.touchbtn.rotate{right:90px;bottom:150px;background:#d69b45cc}.touchbtn.interact{right:20px;bottom:220px;background:#47a98dcc}
 @media(pointer:coarse){#touch{display:block}#quickbar{bottom:8px;gap:2px}.slot{width:42px;height:44px}.slot .ico{font-size:17px}.slot small{font-size:8px}#quest{bottom:165px}#brand{left:8px;top:8px;padding:7px 9px}#mode{top:62px}#top{right:7px;top:7px;gap:4px}.hudbtn{padding:8px;font-size:10px}}
 @media(max-width:680px){.editorgrid{grid-template-columns:1fr}.boardwrap{min-height:220px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .group:last-child{grid-column:1/-1}.panel{padding:11px}.panelhead h2{font-size:16px}#quest{display:block;bottom:205px;left:9px;padding:7px 9px;font-size:9px}}
+
+/* Art pass: bright, tactile sandbox HUD rather than a dark developer overlay. */
+:root{--glass:rgba(24,67,75,.82);--line:rgba(255,255,255,.56);--gold:#ffe28b;--mint:#b5f3d0}
+.glass{border:1.5px solid #ffffff70;box-shadow:0 5px 0 #12394a26,0 14px 34px #10384a35;backdrop-filter:blur(12px)}
+#brand{background:linear-gradient(135deg,#247b78ee,#205a75ee);border:2px solid #d9fff0;box-shadow:0 5px 0 #174d5a66,0 12px 28px #10384a44}
+#mode{background:linear-gradient(135deg,#246c78ee,#225b6bee);border:1.5px solid #c8f6e3;box-shadow:0 4px 0 #164a5b66}
+.hudbtn{background:linear-gradient(180deg,#52c9b7,#269a96);border:2px solid #d9fff2;color:#fff;box-shadow:0 3px 0 #176b70;font-weight:850;text-shadow:0 1px 2px #15545a;transition:transform .12s,filter .12s}
+.hudbtn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.hudbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #176b70}
+#quest{background:linear-gradient(145deg,#1e6872e8,#204b68ed);border:1.5px solid #c9f6e4;box-shadow:0 5px 0 #153d5066,0 12px 26px #10384a44;font-size:12px;line-height:1.85}
+#quickbar{background:linear-gradient(180deg,#1d6074e8,#163f5bed);border:1.5px solid #d4f6e8;box-shadow:0 6px 0 #123c5066,0 14px 30px #10384a55;padding:9px;gap:7px}
+.slot{background:linear-gradient(145deg,#ffffff26,#ffffff0c);border:1.5px solid #ffffff65;border-radius:13px;box-shadow:inset 0 1px 0 #ffffff2c}
+.slot.sel{border:2px solid #ffe28b;background:linear-gradient(145deg,#ffe28b65,#f4b84a2c);box-shadow:0 0 0 2px #ffe28b38,0 4px 0 #9a753c66;transform:translateY(-5px)}
+#buildBtn{background:linear-gradient(180deg,#ffe28b,#f5b94f);border:2px solid #fff5cf;color:#38505a;border-radius:18px 0 0 18px;box-shadow:0 5px 0 #a8753c,0 12px 26px #17384d55;text-shadow:0 1px #fff4cf}
+#drawer{background:linear-gradient(145deg,#205f70f5,#173e5bf7);border:1.5px solid #d4f6e8;box-shadow:0 14px 40px #0b2b3b88}
+.item{background:linear-gradient(145deg,#ffffff20,#ffffff0b);border:1.5px solid #ffffff3d;border-radius:14px;transition:transform .12s,background .12s}
+.item:hover{transform:translateY(-2px);background:#ffffff28}
+.item.on{outline:2px solid var(--gold);background:linear-gradient(145deg,#ffe28b55,#ffffff16)}
+#start{background:radial-gradient(ellipse at 50% 28%,#68cbb9a8 0%,#2d7f86c9 42%,#123d59ed 100%)}
+.startcard{background:linear-gradient(150deg,#246d78f5,#173e5bf5);border:2px solid #d6fff0;box-shadow:0 8px 0 #0d344d66,0 28px 90px #08283a88}
+.logo{filter:drop-shadow(0 7px 5px #092c3c66)}
+.startbtn{background:linear-gradient(135deg,#fff0a6,#ffc34f);border:2px solid #fff8d5;box-shadow:0 5px 0 #b57e38,0 10px 22px #092c3c55}
+.panel{background:linear-gradient(145deg,#205b6ff7,#173d59fa);border:1.5px solid #d4f6e8;box-shadow:0 20px 70px #061724aa}
+.action,.tab,.tool,.swatch{border-radius:12px}
+.action{box-shadow:0 2px 0 #0c2c3c44}
+@media(max-width:700px){#brand{left:9px;top:9px;padding:8px 10px;font-size:14px}#brand small{font-size:7px}#top{right:8px;top:8px;gap:5px}.hudbtn{padding:8px 9px;font-size:10px}#quest{left:8px;bottom:106px;padding:8px 10px;font-size:10px}#quickbar{bottom:8px;gap:4px;padding:6px}.slot{width:48px;height:51px}.slot .ico{font-size:19px}.slot small{font-size:8px}}
+
 </style>
 </head>
 <body>
