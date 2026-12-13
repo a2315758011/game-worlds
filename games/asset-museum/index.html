@@ -60,7 +60,7 @@ import { clone as skeletonClone } from './utils/SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/00875321983ec97c1096933517fc544a60e0aa5e';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/8009ebd26748ebd3be35de229eaba791f7509582';
 const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@00875321983ec97c1096933517fc544a60e0aa5e';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
