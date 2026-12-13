@@ -180,7 +180,7 @@ class Game {
     const def = ZOMBIES[type];
     const z = {
       id: this.zombieId++, type, row,
-      x: GRID_COLS + 0.6 + this.rng() * 0.8,
+      x: GRID_COLS + 3.6 + this.rng() * 0.8, // 出生点在草坪外3格多的马路方向
       hp: def.hp, maxHp: def.hp,
       speed: def.speed, raging: false, eating: null, slowT: 0,
       paperHp: def.paperHp || 0,

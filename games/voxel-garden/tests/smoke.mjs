@@ -67,7 +67,7 @@ section('豌豆射击与伤害');
   g.plant('peashooter', 1, 1);
   g.spawnZombie('normal', 1);
   const z = g.zombies[0];
-  for (let i = 0; i < 60; i++) g.step(0.1); // 6 秒
+  for (let i = 0; i < 300; i++) g.step(0.1); // 30 秒（出生点后移后走进射程需要时间）
   ok(z.hp < z.maxHp, '豌豆对僵尸造成伤害');
   ok(g.projectiles.length >= 0, '投射物正常管理');
   // 击杀
@@ -75,8 +75,10 @@ section('豌豆射击与伤害');
   g2.sun = 1000;
   g2.plant('peashooter', 1, 1);
   g2.spawnZombie('normal', 1);
-  for (let i = 0; i < 600; i++) { g2.step(0.1); if (g2.zombies.length === 0) break; }
-  ok(g2.zombies.length === 0, '豌豆最终击杀普通僵尸');
+  const target = g2.zombies[0];
+  let killed = false;
+  for (let i = 0; i < 1200; i++) { g2.step(0.1); if (!g2.zombies.includes(target)) { killed = true; break; } }
+  ok(killed, '豌豆最终击杀普通僵尸');
 }
 
 /* ---------- 寒冰减速 ---------- */
@@ -87,7 +89,7 @@ section('寒冰减速');
   g.plant('snowpea', 1, 1);
   g.spawnZombie('normal', 1);
   let sawSlow = false;
-  for (let i = 0; i < 60; i++) { g.step(0.1); if (g.zombies[0] && g.zombies[0].slowT > 0) sawSlow = true; }
+  for (let i = 0; i < 300; i++) { g.step(0.1); if (g.zombies[0] && g.zombies[0].slowT > 0) sawSlow = true; }
   ok(sawSlow, '寒冰豌豆命中后僵尸减速');
 }
 
@@ -99,7 +101,7 @@ section('僵尸移动与啃食');
   g.spawnZombie('normal', 2);
   const z = g.zombies[0];
   const x0 = z.x;
-  for (let i = 0; i < 300; i++) g.step(0.1); // 30 秒，走到坚果跟前
+  for (let i = 0; i < 800; i++) g.step(0.1); // 80 秒（出生点后移后走到坚果跟前需要时间）
   ok(z.x < x0, '僵尸向左移动');
   ok(g.plants.length === 1 && g.plants[0].hp < PLANTS.wallnut.hp, '僵尸啃食坚果掉血');
   // 坚果被吃光
