@@ -1,3 +1,5 @@
+2026-12-13 | GPT-6 | 新内容 | 新增 EvonX Free 3D Animations：12 个独立 GLB、静态 24 骨骼参考人形、12 动作合并 GLB；使用官方页面内置程序化动作定义与 GLTFExporter 导出，CC0 1.0，非动捕。12 段中 7 个动作名与现有资源精确重复，新增精确动作名 5 个，另标注 5 个语义相近项；新增编号 3835-3847。
+2026-12-13 | GPT-6 | 测试验收 | EvonX 独立 GLB 12/12、合并包 12/12 通过博物馆 GLTFLoader + AnimationMixer 运行时播放；连同 KinemIQ 35/35、Polyy 80/80，主动作实例累计 127/127 通过，另有合并包重复测试 12/12 通过。WebGL 画面验收仍未完成，原因见 qa/2026-12-13-animation-import.json。
 2026-12-13 | GPT-6 | 测试验收 | Three.js r160 + 博物馆 GLTFLoader + AnimationMixer 实测 115/115 段通过：KinemIQ 35/35（66 骨骼、每段 67 轨道）与 Polyy 80/80（16 角色、每个 52 骨骼）；全部轨道绑定成功且姿态变化。WebGL 画面验收未完成：工作站浏览器桥接 fetch failed，独立 Edge headless 崩溃；详细报告 qa/2026-12-13-animation-import.json。
 2026-12-13 | GPT-6 | 新内容 | 中央动作素材库正式入库 Polyy.AI 僵尸包：16 个 CC0 GLB 角色、16 个 GIF 预览，每个角色 5 段动作；80 个角色动作实例归并为 5 种动作类型，52 骨骼、30 FPS。新增永久编号 3819-3834，展馆分类归入「动物·生物」，动作循环与单次攻击分别配置。
 2026-12-13 | GPT-6 | 优化 | KinemIQ 35 段 CC0 独立 GLB + 66 骨骼 mannequin 已入库，35 段均映射到既有 Quaternius UAL1/UAL2，新增去重动作数为 0。展馆新增 animation-only GLB 与 mannequin 配对加载，支持实际动作片段播放及双文件下载；同步更新中央仓库固定提交号，并修复缓存版本校验。
