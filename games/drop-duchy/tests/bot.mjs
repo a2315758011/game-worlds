@@ -187,10 +187,8 @@ function botShop(s) {
   if (s.res.gold >= SHOP.card_price + 30) L.shopBuyCard(s);
 }
 
-function runGame(faction, stratName, seed) {
-  const strat = STRATS[stratName];
-  const s = L.newState(faction, seed);
-  const milCap = strat.military[seed % strat.military.length]; // 本局军事建筑上限（由种子决定，制造策略差异）
+function runGame(s, stratName, strat) {
+  const milCap = strat.military[s.seed % strat.military.length]; // 本局军事建筑上限（由种子决定，制造策略差异）
   let guard = 0;
   while (s.phase === 'play' && guard++ < 400) {
     if (s.routeChoice) { botRoute(s, stratName); continue; }
@@ -224,14 +222,24 @@ function trace(s, tag) {
 
 // ---------- 主程序 ----------
 const N = parseInt(process.argv[2] || '50', 10);
-console.log(`平衡性模拟：每流派 ${N} 局（三阵营轮换）\n`);
+const MODE = process.argv[3] || 'normal'; // extreme = 挂满局外加成与解锁卡的极端对照（阶段5平衡验证）
+let EXTREME_META = null;
+if (MODE === 'extreme') {
+  EXTREME_META = L.defaultMeta();
+  EXTREME_META.currency = 999999;
+  for (const id of Object.keys(L.META_PERKS)) EXTREME_META.perks[id] = L.META_PERKS[id].max; // 全部加成满级
+  EXTREME_META.unlocked = Object.keys(L.UNLOCKS); // 全部解锁卡入开局牌库
+}
+console.log(`平衡性模拟：每流派 ${N} 局（三阵营轮换）${MODE === 'extreme' ? '【极端对照：局外加成全满】' : ''}\n`);
 let allOk = true;
 const summary = {};
 for (const [name, strat] of Object.entries(STRATS)) {
   let wins = 0, bossWins = 0, falls = 0, fulls = 0, times = 0, prosSum = 0, turnsSum = 0, reach24 = 0;
   const factions = Object.keys(FACTIONS);
   for (let i = 0; i < N; i++) {
-    const s = runGame(factions[i % factions.length], name, 1000 + i * 7919);
+    const base = L.newState(factions[i % factions.length], 1000 + i * 7919);
+    const s = EXTREME_META ? L.applyMeta(base, EXTREME_META) : base;
+    runGame(s, name, strat, 1000 + i * 7919);
     if (s.result === 'win') wins++;
     if (s.result === 'boss_win') bossWins++;
     if (s.result === 'siege') falls++;

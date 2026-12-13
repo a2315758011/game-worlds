@@ -1,6 +1,6 @@
 // main.js — 方块公国：渲染/输入/音效/存档（逻辑全在 logic.js）
 import * as L from './logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS, META_PERKS, LONG_QUESTS, ACHIEVEMENTS, UNLOCKS } from './data.js';
 
 // ---------- 报错上报钩子（稳定观察用） ----------
 window.__DD_ERRORS = window.__DD_ERRORS || [];
@@ -66,6 +66,10 @@ function saveBest(score, faction) {
   const b = loadBest();
   if (!b.score || score > b.score) { try { localStorage.setItem(L.BEST_KEY, JSON.stringify({ score, faction })); } catch (e) {} }
 }
+// ---------- 局外成长存档（dd_meta_v1）：只在结算/解锁变更时写 ----------
+let META = null;
+function loadMeta() { try { return L.parseMeta(localStorage.getItem(L.META_KEY)) || L.defaultMeta(); } catch (e) { return L.defaultMeta(); } }
+function saveMeta() { try { localStorage.setItem(L.META_KEY, JSON.stringify(META)); } catch (e) {} }
 
 // ---------- HUD ----------
 function renderHUD() {
@@ -327,8 +331,9 @@ function showFactionSelect() {
 }
 
 function startGame(faction) {
-  S = L.newState(faction);
+  S = L.applyMeta(L.newState(faction), META);
   buildSel = -1;
+  metaSettled = false;
   save();
   closeModal();
   renderHUD(); renderHand(); renderBoard();
@@ -546,18 +551,77 @@ function rating(pros, win, bossWin) {
   return { t: '繁荣公国', ic: '🎉' };
 }
 
+// ---------- 议事厅（阶段5局外成长面板） ----------
+function showMeta() {
+  const st = META.stats;
+  const wr = st.runs ? Math.round(st.wins / st.runs * 100) : 0;
+  let html = `<h2>🎖️ 议事厅</h2><p style="text-align:center;font-size:12px;opacity:.75">勋章 ${META.currency} · 已完成 ${st.runs} 局 · 胜率 ${wr}% · 最佳 ${st.bestScore} 分</p>`;
+  // 永久加成
+  html += '<h3>⭐ 永久加成（开局生效，重开带进去）</h3><div class="mkt-list">';
+  for (const [id, p] of Object.entries(META_PERKS)) {
+    const lvl = META.perks[id] || 0;
+    const maxed = lvl >= p.max;
+    const cost = maxed ? 0 : p.cost[lvl];
+    html += `<div class="mkt-row"><span>${p.icon} ${p.name}<small style="opacity:.6"> ${p.desc}</small>${lvl ? '<em class="up">' + '★'.repeat(lvl) + '</em>' : ''}</span><button class="mbtn ghost perk-buy" data-p="${id}" ${maxed || META.currency < cost ? 'disabled' : ''}>${maxed ? '已满级' : `购买 🎖️${cost}`}</button></div>`;
+  }
+  html += '</div>';
+  // 跨局卡牌解锁
+  html += '<h3>🃏 跨局卡牌解锁</h3><div class="mkt-list">';
+  for (const [uid, u] of Object.entries(UNLOCKS)) {
+    const b = BUILDINGS[uid];
+    const got = META.unlocked.includes(uid);
+    const ready = L.unlockReady(META, uid);
+    html += `<div class="mkt-row unlock-row"><span>${b.icon} ${b.name}<small style="opacity:.6"> ${u.faction === S.faction ? '本阵营' : FACTIONS[u.faction].name}专属</small>${got ? '<em class="up">✓ 已入开局牌库</em>' : ''}</span><span style="font-size:11px;opacity:.75">${got ? '已解锁' : ready ? '本局结算解锁' : u.condText}</span></div>`;
+  }
+  html += '</div>';
+  // 长期任务
+  html += '<h3>📜 长期任务（跨局累计）</h3><div class="mkt-list">';
+  for (const q of LONG_QUESTS) {
+    const cur = Math.min(st[q.stat] || 0, q.target);
+    const done = META.longDone.includes(q.id);
+    html += `<div class="mkt-row lq-row"><span>${done ? '✅' : '🎯'} ${q.name}<small style="opacity:.6"> ${q.desc}</small></span><span style="font-size:11px;opacity:.75">${done ? `已完成 +${q.medals}🎖️` : `${cur}/${q.target} · +${q.medals}🎖️`}</span></div>`;
+  }
+  html += '</div>';
+  // 成就
+  html += '<h3>🏅 成就</h3><div class="mkt-list">';
+  for (const a of ACHIEVEMENTS) {
+    const done = META.achievements.includes(a.id);
+    html += `<div class="mkt-row ach-row"><span>${done ? '🏅' : '▫️'} ${a.name}<small style="opacity:.6"> ${a.desc}</small></span><span style="font-size:11px;opacity:.75">+${a.medals}🎖️</span></div>`;
+  }
+  html += '</div><div class="btn-row"><button class="mbtn ghost" id="meta-close">关闭</button></div>';
+  showModal(html);
+  document.querySelectorAll('.perk-buy').forEach(el => el.onclick = () => {
+    if (L.buyPerk(META, el.dataset.p)) { SFX.coin(); saveMeta(); showMeta(); } else SFX.err();
+  });
+  $('meta-close').onclick = () => { SFX.click(); closeModal(); };
+}
+
+let metaSettled = false; // 结算入册只跑一次（checkEnd 可能多次触发）
 function showSettlement() {
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
   const bossWin = S.result === 'boss_win';
   const win = S.result === 'win' || bossWin;
   saveBest(S.score, S.faction);
+  // 阶段5：结算入册跨局成长（统计/勋章/成就/长期任务/卡牌解锁），只在结算时写 meta
+  let rep = null;
+  if (!metaSettled) { rep = L.settleRun(S, META); saveMeta(); metaSettled = true; }
   const best = loadBest();
   const r = rating(S.pros, win, bossWin);
   const f = FACTIONS[S.faction];
   let title = bossWin ? '👑 击败要塞领主，通关！' : win ? '🏆 繁荣达成！' : S.result === 'full' ? '⛰️ 领地满了' : S.result === 'siege' ? '🏰 城堡陷落' : '⏳ 回合耗尽';
+  let metaHtml = '';
+  if (rep) {
+    metaHtml = `<p style="text-align:center;font-size:13px">🎖️ 勋章 +<b>${rep.medals}</b>（现有 ${META.currency}）</p>`;
+    const names = [];
+    for (const uid of rep.newUnlocks) names.push(`🃏 新卡解锁：${BUILDINGS[uid] ? BUILDINGS[uid].name : uid}（已入${f.name}开局牌库）`);
+    for (const aid of rep.newAchievements) { const a = ACHIEVEMENTS.find(x => x.id === aid); if (a) names.push(`🏅 成就达成：${a.name}`); }
+    for (const lid of rep.longDone) { const q = LONG_QUESTS.find(x => x.id === lid); if (q) names.push(`📜 长期任务完成：${q.name}（+${q.medals}勋章）`); }
+    if (names.length) metaHtml += `<p style="text-align:center;font-size:12px;color:#f6e27a">${names.join('<br>')}</p>`;
+  }
   showModal(`<h2>${title}</h2><div class="rate">${r.ic}</div><p style="text-align:center;font-size:16px;font-weight:800">${r.t}</p>
   <p style="text-align:center">得分 <b>${S.score}</b> · 繁荣 <b>${S.pros}</b> · 最佳 <b>${best.score || S.score}</b></p>
   <p style="text-align:center;font-size:12px;opacity:.7">${f.icon}${f.name} · 第${S.region}段 · 建筑${S.built}座 · 任务${S.questIdx}/${f.quests.length}</p>
+  ${metaHtml}
   <div class="btn-row"><button class="mbtn" id="s-retry">再来一局</button><button class="mbtn ghost" id="s-faction">换公国</button></div>`);
   if (win) SFX.win(); else SFX.lose();
   $('s-retry').onclick = () => { SFX.click(); startGame(S.faction); };
@@ -569,6 +633,7 @@ $('btn-research').onclick = () => { SFX.click(); showResearch(); };
 $('btn-quests').onclick = () => { SFX.click(); showQuests(); };
 $('btn-market').onclick = () => { SFX.click(); showMarket(); };
 $('btn-army').onclick = () => { SFX.click(); showArmy(); };
+$('btn-meta').onclick = () => { SFX.click(); showMeta(); };
 
 // ---------- 自动下落 ----------
 function startAuto() {
@@ -582,6 +647,7 @@ function startAuto() {
 // ---------- 启动 ----------
 function boot() {
   fitCanvas();
+  META = loadMeta();
   const saved = loadSave();
   if (saved && saved.phase === 'play') {
     S = saved;
@@ -618,5 +684,8 @@ window.__DD = {
     errors: () => window.__DD_ERRORS,
     renderHand: () => { if (S) renderHand(); },
     stopAuto: () => { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } },
+    // 阶段5测试夹具：只做跨局勋章资源准备（与 debug.grant 同口径），面板交互仍走真实点击
+    grantMedals: n => { META.currency += n; saveMeta(); },
+    get meta() { return META; },
   },
 };

@@ -115,6 +115,13 @@ export const BUILDINGS = {
   barracks:   { name: '兵营',   icon: '🛡️', cost: { wood: 18, food: 10 },    pros: 4,  unit: 'sword', desc: '军事：每回合招募1名剑士（克弓手）' },
   archery:    { name: '射箭场', icon: '🎯', cost: { wood: 15, gold: 8 },    pros: 4,  unit: 'bow', desc: '军事：每回合招募1名弓手（克骑兵）' },
   stable:     { name: '马厩',   icon: '🎪', cost: { wood: 18, stone: 10 },   pros: 5,  unit: 'cavalry', desc: '军事：每回合招募1名骑兵（克剑士）' },
+  // 阶段5阵营专属扩建（跨局解锁后进开局牌库与市场卡池）
+  greenhouse: { name: '温室',   icon: '🍅', cost: { wood: 20, gold: 15 },    pros: 5,  prod: { food: 2 }, adjTerrain: { grass: { food: 1 } }, faction: 'agrarian', desc: '农邦专属：+2粮食；相邻每格草原再+1（首个吃草原加成的建筑）' },
+  dairy:      { name: '牧场',   icon: '🐄', cost: { food: 20, wood: 12 },    pros: 5,  prod: { food: 2 }, adjBuildingType: { farm: { food: 1 }, greenhouse: { food: 1 } }, faction: 'agrarian', desc: '农邦专属：+2粮食；相邻农舍/温室各+1' },
+  auction:    { name: '拍卖行', icon: '🔨', cost: { gold: 35, wood: 15 },    pros: 6,  prod: { gold: 2 }, onBuild: { gold: 10 }, faction: 'mercantile', desc: '商邦专属：+2金币；建成时立即落袋10金币' },
+  tradepost:  { name: '驿站',   icon: '🐫', cost: { wood: 20, gold: 10 },    pros: 5,  prod: { gold: 1 }, adjTerrain: { water: { gold: 1 } }, faction: 'mercantile', desc: '商邦专属：+1金币，邻水再+1；市场卖出汇率永久+1' },
+  smithy:     { name: '铁匠铺', icon: '🔧', cost: { wood: 15, stone: 20 },   pros: 6,  prod: { stone: 1, gold: 1 }, adjBuildingType: { barracks: { stone: 1 }, archery: { stone: 1 }, stable: { stone: 1 } }, faction: 'guild', desc: '匠邦专属：+1石+1金；相邻每座军事建筑+1石' },
+  engineers:  { name: '工兵营', icon: '🏗️', cost: { wood: 25, stone: 25, gold: 10 }, pros: 6, prod: { stone: 1 }, onBuildRepair: 8, faction: 'guild', desc: '匠邦专属：+1石料；建成即修城堡8点耐久' },
 };
 
 // 卡牌：建筑牌由 BUILDINGS 生成（c_<bid>），行动牌在此定义；rarity 1普通 2稀有 3史诗
@@ -143,6 +150,13 @@ export const CARDS = {
   c_barracks: { type: 'building', bid: 'barracks', rarity: 2 },
   c_archery:  { type: 'building', bid: 'archery',  rarity: 2 },
   c_stable:   { type: 'building', bid: 'stable',   rarity: 2 },
+  // 阶段5跨局解锁卡（对应 BUILDINGS 新专属建筑，解锁条件见 UNLOCKS）
+  c_greenhouse:{ type: 'building', bid: 'greenhouse', rarity: 2 },
+  c_dairy:     { type: 'building', bid: 'dairy', rarity: 2 },
+  c_auction:   { type: 'building', bid: 'auction', rarity: 2 },
+  c_tradepost: { type: 'building', bid: 'tradepost', rarity: 2 },
+  c_smithy:    { type: 'building', bid: 'smithy', rarity: 2 },
+  c_engineers: { type: 'building', bid: 'engineers', rarity: 2 },
   c_swap:     { type: 'action', name: '换块', icon: '🔄', desc: '把当前方块换成新方块', rarity: 1 },
   c_morph:    { type: 'action', name: '沃土', icon: '🌱', desc: '当前方块整块变草原', rarity: 1 },
   c_rush:     { type: 'action', name: '督工', icon: '📣', desc: '本回合产出翻倍', rarity: 2 },
@@ -193,6 +207,8 @@ export const FACTIONS = {
       { name: '垦荒',     desc: '累计获得40粮食',        type: 'acc_food', target: 40, reward: { wood: 20 }, rwPros: 5 },
       { name: '谷仓满盈', desc: '同时拥有2座产粮建筑',    type: 'count_food_b', target: 2, reward: { gold: 25 }, rwPros: 8 },
       { name: '丰饶之地', desc: '繁荣度达到60',          type: 'pros', target: 60, reward: { card: 'c_granary' }, rwPros: 10 },
+      { name: '五谷丰登', desc: '累计获得120粮食',       type: 'acc_food', target: 120, reward: { stone: 25 }, rwPros: 8 },
+      { name: '农兵合一', desc: '拥有2座军事建筑',       type: 'count_mil', target: 2, reward: { card: 'c_barracks' }, rwPros: 10 },
     ],
   },
   mercantile: {
@@ -203,6 +219,8 @@ export const FACTIONS = {
       { name: '第一桶金', desc: '累计获得50金币',        type: 'acc_gold', target: 50, reward: { food: 20 }, rwPros: 5 },
       { name: '商路通达', desc: '同时拥有3座建筑',        type: 'count_b', target: 3, reward: { stone: 20 }, rwPros: 8 },
       { name: '富甲一方', desc: '繁荣度达到60',          type: 'pros', target: 60, reward: { card: 'c_bank' }, rwPros: 10 },
+      { name: '日进斗金', desc: '累计获得150金币',       type: 'acc_gold', target: 150, reward: { food: 25 }, rwPros: 8 },
+      { name: '武装商队', desc: '军队规模达到6名',       type: 'army_n', target: 6, reward: { card: 'c_archery' }, rwPros: 10 },
     ],
   },
   guild: {
@@ -213,8 +231,55 @@ export const FACTIONS = {
       { name: '备料',     desc: '累计获得30木材',        type: 'acc_wood', target: 30, reward: { food: 20 }, rwPros: 5 },
       { name: '大兴土木', desc: '累计建造4座建筑',        type: 'built', target: 4, reward: { gold: 25 }, rwPros: 8 },
       { name: '巧夺天工', desc: '繁荣度达到60',          type: 'pros', target: 60, reward: { card: 'c_temple' }, rwPros: 10 },
+      { name: '石木成城', desc: '累计建造8座建筑',       type: 'built', target: 8, reward: { gold: 30 }, rwPros: 8 },
+      { name: '匠作从军', desc: '拥有2座军事建筑',       type: 'count_mil', target: 2, reward: { card: 'c_stable' }, rwPros: 10 },
     ],
   },
+};
+
+// ---------- 阶段5：局外成长（跨局数据全部进 dd_meta_v1，不进对局存档） ----------
+
+// 永久加成（议事厅用勋章购买，开局生效；cost 按等级下标取价）
+export const META_PERKS = {
+  p_farm:   { name: '垦殖令', icon: '🌾', desc: '开局粮食+10',  per: { food: 10 },  max: 2, cost: [30, 60] },
+  p_wood:   { name: '伐木令', icon: '🪵', desc: '开局木材+10',  per: { wood: 10 },  max: 2, cost: [30, 60] },
+  p_gold:   { name: '储金令', icon: '🪙', desc: '开局金币+15',  per: { gold: 15 },  max: 2, cost: [30, 60] },
+  p_stone:  { name: '采石令', icon: '🪨', desc: '开局石料+8',   per: { stone: 8 },   max: 2, cost: [30, 60] },
+  p_pros:   { name: '基业令', icon: '🏛️', desc: '开局繁荣+3',   perPros: 3,          max: 2, cost: [40, 80] },
+  p_pop:    { name: '募民令', icon: '🧑‍🤝‍🧑', desc: '开局人口+2',   per: { pop: 2 },     max: 2, cost: [40, 80] },
+};
+
+// 跨局长期任务：stat 对应 meta.stats 字段，达标自动发放勋章（一次性）
+export const LONG_QUESTS = [
+  { id: 'l_lines',  name: '开疆拓土', desc: '累计消除30行',       stat: 'lines',  target: 30,  medals: 20 },
+  { id: 'l_built',  name: '百工营国', desc: '累计建造25座建筑',    stat: 'built',  target: 25,  medals: 20 },
+  { id: 'l_gold',   name: '富甲天下', desc: '累计获得300金币',     stat: 'gold',   target: 300, medals: 25 },
+  { id: 'l_wins',   name: '常胜之师', desc: '累计胜利3局',        stat: 'wins',   target: 3,   medals: 30 },
+  { id: 'l_boss',   name: '弑领主',   desc: '击败要塞领主1次',     stat: 'bossWins', target: 1, medals: 50 },
+  { id: 'l_quests', name: '王国使命', desc: '累计完成阵营任务12步', stat: 'quests', target: 12,  medals: 25 },
+  { id: 'l_runs',   name: '南征北战', desc: '完成10局',           stat: 'runs',   target: 10,  medals: 15 },
+];
+
+// 成就：一次性勋章奖励，check 在 logic.js 的 achCheck 里按 id 判定
+export const ACHIEVEMENTS = [
+  { id: 'a_firstwin', name: '初露锋芒', desc: '赢得一场胜利',        medals: 10 },
+  { id: 'a_boss',     name: '要塞克星', desc: '击败要塞领主',        medals: 20 },
+  { id: 'a_lines10',  name: '消行大师', desc: '单局消除10行',       medals: 15 },
+  { id: 'a_build8',   name: '大营造家', desc: '单局建造8座建筑',     medals: 15 },
+  { id: 'a_pros120',  name: '繁花似锦', desc: '单局繁荣达到120',     medals: 15 },
+  { id: 'a_score800', name: '富可敌国', desc: '单局得分达到800',     medals: 15 },
+  { id: 'a_army10',   name: '千军万马', desc: '单局军队达到10名',    medals: 15 },
+  { id: 'a_allflags', name: '三面旗帜', desc: '三个阵营各获胜1次',   medals: 25 },
+];
+
+// 跨局卡牌解锁：解锁后对应阵营卡加入开局牌库（并进市场卡池）；cond 在 logic.js 的 unlockReady 判定
+export const UNLOCKS = {
+  greenhouse: { faction: 'agrarian',   cond: 'lines40', condText: '累计消除40行' },
+  dairy:      { faction: 'agrarian',   cond: 'fw1',     condText: '农邦获胜1局' },
+  auction:    { faction: 'mercantile', cond: 'gold200', condText: '累计获得200金币' },
+  tradepost:  { faction: 'mercantile', cond: 'fw1',     condText: '商邦获胜1局' },
+  smithy:     { faction: 'guild',      cond: 'built15', condText: '累计建造15座建筑' },
+  engineers:  { faction: 'guild',      cond: 'fw1',     condText: '匠邦获胜1局' },
 };
 
 export const SHAPES = {

@@ -1,7 +1,7 @@
 // logic.js — 方块公国纯逻辑引擎（可被测试直接 import，不碰 DOM）
-import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, HAND_MAX, TERRAIN, TERRAIN_WEIGHTS, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, COMBOS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS, META_PERKS, LONG_QUESTS, ACHIEVEMENTS, UNLOCKS } from './data.js';
 
-export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS };
+export { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, BUILDINGS, CARDS, RESEARCH, FACTIONS, COMBOS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS, META_PERKS, LONG_QUESTS, ACHIEVEMENTS, UNLOCKS };
 
 export function mulberry32(a) {
   return function () {
@@ -15,13 +15,15 @@ export function mulberry32(a) {
 export function newState(factionId, seed = (Date.now() % 2147483647) + 1) {
   const f = FACTIONS[factionId];
   const s = {
-    v: 1, faction: factionId, seed, rng: seed,
+    v: SAVE_CUR, faction: factionId, seed, rng: seed,
     turn: 1, grid: Array(ROWS * COLS).fill(null),
     res: { food: 0, wood: 0, gold: 0, stone: 0, pop: 0, ...f.start },
     pros: 0, score: 0,
     buildings: [], deck: [...f.deck], discard: [], hand: [], offers: null,
     research: [], questIdx: 0, acc: { food: 0, wood: 0, gold: 0, stone: 0, pop: 0 }, built: 0,
+    cleared: 0, // 本局累计消除行数（阶段5跨局统计用）
     upgrades: {}, // 卡牌升级等级：{ cardId: 1..2 }
+    metaPerks: [], // 本局生效的永久加成快照（阶段5，仅记录，加成数值已在开局应用）
     army: [],     // 军队：[{ t: 兵种, lvl: 等级, n: 数量 }]（阶段3军事）
     castleHp: SIEGE.castle_hp, // 城堡耐久，归零判负
     wave: 0,      // 已到来的敌军波数
@@ -140,7 +142,10 @@ function clearRows(s) {
       cleared++;
     }
   }
-  if (cleared) ev.push({ e: 'clear', n: cleared });
+  if (cleared) {
+    s.cleared = (s.cleared || 0) + cleared; // 阶段5：跨局累计消行统计
+    ev.push({ e: 'clear', n: cleared });
+  }
 }
 
 // ---------- 资源与繁荣 ----------
@@ -223,6 +228,8 @@ function questDone(s, q) {
     case 'count_b': return s.buildings.length >= q.target;
     case 'built': return s.built >= q.target;
     case 'count_food_b': return s.buildings.filter(b => { const p = BUILDINGS[b.bid].prod; return p && p.food; }).length >= q.target;
+    case 'count_mil': return s.buildings.filter(b => BUILDINGS[b.bid].unit).length >= q.target; // 阶段5新任务类型
+    case 'army_n': return s.army.reduce((a, g) => a + (g.n || 0), 0) >= q.target; // 阶段5新任务类型
     case 'pros': return s.pros >= q.target;
     default: return false;
   }
@@ -285,6 +292,8 @@ export function playCard(s, handIdx, target) {
     pay(s, cost);
     s.buildings.push({ bid, c, r, lvl: upg });
     addPros(s, BUILDINGS[bid].pros);
+    if (BUILDINGS[bid].onBuild) for (const k in BUILDINGS[bid].onBuild) gainRes(s, k, BUILDINGS[bid].onBuild[k]); // 建成即得资源（拍卖行）
+    if (BUILDINGS[bid].onBuildRepair) s.castleHp = Math.min(SIEGE.castle_hp, s.castleHp + BUILDINGS[bid].onBuildRepair); // 建成即修堡（工兵营）
     if (s.research.includes('engineering')) addPros(s, 2); // 工程学：每座建筑建成额外+2繁荣
     // 建筑组合：与相邻建筑成对触发额外繁荣
     for (const [nc, nr] of neighbors(c, r)) {
@@ -331,7 +340,10 @@ export function tradeSell(s, key) {
   if (s.phase !== 'play' || key === 'gold' || key === 'pop') return false;
   if (s.res[key] === undefined || s.res[key] < MARKET.sell_n) return false;
   s.res[key] -= MARKET.sell_n;
-  gainRes(s, 'gold', s.research.includes('trade_routes') ? MARKET.sell_gain_trade : MARKET.sell_gain);
+  // 驿站：市场卖出汇率永久+1（阶段5商邦专属）
+  const post = s.buildings.some(b => b.bid === 'tradepost') ? 1 : 0;
+  const gain = s.research.includes('trade_routes') ? MARKET.sell_gain_trade : MARKET.sell_gain;
+  gainRes(s, 'gold', gain + post);
   s.events.push({ e: 'market' });
   return true;
 }
@@ -594,24 +606,153 @@ function bossBattle(s) {
 }
 
 // ---------- 存档 ----------
-export const SAVE_KEY = 'dd_save_v1', BEST_KEY = 'dd_best_v1';
+export const SAVE_KEY = 'dd_save_v1', BEST_KEY = 'dd_best_v1', META_KEY = 'dd_meta_v1';
+export const SAVE_CUR = 2; // 对局存档当前版本（阶段5起，随破坏性结构变更递增）
+// 版本分支迁移：MIGRATIONS[k] 把 v=k 的档迁到 k+1；每步 try/catch，失败返回 null（宁可当无档也不吞档）
+export const MIGRATIONS = {
+  1: s => { // 阶段1-4旧档字段补默认值（原 v===1 硬校验分支整体迁入）
+    s.upgrades = s.upgrades || {};
+    if (!s.res.pop) s.res.pop = 0;
+    s.army = Array.isArray(s.army) ? s.army : [];
+    if (typeof s.castleHp !== 'number') s.castleHp = SIEGE.castle_hp;
+    if (!s.wave) s.wave = 0;
+    if (!Number.isInteger(s.region)) s.region = Math.min(REGIONS.segments, 1 + Math.floor(((s.turn || 1) - 1) / REGIONS.turnsPerSegment));
+    if (!Array.isArray(s.routeChoice)) s.routeChoice = null;
+    if (typeof s.pendingEvent !== 'object' || s.pendingEvent === null) s.pendingEvent = null;
+    if (typeof s.terrainBias !== 'string') s.terrainBias = null;
+    // 阶段5新增字段（v1→v2 迁移补默认值）
+    if (!Number.isInteger(s.cleared)) s.cleared = 0;
+    if (!Array.isArray(s.metaPerks)) s.metaPerks = [];
+    return s;
+  },
+  2: s => { // v2→v3 迁移占位：阶段5字段在 MIGRATIONS[1] 已补齐，后续版本变更在此追加
+    return s;
+  },
+};
 export function serialize(s) { return JSON.stringify(s); }
 export function deserialize(str) {
   try {
-    const s = JSON.parse(str);
-    if (s && s.v === 1 && FACTIONS[s.faction] && Array.isArray(s.grid) && s.grid.length === ROWS * COLS) {
-      s.upgrades = s.upgrades || {}; // 旧档兼容：阶段2新增字段
-      if (!s.res.pop) s.res.pop = 0;
-      s.army = Array.isArray(s.army) ? s.army : []; // 旧档兼容：阶段3新增字段
-      if (typeof s.castleHp !== 'number') s.castleHp = SIEGE.castle_hp;
-      if (!s.wave) s.wave = 0;
-      // 阶段4旧档兼容：冒险地图字段（region 按回合推算，其余默认无待决状态）
-      if (!Number.isInteger(s.region)) s.region = Math.min(REGIONS.segments, 1 + Math.floor(((s.turn || 1) - 1) / REGIONS.turnsPerSegment));
-      if (!Array.isArray(s.routeChoice)) s.routeChoice = null;
-      if (typeof s.pendingEvent !== 'object' || s.pendingEvent === null) s.pendingEvent = null;
-      if (typeof s.terrainBias !== 'string') s.terrainBias = null;
-      return s;
+    let s = JSON.parse(str);
+    if (!s || typeof s.v !== 'number' || s.v < 1 || s.v > SAVE_CUR) return null;
+    while (s.v < SAVE_CUR) {
+      try { s = MIGRATIONS[s.v](s); } catch (e) { return null; }
+      if (!s) return null;
+      s.v++;
     }
+    if (!FACTIONS[s.faction] || !Array.isArray(s.grid) || s.grid.length !== ROWS * COLS) return null;
+    return s;
   } catch (e) { /* 坏档当无档 */ }
   return null;
+}
+
+// ---------- 局外成长（阶段5）：跨局存档 dd_meta_v1，只在结算/解锁变更时写 ----------
+export function defaultMeta() {
+  return {
+    v: 1, perks: {}, currency: 0, unlocked: [], achievements: [], longDone: [],
+    stats: { runs: 0, wins: 0, bossWins: 0, bestScore: 0, lines: 0, built: 0, gold: 0, quests: 0, fw: { agrarian: 0, mercantile: 0, guild: 0 } },
+  };
+}
+// 解析跨局存档：坏档/异版本返回 null（按无档处理，绝不抛异常）
+export function parseMeta(str) {
+  try {
+    const m = JSON.parse(str);
+    if (!m || m.v !== 1) return null;
+    const d = defaultMeta();
+    return {
+      ...d, ...m,
+      perks: (m.perks && typeof m.perks === 'object' && !Array.isArray(m.perks)) ? m.perks : {},
+      unlocked: Array.isArray(m.unlocked) ? m.unlocked.filter(u => UNLOCKS[u]) : [],
+      achievements: Array.isArray(m.achievements) ? m.achievements : [],
+      longDone: Array.isArray(m.longDone) ? m.longDone : [],
+      stats: { ...d.stats, ...(m.stats && typeof m.stats === 'object' ? m.stats : {}), fw: { ...d.stats.fw, ...((m.stats && m.stats.fw) || {}) } },
+    };
+  } catch (e) { return null; }
+}
+// 开局应用跨局加成：永久加成 + 已解锁阵营卡进开局牌库
+export function applyMeta(s, meta) {
+  if (!meta) return s;
+  s.metaPerks = Object.keys(meta.perks || {}).filter(id => (meta.perks[id] || 0) > 0 && META_PERKS[id]);
+  for (const id of s.metaPerks) {
+    const p = META_PERKS[id], lvl = meta.perks[id];
+    if (p.per) for (const k in p.per) s.res[k] += p.per[k] * lvl;
+    if (p.perPros) addPros(s, p.perPros * lvl);
+  }
+  for (const uid of meta.unlocked || []) {
+    const u = UNLOCKS[uid];
+    if (u && u.faction === s.faction && CARDS['c_' + uid]) s.deck.push('c_' + uid);
+  }
+  shuffleDeck(s);
+  return s;
+}
+// 议事厅购买永久加成（解锁变更，调用方负责写回 localStorage）
+export function buyPerk(meta, id) {
+  const p = META_PERKS[id];
+  if (!p || !meta) return false;
+  const lvl = meta.perks[id] || 0;
+  if (lvl >= p.max) return false;
+  const cost = p.cost[lvl];
+  if ((meta.currency || 0) < cost) return false;
+  meta.currency -= cost;
+  meta.perks[id] = lvl + 1;
+  return true;
+}
+// 解锁条件判定（跨局累计口径，见 UNLOCKS.cond）
+export function unlockReady(meta, uid) {
+  const u = UNLOCKS[uid];
+  if (!u) return false;
+  const st = meta.stats || {};
+  switch (u.cond) {
+    case 'lines40': return (st.lines || 0) >= 40;
+    case 'gold200': return (st.gold || 0) >= 200;
+    case 'built15': return (st.built || 0) >= 15;
+    case 'fw1': return ((st.fw || {})[u.faction] || 0) >= 1;
+    default: return false;
+  }
+}
+function achCheck(id, s, meta) {
+  const armyN = s.army.reduce((a, g) => a + (g.n || 0), 0);
+  switch (id) {
+    case 'a_firstwin': return s.result === 'win' || s.result === 'boss_win';
+    case 'a_boss': return s.result === 'boss_win';
+    case 'a_lines10': return (s.cleared || 0) >= 10;
+    case 'a_build8': return s.built >= 8;
+    case 'a_pros120': return s.pros >= 120;
+    case 'a_score800': return s.score >= 800;
+    case 'a_army10': return armyN >= 10;
+    case 'a_allflags': return Object.values(meta.stats.fw).every(v => v >= 1);
+    default: return false;
+  }
+}
+// 结算入册：更新跨局统计、发勋章、判定成就/长期任务/卡牌解锁；返回汇报供结算画面展示
+export function settleRun(s, meta) {
+  const rep = { medals: 0, newUnlocks: [], newAchievements: [], longDone: [] };
+  const st = meta.stats;
+  st.runs++;
+  const win = s.result === 'win' || s.result === 'boss_win';
+  if (win) { st.wins++; st.fw[s.faction] = (st.fw[s.faction] || 0) + 1; }
+  if (s.result === 'boss_win') st.bossWins++;
+  st.lines += s.cleared || 0;
+  st.built += s.built || 0;
+  st.gold += s.acc ? (s.acc.gold || 0) : 0;
+  st.quests += s.questIdx || 0;
+  if (s.score > st.bestScore) st.bestScore = s.score;
+  // 勋章：得分折算 + 胜局奖励
+  rep.medals += Math.max(1, Math.floor(s.score / 150) + (win ? 8 : 0) + (s.result === 'boss_win' ? 15 : 0));
+  // 成就（一次性）
+  for (const a of ACHIEVEMENTS) {
+    if (meta.achievements.includes(a.id)) continue;
+    if (achCheck(a.id, s, meta)) { meta.achievements.push(a.id); rep.newAchievements.push(a.id); rep.medals += a.medals; }
+  }
+  // 长期任务（跨局累计，一次性发放）
+  for (const q of LONG_QUESTS) {
+    if (meta.longDone.includes(q.id)) continue;
+    if ((st[q.stat] || 0) >= q.target) { meta.longDone.push(q.id); rep.longDone.push(q.id); rep.medals += q.medals; }
+  }
+  // 卡牌解锁：仅结算本阵营的条件
+  for (const [uid, u] of Object.entries(UNLOCKS)) {
+    if (meta.unlocked.includes(uid) || u.faction !== s.faction) continue;
+    if (unlockReady(meta, uid)) { meta.unlocked.push(uid); rep.newUnlocks.push(uid); }
+  }
+  meta.currency += rep.medals;
+  return rep;
 }

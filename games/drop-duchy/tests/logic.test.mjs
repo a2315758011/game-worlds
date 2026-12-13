@@ -343,7 +343,7 @@ console.log('套件9：配置完整性');
 {
   for (const [id, b] of Object.entries(BUILDINGS)) {
     ok(b.name && b.icon && b.cost && b.pros != null, `建筑 ${id} 字段完整`);
-    if (b.faction) ok(FACTIONS[b.faction].unique === id, `专属建筑 ${id} 归属正确`);
+    if (b.faction) ok(FACTIONS[b.faction] && CARDS['c_' + id], `阵营专属建筑 ${id} 归属有效且有对应卡`);
   }
   for (const [id, c] of Object.entries(CARDS)) {
     if (c.type === 'building') ok(BUILDINGS[c.bid], `卡 ${id} 指向存在的建筑`);
@@ -351,7 +351,7 @@ console.log('套件9：配置完整性');
   }
   for (const [fid, f] of Object.entries(FACTIONS)) {
     ok(f.deck.every(c => CARDS[c]), `阵营 ${fid} 牌库引用有效`);
-    ok(f.quests.length === 3, `阵营 ${fid} 任务线3步`);
+    ok(f.quests.length === 5, `阵营 ${fid} 任务线5步（阶段5延长）`);
     ok(f.quests.every(q => q.name && q.desc && q.target), `阵营 ${fid} 任务字段完整`);
   }
   for (const [id, r] of Object.entries(RESEARCH)) ok(r.req.every(q => RESEARCH[q]), `研究 ${id} 前置有效`);
@@ -548,12 +548,12 @@ console.log('套件16：阶段2配置完整性');
   ok(L.COMBOS.length >= 5, `建筑组合≥5对（当前${L.COMBOS.length}）`);
   for (const c of L.COMBOS) ok(BUILDINGS[c.a] && BUILDINGS[c.b] && c.pros > 0, `组合 ${c.a}+${c.b} 引用有效`);
   ok(L.MARKET.sell_n === 5 && L.MARKET.card_price === 25, '市场参数配置生效');
-  // 旧档兼容：无 upgrades 字段的存档可恢复
+  // 旧档兼容：无 upgrades 字段的阶段1旧档（v:1）可恢复
   const s = L.newState('agrarian', 37);
   const raw = JSON.stringify(s);
-  const stripped = JSON.parse(raw); delete stripped.upgrades; delete stripped.res.pop;
+  const stripped = JSON.parse(raw); delete stripped.upgrades; delete stripped.res.pop; stripped.v = 1;
   const restored = L.deserialize(JSON.stringify(stripped));
-  ok(restored && restored.upgrades && restored.res.pop === 0, '旧档缺字段自动补全');
+  ok(restored && restored.upgrades && restored.res.pop === 0, '阶段1旧档缺字段自动补全');
 }
 
 // ---------- 套件17：兵种招募（阶段3军事） ----------
@@ -678,7 +678,7 @@ console.log('套件21：阶段3旧档兼容');
 {
   const s = L.newState('agrarian', 81);
   const stripped = JSON.parse(JSON.stringify(s));
-  delete stripped.army; delete stripped.castleHp; delete stripped.wave;
+  delete stripped.army; delete stripped.castleHp; delete stripped.wave; stripped.v = 1;
   const restored = L.deserialize(JSON.stringify(stripped));
   ok(restored && Array.isArray(restored.army) && restored.army.length === 0, '旧档缺 army 自动补全为空军队');
   ok(restored.castleHp === 20 && restored.wave === 0, '旧档缺城堡耐久/波数自动补全');
@@ -834,11 +834,11 @@ console.log('套件27：胜利条件与阶段4旧档兼容');
   s.turn = 16;
   L.hardDrop(s);
   ok(s.phase === 'over' && s.result === 'win', '第16回合段末繁荣达门槛获胜');
-  // 旧档兼容：缺阶段4字段
+  // 旧档兼容：缺阶段4字段（v:1 阶段3末旧档）
   const s2 = L.newState('mercantile', 119);
   s2.turn = 13;
   const stripped = JSON.parse(JSON.stringify(s2));
-  delete stripped.region; delete stripped.routeChoice; delete stripped.pendingEvent; delete stripped.terrainBias;
+  delete stripped.region; delete stripped.routeChoice; delete stripped.pendingEvent; delete stripped.terrainBias; stripped.v = 1;
   const restored = L.deserialize(JSON.stringify(stripped));
   ok(restored && restored.region === 2, '旧档缺 region 按回合推算（第13回合→第2段）');
   ok(restored.routeChoice === null && restored.pendingEvent === null && restored.terrainBias === null, '旧档缺待决状态自动补全');
@@ -848,6 +848,226 @@ console.log('套件27：胜利条件与阶段4旧档兼容');
   s3.pendingEvent = { id: 'festival' };
   const back = L.deserialize(L.serialize(s3));
   ok(back.routeChoice.length === 3 && back.pendingEvent.id === 'festival', '待决状态存档往返保留');
+}
+
+// ---------- 套件28：存档版本迁移（阶段5，SAVE_MIGRATION.md 验收） ----------
+console.log('套件28：存档版本迁移');
+{
+  // v1 老档（阶段4末完整档）无损迁移到当前版本
+  const s = L.newState('agrarian', 131);
+  s.turn = 15; s.pros = 42; s.cleared = 7;
+  const v1 = JSON.parse(L.serialize(s));
+  v1.v = 1; delete v1.cleared; delete v1.metaPerks; delete v1.region; // 阶段4存档不含阶段5新字段
+  const back = L.deserialize(JSON.stringify(v1));
+  ok(back !== null, 'v1老档反序列化成功（不再硬校验 v===1）');
+  ok(back.v === L.SAVE_CUR && L.SAVE_CUR === 2, `迁移后版本号到当前版本（v=${back && back.v}）`);
+  ok(back.faction === 'agrarian' && back.turn === 15 && back.pros === 42, 'v1老档业务字段无损保留');
+  ok(back.cleared === 0 && Array.isArray(back.metaPerks) && back.metaPerks.length === 0, 'v1老档补齐阶段5新字段默认值');
+  ok(back.upgrades && back.army && back.region === 2, 'v1老档阶段2-4兼容字段齐全（region按回合推算）');
+  // v1 裸档（连阶段2-4字段都没有的最老档）
+  const bare = { v: 1, faction: 'guild', turn: 3, grid: Array(ROWS * COLS).fill(null), res: { food: 1, wood: 1, gold: 1, stone: 1 }, pros: 0, score: 0 };
+  const back2 = L.deserialize(JSON.stringify(bare));
+  ok(back2 !== null && back2.v === 2 && back2.army.length === 0 && back2.castleHp === 20 && back2.region === 1, '最老v1裸档迁移后字段齐全');
+  // 非法版本与坏档
+  ok(L.deserialize(JSON.stringify({ ...v1, v: 99 })) === null, 'v=99 超前档返回 null');
+  ok(L.deserialize(JSON.stringify({ ...v1, v: 0 })) === null, 'v=0 非法档返回 null');
+  ok(L.deserialize('garbage') === null, '烂 JSON 返回 null 且不抛异常');
+  ok(L.deserialize(JSON.stringify({ v: 1, faction: 'nope', grid: [] })) === null, '阵营非法档返回 null');
+  // v2 新档往返一致
+  const s3 = L.newState('mercantile', 133);
+  s3.cleared = 3; s3.metaPerks = ['p_farm'];
+  const back3 = L.deserialize(L.serialize(s3));
+  ok(back3.v === 2 && back3.cleared === 3 && back3.metaPerks[0] === 'p_farm', 'v2新档往返保留阶段5字段');
+  // 迁移不回写原字符串：deserialize 是纯函数（原对象不被改坏）
+  const raw1 = JSON.stringify(v1);
+  L.deserialize(raw1);
+  ok(JSON.parse(raw1).v === 1, '迁移不修改原始存档字符串');
+}
+
+// ---------- 套件29：跨局存档 meta 解析（阶段5） ----------
+console.log('套件29：跨局存档meta解析');
+{
+  const d = L.defaultMeta();
+  ok(d.v === 1 && d.currency === 0 && d.perks && d.stats.runs === 0 && Array.isArray(d.unlocked), '默认 meta 结构完整');
+  ok(L.parseMeta(null) === null && L.parseMeta('垃圾') === null, '烂 meta JSON 返回 null 不抛异常');
+  ok(L.parseMeta('{"v":2}') === null, '异版本 meta 返回 null');
+  const partial = L.parseMeta('{"v":1,"currency":50,"stats":{"runs":3}}');
+  ok(partial && partial.currency === 50 && partial.stats.runs === 3, '部分 meta 字段可解析');
+  ok(partial.stats.fw && partial.stats.fw.agrarian === 0 && Array.isArray(partial.unlocked), '缺失 meta 字段自动补全');
+  ok(L.parseMeta('{"v":1,"unlocked":["greenhouse","bad_id"]}').unlocked.length === 1, '非法解锁id被过滤');
+}
+
+// ---------- 套件30：开局应用跨局加成 applyMeta（阶段5） ----------
+console.log('套件30：applyMeta开局加成');
+{
+  const meta = L.defaultMeta();
+  meta.perks = { p_farm: 2, p_gold: 1, p_pros: 1, p_pop: 2 };
+  meta.unlocked = ['greenhouse', 'dairy', 'auction']; // auction 属商邦，不应进农邦牌库
+  const s = L.applyMeta(L.newState('agrarian', 137), meta);
+  ok(s.res.food === 30 + 20, '垦殖令2级：开局粮+20');
+  ok(s.res.gold === 15, '储金令1级：开局金+15');
+  ok(s.res.pop === 4, '募民令2级：开局人口+4');
+  ok(s.pros === 3, '基业令1级：开局繁荣+3');
+  ok(s.deck.includes('c_greenhouse') && s.deck.includes('c_dairy'), '已解锁农邦卡进开局牌库');
+  ok(!s.deck.includes('c_auction'), '他阵营解锁卡不进农邦牌库');
+  ok(s.metaPerks.length === 4, '生效加成快照记录在案');
+  // 无 meta 时原样开局
+  const s2 = L.applyMeta(L.newState('agrarian', 137), null);
+  ok(s2.res.food === 30 && s2.pros === 0 && !s2.deck.includes('c_greenhouse'), '无 meta 开局不受影响');
+}
+
+// ---------- 套件31：议事厅购买永久加成 buyPerk（阶段5） ----------
+console.log('套件31：buyPerk购买加成');
+{
+  const meta = L.defaultMeta();
+  meta.currency = 50;
+  ok(!L.buyPerk(meta, 'p_nothing'), '不存在加成被拒');
+  ok(L.buyPerk(meta, 'p_farm'), '30勋章买垦殖令1级');
+  ok(meta.perks.p_farm === 1 && meta.currency === 20, '扣款与升级到账');
+  ok(!L.buyPerk(meta, 'p_farm'), '余额不足被拒');
+  meta.currency = 200;
+  ok(L.buyPerk(meta, 'p_farm') && !L.buyPerk(meta, 'p_farm'), '2级后满级被拒');
+}
+
+// ---------- 套件32：结算入册 settleRun（阶段5） ----------
+console.log('套件32：settleRun结算入册');
+{
+  // 构造一局已结束的对局：胜利、消行、建筑、任务
+  const s = L.newState('agrarian', 139);
+  s.result = 'win'; s.phase = 'over';
+  s.cleared = 12; s.built = 8; s.pros = 125; s.score = 900; s.questIdx = 4;
+  s.acc.gold = 120; s.army = [{ t: 'sword', lvl: 1, n: 11 }];
+  const meta = L.defaultMeta();
+  const rep = L.settleRun(s, meta);
+  ok(meta.stats.runs === 1 && meta.stats.wins === 1 && meta.stats.fw.agrarian === 1, '局数/胜局/阵营胜局入册');
+  ok(meta.stats.lines === 12 && meta.stats.built === 8 && meta.stats.gold === 120 && meta.stats.quests === 4, '消行/建造/金币/任务累计入册');
+  ok(meta.stats.bestScore === 900, '最佳得分入册');
+  ok(rep.medals >= 8 && meta.currency === rep.medals, `胜利局发勋章（+${rep.medals}）`);
+  ok(meta.achievements.includes('a_firstwin'), '首胜成就达成');
+  ok(meta.achievements.includes('a_build8') && meta.achievements.includes('a_pros120') && meta.achievements.includes('a_army10') && meta.achievements.includes('a_score800') && meta.achievements.includes('a_lines10'), '单局成就批量达成');
+  // 重复结算不重复发成就
+  const rep2 = L.settleRun(s, meta);
+  ok(!rep2.newAchievements.includes('a_firstwin') && !rep2.newAchievements.includes('a_build8'), '成就不重复发放');
+  // 长期任务：跨局累计达标自动发放（首局 12行/8座 未达 30行/25座 门槛）
+  ok(!meta.longDone.includes('l_lines') && !meta.longDone.includes('l_built'), '未达标长期任务不提前完成');
+  meta.stats.lines = 40; meta.stats.built = 25;
+  const s1b = L.newState('agrarian', 140); s1b.result = 'full'; s1b.phase = 'over'; s1b.score = 100;
+  L.settleRun(s1b, meta);
+  ok(meta.longDone.includes('l_lines') && meta.longDone.includes('l_built'), '累计消行/建造长期任务跨局达标完成');
+  // 卡牌解锁：累计消行≥40 → 农邦温室（在上一格结算时已达成并解锁）
+  ok(meta.unlocked.includes('greenhouse'), '累计消行40解锁温室卡');
+  // 商邦阵营不结算农邦解锁（fw1 条件只看本阵营胜局）
+  const meta3 = L.defaultMeta();
+  const s3 = L.newState('mercantile', 143); s3.result = 'win'; s3.phase = 'over'; s3.score = 500;
+  const rep3 = L.settleRun(s3, meta3);
+  ok(!meta3.unlocked.includes('greenhouse') && !meta3.unlocked.includes('dairy'), '商邦胜局不解锁农邦卡');
+  ok(meta3.unlocked.includes('tradepost') && rep3.newUnlocks.includes('tradepost'), '商邦胜局解锁驿站卡并进结算汇报');
+  // 三阵营各胜1场 → 三面旗帜
+  const meta4 = L.defaultMeta();
+  for (const fid of ['agrarian', 'mercantile', 'guild']) {
+    const sx = L.newState(fid, 145); sx.result = 'win'; sx.phase = 'over'; sx.score = 300;
+    L.settleRun(sx, meta4);
+  }
+  ok(meta4.achievements.includes('a_allflags'), '三阵营各胜1场达成三面旗帜');
+}
+
+// ---------- 套件33：新专属建筑与机制（阶段5） ----------
+console.log('套件33：新专属建筑机制');
+{
+  // 拍卖行：建成即得10金币
+  const s = L.newState('mercantile', 147);
+  s.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s.hand = ['c_auction'];
+  const g0 = s.res.gold;
+  ok(L.playCard(s, 0, { c: 0, r: 9 }), '拍卖行建成');
+  ok(s.res.gold === g0 - 35 + 10, '拍卖行建成落袋10金币');
+  // 工兵营：建成修城堡8点
+  const s2 = L.newState('guild', 149);
+  s2.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s2.castleHp = 10;
+  s2.hand = ['c_engineers'];
+  ok(L.playCard(s2, 0, { c: 0, r: 9 }), '工兵营建成');
+  ok(s2.castleHp === 18, '工兵营建成修城堡8点');
+  // 驿站：市场卖出汇率+1
+  const s3 = L.newState('mercantile', 151);
+  s3.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s3.hand = ['c_tradepost'];
+  ok(L.playCard(s3, 0, { c: 0, r: 9 }), '驿站建成');
+  const g3 = s3.res.gold;
+  L.tradeSell(s3, 'food');
+  ok(s3.res.gold === g3 + 3, '驿站使卖出汇率2→3');
+  s3.research.push('trade_routes');
+  const g3b = s3.res.gold;
+  L.tradeSell(s3, 'food');
+  ok(s3.res.gold === g3b + 4, '驿站+商路叠加汇率4');
+  // 温室：相邻草原加成
+  const s4 = L.newState('agrarian', 153);
+  s4.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s4.grid[L.idx(1, 9)] = { t: 'grass' };
+  s4.hand = ['c_greenhouse'];
+  ok(L.playCard(s4, 0, { c: 0, r: 9 }), '温室建成');
+  ok(L.buildingOutput(s4, s4.buildings[0]).food === 3, '邻草原温室产出3粮');
+  // 牧场：邻温室加成（正相邻，(0,8) 邻 (0,9)）
+  s4.hand = ['c_dairy'];
+  ok(L.playCard(s4, 0, { c: 0, r: 8 }), '牧场建成');
+  ok(L.buildingOutput(s4, s4.buildings[1]).food === 3, '邻温室牧场产出3粮');
+  // 铁匠铺：邻军事建筑加成
+  const s5 = L.newState('guild', 155);
+  s5.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s5.hand = ['c_barracks', 'c_smithy'];
+  L.playCard(s5, 0, { c: 0, r: 9 });
+  L.playCard(s5, 0, { c: 1, r: 9 });
+  const sm = s5.buildings.find(b => b.bid === 'smithy');
+  ok(L.buildingOutput(s5, sm).stone === 2, '邻兵营铁匠铺+1石');
+  // 消行计数器
+  const s6 = L.newState('agrarian', 157);
+  for (let c = 0; c < COLS; c++) s6.grid[L.idx(c, 9)] = { t: 'grass' };
+  s6.piece = { t: 'grass', key: 'O', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+  L.hardDrop(s6);
+  ok(s6.cleared >= 1, '消行后 cleared 计数入账');
+}
+
+// ---------- 套件34：阵营任务线延长与新任务类型（阶段5） ----------
+console.log('套件34：任务线延长与新任务类型');
+{
+  // count_mil：拥有2座军事建筑（第4步累计粮食先达标，验证第5步新任务类型）
+  const s = L.newState('agrarian', 159);
+  s.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  s.questIdx = 3;
+  s.acc.food = 120;
+  s.hand = ['c_barracks', 'c_archery'];
+  L.playCard(s, 0, { c: 0, r: 9 });
+  L.playCard(s, 0, { c: 1, r: 9 });
+  L.endTurn(s);
+  ok(s.questIdx === 5, `2座军事建筑完成第5步「农兵合一」（questIdx=${s.questIdx}）`);
+  // army_n：军队规模6名（第4步累计金币一并达标，验证第5步）
+  const s2 = L.newState('mercantile', 161);
+  s2.questIdx = 3;
+  s2.acc.gold = 150;
+  s2.res = { food: 200, wood: 200, gold: 200, stone: 200, pop: 0 };
+  L.addUnit(s2, 'sword', 6, 1);
+  L.endTurn(s2);
+  ok(s2.questIdx === 5, `军队6名完成第5步「武装商队」（questIdx=${s2.questIdx}）`);
+  ok(s2.deck.includes('c_archery'), '第5步奖励卡入牌库');
+}
+
+// ---------- 套件35：局外成长配置完整性（阶段5） ----------
+console.log('套件35：局外成长配置完整性');
+{
+  ok(Object.keys(L.META_PERKS).length >= 6, `永久加成≥6种（当前${Object.keys(L.META_PERKS).length}）`);
+  for (const [id, p] of Object.entries(L.META_PERKS)) {
+    ok(p.name && p.desc && p.max >= 1 && p.cost.length === p.max, `加成 ${id} 费用表与等级上限匹配`);
+  }
+  ok(L.LONG_QUESTS.length >= 7, `长期任务≥7条（当前${L.LONG_QUESTS.length}）`);
+  const statKeys = ['runs', 'wins', 'bossWins', 'bestScore', 'lines', 'built', 'gold', 'quests'];
+  for (const q of L.LONG_QUESTS) ok(statKeys.includes(q.stat) && q.target > 0 && q.medals > 0, `长期任务 ${q.id} 统计口径有效`);
+  ok(L.ACHIEVEMENTS.length >= 8, `成就≥8枚（当前${L.ACHIEVEMENTS.length}）`);
+  ok(Object.keys(L.UNLOCKS).length === 6, '跨局解锁卡6张');
+  for (const [uid, u] of Object.entries(L.UNLOCKS)) {
+    ok(BUILDINGS[uid] && CARDS['c_' + uid] && BUILDINGS[uid].faction === u.faction, `解锁卡 ${uid} 建筑与归属一致`);
+  }
+  // 新专属建筑都在市场卡池（CARDS 覆盖）
+  for (const uid of Object.keys(L.UNLOCKS)) ok(L.CARDS['c_' + uid] !== undefined, `解锁卡 c_${uid} 已入卡池`);
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

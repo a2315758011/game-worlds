@@ -85,6 +85,19 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   ok(await page.locator('#modal-root.show').count() === 0, '引导结束弹窗关闭');
   ok(await page.evaluate(() => localStorage.getItem('dd_tut_done') === '1'), '引导标记已存');
 
+  console.log('E2E-A2b：议事厅（局外成长）面板');
+  await page.locator('#btn-meta').click();
+  await page.waitForTimeout(200);
+  ok(await page.locator('.perk-buy').count() === 6, '议事厅展示6项永久加成');
+  ok(await page.locator('.unlock-row').count() === 6, '议事厅展示6张跨局解锁卡');
+  ok(await page.locator('.lq-row').count() === 7, '议事厅展示7条长期任务');
+  ok(await page.locator('.ach-row').count() === 8, '议事厅展示8项成就');
+  ok(await page.locator('.perk-buy:not([disabled])').count() === 0, '零勋章时加成购买按钮全部禁用');
+  await page.screenshot({ path: '/tmp/dd_02b_meta.png' });
+  await page.locator('#meta-close').click();
+  await page.waitForTimeout(200);
+  ok(await page.locator('#modal-root.show').count() === 0, '议事厅关闭');
+
   console.log('E2E-A3：真实点击落块');
   await page.evaluate(() => window.__DD.debug.stopAuto()); // 停自动下落定时器（非状态修改），后续全真实点击
   const turn0 = await page.evaluate(() => window.__DD.state.turn);
@@ -193,7 +206,7 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   console.log('E2E-A7：任务面板');
   await page.locator('#btn-quests').click();
   await page.waitForTimeout(200);
-  ok(await page.locator('.qstep').count() === 3, '任务线3步展示');
+  ok(await page.locator('.qstep').count() === 5, '任务线5步展示');
   await page.screenshot({ path: '/tmp/dd_05_quests.png' });
   await page.locator('#q-close').click();
 
@@ -333,6 +346,7 @@ console.log('E2E-A（400×780）：加载与阵营选择');
     let milBuilt = await page.evaluate(() => window.__DD.state.buildings.filter(b => window.__DD.data.BUILDINGS[b.bid].unit).length);
     for (let retry = 0; retry < 3 && milBuilt < 1; retry++) {
       if (await page.evaluate(() => window.__DD.state.phase) !== 'play') break; // 终局停止重试
+      await page.evaluate(() => window.__DD.debug.grant({ food: 80, wood: 80, stone: 80, pop: 10 })); // 夹具补资源（卡池扩大后随机牌费用多样）
       if (await clearPhase4Modal(page)) continue;
       const dbg = await page.evaluate(() => ({
         hand: window.__DD.state.hand, phase: window.__DD.state.phase,
@@ -425,10 +439,32 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   ok(['win', 'boss_win', 'time', 'siege', 'full'].includes(fin.result), `终局结果合法（result=${fin.result} turn=${fin.turn}）`);
   if (fin.turn >= 24) ok(fin.result !== 'full', '撑到第24回合的终局经过Boss战（非堆满）');
   ok(await page.locator('#s-retry').count() === 1, '终局后出现结算');
+  const settTxt = await page.evaluate(() => document.querySelector('#modal-root').textContent);
+  ok(settTxt.includes('🎖️'), '结算画面展示勋章入账');
   await page.screenshot({ path: '/tmp/dd_06_over.png' });
   await page.locator('#s-retry').click();
   await page.waitForTimeout(300);
   ok(await page.evaluate(() => window.__DD.state.phase === 'play' && window.__DD.state.turn === 1), '重开后新局第1回合');
+
+  console.log('E2E-A8b：议事厅结算入册与真实购买加成');
+  await page.locator('#btn-meta').click();
+  await page.waitForTimeout(200);
+  const cur = await page.evaluate(() => window.__DD.debug.meta.currency);
+  ok(cur > 0, `结算后勋章入账（${cur}🎖️）`);
+  const runsN = await page.evaluate(() => window.__DD.debug.meta.stats.runs);
+  ok(runsN >= 1, `跨局局数入册（${runsN}局）`);
+  // 勋章夹具（与 debug.grant 同口径：只做资源准备），购买交互本身全部真实点击
+  await page.evaluate(() => window.__DD.debug.grantMedals(100));
+  const buyBtn = page.locator('.perk-buy:not([disabled])').first();
+  ok(await buyBtn.count() === 1, '勋章足够后加成购买按钮可用');
+  await buyBtn.click();
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => (window.__DD.debug.meta.perks.p_farm || 0) === 1), '真实点击购买垦殖令1级');
+  ok(await page.evaluate(() => (JSON.parse(localStorage.getItem('dd_meta_v1')).perks.p_farm || 0) === 1), '加成购买写入跨局存档 dd_meta_v1');
+  await page.screenshot({ path: '/tmp/dd_06b_meta.png' });
+  await page.locator('#meta-close').click();
+  await page.waitForTimeout(200);
+  ok(await page.locator('#modal-root.show').count() === 0, '议事厅关闭');
 
   console.log('E2E-A9：存档恢复（真实落块后刷新）');
   await page.evaluate(() => window.__DD.debug.stopAuto());
@@ -441,6 +477,14 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   await page.locator('#c-yes').click();
   await page.waitForTimeout(200);
   ok(await page.evaluate(t => window.__DD.state.turn === t, savedTurn), `局面恢复到第${savedTurn}回合`);
+
+  console.log('E2E-A9b：跨局存档刷新后保留');
+  await page.locator('#btn-meta').click();
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => (window.__DD.debug.meta.perks.p_farm || 0) === 1), '刷新后已购加成保留（跨局存档恢复）');
+  ok(await page.evaluate(() => window.__DD.debug.meta.stats.runs >= 1), '刷新后跨局统计保留');
+  await page.locator('#meta-close').click();
+  await page.waitForTimeout(200);
 
   console.log('E2E-A10：零运行错误');
   const errs = await page.evaluate(() => window.__DD.debug.errors());
