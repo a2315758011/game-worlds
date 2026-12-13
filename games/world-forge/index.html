@@ -38,7 +38,7 @@
  <div id="quickbar" class="glass"></div><button id="buildBtn">＋ 建造背包</button>
  <section id="drawer" class="glass"><h3>创造背包</h3><div id="tabs"></div><div id="items" class="items"></div><p class="sub">选中物品后点击地面放置；右键 / 删除键拆除；滚轮调整镜头。</p></section>
  <div id="toast" class="glass"></div>
- <div id="touch"><div id="joy"><div id="knob"></div></div><button class="touchbtn jump" id="jumpBtn">跳跃</button><button class="touchbtn use" id="placeBtn">放置</button><button class="touchbtn remove" id="removeBtn">拆除</button></div>
+ <div id="touch"><div id="joy"><div id="knob"></div></div><button class="touchbtn jump" id="jumpBtn">跳跃</button><button class="touchbtn use" id="placeBtn">放置</button><button class="touchbtn remove" id="removeBtn">拆除</button><button class="touchbtn interact" id="interactBtn">互动</button></div>
 </div>
 <div id="start"><div class="startcard"><div class="logo">🏝️</div><h1>造物世界</h1><p>先画出你想要的山川与河流，再走进自己创造的世界。<br>自由探索、建造基地、保存地图，并用世界种子分享给其他玩家。</p><button class="startbtn" id="enterBtn">进入我的世界</button></div></div>
 <div class="modal" id="editorModal"><div class="panel">
@@ -102,7 +102,7 @@ const quick=['grass','stone','wood','house','tree','crystal'];
 function item(id){return catalog.find(v=>v.id===id)||catalog[0]}
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),1700)}
 function updateCount(){$('#count').textContent=objects.filter(o=>!o.userData.collectible).length;$('#worldSize').textContent=mapW+' × '+mapH;const q=$('#crystalCount');if(q)q.textContent=crystalCount}
-function updateQuest(){const el=$('#quest');el.innerHTML='世界：<span id="worldSize">'+mapW+' × '+mapH+'</span><br>建造：<span id="count">'+objects.length+'</span> 件<br>星晶：<span id="crystalCount">'+crystalCount+'</span> / 3<br>探索世界 · E 互动';}
+function updateQuest(){const el=$('#quest');el.innerHTML='世界：<span id="worldSize">'+mapW+' × '+mapH+'</span><br>建造：<span id="count">'+objects.filter(o=>!o.userData.collectible).length+'</span> 件<br>星晶：<span id="crystalCount">'+crystalCount+'</span> / 3<br>探索世界 · E 互动';}
 function spawnQuestCrystals(){const spots=[[-mapW/2+1,-mapH/2+1],[mapW/2-1,-mapH/2+1],[0,mapH/2-1]];spots.forEach(([x,z])=>{const g=makeObject('crystal',x,terrainHeightAt(x,z),z);g.userData.collectible=true})}
 function collectNearby(){const found=objects.find(o=>o.userData.collectible&&o.position.distanceTo(player.position)<2.5);if(!found){toast('附近没有可拾取的星晶');return}scene.remove(found);objects=objects.filter(o=>o!==found);crystalCount++;updateCount();updateQuest();saveWorld(false);toast('获得星晶 '+crystalCount+' / 3'+(crystalCount>=3?' · 探索目标完成！':''))}
 function drawQuick(){const el=$('#quickbar');el.innerHTML='';quick.forEach(id=>{const a=item(id),b=document.createElement('button');b.className='slot'+(selected===id?' sel':'');b.innerHTML='<span class="ico">'+a.icon+'</span><small>'+a.name+'</small>';b.onclick=()=>choose(id);el.append(b)})}
@@ -152,7 +152,7 @@ $('#undoBtn').onclick=()=>{if(!undoStack.length)return;redoStack.push(cloneHisto
 $('#fillBtn').onclick=()=>{recordUndo();cells=cells.map(()=>({type:brushType,h:brushType===2?brushHeight:1}));drawEditor()};
 $('#clearMapBtn').onclick=()=>{recordUndo();cells=Array.from({length:mapW*mapH},()=>({type:0,h:1}));drawEditor()};
 $('#saveMapBtn').onclick=()=>{localStorage.setItem('world-forge-map-design',JSON.stringify({w:mapW,h:mapH,cells}));toast('绘板设计已保存')};
-$('#loadMapBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('world-forge-map-design')||'null');if(!d)throw new Error('没有找到绘板存档');mapW=d.w;mapH=d.h;cells=d.cells;drawEditor();toast('绘板设计已加载')}catch(e){toast(e.message)}};
+$('#loadMapBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('world-forge-map-design')||'null');if(!d||!Number.isInteger(d.w)||!Number.isInteger(d.h)||d.w<5||d.h<5||d.w>64||d.h>64||!Array.isArray(d.cells)||d.cells.length!==d.w*d.h)throw new Error('绘板存档无效或不存在');mapW=d.w;mapH=d.h;cells=d.cells.map(c=>({type:Math.max(0,Math.min(4,Number(c.type)|0)),h:Math.max(1,Math.min(6,Number(c.h)|0))}));undoStack=[];redoStack=[];drawEditor();toast('绘板设计已加载')}catch(e){toast(e.message)}};
 $('#applyMapBtn').onclick=()=>{buildTerrain();player.position.set(0,terrainHeightAt(0,0),0);updateCount();saveWorld(false);$('#editorModal').classList.remove('open');toast('手绘地形已应用到 3D 世界')};
 $('#makeSeedBtn').onclick=()=>{$('#seedText').value=seedNow();toast('世界种子已生成')};
 $('#copySeedBtn').onclick=async()=>{const v=$('#seedText').value||seedNow();$('#seedText').value=v;try{await navigator.clipboard.writeText(v);toast('世界种子已复制')}catch(e){$('#seedText').select();toast('请手动复制种子')}};
