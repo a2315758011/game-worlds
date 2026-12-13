@@ -30,10 +30,10 @@ const ZOMBIES = {
 const LEVEL = {
   waves: [
     { zombies: [{ type: 'normal', delay: 0 }] },
-    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 10 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 10 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }, { type: 'normal', delay: 16 }] },
-    { zombies: [{ type: 'cone', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'newspaper', delay: 12 }, { type: 'normal', delay: 18 }] },
-    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'normal', delay: 10 }, { type: 'normal', delay: 14 }, { type: 'cone', delay: 18 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'bucket', delay: 12 }, { type: 'normal', delay: 18 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'normal', delay: 10 }, { type: 'newspaper', delay: 14 }, { type: 'cone', delay: 18 }] },
     { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 9 }, { type: 'bucket', delay: 14 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'bucket', delay: 7 }, { type: 'cone', delay: 12 }, { type: 'newspaper', delay: 16 }, { type: 'normal', delay: 20 }] },
     { bigWave: true, zombies: [

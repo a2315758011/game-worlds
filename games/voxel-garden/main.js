@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=14';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=15';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
