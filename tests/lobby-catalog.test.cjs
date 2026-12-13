@@ -24,10 +24,11 @@ test("每款游戏都有有效类型、标签和可解析入口", () => {
     assert.ok(Array.isArray(world.tags) && world.tags.length > 0, world.id + ": 缺少 tags");
     assert.ok(typeof world.mode === "string" && world.mode.length > 0, world.id + ": 缺少 mode");
     assert.ok(typeof world.url === "string" && world.url.length > 0, world.id + ": 缺少 url");
-    const localEntry = path.resolve(root, world.url);
+    const localEntry = path.resolve(root, world.url.split('?')[0]);
     assert.ok(localEntry.startsWith(root + path.sep), world.id + ": URL 越界");
     assert.ok(fs.existsSync(localEntry), world.id + ": 游戏入口不存在 " + world.url);
     if (world.src_url) assert.ok(world.src_url.startsWith("https://"), world.id + ": 外部源码 URL 无效");
+    assert.ok(!world.url.includes('?') || fs.existsSync(path.resolve(root, world.url.split('?')[0])), world.id + ": 入口文件不存在");
   }
 });
 
@@ -78,7 +79,7 @@ test("资源大厅 12 个内容分类都有命中，2D/3D 规格筛选不为空"
 });
 
 test("所有已上架游戏入口的内联 JavaScript 均可解析", () => {
-  const entries = [path.join(root, "index.html"), ...worlds.map(w => path.join(root, w.url))];
+  const entries = [path.join(root, "index.html"), ...worlds.map(w => path.join(root, w.url.split('?')[0]))];
   for (const entry of entries) {
     const source = fs.readFileSync(entry, "utf8");
     const blocks = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
