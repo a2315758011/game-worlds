@@ -362,7 +362,7 @@ class Game {
       if (hit) {
         this.hurtZombie(hit, pr.dmg, pr.slow);
         this.projectiles.splice(this.projectiles.indexOf(pr), 1);
-        this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow });
+        this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id });
       }
     }
   }

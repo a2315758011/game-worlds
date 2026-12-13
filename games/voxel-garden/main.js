@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=13';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS } from './core.js?v=14';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -115,6 +115,7 @@ function mat(color, opts = {}) {
   return matCache.get(key);
 }
 /* 往 group 里加一个体素方块；单位=格 */
+const flashMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.6 }); // 受击闪白共用材质
 function vox(parent, w, h, d, x, y, z, color, opts) {
   const m = new THREE.Mesh(boxGeo, mat(color, opts));
   m.scale.set(w, h, d);
@@ -776,7 +777,7 @@ function spawnZombieView(z) {
   model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
   model.scale.setScalar(1.05);
   scene.add(model);
-  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0 });
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0 });
 }
 function removeZombieView(id, died) {
   const e = entities.zombies.get(id);
@@ -859,7 +860,13 @@ function consumeEvents() {
         sfx.shoot(ev.snow);
         break;
       }
-      case 'peaHit': sfx.hit(ev.snow); break;
+      case 'peaHit': {
+        sfx.hit(ev.snow);
+        // 受击闪白：短暂换成白色材质再换回，让玩家看得出打中了
+        const e = entities.zombies.get(ev.id);
+        if (e) e.flashT = 0.12;
+        break;
+      }
       case 'zombieBite': {
         // 僵尸咬一口：本体前扑一下，被啃的植物抖一抖，配咬合音
         sfx.bite();
@@ -1294,6 +1301,12 @@ function animate() {
     e.phase += dt * (z.eating ? 6 : 4);
     if (e.attackT > 0) e.attackT -= dt;
     const m = e.model;
+    if (e.flashT > 0) {
+      e.flashT -= dt;
+      if (!e.flashMats) { e.flashMats = []; m.traverse(c => { if (c.isMesh) e.flashMats.push([c, c.material]); }); }
+      const white = e.flashT > 0;
+      for (const [mesh, orig] of e.flashMats) mesh.material = white ? flashMat : orig;
+    }
     m.position.x = z.x;
     m.position.z = z.row + 0.5;
     m.position.y = Math.abs(Math.sin(e.phase)) * 0.04;
