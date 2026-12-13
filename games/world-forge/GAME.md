@@ -150,3 +150,9 @@
 - 场景新增 Poly Haven Forest Slope 1K HDRI，使用 PMREM 转换为环境反射/补光；原有天空背景和方向光保留，HDRI 失败时自动沿用原灯光。
 - 资产来源、作者、CC0 许可、分辨率、文件 URL 和候选拒绝理由记录在 `assets/asset-manifest.json`。
 - 当前为远程运行时加载，尚未完成真实浏览器网络加载、最终画面、移动端 GPU/内存与离线打包验收；不能视为最终美术验收。
+
+### PBR 资源验证记录（2026-12-13）
+
+- Forest Ground 01 的 Base Color、OpenGL Normal、Roughness、AO 四张 1K 贴图与 Forest Slope 1K HDRI 共 5 个 URL 均经工作站 `curl.exe -I` 验证为 HTTP 200，响应包含 `Access-Control-Allow-Origin: *`；合计 5,091,204 bytes。
+- 从 GitHub 测试副本提取 66,949 字节模块脚本，`node --check` 通过；本地预览服务器对测试页面返回 HTTP 200。
+- 尚未验证：EGO Lite 实际 WebGL 渲染截图、PBR 观感、浏览器控制台、移动端帧率/GPU 内存及离线打包。当前浏览器桥请求失败，EGO Lite 正在处理另一项目，未抢占用户当前页面。
