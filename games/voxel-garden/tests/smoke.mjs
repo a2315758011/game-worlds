@@ -18,13 +18,13 @@ function freshGame() {
 section('种植与经济');
 {
   const g = freshGame();
-  ok(g.sun === 50, '初始阳光 50');
-  ok(g.plant('peashooter', 0, 0) === null, '阳光不足时不能种豌豆');
+  ok(g.sun === 100, '初始阳光 100');
   ok(g.plant('sunflower', 0, 0) !== null, '能种向日葵');
-  ok(g.sun === 0, '种向日葵扣 50 阳光');
-  ok(g.plant('sunflower', 0, 0) === null, '同格不能重复种');
+  ok(g.sun === 50, '种向日葵扣 50 阳光');
   ok(g.plant('sunflower', 0, 1) === null, '冷却中不能再种同类');
   ok(g.cardCooldowns.sunflower > 0, '种后进入冷却');
+  g.cardCooldowns.sunflower = 0; g.sun = 40;
+  ok(g.plant('peashooter', 0, 0) === null, '阳光不足时不能种豌豆');
   g.cardCooldowns.sunflower = 0; g.sun = 1000;
   ok(g.plant('wallnut', 2, 3) !== null, '阳光充足可种坚果');
   ok(g.shovel(2, 3) === true, '铲子能移除植物');

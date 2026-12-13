@@ -29,10 +29,10 @@ const ZOMBIES = {
 /* 波次配置表（驱动式，不写死在流程里）：每波是一组 {type, delay}，delay 为波内秒偏移 */
 const LEVEL = {
   waves: [
-    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 14 }] },
-    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'normal', delay: 12 }] },
-    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 5 }, { type: 'normal', delay: 10 }, { type: 'normal', delay: 16 }] },
-    { zombies: [{ type: 'cone', delay: 0 }, { type: 'normal', delay: 4 }, { type: 'newspaper', delay: 9 }, { type: 'normal', delay: 15 }] },
+    { zombies: [{ type: 'normal', delay: 0 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 10 }] },
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }, { type: 'normal', delay: 16 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'newspaper', delay: 12 }, { type: 'normal', delay: 18 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'normal', delay: 10 }, { type: 'normal', delay: 14 }, { type: 'cone', delay: 18 }] },
     { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 9 }, { type: 'bucket', delay: 14 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'bucket', delay: 7 }, { type: 'cone', delay: 12 }, { type: 'newspaper', delay: 16 }, { type: 'normal', delay: 20 }] },
@@ -44,9 +44,9 @@ const LEVEL = {
       { type: 'bucket', delay: 16 }, { type: 'normal', delay: 17 }, { type: 'cone', delay: 19 },
     ] },
   ],
-  waveBreak: 12,      // 波与波之间的喘息秒数
-  firstDelay: 18,     // 开局到第一波的准备时间
-  skySunEvery: 8.5,   // 天降阳光间隔
+  waveBreak: 15,      // 波与波之间的喘息秒数
+  firstDelay: 25,     // 开局到第一波的准备时间
+  skySunEvery: 7.5,   // 天降阳光间隔
 };
 
 function mulberry32(seed) {
@@ -64,7 +64,7 @@ class Game {
     this.rng = opts.rng || mulberry32((Math.random() * 1e9) | 0);
     this.level = opts.level || LEVEL;
     this.events = [];          // 视图层消费的事件队列
-    this.sun = 50;
+    this.sun = 100;
     this.grid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
     this.plants = [];
     this.zombies = [];
