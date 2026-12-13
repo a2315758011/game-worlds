@@ -97,18 +97,26 @@ async function fetchCached(path,expectedSize){
   return r;
 }
 // 模型加载：缓存内容解析失败说明损坏——清掉重新走网络下载一次
+// 关键：parse 必须传模型所在目录作为 resourcePath，否则引用外部贴图的模型会去页面目录找贴图而全部失败
 async function loadGLB(rel,expectedSize){
-  const parse=buf=>new Promise((res,rej)=>loader.parse(buf,'',res,rej));
+  const parse=(buf,rpath)=>new Promise((res,rej)=>loader.parse(buf,rpath,res,rej));
+  const dir=rel.replace(/[^/]*$/,'');
+  const rpaths=[ASSET_BASE+'/'+dir,ASSET_FALLBACK+'/'+dir];
+  const attempt=async r=>{
+    const buf=await r.arrayBuffer();
+    let err;
+    for(const rp of rpaths){try{return await parse(buf,rp);}catch(e){err=e;}}
+    throw err||new Error('parse failed');
+  };
   const c=await assetCache();
   const r=await fetchCached(rel,expectedSize);
   if(!r||!r.ok)throw new Error('asset http '+(r&&r.status));
-  const buf=await r.arrayBuffer();
-  try{return await parse(buf);}
+  try{return await attempt(r);}
   catch(e){
     if(c){try{c.delete(CKEY+rel);}catch(_){}}
     const r2=await fetchAsset(rel);
     if(!r2||!r2.ok)throw e;
-    return parse(await r2.arrayBuffer());
+    return attempt(r2);
   }
 }
 const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
