@@ -11,6 +11,7 @@ const LAWN_Z = 0; // 逻辑层不关心世界坐标，仅视图用
 const PLANTS = {
   sunflower:  { name: '向日葵',   cost: 50,  hp: 300,  cooldown: 6,  sunEvery: 9,  firstSun: 4 },
   peashooter: { name: '豌豆射手', cost: 100, hp: 300,  cooldown: 6,  damage: 22,  fireEvery: 1.5 },
+  repeater:   { name: '双发射手', cost: 150, hp: 300,  cooldown: 8,  damage: 22,  fireEvery: 1.5, shots: 2 },
   snowpea:    { name: '寒冰豌豆', cost: 175, hp: 300,  cooldown: 8,  damage: 22,  fireEvery: 1.5, slow: true },
   wallnut:    { name: '坚果墙',   cost: 50,  hp: 4000, cooldown: 18 },
   cherrybomb: { name: '樱桃炸弹', cost: 150, hp: 9999, cooldown: 22, explodeDamage: 1800, fuse: 1.1, radius: 1 },
@@ -24,9 +25,11 @@ const ZOMBIES = {
   bucket:    { name: '铁桶僵尸',   hp: 1300, speed: 0.18 },
   newspaper: { name: '读报僵尸',   hp: 380,  speed: 0.22, rageSpeed: 0.60, paperHp: 150 },
   flag:      { name: '旗帜僵尸',   hp: 200,  speed: 0.32 },
+  football:  { name: '橄榄球僵尸', hp: 1100, speed: 0.38 },
+  giant:     { name: '巨人僵尸',   hp: 6000, speed: 0.16, crush: true },
 };
 
-/* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮） */
+/* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss） */
 const LEVEL_BASE = { waveBreak: 15, firstDelay: 25, skySunEvery: 7.5 };
 const LEVELS = [
   { name: '第1关', ...LEVEL_BASE, waves: [
@@ -89,6 +92,54 @@ const LEVELS = [
       { type: 'bucket', delay: 16 }, { type: 'normal', delay: 17 }, { type: 'cone', delay: 19 },
     ] },
   ] },
+  { name: '第7关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'normal', delay: 6 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'football', delay: 6 }, { type: 'bucket', delay: 12 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 10 }, { type: 'normal', delay: 15 }] },
+    { bigWave: true, zombies: [
+      { type: 'football', delay: 0 }, { type: 'bucket', delay: 2 }, { type: 'cone', delay: 3.5 },
+      { type: 'newspaper', delay: 6 }, { type: 'football', delay: 9 }, { type: 'normal', delay: 11 },
+    ] },
+  ] },
+  { name: '第8关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 6 }, { type: 'football', delay: 12 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 10 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }] },
+    { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'football', delay: 4 }, { type: 'football', delay: 9 }, { type: 'bucket', delay: 14 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 4 }, { type: 'football', delay: 8 }, { type: 'newspaper', delay: 12 }, { type: 'cone', delay: 16 }] },
+    { bigWave: true, zombies: [
+      { type: 'football', delay: 0 }, { type: 'bucket', delay: 1.5 }, { type: 'football', delay: 3 },
+      { type: 'cone', delay: 5 }, { type: 'newspaper', delay: 7 }, { type: 'bucket', delay: 9 },
+      { type: 'football', delay: 12 }, { type: 'normal', delay: 13 }, { type: 'cone', delay: 15 },
+    ] },
+  ] },
+  { name: '第9关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 5 }, { type: 'cone', delay: 10 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 4 }, { type: 'newspaper', delay: 9 }, { type: 'football', delay: 14 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'football', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }] },
+    { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'bucket', delay: 4 }, { type: 'football', delay: 8 }, { type: 'bucket', delay: 12 }, { type: 'cone', delay: 16 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'cone', delay: 3 }, { type: 'bucket', delay: 6 }, { type: 'football', delay: 10 }, { type: 'newspaper', delay: 14 }] },
+    { bigWave: true, zombies: [
+      { type: 'bucket', delay: 0 }, { type: 'football', delay: 1 }, { type: 'football', delay: 2.5 },
+      { type: 'cone', delay: 4 }, { type: 'bucket', delay: 6 }, { type: 'newspaper', delay: 8 },
+      { type: 'football', delay: 10 }, { type: 'bucket', delay: 12 }, { type: 'football', delay: 14 },
+      { type: 'cone', delay: 16 }, { type: 'normal', delay: 17 },
+    ] },
+  ] },
+  { name: '第10关', ...LEVEL_BASE, waves: [
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 5 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 4 }, { type: 'newspaper', delay: 8 }, { type: 'cone', delay: 12 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'football', delay: 4 }, { type: 'bucket', delay: 9 }, { type: 'football', delay: 13 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'newspaper', delay: 4 }, { type: 'football', delay: 8 }, { type: 'bucket', delay: 12 }, { type: 'cone', delay: 16 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 3 }, { type: 'football', delay: 7 }, { type: 'newspaper', delay: 11 }, { type: 'bucket', delay: 15 }] },
+    { bigWave: true, zombies: [
+      { type: 'giant', delay: 0 },
+      { type: 'football', delay: 2 }, { type: 'bucket', delay: 4 }, { type: 'football', delay: 6 },
+      { type: 'cone', delay: 8 }, { type: 'newspaper', delay: 10 }, { type: 'bucket', delay: 12 },
+      { type: 'football', delay: 14 }, { type: 'normal', delay: 16 }, { type: 'cone', delay: 18 },
+    ] },
+  ] },
 ];
 const LEVEL = LEVELS[0]; // 兼容旧引用（测试等）
 
@@ -128,6 +179,8 @@ class Game {
     this.zombieId = 1;
     this.plantId = 1;
     this.bestWave = opts.bestWave || 0;
+    this.kills = 0;              // 本局击杀数（战斗统计）
+    this.sunSpent = 0;           // 本局消耗阳光（战斗统计）
     this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过教程锁卡
     /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → done */
     this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false, target: null } : null;
@@ -165,6 +218,7 @@ class Game {
     if (!this.canPlant(type, row, col)) return null;
     const def = PLANTS[type];
     this.sun -= def.cost;
+    this.sunSpent += def.cost;
     this.cardCooldowns[type] = def.cooldown;
     const p = {
       id: this.plantId++, type, row, col, hp: def.hp, maxHp: def.hp,
@@ -254,6 +308,7 @@ class Game {
     if (slow) z.slowT = Math.max(z.slowT, 3.5);
     if (z.hp <= 0) {
       this.zombies.splice(this.zombies.indexOf(z), 1);
+      this.kills++;
       this.emit('zombieDied', { id: z.id, type: z.type, row: z.row });
     }
   }
@@ -362,16 +417,20 @@ class Game {
             p.fireT = 0;
           }
         }
-      } else if (p.type === 'peashooter' || p.type === 'snowpea') {
+      } else if (p.type === 'peashooter' || p.type === 'snowpea' || p.type === 'repeater') {
         const target = this.zombies.some(z => z.row === p.row && z.x > p.col - 0.2 && z.x < GRID_COLS + 1.5);
         if (target) {
           p.fireT += dt;
           if (p.fireT >= def.fireEvery) {
             p.fireT = 0;
-            this.projectiles.push({ id: this.plantId++, row: p.row, x: p.col + 0.55, dmg: def.damage, slow: !!def.snow || !!def.slow });
-            this.emit('peaShot', { row: p.row, col: p.col, snow: !!def.slow });
-          }
+            this.firePea(p, def);
+            if (def.shots === 2) p.pendingShot = 0.15; // 双发射手第二发稍后补上
+          } else p.fireT = Math.min(p.fireT, def.fireEvery - 0.05);
         } else p.fireT = Math.min(p.fireT, def.fireEvery - 0.05);
+        if (p.pendingShot > 0) {
+          p.pendingShot -= dt;
+          if (p.pendingShot <= 0) { p.pendingShot = 0; this.firePea(p, def); }
+        }
       } else if (p.type === 'cherrybomb') {
         if (!p.fusing) { p.fusing = true; this.emit('cherryFuse', { id: p.id, row: p.row, col: p.col }); }
         p.fireT += dt;
@@ -397,9 +456,10 @@ class Game {
         if (p.chewing > 0) {
           p.chewing -= dt;
         } else {
-          const prey = this.zombies.find(z => z.row === p.row && z.x > p.col + 0.2 && z.x < p.col + 1 + def.range);
+          const prey = this.zombies.find(z => z.row === p.row && z.x > p.col + 0.2 && z.x < p.col + 1 + def.range && z.type !== 'giant');
           if (prey) {
             this.zombies.splice(this.zombies.indexOf(prey), 1);
+            this.kills++;
             this.emit('zombieDied', { id: prey.id, type: prey.type, row: prey.row, eaten: true });
             p.chewing = def.chewTime;
             this.emit('chomp', { id: p.id });
@@ -407,6 +467,11 @@ class Game {
         }
       }
     }
+  }
+
+  firePea(p, def) {
+    this.projectiles.push({ id: this.plantId++, row: p.row, x: p.col + 0.55, dmg: def.damage, slow: !!def.snow || !!def.slow });
+    this.emit('peaShot', { row: p.row, col: p.col, snow: !!def.slow });
   }
 
   stepProjectiles(dt) {
@@ -417,7 +482,7 @@ class Game {
       if (hit) {
         this.hurtZombie(hit, pr.dmg, pr.slow);
         this.projectiles.splice(this.projectiles.indexOf(pr), 1);
-        this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id });
+        this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id, dmg: pr.dmg });
       }
     }
   }
@@ -430,9 +495,15 @@ class Game {
       const col = Math.floor(z.x - 0.25);
       const target = (col >= 0 && col < GRID_COLS) ? this.grid[z.row][col] : null;
       if (target && z.x - col < 0.75) {
-        z.eating = target;
-        target.hp -= 100 * dt;
-        if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.emit('zombieBite', { id: z.id });
+        if (z.type === 'giant') {
+          // 巨人僵尸踩扁植物：直接砸毁继续前进，不吃不啃
+          target.hp = 0;
+          this.emit('plantCrushed', { id: target.id, row: z.row, col });
+        } else {
+          z.eating = target;
+          target.hp -= 100 * dt;
+          if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.emit('zombieBite', { id: z.id });
+        }
       } else {
         z.eating = null;
         z.x -= spd * dt;
@@ -457,6 +528,7 @@ class Game {
         for (const z of [...this.zombies]) {
           if (z.row === row && Math.abs(z.x - m.x) < 0.8) {
             this.zombies.splice(this.zombies.indexOf(z), 1);
+            this.kills++;
             this.emit('zombieDied', { id: z.id, type: z.type, row, mowed: true });
           }
         }
@@ -468,7 +540,7 @@ class Game {
     });
   }
 
-  win() { this.state = 'won'; this.emit('gameOver', { win: true }); }
+  win() { this.state = 'won'; this.emit('gameOver', { win: true, kills: this.kills, time: this.time, sunSpent: this.sunSpent }); }
 
   startWave() {
     this.waveIndex++;
@@ -484,7 +556,7 @@ class Game {
   }
   lose(z) {
     this.state = 'lost';
-    this.emit('gameOver', { win: false, row: z ? z.row : -1 });
+    this.emit('gameOver', { win: false, row: z ? z.row : -1, kills: this.kills, time: this.time, sunSpent: this.sunSpent });
   }
 
   /* ---------- 新手教程 ---------- */

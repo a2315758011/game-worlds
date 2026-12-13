@@ -59,6 +59,16 @@
   }
   #shovel.active { border-color: #ff5252; box-shadow: 0 0 12px rgba(255, 82, 82, 0.7); }
 
+  /* 暂停按钮：铲子左侧 */
+  #btn-pause {
+    top: calc(10px + env(safe-area-inset-top)); right: calc(66px + env(safe-area-inset-right));
+    width: 46px; height: 46px; border-radius: 10px; border: 2px solid #8a7a4e;
+    background: linear-gradient(180deg, #e8dfc0, #cbbd93);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.35); color: #4a3c1a;
+  }
+  #btn-pause:active { transform: scale(0.95); }
+
   /* 全屏/视角按钮 */
   #btn-fs, #btn-cam {
     z-index: 30;
@@ -155,6 +165,27 @@
   }
   .card.locked .lock { display: flex; }
 
+  /* 卡片不可用原因提示（冷却秒数/阳光不足/未解锁） */
+  .card .status {
+    position: absolute; left: 0; right: 0; bottom: 14px; z-index: 2;
+    font-size: 9px; font-weight: 800; color: #fff; text-align: center; line-height: 1.2;
+    background: rgba(20, 25, 18, 0.75); padding: 1px 0; pointer-events: none;
+  }
+  .card .status:empty { display: none; }
+
+  /* 伤害飘字 */
+  .dmg-float {
+    position: fixed; z-index: 14; pointer-events: none;
+    font-size: 15px; font-weight: 900; color: #d7ffb0;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    transform: translate(-50%, -50%);
+    animation: dmg-up 0.8s ease-out forwards;
+  }
+  @keyframes dmg-up {
+    from { opacity: 1; }
+    to { opacity: 0; transform: translate(-50%, calc(-50% - 42px)); }
+  }
+
   /* 黄昏氛围：暗角 + 轻微暖色罩 */
   #vignette {
     position: fixed; inset: 0; z-index: 5; pointer-events: none;
@@ -193,6 +224,7 @@
 <div class="hud" id="sun-box"><div id="sun-icon"></div><span id="sun-count">50</span></div>
 <div class="hud" id="cards"></div>
 <div class="hud" id="shovel">⛏️</div>
+<div class="hud" id="btn-pause" title="暂停">⏸</div>
 <div class="hud" id="wave-box">
   <div id="wave-label">0/8</div>
   <div id="wave-bar"><div id="wave-fill"></div></div>
@@ -222,6 +254,14 @@
   <button id="btn-restart">重新开始</button>
 </div>
 
-<script type="module" src="./main.js?v=25"></script>
+<!-- 暂停菜单 -->
+<div class="panel" id="pause-panel">
+  <h1>暂停中</h1>
+  <div class="sub">喘口气，僵尸等你回来</div>
+  <button id="btn-resume">继续游戏</button>
+  <button id="btn-pause-restart">重新开始</button>
+</div>
+
+<script type="module" src="./main.js?v=26"></script>
 </body>
 </html>

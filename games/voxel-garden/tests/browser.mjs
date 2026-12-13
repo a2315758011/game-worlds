@@ -19,7 +19,7 @@ await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 200
 await page.waitForTimeout(1500);
 
 ok(errors.length === 0, `页面无报错（${errors.length}条）${errors[0] ? '：' + errors[0].slice(0, 150) : ''}`);
-ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 7, '卡片栏 7 张植物卡');
+ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 8, '卡片栏 8 张植物卡');
 ok(await page.evaluate(() => document.querySelectorAll('.card img').forEach ? [...document.querySelectorAll('.card img')].every(i => i.src.startsWith('data:image')) : false), '卡片图标为真实模型快照');
 
 /* 开始游戏 */
@@ -30,9 +30,9 @@ ok(await page.evaluate(() => document.getElementById('overlay').style.display ==
 /* 新手教程：第一波即教程 */
 ok(await page.evaluate(() => document.getElementById('tutorial-tip').style.display === 'block'), '教程提示已显示');
 ok(await page.evaluate(() => window.__vg.game.tutorial && !window.__vg.game.tutorial.done), '教程状态机已启动');
-ok(await page.evaluate(() => document.querySelectorAll('.card.locked').length) === 6, '教程中 6 张卡锁定');
+ok(await page.evaluate(() => document.querySelectorAll('.card.locked').length) === 7, '教程中 7 张卡锁定');
 await page.click('#tutorial-skip');
-await page.waitForTimeout(300);
+await page.waitForFunction(() => document.getElementById('tutorial-tip').style.display === 'none', { timeout: 5000 });
 ok(await page.evaluate(() => document.getElementById('tutorial-tip').style.display === 'none'), '跳过后教程提示隐藏');
 ok(await page.evaluate(() => window.__vg.game.tutorial.done), '跳过后教程完成');
 
@@ -99,6 +99,18 @@ ok(await page.evaluate(() => document.getElementById('overlay').style.display !=
 await page.click('#btn-start');
 await page.waitForTimeout(400);
 ok(await page.evaluate(() => window.__vg.game.state) === 'playing', '重开一局正常');
+
+/* 暂停与恢复 */
+await page.evaluate(() => { window.__vg.game.sun = 2000; window.__vg.game.spawnZombie('normal', 2); });
+await page.waitForTimeout(500);
+const t1 = await page.evaluate(() => window.__vg.game.time);
+await page.evaluate(() => window.__vg.pause());
+await page.waitForTimeout(1000);
+const t2 = await page.evaluate(() => window.__vg.game.time);
+ok(t2 === t1, `暂停后游戏时间冻结（${t1.toFixed(2)} → ${t2.toFixed(2)}）`);
+await page.evaluate(() => window.__vg.resume());
+await page.waitForTimeout(600);
+ok(await page.evaluate(() => window.__vg.game.time) > t2, '恢复后游戏时间继续推进');
 
 console.log(`\n${pass} 通过, ${fail} 失败`);
 await browser.close();

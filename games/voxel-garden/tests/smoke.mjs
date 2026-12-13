@@ -1,5 +1,5 @@
 /* 逻辑冒烟测试：node tests/smoke.mjs */
-import { Game, PLANTS, LEVEL, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
+import { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
 
 let passed = 0, failed = 0;
 function ok(cond, msg) {
@@ -267,6 +267,116 @@ section('随机种子确定性');
   for (let i = 0; i < 100; i++) { a.step(0.1); b.step(0.1); }
   ok(a.zombies.length === b.zombies.length, '同种子僵尸数量一致');
   ok(Math.abs((a.zombies[0]?.x ?? -99) - (b.zombies[0]?.x ?? -99)) < 1e-9, '同种子僵尸位置一致');
+}
+
+/* ---------- 双发射手 ---------- */
+section('双发射手');
+{
+  ok(PLANTS.repeater && PLANTS.repeater.cost === 150, '双发射手成本 150 阳光');
+  const g = freshGame();
+  g.sun = 1000;
+  g.plant('repeater', 1, 1);
+  g.spawnZombie('normal', 1);
+  g.zombies[0].x = 5;
+  let sawTwo = false;
+  for (let i = 0; i < 60; i++) { g.step(0.1); if (g.projectiles.length >= 2) { sawTwo = true; break; } }
+  ok(sawTwo, '双发射手一次攻击射出两颗豌豆');
+  // 双发实际造成双倍伤害：打普通僵尸明显更快
+  const g2 = freshGame();
+  g2.sun = 1000;
+  g2.plant('repeater', 1, 1);
+  g2.spawnZombie('normal', 1);
+  const target = g2.zombies[0];
+  let killed = false;
+  for (let i = 0; i < 1200; i++) { g2.step(0.1); if (!g2.zombies.includes(target)) { killed = true; break; } }
+  ok(killed, '双发射手可击杀普通僵尸');
+}
+
+/* ---------- 橄榄球僵尸 ---------- */
+section('橄榄球僵尸');
+{
+  ok(ZOMBIES.football && ZOMBIES.football.speed > ZOMBIES.normal.speed, '橄榄球僵尸比普通僵尸快');
+  ok(ZOMBIES.football.hp > ZOMBIES.cone.hp, '橄榄球僵尸血量高于路障');
+  const g = freshGame();
+  g.spawnZombie('football', 1);
+  ok(g.zombies[0].hp === ZOMBIES.football.hp, '橄榄球僵尸按配置血量出生');
+  // 高速冲锋：同样时间走得更远
+  const g2 = freshGame();
+  g2.spawnZombie('football', 1);
+  g2.spawnZombie('normal', 2);
+  for (let i = 0; i < 100; i++) g2.step(0.1);
+  const fb = g2.zombies.find(z => z.type === 'football');
+  const nm = g2.zombies.find(z => z.type === 'normal');
+  ok(fb && nm && fb.x < nm.x, '橄榄球僵尸同时间移动距离更远');
+}
+
+/* ---------- 巨人僵尸Boss ---------- */
+section('巨人僵尸Boss');
+{
+  ok(ZOMBIES.giant && ZOMBIES.giant.hp >= 5000, '巨人僵尸血量极高');
+  const g = freshGame();
+  g.plant('wallnut', 2, 4);
+  g.spawnZombie('giant', 2);
+  const z = g.zombies[0];
+  z.x = 4.6; // 紧贴坚果
+  for (let i = 0; i < 20; i++) g.step(0.1);
+  ok(g.plants.length === 0, '巨人直接踩扁植物');
+  ok(z.eating === null, '巨人不啃食继续前进');
+  // 巨人免疫大嘴花
+  const g2 = freshGame();
+  g2.sun = 1000;
+  g2.plant('chomper', 1, 4);
+  g2.spawnZombie('giant', 1);
+  g2.zombies[0].x = 5.2;
+  for (let i = 0; i < 30; i++) g2.step(0.1);
+  ok(g2.zombies.length === 1, '大嘴花吞不下巨人');
+  // 豌豆打得动但很慢
+  const g3 = freshGame();
+  g3.sun = 1000;
+  g3.plant('peashooter', 1, 1);
+  g3.spawnZombie('giant', 1);
+  const gz = g3.zombies[0];
+  for (let i = 0; i < 300; i++) g3.step(0.1);
+  ok(gz.hp < gz.maxHp, '豌豆能对巨人造成伤害');
+  ok(g3.zombies.includes(gz), '巨人短时间不会被豌豆打死');
+}
+
+/* ---------- 关卡扩展到10关 ---------- */
+section('关卡扩展');
+{
+  ok(LEVELS.length === 10, '共 10 关');
+  ok(LEVELS[6].waves.some(w => w.zombies.some(z => z.type === 'football')), '第7关首次出现橄榄球僵尸');
+  const last = LEVELS[9].waves[LEVELS[9].waves.length - 1];
+  ok(last.bigWave && last.zombies.some(z => z.type === 'giant'), '第10关末波有巨人Boss');
+  for (let i = 6; i < 10; i++) ok(LEVELS[i].waves.length >= 5, `${LEVELS[i].name}至少5波`);
+  ok(LEVELS[9].waves.length > LEVELS[0].waves.length, '第10关波数多于第1关（难度递增）');
+}
+
+/* ---------- 战斗统计 ---------- */
+section('战斗统计');
+{
+  const g = freshGame();
+  g.spawnZombie('normal', 0);
+  g.hurtZombie(g.zombies[0], 999, false);
+  ok(g.kills === 1, '击杀数累计');
+  g.sun = 1000;
+  g.plant('peashooter', 1, 1);
+  ok(g.sunSpent === 100, '消耗阳光累计');
+  g.win();
+  const over = g.events.find(e => e.type === 'gameOver');
+  ok(over && over.kills === 1 && over.sunSpent === 100 && typeof over.time === 'number', '结算事件携带战斗统计');
+  // 命中事件带伤害值（飘字用）
+  const g2 = freshGame();
+  g2.sun = 1000;
+  g2.plant('peashooter', 1, 1);
+  g2.spawnZombie('normal', 1);
+  g2.zombies[0].x = 5;
+  let sawDmg = false;
+  for (let i = 0; i < 60 && !sawDmg; i++) {
+    g2.step(0.1);
+    if (g2.events.some(e => e.type === 'peaHit' && e.dmg > 0)) sawDmg = true;
+  }
+  ok(sawDmg, '命中事件携带伤害数值');
 }
 
 console.log(`\n${passed} 通过, ${failed} 失败`);

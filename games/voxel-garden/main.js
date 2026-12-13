@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=20';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=21';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -17,7 +17,8 @@ const C = {
   trunk: 0x6d4c33, leaf1: 0x3e7d3a, leaf2: 0x4e8f44,
   skin: 0x9aa66e, skinDark: 0x7d8a58, shirt: 0x5a6270, pants: 0x3e4450,
   petal: 0xffd23f, petalCore: 0xff9800, stem: 0x4caf50, stemDark: 0x3d8b40,
-  peaHead: 0x6abf4b, snowHead: 0x5db9e8,
+  peaHead: 0x6abf4b, peaHeadDark: 0x3f9142, snowHead: 0x5db9e8,
+  football: 0xc62828, footballDark: 0x8e1f1f,
   nut: 0xb5854f, nutDark: 0x8d6237,
   cherry: 0xe53935, chomper: 0x8e44ad, teeth: 0xffffff,
   cone: 0xff9800, bucket: 0x9ea3a8, paper: 0xe8e4d8,
@@ -76,6 +77,21 @@ class SFX {
   collect() { this.tone(660, 0.1, { vol: 0.14 }); this.tone(990, 0.16, { vol: 0.14, delay: 0.07 }); }
   shoot(snow) { this.tone(snow ? 520 : 420, 0.08, { type: 'square', vol: 0.07, slide: -220 }); }
   hit(snow) { this.noise(0.04, { vol: 0.12, freq: snow ? 2400 : 1600 }); }
+  armor() {
+    // 护甲命中：金属高频叮声 + 短噪声，与血肉命中区分
+    this.tone(1900, 0.07, { type: 'square', vol: 0.09, slide: -600 });
+    this.noise(0.05, { vol: 0.1, freq: 3200 });
+  }
+  zombieDeath() {
+    // 倒地呻吟：下滑锯齿声，与平时低吼区分
+    this.tone(180, 0.45, { type: 'sawtooth', vol: 0.13, slide: -120 });
+    this.noise(0.2, { vol: 0.08, freq: 500, type: 'lowpass', delay: 0.1 });
+  }
+  crush() {
+    // 巨人踩扁：低频闷响 + 碎裂噪声
+    this.tone(60, 0.3, { vol: 0.3, slide: -30 });
+    this.noise(0.25, { vol: 0.3, freq: 300, type: 'lowpass' });
+  }
   bite() {
     // 咬合三音层：低频闷响 + 中频啃咬 + 高频咬碎，音调整体随机 ±10% 防听觉疲劳
     const p = 0.9 + Math.random() * 0.2;
@@ -422,14 +438,23 @@ function buildPlantModel(type) {
       break;
     }
     case 'peashooter':
-    case 'snowpea': {
-      const col = type === 'snowpea' ? C.snowHead : C.peaHead;
+    case 'snowpea':
+    case 'repeater': {
+      const col = type === 'snowpea' ? C.snowHead : type === 'repeater' ? C.peaHeadDark : C.peaHead;
       vox(g, 0.14, 0.5, 0.14, 0, 0.25, 0, C.stemDark);
       vox(g, 0.26, 0.07, 0.12, -0.16, 0.28, 0, C.stem);
       const head = new THREE.Group(); head.position.y = 0.72; g.add(head);
       vox(head, 0.5, 0.46, 0.46, 0, 0, 0, col);
-      vox(head, 0.3, 0.22, 0.3, 0.34, -0.02, 0, col); // 嘴管
-      vox(head, 0.34, 0.26, 0.34, 0.42, -0.02, 0, col);
+      if (type === 'repeater') {
+        // 双发射手：上下两根炮管，轮廓与单管豌豆明显区分
+        vox(head, 0.28, 0.16, 0.2, 0.34, 0.08, 0.12, col);
+        vox(head, 0.32, 0.2, 0.24, 0.42, 0.08, 0.12, col);
+        vox(head, 0.28, 0.16, 0.2, 0.34, -0.12, -0.12, col);
+        vox(head, 0.32, 0.2, 0.24, 0.42, -0.12, -0.12, col);
+      } else {
+        vox(head, 0.3, 0.22, 0.3, 0.34, -0.02, 0, col); // 嘴管
+        vox(head, 0.34, 0.26, 0.34, 0.42, -0.02, 0, col);
+      }
       vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, 0.24, 0x1b2a15);
       vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, -0.24, 0x1b2a15);
       g.userData.head = head;
@@ -517,6 +542,18 @@ function buildZombieModel(type) {
   } else if (type === 'bucket') {
     vox(head, 0.44, 0.4, 0.42, 0, 0.3, 0, C.bucket);
     vox(head, 0.5, 0.08, 0.48, 0, 0.12, 0, 0x7d8286);
+  } else if (type === 'football') {
+    // 橄榄球僵尸：红色运动头盔+面罩+胸甲肩甲，体型壮硕（整体放大见 spawnZombieView）
+    vox(head, 0.46, 0.34, 0.44, 0, 0.26, 0, C.football);
+    vox(head, 0.44, 0.1, 0.42, 0, 0.08, 0, C.footballDark);   // 盔沿
+    vox(head, 0.4, 0.14, 0.08, 0, -0.08, 0.22, 0x616161);      // 面罩
+    vox(body, 0.54, 0.42, 0.36, 0, 0.82, 0, C.football);       // 胸甲
+    vox(body, 0.62, 0.12, 0.4, 0, 1.02, 0, C.footballDark);    // 肩甲
+  } else if (type === 'giant') {
+    // 巨人僵尸：扛一根大木桩，体型靠整体放大（1.7倍）
+    vox(armR, 0.18, 0.18, 0.8, 0, 0, 0.5, 0x6d4c33);
+    vox(armR, 0.28, 0.28, 0.34, 0, 0, 1.05, 0x5d4030);
+    vox(body, 0.56, 0.14, 0.36, 0, 1.06, 0, 0x4a3f35);         // 破头巾带
   } else if (type === 'newspaper') {
     const paper = new THREE.Group(); paper.position.set(0, 0.85, 0.45); body.add(paper);
     vox(paper, 0.55, 0.4, 0.05, 0, 0, 0, C.paper);
@@ -552,6 +589,19 @@ function buildPeaModel(snow) {
   const g = new THREE.Group();
   vox(g, 0.22, 0.22, 0.22, 0, 0, 0, snow ? 0x8fd4ff : 0x7ec850, { emissive: snow ? 0x5db9e8 : 0x7ec850, eIntensity: 0.4 });
   return g;
+}
+
+/* 豌豆对象池：命中/出界回收复用，不再反复建 Mesh（按冰/普通分池） */
+const peaPools = { normal: [], snow: [] };
+function acquirePeaModel(snow) {
+  const pool = peaPools[snow ? 'snow' : 'normal'];
+  const m = pool.pop() || buildPeaModel(snow);
+  scene.add(m);
+  return m;
+}
+function releasePeaModel(m, snow) {
+  scene.remove(m);
+  peaPools[snow ? 'snow' : 'normal'].push(m);
 }
 function buildMowerModel() {
   const g = new THREE.Group();
@@ -615,11 +665,12 @@ function getUnlockedLevel() {
 function setUnlockedLevel(n) {
   try { localStorage.setItem(LEVEL_KEY, String(Math.min(n, LEVELS.length))); } catch (e) { /* 存储不可用 */ }
 }
-const CARD_ORDER = ['sunflower', 'peashooter', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper'];
+const CARD_ORDER = ['sunflower', 'peashooter', 'repeater', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper'];
 
 let game = null;
 let selectedCard = null;
 let shovelMode = false;
+let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
 let stats = { bestWave: 0, wins: 0, kills: 0 };
@@ -655,7 +706,7 @@ function buildCards() {
     const def = PLANTS[type];
     const el = document.createElement('div');
     el.className = 'card';
-    el.innerHTML = `<img alt="${def.name}"><span class="cost">${def.cost}</span><div class="cd"></div><div class="lock"></div>`;
+    el.innerHTML = `<img alt="${def.name}"><span class="cost">${def.cost}</span><div class="cd"></div><div class="lock"></div><div class="status"></div>`;
     el.querySelector('img').src = iconCache[type];
     el.addEventListener('pointerdown', e => { e.stopPropagation(); selectCard(type); });
     cardsEl.appendChild(el);
@@ -697,6 +748,13 @@ function updateCards() {
       cdEl.style.display = 'block';
       cdEl.style.height = `${(cd / def.cooldown) * 100}%`;
     } else cdEl.style.display = 'none';
+    // 不可用原因明示：冷却带剩余秒数 / 阳光不足 / 未解锁，不能只灰显
+    const st = el.querySelector('.status');
+    let txt = '';
+    if (locked) txt = '未解锁';
+    else if (cd > 0) txt = `冷却 ${cd.toFixed(1)}s`;
+    else if (game && game.sun < def.cost) txt = '阳光不足';
+    st.textContent = txt;
   }
 }
 
@@ -771,9 +829,10 @@ function spawnZombieView(z) {
   const model = buildZombieModel(z.type);
   model.position.set(z.x, 0, z.row + 0.5);
   model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
-  model.scale.setScalar(1.05);
+  const scale = z.type === 'giant' ? 1.7 : z.type === 'football' ? 1.12 : 1.05;
+  model.scale.setScalar(scale);
   scene.add(model);
-  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0 });
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale });
 }
 function removeZombieView(id, died) {
   const e = entities.zombies.get(id);
@@ -829,7 +888,7 @@ function consumeEvents() {
       case 'zombieDied': {
         removeZombieView(ev.id, true);
         stats.kills++;
-        sfx.groan();
+        sfx.zombieDeath();
         break;
       }
       case 'zombieRage': {
@@ -854,19 +913,23 @@ function consumeEvents() {
       case 'peaShot': {
         const pr = game.projectiles[game.projectiles.length - 1];
         if (pr) {
-          const m = buildPeaModel(pr.slow);
+          const m = acquirePeaModel(pr.slow);
           m.position.set(pr.x, 0.75, pr.row + 0.5);
-          scene.add(m);
           entities.peas.push({ model: m, ref: pr });
         }
         sfx.shoot(ev.snow);
         break;
       }
       case 'peaHit': {
-        sfx.hit(ev.snow);
+        // 音效分层：护甲僵尸金属叮声，其余血肉命中；冰豆另有高频碎冰声
+        const z = game.zombies.find(x => x.id === ev.id);
+        if (z && (z.type === 'cone' || z.type === 'bucket' || z.type === 'football')) sfx.armor();
+        else sfx.hit(ev.snow);
         // 受击闪白：短暂换成白色材质再换回，让玩家看得出打中了
         const e = entities.zombies.get(ev.id);
         if (e) e.flashT = 0.12;
+        // 伤害飘字
+        if (e) spawnDmgText(e.model.position, ev.dmg, ev.snow ? '#8fd4ff' : '#d7ffb0');
         break;
       }
       case 'zombieBite': {
@@ -882,6 +945,13 @@ function consumeEvents() {
         break;
       }
       case 'explosion': sfx.explode(); spawnBoom(ev.col + 0.5, ev.row + 0.5, ev.radius); break;
+      case 'plantCrushed': {
+        // 巨人踩扁植物：闷响 + 被砸的植物抖一下（随后 plantRemoved 收走视图）
+        sfx.crush();
+        const pe = entities.plants.get(ev.id);
+        if (pe) pe.shakeT = 0.3;
+        break;
+      }
       case 'mowerGo': sfx.mower(); break;
       case 'waveStart': sfx.wave(ev.bigWave); showWaveBanner(ev); break;
       case 'cherryFuse': break;
@@ -906,7 +976,24 @@ function consumeEvents() {
   game.events.length = 0;
 }
 
-/* 爆炸特效（简单膨胀方块环） */
+/* 伤害飘字：把世界坐标投到屏幕上，CSS 动画上飘淡出 */
+function spawnDmgText(worldPos, dmg, color) {
+  if (!dmg) return;
+  const v = worldPos.clone();
+  v.y += 1.4;
+  v.project(camera);
+  if (v.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'dmg-float';
+  el.textContent = `-${Math.round(dmg)}`;
+  el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+  el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+  if (color) el.style.color = color;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+/* 爆炸特效（简单膨胀方块环，带寿命回收） */
 const booms = [];
 function spawnBoom(x, z, radius) {
   const g = new THREE.Group();
@@ -917,6 +1004,7 @@ function spawnBoom(x, z, radius) {
     m.position.set(x + Math.cos(a) * 0.3, 0.4, z + Math.sin(a) * 0.3);
     m.scale.setScalar(0.3);
     m.userData.v = new THREE.Vector3(Math.cos(a) * (1.5 + radius), 2.5 + Math.random(), Math.sin(a) * (1.5 + radius));
+    m.userData.life = 1.2; // 明确寿命，到期必回收
     g.add(m);
     scene.add(m);
     booms.push(m);
@@ -1074,6 +1162,31 @@ $('shovel').addEventListener('pointerdown', e => {
   $('shovel').classList.toggle('active', shovelMode);
 });
 
+/* ---- 暂停 / 继续 ---- */
+function pauseGame() {
+  if (!game || game.state !== 'playing') return;
+  paused = true;
+  saveRun(); // 暂停即存档，关页面也不丢
+  $('pause-panel').style.display = 'flex';
+}
+function resumeGame() {
+  paused = false;
+  $('pause-panel').style.display = 'none';
+}
+$('btn-pause').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  if (paused) resumeGame(); else pauseGame();
+});
+$('btn-resume').addEventListener('click', () => { sfx.click(); resumeGame(); });
+$('btn-pause-restart').addEventListener('click', () => {
+  sfx.click();
+  paused = false;
+  $('pause-panel').style.display = 'none';
+  localStorage.removeItem(SAVE_KEY + '-run');
+  startGame(false);
+});
+
 // 相机键：点一下锁定视角（🔒），再点一下恢复自由拖动（🎥）
 function syncCamBtn() {
   const btn = $('btn-cam');
@@ -1174,7 +1287,7 @@ function startGame(resume, levelIndex) {
   for (const e of entities.plants.values()) scene.remove(e.model);
   for (const e of entities.zombies.values()) scene.remove(e.model);
   for (const e of entities.suns.values()) scene.remove(e.model);
-  for (const p of entities.peas) scene.remove(p.model);
+  for (const p of entities.peas) releasePeaModel(p.model, p.ref.slow);
   for (const m of entities.mowers) scene.remove(m.model);
   entities.plants.clear(); entities.zombies.clear(); entities.suns.clear();
   entities.peas.length = 0; entities.mowers.length = 0;
@@ -1218,14 +1331,20 @@ function onGameOver(ev) {
   saveStats();
   localStorage.removeItem(SAVE_KEY + '-run');
   syncTutorial();
+  // 战斗统计：击杀数、用时、消耗阳光（来自 core 事件，缺省回退当前局字段）
+  const kills = ev.kills ?? game.kills ?? 0;
+  const secs = Math.floor(ev.time ?? game.time ?? 0);
+  const timeText = `${Math.floor(secs / 60)}分${secs % 60}秒`;
+  const spent = ev.sunSpent ?? game.sunSpent ?? 0;
   setTimeout(() => {
     overlay.style.display = 'flex';
     $('panel-title').textContent = ev.win ? `${lvName} · 花园守住了！` : `${lvName} · 僵尸吃掉了你的脑子…`;
+    const statText = `击退 ${kills} 只僵尸 · 用时 ${timeText} · 消耗阳光 ${spent}`;
     $('panel-sub').textContent = ev.win
       ? (pendingNext != null
-        ? `全部 ${game.level.waves.length} 波僵尸都被击退，解锁${LEVELS[pendingNext].name}`
-        : `全部 ${game.level.waves.length} 波僵尸都被击退，六关全部通关！`)
-      : `坚持到第 ${game.progress().wave} 波 · 累计击杀 ${stats.kills}`;
+        ? `全部 ${game.level.waves.length} 波僵尸都被击退，解锁${LEVELS[pendingNext].name}（${statText}）`
+        : `全部 ${game.level.waves.length} 波僵尸都被击退，${LEVELS.length} 关全部通关！（${statText}）`)
+      : `坚持到第 ${game.progress().wave} 波 · ${statText}`;
     $('btn-start').textContent = ev.win
       ? (pendingNext != null ? `进入${LEVELS[pendingNext].name}` : '再打一遍')
       : '再试一次';
@@ -1243,7 +1362,7 @@ function saveRun() {
     time: game.time,
     mowers: game.mowers.map(m => ({ used: m.used })),
     cooldowns: game.cardCooldowns,
-    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun })),
+    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0 })),
     zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
     preWave: game.preWave || 0,
@@ -1268,7 +1387,7 @@ function restoreProgress() {
       id: game.plantId++, type: p.type, row: p.row, col: p.col,
       hp: p.hp, maxHp: def.hp, t: p.t, fireT: p.fireT || 0,
       armed: p.armed, fusing: p.fusing, chewing: p.chewing || 0,
-      nextSun: p.nextSun,
+      nextSun: p.nextSun, pendingShot: p.pendingShot || 0,
     };
     game.grid[p.row][p.col] = np;
     game.plants.push(np);
@@ -1315,20 +1434,24 @@ $('btn-restart').addEventListener('click', () => {
 /* ================= 主循环 ================= */
 const clock = new THREE.Clock();
 let hudT = 0, saveT = 0;
+/* 逻辑固定步长 1/60 + 累加器：渲染帧率波动不影响游戏速度；暂停时不步进 */
+const FIXED_STEP = 1 / 60;
+let accumulator = 0;
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
 
   if (game) {
-    if (game.state === 'playing') game.step(dt);
-    consumeEvents(); // 结算等事件在任何状态下都要消费
-    if (game.state === 'playing') {
+    if (game.state === 'playing' && !paused) {
+      accumulator += dt;
+      while (accumulator >= FIXED_STEP) { game.step(FIXED_STEP); accumulator -= FIXED_STEP; }
       hudT += dt;
       if (hudT > 0.25) { hudT = 0; updateHUD(); }
       saveT += dt;
       if (saveT > 5) { saveT = 0; saveRun(); }
-    }
+    } else accumulator = 0;
+    consumeEvents(); // 结算等事件在任何状态下都要消费
   }
 
   /* 植物动画 */
@@ -1427,7 +1550,7 @@ function animate() {
       m.userData.head.rotation.x = 0.2 - wind * 0.3 + lunge * 0.4 + chomp * 0.08;
       m.userData.head.rotation.z = chomp * 0.1;
       const sq = lunge * 0.1 - wind * 0.03;
-      m.scale.set(1.05 * (1 + sq * 0.5), 1.05 * (1 - sq), 1.05 * (1 + sq * 0.5));
+      m.scale.set(e.baseScale * (1 + sq * 0.5), e.baseScale * (1 - sq), e.baseScale * (1 + sq * 0.5));
     } else {
       m.rotation.z = Math.sin(e.phase * 0.5) * 0.05;
       m.userData.armL.rotation.x = Math.sin(e.phase * 0.7) * 0.18 - 0.08;
@@ -1436,7 +1559,7 @@ function animate() {
       m.userData.armR.rotation.y = 0.12;
       m.userData.head.rotation.x = 0;
       m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
-      m.scale.setScalar(1.05);
+      m.scale.setScalar(e.baseScale);
     }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
   }
@@ -1464,11 +1587,11 @@ function animate() {
     e.model.visible = blink > 0.5;
   }
 
-  /* 豌豆 */
+  /* 豌豆（对象池回收） */
   for (let i = entities.peas.length - 1; i >= 0; i--) {
     const pe = entities.peas[i];
     const live = game.projectiles.includes(pe.ref);
-    if (!live) { scene.remove(pe.model); entities.peas.splice(i, 1); continue; }
+    if (!live) { releasePeaModel(pe.model, pe.ref.slow); entities.peas.splice(i, 1); continue; }
     pe.model.position.x = pe.ref.x;
   }
 
@@ -1550,5 +1673,7 @@ window.__vg = {
   selectCard,
   saveRun,
   consumeEvents,
+  pause: () => pauseGame(),
+  resume: () => resumeGame(),
   stats: () => stats,
 };
