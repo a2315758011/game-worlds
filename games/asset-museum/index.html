@@ -18,8 +18,13 @@
   #title{position:fixed;top:12px;left:14px;color:#e8ecf4;font-size:15px;font-weight:600;z-index:5;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none}
   #title small{display:block;font-size:11px;color:#6b7690;font-weight:400;margin-top:2px}
   #fs{position:fixed;top:10px;right:12px;z-index:5;width:38px;height:38px;border-radius:10px;background:rgba(28,36,54,.75);border:1px solid #2c3a55;color:#9fb4d8;font-size:17px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  /* 分类筛选栏 */
+  #cats{position:fixed;left:14px;top:44px;z-index:6;display:flex;gap:6px;max-width:calc(100vw - 28px);overflow-x:auto;padding:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #cats::-webkit-scrollbar{display:none}
+  #cats a{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:0 10px;border-radius:13px;background:rgba(28,36,54,.78);border:1px solid #2c3a55;color:#9fb4d8;font-size:11px;font-weight:600;text-decoration:none;backdrop-filter:blur(6px)}
+  #cats a.on{background:#2476b9;border-color:#3fa9f5;color:#fff}
   /* 展品信息卡：靠近才出现 */
-  #card{position:fixed;left:14px;top:52px;z-index:5;background:rgba(16,22,38,.88);border:1px solid #2c3a55;border-radius:10px;padding:8px 12px;color:#e8ecf4;max-width:250px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:auto;backdrop-filter:blur(6px);transform:translateY(-8px)}
+  #card{position:fixed;left:14px;top:92px;z-index:5;background:rgba(16,22,38,.88);border:1px solid #2c3a55;border-radius:10px;padding:8px 12px;color:#e8ecf4;max-width:250px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:auto;backdrop-filter:blur(6px);transform:translateY(-8px)}
   #card.on{opacity:1;transform:translateY(0)}
   #card h3{margin:0 0 2px;font-size:13px}
   #card .meta{font-size:11px;color:#8fa3c4;margin-bottom:3px}
@@ -126,104 +131,164 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
       }catch(e){}
     }
   }catch(e){}
-  total=items.length;
-  $('sub').textContent=`共 ${total} 件展品，陆续上架`;
-  // 多环展厅：按展品数量自动扩圈
-  const ringPlan=[];let remaining=items.length,ringR=10;
-  while(remaining>0){const cap=Math.max(1,Math.floor(2*Math.PI*ringR/3.8));ringPlan.push(Math.min(remaining,cap));remaining-=cap;ringR+=7;}
+  // ── 分类分组：标签筛选，选哪类就只造哪类的展厅 ──
+  const GROUPS=['全部','人物','动物·生物','建筑','机关·陷阱','武器·载具','特效','其他'];
+  const groupOf=it=>{
+    if(it._vfxDir)return'特效';
+    const k=it.kind||it.category||'';
+    if(/角色|人物|镇民/.test(k))return'人物';
+    if(/宠物|动物|飞禽|水生|昆虫|古生物|怪物|僵尸/.test(k))return'动物·生物';
+    if(/quaternius-(ultimate-monsters|monster-pack-2|dinosaur-pack)/.test(it._dir||''))return'动物·生物';
+    if(/建筑|城市|村落|聚落|园林|街市|石城|城下町|港湾|雪村|渔港|基地|长屋|[镇村]/.test(k))return'建筑';
+    if(/机关|陷阱|塔防/.test(k))return'机关·陷阱';
+    if(/子弹|箭矢|投掷物|弹匣|炮弹|弓|载具/.test(k))return'武器·载具';
+    return'其他';
+  };
+  items.forEach(it=>it._group=groupOf(it));
+  const catsBar=document.createElement('div');
+  catsBar.id='cats';
+  catsBar.innerHTML=GROUPS.map(g=>`<a data-g="${g}">${g}</a>`).join('');
+  document.body.appendChild(catsBar);
+  let curGroup='全部';
+  catsBar.addEventListener('click',e=>{
+    const a=e.target.closest('a[data-g]');if(!a)return;
+    curGroup=a.dataset.g;
+    catsBar.querySelectorAll('a').forEach(x=>x.classList.toggle('on',x.dataset.g===curGroup));
+    buildWorld();
+  });
+  catsBar.querySelector('a[data-g="全部"]').classList.add('on');
+
+  // 模型与贴图缓存：切换分类不重新下载
+  const cacheModels=new Map(),cacheTex=new Map();
+  const texLoader=new THREE.TextureLoader();
+  let gen=0; // 构建代数：切换分类后旧加载任务作废
+  const worldObjs=[]; // 当前展厅里的底座、光环、编号牌、展品组
   // 限流加载，避免上百个模型同时拉
   let active=0;const queue=[];
   const runQ=()=>{while(active<6&&queue.length){active++;queue.shift()().catch(e=>console.warn('加载失败',e&&e.name,e)).finally(()=>{active--;runQ();});}};
   const pump=task=>{queue.push(task);runQ();};
-  let idx=0;
-  ringPlan.forEach((cap,ring)=>{
-    const R=10+ring*7;
-    for(let i=0;i<cap;i++){
-      const it=items[idx++];
-      const a=i/cap*Math.PI*2-Math.PI/2;
-      const x=Math.cos(a)*R,z=Math.sin(a)*R;
-      // 底座
-      const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.5,24),new THREE.MeshStandardMaterial({color:0x1c2436,roughness:.8,metalness:.2}));
-      ped.position.set(x,.25,z);scene.add(ped);
-      const isVfx=!!it._vfxDir;
-      const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:isVfx?0xff9a4d:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
-      halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);
-      const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
-      ex.group.position.set(x,.5,z);
-      scene.add(ex.group);exhibits.push(ex);
-      // 展品编号牌：悬浮在展品上方，走动时一眼看到几号
-      if(ex.asset_id){
-        const cv=document.createElement('canvas');cv.width=160;cv.height=80;
-        const g=cv.getContext('2d');
-        g.fillStyle='rgba(16,22,38,.85)';
-        g.beginPath();g.roundRect(8,8,144,52,14);g.fill();
-        g.strokeStyle='#3fa9f5';g.lineWidth=3;g.stroke();
-        g.fillStyle='#e8ecf4';g.font='700 34px -apple-system,"PingFang SC",sans-serif';
-        g.textAlign='center';g.textBaseline='middle';g.fillText('#'+ex.asset_id,80,35);
-        const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
-        sp.scale.set(1.7,.85,1);sp.position.set(x,3.6,z);scene.add(sp);
-      }
-      pump(()=>{
-        if(ex._vfxDir){
-          // 特效展品：加载贴图，翻页图集播动画，静态贴图做发光广告牌
-          const texLoader=new THREE.TextureLoader();
-          const vsrc=`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`;
-          const vfb=`${ASSET_FALLBACK}/vfx/${ex._vfxDir}/${ex.file}`;
-          const loadTex=src=>texLoader.loadAsync(src).catch(()=>texLoader.loadAsync(vfb));
-          return loadTex(vsrc).then(tex=>{
-            tex.colorSpace=THREE.SRGBColorSpace;
-            ex._castTex=tex; // 留引用：释放技能时克隆使用
-            let mat;
-            if(ex._vfx){
-              tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-              tex.repeat.set(1/ex._vfx.grid[0],1/ex._vfx.grid[1]);
-              mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfx.additive?THREE.AdditiveBlending:THREE.NormalBlending});
-              ex.flip={tex,grid:ex._vfx.grid,frames:ex._vfx.frames,fps:ex._vfx.fps,t:0,frame:-1};
-            }else{
-              mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
-            }
-            const plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
-            if(ex._vfx){
-              // 翻页特效：平铺在展台面上、固定在世界坐标，像真实技能的地面效果，不随镜头转动
-              ex.flat=true;
-              plane.rotation.x=-Math.PI/2;
-              plane.position.y=.56;
-            }else{
-              // 静态贴图特效：保持面向镜头的展示牌
-              ex.billboard=true;
-              plane.position.y=1.7;
-            }
-            ex.group.add(plane);ex.plane=plane;ex.plane.visible=false; // 特效平时隐藏，靠近才播放
-            done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;
-          }).catch(e=>{done++;console.warn('特效加载失败',e&&e.name,e);});
+  function updateSub(){$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;}
+
+  function buildWorld(){
+    gen++;
+    const myGen=gen;
+    for(const o of worldObjs)scene.remove(o);
+    worldObjs.length=0;exhibits.length=0;queue.length=0;
+    const list=curGroup==='全部'?items:items.filter(it=>it._group===curGroup);
+    total=list.length;done=0;
+    updateSub();
+    // 多环展厅：按展品数量自动扩圈
+    const ringPlan=[];let remaining=list.length,ringR=10;
+    while(remaining>0){const cap=Math.max(1,Math.floor(2*Math.PI*ringR/3.8));ringPlan.push(Math.min(remaining,cap));remaining-=cap;ringR+=7;}
+    let idx=0;
+    ringPlan.forEach((cap,ring)=>{
+      const R=10+ring*7;
+      for(let i=0;i<cap;i++){
+        const it=list[idx++];
+        const a=i/cap*Math.PI*2-Math.PI/2;
+        const x=Math.cos(a)*R,z=Math.sin(a)*R;
+        // 底座
+        const ped=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.5,24),new THREE.MeshStandardMaterial({color:0x1c2436,roughness:.8,metalness:.2}));
+        ped.position.set(x,.25,z);scene.add(ped);worldObjs.push(ped);
+        const isVfx=!!it._vfxDir;
+        const halo=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:isVfx?0xff9a4d:0x3fa9f5,transparent:true,opacity:0,side:THREE.DoubleSide}));
+        halo.rotation.x=-Math.PI/2;halo.position.set(x,.02,z);scene.add(halo);worldObjs.push(halo);
+        const ex={...it,pos:new THREE.Vector3(x,0,z),mixer:null,actions:[],idx:0,active:false,halo,group:new THREE.Group()};
+        ex.group.position.set(x,.5,z);
+        scene.add(ex.group);worldObjs.push(ex.group);exhibits.push(ex);
+        // 展品编号牌：悬浮在展品上方，走动时一眼看到几号
+        if(ex.asset_id){
+          const cv=document.createElement('canvas');cv.width=160;cv.height=80;
+          const g=cv.getContext('2d');
+          g.fillStyle='rgba(16,22,38,.85)';
+          g.beginPath();g.roundRect(8,8,144,52,14);g.fill();
+          g.strokeStyle='#3fa9f5';g.lineWidth=3;g.stroke();
+          g.fillStyle='#e8ecf4';g.font='700 34px -apple-system,"PingFang SC",sans-serif';
+          g.textAlign='center';g.textBaseline='middle';g.fillText('#'+ex.asset_id,80,35);
+          const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+          sp.scale.set(1.7,.85,1);sp.position.set(x,3.6,z);scene.add(sp);worldObjs.push(sp);
         }
-        const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
-        const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
-        const load=fallback?loader.loadAsync(src).catch(()=>loader.loadAsync(fallback)):loader.loadAsync(src);
-        return load.then(gltf=>{
-          const box=new THREE.Box3().setFromObject(gltf.scene);
-          if(box.isEmpty()){done++;return;} // 包围盒无效的模型不上架，防止尺寸计算爆炸
-          const size=new THREE.Vector3();box.getSize(size);
-          const h=size.y||1;
-          const horiz=Math.max(size.x,size.z,0.01);
-          // 等比例缩放：高度不超过 2.2m，占地最大边不超过 3.4m，且最多放大 10 倍，防止超宽展品盖住展厅
-          const s=(ex.scale||1)*Math.min(2.2/h,3.4/horiz,10);
-          gltf.scene.scale.setScalar(s);
-          gltf.scene.position.y=-box.min.y*s;
-          gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
-          ex.group.add(gltf.scene);
-          ex.model=gltf.scene;ex.clips=gltf.animations; // 留引用：变身与动画复用
-          if(gltf.animations.length){
-            ex.mixer=new THREE.AnimationMixer(gltf.scene);
-            ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
-              .map(n=>gltf.animations.find(a=>a.name===n)).filter(Boolean)
-              .map(clip=>ex.mixer.clipAction(clip));
-          }
-          if(ex.sound&&!sounds[ex.sound])loadSound(ex.sound).then(b=>{if(b)sounds[ex.sound]=b;});
-        }).finally(()=>{done++;$('sub').textContent=done<total?`已到馆 ${done} / ${total} 件`:`共 ${total} 件展品`;});
-      });
+        pump(()=>loadExhibit(ex,x,myGen));
+      }
+    });
+  }
+
+  function attachModel(ex,src,clips,x,myGen){
+    if(myGen!==gen)return;
+    const box=new THREE.Box3().setFromObject(src);
+    if(box.isEmpty())return; // 包围盒无效的模型不上架，防止尺寸计算爆炸
+    const size=new THREE.Vector3();box.getSize(size);
+    const h=size.y||1;
+    const horiz=Math.max(size.x,size.z,0.01);
+    // 等比例缩放：高度不超过 2.2m，占地最大边不超过 3.4m，且最多放大 10 倍，防止超宽展品盖住展厅
+    const s=(ex.scale||1)*Math.min(2.2/h,3.4/horiz,10);
+    const model=skeletonClone(src);
+    model.scale.setScalar(s);
+    model.position.y=-box.min.y*s;
+    model.rotation.y=Math.atan2(-x,-z); // 面向中心
+    ex.group.add(model);
+    ex.model=model;ex.clips=clips; // 留引用：变身与动画复用
+    if(clips.length){
+      ex.mixer=new THREE.AnimationMixer(model);
+      ex.actions=(ex.anims&&ex.anims.length?ex.anims:clips.map(a=>a.name))
+        .map(n=>clips.find(a=>a.name===n)).filter(Boolean)
+        .map(clip=>ex.mixer.clipAction(clip));
     }
-  });
+    if(ex.sound&&!sounds[ex.sound])loadSound(ex.sound).then(b=>{if(b)sounds[ex.sound]=b;});
+  }
+
+  function loadExhibit(ex,x,myGen){
+    if(ex._vfxDir){
+      // 特效展品：加载贴图，翻页图集播动画，静态贴图做发光广告牌
+      const key=`${ex._vfxDir}/${ex.file}`;
+      const make=base=>{
+        if(myGen!==gen)return;
+        const tex=base.clone();tex.needsUpdate=true;
+        tex.colorSpace=THREE.SRGBColorSpace;
+        ex._castTex=tex; // 留引用：释放技能时克隆使用
+        let mat;
+        if(ex._vfx){
+          tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+          tex.repeat.set(1/ex._vfx.grid[0],1/ex._vfx.grid[1]);
+          mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfx.additive?THREE.AdditiveBlending:THREE.NormalBlending});
+          ex.flip={tex,grid:ex._vfx.grid,frames:ex._vfx.frames,fps:ex._vfx.fps,t:0,frame:-1};
+        }else{
+          mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
+        }
+        const plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
+        if(ex._vfx){
+          // 翻页特效：平铺在展台面上、固定在世界坐标，像真实技能的地面效果，不随镜头转动
+          ex.flat=true;
+          plane.rotation.x=-Math.PI/2;
+          plane.position.y=.56;
+        }else{
+          // 静态贴图特效：保持面向镜头的展示牌
+          ex.billboard=true;
+          plane.position.y=1.7;
+        }
+        ex.group.add(plane);ex.plane=plane;ex.plane.visible=false; // 特效平时隐藏，靠近才播放
+        done++;updateSub();
+      };
+      const base=cacheTex.get(key);
+      if(base){make(base);return Promise.resolve();}
+      const vsrc=`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`;
+      const vfb=`${ASSET_FALLBACK}/vfx/${ex._vfxDir}/${ex.file}`;
+      const loadTex=src=>texLoader.loadAsync(src).catch(()=>texLoader.loadAsync(vfb));
+      return loadTex(vsrc).then(tex=>{cacheTex.set(key,tex);make(tex);}).catch(e=>{if(myGen===gen){done++;updateSub();}console.warn('特效加载失败',e&&e.name,e);});
+    }
+    const key=`${ex._dir}/${ex.file}`;
+    const cached=cacheModels.get(key);
+    if(cached){attachModel(ex,cached.scene,cached.clips,x,myGen);done++;updateSub();return Promise.resolve();}
+    const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
+    const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
+    const load=fallback?loader.loadAsync(src).catch(()=>loader.loadAsync(fallback)):loader.loadAsync(src);
+    return load.then(gltf=>{
+      cacheModels.set(key,{scene:gltf.scene,clips:gltf.animations});
+      attachModel(ex,gltf.scene,gltf.animations,x,myGen);
+    }).finally(()=>{if(myGen===gen){done++;updateSub();}});
+  }
+
+  buildWorld();
   // 公共音效后台加载
   loadSound('audio/attack-whoosh.wav').then(b=>{if(b&&!sounds['audio/attack-whoosh.wav'])sounds['audio/attack-whoosh.wav']=b;});
   loadSound('audio/exhibit-reveal.wav').then(b=>{if(b)sounds['audio/exhibit-reveal.wav']=b;});
