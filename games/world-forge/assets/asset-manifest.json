@@ -60,6 +60,29 @@
         "bytes": 1911073,
         "sha1": "c0d977e878007b254df612969c8612516cd4d96c"
       }
+    },
+    {
+      "id": "mint-giant-redwood-tree",
+      "name": "Giant Redwood Tree",
+      "type": "hero-tree-glb",
+      "provider": "Mint Modeler",
+      "author": "Mint",
+      "license": "CC0 1.0 Universal",
+      "sourcePage": "https://mint.gg/free-3d-models/giant-redwood-tree",
+      "file": "https://cdn.mint.gg/owned-artifacts/8d3f983a1cc17793b0dd0034d41400277c0d86bfb531f9b78a1361227bb1a3b3",
+      "format": "GLB 2.0",
+      "runtimeBytes": 2177480,
+      "triangles": 19104,
+      "meshes": 1,
+      "materials": 1,
+      "textures": 3,
+      "boundsMeters": [
+        0.65,
+        1.89,
+        0.649
+      ],
+      "usage": "Manually placeable tree asset. Normalized to 2.8 world units tall; shared template cloned per placed tree.",
+      "status": "Source page reports CC0 and GLB facts; runtime CDN fetch and in-game rendering still require browser verification."
     }
   ],
   "rejectedCandidates": [
@@ -73,11 +96,11 @@
     }
   ],
   "nextGates": [
-    "Verify all 1K files load in the actual browser session.",
-    "Inspect normal-map orientation and texture repeat at gameplay camera distance.",
-    "Add a validated, mobile-budgeted GLB hero tree/rock asset with measured triangle count and LOD.",
-    "Package assets locally or through a controlled CDN manifest for offline/reliable builds.",
-    "Capture actual gameplay screenshots and profile draw calls, GPU memory and mobile frame time."
+    "Verify PBR maps and HDRI load in the actual browser session.",
+    "Verify Giant Redwood Tree GLB loads from Mint CDN, renders correctly, and preserves embedded textures.",
+    "Build a mobile-budgeted forest system with near-field GLB hero trees and distant LOD proxies.",
+    "Replace rock placeholders with inspected, measured CC0 PBR GLB assets.",
+    "Capture gameplay screenshots and profile draw calls, GPU memory and mobile frame time."
   ],
   "verification": {
     "checkedAt": "2026-12-13T11:30:05Z",
