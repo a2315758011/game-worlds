@@ -232,10 +232,29 @@ export function stepBall(b, dt, blocks, opts = {}) {
   const region = opts.region instanceof Set ? opts.region : null;
   const inField = (c, r) => c >= 0 && c < cols && r >= 0 && r < rows;
   const isWall = (c, r) => inField(c, r) && (walls.has(c + ',' + r) || (region !== null && !region.has(c + ',' + r)));
-  if (b.x < R) { b.x = R; if (b.vx < 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
-  if (b.x > cols - R) { b.x = cols - R; if (b.vx > 0) { b.vx = -b.vx; ev.push({ kind: 'bounce' }); } }
-  if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
-  if (b.y > rows - R) { b.y = rows - R; if (b.vy > 0) { b.vy = -b.vy; ev.push({ kind: 'bounce' }); } }
+  // 撞墙角度随机偏移（2026-12-13 用户要求）：每次弹到墙上，角度随机偏移 ±jitterDeg 度以内。
+  // 传入 opts.rng 才生效（测试与探针不传保持确定性）；偏移后保证仍留少量远离墙面的法向速度，不贴墙来回抖
+  const jrng = opts.rng || null;
+  const jitterRad = opts.jitterDeg ? opts.jitterDeg * Math.PI / 180 : 0;
+  const jitter = (nx, ny) => {
+    if (!jrng || !jitterRad) return;
+    const tx = -ny, ty = nx;
+    const dot = b.vx * nx + b.vy * ny;   // 反弹后法向分量（>0，指向离墙方向）
+    const tang = b.vx * tx + b.vy * ty;  // 切向分量
+    const r = Math.hypot(dot, tang) || 1;
+    let a = (jrng() * 2 - 1) * jitterRad;
+    const amax = Math.acos(Math.min(1, Math.max(-1, 0.05 * r / r)));
+    const phi = Math.atan2(tang, dot);
+    const lo = -amax - phi, hi = amax - phi;
+    if (a < lo) a = lo; else if (a > hi) a = hi;
+    const nd = r * Math.cos(phi + a), nt = r * Math.sin(phi + a);
+    b.vx = nd * nx + nt * tx;
+    b.vy = nd * ny + nt * ty;
+  };
+  if (b.x < R) { b.x = R; if (b.vx < 0) { b.vx = -b.vx; jitter(1, 0); ev.push({ kind: 'bounce' }); } }
+  if (b.x > cols - R) { b.x = cols - R; if (b.vx > 0) { b.vx = -b.vx; jitter(-1, 0); ev.push({ kind: 'bounce' }); } }
+  if (b.y < R) { b.y = R; if (b.vy < 0) { b.vy = -b.vy; jitter(0, 1); ev.push({ kind: 'bounce' }); } }
+  if (b.y > rows - R) { b.y = rows - R; if (b.vy > 0) { b.vy = -b.vy; jitter(0, -1); ev.push({ kind: 'bounce' }); } }
   // 墙格 / 区域边界：与方块同样反弹，但不触发攻击。
   // 每帧只处理穿透最深的一个墙格：相邻墙格共享一条边时，逐格反弹会让两次镜像互相抵消，
   // 球以原速扎进墙里被钉在边界上不动（2026-12-05 真机反馈「卡在区域边边」）
@@ -258,6 +277,7 @@ export function stepBall(b, dt, blocks, opts = {}) {
       reflect(b, nx, ny);
       b.x = hit.cx + nx * (R + 0.02);
       b.y = hit.cy + ny * (R + 0.02);
+      jitter(nx, ny);
       ev.push({ kind: 'bounce' });
     }
   }

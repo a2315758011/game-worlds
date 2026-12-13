@@ -9,13 +9,13 @@ import {
   SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
   bossPhase, BOSS_ENRAGE_SPEED,
   validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
-} from './logic.js?v=20261212a';
+} from './logic.js?v=20261213b';
 // P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
 import {
   RELICS, offerRelics, LUCKY_MULT, rollLuckyCells,
   AFFIXES, evolveOptions, MAP_EVENTS, rollMapEvent, MERCHANT_COST, mergeBonus,
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE, CLASSES,
-} from './logic.js?v=20261212a';
+} from './logic.js?v=20261213b';
 import {
   ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST, EVENT_LIST, COMBO_LIST,
   buildWave, previewWave, bossForWave, tickEnemies, enemyDamage, enemyOnHit,
@@ -849,7 +849,7 @@ function loop(now) {
   const sdt = dt / sub;
   for (let s = 0; s < sub; s++) {
   for (const b of G.balls) {
-    const evs = stepBall(b, sdt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null });
+    const evs = stepBall(b, sdt, G.blocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: b.owner != null ? (cmapZoneSets[b.owner] || null) : null, rng: G.rng, jitterDeg: 15 });
     for (const ev of evs) {
       if (ev.kind === 'bounce') { SFX.bounce(); }
       else if (ev.kind === 'blockHit') {
