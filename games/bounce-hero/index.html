@@ -310,7 +310,8 @@
       <div class="dk-title">出战阵容 <b id="deckCount">5/5</b><span class="dk-hint">左右滑动选球球</span></div>
       <div id="deckChips"></div>
     </div>
-    <button class="big" id="startBtn">开始游戏</button>
+    <!-- 经典模式入口已按用户 2026-12-13 要求从主菜单移除；?debug=1/?classic=1 时由 JS 恢复显示供测试 -->
+    <button class="big hide" id="startBtn">开始游戏</button>
     <div class="modeGrid">
       <button class="modeCard" id="mpModeCard"><span class="ic">⚔️</span><b>1V1 对战</b><i>点开输入房间码</i></button>
       <button class="modeCard" id="coopCreateBtn"><span class="ic">🤝</span><b>合作共守</b><i>两人一图共守一波怪</i></button>

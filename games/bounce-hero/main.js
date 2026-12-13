@@ -1739,6 +1739,9 @@ function finish(win) {
   $('endlessBtn').classList.toggle('hide', !(win && !G.cmap && !G.mp.on));
   resultEl.classList.remove('hide');
 }
+// 经典模式「开始游戏」已按用户 2026-12-13 要求从主菜单移除（背后的经典地图一并下线入口）；
+// ?debug=1 / ?classic=1 时恢复显示，供自动化测试与内部验证走经典流程
+if (/debug|classic|map=/.test(location.search)) $('startBtn').classList.remove('hide');
 $('startBtn').onclick = () => { SFX.click(); G.mp.on = false; G.cmap = null; refreshCmapZones(); startGame(); };
 // 自定义关卡入口已按用户 2026-12-11 要求移除；编辑器「试玩」仍走 ?map=1 进游戏
 $('restartBtn').onclick = () => {

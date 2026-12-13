@@ -19,7 +19,7 @@ await new Promise(r => srv.listen(8972, r));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 420, height: 800 }, deviceScaleFactor: 2 });
 page.on('pageerror', e => console.log('PAGEERROR:', e.message));
-await page.goto('http://127.0.0.1:8972/index.html');
+await page.goto('http://127.0.0.1:8972/index.html?classic=1');
 await page.waitForTimeout(1200);
 await page.click('#startBtn');
 await page.waitForTimeout(800);
