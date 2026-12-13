@@ -65,4 +65,4 @@
 - 待独立游戏QA 与 独立游戏QA-B 各自独立复现取证后补记。
 
 ### 边界声明
-- 仅改 `games/procedural-3d` 目录；未碰 server.js/ugc/tower-defense 等并行 Agent 未提交改动；未破坏联机/存档/建造/世界系统/权限/地图同步/语音。
+- 仅改 `games/procedural-3d` 目录；未碰 server.js/ugc/tower-defense 等并行 Agent 未提交改动；未破坏联机/存档/建造/世界系统/权限/地图同步/语音。- 2026-12-13 | jiaming | 新内容 | 【补记】模型按距离优先流式加载：新增 model-streaming-queue（进世界优先加载玩家附近 GLB，远处后台补载），asset-store 接入优先级队列并懒加载保启动兼容，游戏状态同步附近模型加载进度
