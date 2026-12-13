@@ -65,6 +65,25 @@ const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@008753
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
+// 持久缓存：模型/贴图/音效进过一次就存进浏览器 Cache Storage，下次进馆直接复用，只下载新增素材
+const ACACHE='museum-assets-v1';
+let _cacheP=null;
+const assetCache=()=>(_cacheP=_cacheP||caches.open(ACACHE).catch(()=>null));
+async function fetchCached(path){
+  const c=await assetCache();
+  const abs=/^https?:/.test(path);
+  const url=abs?path:ASSET_BASE+'/'+path;
+  if(c){try{const hit=await c.match(url);if(hit)return hit;}catch(e){}}
+  const r=abs?await fetch(path):await fetchAsset(path);
+  if(c&&r&&r.ok){try{await c.put(url,r.clone());}catch(e){}}
+  return r;
+}
+async function loadGLB(rel,fb){
+  let buf;
+  try{buf=await (await fetchCached(rel)).arrayBuffer();}
+  catch(e){if(!fb)throw e;buf=await (await fetchCached(fb)).arrayBuffer();}
+  return new Promise((res,rej)=>loader.parse(buf,'',res,rej));
+}
 const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
@@ -99,7 +118,7 @@ loader.setMeshoptDecoder(MeshoptDecoder);
 const exhibits=[];let total=0,done=0;
 const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
 const sounds={};
-function loadSound(url){return fetchAsset(url).then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).catch(()=>null);}
+function loadSound(url){return fetchCached(url).then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).catch(()=>null);}
 
 // 进馆不等待：先开馆，展品后台陆续加载、到了就上架
 $('load').style.opacity=0;setTimeout(()=>$('load').remove(),300);
@@ -281,17 +300,18 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
       };
       const base=cacheTex.get(key);
       if(base){make(base);return Promise.resolve();}
-      const vsrc=`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`;
-      const vfb=`${ASSET_FALLBACK}/vfx/${ex._vfxDir}/${ex.file}`;
-      const loadTex=src=>texLoader.loadAsync(src).catch(()=>texLoader.loadAsync(vfb));
-      return loadTex(vsrc).then(tex=>{cacheTex.set(key,tex);make(tex);}).catch(e=>{if(myGen===gen){done++;updateSub();}console.warn('特效加载失败',e&&e.name,e);});
+      const loadTex=()=>fetchCached(`vfx/${ex._vfxDir}/${ex.file}`).then(r=>r.blob()).then(b=>new Promise((res,rej)=>{
+        const u=URL.createObjectURL(b);
+        texLoader.load(u,t=>{URL.revokeObjectURL(u);res(t);},undefined,()=>{URL.revokeObjectURL(u);rej(new Error('tex decode failed'));});
+      }));
+      return loadTex().then(tex=>{cacheTex.set(key,tex);make(tex);}).catch(e=>{if(myGen===gen){done++;updateSub();}console.warn('特效加载失败',e&&e.name,e);});
     }
     const key=`${ex._dir}/${ex.file}`;
     const cached=cacheModels.get(key);
     if(cached){attachModel(ex,cached.scene,cached.clips,x,myGen);done++;updateSub();return Promise.resolve();}
     const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
     const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
-    const load=fallback?loader.loadAsync(src).catch(()=>loader.loadAsync(fallback)):loader.loadAsync(src);
+    const load=ex.url?loader.loadAsync(src):loadGLB(`packs/${ex._dir}/${ex.file}`,fallback);
     return load.then(gltf=>{
       cacheModels.set(key,{scene:gltf.scene,clips:gltf.animations});
       attachModel(ex,gltf.scene,gltf.animations,x,myGen);
