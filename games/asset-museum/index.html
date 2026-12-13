@@ -42,7 +42,7 @@
 <div id="load"><h1>素材博物馆</h1><p>game-assets 中央仓库 · 走近展品自动演示</p><div id="bar"><div id="barIn"></div></div><div id="pct">准备中…</div></div>
 <div id="title">素材博物馆<small id="sub">加载中…</small></div>
 <div id="fs">⛶</div>
-<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cDownload" class="primary" target="_blank" rel="noopener noreferrer">下载 GLB</a></div></div>
+<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cUse" class="primary" hidden>变身</a><a id="cCast" class="primary" hidden>释放技能</a><a id="cDownload" target="_blank" rel="noopener noreferrer">下载 GLB</a></div></div>
 <div id="stick"><div id="nub"></div></div>
 <div id="hint">WASD 走动，按住屏幕拖动转视角，滚轮缩放<br>手机：左下摇杆移动，其余区域拖动转视角</div>
 
@@ -51,6 +51,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
+import { clone as skeletonClone } from './utils/SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
@@ -171,6 +172,7 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
           const loadTex=src=>texLoader.loadAsync(src).catch(()=>texLoader.loadAsync(vfb));
           return loadTex(vsrc).then(tex=>{
             tex.colorSpace=THREE.SRGBColorSpace;
+            ex._castTex=tex; // 留引用：释放技能时克隆使用
             let mat;
             if(ex._vfx){
               tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
@@ -210,6 +212,7 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
           gltf.scene.position.y=-box.min.y*s;
           gltf.scene.rotation.y=Math.atan2(-x,-z); // 面向中心
           ex.group.add(gltf.scene);
+          ex.model=gltf.scene;ex.clips=gltf.animations; // 留引用：变身与动画复用
           if(gltf.animations.length){
             ex.mixer=new THREE.AnimationMixer(gltf.scene);
             ex.actions=(ex.anims&&ex.anims.length?ex.anims:gltf.animations.map(a=>a.name))
@@ -284,6 +287,10 @@ function activate(ex){
   const modelUrl=ex._vfxDir?`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`:(ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`);
   const sourceLink=$('cSource');sourceLink.hidden=!ex.sourceUrl;if(ex.sourceUrl)sourceLink.href=ex.sourceUrl;
   const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;downloadLink.textContent=ex._vfxDir?'下载贴图':'下载 GLB';
+  // 模型展品给「变身」按钮，特效展品给「释放技能」按钮
+  const useBtn=$('cUse'),castBtn=$('cCast');
+  if(ex._vfxDir){useBtn.hidden=true;castBtn.hidden=false;}
+  else{castBtn.hidden=true;useBtn.hidden=false;useBtn.textContent=(avatar&&avatar.srcEx===ex)?'还原':'变身';}
   card.classList.add('on');
   play('audio/exhibit-reveal.wav',.4);
   if(ex.actions.length){ex.idx=0;showAction(ex);}
@@ -308,6 +315,62 @@ function deactivate(ex){
   ex.actions.forEach(a=>a.stop());
   card.classList.remove('on');
 }
+
+// ── 变身与技能释放 ──
+let avatar=null; // 当前变身：{obj,srcEx,mixer}
+const casts=[]; // 释放中的特效
+function restoreAvatar(){
+  if(!avatar)return;
+  player.remove(avatar.obj);
+  body.visible=true;avatar=null;
+}
+function setAvatar(ex){
+  if(avatar&&avatar.srcEx===ex){restoreAvatar();return;}
+  restoreAvatar();
+  if(!ex||!ex.model)return;
+  const clone=skeletonClone(ex.model);
+  clone.scale.setScalar(1);clone.position.set(0,0,0);clone.rotation.set(0,0,0);
+  const box=new THREE.Box3().setFromObject(clone);
+  const size=new THREE.Vector3();box.getSize(size);
+  const s=1.5/(size.y||1);
+  clone.scale.setScalar(s);
+  clone.position.y=-box.min.y*s;
+  player.add(clone);
+  let mixer=null;
+  if(ex.clips&&ex.clips.length){
+    mixer=new THREE.AnimationMixer(clone);
+    mixer.clipAction(ex.clips[0]).play();
+  }
+  avatar={obj:clone,srcEx:ex,mixer};
+  body.visible=false;
+}
+function castEffect(ex){
+  const dir=new THREE.Vector3(Math.sin(body.rotation.y),0,Math.cos(body.rotation.y));
+  const pos=new THREE.Vector3().copy(player.position).addScaledVector(dir,1);
+  const srcTex=ex.flip?ex.flip.tex:ex._castTex;
+  if(!srcTex)return;
+  const tex=srcTex.clone();tex.needsUpdate=true;
+  let plane;
+  if(ex.flip){
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    tex.repeat.set(1/ex.flip.grid[0],1/ex.flip.grid[1]);
+    tex.offset.set(0,1-1/ex.flip.grid[1]);
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfx.additive?THREE.AdditiveBlending:THREE.NormalBlending});
+    plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
+    plane.rotation.x=-Math.PI/2;
+    plane.position.set(pos.x,.06,pos.z);
+    casts.push({plane,tex,grid:ex.flip.grid,frames:ex.flip.frames,fps:ex.flip.fps,t:0});
+  }else{
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
+    plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
+    plane.position.set(pos.x,1.2,pos.z);
+    casts.push({plane,tex,static:true,t:0});
+  }
+  plane.scale.setScalar(.4);
+  scene.add(plane);
+}
+$('cUse').addEventListener('click',e=>{e.preventDefault();if(activeEx&&!activeEx._vfxDir){setAvatar(activeEx);$('cUse').textContent=avatar?'还原':'变身';}});
+$('cCast').addEventListener('click',e=>{e.preventDefault();if(activeEx&&activeEx._vfxDir)castEffect(activeEx);});
 
 // ── 主循环 ──
 const clock=new THREE.Clock();
@@ -363,6 +426,29 @@ function tick(){
       ex.group.rotation.y+=dt*.3;
     }
     if(ex.mixer)ex.mixer.update(dt);
+    if(avatar&&avatar.mixer)avatar.mixer.update(dt);
+    // 释放中的特效：翻页一次性播完，静态贴图展示2秒淡出
+    for(let i=casts.length-1;i>=0;i--){
+      const c=casts[i];c.t+=dt;
+      let finished=false;
+      if(c.static){
+        c.plane.quaternion.copy(camera.quaternion);
+        c.plane.material.opacity=Math.max(0,1-Math.max(0,c.t-1.2)/.8);
+        finished=c.t>=2;
+      }else{
+        const fi=c.t*c.fps;
+        if(fi>=c.frames)finished=true;
+        else{
+          const f=Math.floor(fi),col=c.grid[0],row=c.grid[1];
+          c.tex.offset.set((f%col)/col,(row-1-Math.floor(f/col))/row);
+          c.plane.scale.setScalar(.4+.9*(fi/c.frames));
+        }
+      }
+      if(finished){
+        scene.remove(c.plane);c.tex.dispose();c.plane.material.dispose();c.plane.geometry.dispose();
+        casts.splice(i,1);
+      }
+    }
     const d=player.position.distanceTo(ex.pos);
     if(!ex.active&&d<4.5)activate(ex);
     else if(ex.active&&d>5.5)deactivate(ex);
