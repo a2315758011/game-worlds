@@ -60,8 +60,8 @@ import { clone as skeletonClone } from './utils/SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
 // 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/bfc5e8e1826236c96e229ad0f18fa81788185c3e';
-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@bfc5e8e1826236c96e229ad0f18fa81788185c3e';
+const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/a2b14a1bce535ae04d8ca097ccc3651a61fd3c0d';
+const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@a2b14a1bce535ae04d8ca097ccc3651a61fd3c0d';
 async function fetchAsset(path){
   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
 }
@@ -123,6 +123,7 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
           let vfx=null;
           if(m.id==='blender-25-effects'){const gc=(it.grid||'6x5').split('x').map(Number);vfx={grid:gc,frames:it.frames||gc[0]*gc[1],fps:20,additive:false};}
           else if(m.id==='holokat-3d-world-effects')vfx={grid:[6,6],frames:36,fps:30,additive:true};
+          else if(m.id==='glow-wings-effects'){const gc=(it.grid||'5x1').split('x').map(Number);vfx={grid:gc,frames:it.frames||gc[0]*gc[1],fps:10,additive:true,upright:it.orient==='upright',frameSize:it.frameSize};}
           else if(m.id==='kenney-particle-pack'&&KENNEY_PICK.has(it.id))vfx=null;
           else if(m.id==='public-domain-alphas'&&(alphaCounter.n++)%15===0)vfx=null;
           else continue;
@@ -255,12 +256,20 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
         }else{
           mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
         }
-        const plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
+        // 按单帧真实宽高比定展示面，避免宽翅膀被拉成方形
+        const fs=ex._vfx&&ex._vfx.frameSize;const fa=fs?(fs[0]/fs[1]):1;
+        const pw=fa>=1?2.6:2.6*fa, ph=fa>=1?2.6/fa:2.6;
+        const plane=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),mat);
         if(ex._vfx){
-          // 翻页特效：平铺在展台面上、固定在世界坐标，像真实技能的地面效果，不随镜头转动
-          ex.flat=true;
-          plane.rotation.x=-Math.PI/2;
-          plane.position.y=.56;
+          // 翻页特效：立式（光翼等）面向镜头播放；地面式平铺在展台面上，不随镜头转动
+          if(ex._vfx.upright){
+            ex.billboard=true;
+            plane.position.y=1.7;
+          }else{
+            ex.flat=true;
+            plane.rotation.x=-Math.PI/2;
+            plane.position.y=.56;
+          }
         }else{
           // 静态贴图特效：保持面向镜头的展示牌
           ex.billboard=true;
@@ -421,9 +430,17 @@ function castEffect(ex){
     tex.repeat.set(1/ex.flip.grid[0],1/ex.flip.grid[1]);
     tex.offset.set(0,1-1/ex.flip.grid[1]);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfx.additive?THREE.AdditiveBlending:THREE.NormalBlending});
-    plane=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),mat);
-    plane.rotation.x=-Math.PI/2;
-    plane.position.set(pos.x,.06,pos.z);
+    const fs=ex._vfx.frameSize;const fa=fs?(fs[0]/fs[1]):1;
+    const pw=fa>=1?2.6:2.6*fa, ph=fa>=1?2.6/fa:2.6;
+    plane=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),mat);
+    if(ex._vfx.upright){
+      // 立式特效（光翼等）：在玩家面前竖立展开，面向镜头
+      plane.position.set(pos.x,.9+ph/2,pos.z);
+      plane.quaternion.copy(camera.quaternion);
+    }else{
+      plane.rotation.x=-Math.PI/2;
+      plane.position.set(pos.x,.06,pos.z);
+    }
     casts.push({plane,tex,grid:ex.flip.grid,frames:ex.flip.frames,fps:ex.flip.fps,t:0});
   }else{
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:ex._vfxDir==='public-domain-alphas'?THREE.AdditiveBlending:THREE.NormalBlending});
