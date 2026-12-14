@@ -454,6 +454,13 @@ canvas.addEventListener('pointerdown', e => {
   const col = Math.floor((e.clientX - r.left) / cell), row = Math.floor((e.clientY - r.top) / cell);
   if (col < 0 || col >= MC() || row < 0 || row >= MR()) return;
   const hit = G.blocks.find(b => b.col === col && b.row === row);
+  // 人机塔属于独立阵营：玩家不能选中、移动或拿来合成，避免误操作对方/队友阵容。
+  if (hit && hit.bot) {
+    G.sel = null;
+    toast(G.mp.coop ? '这是人机队友的塔，不能直接操作' : '这是对方的塔，不能选择或合成', 1500);
+    updateHud();
+    return;
+  }
   if (G.sel && G.sel.kind === 'pending' && !hit) {
     if (!canPlaceAt(col, row)) { toast('这里不能摆塔，只能摆在亮起的格子里', 1600); return; }
     // 放置待选方块
