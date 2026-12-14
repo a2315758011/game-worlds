@@ -64,6 +64,24 @@ export const TERRAIN = {
 };
 export const TERRAIN_WEIGHTS = [['grass', 40], ['forest', 25], ['water', 20], ['ore', 15]];
 
+// ---------- 阶段6：视觉皮肤（纯展示配置，程序化绘制用，不影响任何数值） ----------
+// 地形三层色（高光/基色/暗部）统一明暗体系，提升地形分层辨识度
+export const SKIN = {
+  terrain: {
+    grass:  { base: '#7fb851', hi: '#a8d47e', lo: '#5e9638' },
+    forest: { base: '#3f7a3f', hi: '#5d9c55', lo: '#2c5a2e' },
+    water:  { base: '#4d9ccf', hi: '#7cc3e8', lo: '#33709f' },
+    ore:    { base: '#9c8465', hi: '#c2ab88', lo: '#6f5c43' },
+  },
+  // 建筑统一底座配色：按职能分四类（资源产出/人口/奇观/军事），同色系环+底色
+  building: {
+    prod:   { ring: '#c9a23a', tint: '#f6e27a' }, // 资源产出系：金
+    pop:    { ring: '#8e5fc9', tint: '#c9a0e8' }, // 人口系：紫
+    wonder: { ring: '#e0a23a', tint: '#ffe9a8' }, // 奇观系：亮金
+    mil:    { ring: '#c94f3a', tint: '#f0917a' }, // 军事系：赤
+  },
+};
+
 export const RES = {
   food:  { name: '粮食', icon: '🌾' },
   wood:  { name: '木材', icon: '🪵' },

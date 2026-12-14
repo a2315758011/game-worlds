@@ -10,8 +10,8 @@ html,body{margin:0;height:100%}
 body{font-family:system-ui,'PingFang SC','Microsoft YaHei',sans-serif;background:linear-gradient(#2b3a4e,#1d2836 60%,#16202c);color:#eef3f8;overflow:hidden;user-select:none}
 #app{height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:6px 10px 10px}
 #hud{display:flex;flex-direction:column;gap:4px}
-#res-row{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:700}
-.chip{background:#ffffff14;border:1px solid #ffffff22;border-radius:10px;padding:3px 8px;display:flex;gap:4px;align-items:center}
+#res-row{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:13px;font-weight:700}
+.chip{background:#ffffff14;border:1px solid #ffffff22;border-radius:10px;padding:3px 7px;display:flex;gap:4px;align-items:center}
 .chip small{font-weight:400;opacity:.7;font-size:10px}
 #turn-chip{margin-left:auto}
 #pros-wrap{display:flex;align-items:center;gap:8px;font-size:12px}
@@ -19,19 +19,20 @@ body{font-family:system-ui,'PingFang SC','Microsoft YaHei',sans-serif;background
 #pros-fill{height:100%;width:0%;background:linear-gradient(90deg,#e8c34a,#f6e27a);border-radius:6px;transition:width .3s}
 #board-wrap{flex:1;display:grid;place-items:center;min-height:0}
 canvas{border-radius:12px;box-shadow:0 8px 30px #00000066;touch-action:none}
+#panel{display:flex;flex-direction:column;flex:none}
 #controls{display:flex;gap:10px;justify-content:center;padding:6px 0}
-#controls button{width:56px;height:48px;font-size:22px;border:0;border-radius:14px;background:#ffffff1c;color:#eef3f8;cursor:pointer;box-shadow:0 3px 0 #00000040}
+#controls button{flex:none;width:56px;height:48px;font-size:22px;border:0;border-radius:14px;background:#ffffff1c;color:#eef3f8;cursor:pointer;box-shadow:0 3px 0 #00000040;touch-action:manipulation}
 #controls button:active{transform:translateY(2px);box-shadow:none}
 #btn-drop{width:96px!important;background:#e8c34a!important;color:#3a2c05!important;font-size:18px!important;font-weight:800}
 #hand{display:flex;gap:8px;justify-content:center;min-height:64px;padding:2px 0}
-.card{width:64px;border-radius:10px;background:linear-gradient(#3d4f66,#2c3a4c);border:1px solid #ffffff2e;padding:4px;display:flex;flex-direction:column;align-items:center;font-size:11px;cursor:pointer;position:relative}
+.card{width:64px;min-height:64px;border-radius:10px;background:linear-gradient(#3d4f66,#2c3a4c);border:1px solid #ffffff2e;padding:4px;display:flex;flex-direction:column;align-items:center;font-size:11px;cursor:pointer;position:relative;touch-action:manipulation}
 .card.sel{outline:2px solid #f6e27a}
 .card .ic{font-size:22px}
 .card .cost{font-size:9px;opacity:.85}
 .card.r2{border-color:#7fb2ff88}.card.r3{border-color:#f6e27a}
 .card.dis{opacity:.45}
 #footer{display:flex;gap:6px;justify-content:center;padding-top:4px}
-#footer button{border:0;border-radius:12px;padding:9px 10px;background:#ffffff1c;color:#eef3f8;font-weight:700;font-size:13px;cursor:pointer;position:relative}
+#footer button{border:0;border-radius:12px;min-height:40px;min-width:40px;padding:8px 12px;background:#ffffff1c;color:#eef3f8;font-weight:700;font-size:13px;cursor:pointer;position:relative;touch-action:manipulation}
 #footer button:active{transform:translateY(1px)}
 .badge{position:absolute;top:-6px;right:-6px;background:#e05548;color:#fff;border-radius:10px;font-size:10px;padding:1px 6px}
 #modal-root{position:fixed;inset:0;display:none;place-items:center;background:#0b1118cc;z-index:50}
@@ -68,12 +69,25 @@ canvas{border-radius:12px;box-shadow:0 8px 30px #00000066;touch-action:none}
 .tut-img{font-size:44px;text-align:center;margin:8px 0}
 em.up{font-style:normal;color:#f6e27a;font-size:9px;vertical-align:super}
 .mkt-row{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#ffffff12;border-radius:10px;padding:7px 10px;margin:5px 0;font-size:13px}
-.mkt-row .mbtn{padding:6px 10px;font-size:12px;font-weight:700}
+.mkt-row .mbtn{padding:6px 12px;font-size:12px;font-weight:700;min-height:40px}
 .mkt-list{max-height:180px;overflow:auto}
 .modal h3{border-bottom:1px solid #ffffff22;padding-bottom:4px}
 .army-row{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#ffffff12;border-radius:10px;padding:8px 10px;margin:5px 0;font-size:13px}
 .army-row .aic{font-size:24px}
 #castle-num{font-weight:700;font-size:12px;white-space:nowrap}
+/* 横屏（手机横持）：HUD 压成一行，棋盘居左，控制/手牌/入口收进右侧竖面板 */
+@media (orientation:landscape) and (max-height:540px){
+  #app{max-width:920px;flex-direction:row;flex-wrap:wrap;gap:0 10px}
+  #hud{width:100%;flex-direction:row;align-items:center;gap:10px}
+  #res-row{flex:1;flex-wrap:wrap}
+  #pros-wrap{flex:1 1 180px}
+  #board-wrap{flex:1 1 300px;order:2;min-width:0}
+  #panel{order:3;width:196px;flex:none;justify-content:flex-start}
+  #controls{flex-wrap:wrap}
+  #footer{flex-wrap:wrap}
+  #footer button{flex:1 1 44%}
+  .modal{width:480px}
+}
 </style>
 </head>
 <body>
@@ -83,19 +97,21 @@ em.up{font-style:normal;color:#f6e27a;font-size:9px;vertical-align:super}
     <div id="pros-wrap"><span>🏛️ 繁荣</span><div id="pros-bar"><div id="pros-fill"></div></div><span id="pros-num">0/60</span><span id="castle-num">🏰20/20</span></div>
   </header>
   <div id="board-wrap"><canvas id="board"></canvas></div>
-  <div id="controls">
-    <button id="btn-left" aria-label="左移">←</button>
-    <button id="btn-rot" aria-label="旋转">⟳</button>
-    <button id="btn-right" aria-label="右移">→</button>
-    <button id="btn-drop" aria-label="落下">⬇ 放置</button>
-  </div>
-  <div id="hand"></div>
-  <div id="footer">
-    <button id="btn-research">🔬 研究</button>
-    <button id="btn-market">🏪 市场</button>
-    <button id="btn-army">⚔️ 军队</button>
-    <button id="btn-quests">📜 任务</button>
-    <button id="btn-meta">🎖️ 王国</button>
+  <div id="panel">
+    <div id="controls">
+      <button id="btn-left" aria-label="左移">←</button>
+      <button id="btn-rot" aria-label="旋转">⟳</button>
+      <button id="btn-right" aria-label="右移">→</button>
+      <button id="btn-drop" aria-label="落下">⬇ 放置</button>
+    </div>
+    <div id="hand"></div>
+    <div id="footer">
+      <button id="btn-research">🔬 研究</button>
+      <button id="btn-market">🏪 市场</button>
+      <button id="btn-army">⚔️ 军队</button>
+      <button id="btn-quests">📜 任务</button>
+      <button id="btn-meta">🎖️ 王国</button>
+    </div>
   </div>
 </div>
 <div id="modal-root"></div>

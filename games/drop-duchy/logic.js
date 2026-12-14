@@ -121,9 +121,11 @@ function landPiece(s) {
 function clearRows(s) {
   const ev = s.events;
   let cleared = 0;
+  const rows = []; // 阶段6：记录被消的行号（消行前位置），供 UI 播放消行动画
   // 自底向上扫描；每消一行，上方所有格子和建筑整体下移一行，再继续检查同一行（下移后可能又满）
   for (let r = ROWS - 1; r >= 0; r--) {
     while (r >= 0 && s.grid.slice(r * COLS, r * COLS + COLS).every(c => c)) {
+      rows.push(r);
       for (let c = 0; c < COLS; c++) {
         const cell = s.grid[idx(c, r)];
         const resKey = TERRAIN[cell.t].res;
@@ -144,7 +146,7 @@ function clearRows(s) {
   }
   if (cleared) {
     s.cleared = (s.cleared || 0) + cleared; // 阶段5：跨局累计消行统计
-    ev.push({ e: 'clear', n: cleared });
+    ev.push({ e: 'clear', n: cleared, rows }); // 阶段6：rows 供消行动画定位（事件封顶12条，不膨胀存档）
   }
 }
 

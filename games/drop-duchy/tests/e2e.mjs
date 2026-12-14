@@ -45,8 +45,27 @@ async function realDrop(page) {
   await page.waitForTimeout(180);
 }
 
+// 阶段6：布局与触控检查——控制栏/入口按钮触控目标≥40px、页面无溢出、棋盘完整可见
+async function checkLayout(page, tag) {
+  const m = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('#controls button, #footer button')];
+    const small = btns.filter(b => b.offsetWidth < 40 || b.offsetHeight < 40).map(b => b.id || b.textContent);
+    const br = document.querySelector('#board').getBoundingClientRect();
+    return {
+      small,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+      overflowY: document.documentElement.scrollHeight > window.innerHeight + 1,
+      board: br.width > 0 && br.height > 0 && br.right <= window.innerWidth + 1 && br.bottom <= window.innerHeight + 1,
+    };
+  });
+  ok(m.small.length === 0, `${tag} 触控目标均不小于40px${m.small.length ? '（过小：' + m.small.join(',') + '）' : ''}`);
+  ok(!m.overflowX && !m.overflowY, `${tag} 无溢出（控制栏/面板不遮挡不滚出）`);
+  ok(m.board, `${tag} 棋盘完整可见`);
+}
+
 // 阶段4：段末路线/事件/商店弹窗处理（全部真实点击）；有弹窗被处理返回 true
 let phase4RoutesClicked = 0;
+let routesSeen = 0, eventsSeen = 0; // 阶段6：补声明（原隐式全局变量，A8 循环遇到弹窗会抛 ReferenceError）
 async function clearPhase4Modal(page) {
   if (await page.locator('.route-card').count() >= 1) {
     phase4RoutesClicked++;
@@ -84,6 +103,7 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   await page.waitForTimeout(200);
   ok(await page.locator('#modal-root.show').count() === 0, '引导结束弹窗关闭');
   ok(await page.evaluate(() => localStorage.getItem('dd_tut_done') === '1'), '引导标记已存');
+  await checkLayout(page, '400×780'); // 阶段6：竖屏布局与触控检查
 
   console.log('E2E-A2b：议事厅（局外成长）面板');
   await page.locator('#btn-meta').click();
@@ -109,6 +129,11 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   await realDrop(page);
   ok(await page.evaluate((t) => window.__DD.state.turn === t + 3, turn0), '连续三块落至第4回合');
 
+  console.log('E2E-A3b：阶段6关键动画（落块触发，非阻塞叠加层）');
+  ok(await page.evaluate(() => window.__DD.debug.fx.total()) >= 1, '落块动画已真实触发');
+  ok(await page.evaluate(() => window.__DD.debug.fx.maxDur()) <= 300, '单次动画时长不超过300ms（不拖节奏）');
+  ok(await page.evaluate(() => window.__DD.state.phase) === 'play', '动画期间游戏状态与输入不受阻塞');
+
   console.log('E2E-A4：第3回合后真实抽牌弹窗');
   ok(await page.locator('.offer-card').count() === 3, '抽牌弹窗出现3张牌');
   await page.screenshot({ path: '/tmp/dd_03_offers.png' });
@@ -120,11 +145,17 @@ console.log('E2E-A（400×780）：加载与阵营选择');
   await page.waitForTimeout(300);
   // 若手牌全是行动牌，先真实用掉/等下一轮抽牌，直到手牌出现建筑牌或终局
   let buildEntered = false;
-  for (let round = 0; round < 30 && !buildEntered; round++) {
+  for (let round = 0; round < 60 && !buildEntered; round++) {
     // 先清弹窗/终局，再点手牌（弹窗开着会拦截点击）
     if (await clearPhase4Modal(page)) continue;
     if (await page.locator('.offer-card').count() === 3) {
-      await page.locator('#offer-skip').click();
+      // 优先真实点击建筑牌（全部跳过会让建造牌永不可达：行动牌开局时手牌恒为行动牌）；无建筑牌才跳过
+      const bIdx = await page.evaluate(() => {
+        const s = window.__DD.state;
+        return s.offers ? s.offers.findIndex(cid => window.__DD.data.CARDS[cid].type === 'building') : -1;
+      });
+      if (bIdx >= 0) await page.locator('.offer-card').nth(bIdx).click();
+      else await page.locator('#offer-skip').click();
       await page.waitForTimeout(150);
       continue;
     }
@@ -507,6 +538,8 @@ console.log('E2E-B（390×844）：第二视口回归');
   const turn0 = await page.evaluate(() => window.__DD.state.turn);
   await realDrop(page);
   ok(await page.evaluate(t => window.__DD.state.turn === t + 1, turn0), '390×844 下落块正常');
+  await checkLayout(page, '390×844'); // 阶段6：第二竖屏布局与触控检查
+  ok(await page.evaluate(() => window.__DD.debug.fx.total()) >= 1, '390×844 落块动画已触发');
   // 触控滑动落块（真实触控事件）
   const box = await page.locator('#board').boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2).catch(() => {});
@@ -517,6 +550,29 @@ console.log('E2E-B（390×844）：第二视口回归');
   const errs = await page.evaluate(() => window.__DD.debug.errors());
   ok(Array.isArray(errs) && errs.length === 0, `第二视口零报错（${errs.length}条）`);
   ok(pageErrors.length === 0, `第二视口无未捕获错误（${pageErrors.length}条）`);
+  if (pageErrors.length) console.log('  [errors]', pageErrors.slice(0, 3));
+  await page.close();
+}
+
+// ============ 流程C：844×390 横屏（阶段6：横竖屏均可玩） ============
+console.log('E2E-C（844×390 横屏）：横屏布局与可玩性');
+{
+  const { page, pageErrors } = await openGame({ width: 844, height: 390 });
+  ok(await page.locator('.faction-card').count() === 3, '横屏阵营选择正常渲染');
+  await page.locator('.faction-card[data-f="guild"]').click();
+  await page.waitForTimeout(300);
+  for (let i = 0; i < 3; i++) await page.locator('#tut-next').click(); // 新上下文引导重走
+  await page.waitForTimeout(200);
+  await checkLayout(page, '844×390 横屏');
+  await page.evaluate(() => window.__DD.debug.stopAuto());
+  const turn0 = await page.evaluate(() => window.__DD.state.turn);
+  await realDrop(page);
+  ok(await page.evaluate(t => window.__DD.state.turn === t + 1, turn0), '横屏下落块正常');
+  ok(await page.evaluate(() => window.__DD.debug.fx.total()) >= 1, '横屏落块动画已触发');
+  await page.screenshot({ path: '/tmp/dd_08_landscape.png' });
+  const errs = await page.evaluate(() => window.__DD.debug.errors());
+  ok(Array.isArray(errs) && errs.length === 0, `横屏零报错（${errs.length}条）`);
+  ok(pageErrors.length === 0, `横屏无未捕获错误（${pageErrors.length}条）`);
   if (pageErrors.length) console.log('  [errors]', pageErrors.slice(0, 3));
   await page.close();
 }

@@ -1,11 +1,13 @@
 // main.js — 方块公国：渲染/输入/音效/存档（逻辑全在 logic.js）
 import * as L from './logic.js';
-import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS, META_PERKS, LONG_QUESTS, ACHIEVEMENTS, UNLOCKS } from './data.js';
+import { COLS, ROWS, TARGET, MAX_TURNS, TERRAIN, RES, BUILDINGS, CARDS, RESEARCH, FACTIONS, SHAPES, SHAPE_KEYS, MARKET, UNITS, SIEGE, REGIONS, ROUTES, EVENTS, SHOP, BOSS, META_PERKS, LONG_QUESTS, ACHIEVEMENTS, UNLOCKS, SKIN } from './data.js';
 
 // ---------- 报错上报钩子（稳定观察用） ----------
 window.__DD_ERRORS = window.__DD_ERRORS || [];
 function reportErr(msg) {
-  window.__DD_ERRORS.push({ t: Date.now(), msg: String(msg).slice(0, 300) });
+  msg = String(msg);
+  if (/ResizeObserver loop/i.test(msg)) return; // 浏览器良性告警（下一帧补发通知），不入错误账
+  window.__DD_ERRORS.push({ t: Date.now(), msg: msg.slice(0, 300) });
   if (window.__DD_ERRORS.length > 50) window.__DD_ERRORS.shift();
   try { localStorage.setItem('dd_errlog', JSON.stringify(window.__DD_ERRORS.slice(-20))); } catch (e) {}
 }
@@ -95,7 +97,27 @@ function renderHUD() {
   $('castle-num').style.color = S.castleHp <= SIEGE.castle_hp * 0.35 ? '#e05548' : '';
 }
 
-// ---------- 棋盘渲染 ----------
+// ---------- 阶段6：关键动画（落块/消行/建造/战斗） ----------
+// 纯视觉叠加层：不修改任何游戏状态、不阻塞输入（单次时长 ≤300ms，铁律）
+const FX = [];
+let FX_TOTAL = 0, FX_MAXDUR = 0, fxRaf = null;
+function fxProgress(f) { return Math.min(1, (performance.now() - f.t0) / f.dur); }
+function addFx(fx) {
+  if (fx.dur > 300) fx.dur = 300; // 单次动画不拖节奏
+  fx.t0 = performance.now();
+  FX.push(fx); FX_TOTAL++;
+  if (fx.dur > FX_MAXDUR) FX_MAXDUR = fx.dur;
+  if (!fxRaf) fxRaf = requestAnimationFrame(fxTick);
+}
+function fxTick() {
+  fxRaf = null;
+  const now = performance.now();
+  for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 >= FX[i].dur) FX.splice(i, 1);
+  if (S) renderBoard();
+  if (FX.length) fxRaf = requestAnimationFrame(fxTick);
+}
+
+// ---------- 棋盘渲染（阶段6程序化视觉：地形分层纹理 + 建筑统一底座） ----------
 const cv = $('board'), ctx = cv.getContext('2d');
 let CELL = 36;
 function fitCanvas() {
@@ -113,47 +135,145 @@ addEventListener('resize', () => { fitCanvas(); renderBoard(); });
 // 手牌渲染/弹窗开关等布局变化不触发 window resize，用 ResizeObserver 跟随棋盘容器
 if (window.ResizeObserver) new ResizeObserver(() => { fitCanvas(); if (S) renderBoard(); }).observe($('board-wrap'));
 
+// 确定性伪随机（纹理细节同格每次绘制一致，不消耗游戏 RNG）
+function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+// 地形格：底色渐变 + 专属纹理 + 统一顶光/底影，强化四地形分层辨识
+function drawTerrain(x, y, t, alpha = 1) {
+  const skin = SKIN.terrain[t];
+  ctx.globalAlpha = alpha;
+  const g = ctx.createLinearGradient(x, y, x, y + CELL);
+  g.addColorStop(0, skin.hi); g.addColorStop(0.45, skin.base); g.addColorStop(1, skin.lo);
+  ctx.fillStyle = g;
+  ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+  const h = hash2(x, y);
+  ctx.lineWidth = 1;
+  if (t === 'grass') { // 草叶
+    ctx.strokeStyle = skin.hi;
+    for (let i = 0; i < 3; i++) {
+      const gx = x + CELL * (0.22 + 0.26 * ((h + i * 0.37) % 1)), gy = y + CELL * (0.55 + 0.3 * ((h * 1.7 + i * 0.53) % 1));
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 1.5, gy - CELL * 0.16); ctx.stroke();
+    }
+  } else if (t === 'forest') { // 针叶树
+    const cx = x + CELL / 2, cy = y + CELL * 0.42, s = CELL * 0.24;
+    ctx.fillStyle = skin.lo;
+    ctx.beginPath(); ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s * 0.85, cy + s * 0.65); ctx.lineTo(cx - s * 0.85, cy + s * 0.65); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5b4630'; ctx.fillRect(cx - s * 0.15, cy + s * 0.6, s * 0.3, s * 0.55);
+  } else if (t === 'water') { // 波纹
+    ctx.strokeStyle = skin.hi;
+    for (let i = 0; i < 2; i++) {
+      const wy = y + CELL * (0.36 + i * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(x + CELL * 0.18, wy);
+      ctx.quadraticCurveTo(x + CELL * 0.38, wy - 3, x + CELL * 0.58, wy);
+      ctx.quadraticCurveTo(x + CELL * 0.78, wy + 3, x + CELL * 0.94, wy);
+      ctx.stroke();
+    }
+  } else if (t === 'ore') { // 矿晶
+    const cx = x + CELL * (0.38 + h * 0.24), cy = y + CELL * 0.5, s = CELL * 0.17;
+    ctx.beginPath(); ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s, cy); ctx.lineTo(cx, cy + s); ctx.lineTo(cx - s, cy); ctx.closePath();
+    ctx.fillStyle = skin.hi; ctx.fill();
+    ctx.strokeStyle = skin.lo; ctx.stroke();
+  }
+  // 统一明暗体系：顶部高光 + 底部落影
+  ctx.fillStyle = '#ffffff26'; ctx.fillRect(x + 1, y + 1, CELL - 2, 3);
+  ctx.fillStyle = '#00000030'; ctx.fillRect(x + 1, y + CELL - 4, CELL - 2, 3);
+  ctx.globalAlpha = 1;
+}
+
+// 建筑格：统一圆角底座（按职能配色环）+ 图标，配色体系一致
+function bStyle(bid) {
+  const def = BUILDINGS[bid];
+  if (def.unit) return SKIN.building.mil;
+  if (def.prod && def.prod.pop) return SKIN.building.pop;
+  if (def.pros >= 15) return SKIN.building.wonder;
+  return SKIN.building.prod;
+}
+function drawBuilding(x, y, bid) {
+  const st = bStyle(bid), inset = 2, rad = 6, w = CELL - inset * 2;
+  ctx.beginPath();
+  ctx.moveTo(x + inset + rad, y + inset);
+  ctx.arcTo(x + inset + w, y + inset, x + inset + w, y + inset + w, rad);
+  ctx.arcTo(x + inset + w, y + inset + w, x + inset, y + inset + w, rad);
+  ctx.arcTo(x + inset, y + inset + w, x + inset, y + inset, rad);
+  ctx.arcTo(x + inset, y + inset, x + inset + w, y + inset, rad);
+  ctx.closePath();
+  ctx.fillStyle = '#2c3a4a'; ctx.fill();
+  ctx.fillStyle = st.tint + '30'; ctx.fill(); // 职能色淡染
+  ctx.lineWidth = 2; ctx.strokeStyle = st.ring; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `${Math.floor(CELL * 0.56)}px serif`;
+  ctx.fillText(BUILDINGS[bid].icon, x + CELL / 2, y + CELL / 2 + 1);
+  ctx.lineWidth = 1;
+}
+
+// 动画叠加层（在状态绘制之上，不遮挡交互——画布点击按格子坐标，不受叠加影响）
+function drawFx() {
+  for (const f of FX) {
+    const inv = 1 - fxProgress(f);
+    if (f.type === 'land' && f.cells) { // 落块：落点白闪
+      ctx.fillStyle = `rgba(255,255,255,${(0.4 * inv).toFixed(3)})`;
+      for (const [c, r] of f.cells) { if (r >= 0) ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2); }
+    } else if (f.type === 'clear') { // 消行：行闪渐隐
+      for (const row of f.rows) {
+        const g = ctx.createLinearGradient(0, row * CELL, 0, (row + 1) * CELL);
+        g.addColorStop(0, `rgba(255,255,255,${(0.7 * inv).toFixed(3)})`);
+        g.addColorStop(1, `rgba(255,240,160,${(0.3 * inv).toFixed(3)})`);
+        ctx.fillStyle = g; ctx.fillRect(0, row * CELL, COLS * CELL, CELL);
+      }
+    } else if (f.type === 'build') { // 建造：扩散方环
+      const cx = f.c * CELL + CELL / 2, cy = f.r * CELL + CELL / 2, s = CELL * (0.5 + 0.8 * fxProgress(f));
+      ctx.strokeStyle = `rgba(246,226,122,${(0.9 * inv).toFixed(3)})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(cx - s / 2, cy - s / 2, s, s);
+      ctx.lineWidth = 1;
+    } else if (f.type === 'battle') { // 战斗：胜金闪 / 败红闪（红闪带震屏，偏移在 renderBoard 内）
+      ctx.fillStyle = f.win ? `rgba(246,226,122,${(0.15 * inv).toFixed(3)})` : `rgba(224,85,72,${(0.22 * inv).toFixed(3)})`;
+      ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+    } else if (f.type === 'combo') { // 组合：金框脉冲
+      ctx.strokeStyle = `rgba(246,226,122,${(0.8 * inv).toFixed(3)})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, COLS * CELL - 3, ROWS * CELL - 3);
+      ctx.lineWidth = 1;
+    }
+  }
+}
+
 function renderBoard() {
   if (!S) return;
+  // 战斗败北震屏偏移（仅视觉，不改坐标）
+  let ox = 0, oy = 0;
+  for (const f of FX) if (f.type === 'battle' && !f.win) {
+    const p = fxProgress(f);
+    ox += Math.sin(p * 48) * (1 - p) * 4; oy += Math.cos(p * 36) * (1 - p) * 3;
+  }
   ctx.clearRect(0, 0, COLS * CELL, ROWS * CELL);
+  ctx.save(); ctx.translate(ox, oy);
   // 底色
-  ctx.fillStyle = '#22303f'; ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
-  // 网格与领地
+  ctx.fillStyle = '#1c2733'; ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+  // 空格凹槽 + 领地格程序化地形
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const x = c * CELL, y = r * CELL, cell = S.grid[L.idx(c, r)];
-    ctx.fillStyle = '#2c3c4e';
+    ctx.fillStyle = '#26313f';
     ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-    if (cell) {
-      ctx.fillStyle = TERRAIN[cell.t].color;
-      ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-      ctx.fillStyle = '#00000022';
-      ctx.fillRect(x + 1, y + CELL - 5, CELL - 2, 4);
-    }
-    ctx.strokeStyle = '#ffffff10';
+    ctx.strokeStyle = '#ffffff0d';
     ctx.strokeRect(x + 0.5, y + 0.5, CELL - 1, CELL - 1);
+    if (cell) drawTerrain(x, y, cell.t, 1);
   }
-  // 建筑
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const b of S.buildings) {
-    ctx.font = `${Math.floor(CELL * 0.62)}px serif`;
-    ctx.fillText(BUILDINGS[b.bid].icon, b.c * CELL + CELL / 2, b.r * CELL + CELL / 2);
-  }
+  // 建筑（统一底座）
+  for (const b of S.buildings) drawBuilding(b.c * CELL, b.r * CELL, b.bid);
   if (S.phase === 'play' && S.piece) {
     const drop = L.ghostRow(S);
     // 幽灵预览
-    for (const [c, r] of S.piece.cells) {
-      ctx.fillStyle = TERRAIN[S.piece.t].color + '44';
-      ctx.fillRect(c * CELL + 2, (r + drop) * CELL + 2, CELL - 4, CELL - 4);
-    }
+    for (const [c, r] of S.piece.cells) drawTerrain(c * CELL, (r + drop) * CELL, S.piece.t, 0.38);
     // 下落块
     for (const [c, r] of S.piece.cells) {
       if (r < 0) continue;
       const x = c * CELL, y = r * CELL;
-      ctx.fillStyle = TERRAIN[S.piece.t].color;
-      ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-      ctx.fillStyle = '#ffffff33';
+      drawTerrain(x, y, S.piece.t, 1);
+      ctx.fillStyle = '#ffffff40';
       ctx.fillRect(x + 1, y + 1, CELL - 2, 4);
-      ctx.strokeStyle = '#ffffff66'; ctx.strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3);
+      ctx.strokeStyle = '#ffffffaa'; ctx.strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3);
     }
   }
   // 建造模式高亮空格
@@ -167,6 +287,8 @@ function renderBoard() {
       if (ok) { ctx.fillStyle = isDemolish ? '#e0554855' : '#f6e27a33'; ctx.fillRect(c * CELL + 2, r * CELL + 2, CELL - 4, CELL - 4); }
     }
   }
+  ctx.restore();
+  drawFx();
 }
 
 // ---------- 手牌 ----------
@@ -213,30 +335,33 @@ cv.addEventListener('pointerdown', e => {
   if (!S || buildSel < 0 || S.phase !== 'play') return;
   const rect = cv.getBoundingClientRect();
   const c = Math.floor((e.clientX - rect.left) / CELL), r = Math.floor((e.clientY - rect.top) / CELL);
+  const pre = { build: { c, r } };
   const ok = L.playCard(S, buildSel, { c, r });
-  if (ok) { buildSel = -1; afterAction(); }
+  if (ok) { buildSel = -1; afterAction(pre); }
   else SFX.err();
 });
 
-function afterAction() {
-  playEvents();
+function afterAction(pre) {
+  playEvents(pre);
   save(); renderHUD(); renderHand(); renderBoard();
   checkEnd();
 }
 
-// ---------- 事件音效 ----------
-function playEvents() {
+// ---------- 事件音效与动画 ----------
+// pre：落块/建造前捕获的信息（{cells} 落点 / {build} 建造格），供动画定位
+function playEvents(pre) {
   for (const ev of S.events) {
-    if (ev.e === 'land') SFX.drop();
-    else if (ev.e === 'clear') SFX.clear(ev.n);
-    else if (ev.e === 'build') SFX.build();
+    if (ev.e === 'land') { SFX.drop(); addFx({ type: 'land', cells: pre && pre.cells, dur: 180 }); }
+    else if (ev.e === 'clear') { SFX.clear(ev.n); addFx({ type: 'clear', rows: ev.rows || [], dur: 280 }); }
+    else if (ev.e === 'build') { SFX.build(); if (pre && pre.build) addFx({ type: 'build', c: pre.build.c, r: pre.build.r, dur: 260 }); }
     else if (ev.e === 'research') SFX.research();
     else if (ev.e === 'quest') SFX.quest();
-    else if (ev.e === 'combo') SFX.combo();
+    else if (ev.e === 'combo') { SFX.combo(); addFx({ type: 'combo', dur: 250 }); }
     else if (ev.e === 'market') SFX.coin();
     else if (ev.e === 'merge') SFX.merge();
     else if (ev.e === 'siege') {
       SFX.siege(ev.win);
+      addFx({ type: 'battle', win: ev.win, dur: 300 });
       toast(ev.win ? `⚔️ 击退第${ev.wave}波敌军！+${SIEGE.win_pros}繁荣` : `🏰 城堡受损 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
     }
     else if (ev.e === 'routes') SFX.route();
@@ -244,14 +369,22 @@ function playEvents() {
     else if (ev.e === 'event_done') { if (ev.text) toast(ev.text); }
     else if (ev.e === 'ambush') {
       SFX.siege(ev.win);
+      addFx({ type: 'battle', win: ev.win, dur: 300 });
       toast(ev.win ? `🗡️ 伏击战告捷！我军${ev.pPow} vs 敌军${ev.ePow}` : `🗡️ 伏击战失利 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
     }
     else if (ev.e === 'boss') {
       SFX.boss(ev.win);
+      addFx({ type: 'battle', win: ev.win, dur: 300 });
       toast(ev.win ? `👹 击败${BOSS.name}！通关！` : `👹 ${BOSS.name}击破城墙 -${ev.dmg}（敌军${ev.ePow} vs 我军${ev.pPow}）`);
     }
   }
   S.events = [];
+}
+
+// 落块前捕获：当前方块格子（供落块动画定位）
+function capturePiece() {
+  if (!S || !S.piece) return null;
+  return { cells: S.piece.cells.map(([c, r]) => [c, r]) };
 }
 
 // ---------- 回合推进 ----------
@@ -259,8 +392,9 @@ function doStep() {
   if (!S || S.phase !== 'play' || S.offers || $('modal-root').classList.contains('show')) return;
   if (S.routeChoice) { showRoutes(); return; }
   if (S.pendingEvent) { showEvent(); return; }
+  const pre = capturePiece();
   L.stepDown(S);
-  playEvents();
+  playEvents(pre);
   save(); renderHUD(); renderBoard(); renderHand();
   if (S.offers) showOffers();
   if (S.routeChoice) { showRoutes(); return; }
@@ -272,8 +406,9 @@ function playerDrop() {
   if (!S || S.phase !== 'play' || $('modal-root').classList.contains('show')) return;
   if (S.routeChoice) { showRoutes(); return; }
   if (S.pendingEvent) { showEvent(); return; }
+  const pre = capturePiece();
   L.hardDrop(S);
-  playEvents();
+  playEvents(pre);
   save(); renderHUD(); renderBoard(); renderHand();
   if (S.offers) showOffers();
   if (S.routeChoice) { showRoutes(); return; }
@@ -687,5 +822,7 @@ window.__DD = {
     // 阶段5测试夹具：只做跨局勋章资源准备（与 debug.grant 同口径），面板交互仍走真实点击
     grantMedals: n => { META.currency += n; saveMeta(); },
     get meta() { return META; },
+    // 阶段6动画观测：count 当前活跃数 / total 累计触发数 / maxDur 历史最大时长(ms)
+    fx: { count: () => FX.length, total: () => FX_TOTAL, maxDur: () => FX_MAXDUR },
   },
 };
