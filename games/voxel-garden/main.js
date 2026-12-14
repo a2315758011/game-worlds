@@ -1949,6 +1949,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 /* 双指捏合缩放 + 双指拖动调视角；🔒锁定后不可调 */
 const activePointers = new Map();
 let pinch = null;
+let midDrag = null; // 电脑版：按住鼠标中键拖动旋转视角
 let camLocked = localStorage.getItem('vg_cam_locked') === '1';
 function startPinch() {
   const pts = [...activePointers.values()];
@@ -1976,7 +1977,16 @@ renderer.domElement.addEventListener('wheel', e => {
   fitCamera();
 }, { passive: false });
 
+// 拦掉浏览器中键默认行为（自动滚动等），避免干扰按住中键拖动旋转
+renderer.domElement.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+renderer.domElement.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+
 renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button === 1) { // 电脑版：按住鼠标中键（滚轮键）拖动 = 旋转视角
+    e.preventDefault();
+    midDrag = { x: e.clientX, y: e.clientY };
+    return;
+  }
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size >= 2) { if (!camLocked) startPinch(); return; }
   if (!game || game.state !== 'playing') return;
@@ -2015,11 +2025,23 @@ renderer.domElement.addEventListener('pointerdown', e => {
 
 // 手指按住划过的地方，阳光也收走；双指捏合时走调视角逻辑
 renderer.domElement.addEventListener('pointermove', e => {
+  if (midDrag) { // 电脑版中键拖拽旋转：跟手方向与双指拖拽一致
+    if (!camLocked) {
+      let dx = e.clientX - midDrag.x, dy = e.clientY - midDrag.y;
+      if (fsState === 2) { const t = dx; dx = dy; dy = -t; } // 强制横屏时屏幕轴与画布轴互换
+      view.yaw -= dx * 0.0035;
+      view.pitch -= dy * 0.0035;
+      fitCamera();
+    }
+    midDrag = { x: e.clientX, y: e.clientY };
+    return;
+  }
   if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && activePointers.size >= 2) { updatePinch(); return; }
   if (dragging && game && game.state === 'playing') collectSunsNear(e, 0.9);
 });
 const stopDrag = e => {
+  midDrag = null;
   if (e && e.pointerId != null) activePointers.delete(e.pointerId);
   if (activePointers.size < 2) pinch = null;
   dragging = activePointers.size > 0;
