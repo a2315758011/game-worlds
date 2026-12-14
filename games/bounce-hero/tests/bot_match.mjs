@@ -155,6 +155,46 @@ const auraResult = await page.evaluate(() => {
 });
 ok(auraResult.playerDelta > auraResult.botDelta * 1.1, 'AI 时魔只减速 AI 怪，不减速玩家怪', JSON.stringify(auraResult));
 
+// 3d. 同一波战场事件同时作用于两条路线，AI 增援必须从 AI 路线入口出现。
+const eventProbe = await page.evaluate(() => {
+  const G = window.__G;
+  window.__qaEventBackup = {
+    monsters: G.monsters, waveQueue: G.waveQueue, waveEvents: G.waveEvents,
+    spawnT: G.spawnT, screen: G.screen, over: G.mp.over, oppLife: G.mp.oppLife, codex: G.codex,
+  };
+  G.screen = 'playing'; G.mp.over = false; G.mp.oppLife = 1000;
+  G.waveQueue = []; G.spawnT = 0;
+  const make = (id, botSide) => ({ id, etype: 'grunt', botSide, col: 1, y: 1, dist: 1, speed: 1, hp: 10000, maxHp: 10000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, affixes: [], stunT: 0, boss: false, stealthed: false });
+  G.monsters = [make('qa-player-event', false), make('qa-bot-event', true)];
+  G.waveEvents = [{ at: 0, id: 'rage' }, { at: 0, id: 'reinforce' }];
+  return true;
+});
+ok(eventProbe === true, '准备双方战场事件隔离探针');
+await page.waitForTimeout(150);
+const eventResult = await page.evaluate(() => {
+  const G = window.__G;
+  const player = G.monsters.find(m => m.id === 'qa-player-event');
+  const bot = G.monsters.find(m => m.id === 'qa-bot-event');
+  const botAdds = G.monsters.filter(m => m.botSide && m.id !== 'qa-bot-event');
+  const playerAdds = G.monsters.filter(m => !m.botSide && m.id !== 'qa-player-event');
+  const result = {
+    playerRage: player?._evRage || 0,
+    botRage: bot?._evRage || 0,
+    botAdds: botAdds.length,
+    playerAdds: playerAdds.length,
+    botEntryValid: botAdds.length === 3 && botAdds.every(m => m.y >= 0),
+  };
+  const old = window.__qaEventBackup;
+  if (old) {
+    G.monsters = old.monsters; G.waveQueue = old.waveQueue; G.waveEvents = old.waveEvents;
+    G.spawnT = old.spawnT; G.screen = old.screen; G.mp.over = old.over; G.mp.oppLife = old.oppLife; G.codex = old.codex;
+    delete window.__qaEventBackup;
+  }
+  return result;
+});
+ok(eventResult.playerRage > 0 && eventResult.botRage > 0, '同一波狂暴事件同时影响玩家与 AI 怪', JSON.stringify(eventResult));
+ok(eventResult.botAdds === 3 && eventResult.playerAdds === 3 && eventResult.botEntryValid, '增援事件双方各生成3只，AI增援从AI路线入口出现', JSON.stringify(eventResult));
+
 // 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命.
 const leakBefore = await page.evaluate(() => {
   const G = window.__G;
