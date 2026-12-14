@@ -2345,10 +2345,10 @@ function animate() {
         if (e.throwT <= 0) e.model.userData.head.rotation.x = 0;
       }
     }
-    if (p.type === 'wallnut' && e.model.userData.setDamageStage) {
-      // 损伤表现：血量三档裂纹（完好→裂纹→快碎），替代旧版整体变矮
-      const r = p.hp / p.maxHp;
-      e.model.userData.setDamageStage(r > 0.66 ? 0 : r > 0.4 ? 1 : r > 0.15 ? 2 : 3);
+    if (p.type === 'wallnut') {
+      // 损伤表现：血量越低整体越矮、慢慢沉进地里（用户指定要变矮，不用裂纹），下限0.05防归零穿模
+      const r = Math.max(0.05, p.hp / p.maxHp);
+      e.model.scale.y = (e.base || 1) * r;
     }
     if (p.type === 'potatomine' && e.model.userData.setActivated) {
       // 引信激活：收起尖刺、身体鼓起（一次性状态切换）
