@@ -1,3 +1,6 @@
+2026-12-14 | GPT-6 | 新内容 | Gobkit 四套 CC0 资源正式镜像入 game-assets：恐龙 10、昆虫 60、兽人 8，共 78 个 GLB，新增永久编号 3848–3925；包含 1,364 段独立动画，骨架分别为 13/16/24 骨骼；四个原始 ZIP 与 78 个 GLB 均完成 SHA-256 核验。game-assets 提交 493b0909dc6bb9b1dfe4de2dcfdc642506e33ef4。
+2026-12-14 | GPT-6 | 测试验收 | Gobkit 78/78 GLB 解析通过，78 个模型均有网格与蒙皮；Three.js r160 + GLTFLoader + AnimationMixer 逐段播放 1,364/1,364 通过，0 失败；官方动作名与二进制逐项核对，GolofaBeetle 多出的 8 段也已保留并标记未分类。
+2026-12-14 | GPT-6 | 引擎兼容性 | 本机检测到 Cocos Creator 3.8.6；直接打开隔离测试项目时编辑器进入 Cocos Developer Login 门禁，未输入或读取账户凭据，未宣称 Cocos 导入通过。官方 Creator 3.8 文档支持 glTF/GLB；待可用编辑器会话后完成实际导入验证。
 2026-12-14 | GPT-6 | 测试验收 | 补充二进制完整性证据：中央公开仓库 KinemIQ/Polyy/EvonX 共 65/65 个原始 GLB 文件存在、大小与 SHA-256 全部匹配 manifest；KinemIQ/Polyy 52/52 个 headless QA 副本的 animations/nodes/skins/accessors/bufferViews 与原始 GLB 结构一致。Rokoko 私有缓存 43/43 项（3 个原始 ZIP、5 个预览 GLB、35 个 ZIP 内 FBX）大小与 SHA-256 全部通过。
 2026-12-14 | GPT-6 | 测试验收 | 重新执行中央动作库完整 GLTFLoader + AnimationMixer 审计：KinemIQ 35/35（66 骨骼，独立动作文件与 mannequin 配对）、Polyy 80/80（16 角色 × 5 动作）、EvonX 12/12（24 骨骼）全部通过；EvonX 合并包额外 12/12 通过。所有动作轨道绑定完整且姿态变化。新增机器可读报告 game-assets/qa/2026-12-14-animation-import.json。
 2026-12-14 | GPT-6 | 许可与归档 | Rokoko 官方 Weapons、WalkCycles、Eric Jacobus 共 35 个 FBX 已在本机私有缓存完成重定向与 35/35 播放验证（23 骨骼、19 骨骼映射、30 FPS 导出）；因官方商业使用许可不等同于公开再分发许可，未上传 public game-assets，保留在 _private-assets/rokoko-motion-library-35，等待明确再分发授权或私有中央仓库方案。
