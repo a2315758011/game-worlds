@@ -19,7 +19,32 @@ let regItems = null; // 中央仓库 GLB 清单（内存缓存本次会话）
 let ownedIds = new Set();
 let shown = 0; // 当前已渲染卡片数
 let filterText = '';
+let hubTab = 'all'; // all | hist | fav
 let io = null; // IntersectionObserver：进屏才渲染缩略图
+
+// ---------- 历史 / 收藏（本机 localStorage） ----------
+const LS_HIST = 'gw3d_hub_hist';
+const LS_FAV = 'gw3d_hub_favs';
+const HIST_MAX = 60;
+function lsIds(key) { try { const a = JSON.parse(localStorage.getItem(key)); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+function saveIds(key, arr) { try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {} }
+function addHistory(id) {
+  const arr = lsIds(LS_HIST).filter(x => x !== id);
+  arr.unshift(id);
+  saveIds(LS_HIST, arr.slice(0, HIST_MAX));
+}
+function toggleFav(id) {
+  const arr = lsIds(LS_FAV);
+  const i = arr.indexOf(id);
+  if (i >= 0) arr.splice(i, 1); else arr.unshift(id);
+  saveIds(LS_FAV, arr);
+  return i < 0;
+}
+function itemsByIds(ids) {
+  if (!regItems) return [];
+  const map = new Map(regItems.map(it => [String(it.asset_id), it]));
+  return ids.map(id => map.get(id)).filter(Boolean);
+}
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -205,17 +230,37 @@ function renderUnlock(body) {
 }
 
 function visibleItems() {
+  if (hubTab === 'hist') return itemsByIds(lsIds(LS_HIST));
+  if (hubTab === 'fav') return itemsByIds(lsIds(LS_FAV));
   const t = filterText.trim().toLowerCase();
   if (!t) return regItems;
   return regItems.filter(it => (it.name || '').toLowerCase().includes(t) || String(it.asset_id).includes(t) || (it.pack || '').toLowerCase().includes(t));
 }
 
+function paintTabs(body) {
+  body.querySelectorAll('#hubTabs button').forEach(b => {
+    const on = b.dataset.tab === hubTab;
+    b.style.background = on ? '#79d887' : '#fff';
+    b.style.color = on ? '#fff' : '#40536a';
+    b.style.border = '1px solid ' + (on ? '#79d887' : '#cbd5dd');
+    b.style.fontWeight = on ? '700' : '400';
+  });
+}
+
 function renderGrid(body) {
   shown = 0;
   body.innerHTML = '<input id="hubFilter" type="text" placeholder="搜名字 / 编号 / 资源包" style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px;margin-bottom:8px">'
+    + '<div id="hubTabs" style="display:flex;gap:6px;margin-bottom:8px">'
+    + '<button type="button" data-tab="hist" style="flex:1;padding:5px 0;border-radius:8px;font-size:12px;cursor:pointer">🕘 历史</button>'
+    + '<button type="button" data-tab="fav" style="flex:1;padding:5px 0;border-radius:8px;font-size:12px;cursor:pointer">⭐ 收藏</button>'
+    + '</div>'
     + '<div id="hubGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px"></div>'
     + '<div id="hubMore" style="text-align:center;padding:8px;font-size:11px;color:#8aa0ae"></div>';
   body.querySelector('#hubFilter').oninput = e => { filterText = e.target.value; renderGrid(body); setTimeout(() => { const f = body.querySelector('#hubFilter'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 0); };
+  body.querySelectorAll('#hubTabs button').forEach(b => {
+    b.onclick = () => { hubTab = (hubTab === b.dataset.tab) ? 'all' : b.dataset.tab; renderGrid(body); };
+  });
+  paintTabs(body);
   appendCards(body);
   body.querySelector('#hubGrid').onscroll = null;
   body.querySelector('#hubMore').onclick = () => appendCards(body);
@@ -236,16 +281,33 @@ function appendCards(body) {
   if (!grid) return;
   const list = visibleItems();
   const slice = list.slice(shown, shown + PAGE);
-  if (!slice.length) { if (!shown) grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#8aa0ae;font-size:12px;padding:20px 0">没找到匹配的模型</div>'; return; }
+  if (!slice.length) {
+    if (!shown) {
+      const tip = hubTab === 'fav' ? '还没有收藏，点卡片左上角的 ☆ 收藏模型'
+        : hubTab === 'hist' ? '还没有使用记录，取用过的模型会出现在这里'
+        : '没找到匹配的模型';
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#8aa0ae;font-size:12px;padding:20px 0">' + tip + '</div>';
+    }
+    return;
+  }
+  const favSet = new Set(lsIds(LS_FAV));
   slice.forEach(it => {
     const owned = ownedIds.has(String(it.asset_id));
+    const fav = favSet.has(String(it.asset_id));
     const card = document.createElement('div');
     card.__hubItem = it;
     card.style.cssText = 'background:#fff;border:1px solid #e3ecdf;border-radius:10px;padding:5px;cursor:pointer;text-align:center;position:relative';
     card.innerHTML = '<div style="width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#f4f7e8;border-radius:7px;overflow:hidden">'
       + '<img style="max-width:100%;max-height:100%" alt="">'
-      + (owned ? '<span style="position:absolute;top:7px;right:7px;background:#79d887;color:#fff;border-radius:7px;font-size:10px;padding:1px 5px">已入包</span>' : '')
+      + '<span class="hubFav" style="position:absolute;top:4px;left:4px;background:#ffffffd9;border-radius:7px;font-size:13px;line-height:1;padding:2px 4px;cursor:pointer">' + (fav ? '⭐' : '☆') + '</span>'
+      + (owned ? '<span class="hubOwned" style="position:absolute;top:7px;right:7px;background:#79d887;color:#fff;border-radius:7px;font-size:10px;padding:1px 5px">已入包</span>' : '')
       + '</div><div style="font-size:10px;color:#40536a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + esc(it.name) + ' #' + esc(it.asset_id) + '">' + esc(it.name) + '</div>';
+    card.querySelector('.hubFav').onclick = e => {
+      e.stopPropagation();
+      const on = toggleFav(String(it.asset_id));
+      e.target.textContent = on ? '⭐' : '☆';
+      if (hubTab === 'fav') renderGrid(body);
+    };
     card.onclick = () => pick(it, card);
     grid.appendChild(card);
     io.observe(card);
@@ -259,9 +321,9 @@ function refreshOwnedMarks(body) {
   body.querySelectorAll('#hubGrid > div').forEach(card => {
     const it = card.__hubItem;
     if (!it) return;
-    const badge = card.querySelector('span');
+    const badge = card.querySelector('.hubOwned');
     if (ownedIds.has(String(it.asset_id)) && !badge) {
-      const b = document.createElement('span');
+      const b = document.createElement('span'); b.className = 'hubOwned';
       b.style.cssText = 'position:absolute;top:7px;right:7px;background:#79d887;color:#fff;border-radius:7px;font-size:10px;padding:1px 5px';
       b.textContent = '已入包';
       card.firstChild.appendChild(b);
@@ -274,9 +336,10 @@ async function pick(it, card) {
     hubDeps.toast('「' + it.name + '」获取中…');
     await hubDeps.onPick(it);
     ownedIds.add(String(it.asset_id));
+    addHistory(String(it.asset_id));
     hubDeps.toast('「' + it.name + '」已进背包');
-    if (card && card.isConnected && !card.querySelector('span')) {
-      const b = document.createElement('span');
+    if (card && card.isConnected && !card.querySelector('.hubOwned')) {
+      const b = document.createElement('span'); b.className = 'hubOwned';
       b.style.cssText = 'position:absolute;top:7px;right:7px;background:#79d887;color:#fff;border-radius:7px;font-size:10px;padding:1px 5px';
       b.textContent = '已入包';
       card.firstChild.appendChild(b);
