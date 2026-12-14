@@ -39,8 +39,8 @@
 ├── worlds.json         # 世界登记表：加一条 = 大厅多一个世界
 └── games/
     ├── bounce-hero/    # #1 弹球英雄
-    ├── procedural-3d/  # #3 轻量程序化 3D 世界（历史内部称游戏2）
-    └── redwood-realm/  # #22 红杉秘境
+    ├── procedural-3d/  # #2 轻量程序化 3D 世界（历史内部称游戏2）
+    └── redwood-realm/  # #21 红杉秘境
 ```
 
 ## 游戏分类与运行模式
