@@ -2276,6 +2276,7 @@ function botOppWaveTick(w) {
   // 只将出生坐标切换到对手路线，确保双方对抗的是同一波敌军。
   const { list } = buildWave(w, G.waveSeed, {
     dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
+    surge: G.surgeActive ? 2 : 0,
   });
   list.forEach(m => {
     G.monsters.push({
