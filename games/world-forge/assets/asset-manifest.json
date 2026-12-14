@@ -252,12 +252,12 @@
     "Verify browser GLB loading and in-game rendering for the existing Redwood asset.",
     "Resolve and verify direct GLB URLs and actual file bytes for the audited rock candidates; select one hero rock and one river pebble asset before runtime integration.",
     "Replace procedural mountain rocks and shoreline pebbles only after the chosen GLB assets pass visual and runtime checks.",
-    "Replace current 32-nearest-tree GLB batch LOD with validated forest coverage and mobile GPU profiling.",
+    "Profile the 18-world-unit / 32-instance Redwood proximity LOD in browser and on mobile; tune radius and cap from measured frame time and memory.",
     "Replace capsule placeholder player with a rigged character and animation clips.",
     "Upgrade modular building materials and inspect river/shoreline visuals with screenshots."
   ],
   "verification": {
-    "checkedAt": "2026-12-13T11:30:05Z",
+    "checkedAt": "2026-12-14T05:30:00Z",
     "method": "Windows workstation curl.exe -I",
     "http200Count": 5,
     "cors": "Access-Control-Allow-Origin: *",
@@ -267,6 +267,8 @@
       "httpStatus": 200
     },
     "moduleSyntax": "node --check PASS on 66,949-byte module extracted from GitHub test copy",
-    "browserWebGL": "not yet verified; EGO Lite is currently in use for another project and browser bridge requests failed"
+    "browserWebGL": "not yet verified; EGO Lite is currently in use for another project and browser bridge requests failed",
+    "latestCodeChange": "7ab021b874a576579da99d26135fdee4470e7fe4",
+    "forestLodStaticReview": "18-world-unit radius gate and 32-instance cap added; browser behavior and mobile performance not yet verified."
   }
 }
