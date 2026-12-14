@@ -64,8 +64,11 @@ jobs:
               "player death abilities use player-only towers and monsters": "blocks: playerBlocks, monsters: behaviorGroups[0]" in s,
               "player tower synergy excludes AI towers": "synergyOpts(classCounts(playerBlocks))" in s and "auraOpts(playerBlocks).dmgMult" in s,
               "tower slow aura is side-local": "const auraSlow = G.mp.bot && m.botSide ? botAuraSlow : playerAuraSlow" in s,
+              "AI wave composition uses the same seeded director": "buildWave(w, G.waveSeed" in s and "traits: deckTraits(G.deck)" in s,
+              "battle events affect both match lanes": "botEvs = runSide(botSide, null, spawnBotMonsters)" in s and "const allEvents = evs.concat(botEvs.filter(e => e.kind !== 'event'))" in s,
+              "AI event reinforcements use the AI route": "function spawnBotMonsters(list)" in s and "routeFor(G.cmap, 1)" in s,
+              "AI towers respect shared fog events": "if (G.fogT > 0 && G.rng() < 0.25) continue;" in s,
               "AI attack targets only AI-lane monsters": "G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed)" in s,
-              "battle events do not mutate the AI lane": "const eventSide = G.mp.bot ? G.monsters.filter(m => !m.botSide)" in s,
               "vampire healing is side-local": "!!ally.botSide === !!m.botSide" in s,
           }
           for label, ok in checks.items():
