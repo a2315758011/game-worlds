@@ -71,9 +71,29 @@ const fired = await page.evaluate(() => {
 });
 ok(fired.hurt || fired.botKills > 0 || fired.total < 4, '对面塔在开火（怪掉血/被杀）', JSON.stringify(fired));
 
-// 4. 对面漏怪不扣玩家血：看玩家生命是否只被自己路线的怪影响
-const lifeNow = await page.evaluate(() => window.__G.life);
-ok(lifeNow > 0, `玩家生命正常（${lifeNow}）`);
+// 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命。
+const leakBefore = await page.evaluate(() => {
+  const G = window.__G;
+  // 清掉玩家侧测试怪，避免同一帧发生玩家漏怪干扰断言。
+  G.monsters = G.monsters.filter(m => m.botSide);
+  const before = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.monsters.push({
+    id: 'qa-forced-bot-leak', etype: 'grunt', botSide: true,
+    col: 0, y: 6, dist: 99999, speed: 1,
+    hp: 7, maxHp: 7, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stealthed: false,
+  });
+  return before;
+});
+await page.waitForFunction(
+  before => !window.__G.monsters.some(m => m.id === 'qa-forced-bot-leak')
+    && window.__G.mp.oppLife === before.oppLife - 7,
+  leakBefore,
+  { timeout: 5000 }
+);
+const leakAfter = await page.evaluate(() => ({ oppLife: window.__G.mp.oppLife, playerLife: window.__G.life }));
+ok(leakAfter.oppLife === leakBefore.oppLife - 7, `AI 漏怪按剩余7点生命扣 AI 基地（${leakBefore.oppLife}→${leakAfter.oppLife}）`);
+ok(leakAfter.playerLife === leakBefore.playerLife, `AI 漏怪不扣玩家基地（${leakBefore.playerLife}）`);
 
 // 5. 重开不丢人机
 await page.evaluate(() => { document.querySelector('#result')?.classList.remove('hide'); });
