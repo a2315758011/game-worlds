@@ -257,6 +257,7 @@ function hasGachaSpot() {
     return false;
   }
   return hasFieldSpot();
+}
 
 // 发球（带疾风弹珠加成）：弹珠速度恒定，升级后整体提速，撞塔更频繁
 function buffedLaunch(rng, zone) {
