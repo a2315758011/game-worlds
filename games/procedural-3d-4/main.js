@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { resolvePathPosition } from './pathing.mjs';
 import { resetRoomEconomy } from './room-economy.mjs';
+import { normalizeMeta } from './meta-state.mjs';
 
 /* ================= 数据配置 ================= */
 
@@ -276,9 +277,15 @@ function hpBarSprite(){
 const META_KEY = 'td4_meta_v1';
 const DEFAULT_DECK = ['spark','spike','hammer','frost','gold'];
 let meta = { dust:0, up:{gold:0,life:0,dmg:0}, seen:{}, skins:{classic:true}, skin:'classic', mapId:'s', deck:DEFAULT_DECK.slice() };
-try { const raw = localStorage.getItem(META_KEY); if (raw) meta = Object.assign(meta, JSON.parse(raw)); } catch(e){}
-// 阵容必须是 5 种已存在的球，坏档回默认
-if (!Array.isArray(meta.deck) || meta.deck.length!==5 || meta.deck.some(k=>!BALL_TYPES[k])) meta.deck = DEFAULT_DECK.slice();
+try {
+  const raw = localStorage.getItem(META_KEY);
+  if (raw){ const saved = JSON.parse(raw); if (saved && typeof saved==='object' && !Array.isArray(saved)) meta = { ...meta, ...saved }; }
+} catch(e){}
+// 统一修复损坏/旧版本存档，避免 up/seen/skins 为 null 时导致大厅面板崩溃。
+meta = normalizeMeta(meta, {
+  defaultDeck:DEFAULT_DECK, ballKeys:BALL_KEYS, skinKeys:Object.keys(SKINS), mapIds:Object.keys(MAPS),
+  upgradeMax:Object.fromEntries(Object.entries(UPGRADES).map(([k,u])=>[k,u.max])),
+});
 function myDeck(){ return meta.deck; }
 if (MAPS[meta.mapId]) state.mapId = meta.mapId;
 buildMap(state.mapId);
