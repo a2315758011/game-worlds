@@ -1379,7 +1379,9 @@ function drawStar(x, y, r) {
 // ---------- 渲染 ----------
 function draw() {
   const w = cell * MC(), h = cell * MR();
-  ctx.clearRect(0, 0, w, h);
+  // 整画布清除（2026-12-13 用户反馈：打完一局回主菜单，画布还停在上局大地图尺寸，
+  // 只按当前棋盘清屏会在右侧/顶部残留上一局的塔、怪和血条）
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (G.screen === 'menu') return;
   buildSprites();
 
@@ -1792,6 +1794,7 @@ $('menuBtn').onclick = () => {
   if (G.mp.on) mpLeave();
   G.cmap = null;
   G.screen = 'menu';
+  resize(); // 画布缩回经典尺寸，避免残留上局大地图的画布
   resultEl.classList.add('hide');
   menuEl.classList.remove('hide');
   refreshMenuStats();

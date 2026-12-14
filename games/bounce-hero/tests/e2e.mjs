@@ -120,7 +120,7 @@ if (mapJson) {
   // 观察怪沿自定义路径走 8 秒，无脚本错误、血量不异常清零（HUD生命格式为"当前/上限"）
   await page.waitForTimeout(8000);
   const life = Number((await page.textContent('#hudLife')).split('/')[0]);
-  ok(life > 0 && life <= 15, `自定义图波次运行正常（生命=${life}）`);
+  ok(life > 0 && life <= 100, `自定义图波次运行正常（生命=${life}）`); // 25f7614起基础血量100
 }
 
 // ---------- 9. 1V1快速匹配：无MQTT环境7秒后降级人机（2026-12-12） ----------
