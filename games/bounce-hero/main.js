@@ -716,9 +716,15 @@ function fireBattleEvent(id) {
   let botEvs = [];
   if (G.mp.bot) {
     const botSide = G.monsters.filter(m => m.botSide);
-    botEvs = runSide(botSide, null, spawnBotMonsters);
-    // 急行事件压缩 AI 路线尚未入场的负 dist，与玩家侧缩短 queue.delay 同步。
-    if (id === 'haste') for (const m of botSide) if (m.hp > 0 && m.dist < 0) m.dist = -0.6 + (m.dist + 0.6) * 0.6;
+    // 玩家侧通过 waveQueue 延后出怪；AI侧已预生成在路线外，用 delay/dist 模拟同样的加速效果。
+    const botQueue = botSide.filter(m => m.hp > 0 && m.dist < 0).map(m => ({ delay: m.delay || 0, monster: m }));
+    botEvs = runSide(botSide, botQueue, spawnBotMonsters);
+    if (id === 'haste') for (const q of botQueue) {
+      if (q.monster && q.monster.dist < 0) {
+        q.monster.delay = q.delay;
+        q.monster.dist = -q.delay * q.monster.speed - 0.6;
+      }
+    }
   }
   // event 标记/全局 fog/chill 只表现一次；两侧的盾等局部表现分别保留。
   const allEvents = evs.concat(botEvs.filter(e => e.kind !== 'event'));
