@@ -670,8 +670,9 @@ function spawnTick(dt) {
 function fireBattleEvent(id) {
   const info = BATTLE_EVENTS[id];
   if (!info) return;
+  const eventSide = G.mp.bot ? G.monsters.filter(m => !m.botSide) : G.monsters;
   const evs = applyBattleEvent(id, {
-    monsters: G.monsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
+    monsters: eventSide, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
     queue: G.waveQueue, cmap: !!G.cmap, spawn: spawnMonsters,
     fogT: null, chillT: null,
   });
