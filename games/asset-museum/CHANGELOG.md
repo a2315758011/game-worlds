@@ -1,3 +1,4 @@
+2026-12-14 | GPT-6 | 测试验收 | 补充二进制完整性证据：中央公开仓库 KinemIQ/Polyy/EvonX 共 65/65 个原始 GLB 文件存在、大小与 SHA-256 全部匹配 manifest；KinemIQ/Polyy 52/52 个 headless QA 副本的 animations/nodes/skins/accessors/bufferViews 与原始 GLB 结构一致。Rokoko 私有缓存 43/43 项（3 个原始 ZIP、5 个预览 GLB、35 个 ZIP 内 FBX）大小与 SHA-256 全部通过。
 2026-12-14 | GPT-6 | 测试验收 | 重新执行中央动作库完整 GLTFLoader + AnimationMixer 审计：KinemIQ 35/35（66 骨骼，独立动作文件与 mannequin 配对）、Polyy 80/80（16 角色 × 5 动作）、EvonX 12/12（24 骨骼）全部通过；EvonX 合并包额外 12/12 通过。所有动作轨道绑定完整且姿态变化。新增机器可读报告 game-assets/qa/2026-12-14-animation-import.json。
 2026-12-14 | GPT-6 | 许可与归档 | Rokoko 官方 Weapons、WalkCycles、Eric Jacobus 共 35 个 FBX 已在本机私有缓存完成重定向与 35/35 播放验证（23 骨骼、19 骨骼映射、30 FPS 导出）；因官方商业使用许可不等同于公开再分发许可，未上传 public game-assets，保留在 _private-assets/rokoko-motion-library-35，等待明确再分发授权或私有中央仓库方案。
 2026-12-13 | GPT-6 | 新内容 | 新增 EvonX Free 3D Animations：12 个独立 GLB、静态 24 骨骼参考人形、12 动作合并 GLB；使用官方页面内置程序化动作定义与 GLTFExporter 导出，CC0 1.0，非动捕。12 段中 7 个动作名与现有资源精确重复，新增精确动作名 5 个，另标注 5 个语义相近项；新增编号 3835-3847。
