@@ -71,7 +71,62 @@ const fired = await page.evaluate(() => {
 });
 ok(fired.hurt || fired.botKills > 0 || fired.total < 4, '对面塔在开火（怪掉血/被杀）', JSON.stringify(fired));
 
-// 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命。
+// 3b. 双方自爆死亡词缀只能眩晕所属阵营的塔。
+const playerDeathProbe = await page.evaluate(() => {
+  const G = window.__G;
+  const botTower = G.blocks.find(b => b.bot);
+  if (!botTower) return null;
+  botTower.stunT = 0;
+  botTower._qaTag = 'qa-bot-tower';
+  G.blocks.push({ col: botTower.col, row: botTower.row, type: 'archer', star: 1, cd: 0, bot: false, stunT: 0, _qaTag: 'qa-player-probe' });
+  G.monsters.push({
+    id: 'qa-player-bomber-death', etype: 'bomber', col: botTower.col, y: botTower.row,
+    dist: 0, speed: 1, hp: 0, maxHp: 100, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stunT: 100,
+  });
+  return true;
+});
+ok(playerDeathProbe === true, '准备玩家侧自爆隔离探针');
+await page.waitForFunction(() => !window.__G.monsters.some(m => m.id === 'qa-player-bomber-death'), null, { timeout: 5000 });
+const playerDeathResult = await page.evaluate(() => {
+  const G = window.__G;
+  const bot = G.blocks.find(b => b._qaTag === 'qa-bot-tower');
+  const probe = G.blocks.find(b => b._qaTag === 'qa-player-probe');
+  const result = { botStun: bot?.stunT || 0, playerProbeStun: probe?.stunT || 0 };
+  if (bot) { bot.stunT = 0; delete bot._qaTag; }
+  G.blocks = G.blocks.filter(b => b._qaTag !== 'qa-player-probe');
+  return result;
+});
+ok(playerDeathResult.botStun === 0 && playerDeathResult.playerProbeStun > 0, '玩家自爆只眩晕玩家塔，不影响 AI 塔', JSON.stringify(playerDeathResult));
+
+const botDeathProbe = await page.evaluate(() => {
+  const G = window.__G;
+  const playerTower = G.blocks.find(b => !b.bot);
+  if (!playerTower) return null;
+  playerTower.stunT = 0;
+  playerTower._qaTag = 'qa-player-tower';
+  G.blocks.push({ col: playerTower.col, row: playerTower.row, type: 'archer', star: 1, cd: 0, bot: true, stunT: 0, _qaTag: 'qa-bot-probe' });
+  G.monsters.push({
+    id: 'qa-bot-bomber-death', etype: 'bomber', botSide: true, col: playerTower.col, y: playerTower.row,
+    dist: 0, speed: 1, hp: 0, maxHp: 100, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stunT: 100,
+  });
+  return true;
+});
+ok(botDeathProbe === true, '准备 AI 侧自爆隔离探针');
+await page.waitForFunction(() => !window.__G.monsters.some(m => m.id === 'qa-bot-bomber-death'), null, { timeout: 5000 });
+const botDeathResult = await page.evaluate(() => {
+  const G = window.__G;
+  const player = G.blocks.find(b => b._qaTag === 'qa-player-tower');
+  const probe = G.blocks.find(b => b._qaTag === 'qa-bot-probe');
+  const result = { playerStun: player?.stunT || 0, botProbeStun: probe?.stunT || 0 };
+  if (player) { player.stunT = 0; delete player._qaTag; }
+  G.blocks = G.blocks.filter(b => b._qaTag !== 'qa-bot-probe');
+  return result;
+});
+ok(botDeathResult.playerStun === 0 && botDeathResult.botProbeStun > 0, 'AI 自爆只眩晕 AI 塔，不影响玩家塔', JSON.stringify(botDeathResult));
+
+// 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命.
 const leakBefore = await page.evaluate(() => {
   const G = window.__G;
   // 将测试生命值设为充足且恢复运行态，避免前面自然漏怪/对局结束造成竞态。
