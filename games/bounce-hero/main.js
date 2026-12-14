@@ -2278,12 +2278,18 @@ function botOppWaveTick(w) {
       }
     }
   }
-  // 出怪：同波怪物走对面路线（path2），只由人机的塔结算，漏了不扣玩家血
+  // 双方使用同 seed + wave 的编队，保证兵种、词缀、BOSS、护盾和出生间隔一致，只切换到 AI 路线。
   const route = routeFor(G.cmap, 1);
   if (!route || route.length < 2) return;
-  const list = waveSpawnList(w, G.rng, G.save.dd || 0);
-  list.forEach((m, k) => {
-    G.monsters.push({ ...m, botSide: true, col: route[0][0], y: route[0][1], dist: -0.6 - k * 0.4, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
+  const { list } = buildWave(w, G.waveSeed, {
+    dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
+  });
+  list.forEach(m => {
+    G.monsters.push({
+      ...m, botSide: true, col: route[0][0], y: route[0][1],
+      slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
+      id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0,
+    });
   });
 }
 // 人机对手施压：每击杀8只往玩家路线送一只增援怪（与真人1V1的invade同节奏）
