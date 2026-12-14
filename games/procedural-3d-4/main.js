@@ -170,6 +170,11 @@ function buildMap(id){
     m.userData.cell = { x:gx, z:gz, ball:null, mesh:m, baseColor:0x79c96b };
     mapGroup.add(m); cells.push(m.userData.cell);
   }
+  // 岛屿边界描边：一眼看清场地范围
+  const edge = new THREE.Mesh(new THREE.RingGeometry(16.1, 16.55, 64),
+    new THREE.MeshBasicMaterial({ color:0xffe9a8, transparent:true, opacity:0.4 }));
+  edge.rotation.x = -Math.PI/2; edge.position.y = 0.16;
+  mapGroup.add(edge);
   // 路径长度（取最长一条）
   let L = 0;
   for (const path of map.paths){
@@ -222,6 +227,26 @@ function addGold(pid, n){
 }
 
 /* ---- 工具 ---- */
+// 统一释放：几何体/材质/贴图，接在所有 scene.remove 路径后，杜绝 GPU 资源泄漏
+function disposeObj(o){
+  if (o.geometry) o.geometry.dispose();
+  if (o.material){
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m=>{
+      if (m.map) m.map.dispose();
+      m.dispose();
+    });
+  }
+  o.traverse?.(c => {
+    if (c === o) return;
+    if (c.geometry) c.geometry.dispose();
+    if (c.material){
+      (Array.isArray(c.material) ? c.material : [c.material]).forEach(m=>{
+        if (m.map) m.map.dispose();
+        m.dispose();
+      });
+    }
+  });
+}
 function levelSprite(){
   const cv = document.createElement('canvas'); cv.width=128; cv.height=64;
   const tex = new THREE.CanvasTexture(cv);
@@ -338,6 +363,10 @@ function removeBall(ball){
   scene.remove(ball.mesh); if (ball.label) scene.remove(ball.label.sprite);
   if (ball.ring1) scene.remove(ball.ring1);
   if (ball.ring2) scene.remove(ball.ring2);
+  disposeObj(ball.mesh);
+  if (ball.label) disposeObj(ball.label.sprite);
+  if (ball.ring1) disposeObj(ball.ring1);
+  if (ball.ring2) disposeObj(ball.ring2);
   if (ball.cell) ball.cell.ball = null;
   state.balls = state.balls.filter(b=>b!==ball);
   if (state.selected === ball){ state.selected = null; hideBallPanel(); }
@@ -461,6 +490,7 @@ function leak(e){
   if (e.dead) return;
   e.dead = true;
   scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
+  disposeObj(e.mesh); disposeObj(e.bar.bg); disposeObj(e.bar.fg);
   state.enemies = state.enemies.filter(x=>x!==e);
   if (!isAuthority()) return;
   state.lives -= ENEMY_TYPES[e.type].leak;
@@ -473,6 +503,7 @@ function killEnemy(e, owner){
   e.dead = true;
   deathFx(e.mesh.position, ENEMY_TYPES[e.type].color);
   scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
+  disposeObj(e.mesh); disposeObj(e.bar.bg); disposeObj(e.bar.fg);
   state.enemies = state.enemies.filter(x=>x!==e);
   if (!isAuthority()) return;
   state.kills++;
@@ -512,15 +543,21 @@ function updateFx(dt){
     f.t += dt;
     if (f.kind==='ring'){ const r = f.t/f.life; f.mesh.scale.setScalar(1+r*2.4); f.mesh.material.opacity = 1-r; }
     else { f.mesh.position.addScaledVector(f.vel, dt); f.vel.y -= 9*dt; f.mesh.scale.setScalar(1 - f.t/f.life); }
-    if (f.t >= f.life){ scene.remove(f.mesh); state.fx = state.fx.filter(x=>x!==f); }
+    if (f.t >= f.life){ scene.remove(f.mesh); disposeObj(f.mesh); state.fx = state.fx.filter(x=>x!==f); }
   }
 }
 
 /* ---- 弹道 ---- */
+// 弹道几何体与材质全局共享（只读），命中只移除不释放，杜绝高频分配
+const PROJ_GEO = new THREE.SphereGeometry(0.14, 8, 8);
+const projMats = new Map();
+function projMat(color){
+  if (!projMats.has(color)) projMats.set(color, new THREE.MeshBasicMaterial({ color }));
+  return projMats.get(color);
+}
 function fire(ball, target){
   const t = BALL_TYPES[ball.type];
-  const p = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8),
-    new THREE.MeshBasicMaterial({ color:t.color }));
+  const p = new THREE.Mesh(PROJ_GEO, projMat(t.color));
   p.position.set(ball.mesh.position.x, 0.9, ball.mesh.position.z);
   scene.add(p);
   state.projectiles.push({ mesh:p, target, dmg:ballDmg(ball), type:ball.type, t, speed:18, owner:ball.owner });
@@ -631,25 +668,24 @@ let snapTimer = 0, hudTimer = 0;
 // 球攻击循环：房主真实结算，客户端纯画面
 function ballLoop(dt){
   for (const ball of [...state.balls]){
-    // 影分身到期回收
-    if (ball.isPhantom){
-      if (elapsed >= ball.expireAt){
-        if (ball.phKey) netEv({ k:'ph', key:ball.phKey, on:0 });
-        scene.remove(ball.mesh);
-        state.balls = state.balls.filter(b=>b!==ball);
-      }
+    // 影分身到期回收（未到期的影分身和普通球一样索敌开火）
+    if (ball.isPhantom && elapsed >= ball.expireAt){
+      if (ball.phKey) netEv({ k:'ph', key:ball.phKey, on:0 });
+      scene.remove(ball.mesh);
+      disposeObj(ball.mesh);
+      state.balls = state.balls.filter(b=>b!==ball);
       continue;
     }
     // 禁锢恢复
     if (ball.disabledUntil && elapsed >= ball.disabledUntil){
       ball.disabledUntil = 0;
-      ball.mesh.material.opacity = 1;
-      ball.mesh.material.transparent = false;
+      ball.mesh.material.opacity = ball.isPhantom ? 0.75 : 1;
+      ball.mesh.material.transparent = ball.isPhantom;
     }
     const t = BALL_TYPES[ball.type];
     if (ball.disabledUntil) continue;
-    // 影分身球：定期召唤分身（仅房主模拟，画面走事件）
-    if (isAuthority() && t.phantom){
+    // 影分身球：定期召唤分身（仅本体可召唤，仅房主模拟，画面走事件）
+    if (isAuthority() && t.phantom && !ball.isPhantom){
       ball.phantomCd -= dt;
       if (ball.phantomCd <= 0){ ball.phantomCd = t.phantom; spawnPhantom(ball); }
     }
@@ -1031,11 +1067,14 @@ function saveBest(w){
 
 function resetGame(){
   for (const b of [...state.balls]) removeBall(b);
-  for (const e of [...state.enemies]){ scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg); }
+  for (const e of [...state.enemies]){
+    scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
+    disposeObj(e.mesh); disposeObj(e.bar.bg); disposeObj(e.bar.fg);
+  }
   state.enemies = [];
-  for (const pr of state.projectiles) scene.remove(pr.mesh);   // 先摘弹道再清数组
+  for (const pr of state.projectiles) scene.remove(pr.mesh);   // 先摘弹道再清数组（共享资源，无需释放）
   state.projectiles = [];
-  for (const f of state.fx) scene.remove(f.mesh);              // 残留特效一并清
+  for (const f of state.fx){ scene.remove(f.mesh); disposeObj(f.mesh); }   // 残留特效一并清
   state.fx = [];
   buildMap(state.mapId);
   state.gold = START_GOLD + 15*(meta.up.gold||0) + (MAPS[state.mapId].bonus||0);
@@ -1292,6 +1331,7 @@ function makeEnemyVisual(eid, type, x, z, hp, mhp, progress){
 }
 function removeEnemyVisual(e){
   scene.remove(e.mesh); scene.remove(e.bar.bg); scene.remove(e.bar.fg);
+  disposeObj(e.mesh); disposeObj(e.bar.bg); disposeObj(e.bar.fg);
   state.enemies = state.enemies.filter(x=>x!==e);
 }
 
@@ -1352,7 +1392,7 @@ function applyEv(m){
         cd:0, aura:0, isPhantom:true, phKey:m.key, expireAt: elapsed + 6, disabledUntil:0, owner:'remote' });
     } else {
       const ph = state.balls.find(b=>b.phKey===m.key);
-      if (ph){ scene.remove(ph.mesh); state.balls = state.balls.filter(b=>b!==ph); }
+      if (ph){ scene.remove(ph.mesh); disposeObj(ph.mesh); state.balls = state.balls.filter(b=>b!==ph); }
     }
   }
   else if (k==='hint'){ showHint(m.text); }
@@ -1429,6 +1469,7 @@ function hostAct(pid, m){
 
 function netReceive(m){
   if (!m || typeof m!=='object') return;
+  if (typeof m.id !== 'string' || m.id.length===0 || m.id.length>16) return;   // 身份字段基本校验
   if (m.t==='leave'){
     if (m.id===net.id) return;
     if (m.id===net.hostId && !net.isHost){ netEnd('房主离开了，本局结束'); return; }
@@ -1448,14 +1489,18 @@ function netReceive(m){
       netSendFull(m.id);
       return;
     }
-    if (m.t==='sync'){ netSendFull(m.id); return; }
-    if (m.t==='act'){ if (m.id && m.id!==net.id) hostAct(m.id, m); return; }
+    // 未在房间的玩家发来的操作一律丢弃（防伪造身份）
+    if (m.t==='sync'){ if (!net.peers[m.id]) return; netSendFull(m.id); return; }
+    if (m.t==='act'){ if (!m.id || m.id===net.id || !net.peers[m.id]) return; hostAct(m.id, m); return; }
     return;
   }
-  if (m.id===net.id) return;
-  if (m.t==='ev'){ applyEv(m); return; }
-  if (m.t==='snap'){ netApplySnap(m); return; }
-  if (m.t==='full'){ if (m.to===net.id) netApplyFull(m); return; }
+  // 客户端：只信房主发来的事件与快照（防冒充房主）
+  if (m.t==='ev' || m.t==='snap'){
+    if (net.hostId && m.id!==net.hostId) return;
+    if (m.t==='ev') applyEv(m); else netApplySnap(m);
+    return;
+  }
+  if (m.t==='full'){ if (m.to===net.id && (!net.syncGot || m.id===net.hostId)) netApplyFull(m); return; }
 }
 
 function netApplySnap(m){
@@ -1509,13 +1554,16 @@ function readName(){
 }
 $('hostBtn').addEventListener('click', () => {
   readName();
-  let room = Math.random().toString(36).slice(2,6).toUpperCase().replace(/[^A-Z0-9]/g,'A');
+  // 6 位房间号（去掉易混淆字符），比旧 4 位难撞得多；旧 4 位房间号作废
+  const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let room = '';
+  for (let i=0;i<6;i++) room += CHARS[Math.floor(Math.random()*CHARS.length)];
   netConnect(room, true);
 });
 $('joinBtn').addEventListener('click', () => {
   readName();
   const code = ($('roomInput').value||'').trim().toUpperCase();
-  if (!/^[A-Z0-9]{4}$/.test(code)){ showHint('房间号是 4 位字母数字'); return; }
+  if (!/^[A-Z0-9]{6}$/.test(code)){ showHint('房间号是 6 位字母数字'); return; }
   netConnect(code, false);
   showHint('连接中…');
 });
@@ -1532,4 +1580,4 @@ setInterval(()=>{
 }, 20000);
 
 /* 调试出口（自动化测试用） */
-window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, killEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, ENEMY_TYPES, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive, myDeck, upCost, UP_MAX, validDeck, showResult, GRID_X, GRID_Z, refreshAuras, ballDmg, bossAct };
+window.__td4 = { state, startWave, placeBall, removeBall, drawBall, drawCost, buildMap, meta, cells, makeEnemy, damageEnemy, killEnemy, mergeBalls, WAVES, BALL_TYPES, MAPS, ENEMY_TYPES, pathLen:()=>state.pathLen, resetGame, updateHUD, net, netConnect, netEnd, hostAct, applyEv, netEv, netSend, netSendSnap, netSendFull, makeEnemyVisual, removeEnemyVisual, isAuthority, addGold, netReceive, myDeck, upCost, UP_MAX, validDeck, showResult, GRID_X, GRID_Z, refreshAuras, ballDmg, bossAct, ballLoop, spawnPhantom, updateSpawns, updateProjectiles, updateFx, disposeObj, mem:()=>({ geo:renderer.info.memory.geometries, tex:renderer.info.memory.textures }) };
