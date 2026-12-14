@@ -126,6 +126,35 @@ const botDeathResult = await page.evaluate(() => {
 });
 ok(botDeathResult.playerStun === 0 && botDeathResult.botProbeStun > 0, 'AI 自爆只眩晕 AI 塔，不影响玩家塔', JSON.stringify(botDeathResult));
 
+// 3c. 时魔塔的减速光环只能作用于自己的路线。
+const auraProbe = await page.evaluate(() => {
+  const G = window.__G;
+  window.__qaAuraBackup = { blocks: G.blocks, monsters: G.monsters, waveQueue: G.waveQueue, screen: G.screen, over: G.mp.over, oppLife: G.mp.oppLife };
+  G.screen = 'playing'; G.mp.over = false; G.mp.oppLife = 1000; G.waveQueue = [];
+  G.chillT = 0; G.fogT = 0;
+  const make = (id, botSide) => ({ id, etype: 'grunt', botSide, col: 1, y: 1, dist: 1, speed: 1, hp: 10000, maxHp: 10000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, affixes: [], stunT: 0, boss: false, stealthed: false });
+  const player = make('qa-player-aura', false), bot = make('qa-bot-aura', true);
+  G.blocks = [{ col: 0, row: 0, type: 'timemage', star: 1, cd: 0, bot: true }];
+  G.monsters = [player, bot];
+  return true;
+});
+ok(auraProbe === true, '准备双方时魔光环隔离探针');
+await page.waitForTimeout(500);
+const auraResult = await page.evaluate(() => {
+  const G = window.__G;
+  const p = G.monsters.find(m => m.id === 'qa-player-aura');
+  const b = G.monsters.find(m => m.id === 'qa-bot-aura');
+  const result = { playerDelta: p ? p.dist - 1 : 0, botDelta: b ? b.dist - 1 : 0 };
+  const old = window.__qaAuraBackup;
+  if (old) {
+    G.blocks = old.blocks; G.monsters = old.monsters; G.waveQueue = old.waveQueue;
+    G.screen = old.screen; G.mp.over = old.over; G.mp.oppLife = old.oppLife;
+    delete window.__qaAuraBackup;
+  }
+  return result;
+});
+ok(auraResult.playerDelta > auraResult.botDelta * 1.1, 'AI 时魔只减速 AI 怪，不减速玩家怪', JSON.stringify(auraResult));
+
 // 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命.
 const leakBefore = await page.evaluate(() => {
   const G = window.__G;
