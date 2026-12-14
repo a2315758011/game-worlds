@@ -380,7 +380,6 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
   buildWorld();
   // 公共音效后台加载
   loadSound('audio/attack-whoosh.wav').then(b=>{if(b&&!sounds['audio/attack-whoosh.wav'])sounds['audio/attack-whoosh.wav']=b;});
-  loadSound('audio/exhibit-reveal.wav').then(b=>{if(b)sounds['audio/exhibit-reveal.wav']=b;});
 });
 
 function play(name,vol=.6){
@@ -448,9 +447,7 @@ function activate(ex){
   if(ex._vfxDir){useBtn.hidden=true;castBtn.hidden=false;}
   else{castBtn.hidden=true;useBtn.hidden=false;useBtn.textContent=(avatar&&avatar.srcEx===ex)?'还原':'变身';}
   card.classList.add('on');
-  play('audio/exhibit-reveal.wav',.4);
   if(ex.actions.length){ex.idx=0;showAction(ex);}
-  else play(ex.sound,.7);
 }
 function showAction(ex){
   const act=ex.actions[ex.idx];
