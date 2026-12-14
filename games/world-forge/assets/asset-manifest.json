@@ -248,7 +248,7 @@
     }
   ],
   "nextGates": [
-    "Verify River Small Rocks 1K runtime URLs, CORS and browser texture decoding; if valid, capture the shoreline material in EGO Lite and profile mobile texture memory.",
+    "Verify River Small Rocks and Mossy Rock 1K runtime URLs, CORS and browser texture decoding; capture riverbank/cliff visuals in EGO Lite and profile mobile texture memory.",
     "Verify browser GLB loading and in-game rendering for the existing Redwood asset.",
     "Resolve and verify direct GLB URLs and actual file bytes for the audited rock candidates; select one hero rock and one river pebble asset before runtime integration.",
     "Replace procedural mountain rocks and shoreline pebbles only after the chosen GLB assets pass visual and runtime checks.",
