@@ -41,3 +41,5 @@
 - 2026-12-14 | ChatGPT | 森林 LOD 距离门控 | Redwood 近景实例由无距离上限的“全图最近 32 株”改为玩家 18 个世界单位半径内最近最多 32 株；半径外继续显示程序化远景代理，避免稀疏森林或大地图中把远处树木错误提升为近景真实模型。静态逻辑检查待本轮执行；浏览器画面与移动端性能仍未实测。
 
 - 2026-12-14 | ChatGPT | 岩石 GLB 来源链补全 | 从 Mint 官方公开 `free-3d-models/catalog.json` 快照（commit `6d9d0f554925ff9029737876db521e42563f92d6`）提取 Pebble Cluster、Mossy Boulder、Basalt Column Rock、Granite Cliff Rock 的明确 GLB CDN URL，并写入资产清单。目录元数据与模型详情页的 Mossy Boulder 贴图数量存在 3/4 差异；已记录冲突。CDN 文件字节、SHA-256、HTTP/CORS 与 GLTFLoader 实际解析尚未验证，因此四个模型仍为候选，不进入运行时。
+
+- 2026-12-14 | ChatGPT | Mossy Boulder 贴图规格冲突复核 | 复查 Mint 当前官方模型详情页，确认其从 GLB 文档测得 3 张内嵌贴图（baseColorTexture / metallicRoughnessTexture / normalTexture）、19,720 triangles、1 mesh、1 material、3,314,400 bytes；与目录快照的 3 张一致。资产清单已将贴图数统一为 3，并保留来源页交叉核对记录。先前详情页 4 张的记录视为过期/不一致数据。此项仅完成官方元数据交叉核验，尚未重新下载 CDN 二进制、计算 SHA-256 或执行 GLTFLoader，因此模型仍为候选资产，不进入运行时。
