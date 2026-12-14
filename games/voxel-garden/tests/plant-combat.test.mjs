@@ -39,6 +39,7 @@ test('multiple same-lane shooters emit distinct projectile snapshots', () => {
 });
 test('chomper visibly winds up before killing its target', () => {
   const game = new Game({ tutorial: false, rng: () => 0.5 });
+  game.sun = 500;
   const plant = game.plant('chomper', 2, 3);
   const zombie = game.spawnZombie('normal', 2);
   zombie.x = 4.4;
@@ -58,6 +59,7 @@ test('chomper visibly winds up before killing its target', () => {
 
 test('chomper cancels its windup if the locked target disappears', () => {
   const game = new Game({ tutorial: false, rng: () => 0.5 });
+  game.sun = 500;
   const plant = game.plant('chomper', 2, 3);
   const zombie = game.spawnZombie('normal', 2);
   zombie.x = 4.4;
