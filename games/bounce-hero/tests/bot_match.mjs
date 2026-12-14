@@ -74,6 +74,12 @@ ok(fired.hurt || fired.botKills > 0 || fired.total < 4, '对面塔在开火（�
 // 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命。
 const leakBefore = await page.evaluate(() => {
   const G = window.__G;
+  // 将测试生命值设为充足且恢复运行态，避免前面自然漏怪/对局结束造成竞态。
+  G.screen = 'playing';
+  G.mp.over = false;
+  G.mp.oppLife = 100;
+  G.mp.oppWave = G.wave;
+  document.querySelector('#result')?.classList.add('hide');
   // 清掉玩家侧测试怪，避免同一帧发生玩家漏怪干扰断言。
   G.monsters = G.monsters.filter(m => m.botSide);
   const before = { oppLife: G.mp.oppLife, playerLife: G.life };
