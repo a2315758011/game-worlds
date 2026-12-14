@@ -708,8 +708,11 @@ function spawnMonsters(list) {
   }
 }
 function updateMonsters(dt) {
-  // 在场光环（2026-12-07 球池扩容）：时魔全场减速
-  const auraSlow = auraOpts(G.blocks).slowAura;
+  // 人机对战双方的塔光环各自生效，不能跨阵营减速。
+  const playerBlocks = G.mp.bot ? G.blocks.filter(b => !b.bot) : G.blocks;
+  const botBlocks = G.mp.bot ? G.blocks.filter(b => b.bot) : playerBlocks;
+  const playerAuraSlow = auraOpts(playerBlocks).slowAura;
+  const botAuraSlow = auraOpts(botBlocks).slowAura;
   // 敌军行为推进（OVERNIGHT-002 G1/G6）：光环、治疗、召唤、隐身、BOSS阶段
   const behaviorGroups = G.mp.bot
     ? [G.monsters.filter(m => !m.botSide), G.monsters.filter(m => m.botSide)]
@@ -762,6 +765,7 @@ function updateMonsters(dt) {
     if (dot > 0) m.hp -= dot;
     // 行走：用行为层合成的有效速度（光环/狂暴/事件加成）；眩晕时停走（2026-12-07 巨锤）
     const stunned = (m.stunT || 0) > 0;
+    const auraSlow = G.mp.bot && m.botSide ? botAuraSlow : playerAuraSlow;
     const effRatio = m.speed ? ((m._effSpeed || m.speed) / m.speed) * auraSlow : 1;
     if (!stunned) {
     if (G.cmap) {
@@ -820,7 +824,8 @@ function updateMonsters(dt) {
         continue;
       }
       // 死亡结算（OVERNIGHT-002）：复活词缀可原地起跳
-      const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: G.blocks, monsters: G.monsters, wave: G.wave });
+      // 玩家侧死亡词缀只作用于玩家自己的塔与怪物，不波及 AI 阵营。
+      const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: playerBlocks, monsters: behaviorGroups[0], wave: G.wave });
       if (dev.some(e => e.kind === 'revive')) {
         for (const e of dev) if (e.kind === 'revive') { toast('⚰️ 它复活了！', 1600); burst(m.col + 0.5, Math.max(0.2, m.y), '#a78bfa', 16, 2); }
         continue;
@@ -958,9 +963,10 @@ function loop(now) {
         // 被自爆震瘫的塔不出手（OVERNIGHT-002）
         if ((bl.stunT || 0) > 0) continue;
         // 职业羁绊 + 局内升级加成（2026-12-06 P0）
-        const syn = synergyOpts(classCounts(G.blocks));
+        const playerBlocks = G.mp.bot ? G.blocks.filter(b => !b.bot) : G.blocks;
+        const syn = synergyOpts(classCounts(playerBlocks));
         // 在场光环（2026-12-07 球池扩容）：战鼓增伤
-        syn.dmgMult *= auraOpts(G.blocks).dmgMult;
+        syn.dmgMult *= auraOpts(playerBlocks).dmgMult;
         syn.dmgMult *= 1 + 0.15 * G.buffs.dmg;
         // 幸运格（动态棋盘）与狂热事件（2026-12-06 P1）
         if (G.luckyCells.some(p => p[0] === bl.col && p[1] === bl.row)) syn.dmgMult *= LUCKY_MULT;
