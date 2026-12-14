@@ -31,6 +31,7 @@ jobs:
           node --check games/procedural-3d-4/main.js
           node --check games/procedural-3d-4/pathing.mjs
           node --check games/procedural-3d-4/room-economy.mjs
+          node --check games/procedural-3d-4/meta-state.mjs
 
       - name: Run pathing and multiplayer regression tests
         run: node --test games/procedural-3d-4/tests/*.test.mjs
