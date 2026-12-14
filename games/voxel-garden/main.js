@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=23';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=24';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -1427,7 +1427,18 @@ function buildSunModel() {
 }
 function buildPeaModel(snow) {
   const g = new THREE.Group();
-  vox(g, 0.22, 0.22, 0.22, 0, 0, 0, snow ? 0x8fd4ff : 0x7ec850, { emissive: snow ? 0x5db9e8 : 0x7ec850, eIntensity: 0.4 });
+  const color = snow ? 0x8fd4ff : 0x7ec850;
+  const glow = snow ? 0x5db9e8 : 0x55c83d;
+  // 主弹体放大并使用低面数球体，远距离也能辨认；尾部方块形成清晰的飞行方向感。
+  const core = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.145, 0),
+    new THREE.MeshLambertMaterial({ color, emissive: glow, emissiveIntensity: 0.85 })
+  );
+  core.castShadow = false;
+  g.add(core);
+  vox(g, 0.13, 0.13, 0.13, -0.045, 0.075, 0.045, 0xeaffd5, { emissive: 0xffffff, eIntensity: 0.45 });
+  vox(g, 0.2, 0.065, 0.065, -0.17, 0, 0, snow ? 0x9cecff : 0x9be65c, { emissive: glow, eIntensity: 0.65 });
+  g.scale.setScalar(1.2);
   return g;
 }
 
@@ -1689,12 +1700,28 @@ function spawnZombieView(z) {
   entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale });
   scene.add(model);
 }
-function removeZombieView(id, died) {
+function restoreZombieFlash(e) {
+  if (!e || !e.flashMats) return;
+  for (const [mesh, original] of e.flashMats) {
+    if (mesh && original) mesh.material = original;
+  }
+  e.flashMats = null;
+  e.flashT = 0;
+}
+function removeZombieView(id, died, eaten = false, plantId = null) {
   const e = entities.zombies.get(id);
   if (!e) return;
+  // 死亡/对象池回收前强制恢复原材质，避免受击白闪状态泄漏到倒地或下一只僵尸。
+  restoreZombieFlash(e);
   if (died) {
-    // 倒地渐隐
-    e.dying = 0.6;
+    e.eaten = eaten;
+    e.dying = eaten ? 0.38 : 0.6;
+    if (eaten) {
+      const plant = entities.plants.get(plantId);
+      e.eatTarget = plant
+        ? new THREE.Vector3(plant.model.position.x + 0.24, 0.92, plant.model.position.z)
+        : new THREE.Vector3(e.model.position.x - 0.25, 0.8, e.model.position.z);
+    }
     dyingList.push(e);
   } else {
     releaseVoxelModel('zombies', e.data.type, e.model);
@@ -1741,7 +1768,7 @@ function consumeEvents() {
         break;
       }
       case 'zombieDied': {
-        removeZombieView(ev.id, true);
+        removeZombieView(ev.id, true, !!ev.eaten, ev.plantId);
         stats.kills++;
         sfx.zombieDeath();
         break;
@@ -1780,11 +1807,23 @@ function consumeEvents() {
         const z = game.zombies.find(x => x.id === ev.id);
         if (z && (z.type === 'cone' || z.type === 'bucket' || z.type === 'football')) sfx.armor();
         else sfx.hit(ev.snow);
-        // 受击闪白：短暂换成白色材质再换回，让玩家看得出打中了
+        // 仅在命中瞬间覆盖材质；原材质始终保留，死亡时也会先恢复。
         const e = entities.zombies.get(ev.id);
-        if (e) e.flashT = 0.12;
-        // 伤害飘字
+        if (e) {
+          restoreZombieFlash(e);
+          e.flashT = 0.14;
+          if (!e.flashMats) {
+            e.flashMats = [];
+            e.model.traverse(mesh => { if (mesh.isMesh) e.flashMats.push([mesh, mesh.material]); });
+          }
+        }
         if (e) spawnDmgText(e.model.position, ev.dmg, ev.snow ? '#8fd4ff' : '#d7ffb0');
+        break;
+      }
+      case 'chomp': {
+        const plant = entities.plants.get(ev.id);
+        if (plant) plant.chompSnapT = 0.24;
+        sfx.bite();
         break;
       }
       case 'zombieBite': {
@@ -2270,7 +2309,7 @@ function saveRun() {
     time: game.time,
     mowers: game.mowers.map(m => ({ used: m.used })),
     cooldowns: game.cardCooldowns,
-    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0 })),
+    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, chompWindup: p.chompWindup || 0, chompTargetId: p.chompTargetId || null, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0 })),
     zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
     preWave: game.preWave || 0,
@@ -2294,6 +2333,7 @@ function restoreProgress() {
       id: game.plantId++, type: p.type, row: p.row, col: p.col,
       hp: p.hp, maxHp: def.hp, t: p.t, fireT: p.fireT || 0,
       armed: p.armed, fusing: p.fusing, chewing: p.chewing || 0,
+      chompWindup: p.chompWindup || 0, chompTargetId: p.chompTargetId || null,
       nextSun: p.nextSun, pendingShot: p.pendingShot || 0,
     };
     game.grid[p.row][p.col] = np;
@@ -2416,14 +2456,26 @@ function animate() {
       e.model.userData.head.scale.setScalar(1 + 0.18 * recoil);
     }
     if (p.type === 'chomper' && e.model.userData.head) {
-      // 咀嚼：上下颚开合晃动（head 建模原点在 y=1.17，直接写回基准值）
+      // 大嘴花完整动作：发现目标后张嘴蓄力前探，咬中后短促闭合，再进入持续咀嚼。
       const head = e.model.userData.head;
-      if (p.chewing > 0) {
-        head.rotation.z = Math.sin(game.time * 14) * 0.18;
-        head.position.y = 1.17 + Math.abs(Math.sin(game.time * 14)) * 0.05;
-        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(0.5 + Math.sin(game.time * 14) * 0.5);
+      if (p.chompWindup > 0) {
+        const t = Math.max(0, Math.min(1, 1 - p.chompWindup / 0.62));
+        const open = Math.sin(t * Math.PI * 0.5);
+        head.rotation.z = -0.12 - open * 0.28;
+        head.rotation.x = -open * 0.18;
+        head.position.y = 1.17 + open * 0.11;
+        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(open);
+      } else if (p.chewing > 0) {
+        const phase = game.time * 13;
+        if (e.chompSnapT > 0) e.chompSnapT = Math.max(0, e.chompSnapT - dt);
+        const snap = e.chompSnapT > 0 ? 1 : 0;
+        head.rotation.z = snap ? 0.12 : Math.sin(phase) * 0.18;
+        head.rotation.x = 0;
+        head.position.y = 1.17 + (snap ? -0.035 : Math.abs(Math.sin(phase)) * 0.055);
+        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(snap ? 0.08 : 0.35 + Math.sin(phase) * 0.45);
       } else {
-        head.rotation.z *= 0.85;
+        head.rotation.z *= 0.82;
+        head.rotation.x *= 0.82;
         head.position.y = 1.17;
         if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(0);
       }
@@ -2484,12 +2536,20 @@ function animate() {
     if (m.userData.setFlagRotation) m.userData.setFlagRotation(Math.sin(e.phase * 0.8) * 0.25);
   }
 
-  /* 倒地渐隐 */
+  /* 倒地渐隐 / 被大嘴花吸入口中 */
   for (let i = dyingList.length - 1; i >= 0; i--) {
     const e = dyingList[i];
     e.dying -= dt;
-    e.model.rotation.x = Math.min(Math.PI / 2, e.model.rotation.x + dt * 3);
-    e.model.position.y = -(1 - e.dying / 0.6) * 0.3;
+    if (e.eaten && e.eatTarget) {
+      const t = Math.max(0, Math.min(1, 1 - e.dying / 0.38));
+      e.model.position.lerp(e.eatTarget, Math.min(1, dt * 8));
+      e.model.scale.setScalar(e.baseScale * (1 - t * 0.82));
+      e.model.rotation.z = -0.18 - t * 0.55;
+      e.model.position.y = 0.18 * (1 - t);
+    } else {
+      e.model.rotation.x = Math.min(Math.PI / 2, e.model.rotation.x + dt * 3);
+      e.model.position.y = -(1 - e.dying / 0.6) * 0.3;
+    }
     if (e.dying <= 0) { releaseVoxelModel('zombies', e.data.type, e.model); dyingList.splice(i, 1); }
   }
 
@@ -2511,8 +2571,19 @@ function animate() {
   for (let i = entities.peas.length - 1; i >= 0; i--) {
     const pe = entities.peas[i];
     const live = game.projectiles.includes(pe.ref);
-    if (!live) { releasePeaModel(pe.model, pe.ref.slow); entities.peas.splice(i, 1); continue; }
-    pe.model.position.x = pe.ref.x;
+    if (live) {
+      pe.model.position.x = pe.ref.x;
+      pe.linger = 0.14;
+    } else {
+      // 命中/出界后保留极短可见尾帧，避免同帧生成又回收，玩家看不到弹道。
+      pe.linger = (pe.linger ?? 0.14) - dt;
+      pe.model.scale.setScalar(Math.max(0.15, pe.linger / 0.14));
+      if (pe.linger <= 0) {
+        releasePeaModel(pe.model, pe.ref.slow);
+        entities.peas.splice(i, 1);
+        continue;
+      }
+    }
   }
 
   /* 割草机 */
