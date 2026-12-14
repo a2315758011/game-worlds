@@ -159,12 +159,14 @@ async function loadCliffRockPBR(){
 
 let heroTreeTemplate=null,forestPositions=[],heroForestBatches=[],proceduralForestBatches=[],heroForestLodAt=0;
 const HERO_FOREST_NEAR_LIMIT=32;
+const HERO_FOREST_NEAR_RADIUS=18;
 const heroTreeAssetUrl='https://cdn.mint.gg/owned-artifacts/8d3f983a1cc17793b0dd0034d41400277c0d86bfb531f9b78a1361227bb1a3b3';
 
 function updateHeroForestLod(force=false){
  if(!heroTreeTemplate||!forestPositions.length)return;
  const now=performance.now();if(!force&&now-heroForestLodAt<850)return;heroForestLodAt=now;
- const ranked=forestPositions.map((p,index)=>({p,index,d:(p.x-player.position.x)**2+(p.z-player.position.z)**2})).sort((a,b)=>a.d-b.d),near=ranked.slice(0,HERO_FOREST_NEAR_LIMIT);
+ const radiusSq=HERO_FOREST_NEAR_RADIUS*HERO_FOREST_NEAR_RADIUS;
+ const ranked=forestPositions.map((p,index)=>({p,index,d:(p.x-player.position.x)**2+(p.z-player.position.z)**2})).filter(v=>v.d<=radiusSq).sort((a,b)=>a.d-b.d),near=ranked.slice(0,HERO_FOREST_NEAR_LIMIT);
  const nearIndices=new Set(near.map(v=>v.index)),dummy=new THREE.Object3D();
  proceduralForestBatches.forEach((batch,batchIndex)=>{for(let i=0;i<forestPositions.length;i++){const p=forestPositions[i],rand=(p.seed%1000)/1000,scale=.88+rand*.28,rot=rand*Math.PI*2,hidden=nearIndices.has(i);dummy.rotation.set(0,rot,0);if(batchIndex===0){dummy.position.set(p.x,p.y+.46*scale,p.z);dummy.scale.setScalar(hidden?0:scale)}else if(batchIndex===1){dummy.position.set(p.x,p.y+1.05*scale,p.z);dummy.scale.set(hidden?0:scale*1.05,hidden?0:scale,hidden?0:scale*1.05)}else if(batchIndex===2){dummy.position.set(p.x,p.y+1.48*scale,p.z);dummy.scale.set(hidden?0:scale*.84,hidden?0:scale*.88,hidden?0:scale*.84)}else{dummy.position.set(p.x,p.y+1.84*scale,p.z);dummy.scale.set(hidden?0:scale*.62,hidden?0:scale*.72,hidden?0:scale*.62)}dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix)}batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere()});
  for(const batch of heroForestBatches)batch.count=near.length;
