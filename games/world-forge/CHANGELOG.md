@@ -39,3 +39,5 @@
 - 2026-12-14 | ChatGPT | 悬崖苔藓岩面 PBR | 为离散悬崖岩壁加入 Mossy Rock 1K PBR 异步材质（Base Color / OpenGL Normal / Roughness / AO），新增 cliffWall 工厂统一创建岩壁、补齐 uv2 并标记 cliffFace；纹理加载后替换现有岩壁材质，后续地形重建复用共享材质，加载失败保留原石材质。已通过模块语法与结构检查；CDN HTTP/CORS、浏览器纹理解码、视觉效果与移动端性能仍未验收。
 
 - 2026-12-14 | ChatGPT | 森林 LOD 距离门控 | Redwood 近景实例由无距离上限的“全图最近 32 株”改为玩家 18 个世界单位半径内最近最多 32 株；半径外继续显示程序化远景代理，避免稀疏森林或大地图中把远处树木错误提升为近景真实模型。静态逻辑检查待本轮执行；浏览器画面与移动端性能仍未实测。
+
+- 2026-12-14 | ChatGPT | 岩石 GLB 来源链补全 | 从 Mint 官方公开 `free-3d-models/catalog.json` 快照（commit `6d9d0f554925ff9029737876db521e42563f92d6`）提取 Pebble Cluster、Mossy Boulder、Basalt Column Rock、Granite Cliff Rock 的明确 GLB CDN URL，并写入资产清单。目录元数据与模型详情页的 Mossy Boulder 贴图数量存在 3/4 差异；已记录冲突。CDN 文件字节、SHA-256、HTTP/CORS 与 GLTFLoader 实际解析尚未验证，因此四个模型仍为候选，不进入运行时。
