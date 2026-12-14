@@ -6,9 +6,10 @@
 <title>弹球英雄</title>
 <style>
   /* ============================================================
-     UI 2.0 重做（2026-12-10，用户痛批"网页表单感"后对标手游规范）
-     视觉语言：深蓝夜色底 + 金琥珀主色 + 稀有度色（灰/蓝/金）
-     按钮规范：厚边框 + 底部深色投影 + 按压位移（游戏机台感）
+     UI 3.0 重做（2026-12-14，免费方案实战：Game UI Database 参考 + Kenney UI Pack 组件）
+     参考：Ballz 等极简弹球品类的近黑底、无框布局、大数字 HUD
+     组件：Kenney UI Pack（CC0）depth_gloss 系列按钮，游戏机台质感
+     视觉语言：近黑底 + Kenney 黄（主行动）/ 蓝（对战）/ 灰（工具）
      契约保留：全部元素ID、.chip/.sel、.gachaCard、.upCard、.deckChip(.on)、
      #gachaBtn.disabled/.dim、#skillBar button、#wavePreview.show、#toast.show、
      .overlay、.hide 机制均未改动，main.js 零改动
@@ -16,59 +17,55 @@
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; }
   body {
-    background: #070b18; color: #e2e8f0;
+    background: #0c0f16; color: #e8ecf4;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     display: flex; flex-direction: column; user-select: none;
   }
-  /* ---------- 顶部 HUD：游戏式资源栏 ---------- */
+  /* ---------- 顶部 HUD：Ballz 式极简数字条（去芯片框） ---------- */
   #hud {
-    display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px; row-gap: 4px;
-    padding: 6px 6px; background: linear-gradient(180deg, rgba(10,15,35,0.97), rgba(13,20,45,0.92));
-    border-bottom: 2px solid rgba(251,191,36,0.25); font-size: 13px; flex-shrink: 0;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+    display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 2px 16px; row-gap: 2px;
+    padding: 8px 10px; background: linear-gradient(180deg, rgba(5,7,12,0.98), rgba(9,12,20,0.94));
+    border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 13px; flex-shrink: 0;
   }
   #hud .item {
-    display: flex; align-items: center; gap: 3px;
-    background: linear-gradient(180deg, rgba(30,41,59,0.9), rgba(15,23,42,0.9));
-    border: 1px solid rgba(0,0,0,0.55);
-    border-radius: 9px; padding: 2px 8px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 0 rgba(0,0,0,0.35);
+    display: flex; align-items: center; gap: 4px;
+    background: none; border: none; border-radius: 0; padding: 0;
+    box-shadow: none;
   }
-  #hud b { color: #fbbf24; font-size: 15px; font-variant-numeric: tabular-nums; }
-  #hud .life b { color: #ff5c6c; text-shadow: 0 0 8px rgba(244,63,94,0.5); }
+  #hud b { color: #ffffff; font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 800; }
+  #hud .life b { color: #ff5c6c; text-shadow: 0 0 10px rgba(244,63,94,0.45); }
   #hud .sp b { color: #c084fc; }
   #hud .wave b { color: #ffd54a; }
   #hud .opp b { color: #38bdf8; }
   /* ---------- 中间场地 ---------- */
   #gameWrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
-  #field { border-radius: 10px; box-shadow: 0 0 0 2px rgba(251,191,36,0.18), 0 8px 32px rgba(0,0,0,0.6); touch-action: none; }
+  #field { border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 10px 40px rgba(0,0,0,0.7); touch-action: none; }
   /* ---------- 底部操作栏 ---------- */
   #bottomBar {
     display: flex; align-items: center; gap: 8px;
     padding: 9px 10px; padding-bottom: calc(9px + env(safe-area-inset-bottom));
-    background: linear-gradient(0deg, rgba(10,15,35,0.97), rgba(13,20,45,0.92));
-    border-top: 2px solid rgba(251,191,36,0.25); flex-shrink: 0;
-    box-shadow: 0 -2px 12px rgba(0,0,0,0.5);
+    background: linear-gradient(0deg, rgba(5,7,12,0.98), rgba(9,12,20,0.94));
+    border-top: 1px solid rgba(255,255,255,0.07); flex-shrink: 0;
   }
   #gachaBtn {
-    background: linear-gradient(180deg, #a855f7, #7c3aed);
-    border: 2px solid #d8b4fe; border-radius: 14px; color: #fff;
-    font-size: 16px; font-weight: bold; padding: 8px 14px; line-height: 1.25;
-    box-shadow: 0 4px 0 #4c1d95, 0 6px 14px rgba(124,58,237,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+    background: url('ui/kenney/yellow/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 10px; color: #4a2c02;
+    font-size: 16px; font-weight: 900; padding: 8px 16px; line-height: 1.25;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.45);
     cursor: pointer; flex-shrink: 0; text-align: center;
-    transition: transform 0.06s ease, box-shadow 0.06s ease;
+    transition: transform 0.06s ease;
   }
-  #gachaBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4c1d95, inset 0 1px 0 rgba(255,255,255,0.35); }
-  #gachaBtn:disabled, #gachaBtn.dim { opacity: 0.4; box-shadow: 0 2px 0 #4c1d95; }
-  #gachaBtn small { display: block; font-size: 11px; font-weight: normal; color: #fde68a; }
+  #gachaBtn:active { transform: translateY(4px); }
+  #gachaBtn:disabled, #gachaBtn.dim { opacity: 0.45; }
+  #gachaBtn small { display: block; font-size: 11px; font-weight: bold; color: #7a4a06; }
   #pendingBar { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; align-content: center; min-height: 48px; } /* 2026-12-07 r2修复⑥：换行显示，窄屏待上场方块不再被裁剪 */
-  #pendingBar .hint { font-size: 12px; color: #64748b; }
+  #pendingBar .hint { font-size: 12px; color: #5b6472; }
   .chip {
     position: relative; display: flex; align-items: center; justify-content: center;
     width: 48px; height: 48px; border-radius: 10px;
-    background: linear-gradient(180deg, #1e293b, #0f172a);
-    border: 2px solid #94a3b8; cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 3px 0 rgba(0,0,0,0.45);
+    background: linear-gradient(180deg, #232a3a, #12161f);
+    border: 2px solid #6b7686; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 3px 0 rgba(0,0,0,0.5);
   }
   .chip.sel { outline: 2px solid #fff; transform: scale(1.08); }
   .chip .icon { font-size: 24px; }
@@ -77,44 +74,41 @@
     background: rgba(250,204,21,0.15); color: #facc15; font-size: 10px; padding: 1px 4px; cursor: pointer;
   }
   #muteBtn { background: none; border: none; font-size: 20px; cursor: pointer; flex-shrink: 0; opacity: 0.85; }
-  /* ---------- SP技能栏：圆形技能钮 + 消耗角标 ---------- */
+  /* ---------- SP技能栏：Kenney 圆形技能钮 ---------- */
   #skillBar { display: flex; gap: 6px; flex-shrink: 0; }
   #skillBar button {
     position: relative;
-    background: radial-gradient(circle at 35% 30%, rgba(56,189,248,0.35), rgba(14,30,55,0.95));
-    border: 2px solid rgba(56,189,248,0.65); border-radius: 50%;
-    color: #7dd3fc; font-size: 17px; width: 42px; height: 42px; padding: 0;
+    background: url('ui/kenney/grey/button_round_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 50%;
+    color: #3a4252; font-size: 17px; width: 44px; height: 44px; padding: 0;
     cursor: pointer; line-height: 1; text-align: center;
-    box-shadow: 0 3px 0 rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.2);
-    transition: transform 0.06s ease, box-shadow 0.06s ease;
+    transition: transform 0.06s ease;
   }
-  #skillBar button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.45); }
+  #skillBar button:active { transform: translateY(3px); }
   #skillBar button i {
     position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
     display: block; font-size: 8.5px; font-style: normal; color: #ffd54a;
-    background: rgba(10,15,35,0.95); border: 1px solid rgba(251,191,36,0.5); border-radius: 6px;
+    background: rgba(5,7,12,0.95); border: 1px solid rgba(251,191,36,0.5); border-radius: 6px;
     padding: 0 3px; white-space: nowrap;
   }
   #skillBar button:disabled { opacity: 0.35; cursor: default; }
-  /* ---------- 局内升级三选一：厚边框游戏卡 ---------- */
+  /* ---------- 局内升级三选一：Kenney 蓝卡 ---------- */
   #upCards { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
   .upCard {
-    background: linear-gradient(180deg, rgba(35,48,80,0.97), rgba(17,25,48,0.97));
-    border: 2px solid rgba(251,191,36,0.65); border-radius: 14px; color: #e2e8f0;
-    padding: 14px 18px; cursor: pointer; display: flex; align-items: center; gap: 14px; text-align: left;
-    box-shadow: 0 4px 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12);
-    transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease;
+    background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 12px; color: #ffffff;
+    padding: 16px 18px; cursor: pointer; display: flex; align-items: center; gap: 14px; text-align: left;
+    transition: transform 0.06s ease;
   }
-  .upCard:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.5); }
-  .upCard:hover { border-color: #fbbf24; box-shadow: 0 4px 0 rgba(0,0,0,0.5), 0 0 18px rgba(251,191,36,0.35); }
+  .upCard:active { transform: translateY(4px); }
   .upCard .ic { font-size: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
-  .upCard .nm { font-weight: bold; font-size: 16px; color: #ffd54a; }
-  .upCard .ds { display: block; font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .upCard .nm { font-weight: bold; font-size: 16px; color: #ffe9a8; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+  .upCard .ds { display: block; font-size: 12px; color: #eaf4ff; margin-top: 2px; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
   /* ---------- 五球阵容选择：横向滑动球球卡片墙 ---------- */
   #deckBox { width: 100%; max-width: 400px; }
-  #deckBox .dk-title { font-size: 12px; color: #94a3b8; margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; justify-content: center; }
+  #deckBox .dk-title { font-size: 12px; color: #8b93a5; margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; justify-content: center; }
   #deckBox .dk-title b { color: #ffd54a; font-size: 14px; }
-  #deckBox .dk-hint { color: #64748b; font-size: 11px; }
+  #deckBox .dk-hint { color: #5b6472; font-size: 11px; }
   #deckChips {
     display: flex; gap: 8px; overflow-x: auto; padding: 6px 4px 10px;
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
@@ -122,13 +116,13 @@
   }
   #deckChips::-webkit-scrollbar { display: none; }
   .deckChip.locked { opacity: 0.55; filter: grayscale(0.8); border-style: dashed; }
-  #fragBar { font-size: 12px; color: #94a3b8; margin-top: 6px; }
-  #fragBar small { display: block; font-size: 10px; color: #64748b; margin-top: 2px; }
+  #fragBar { font-size: 12px; color: #8b93a5; margin-top: 6px; }
+  #fragBar small { display: block; font-size: 10px; color: #5b6472; margin-top: 2px; }
   .deckChip {
     flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    background: linear-gradient(180deg, rgba(30,41,59,0.95), rgba(13,20,40,0.95));
+    background: linear-gradient(180deg, rgba(35,42,58,0.95), rgba(18,22,31,0.95));
     border: 2px solid rgba(148,163,184,0.35); border-radius: 12px;
-    color: #94a3b8; font-size: 11px; padding: 8px 6px 6px; cursor: pointer; line-height: 1.2;
+    color: #8b93a5; font-size: 11px; padding: 8px 6px 6px; cursor: pointer; line-height: 1.2;
     min-width: 60px; position: relative;
     box-shadow: 0 3px 0 rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
     transition: transform 0.06s ease;
@@ -136,7 +130,7 @@
   .deckChip span { font-size: 24px; }
   .deckChip:active { transform: translateY(2px); }
   .deckChip.on {
-    border-color: #fbbf24; color: #e2e8f0;
+    border-color: #fbbf24; color: #e8ecf4;
     background: linear-gradient(180deg, rgba(60,50,20,0.95), rgba(30,24,10,0.95));
     box-shadow: 0 3px 0 rgba(0,0,0,0.4), 0 0 12px rgba(251,191,36,0.35);
   }
@@ -150,7 +144,7 @@
   /* ---------- 菜单 / 结算 ---------- */
   .overlay {
     position: fixed; inset: 0; z-index: 20;
-    background: radial-gradient(ellipse at 50% 25%, rgba(79,70,229,0.22), rgba(7,11,24,0.97));
+    background: radial-gradient(ellipse at 50% 20%, rgba(38,44,66,0.5), rgba(12,15,22,0.99));
     display: flex; flex-direction: column; align-items: center; gap: 13px;
     overflow-y: auto; -webkit-overflow-scrolling: touch;
     text-align: center; padding: 20px 16px;
@@ -161,10 +155,10 @@
   .hide { display: none; }
   /* 二级弹层（菜单/对局之上）：实底防透字，底层文字不再与弹层内容叠压（2026-12-07 美术专场修复②） */
   #upgradeOv, #relicOv, #evoOv, #simOv, #libOv, #codexOv, #statsOv, #result {
-    background: radial-gradient(ellipse at 50% 30%, rgba(23,37,84,0.97), rgba(7,11,24,0.99));
+    background: radial-gradient(ellipse at 50% 30%, rgba(20,26,40,0.98), rgba(9,11,17,0.99));
   }
   .overlay h1 {
-    font-size: 44px; font-weight: 900; letter-spacing: 5px; color: #ffd54a;
+    font-size: 46px; font-weight: 900; letter-spacing: 6px; color: #ffd54a;
     text-shadow: 0 3px 0 #7c4a02, 0 -1px 0 #7c4a02, 2px 0 0 #7c4a02, -2px 0 0 #7c4a02,
       0 4px 2px rgba(0,0,0,0.6), 0 0 34px rgba(251,191,36,0.45);
     animation: logoFloat 3.2s ease-in-out infinite;
@@ -173,70 +167,70 @@
   .overlay h2 {
     color: #ffd54a; text-shadow: 0 2px 0 #7c4a02, 0 3px 3px rgba(0,0,0,0.55), 0 0 20px rgba(251,191,36,0.3);
   }
-  .overlay .sub { color: #94a3b8; font-size: 14px; line-height: 1.7; }
-  .overlay .stats { color: #64748b; font-size: 12px; }
+  .overlay .sub { color: #8b93a5; font-size: 14px; line-height: 1.7; }
+  .overlay .stats { color: #5b6472; font-size: 12px; }
+  /* 主行动按钮：Kenney 黄色 depth_gloss（CC0） */
   .overlay button.big {
-    background: linear-gradient(180deg, #fbbf24, #ea580c);
-    border: 3px solid #fde68a; border-radius: 16px; color: #fff;
-    font-size: 22px; font-weight: 900; letter-spacing: 4px; padding: 15px 52px;
-    text-shadow: 0 2px 3px rgba(0,0,0,0.5);
-    box-shadow: 0 6px 0 #92400e, 0 10px 24px rgba(234,88,12,0.45), inset 0 2px 0 rgba(255,255,255,0.45);
-    cursor: pointer; transition: transform 0.06s ease, box-shadow 0.06s ease;
+    background: url('ui/kenney/yellow/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 12px; color: #4a2c02;
+    font-size: 22px; font-weight: 900; letter-spacing: 4px; padding: 16px 52px;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+    cursor: pointer; transition: transform 0.06s ease;
   }
-  .overlay button.big:active { transform: translateY(5px); box-shadow: 0 1px 0 #92400e, inset 0 2px 0 rgba(255,255,255,0.45); }
+  .overlay button.big:active { transform: translateY(5px); }
   .overlay button.ghost {
     background: none; border: 1px solid rgba(148,163,184,0.4); border-radius: 10px;
-    color: #94a3b8; font-size: 14px; padding: 10px 24px; cursor: pointer;
+    color: #8b93a5; font-size: 14px; padding: 10px 24px; cursor: pointer;
   }
-  /* ---------- 对战模式卡（2×2） ---------- */
+  /* ---------- 对战模式卡（2×2）：Kenney 蓝色 depth_gloss ---------- */
   .modeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 380px; }
   .modeCard {
     display: flex; flex-direction: column; align-items: center; gap: 3px;
-    background: linear-gradient(180deg, rgba(35,48,80,0.95), rgba(17,25,48,0.95));
-    border: 2px solid rgba(56,189,248,0.45); border-radius: 14px; color: #e2e8f0;
-    padding: 12px 6px 10px; cursor: pointer; font-family: inherit;
-    box-shadow: 0 4px 0 rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.1);
-    transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease;
+    background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 12px; color: #ffffff;
+    padding: 14px 6px 12px; cursor: pointer; font-family: inherit;
+    transition: transform 0.06s ease;
   }
-  .modeCard:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.45); }
-  .modeCard:hover { border-color: #38bdf8; }
-  .modeCard b { font-size: 15px; color: #7dd3fc; }
-  .modeCard i { font-style: normal; font-size: 10.5px; color: #64748b; }
+  .modeCard:active { transform: translateY(4px); }
+  .modeCard b { font-size: 15px; color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.55); }
+  .modeCard i { font-style: normal; font-size: 10.5px; color: #d9edff; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
   .modeCard span.ic { font-size: 24px; }
-  /* ---------- 次要功能：图标网格（每行3个） ---------- */
+  /* ---------- 次要功能：Kenney 灰色 depth_gloss 图标网格 ---------- */
   .toolGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 380px; }
   .tool {
     display: flex; flex-direction: column; align-items: center; gap: 2px;
-    background: rgba(15,23,42,0.75); border: 1.5px solid rgba(148,163,184,0.28); border-radius: 12px;
-    color: #94a3b8; font-size: 11px; padding: 9px 4px 7px; cursor: pointer; text-decoration: none; font-family: inherit;
-    box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+    background: url('ui/kenney/grey/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 10px;
+    color: #3a4252; font-size: 11px; font-weight: bold; padding: 10px 4px 9px; cursor: pointer; text-decoration: none; font-family: inherit;
     transition: transform 0.06s ease;
   }
-  .tool:active { transform: translateY(2px); }
+  .tool:active { transform: translateY(3px); }
   .tool span, .tool::first-letter { font-size: 19px; }
   .tool i { font-style: normal; }
   /* ---------- 多人房间行（点1V1/合作展开） ---------- */
   #mpBox, #coopBox {
     display: none; flex-direction: column; gap: 8px; align-items: center;
     border: 1.5px dashed rgba(56,189,248,0.4); border-radius: 12px; padding: 12px 10px; width: 100%; max-width: 380px;
-    background: rgba(10,16,36,0.6);
+    background: rgba(9,12,20,0.6);
   }
   #mpBox.open, #coopBox.open { display: flex; }
   #mpBox .row, #coopBox .row { display: flex; gap: 8px; }
   #mpRoom {
-    background: rgba(15,23,42,0.9); border: 1.5px solid rgba(148,163,184,0.4);
-    border-radius: 8px; color: #e2e8f0; font-size: 16px; padding: 8px 12px;
+    background: url('ui/kenney/extra/input_rectangle.png') center/100% 100% no-repeat #f4f6f8;
+    border: none; border-radius: 6px; color: #2a303c; font-size: 16px; font-weight: bold;
+    padding: 9px 12px;
     width: 110px; text-align: center; letter-spacing: 3px; text-transform: uppercase;
   }
+  #mpRoom::placeholder { color: #9aa3b0; letter-spacing: 1px; }
   #mpBox button, #coopBox button {
-    background: linear-gradient(180deg, rgba(56,189,248,0.3), rgba(14,60,100,0.6));
-    border: 2px solid #38bdf8; border-radius: 10px;
-    color: #bae6fd; font-size: 14px; font-weight: bold; padding: 8px 14px; cursor: pointer;
-    box-shadow: 0 3px 0 rgba(7,40,66,0.9);
+    background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 8px;
+    color: #ffffff; font-size: 14px; font-weight: bold; padding: 9px 14px; cursor: pointer;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
     transition: transform 0.06s ease;
   }
-  #mpBox button:active, #coopBox button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(7,40,66,0.9); }
-  #mpStatus, #coopStatus { font-size: 12px; color: #64748b; min-height: 16px; }
+  #mpBox button:active, #coopBox button:active { transform: translateY(3px); }
+  #mpStatus, #coopStatus { font-size: 12px; color: #5b6472; min-height: 16px; }
   /* ---------- 结算屏：大数字展示感 ---------- */
   #resStats { font-size: 15px; line-height: 2.1; color: #cbd5e1; }
   #resStats b { color: #fbbf24; font-size: 22px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(251,191,36,0.35); }
@@ -253,7 +247,7 @@
   .gachaCard .rar { font-size: 13px; font-weight: bold; letter-spacing: 3px; }
   .gachaCard .icon { font-size: 52px; margin: 8px 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6)); }
   .gachaCard .nm { font-size: 17px; font-weight: bold; }
-  .gachaCard .wh { font-size: 12px; color: #64748b; margin-top: 4px; }
+  .gachaCard .wh { font-size: 12px; color: #5b6472; margin-top: 4px; }
   @keyframes pop {
     0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
     15% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
@@ -267,7 +261,7 @@
     /* 2026-12-07 r2修复⑤：top 由 showPreview 按 #hud 实际底缘动态设置，窄屏 HUD 换行后不再叠压 */
     background: rgba(15,23,42,0.94); border: 1.5px solid rgba(244,63,94,0.55);
     border-radius: 10px; padding: 6px 14px; font-size: 12.5px; z-index: 15;
-    color: #e2e8f0; opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+    color: #e8ecf4; opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
     max-width: 92vw; text-align: center;
     box-shadow: 0 4px 12px rgba(0,0,0,0.5);
   }
@@ -412,6 +406,6 @@
     })();
   </script>
   <script src="mqtt.min.js"></script>
-  <script type="module" src="main.js?v=20261213b"></script>
+  <script type="module" src="main.js?v=20261214a"></script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+Kenney UI Pack / UI Pack Extra
+Source: https://kenney.nl (assets mirrored from github.com/shorepine/kenney)
+License: CC0 1.0 Universal (Creative Commons Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+Used files: button_rectangle_depth_gloss.png, button_round_depth_gloss.png,
+input_rectangle.png, divider.png (Yellow/Blue/Grey variants)
