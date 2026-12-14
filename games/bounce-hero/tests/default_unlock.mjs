@@ -12,7 +12,7 @@ ok(first4.every(id => fragTierOfCard(id) === 'white'), '前四卡碎片档位均
 ok(RARITY_TIERS[0].length === 9 && RARITY_TIERS[1].length === 5, `稀有度池同步（白${RARITY_TIERS[0].length}张/蓝${RARITY_TIERS[1].length}张）`);
 
 const src = fs.readFileSync('./main.js', 'utf8');
-ok(/const DEFAULT_UNLOCKED = \['archer', 'cannon', 'ice', 'poison'\]/.test(src), '默认解锁列表含前四卡');
+ok(/const DEFAULT_UNLOCKED = \['archer', 'cannon', 'ice', 'poison', 'slingshot'\]/.test(src), '默认解锁列表含前四卡+弹弓');
 ok(/DEFAULT_UNLOCKED\.includes\(id\) \|\| G\.unlocked\.includes\(id\)/.test(src), '图鉴渲染按默认解锁判定');
 ok(/if \(DEFAULT_UNLOCKED\.includes\(id\)\) \{ renderDeckPicker\(\); return; \}/.test(src), '默认解锁卡不消耗碎片');
 

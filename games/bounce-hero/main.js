@@ -89,7 +89,7 @@ function loadFrags() {
 }
 function writeFrags() { try { localStorage.setItem(FRAG_KEY, JSON.stringify(G.frags)); } catch (e) {} }
 // 前四卡默认解锁（2026-12-14 用户要求：弓手/炮手/冰法/毒师默认白卡解锁状态，无需碎片）
-const DEFAULT_UNLOCKED = ['archer', 'cannon', 'ice', 'poison'];
+const DEFAULT_UNLOCKED = ['archer', 'cannon', 'ice', 'poison', 'slingshot'];
 function loadUnlocked() {
   try {
     const u = JSON.parse(localStorage.getItem(UNLOCK_KEY));
