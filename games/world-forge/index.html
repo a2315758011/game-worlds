@@ -281,9 +281,9 @@ function loadPebbleClusterAsset(){
    if(meshes.length!==1||Array.isArray(meshes[0].material))throw new Error('Expected exactly one mesh and one material');
    const source=meshes[0],triangles=source.geometry.index?source.geometry.index.count/3:source.geometry.attributes.position.count/3;
    if(Math.round(triangles)!==19462)throw new Error('Triangle count mismatch: '+triangles);
-   source.geometry.computeBoundingBox();const size=source.geometry.boundingBox.getSize(new THREE.Vector3());
+   gltf.scene.updateMatrixWorld(true);const bakedGeometry=source.geometry.clone();bakedGeometry.applyMatrix4(source.matrixWorld);bakedGeometry.computeBoundingBox();const size=bakedGeometry.boundingBox.getSize(new THREE.Vector3());
    if(!Number.isFinite(size.x)||!Number.isFinite(size.y)||!Number.isFinite(size.z)||size.y<=0)throw new Error('Invalid model bounds');
-   pebbleClusterTemplate={geometry:source.geometry,material:source.material};updatePebbleClusterLod(true);
+   pebbleClusterTemplate={geometry:bakedGeometry,material:source.material};updatePebbleClusterLod(true);
   }catch(error){console.warn('[WorldForge] Pebble Cluster GLB rejected; keeping procedural shoreline pebbles',error)}
  },undefined,error=>console.warn('[WorldForge] Pebble Cluster GLB unavailable; keeping procedural shoreline pebbles',error));
 }
