@@ -82,7 +82,8 @@
         0.649
       ],
       "usage": "Manually placeable tree asset. Normalized to 2.8 world units tall; shared template cloned per placed tree.",
-      "status": "Source page reports CC0 and GLB facts; runtime CDN fetch and in-game rendering still require browser verification."
+      "status": "Runtime-integrated (placeable trees + near-forest LOD). CDN download verified 2026-12-14: HTTP 200, exact bytes 2,177,480, SHA-256 22f500a85850fd88ae90e16496931e98807a29b72ff5c7dd8d057c16e87948f5, valid glTF 2.0, 1 mesh / 1 material / 3 embedded JPEG textures, 19,104 triangles all match registry. Browser rendering and mobile performance remain unverified.",
+      "sha256": "22f500a85850fd88ae90e16496931e98807a29b72ff5c7dd8d057c16e87948f5"
     },
     {
       "id": "mint-brown-karoo-boulder-candidate",
@@ -123,8 +124,9 @@
         1.89
       ],
       "usage": "Candidate for cliff and coastal rock formations; not loaded by runtime.",
-      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime.",
+      "status": "Download-verified 2026-12-14: CDN HTTP 200, exact bytes 1,927,236, SHA-256 7e6d24db9b9bfdbc826b441cc5e7fc06654c80c1ef9f4216d17f00093a517f85, valid glTF 2.0, 1 mesh / 1 material / 3 embedded JPEG textures, 18,998 triangles all match registry. Browser visual/runtime acceptance still pending; not loaded at runtime.",
       "file": "https://cdn.mint.gg/owned-artifacts/97dce334cede3ef881bd1c01092373c02b441129adffe3054afdb2fcffb732be",
+      "sha256": "7e6d24db9b9bfdbc826b441cc5e7fc06654c80c1ef9f4216d17f00093a517f85",
       "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
       "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6"
     },
@@ -147,8 +149,9 @@
         1.89
       ],
       "usage": "Candidate for forest-floor foreground rocks; reserve for a few close-up placements due to 3.3 MB file size.",
-      "status": "Official Mint model detail page and catalog now agree: 3 embedded textures (baseColorTexture, metallicRoughnessTexture, normalTexture), 19,720 triangles, 1 mesh, 1 material, 3,314,400 bytes. CC0 1.0. The earlier 4-texture figure was superseded by the current detail page. Actual CDN payload download, SHA-256, GLB header/chunk validation and Three.js GLTFLoader parsing remain unverified; candidate only, not loaded at runtime.",
+      "status": "Download-verified 2026-12-14: CDN HTTP 200, exact bytes 3,314,400, SHA-256 9860c12a1bc49b7bd236da98dae301ea032f0c2e28c75335f309904551370df8, valid glTF 2.0 (JSON+BIN chunks complete), 1 mesh / 1 material / 3 embedded JPEG textures, 19,720 triangles all match registry. Browser visual/runtime acceptance still pending; not loaded at runtime.",
       "file": "https://cdn.mint.gg/owned-artifacts/f47883dcc9fa02edf1f09decf5de3aa76de17174dd4a2946852038b08f636769",
+      "sha256": "9860c12a1bc49b7bd236da98dae301ea032f0c2e28c75335f309904551370df8",
       "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
       "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6",
       "catalogTextureCount": 3,
@@ -174,8 +177,9 @@
         1.81
       ],
       "usage": "Runtime-integrated candidate for player-proximity shoreline dressing. Up to 12 real GLB instances within 22 world units; procedural proxies remain outside the near LOD.",
-      "status": "Runtime GLTFLoader integration committed in ebf2629b29b3e4275c140652d6903d781b6d797b. Loader checks one mesh, one material, 19,462 triangles and bakes the GLTF node world transform and validates bounds; player-proximity LOD caps real instances at 12 within 22 world units and retains procedural proxies elsewhere or on download/parse failure. CDN HTTP/CORS, downloaded byte count, SHA-256 and live browser rendering remain unverified; do not mark runtime acceptance complete.",
+      "status": "Runtime-integrated candidate for player-proximity shoreline dressing. Up to 12 real GLB instances within 22 world units; procedural proxies remain outside the near LOD. CDN download verified 2026-12-14: HTTP 200, exact bytes 1,399,252, SHA-256 d2b0044365b3da6b32fa4905933a7a544792ab675750f09708d738cb78f66afd, valid glTF 2.0, 19,462 triangles, 3 embedded JPEG textures. Browser rendering and mobile performance remain unverified; do not mark runtime acceptance complete.",
       "file": "https://cdn.mint.gg/owned-artifacts/d5dc96300ee0e0594a15fa9b7b2673790cf26005fa0a3bfb279240db9ca28127",
+      "sha256": "d2b0044365b3da6b32fa4905933a7a544792ab675750f09708d738cb78f66afd",
       "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
       "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6",
       "runtimeIntegration": {
@@ -206,8 +210,9 @@
         1.32
       ],
       "usage": "Candidate for rock outcrop silhouettes; evaluate as a small foreground cluster, not a terrain replacement.",
-      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime.",
+      "status": "Download-verified 2026-12-14: CDN HTTP 200, exact bytes 3,566,648, SHA-256 701c1af08eed839111a836dd701e680db312b30256319eebdcfa4c447ba0a0a4, valid glTF 2.0, 1 mesh / 1 material / 3 embedded JPEG textures, 19,614 triangles all match registry. Browser visual/runtime acceptance still pending; not loaded at runtime.",
       "file": "https://cdn.mint.gg/owned-artifacts/cd5cfebd73aba483b3f7798cd3816c863f052cf627c30af55b43b47fc4f07d7e",
+      "sha256": "701c1af08eed839111a836dd701e680db312b30256319eebdcfa4c447ba0a0a4",
       "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
       "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6"
     },
@@ -221,7 +226,7 @@
       "sourcePage": "https://polyhaven.com/a/mossy_rock",
       "runtimeResolution": "1K",
       "usage": "Applied to discrete cliff-face wall meshes; base color uses sRGB and data maps use linear color space. Runtime loader keeps the existing stone material as fallback.",
-      "status": "Runtime asynchronous loader integrated for cliff faces. Filenames are confirmed in published 1K file listings and URL structure follows the verified Poly Haven CDN pattern; actual URL HTTP/CORS and browser texture decode remain unverified.",
+      "status": "Runtime asynchronous loader integrated for cliff faces. All four 1K texture URLs verified 2026-12-14: HTTP 200 with Access-Control-Allow-Origin: *. Browser texture decode still pending on-device verification.",
       "textureMaps": {
         "baseColor": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
         "normalGL": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg",
@@ -239,7 +244,7 @@
       "sourcePage": "https://polyhaven.com/a/river_small_rocks",
       "runtimeResolution": "1K",
       "usage": "Applied to instanced shoreline pebble dressing; base color uses sRGB, normal/roughness/AO use linear color space. Runtime loader retains the procedural material fallback.",
-      "status": "Runtime asynchronous loader integrated for shoreline pebble batches. Filenames are confirmed in published 1K file listings and URL structure follows the verified Poly Haven CDN pattern; actual URL HTTP/CORS and browser texture decode remain unverified.",
+      "status": "Runtime asynchronous loader integrated for shoreline pebble batches. All four 1K texture URLs verified 2026-12-14: HTTP 200 with Access-Control-Allow-Origin: *. Browser texture decode still pending on-device verification.",
       "textureMaps": {
         "baseColor": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_diff_1k.jpg",
         "normalGL": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_nor_gl_1k.jpg",

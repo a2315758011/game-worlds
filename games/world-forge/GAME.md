@@ -133,6 +133,7 @@
 - River Small Rocks 1K PBR 已加入运行时河岸点缀：异步加载 Base Color、OpenGL Normal、Roughness、AO；应用于 InstancedMesh 河岸卵石批次，连续河流掩码与水域格邻接都会触发岸边散布；纹理加载失败保留原材质回退。贴图 URL 与浏览器解码仍待实测。
 - Mossy Rock 1K PBR 已加入悬崖岩壁：异步加载 Base Color、OpenGL Normal、Roughness、AO，应用于悬崖边缘墙面网格；为几何补齐 uv2 以支持 AO，加载失败保留原石材质。贴图 URL 与浏览器解码仍待实测。
 - 资产来源与技术规格统一登记于 `assets/asset-manifest.json`。
+- 资产保真能力档案（六项能力逐项核对：原始文件/材质/骨骼/动画/碰撞/LOD）见 `assets/asset-fidelity-profile.md`（2026-12-14）。在用 5 项资产原始文件与材质保真 5/5；骨骼/动画 0/2（静态模型）；碰撞走距离判定不阻塞零件行为；LOD 以运行时距离 LOD 兜底。3 个 Mint 岩石候选已完成 CDN 下载核验（字节/SHA-256/结构/三角数全对上），待画面验收后接入运行时替换程序化岩石。
 
 ### 当前占位与验收状态
 
