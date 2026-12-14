@@ -24,21 +24,34 @@ await page.waitForTimeout(300);
 let t = await toastText();
 ok(t.includes('金币不够'), `金币不足有提示（"${t}"）`);
 
-// 2. 场上+待选栏全满：点抽卡出提示且不扣钱
+// 2. 格子满（2026-12-14 用户反馈：满了抽取无效）：点抽卡出提示且不扣钱，待选栏有空位也不许抽
 await page.evaluate(() => {
   const G = window.__G;
   G.gold = 100;
   const cols = G.cmap ? G.cmap.cols : 5, rows = G.cmap ? G.cmap.rows : 6;
   G.blocks = [];
   for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) G.blocks.push({ col: c, row: r, type: 'archer', star: 1, cd: 0 });
+  G.pending = [];
+});
+await page.click('#gachaBtn');
+await page.waitForTimeout(300);
+t = await toastText();
+let goldAfter = await page.evaluate(() => window.__G.gold);
+ok(t.includes('格子满了'), `格子满有提示（"${t}"）`);
+ok(goldAfter >= 100, `格子满不扣金币（${goldAfter}，含战场收入）`);
+ok((await page.evaluate(() => window.__G.pending.length)) === 0, '格子满不进待选栏');
+
+// 2b. 格子满且待选栏也满：同样拒绝
+await page.evaluate(() => {
+  const G = window.__G;
   G.pending = [{ type: 'archer', rarity: 'common', star: 1 }, { type: 'cannon', rarity: 'common', star: 1 }, { type: 'ice', rarity: 'common', star: 1 }, { type: 'poison', rarity: 'common', star: 1 }];
 });
 await page.click('#gachaBtn');
 await page.waitForTimeout(300);
 t = await toastText();
-const goldAfter = await page.evaluate(() => window.__G.gold);
-ok(t.includes('都满了'), `满员有提示（"${t}"）`);
-ok(goldAfter >= 100, `满员时不扣金币（${goldAfter}，含战场收入）`);
+goldAfter = await page.evaluate(() => window.__G.gold);
+ok(t.includes('格子满了'), `待选栏也满仍有提示（"${t}"）`);
+ok(goldAfter >= 100, `待选栏也满不扣金币（${goldAfter}）`);
 
 // 3. 有空位时正常抽卡不受影响
 await page.evaluate(() => { window.__G.blocks.pop(); window.__G.pending.pop(); });
