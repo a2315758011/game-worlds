@@ -174,12 +174,12 @@
         1.81
       ],
       "usage": "Runtime-integrated candidate for player-proximity shoreline dressing. Up to 12 real GLB instances within 22 world units; procedural proxies remain outside the near LOD.",
-      "status": "Runtime GLTFLoader integration committed in 5a007d307c7f1fe0b76170f52ccaf4e841a074fe. Loader checks one mesh, one material, 19,462 triangles and valid bounds; player-proximity LOD caps real instances at 12 within 22 world units and retains procedural proxies elsewhere or on download/parse failure. CDN HTTP/CORS, downloaded byte count, SHA-256 and live browser rendering remain unverified; do not mark runtime acceptance complete.",
+      "status": "Runtime GLTFLoader integration committed in ebf2629b29b3e4275c140652d6903d781b6d797b. Loader checks one mesh, one material, 19,462 triangles and bakes the GLTF node world transform and validates bounds; player-proximity LOD caps real instances at 12 within 22 world units and retains procedural proxies elsewhere or on download/parse failure. CDN HTTP/CORS, downloaded byte count, SHA-256 and live browser rendering remain unverified; do not mark runtime acceptance complete.",
       "file": "https://cdn.mint.gg/owned-artifacts/d5dc96300ee0e0594a15fa9b7b2673790cf26005fa0a3bfb279240db9ca28127",
       "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
       "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6",
       "runtimeIntegration": {
-        "commit": "5a007d307c7f1fe0b76170f52ccaf4e841a074fe",
+        "commit": "ebf2629b29b3e4275c140652d6903d781b6d797b",
         "loader": "Three.js GLTFLoader",
         "nearRadiusWorldUnits": 22,
         "maxRealInstances": 12,
