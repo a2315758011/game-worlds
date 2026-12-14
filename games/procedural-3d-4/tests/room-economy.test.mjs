@@ -29,3 +29,9 @@ test('runtime only rebuilds room economy on the host', () => {
 test('host reconnect broadcasts a full state to already-known peers', () => {
   assert.ok(main.includes('for (const pid of Object.keys(net.peers)) netSendFull(pid);'));
 });
+
+test('host broadcasts full authoritative state after retry reset events', () => {
+  const retry = main.slice(main.indexOf("$('retryBtn')"), main.indexOf('/* ---- 地图选择 ---- */'));
+  assert.ok(retry.includes("netEv({ k:'phase', wave:0, phase:'build', buildLeft:state.buildLeft });"));
+  assert.ok(retry.includes('for (const pid of Object.keys(net.peers)) netSendFull(pid);'));
+});
