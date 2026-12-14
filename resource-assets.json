@@ -1,6 +1,6 @@
 {
-  "version": 14,
-  "reviewedAt": "2026-12-13",
+  "version": 15,
+  "reviewedAt": "2026-12-14",
   "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。 本轮新增 Christina Creates Games 的具体资产推荐，逐条区分博主直接推荐的作品与官方素材页技术信息；付费资源仅登记官方购买入口，不代表已购买、下载或镜像。移动端/WebGL 限制及动画兼容性按官方页面记录，不因宣传视频推断为可直接运行。 本轮新增的怪物、龙与机甲资源区分创作者原生作品与聚合目录；CC0/CC BY 按来源页声明记录。页面技术参数不等于本地实测；所有新增项均标注是否已下载，未下载资源不得计入真实二进制库存。AI 辅助生成作品明确标注，禁止将其与纯手工建模作品混为一谈。",
   "assets": [
     {
@@ -3276,6 +3276,120 @@
       "recommendationType": "创作者/平台免费模型目录（非博主推荐）",
       "recommendationEvidence": "Mint 机甲目录页逐项列出 13 款机甲名称、三角面范围、GLB 与 CC0 授权说明。",
       "recommendationSourceUrl": "https://mint.gg/free-3d-models/collection/mechs"
+    },
+    {
+      "id": "dawn-to-dusk-anime-rpg-2026",
+      "name": "Dawn to Dusk Games · 二次元 RPG 角色与奇幻生物（11个GLB）",
+      "source": "Dawn to Dusk Games",
+      "type": "3D二次元角色与奇幻生物",
+      "icon": "🧙",
+      "description": "已下载并入库11个GLB：女法师1个、女冒险者2套服装、奇幻生物8个。法师/冒险者为主角候选，含2K贴图、骨骼动画与形态键；8个生物定位为普通怪物/小型生物。模型已通过Blender导入与GLB结构检查，Meshopt+WebP优化；不是无需美术整合即可达到原神成品水平的即插即用角色。",
+      "formats": [
+        "GLB",
+        "骨骼动画",
+        "形态键",
+        "2K贴图",
+        "Meshopt压缩",
+        "WebP贴图"
+      ],
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://dawn-to-dusk-games.itch.io/3d-anime-female-mage-character",
+      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/3de384d2607ca2ead93fd906268c1b544f8231a5/packs/dawn-to-dusk-anime-rpg-2026/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/3de384d2607ca2ead93fd906268c1b544f8231a5/packs/dawn-to-dusk-anime-rpg-2026/manifest.json",
+      "repository": "https://github.com/a2315758011/game-assets/tree/assets/quality-batch-20261214/packs/dawn-to-dusk-anime-rpg-2026",
+      "fileCount": 11,
+      "assetIds": [
+        "3848",
+        "3849",
+        "3850",
+        "3851",
+        "3852",
+        "3853",
+        "3854",
+        "3855",
+        "3856",
+        "3857",
+        "3858"
+      ],
+      "acquisitionStatus": "已下载并入库；11/11 Blender导入通过；GLB结构检查通过；浏览器展馆实机加载待验收",
+      "technicalNotes": "主角候选：女法师约19.7k三角面/106骨骼/17动作/21形态键；冒险者服装A约25.4k三角面/96骨骼/14动作/16形态键；服装B约18.8k三角面。8个生物约0.9k–7.7k三角面，各含2–6动作。原作者声明未使用生成式AI。",
+      "recommendationType": "创作者发布的免费素材包（非博主推荐）",
+      "recommendationEvidence": "Dawn to Dusk Games 的 itch.io 官方素材页提供免费Tier 1下载与CC0授权声明；本次下载后完成Blender导入与GLB检查。",
+      "recommendationSourceUrl": "https://dawn-to-dusk-games.itch.io/3d-anime-female-mage-character",
+      "tags": [
+        "3D模型",
+        "人物角色",
+        "二次元",
+        "奇幻题材",
+        "骨骼动画",
+        "形态键",
+        "2K贴图",
+        "CC0",
+        "可商用",
+        "已下载入库"
+      ],
+      "categories": [
+        "人物",
+        "怪物"
+      ],
+      "primaryCategory": "人物"
+    },
+    {
+      "id": "vinish-animated-dragons-2026",
+      "name": "Vinish.dev · 12款骨骼动画龙类GLB",
+      "source": "Vinish.dev",
+      "type": "3D龙类怪物模型",
+      "icon": "🐉",
+      "description": "已下载并入库12个骨骼动画龙类GLB：骨龙、幼龙、东方龙、火龙、森林龙、冰龙、鞍乘飞龙、海龙、暗影龙、沉睡巨龙、三头海德拉与双足飞龙。模型约64k–159k三角面、25–55根骨骼、2–5段动作，贴图最高512px；适合中远景或副本龙类变体，不作为原神级近景主Boss。",
+      "formats": [
+        "GLB",
+        "骨骼动画",
+        "PBR材质",
+        "Meshopt压缩",
+        "WebP贴图"
+      ],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://vinish.dev/free-3d-models/dragons",
+      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/3de384d2607ca2ead93fd906268c1b544f8231a5/packs/vinish-animated-dragons-2026/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/3de384d2607ca2ead93fd906268c1b544f8231a5/packs/vinish-animated-dragons-2026/manifest.json",
+      "repository": "https://github.com/a2315758011/game-assets/tree/assets/quality-batch-20261214/packs/vinish-animated-dragons-2026",
+      "fileCount": 12,
+      "assetIds": [
+        "3859",
+        "3860",
+        "3861",
+        "3862",
+        "3863",
+        "3864",
+        "3865",
+        "3866",
+        "3867",
+        "3868",
+        "3869",
+        "3870"
+      ],
+      "acquisitionStatus": "已下载并入库；12/12 Blender导入通过；MikkTSpace切线生成通过；浏览器展馆实机加载待验收",
+      "technicalNotes": "12种龙类；64,032–158,748三角面；25–55骨骼；2–5段动作；512px贴图。来源页面未披露是否使用生成式AI，不作推断。重新分发必须保留Vinish.dev署名与CC BY 4.0链接。",
+      "recommendationType": "创作者发布的免费模型集合（非博主推荐）",
+      "recommendationEvidence": "Vinish.dev模型目录提供龙类GLB下载；本次逐个下载并完成Blender导入与切线处理。",
+      "recommendationSourceUrl": "https://vinish.dev/free-3d-models/dragons",
+      "tags": [
+        "3D模型",
+        "3D怪物",
+        "龙",
+        "Boss候选",
+        "奇幻题材",
+        "骨骼动画",
+        "PBR材质",
+        "CC BY 4.0",
+        "已下载入库"
+      ],
+      "categories": [
+        "怪物"
+      ],
+      "primaryCategory": "怪物"
     }
   ],
   "categorySchema": {
