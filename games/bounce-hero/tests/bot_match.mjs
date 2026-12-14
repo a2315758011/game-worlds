@@ -165,8 +165,10 @@ const eventProbe = await page.evaluate(() => {
   G.screen = 'playing'; G.mp.over = false; G.mp.oppLife = 1000;
   G.waveQueue = []; G.spawnT = 0;
   const make = (id, botSide) => ({ id, etype: 'grunt', botSide, col: 1, y: 1, dist: 1, speed: 1, hp: 10000, maxHp: 10000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, affixes: [], stunT: 0, boss: false, stealthed: false });
-  G.monsters = [make('qa-player-event', false), make('qa-bot-event', true)];
-  G.waveEvents = [{ at: 0, id: 'rage' }, { at: 0, id: 'reinforce' }];
+  const player = make('qa-player-event', false), bot = make('qa-bot-event', true);
+  bot.dist = -1.4; bot.delay = 0.8; // 尚未入场，供 haste 事件验证
+  G.monsters = [player, bot];
+  G.waveEvents = [{ at: 0, id: 'rage' }, { at: 0, id: 'haste' }, { at: 0, id: 'reinforce' }];
   return true;
 });
 ok(eventProbe === true, '准备双方战场事件隔离探针');
@@ -180,6 +182,7 @@ const eventResult = await page.evaluate(() => {
   const result = {
     playerRage: player?._evRage || 0,
     botRage: bot?._evRage || 0,
+    botDist: bot?.dist ?? -999,
     botAdds: botAdds.length,
     playerAdds: playerAdds.length,
     botEntryValid: botAdds.length === 3 && botAdds.every(m => m.y >= 0),
@@ -193,6 +196,7 @@ const eventResult = await page.evaluate(() => {
   return result;
 });
 ok(eventResult.playerRage > 0 && eventResult.botRage > 0, '同一波狂暴事件同时影响玩家与 AI 怪', JSON.stringify(eventResult));
+ok(eventResult.botDist > -1.2, '急行事件同步压缩 AI 路线待入场怪物距离', JSON.stringify(eventResult));
 ok(eventResult.botAdds === 3 && eventResult.playerAdds === 3 && eventResult.botEntryValid, '增援事件双方各生成3只，AI增援从AI路线入口出现', JSON.stringify(eventResult));
 
 // 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命.
