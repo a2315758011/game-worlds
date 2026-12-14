@@ -47,6 +47,73 @@ export const BLOCK_TYPES = {
   assassin:{ id: 'assassin', name: '刺客', icon: '🥷', rarity: 2, dmg: 8, crit: 0.35, critMult: 2.5, cls: 'ranger', color: '#525252', desc: '35%概率暴击（2.5倍伤害）' },
 };
 
+// ---------- 人机塔型策略：按真实敌军属性评估克制与阵容互补（纯函数） ----------
+export function chooseBotTowerType(candidates, enemies, blocks = [], enemyTypes = {}) {
+  const valid = (candidates || []).filter(type => BLOCK_TYPES[type]);
+  if (!valid.length) return null;
+  const alive = (enemies || []).filter(m => m && (m.hp == null || m.hp > 0));
+  const groups = new Map();
+  for (const m of alive) {
+    const key = m.etype || 'grunt';
+    groups.set(key, (groups.get(key) || 0) + 1);
+  }
+  const classCountsNow = { ranger: 0, mage: 0, warrior: 0, support: 0 };
+  const typeCounts = {};
+  for (const b of blocks || []) {
+    const def = BLOCK_TYPES[b.type];
+    if (!def) continue;
+    typeCounts[b.type] = (typeCounts[b.type] || 0) + 1;
+    if (classCountsNow[def.cls] !== undefined) classCountsNow[def.cls]++;
+  }
+  let best = valid[0], bestScore = -Infinity;
+  for (const type of valid) {
+    const t = BLOCK_TYPES[type];
+    let score = 0;
+    for (const [etype, count] of groups) {
+      const e = enemyTypes[etype] || enemyTypes.grunt || {};
+      const threat = Math.max(1, Number(e.threat) || 1);
+      let hit = Number(t.dmg) || 0;
+      if (t.crit) hit *= 1 + t.crit * ((t.critMult || 2) - 1);
+      if (e.weakTo && e.weakTo.includes(type)) hit *= 1.5;
+      if (e.armor) hit = Math.max(1, hit - e.armor);
+      if (t.bossMult && etype === 'grunt' && alive.some(m => m.etype === etype && m.boss)) hit *= t.bossMult;
+      if (t.execThresh && alive.some(m => m.etype === etype && m.maxHp > 0 && m.hp / m.maxHp < t.execThresh)) hit *= t.execMult || 1;
+      score += count * (hit * 0.18 + 0.45) * threat;
+      if (t.splashR && count > 1) {
+        score += (count - 1) * Math.min(2.2, t.splashR) * Math.max(1, hit) * 0.14 * (e.splashResist ?? 1) * threat;
+      }
+      if (t.slowF && !e.flying) {
+        score += count * Math.max(0, (e.speedMult || 1) - 0.8) * (1 - t.slowF) * 4 * threat;
+      }
+      if (t.dotDps) score += count * t.dotDps * Math.min(3, t.dotDur || 2) * 0.07 * threat;
+      if (t.stunDur) score += count * t.stunDur * 1.1 * threat;
+      if (t.kbDist) score += count * t.kbDist * 0.8 * threat;
+      if (t.execThresh && e.hpMult >= 1.5) score += count * 0.9 * threat;
+    }
+    // 雷神会锁定全场最高血量目标，BOSS波有护卫时其优先级应高于普通单体塔。
+    if (type === 'thor' && alive.some(m => m.boss)) score += 3.2 + Math.min(2, alive.length - 1) * 1.2;
+    if (t.auraDmg) {
+      const damageTowers = (blocks || []).filter(b => {
+        const d = BLOCK_TYPES[b.type];
+        return d && d.dmg;
+      }).length;
+      score += damageTowers * (t.auraDmg - 1) * 18;
+    }
+    if (t.slowAura) {
+      for (const [etype, count] of groups) {
+        const e = enemyTypes[etype] || {};
+        if (!e.flying) score += count * Math.max(0, (e.speedMult || 1) - 0.9) * (1 - t.slowAura) * 4 * (e.threat || 1);
+      }
+    }
+    const sameClass = classCountsNow[t.cls] || 0;
+    if (sameClass === 1 || sameClass === 3) score += 1.8; // 朝职业羁绊的2/4档补位
+    score -= (typeCounts[type] || 0) * 1.35; // 防止无脑重复同一塔型
+    if (score > bestScore) { bestScore = score; best = type; }
+  }
+  return best;
+}
+
+
 // ---------- 职业羁绊（2026-12-06 P0）：同职业在场越多加成越强，2/4两档 ----------
 export const CLASSES = {
   ranger:  { name: '游侠', color: '#4ade80' },
