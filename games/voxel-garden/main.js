@@ -1670,7 +1670,7 @@ function spawnPlantView(p) {
   const model = acquireVoxelModel('plants', p.type);
   const pos = tilePos(p.row, p.col);
   model.position.copy(pos);
-  model.rotation.y = Math.PI / 2; // 模型脸朝 +z，僵尸从 +x 进场向 -x 行进，转向 +x 迎敌
+  model.rotation.y = p.type === 'repeater' ? 0 : Math.PI / 2; // 普通重制模型正面为 +z；原版双发射手炮口沿 +x，不能套用统一旋转
   model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
   entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
   scene.add(model);
@@ -1766,7 +1766,7 @@ function consumeEvents() {
       case 'sunCollected': removeSunView(ev.id); sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
       case 'sunExpired': removeSunView(ev.id); break;
       case 'peaShot': {
-        const pr = game.projectiles[game.projectiles.length - 1];
+        const pr = ev.projectile;
         if (pr) {
           const m = acquirePeaModel(pr.slow);
           m.position.set(pr.x, 0.75, pr.row + 0.5);

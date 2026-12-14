@@ -164,6 +164,7 @@ class Game {
     this.plants = [];
     this.zombies = [];
     this.projectiles = [];
+    this.projectileId = 1;
     this.suns = [];            // {id,x,y,z,vy,value,life,fromSky}
     this.mowers = Array.from({ length: GRID_ROWS }, () => ({ used: false, active: false, x: -0.7 }));
     this.cardCooldowns = {};   // type -> 剩余秒
@@ -431,7 +432,7 @@ class Game {
             p.fireT = 0;
             this.firePea(p, def);
             if (def.shots === 2) p.pendingShot = 0.15; // 双发射手第二发稍后补上
-          } else p.fireT = Math.min(p.fireT, def.fireEvery - 0.05);
+          }
         } else p.fireT = Math.min(p.fireT, def.fireEvery - 0.05);
         if (p.pendingShot > 0) {
           p.pendingShot -= dt;
@@ -476,8 +477,10 @@ class Game {
   }
 
   firePea(p, def) {
-    this.projectiles.push({ id: this.plantId++, row: p.row, x: p.col + 0.55, dmg: def.damage, slow: !!def.snow || !!def.slow });
-    this.emit('peaShot', { row: p.row, col: p.col, snow: !!def.slow });
+    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: def.damage, slow: !!def.snow || !!def.slow };
+    this.projectiles.push(projectile);
+    // 事件携带本次发射的不可变快照；视图层不能在稍后消费时再猜测数组中的“最后一发”。
+    this.emit('peaShot', { projectile: { ...projectile }, row: p.row, col: p.col, snow: projectile.slow });
   }
 
   stepProjectiles(dt) {
