@@ -177,7 +177,7 @@ function updateHud() {
     ? `${G.mp.oppLife === null ? '?' : G.mp.oppLife}${G.mp.oppWave != null ? '·W' + G.mp.oppWave : ''}`
     : '-');
   // 不再用 disabled（点了没反应没提示）：保持可点，点了弹提示说明原因，仅视觉变灰
-  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || !hasFieldSpot());
+  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || !hasGachaSpot());
   hudHTML($('gachaBtn'), `🎲 抽卡<small>💰${gachaCost()}</small>`);
   // SP技能按钮
   for (const id of Object.keys(SKILLS)) {
@@ -244,6 +244,19 @@ function hasFieldSpot() {
     if (!G.blocks.some(b => b.col === c && b.row === r) && canPlaceAt(c, r)) return true;
   return false;
 }
+// 抽卡容量必须按“本玩家区域”单独计算：合作模式不能把队友区域当作自己的剩余容量。
+// 无分区地图沿用全场合法空格规则。
+function hasGachaSpot() {
+  if (cmapZones.length) {
+    const own = cmapZoneSets[G.mp.myIdx];
+    if (!own || !own.size) return false;
+    for (const key of own) {
+      const [c, r] = key.split(',').map(Number);
+      if (!G.blocks.some(b => b.col === c && b.row === r)) return true;
+    }
+    return false;
+  }
+  return hasFieldSpot();
 
 // 发球（带疾风弹珠加成）：弹珠速度恒定，升级后整体提速，撞塔更频繁
 function buffedLaunch(rng, zone) {
@@ -290,34 +303,38 @@ pendingBar.addEventListener('click', e => {
 });
 
 // ---------- 抽卡 ----------
-// 落位（抽卡/事件/合成奖励共用）：优先自己区域，返回 'field' | 'pending' | null（放不下）
-function placeCard(card) {
+// 落位（抽卡/事件/合成奖励共用）：普通奖励可进待选栏；真实抽卡必须落在本玩家区域且禁止待选栏兜底。
+function placeCard(card, { gachaOnly = false } = {}) {
   if (G.blocks.length < MC() * MR()) {
-    // 有空格：自动放到随机空格。优先自己的区域（单机=P1，双路线=本端 myIdx），
-    // 满了再去别的玩家区域，最后才是区域外（2026-12-05 用户反馈「抽卡抽到P2区域」）；
-    // 合作模式自己区域满了可溢出到队友区域（2026-12-07 用户反馈）
     const ownIdx = G.mp.myIdx;
-    const ownZone = cmapZones.length ? cmapZones[ownIdx] : null;
+    const ownZone = cmapZones.length ? cmapZoneSets[ownIdx] : null;
+    // 分区地图的抽卡只能使用自己的区域；没有自己的有效区域时直接失败。
+    if (gachaOnly && cmapZones.length && (!ownZone || !ownZone.size)) return null;
     const inOwn = [], inZone = [], empty = [], mine = [];
     for (let c = 0; c < MC(); c++) for (let rw = 0; rw < MR(); rw++) {
+      const key = c + ',' + rw;
       if (G.blocks.some(b => b.col === c && b.row === rw) || !canPlaceAt(c, rw)) continue;
+      if (gachaOnly && ownZone && !ownZone.has(key)) continue;
       const pt = { col: c, row: rw };
       mine.push(pt);
-      if (ownZone && ownZone.some(p => p[0] === c && p[1] === rw)) inOwn.push(pt);
+      if (ownZone && ownZone.has(key)) inOwn.push(pt);
       else if (inAnyZone(c, rw)) inZone.push(pt);
       else empty.push(pt);
     }
-    const pool = G.mp.coop ? mine : (inOwn.length ? inOwn : inZone.length ? inZone : empty);
+    // 抽卡严格只从自己的空位中选择；普通奖励保留原有合作溢出策略。
+    const pool = gachaOnly ? mine : (G.mp.coop ? mine : (inOwn.length ? inOwn : inZone.length ? inZone : empty));
     const spot = pool[Math.floor(G.rng() * pool.length)];
     if (!spot) {
-      // 没有合法落位格时，待选栏也必须遵守容量上限，避免事件/合成奖励堆出底栏。
+      if (gachaOnly) return null;
+      // 地图事件/合成奖励可以进入有上限的待选栏，但不允许无限堆积。
       if (G.pending.length < PENDING_MAX) { G.pending.push(card); return 'pending'; }
       return null;
     }
     G.blocks.push({ ...spot, ...card, cd: 0 });
     if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: card.type, rarity: card.rarity, star: card.star });
     return 'field';
-  } else if (G.pending.length < PENDING_MAX) {
+  }
+  if (!gachaOnly && G.pending.length < PENDING_MAX) {
     G.pending.push(card);
     return 'pending';
   }
@@ -326,14 +343,19 @@ function placeCard(card) {
 function doGacha() {
   const cost = gachaCost();
   if (G.gold < cost) { toast(`金币不够，还差 ${cost - G.gold}💰`, 1600); return; }
-  if (!hasFieldSpot()) { toast('格子满了，先卖掉一些方块再抽', 2000); return; } // 格子满=抽卡无效（2026-12-14 用户反馈）
+  if (!hasGachaSpot()) { toast('你的区域已满，先合成或出售方块后再抽', 2000); return; }
   G.gold -= cost;
   const r = rollGacha(G.rng, G.deck); // 五球阵容：只抽阵容内的球球
   SFX.gacha();
   const card = { type: r.type, rarity: r.rarity, star: 1 };
-  const where = placeCard(card);
-  if (!where) { G.gold += cost; updateHud(); toast('场上和待选栏都满了，先卖掉一些方块再抽', 2000); return; } // 都满，退款
-  showGachaFx(card, where === 'field' ? '已上场' : '待选栏');
+  const where = placeCard(card, { gachaOnly: true });
+  if (!where) {
+    G.gold += cost;
+    updateHud();
+    toast('你的区域已没有空位，金币已退回；先合成或出售方块', 2200);
+    return;
+  }
+  showGachaFx(card, '已上场');
   updateHud();
 }
 function showGachaFx(card, where) {
