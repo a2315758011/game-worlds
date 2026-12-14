@@ -709,6 +709,7 @@ function updateMonsters(dt) {
       ? { ...m, botSide: true } : m)),
     toast, stunTower: (b, dur) => { b.stunT = Math.max(b.stunT || 0, dur); },
     cmap: !!G.cmap,
+    auraScope: G.mp.bot ? (group.some(m => m.botSide) ? 'bot-side' : 'player-side') : 'default',
   }));
   for (const e of beh) {
     if (e.kind === 'heal') floatText(e.m.col, Math.max(0.3, e.m.y - 0.4), `+${e.amt}💚`, '#34d399');
@@ -788,7 +789,18 @@ function updateMonsters(dt) {
     } // end !stunned
     if (m.hp <= 0) {
       if (m.botSide) {
-        // 对面的怪被人机塔打死：只做表现，不进玩家战绩、不触发死亡词缀（2026-12-14）
+        // AI 路线死亡词缀只作用于 AI 自己的敌军与塔，不计入玩家经济/图鉴。
+        const botGroup = G.monsters.filter(o => o.botSide);
+        const dev = onEnemyDeath(m, {
+          spawn: list => spawnMonsters(list.map(x => ({ ...x, botSide: true }))),
+          blocks: G.blocks.filter(b => b.bot), monsters: botGroup, wave: G.wave,
+        });
+        if (dev.some(e => e.kind === 'revive')) continue;
+        for (const e of dev) {
+          if (e.kind === 'split') floatText(m.col + 0.5, Math.max(0.3, m.y - 0.4), '分裂！', '#a3e635');
+          else if (e.kind === 'stun') { floatText(e.block.col + 0.5, e.block.row, '眩晕', '#f43f5e'); }
+          else if (e.kind === 'enrage') floatText(m.col + 0.5, Math.max(0.3, m.y - 0.4), '狂暴！', '#f59e0b');
+        }
         G.monsters.splice(i, 1);
         burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
         G.mp.botKills = (G.mp.botKills || 0) + 1;
