@@ -177,7 +177,7 @@ function updateHud() {
     ? `${G.mp.oppLife === null ? '?' : G.mp.oppLife}${G.mp.oppWave != null ? '·W' + G.mp.oppWave : ''}`
     : '-');
   // 不再用 disabled（点了没反应没提示）：保持可点，点了弹提示说明原因，仅视觉变灰
-  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX));
+  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || !hasPlacementRoom());
   hudHTML($('gachaBtn'), `🎲 抽卡<small>💰${gachaCost()}</small>`);
   // SP技能按钮
   for (const id of Object.keys(SKILLS)) {
@@ -237,6 +237,15 @@ function canPlaceAt(col, row) {
 }
 // 该格是否在某位玩家的区域内
 function inAnyZone(col, row) { return cmapZoneSets.some(z => z.has(col + ',' + row)); }
+
+// 当前玩家可合法放置的空格。抽卡容量必须按实际可放置区域计算，不能按整张地图计算。
+function hasPlacementRoom() {
+  for (let c = 0; c < MC(); c++) for (let row = 0; row < MR(); row++) {
+    if (G.blocks.some(b => b.col === c && b.row === row)) continue;
+    if (canPlaceAt(c, row)) return true;
+  }
+  return false;
+}
 
 // 发球（带疾风弹珠加成）：弹珠速度恒定，升级后整体提速，撞塔更频繁
 function buffedLaunch(rng, zone) {
@@ -302,7 +311,11 @@ function placeCard(card) {
     }
     const pool = G.mp.coop ? mine : (inOwn.length ? inOwn : inZone.length ? inZone : empty);
     const spot = pool[Math.floor(G.rng() * pool.length)];
-    if (!spot) { G.pending.push(card); return 'pending'; }
+    if (!spot) {
+      // 自动落位失败时，待选栏也必须有硬上限，避免无限堆积导致底栏溢出。
+      if (G.pending.length < PENDING_MAX) { G.pending.push(card); return 'pending'; }
+      return null;
+    }
     G.blocks.push({ ...spot, ...card, cd: 0 });
     if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: card.type, rarity: card.rarity, star: card.star });
     return 'field';
@@ -314,8 +327,8 @@ function placeCard(card) {
 }
 function doGacha() {
   const cost = gachaCost();
+  if (!hasPlacementRoom()) { toast('你的区域已经满了，先卖掉或合成方块再抽', 2000); return; }
   if (G.gold < cost) { toast(`金币不够，还差 ${cost - G.gold}💰`, 1600); return; }
-  if (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX) { toast('场上和待选栏都满了，先卖掉一些方块再抽', 2000); return; }
   G.gold -= cost;
   const r = rollGacha(G.rng, G.deck); // 五球阵容：只抽阵容内的球球
   SFX.gacha();
