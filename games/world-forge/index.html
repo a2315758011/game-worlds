@@ -139,6 +139,24 @@ async function loadRiverbankPBR(){
 }
 
 
+async function loadCliffRockPBR(){
+ const root='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/';
+ const urls={map:root+'mossy_rock_diff_1k.jpg',normal:root+'mossy_rock_nor_gl_1k.jpg',rough:root+'mossy_rock_rough_1k.jpg',ao:root+'mossy_rock_ao_1k.jpg'};
+ const loaded=await Promise.allSettled([loadTexture(urls.map,THREE.SRGBColorSpace),loadTexture(urls.normal,THREE.NoColorSpace),loadTexture(urls.rough,THREE.NoColorSpace),loadTexture(urls.ao,THREE.NoColorSpace)]);
+ if(loaded[0].status!=='fulfilled'||loaded[1].status!=='fulfilled'||loaded[2].status!=='fulfilled'){
+  for(const r of loaded)if(r.status==='fulfilled')r.value.dispose();
+  console.warn('[WorldForge] Mossy Rock PBR unavailable; keeping cliff stone fallback',loaded.filter(r=>r.status==='rejected').map(r=>String(r.reason)));
+  return;
+ }
+ const maps={map:loaded[0].value,normal:loaded[1].value,rough:loaded[2].value,ao:loaded[3].status==='fulfilled'?loaded[3].value:null};
+ for(const t of Object.values(maps))if(t)t.repeat.set(1.2,1.2);
+ const mat=new THREE.MeshStandardMaterial({map:maps.map,normalMap:maps.normal,roughnessMap:maps.rough,aoMap:maps.ao||null,aoMapIntensity:.68,roughness:.96,normalScale:new THREE.Vector2(.72,.72)});
+ mats.cliffRock=mat;
+ for(const wall of terrainGroup.children)if(wall.userData.cliffFace)wall.material=mat;
+ showAssetCredit('Poly Haven · PBR 地表/HDRI + 苔藓岩壁 + 河岸碎石 + CC0 Hero Tree');
+}
+
+
 let heroTreeTemplate=null,forestPositions=[],heroForestBatches=[],proceduralForestBatches=[],heroForestLodAt=0;
 const HERO_FOREST_NEAR_LIMIT=32;
 const heroTreeAssetUrl='https://cdn.mint.gg/owned-artifacts/8d3f983a1cc17793b0dd0034d41400277c0d86bfb531f9b78a1361227bb1a3b3';
@@ -189,6 +207,7 @@ function loadHeroTreeAsset(){
 
 const mats={grass:material(0x80cf70),water:new THREE.MeshStandardMaterial({color:0x49b8df,transparent:true,opacity:.8,roughness:.2}),mountain:material(0xa2a8ae),sand:material(0xf0d995),forest:material(0x347c4b),wood:material(0x9b6137),plank:material(0xd0a064),roof:material(0xe16e4f),stone:material(0xaeb8b6),white:material(0xfff4dc),glass:new THREE.MeshStandardMaterial({color:0x9de9f4,transparent:true,opacity:.58,roughness:.24}),leaf:material(0x3e9654),leafLight:material(0x61b85c),leafDark:material(0x287344),grassBlade:new THREE.MeshStandardMaterial({color:0x62b95a,roughness:1,side:THREE.DoubleSide,vertexColors:true})};
 function box(w,h,d,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function cliffWall(w,h,d,x,y,z){const m=box(w,h,d,mats.cliffRock||mats.stone,x,y,z,terrainGroup);m.userData.cliffFace=true;m.geometry.setAttribute('uv2',m.geometry.attributes.uv.clone());return m}
 function sphere(r,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
 const terrainGroup=new THREE.Group();scene.add(terrainGroup);
 const HEIGHT_RES=4;
@@ -216,8 +235,8 @@ function buildWaterSurface(){const segX=mapW*HEIGHT_RES,segZ=mapH*HEIGHT_RES,col
 function buildTerrain(){heroForestBatches=[];proceduralForestBatches=[];shorePebbleBatch=null;for(const child of [...terrainGroup.children]){terrainGroup.remove(child);if(!child.userData.sharedAsset){child.geometry?.dispose();if(child.material&&!Object.values(mats).includes(child.material))child.material.dispose()}}const geometry=new THREE.PlaneGeometry(mapW,mapH,mapW*HEIGHT_RES,mapH*HEIGHT_RES);geometry.setAttribute('uv2',geometry.attributes.uv.clone());geometry.rotateX(-Math.PI/2);const pos=geometry.attributes.position,colors=new Float32Array(pos.count*3);for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),s=sampleSurface(cells,mapW,mapH,x,z,heightField);pos.setY(i,s.height);colors[i*3]=s.color.r;colors[i*3+1]=s.color.g;colors[i*3+2]=s.color.b}pos.needsUpdate=true;geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();const surface=new THREE.Mesh(geometry,makeGroundMaterial());surface.receiveShadow=true;surface.castShadow=true;surface.userData.ground=true;surface.userData.terrain=true;terrainGroup.add(surface);buildWaterSurface();
 for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const a=cells[idx(x,z)],ax=x-(mapW-1)/2,az=z-(mapH-1)/2,ah=sampleSurface(cells,mapW,mapH,ax,az,heightField).height;
  const east=x+1<mapW?cells[idx(x+1,z)]:null,south=z+1<mapH?cells[idx(x,z+1)]:null;
- if(east&&Math.abs((a.cliff||0)-(east.cliff||0))>0&&!rampConnects(cells,mapW,mapH,x,z,x+1,z)&&!rampConnects(cells,mapW,mapH,x+1,z,x,z)){const eh=sampleSurface(cells,mapW,mapH,ax+1,az,heightField).height,d=Math.abs(ah-eh),low=Math.min(ah,eh);box(.12,d,1,mats.stone,ax+.5,low+d/2,az,terrainGroup)}
- if(south&&Math.abs((a.cliff||0)-(south.cliff||0))>0&&!rampConnects(cells,mapW,mapH,x,z,x,z+1)&&!rampConnects(cells,mapW,mapH,x,z+1,x,z)){const sh=sampleSurface(cells,mapW,mapH,ax,az+1,heightField).height,d=Math.abs(ah-sh),low=Math.min(ah,sh);box(1,d,.12,mats.stone,ax,low+d/2,az+.5,terrainGroup)}
+ if(east&&Math.abs((a.cliff||0)-(east.cliff||0))>0&&!rampConnects(cells,mapW,mapH,x,z,x+1,z)&&!rampConnects(cells,mapW,mapH,x+1,z,x,z)){const eh=sampleSurface(cells,mapW,mapH,ax+1,az,heightField).height,d=Math.abs(ah-eh),low=Math.min(ah,eh);cliffWall(.12,d,1,ax+.5,low+d/2,az)}
+ if(south&&Math.abs((a.cliff||0)-(south.cliff||0))>0&&!rampConnects(cells,mapW,mapH,x,z,x,z+1)&&!rampConnects(cells,mapW,mapH,x,z+1,x,z)){const sh=sampleSurface(cells,mapW,mapH,ax,az+1,heightField).height,d=Math.abs(ah-sh),low=Math.min(ah,sh);cliffWall(1,d,.12,ax,low+d/2,az+.5)}
 }
 const dummy=new THREE.Object3D(),forest=[],grassCells=[];for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const c=cells[idx(x,z)],wx=x-(mapW-1)/2,wz=z-(mapH-1)/2,y=sampleSurface(cells,mapW,mapH,wx,wz,heightField).height;if(c.type===4)forest.push({x:wx,z:wz,y,seed:(x*73856093^z*19349663)>>>0});else if(c.type===0)grassCells.push({x:wx,z:wz,y,seed:(x*83492791^z*2971215073)>>>0})}forestPositions=forest;
 if(forest.length){const trunkGeo=new THREE.CylinderGeometry(.075,.14,.92,7),crownGeo=new THREE.ConeGeometry(.62,.98,7),trunks=new THREE.InstancedMesh(trunkGeo,mats.wood,forest.length),low=new THREE.InstancedMesh(crownGeo,mats.leafDark,forest.length),mid=new THREE.InstancedMesh(crownGeo,mats.leaf,forest.length),top=new THREE.InstancedMesh(crownGeo,mats.leafLight,forest.length);forest.forEach((p,i)=>{const rand=(p.seed%1000)/1000,scale=.88+rand*.28,rot=rand*Math.PI*2;dummy.rotation.set(0,rot,0);dummy.position.set(p.x,p.y+.46*scale,p.z);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=p.y+1.05*scale;dummy.scale.set(scale*1.05,scale,scale*1.05);dummy.updateMatrix();low.setMatrixAt(i,dummy.matrix);dummy.position.y=p.y+1.48*scale;dummy.scale.set(scale*.84,scale*.88,scale*.84);dummy.updateMatrix();mid.setMatrixAt(i,dummy.matrix);dummy.position.y=p.y+1.84*scale;dummy.scale.set(scale*.62,scale*.72,scale*.62);dummy.updateMatrix();top.setMatrixAt(i,dummy.matrix)});for(const mesh of [trunks,low,mid,top]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=mesh===trunks;mesh.receiveShadow=false}proceduralForestBatches=[trunks,low,mid,top];for(const mesh of proceduralForestBatches)mesh.userData.proceduralForest=true;terrainGroup.add(trunks,low,mid,top);if(heroTreeTemplate)updateHeroForestLod(true)}
@@ -358,7 +377,7 @@ function joyMove(e){const r=joyEl.getBoundingClientRect(),dx=e.clientX-r.left-r.
 $('#jumpBtn').addEventListener('pointerdown',()=>{if(onGround){velY=7;onGround=false}});$('#placeBtn').addEventListener('pointerdown',place);$('#removeBtn').addEventListener('pointerdown',removeTarget);$('#rotateBtn').addEventListener('pointerdown',()=>{placementRotation+=Math.PI/2;updateGhost()});$('#interactBtn').addEventListener('pointerdown',collectNearby);
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;updateHeroForestLod();const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);move.x+=right.x*joy.x-forward.x*joy.y;move.z+=right.z*joy.x-forward.z*joy.y;const moving=move.lengthSq()>.01;if(moving){move.normalize();const hereX=Math.round(player.position.x+(mapW-1)/2),hereZ=Math.round(player.position.z+(mapH-1)/2),hereCell=cells[idx(Math.max(0,Math.min(mapW-1,hereX)),Math.max(0,Math.min(mapH-1,hereZ)))],wet=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(player.position.x+(mapW-1)/2+.5)*HEIGHT_RES-.5,(player.position.z+(mapH-1)/2+.5)*HEIGHT_RES-.5),speed=(keys.ShiftLeft||keys.ShiftRight?8:4.8)*(hereCell?.type===1||wet>.35?.65:1)*dt,nx=player.position.x+move.x*speed,nz=player.position.z+move.z*speed;if(canMoveTo(nx,nz)){player.position.x=nx;player.position.z=nz;player.rotation.y=Math.atan2(move.x,move.z)}}animateAvatar(t,moving);for(const o of objects)if(o.userData.collectible)o.rotation.y+=dt*1.2;velY-=18*dt;player.position.y+=velY*dt;const floor=walkHeightAt(player.position.x,player.position.z);if(player.position.y<floor){player.position.y=floor;velY=0;onGround=true}const boundX=mapW/2-.7,boundZ=mapH/2-.7;player.position.x=THREE.MathUtils.clamp(player.position.x,-boundX,boundX);player.position.z=THREE.MathUtils.clamp(player.position.z,-boundZ,boundZ);const look=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z),offset=new THREE.Vector3(Math.sin(yaw)*camDist*Math.cos(pitch),-Math.sin(pitch)*camDist+2.2,Math.cos(yaw)*camDist*Math.cos(pitch));camera.position.copy(look).add(offset);camera.lookAt(look);updateGhost();renderer.render(scene,camera)}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-buildTerrain();loadWorldPBR();loadRiverbankPBR();loadHeroTreeAsset();updateCount();drawQuick();drawDrawer();loadSaved();updateQuest();
+buildTerrain();loadWorldPBR();loadRiverbankPBR();loadCliffRockPBR();loadHeroTreeAsset();updateCount();drawQuick();drawDrawer();loadSaved();updateQuest();
 $('#enterBtn').onclick=()=>{started=true;$('#start').classList.add('hidden');toast('欢迎来到你的世界，开始创造吧')};
 animate();
 </script>
