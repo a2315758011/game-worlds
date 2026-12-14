@@ -863,6 +863,19 @@ function updateMonsters(dt) {
     if (!G.cmap && m.y >= ROWS + 0.3) {
       G.monsters.splice(i, 1);
       if (m.hp <= 0) continue; // 已被打死的怪不再扣血
+      if (m.botSide) {
+        // 经典场地的纵向漏怪分支也必须按阵营结算，不能误扣玩家基地。
+        G.mp.oppLife = Math.max(0, (G.mp.oppLife ?? BOT_LIFE) - Math.max(1, Math.round(m.hp)));
+        G.mp.oppWave = G.wave;
+        updateHud();
+        if (G.mp.oppLife <= 0 && !G.mp.over) {
+          G.mp.over = true;
+          toast('🤖 对手基地失守！', 1800);
+          finish(true);
+          return;
+        }
+        continue;
+      }
       G.life -= Math.max(1, Math.round(m.hp)); // 2026-12-14 用户定：漏怪按剩余血量扣血
       G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
       SFX.leak();
