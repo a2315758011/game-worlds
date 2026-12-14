@@ -16,7 +16,7 @@ const PLANTS = {
   wallnut:    { name: '坚果墙',   cost: 50,  hp: 4000, cooldown: 18 },
   cherrybomb: { name: '樱桃炸弹', cost: 150, hp: 9999, cooldown: 22, explodeDamage: 1800, fuse: 1.1, radius: 1 },
   potatomine: { name: '土豆雷',   cost: 25,  hp: 300,  cooldown: 18, armTime: 12, explodeDamage: 1800 },
-  chomper:    { name: '大嘴花',   cost: 150, hp: 300,  cooldown: 18, chewTime: 7, range: 1.2 },
+  chomper:    { name: '大嘴花',   cost: 150, hp: 300,  cooldown: 18, chewTime: 7, chompWindup: 0.62, range: 1.2 },
 };
 
 const ZOMBIES = {
@@ -225,6 +225,7 @@ class Game {
     const p = {
       id: this.plantId++, type, row, col, hp: def.hp, maxHp: def.hp,
       t: 0, fireT: 0, armed: type !== 'potatomine', fusing: false, chewing: 0,
+      chompWindup: 0, chompTargetId: null,
     };
     this.grid[row][col] = p;
     this.plants.push(p);
@@ -461,15 +462,31 @@ class Game {
         }
       } else if (p.type === 'chomper') {
         if (p.chewing > 0) {
-          p.chewing -= dt;
+          p.chewing = Math.max(0, p.chewing - dt);
+          if (p.chewing === 0) p.chompTargetId = null;
+          continue;
+        }
+
+        // 先锁定目标并完成可见的张嘴/前探动作，再在蓄力结束时结算吞咬。
+        if (p.chompWindup > 0) {
+          p.chompWindup = Math.max(0, p.chompWindup - dt);
+          const prey = this.zombies.find(z => z.id === p.chompTargetId && z.row === p.row);
+          if (!prey) {
+            p.chompWindup = 0;
+            p.chompTargetId = null;
+          } else if (p.chompWindup === 0) {
+            this.zombies.splice(this.zombies.indexOf(prey), 1);
+            this.kills++;
+            this.emit('zombieDied', { id: prey.id, type: prey.type, row: prey.row, eaten: true, plantId: p.id });
+            p.chewing = def.chewTime;
+            this.emit('chomp', { id: p.id, targetId: prey.id });
+          }
         } else {
           const prey = this.zombies.find(z => z.row === p.row && z.x > p.col + 0.2 && z.x < p.col + 1 + def.range && z.type !== 'giant');
           if (prey) {
-            this.zombies.splice(this.zombies.indexOf(prey), 1);
-            this.kills++;
-            this.emit('zombieDied', { id: prey.id, type: prey.type, row: prey.row, eaten: true });
-            p.chewing = def.chewTime;
-            this.emit('chomp', { id: p.id });
+            p.chompTargetId = prey.id;
+            p.chompWindup = def.chompWindup;
+            this.emit('chompWindup', { id: p.id, targetId: prey.id, duration: def.chompWindup });
           }
         }
       }
@@ -491,7 +508,7 @@ class Game {
       if (hit) {
         this.hurtZombie(hit, pr.dmg, pr.slow);
         this.projectiles.splice(this.projectiles.indexOf(pr), 1);
-        this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id, dmg: pr.dmg });
+        this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id, dmg: pr.dmg, projectileId: pr.id });
       }
     }
   }

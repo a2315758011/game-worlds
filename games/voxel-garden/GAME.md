@@ -22,9 +22,10 @@
 - `save-resource.js` 存档系统 v2（双槽互备/坏数据清洗/v1 迁移）
 - `tests/smoke.mjs` 逻辑测试：`node tests/smoke.mjs`（92 项）
 - `tests/browser.mjs` 浏览器 E2E：本地 `python3 -m http.server 8977` 后 `node tests/browser.mjs`（26 项）
-- `tests/plant-combat.test.mjs` 战斗回归：射手开火计时器与多射手独立子弹事件（2 项）
+- `tests/plant-combat.test.mjs` 战斗回归：射手开火、弹体唯一 ID、大嘴花攻击前摇与目标取消（5 项）
 
 ## 谁在改什么
+- 2026-12-14 ChatGPT：本轮修复豌豆弹体因快照引用不一致而立即回收、命中尾帧、僵尸闪白材质在死亡时残留、大嘴花无攻击前摇直接秒杀；独立分支回归验收中。
 - 2026-12-14 ChatGPT：修复全植物不攻击（fireT 截断死锁）、双发射手错误朝向、子弹视图事件错绑；回归测试 2/2 通过，代码已合并 main（93365c9），公开页面已返回 main.js?v=37 且 main.js HTTP 200；核心 Node 回归 2/2 通过。浏览器实机视觉验收仍待完成（当前 Playwright upstream exited）。
 - 2026-12-13 灵光：首版上线，等用户真机反馈。
 - 2026-12-13 灵光：按用户反馈做画面保真度返工（7轮迭代），对比图存 review/ 目录；改动前先对照参考图 /root/workspace/assets/images/f4059d0b9d0f4783963110823ba43d94。
