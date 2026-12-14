@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolvePathPosition } from './pathing.mjs';
 
 /* ================= 数据配置 ================= */
 
@@ -438,7 +439,7 @@ function buildEnemyMesh(type){
   return mesh;
 }
 let eidSeq = 1;
-function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
+function makeEnemy(type, hp, speed, bounty, armor, startProgress=0, pathOverride=null){
   const t = ENEMY_TYPES[type];
   hp *= MAPS[state.mapId].hpMul || 1;
   const mesh = buildEnemyMesh(type);
@@ -446,35 +447,26 @@ function makeEnemy(type, hp, speed, bounty, armor, startProgress=0){
   scene.add(mesh);
   const paths = MAPS[state.mapId].paths;
   // 动态路线图：每波只从活跃入口刷怪（startWave 决定），普通图轮询所有入口
-  const path = (paths.length > 1 && MAPS[state.mapId].dynamic && state.activePath != null)
+  const path = pathOverride || ((paths.length > 1 && MAPS[state.mapId].dynamic && state.activePath != null)
     ? paths[state.activePath]
-    : paths[state.pathCursor++ % paths.length];
-  const e = { eid: eidSeq++, type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, dist:0, progress:0,
+    : paths[state.pathCursor++ % paths.length]);
+  const e = { eid: eidSeq++, type, hp, maxHp:hp, speed, bounty, armor:armor||0, seg:0, dist:0, progress:startProgress,
               path,
               mesh, bar, slowUntil:0, slowF:1, dead:false, summonCd:6, disruptCd:5, enraged:false, baseColor:t.color,
               healCd:3, poisonUntil:0, poisonDps:0, poisonOwner:null };
-  positionOnPath(e, 0);
+  positionOnPath(e, startProgress);
   state.enemies.push(e);
   return e;
 }
-function positionOnPath(e, dist){
-  // 沿路径推进，带余量进位
-  let d = dist;
-  const path = e.path;
-  while (e.seg < path.length-1){
-    const [x1,z1]=path[e.seg], [x2,z2]=path[e.seg+1];
-    const len = Math.hypot(x2-x1, z2-z1);
-    if (d <= len){
-      const r = d/len;
-      e.mesh.position.set(x1+(x2-x1)*r, ENEMY_TYPES[e.type].r+0.15, z1+(z2-z1)*r);
-      e.dist = d; e.progress = dist;
-      e.dirX = (x2-x1)/len; e.dirZ = (z2-z1)/len;   // 当前段朝向，供平滑转向
-      return;
-    }
-    d -= len; e.seg++;
-  }
-  // 走到头 = 漏怪
-  leak(e);
+function positionOnPath(e, totalDistance){
+  // progress 始终表示从入口累计的全程距离；dist 仅保留当前线段内距离供调试。
+  const point = resolvePathPosition(e.path, totalDistance);
+  e.progress = point.progress;
+  if (point.done){ leak(e); return; }
+  e.seg = point.segment;
+  e.dist = point.segmentDistance;
+  e.mesh.position.set(point.x, ENEMY_TYPES[e.type].r+0.15, point.z);
+  e.dirX = point.dirX; e.dirZ = point.dirZ;
 }
 // 拐角平滑转向：朝向向行进方向插值，不瞬转
 function smoothTurn(e, dt){
@@ -735,7 +727,7 @@ function tick(){
     // 敌人移动
     for (const e of [...state.enemies]){
       const sp = e.speed * (elapsed < e.slowUntil ? e.slowF : 1) * (elapsed < (state.hasteUntil||0) ? 1.5 : 1);
-      positionOnPath(e, e.dist + sp*dt);
+      positionOnPath(e, e.progress + sp*dt);
       if (e.dead) continue;
       smoothTurn(e, dt);
       // 毒素结算
@@ -760,7 +752,7 @@ function tick(){
         e.summonCd -= dt;
         if (e.summonCd <= 0){
           e.summonCd = 6;
-          for (let i=0;i<2;i++) makeEnemy('grunt', 60, 2.0, 5, 0);
+          for (let i=0;i<2;i++) makeEnemy('grunt', 60, 2.0, 5, 0, Math.max(0, e.progress - 1.25), e.path);
         }
         e.disruptCd -= dt;
         if (e.disruptCd <= 0){
