@@ -70,6 +70,7 @@ jobs:
               "AI event reinforcements use the AI route": "function spawnBotMonsters(list)" in s and "routeFor(G.cmap, 1)" in s,
               "AI towers respect shared fog events": "if (G.fogT > 0 && G.rng() < 0.25) continue;" in s,
               "AI attack targets only AI-lane monsters": "G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed)" in s,
+              "player attack targets exclude AI-lane monsters": "G.monsters.filter(m => m.hp > 0 && !m.stealthed && !m.botSide)" in s,
               "vampire healing is side-local": "!!ally.botSide === !!m.botSide" in s,
           }
           for label, ok in checks.items():
