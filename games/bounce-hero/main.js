@@ -309,7 +309,11 @@ function placeCard(card) {
     }
     const pool = G.mp.coop ? mine : (inOwn.length ? inOwn : inZone.length ? inZone : empty);
     const spot = pool[Math.floor(G.rng() * pool.length)];
-    if (!spot) { G.pending.push(card); return 'pending'; }
+    if (!spot) {
+      // 没有合法落位格时，待选栏也必须遵守容量上限，避免事件/合成奖励堆出底栏。
+      if (G.pending.length < PENDING_MAX) { G.pending.push(card); return 'pending'; }
+      return null;
+    }
     G.blocks.push({ ...spot, ...card, cd: 0 });
     if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: card.type, rarity: card.rarity, star: card.star });
     return 'field';
