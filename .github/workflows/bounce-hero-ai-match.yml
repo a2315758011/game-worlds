@@ -23,13 +23,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Syntax-check game modules
+      - name: Syntax-check game modules and browser test
         run: |
           node --experimental-default-type=module --check games/bounce-hero/main.js
           node --experimental-default-type=module --check games/bounce-hero/enemy.js
           node --experimental-default-type=module --check games/bounce-hero/logic.js
+          node --check games/bounce-hero/tests/bot_match.mjs
+      - name: Run core gameplay unit tests
+        run: node --experimental-default-type=module games/bounce-hero/tests/unit.mjs
       - name: Run AI match logic regressions
         run: node --experimental-default-type=module --test games/bounce-hero/ai-match-regression.test.mjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run 1v1 AI match browser regression
+        run: |
+          python3 -m http.server 8791 --directory games/bounce-hero > /tmp/bounce-hero-http.log 2>&1 &
+          echo $! > /tmp/bounce-hero-http.pid
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8791/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8791/index.html >/dev/null
+          E2E_BASE=http://127.0.0.1:8791 node games/bounce-hero/tests/bot_match.mjs
       - name: Verify AI match integration contracts
         run: |
           python3 - <<'PY'
