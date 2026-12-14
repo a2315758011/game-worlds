@@ -2162,8 +2162,14 @@ function mpHostFallback(client, isCoop) {
     }
   }, 12000);
 }
-// 合作卡片：展开操作框（创建房间 / 快速匹配）
-$('coopCreateBtn').onclick = () => { SFX.click(); $('coopBox').classList.toggle('open'); };
+// 合作卡片：展开操作框（创建房间 / 快速匹配），与竞技对战面板互斥
+$('coopCreateBtn').onclick = () => {
+  SFX.click();
+  const coopBox = $('coopBox');
+  const willOpen = !coopBox.classList.contains('open');
+  coopBox.classList.toggle('open', willOpen);
+  if (willOpen) $('mpBox').classList.remove('open');
+};
 $('coopRoomBtn').onclick = async () => {
   SFX.click();
   const map = COOP_MAP;

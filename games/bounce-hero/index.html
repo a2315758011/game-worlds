@@ -591,14 +591,19 @@
         nav.querySelector('[data-page="pageSet"]').click();
       });
       const mpBox = document.getElementById('mpBox');
-      const open = () => mpBox.classList.add('open');
-      document.getElementById('mpModeCard').addEventListener('click', () => mpBox.classList.toggle('open'));
+      const coopBox = document.getElementById('coopBox');
+      const openMp = () => { mpBox.classList.add('open'); coopBox.classList.remove('open'); };
+      document.getElementById('mpModeCard').addEventListener('click', () => {
+        const willOpen = !mpBox.classList.contains('open');
+        mpBox.classList.toggle('open', willOpen);
+        if (willOpen) coopBox.classList.remove('open');
+      });
       ['mpCreateBtn', 'mpJoinBtn'].forEach(id => {
-        document.getElementById(id).addEventListener('click', open);
+        document.getElementById(id).addEventListener('click', openMp);
       });
     })();
   </script>
   <script src="mqtt.min.js"></script>
-  <script type="module" src="main.js?v=20261214g"></script>
+  <script type="module" src="main.js?v=20261214h"></script>
 </body>
 </html>
