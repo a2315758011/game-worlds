@@ -60,7 +60,10 @@ class SFX {
         this.ctx = new AC();
         this.master = this.ctx.createGain();
         this.master.gain.value = this.volume ?? 1;
-        this.master.connect(this.ctx.destination);
+        /* 3号窗：总线加限幅，高密度战斗多音效叠加防削波 */
+        const lim = this.ctx.createDynamicsCompressor();
+        this.master.connect(lim);
+        lim.connect(this.ctx.destination);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
@@ -140,6 +143,7 @@ class SFX {
   lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.16, delay: i * 0.2 })); }
 }
 const sfx = new SFX();
+sfx.setVolume(settings.sfx / 100); /* 3号窗：初始即应用保存的音效音量，不等滑块触发 */
 
 /* ================= 动态背景音乐（3号窗：WebAudio 分层配乐） =================
  * 平静层/紧张层/Boss低音层，强度随波次推进，与 SFX 共用 AudioContext。
@@ -454,7 +458,7 @@ function ensureBGM() {
   if (!bgm) {
     sfx.ensure();
     if (!sfx.ctx) return null;
-    bgm = new DynamicBGM({ audioContext: sfx.ctx, output: sfx.master || sfx.ctx.destination, volume: (settings.music / 100) * 0.55 });
+    bgm = new DynamicBGM({ audioContext: sfx.ctx, output: sfx.ctx.destination, volume: (settings.music / 100) * 0.55 }); /* 3号窗：BGM 直连输出，不挂 sfx.master，两个音量滑块互不影响 */
   }
   return bgm;
 }
@@ -2149,8 +2153,8 @@ function updateHUD() {
   }
   waveLabelEl.textContent = waveText;
   waveFillEl.style.width = `${(prog.wave / prog.total) * 100}%`;
-  /* 3号窗：进攻波结束回落到平静层 */
-  if (!bgmCalm && game.state === 'playing' && !game.waveSpawning) {
+  /* 3号窗：进攻波结束回落到平静层（需场上僵尸清空，仅生成队列空不算） */
+  if (!bgmCalm && game.state === 'playing' && !game.waveSpawning && game.zombies.length === 0) {
     const b = ensureBGM();
     if (b) b.setIntensity(0.08, { boss: false });
     bgmCalm = true;
