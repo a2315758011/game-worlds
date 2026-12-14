@@ -32,3 +32,5 @@
 - 2026-12-13 | ChatGPT | PBR 资源可用性验证 | Windows 工作站对 Forest Ground 01 的 4 张 1K 贴图与 Forest Slope 1K HDRI 共 5 个 CDN URL 执行 HEAD 检查，5/5 返回 HTTP 200 且 `Access-Control-Allow-Origin: *`；总传输体积约 5.09 MB。提取 GitHub 测试副本的 66,949 字节 ES Module 后 `node --check` 通过，本地预览服务返回 HTTP 200。尚未完成 EGO Lite 浏览器 WebGL 画面检查、移动端 GPU/内存和最终视觉验收。
 
 - 2026-12-13 | ChatGPT | 首个真实植被 GLB 接入 | 接入 Mint Giant Redwood Tree CC0 GLB（19,104 triangles、3 张内嵌贴图、约 2.18 MB），通过 GLTFLoader 异步加载并归一化至 2.8 世界单位高度；可放置树木优先使用真实模型，加载失败保留旧程序模型回退。资产来源、授权、面数、尺寸与运行时 URL 写入 asset-manifest.json；GAME.md 美术方向同步修正，明确早期卡通几何模型仅为占位。脚本语法与接入锚点待本轮验证；浏览器 CDN 加载、实际视觉与移动端性能未验收。
+
+- 2026-12-14 | ChatGPT | 森林近景资产 LOD | 将首个 Redwood CC0 GLB 从“仅手动放置”扩展为玩家附近近景树实例：最多 32 株使用真实 GLB，远景继续使用轻量程序树代理；基于玩家位置约 850ms 更新近景批次，复用 GLB Geometry/Material 并通过 InstancedMesh 降低 draw call。地形重建时避免释放共享 GLB 资源，防止实例资源失效。同步登记 Brown Karoo Boulder CC0 候选（19,393 triangles、852 KB、3 张贴图、2.41×1.47×3.07m），因直接 GLB URL 尚未核实，仅进入候选清单、不加载。浏览器视觉、CDN 加载和移动端性能尚未验收。
