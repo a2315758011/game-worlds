@@ -589,8 +589,8 @@ document.getElementById("accLogout").addEventListener("click",()=>{
   accountModal.classList.remove("show");
 });
 // —— 云数据库存取（Supabase）——
-const SUPA_URL=""; // 待填：项目地址
-const SUPA_KEY=""; // 待填：anon public key
+const SUPA_URL="https://apjzfrheriekbbcialrm.supabase.co"; // Supabase 项目地址
+const SUPA_KEY="sb_publishable_U2rRgZp26qSN-8KN7tn_rA_AVrDRGFp"; // publishable key（公开可放前端）
 function supaReady(){return Boolean(SUPA_URL&&SUPA_KEY);}
 function supaHeaders(extra){
   return Object.assign({apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY},extra||{});
