@@ -267,6 +267,50 @@ await page.waitForTimeout(2500);
 const st2 = await page.evaluate(() => ({ bot: window.__G.mp.bot, life: window.__G.mp.oppLife, screen: window.__G.screen }));
 ok(st2.bot && st2.life > 0 && st2.life <= 15 && st2.screen === 'playing', '重开后对手还在且正常运转（生命已随第1波扣减）', JSON.stringify(st2));
 
+// 6. 强制推进1–15波，验证每波双方使用相同编队，5/10/15波双方同时生成BOSS，surge同步。
+const waveOne = await page.evaluate(() => ({
+  wave: window.__G.wave,
+  botWave: window.__G.mp.oppWave,
+  botCount: window.__G.monsters.filter(m => m.botSide && m.hp > 0).length,
+}));
+ok(waveOne.wave === 1 && waveOne.botWave === 1 && waveOne.botCount > 0, '重开后第1波双方同步生成', JSON.stringify(waveOne));
+for (let targetWave = 2; targetWave <= 15; targetWave++) {
+  await page.evaluate(() => {
+    const G = window.__G;
+    G.screen = 'playing'; G.mp.over = false; G.mp.oppLife = 1000; G.life = 1000;
+    G.waveQueue = []; G.waveEvents = []; G.monsters = []; G.waveActive = true;
+  });
+  await page.waitForFunction(() => !window.__G.waveActive, null, { timeout: 3000 });
+  await page.evaluate(target => {
+    const G = window.__G;
+    G.upgradeOffer = null; G.relicOffer = null; G.evoChoice = null;
+    G.interT = 0; G.surgeNext = target === 7;
+    document.querySelector('#upgradeOv')?.classList.add('hide');
+    document.querySelector('#relicOv')?.classList.add('hide');
+  }, targetWave);
+  await page.waitForFunction(target => window.__G.wave === target && window.__G.waveActive, targetWave, { timeout: 3000 });
+  const waveState = await page.evaluate(() => {
+    const G = window.__G;
+    const playerUnits = [...G.waveQueue, ...G.monsters.filter(m => !m.botSide)];
+    const botUnits = G.monsters.filter(m => m.botSide);
+    const shape = m => [m.etype, m.hp, m.maxHp, m.speed, !!m.boss, m.bossType || '', m.delay || 0, (m.affixes || []).join(',')].join('|');
+    const a = playerUnits.map(shape).sort(), b = botUnits.map(shape).sort();
+    return {
+      wave: G.wave, botWave: G.mp.oppWave, playerCount: a.length, botCount: b.length,
+      sameComposition: JSON.stringify(a) === JSON.stringify(b),
+      playerBoss: playerUnits.some(m => m.boss), botBoss: botUnits.some(m => m.boss),
+      surge: G.surgeActive,
+    };
+  });
+  ok(waveState.wave === targetWave && waveState.botWave === targetWave && waveState.playerCount > 0 && waveState.botCount > 0,
+    `第${targetWave}波双方均正常生成`, JSON.stringify(waveState));
+  ok(waveState.sameComposition, `第${targetWave}波双方兵种/生命/词缀/出生间隔一致`, JSON.stringify(waveState));
+  if (targetWave % 5 === 0) {
+    ok(waveState.playerBoss && waveState.botBoss, `第${targetWave}波双方同时生成BOSS`, JSON.stringify(waveState));
+  }
+  if (targetWave === 7) ok(waveState.surge && waveState.playerCount === waveState.botCount, '第7波 surge 双方同步', JSON.stringify(waveState));
+}
+
 ok(pageErrors.length === 0, '零页面报错', pageErrors.join(' | '));
 
 console.log(results.join('\n'));
