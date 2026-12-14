@@ -738,7 +738,7 @@ function updateMonsters(dt) {
           for (let k = 0; k < 2; k++) {
             const route = m.botSide ? routeFor(G.cmap, 1) : myRoute();
             minions.push(G.cmap
-              ? { col: route[0][0], y: route[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }
+              ? { col: route[0][0], y: route[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0, botSide: !!m.botSide }
               : { col: Math.floor(G.rng() * MC()), y: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 });
           }
           spawnMonsters(minions);
