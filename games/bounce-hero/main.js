@@ -10,13 +10,13 @@ import {
   FRAG_UNLOCK_COST, FRAG_NAMES, fragTierForWave, fragTierOfCard,
   bossPhase, BOSS_ENRAGE_SPEED,
   validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
-} from './logic.js?v=20261213b';
+} from './logic.js?v=20261214a';
 // P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
 import {
   RELICS, offerRelics, LUCKY_MULT, rollLuckyCells,
   AFFIXES, evolveOptions, MAP_EVENTS, rollMapEvent, MERCHANT_COST, mergeBonus,
   COOP_BOSS_HP_MULT, COOP_BOSS_GOLD, simulateGacha, ddMult, DD_RANGE, CLASSES,
-} from './logic.js?v=20261213b';
+} from './logic.js?v=20261214a';
 import {
   ENEMY_TYPES, ENEMY_LIST, ELITE_AFFIXES, BATTLE_EVENTS, BOSSES, COMBOS, BOSS_LIST, EVENT_LIST, COMBO_LIST,
   buildWave, previewWave, bossForWave, tickEnemies, enemyDamage, enemyOnHit,
@@ -88,6 +88,8 @@ function loadFrags() {
   return { white: 0, blue: 0, purple: 0 };
 }
 function writeFrags() { try { localStorage.setItem(FRAG_KEY, JSON.stringify(G.frags)); } catch (e) {} }
+// 前四卡默认解锁（2026-12-14 用户要求：弓手/炮手/冰法/毒师默认白卡解锁状态，无需碎片）
+const DEFAULT_UNLOCKED = ['archer', 'cannon', 'ice', 'poison'];
 function loadUnlocked() {
   try {
     const u = JSON.parse(localStorage.getItem(UNLOCK_KEY));
@@ -374,7 +376,7 @@ function renderDeckPicker() {
   for (const id of Object.keys(BLOCK_TYPES)) {
     const t = BLOCK_TYPES[id];
     const chip = document.createElement('button');
-    const isUnlocked = G.unlocked.includes(id);
+    const isUnlocked = DEFAULT_UNLOCKED.includes(id) || G.unlocked.includes(id);
     chip.className = 'deckChip' + (G.deck.includes(id) ? ' on' : '') + (isUnlocked ? '' : ' locked');
     chip.innerHTML = isUnlocked
       ? `<span>${t.icon}</span><i>${t.name}</i>`
@@ -397,6 +399,7 @@ function renderDeckPicker() {
 }
 // 解锁卡牌图片：消耗对应颜色碎片×10
 function tryUnlockCard(id) {
+  if (DEFAULT_UNLOCKED.includes(id)) { renderDeckPicker(); return; } // 默认解锁卡不消耗碎片
   const tier = fragTierOfCard(id);
   if (G.frags[tier] >= FRAG_UNLOCK_COST) {
     G.frags[tier] -= FRAG_UNLOCK_COST;
@@ -504,7 +507,7 @@ function startWave(w, fromNet) {
   const bossW = isBossWave(w);
   toast(bossW ? `⚠️ 第 ${w} 波 · ${G.waveQueue.some(m => m.bossType) ? BOSSES[G.waveQueue.find(m => m.bossType).bossType].icon + BOSSES[G.waveQueue.find(m => m.bossType).bossType].name + ' 来了！' : 'BOSS 来了！'}` : `第 ${w} 波开始`, 1400);
   if (G.mp.coop && G.mp.isHost) mpSend({ t: 'wave', w });
-  if (G.mp.bot) botWaveTick(w);
+  if (G.mp.bot) { botWaveTick(w); botOppWaveTick(w); }
   if (G.mp.coop && G.mp.botMate) botMateWaveTick(w);
   updateHud();
 }
@@ -745,9 +748,10 @@ function updateMonsters(dt) {
     if (G.cmap) {
       // 自定义地图：沿路径行走
       if (m.dist >= 0 || m.dist + m.speed * (m.slowF ?? 1) * effRatio * dt >= 0) {
-        const arrived = stepPathMonster(m, dt * effRatio, myRoute());
+        const arrived = stepPathMonster(m, dt * effRatio, m.botSide ? routeFor(G.cmap, 1) : myRoute());
         if (arrived) {
           G.monsters.splice(i, 1);
+          if (m.botSide) continue; // 对面路线的怪漏了：只消失，不扣玩家血
           if (m.hp <= 0) continue; // 已被打死的怪不再扣血（殉爆溅射误伤）
           G.life -= Math.max(1, Math.round(m.hp)); // 2026-12-14 用户定：漏怪按剩余血量扣血
           G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
@@ -765,6 +769,14 @@ function updateMonsters(dt) {
     }
     } // end !stunned
     if (m.hp <= 0) {
+      if (m.botSide) {
+        // 对面的怪被人机塔打死：只做表现，不进玩家战绩、不触发死亡词缀（2026-12-14）
+        G.monsters.splice(i, 1);
+        burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
+        G.mp.botKills = (G.mp.botKills || 0) + 1;
+        if (G.mp.botKills % INVADE_EVERY === 0) botSendInvade();
+        continue;
+      }
       // 死亡结算（OVERNIGHT-002）：复活词缀可原地起跳
       const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: G.blocks, monsters: G.monsters, wave: G.wave });
       if (dev.some(e => e.kind === 'revive')) {
@@ -847,7 +859,7 @@ function loop(now) {
       spawnTick(dt);
       updateMonsters(dt);
       if (G.screen !== 'playing') return;
-      if (!G.waveQueue.length && !G.monsters.length) endWave();
+      if (!G.waveQueue.length && !G.monsters.some(m => !m.botSide)) endWave();
     } else if (G.wave > 0 && !G.upgradeOffer && !G.relicOffer) {
       // 三选一/遗物没选完不开下一波（2026-12-06 P0/P1）；无尽模式不设波次上限
       G.interT -= dt;
@@ -921,8 +933,8 @@ function loop(now) {
           floatText(bl.col + 0.5, bl.row, '🌫️ 落空', '#94a3b8');
           continue;
         }
-        // 隐身单位无法被选中（OVERNIGHT-002 G1）
-        const targets = G.monsters.filter(m => m.hp > 0 && !m.stealthed);
+        // 隐身单位无法被选中（OVERNIGHT-002 G1）；对面路线的怪只归人机的塔管（2026-12-14）
+        const targets = G.monsters.filter(m => m.hp > 0 && !m.stealthed && !m.botSide);
         // 只有真的出了手才进冷却：有怪在场必攻击（2026-12-05），没怪不空转冷却
         const fxs = fireBlock(bl, targets, syn);
         if (fxs.length) {
@@ -1781,6 +1793,9 @@ $('restartBtn').onclick = () => {
       const seed = (Date.now() & 0xffffffff) >>> 0;
       mpSend({ t: 'restart', seed });
       G.rng = createRng(seed);
+    } else if (G.mp.bot) {
+      // 人机重开：重建人机状态，别把对手清没了（2026-12-14 用户反馈对面没人）
+      G.mp = { ...freshMp(), on: true, bot: true, oppLife: BOT_LIFE, oppWave: null, myIdx: G.mp.myIdx };
     } else {
       const keepIdx = G.mp.myIdx;
       mpLeave();
@@ -2166,6 +2181,39 @@ function botWaveTick(w) {
   }
   updateHud();
 }
+// 人机对手可见化（2026-12-14 用户反馈：1V1对面没人操作）：对面每波上塔+出怪走自己的路
+function botOppWaveTick(w) {
+  // 上塔：与人机队友同一套成长节奏，最多10座，星级随波次涨
+  if (G.blocks.filter(b => b.bot).length < 10) {
+    const zone = cmapZones[1] || [];
+    if (zone.length) {
+      const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
+      const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
+      if (free.length) {
+        const [col, row] = free[Math.floor(G.rng() * free.length)];
+        const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
+        const type = pool[Math.floor(G.rng() * pool.length)];
+        G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
+        floatText(col + 0.5, row, '🤖', '#7dd3fc');
+      }
+    }
+  }
+  // 出怪：同波怪物走对面路线（path2），只由人机的塔结算，漏了不扣玩家血
+  const route = routeFor(G.cmap, 1);
+  if (!route || route.length < 2) return;
+  const list = waveSpawnList(w, G.rng, G.save.dd || 0);
+  list.forEach((m, k) => {
+    G.monsters.push({ ...m, botSide: true, col: route[0][0], y: route[0][1], dist: -0.6 - k * 0.4, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
+  });
+}
+// 人机对手施压：每击杀8只往玩家路线送一只增援怪（与真人1V1的invade同节奏）
+function botSendInvade() {
+  const r = myRoute();
+  if (!r || r.length < 2) return;
+  const hp = Math.max(1, Math.round(waveMonsterHp(G.wave, G.save.dd || 0) * 0.6));
+  spawnMonsters([{ col: r[0][0], y: r[0][1], dist: -0.6, hp, maxHp: hp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }]);
+  toast('🤖 对手送来一只增援怪！', 1600);
+}
 // ---------- 人机队友合作（2026-12-12）：合作建房没人来，队友由人机顶上 ----------
 function startBotCoop() {
   if (G.screen !== 'menu') return;
@@ -2189,6 +2237,17 @@ function botMateWaveTick(w) {
   G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
   floatText(col + 0.5, row, '🤖', '#7dd3fc');
 }
+// 人机对手出手：每1.5秒让对面冷却好的塔打一轮对面的怪（2026-12-14 用户反馈：对面没人操作）
+setInterval(() => {
+  if (G.screen !== 'playing' || !G.mp.bot) return;
+  const targets = G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed);
+  if (!targets.length) return;
+  for (const b of G.blocks) {
+    if (!b.bot || (b.cd || 0) > 0) continue;
+    b.cd = BLOCK_COOLDOWN;
+    coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star }, targets);
+  }
+}, 1500);
 // 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
 setInterval(() => {
   if (G.screen !== 'playing' || !G.mp.coop || !G.mp.botMate || !G.mp.isHost) return;
@@ -2323,13 +2382,14 @@ function mpOnMsg(msg) {
 }
 
 // 合作·房主端：把队友的出手事件结算到共享怪物上（表现同步做，让房主看见队友的塔在打）
-function coopHostApplyFire(msg) {
+// targets 可选：人机对手开火时只打对面的怪，不污染玩家侧目标
+function coopHostApplyFire(msg, targets) {
   const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
   // 2026-12-07 第5届R1修复：与本地出手同一套战场规则——战鼓光环、护甲/护盾/弱点词缀减伤、隐身目标过滤
   const syn = synergyOpts(classCounts(G.blocks));
   syn.dmgMult *= auraOpts(G.blocks).dmgMult;
   syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
-  const fxs = fireBlock(bl, G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
+  const fxs = fireBlock(bl, targets || G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
     if (f.kind === 'hit') {
       const m = f.target; m.hitT = 0.12;

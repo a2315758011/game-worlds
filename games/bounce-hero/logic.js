@@ -22,9 +22,9 @@ export const KILL_GOLD_BASE = 2;
 // 球撞到塔只要有怪在场就必定出手；另新增导弹、医疗站两种塔充实种类
 export const BLOCK_TYPES = {
   archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, cls: 'ranger', color: '#4ade80', desc: '射击最近的怪物' },
-  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, cls: 'warrior', color: '#fb923c', desc: '轰击最近的怪并范围溅射' },
-  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, cls: 'mage', color: '#38bdf8', desc: '命中最近的怪减速40%持续2秒' },
-  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, cls: 'mage', color: '#a3e635', desc: '命中最近的怪附加3秒持续中毒' },
+  cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 0, dmg: 5, splashR: 1.3, cls: 'warrior', color: '#fb923c', desc: '轰击最近的怪并范围溅射' },
+  ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 0, dmg: 3, slowF: 0.6, slowDur: 2, cls: 'mage', color: '#38bdf8', desc: '命中最近的怪减速40%持续2秒' },
+  poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 0, dmg: 2, dotDps: 4, dotDur: 3, cls: 'mage', color: '#a3e635', desc: '命中最近的怪附加3秒持续中毒' },
   thor:   { id: 'thor',   name: '雷神', icon: '⚡', rarity: 2, dmg: 9, chain: 2, cls: 'mage', color: '#c084fc', desc: '雷击血量最高的怪并连锁2个' },
   missile:{ id: 'missile', name: '导弹', icon: '🚀', rarity: 2, dmg: 12, cls: 'ranger', color: '#f87171', desc: '追踪全场最近的怪，高伤害' },
   // ---- 2026-12-07 球池扩容（用户定：借鉴球球英雄玩法框架，名字美术原创）----
@@ -79,8 +79,8 @@ export const RARITY_WEIGHTS = [0.60, 0.32, 0.08];
 export const RARITY_NAMES = ['白卡', '蓝卡', '紫卡'];
 export const RARITY_COLORS = ['#e2e8f0', '#38bdf8', '#c084fc'];
 export const RARITY_TIERS = [
-  ['archer', 'boulder', 'crossbow', 'flame', 'drummer', 'slingshot'],
-  ['cannon', 'ice', 'poison', 'frost', 'hunter', 'hammer', 'saber', 'mortar'],
+  ['archer', 'cannon', 'ice', 'poison', 'boulder', 'crossbow', 'flame', 'drummer', 'slingshot'],
+  ['frost', 'hunter', 'hammer', 'saber', 'mortar'],
   ['thor', 'missile', 'reaper', 'dragonslayer', 'icedragon', 'bomber', 'berserker', 'timemage', 'assassin'],
 ];
 
