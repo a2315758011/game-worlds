@@ -120,6 +120,8 @@
 - Poly Haven Forest Slope：1K HDRI，经 PMREM 生成环境反射/补光。
 - Mint Giant Redwood Tree：CC0 GLB，19,104 triangles、3 张内嵌贴图、约 2.18 MB；用于可放置树木和玩家附近最多 32 株近景树实例，远景保留轻量代理。运行时 CDN 和实际画面尚待浏览器验收。
 - Mint / Poly Haven Brown Karoo Boulder：CC0 候选，19,393 triangles、3 张贴图、约 852 KB，尺寸 2.41 × 1.47 × 3.07 m；已完成授权与规格审查，暂未接入运行时，因为当前没有核实到可直接使用的 GLB 文件 URL。
+- 新增岩石候选审查：Basalt Column Rock（18,998 triangles、1.93 MB，适合悬崖/海岸轮廓）、Mossy Boulder（19,720 triangles、3.31 MB，适合森林近景）、Pebble Cluster（19,462 triangles、1.40 MB，适合河岸）、Granite Cliff Rock（19,614 triangles、3.57 MB，适合近景岩体）。均为 CC0 1.0；目前只有来源页规格得到核对，直接 GLB URL 与文件字节尚未独立验证，因此全部只登记候选、不加载。
+- 新增 Poly Haven 河岸/岩面材质候选：Mossy Rock、River Small Rocks、Rocks Ground 03，均为 CC0；已确认来源页与材质用途，1K 各贴图直链、CORS 和文件体积尚未核实，不进入运行时。
 - 资产来源与技术规格统一登记于 `assets/asset-manifest.json`。
 
 ### 当前占位与验收状态
