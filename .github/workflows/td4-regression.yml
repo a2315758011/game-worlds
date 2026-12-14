@@ -1,0 +1,36 @@
+name: TD4 regression checks
+
+on:
+  push:
+    paths:
+      - "games/procedural-3d-4/**"
+      - ".github/workflows/td4-regression.yml"
+  pull_request:
+    paths:
+      - "games/procedural-3d-4/**"
+      - ".github/workflows/td4-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  td4-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax-check game runtime and helpers
+        run: |
+          node --check games/procedural-3d-4/main.js
+          node --check games/procedural-3d-4/pathing.mjs
+          node --check games/procedural-3d-4/room-economy.mjs
+
+      - name: Run pathing and multiplayer regression tests
+        run: node --test games/procedural-3d-4/tests/*.test.mjs
