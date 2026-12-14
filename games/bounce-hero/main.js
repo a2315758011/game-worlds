@@ -2272,8 +2272,11 @@ setInterval(() => {
   const botBlocks = G.blocks.filter(b => b.bot);
   for (const b of botBlocks) {
     if ((b.cd || 0) > 0 || (b.stunT || 0) > 0) continue;
-    b.cd = BLOCK_COOLDOWN;
-    coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star }, targets, botBlocks);
+    const fxs = coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star }, targets, botBlocks);
+    if (fxs.length) {
+      b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
+      b._cdPenalty = 0;
+    }
   }
 }, 1500);
 // 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
@@ -2282,8 +2285,11 @@ setInterval(() => {
   if (!G.monsters.some(m => m.hp > 0)) return;
   for (const b of G.blocks) {
     if (!b.bot || (b.cd || 0) > 0) continue;
-    b.cd = BLOCK_COOLDOWN;
-    coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star });
+    const fxs = coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star });
+    if (fxs.length) {
+      b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
+      b._cdPenalty = 0;
+    }
   }
 }, 1500);
 function mpOnMsg(msg) {
@@ -2428,6 +2434,7 @@ function coopHostApplyFire(msg, targets, sourceBlocks) {
     }
     return enemyDamage(m, d, type, splash);
   };
+  syn.onHitHook = m => enemyOnHit(m, bl.type);
   const fxs = fireBlock(bl, targets || G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
     if (f.kind === 'hit') {
@@ -2438,6 +2445,7 @@ function coopHostApplyFire(msg, targets, sourceBlocks) {
       if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
     }
   }
+  return fxs;
 }
 // 合作·队友端：本地推进怪物行走（快照之间补间），不做伤害与漏怪结算
 function coopClientMonsters(dt) {
