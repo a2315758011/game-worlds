@@ -526,7 +526,7 @@ export function tickEnemies(monsters, dt, ctx) {
         m._sumT = sumEvery;
         const mhp = Math.max(1, Math.round(m.maxHp * 0.25));
         const minion = {
-          etype: 'grunt', col: m.col, y: Math.max(0.2, m.y - 0.3), dist: m.dist,
+          etype: 'grunt', col: m.col, y: Math.max(0.2, m.y - 0.3), dist: m.dist, botSide: !!m.botSide,
           hp: mhp, maxHp: mhp, speed: m.speed, boss: false, delay: 0,
           slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
         };
@@ -582,7 +582,7 @@ export function tickBoss(m, dt, ctx, ev) {
         const minions = [];
         for (let k = 0; k < n; k++) {
           const mhp = Math.max(1, Math.round(m.maxHp * 0.08 * (P.enrage ? 1.2 : 1)));
-          minions.push({ etype: 'grunt', col: m.col, y: Math.max(0.2, m.y - 0.3 - k * 0.3), dist: m.dist, hp: mhp, maxHp: mhp, speed: m.speed, boss: false, delay: 0, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 });
+          minions.push({ etype: 'grunt', col: m.col, y: Math.max(0.2, m.y - 0.3 - k * 0.3), dist: m.dist, botSide: !!m.botSide, hp: mhp, maxHp: mhp, speed: m.speed, boss: false, delay: 0, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 });
         }
         ctx.spawn(minions);
         ev.push({ kind: 'bossSummon', m, n });
@@ -593,7 +593,7 @@ export function tickBoss(m, dt, ctx, ev) {
         m.stealthed = true; m._stDur = P.stealthDur || 2;
         if (P.clone) {
           const mhp = Math.round(m.maxHp * 0.4);
-          ctx.spawn([{ etype: 'grunt', col: m.col, y: Math.max(0.2, m.y - 0.4), dist: m.dist, hp: mhp, maxHp: mhp, speed: m.speed, boss: false, clone: true, delay: 0, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 }]);
+          ctx.spawn([{ etype: 'grunt', col: m.col, y: Math.max(0.2, m.y - 0.4), dist: m.dist, botSide: !!m.botSide, hp: mhp, maxHp: mhp, speed: m.speed, boss: false, clone: true, delay: 0, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 }]);
         }
         ev.push({ kind: 'bossStealth', m });
       }
@@ -667,7 +667,7 @@ export function onEnemyDeath(m, ctx) {
     const kids = [];
     for (let k = 0; k < n; k++) {
       kids.push({
-        etype: 'grunt', col: m.col + (k - (n - 1) / 2) * 0.3, y: Math.max(0.2, m.y - 0.2), dist: m.dist,
+        etype: 'grunt', col: m.col + (k - (n - 1) / 2) * 0.3, y: Math.max(0.2, m.y - 0.2), dist: m.dist, botSide: !!m.botSide,
         hp: shp, maxHp: shp, speed: m.speed, boss: false, delay: 0, _noSplit: true,
         slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
       });
