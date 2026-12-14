@@ -704,18 +704,30 @@ function spawnTick(dt) {
 function fireBattleEvent(id) {
   const info = BATTLE_EVENTS[id];
   if (!info) return;
-  const evs = applyBattleEvent(id, {
-    monsters: G.monsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
-    queue: G.waveQueue, cmap: !!G.cmap, spawn: spawnMonsters,
-    fogT: null, chillT: null,
-  });
-  for (const e of evs) {
-    if (e.kind === 'event') {
-      G.fogT = id === 'fog' ? 6 : G.fogT;
-      G.chillT = id === 'chill' ? 5 : G.chillT;
-      toast(`${info.icon} 战场事件：${info.name}——${info.desc}`, 2400);
-      SFX.wave();
-    } else if (e.kind === 'shield') burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#60a5fa', 8, 1.2);
+  // 人机1V1两条路线是独立战场：事件效果分别作用于两侧，事件增援继承对应阵营。
+  const sides = G.mp.bot ? [false, true] : [false];
+  let announced = false;
+  for (const botSide of sides) {
+    const sideMonsters = G.mp.bot
+      ? G.monsters.filter(m => !!m.botSide === botSide)
+      : G.monsters;
+    const evs = applyBattleEvent(id, {
+      monsters: sideMonsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
+      queue: botSide ? [] : G.waveQueue, cmap: !!G.cmap,
+      spawn: list => spawnMonsters(list.map(m => ({ ...m, ...(G.mp.bot ? { botSide } : {}) }))),
+      fogT: null, chillT: null,
+    });
+    for (const e of evs) {
+      if (e.kind === 'event') {
+        G.fogT = id === 'fog' ? 6 : G.fogT;
+        G.chillT = id === 'chill' ? 5 : G.chillT;
+        if (!announced) {
+          toast(`${info.icon} 战场事件：${info.name}——${info.desc}`, 2400);
+          SFX.wave();
+          announced = true;
+        }
+      } else if (e.kind === 'shield') burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#60a5fa', 8, 1.2);
+    }
   }
 }
 // 统一出生入口：补默认字段（召唤/增援/事件怪都走这里）
