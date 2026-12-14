@@ -1108,6 +1108,9 @@ $('retryBtn').addEventListener('click', () => {
     resetGame();
     netEv({ k:'reset' });
     netEv({ k:'phase', wave:0, phase:'build', buildLeft:state.buildLeft });
+    // resetGame on peers clears their local board, but the reset event carries no economy snapshot.
+    // Send each peer the authoritative post-reset state so their gold/draw counters cannot stay stale.
+    for (const pid of Object.keys(net.peers)) netSendFull(pid);
     return;
   }
   resetGame();
