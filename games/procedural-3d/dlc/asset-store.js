@@ -7,6 +7,7 @@
 
 let ctx = null; // {THREE, world, pickables, groundY, toast, getPlayerPosition}
 let modelLoadQueue = null, modelLoadQueueP = null;
+let hotbarRefresh = null; // 素材仓库侧边栏进包后刷新物品栏（renderStoreTab 时注入）
 function ensureModelLoadQueue() {
   if (modelLoadQueue) return Promise.resolve(modelLoadQueue);
   if (!modelLoadQueueP) {
@@ -29,6 +30,18 @@ function ensureModelLoadQueue() {
 export function initAssetStore(c) {
   ctx = c;
   ensureModelLoadQueue().catch(e => console.warn('模型优先加载队列初始化失败', e));
+  // 素材仓库通用接入（样板间）：右侧「素材库」拉手，秘钥开通后缩略图选模型进背包
+  import('./asset-hub.js').then(({ initAssetHub }) => {
+    initAssetHub({
+      THREE: c.THREE,
+      toast: c.toast || (() => {}),
+      onPick: async it => {
+        await bPut({ id: 'm_' + it.asset_id, name: it.name, icon: '🏛', src: { kind: 'museum', path: museumAssetPath(it) }, addedAt: Date.now() });
+        if (hotbarRefresh) hotbarRefresh();
+      },
+      getOwnedIds: async () => new Set((await bAll().catch(() => [])).filter(o => String(o.id).startsWith('m_')).map(o => String(o.id).slice(2)))
+    });
+  }).catch(e => console.warn('素材仓库侧边栏初始化失败', e));
 }
 const T = () => ctx.THREE;
 
@@ -258,6 +271,7 @@ function museumAssetPath(it) { // registry 三种条目：pack_dir+相对路径 
 
 export async function renderStoreTab(body, ui) {
   if (!ctx) { body.innerHTML = '<div class="panelTip">资源模块未就绪</div>'; return; }
+  if (ui && ui.refreshHotbar) hotbarRefresh = ui.refreshHotbar;
   const owned = await bAll().catch(() => []);
   const ownedIds = new Set(owned.map(o => o.id));
   let h = '';
