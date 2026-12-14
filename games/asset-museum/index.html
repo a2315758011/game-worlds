@@ -131,11 +131,19 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 scene.add(new THREE.HemisphereLight(0x8899cc,0x1a2030,.9));
 const sun=new THREE.DirectionalLight(0xfff2dd,1.1);sun.position.set(12,20,8);scene.add(sun);
 
-// 地面
+// 地面（半径随展厅圈数自动扩大，见 buildWorld 里的 setWalkR）
 const ground=new THREE.Mesh(new THREE.CircleGeometry(85,64),new THREE.MeshStandardMaterial({color:0x141b2c,roughness:.95}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
 const ring=new THREE.Mesh(new THREE.RingGeometry(10.4,10.6,96),new THREE.MeshBasicMaterial({color:0x2c3a55,side:THREE.DoubleSide}));
 ring.rotation.x=-Math.PI/2;ring.position.y=.01;scene.add(ring);
+let walkR=78; // 可走半径：最外圈展台再留 6 米余量
+function setWalkR(r){
+  walkR=r;
+  const k=(r+8)/85;
+  ground.scale.setScalar(k);
+  scene.fog.near=45*k;scene.fog.far=140*k;
+  camera.far=Math.max(200,(r+8)*2.5);camera.updateProjectionMatrix();
+}
 
 // 玩家
 const player=new THREE.Group();
@@ -237,6 +245,8 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
     // 多环展厅：按展品数量自动扩圈
     const ringPlan=[];let remaining=list.length,ringR=10;
     while(remaining>0){const cap=Math.max(1,Math.floor(2*Math.PI*ringR/3.8));ringPlan.push(Math.min(remaining,cap));remaining-=cap;ringR+=7;}
+    // 可走范围覆盖全部展厅圈，最外圈再留 6 米
+    setWalkR(10+(ringPlan.length-1)*7+6);
     let idx=0;
     ringPlan.forEach((cap,ring)=>{
       const R=10+ring*7;
@@ -549,8 +559,8 @@ function tick(){
     mx/=Math.max(len,1);mz/=Math.max(len,1);
     const fwd=V.set(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
     const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
-    player.position.addScaledVector(fwd,-mz*6*dt).addScaledVector(right,mx*6*dt);
-    if(player.position.length()>78)player.position.setLength(78);
+    player.position.addScaledVector(fwd,-mz*18*dt).addScaledVector(right,mx*18*dt);
+    if(player.position.length()>walkR)player.position.setLength(walkR);
     body.rotation.y=Math.atan2(mx,mz)+0; // 朝向移动方向
     body.position.y=.9+Math.sin(t*10)*.03;
   }
