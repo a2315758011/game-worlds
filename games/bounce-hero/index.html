@@ -6,13 +6,13 @@
 <title>弹球英雄</title>
 <style>
   /* ============================================================
-     UI 3.0 重做（2026-12-14，免费方案实战：Game UI Database 参考 + Kenney UI Pack 组件）
-     参考：Ballz 等极简弹球品类的近黑底、无框布局、大数字 HUD
-     组件：Kenney UI Pack（CC0）depth_gloss 系列按钮，游戏机台质感
-     视觉语言：近黑底 + Kenney 黄（主行动）/ 蓝（对战）/ 灰（工具）
+     UI 4.0 主菜单重构（2026-12-14，对标球球英雄界面）
+     主菜单：天蓝渐变底 + 白色圆角卡片 + 黄色主按钮 + 深蓝页签/导航
+     结构：顶部状态栏 + 五页（对战/球球/商店/战绩/设置）+ 底部导航
+     对局内（HUD/抽卡栏/升级弹层/结算）保持 UI 3.0 暗色机台风
      契约保留：全部元素ID、.chip/.sel、.gachaCard、.upCard、.deckChip(.on)、
      #gachaBtn.disabled/.dim、#skillBar button、#wavePreview.show、#toast.show、
-     .overlay、.hide 机制均未改动，main.js 零改动
+     .overlay、.hide、#mpBox/#coopBox .open 机制均未改动
      ============================================================ */
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; }
@@ -21,7 +21,7 @@
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     display: flex; flex-direction: column; user-select: none;
   }
-  /* ---------- 顶部 HUD：Ballz 式极简数字条（去芯片框） ---------- */
+  /* ---------- 对局内：顶部 HUD ---------- */
   #hud {
     display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 2px 16px; row-gap: 2px;
     padding: 8px 10px; background: linear-gradient(180deg, rgba(5,7,12,0.98), rgba(9,12,20,0.94));
@@ -37,10 +37,9 @@
   #hud .sp b { color: #c084fc; }
   #hud .wave b { color: #ffd54a; }
   #hud .opp b { color: #38bdf8; }
-  /* ---------- 中间场地 ---------- */
+  /* ---------- 对局内：场地与底部操作栏 ---------- */
   #gameWrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
   #field { border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 10px 40px rgba(0,0,0,0.7); touch-action: none; }
-  /* ---------- 底部操作栏 ---------- */
   #bottomBar {
     display: flex; align-items: center; gap: 8px;
     padding: 9px 10px; padding-bottom: calc(9px + env(safe-area-inset-bottom));
@@ -58,7 +57,7 @@
   #gachaBtn:active { transform: translateY(4px); }
   #gachaBtn:disabled, #gachaBtn.dim { opacity: 0.45; }
   #gachaBtn small { display: block; font-size: 11px; font-weight: bold; color: #7a4a06; }
-  #pendingBar { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; align-content: center; min-height: 48px; } /* 2026-12-07 r2修复⑥：换行显示，窄屏待上场方块不再被裁剪 */
+  #pendingBar { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; align-content: center; min-height: 48px; }
   #pendingBar .hint { font-size: 12px; color: #5b6472; }
   .chip {
     position: relative; display: flex; align-items: center; justify-content: center;
@@ -74,7 +73,6 @@
     background: rgba(250,204,21,0.15); color: #facc15; font-size: 10px; padding: 1px 4px; cursor: pointer;
   }
   #muteBtn { background: none; border: none; font-size: 20px; cursor: pointer; flex-shrink: 0; opacity: 0.85; }
-  /* ---------- SP技能栏：Kenney 圆形技能钮 ---------- */
   #skillBar { display: flex; gap: 6px; flex-shrink: 0; }
   #skillBar button {
     position: relative;
@@ -92,7 +90,6 @@
     padding: 0 3px; white-space: nowrap;
   }
   #skillBar button:disabled { opacity: 0.35; cursor: default; }
-  /* ---------- 局内升级三选一：Kenney 蓝卡 ---------- */
   #upCards { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
   .upCard {
     background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
@@ -104,44 +101,7 @@
   .upCard .ic { font-size: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
   .upCard .nm { font-weight: bold; font-size: 16px; color: #ffe9a8; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
   .upCard .ds { display: block; font-size: 12px; color: #eaf4ff; margin-top: 2px; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
-  /* ---------- 五球阵容选择：横向滑动球球卡片墙 ---------- */
-  #deckBox { width: 100%; max-width: 400px; }
-  #deckBox .dk-title { font-size: 12px; color: #8b93a5; margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; justify-content: center; }
-  #deckBox .dk-title b { color: #ffd54a; font-size: 14px; }
-  #deckBox .dk-hint { color: #5b6472; font-size: 11px; }
-  #deckChips {
-    display: flex; gap: 8px; overflow-x: auto; padding: 6px 4px 10px;
-    -webkit-overflow-scrolling: touch; scrollbar-width: none;
-    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
-  }
-  #deckChips::-webkit-scrollbar { display: none; }
-  .deckChip.locked { opacity: 0.55; filter: grayscale(0.8); border-style: dashed; }
-  #fragBar { font-size: 12px; color: #8b93a5; margin-top: 6px; }
-  #fragBar small { display: block; font-size: 10px; color: #5b6472; margin-top: 2px; }
-  .deckChip {
-    flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    background: linear-gradient(180deg, rgba(35,42,58,0.95), rgba(18,22,31,0.95));
-    border: 2px solid rgba(148,163,184,0.35); border-radius: 12px;
-    color: #8b93a5; font-size: 11px; padding: 8px 6px 6px; cursor: pointer; line-height: 1.2;
-    min-width: 60px; position: relative;
-    box-shadow: 0 3px 0 rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
-    transition: transform 0.06s ease;
-  }
-  .deckChip span { font-size: 24px; }
-  .deckChip:active { transform: translateY(2px); }
-  .deckChip.on {
-    border-color: #fbbf24; color: #e8ecf4;
-    background: linear-gradient(180deg, rgba(60,50,20,0.95), rgba(30,24,10,0.95));
-    box-shadow: 0 3px 0 rgba(0,0,0,0.4), 0 0 12px rgba(251,191,36,0.35);
-  }
-  .deckChip.on::after {
-    content: '✓'; position: absolute; top: -7px; right: -5px;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: linear-gradient(180deg, #fbbf24, #d97706); color: #1a1206;
-    font-size: 12px; font-weight: bold; line-height: 18px; text-align: center;
-    border: 1.5px solid #7c5a04; box-shadow: 0 2px 4px rgba(0,0,0,0.5);
-  }
-  /* ---------- 菜单 / 结算 ---------- */
+  /* ---------- 通用弹层 / hide ---------- */
   .overlay {
     position: fixed; inset: 0; z-index: 20;
     background: radial-gradient(ellipse at 50% 20%, rgba(38,44,66,0.5), rgba(12,15,22,0.99));
@@ -149,11 +109,8 @@
     overflow-y: auto; -webkit-overflow-scrolling: touch;
     text-align: center; padding: 20px 16px;
   }
-  /* 内容超高时伪元素间距归零、内容顶起可滚动；不超高时保持垂直居中（2026-12-07 美术专场修复①） */
   .overlay::before, .overlay::after { content: ''; margin: auto 0; }
-  /* 通用 hide：非弹层元素（如结算屏按钮）也能正确隐藏（2026-12-07 美术专场R2修复） */
   .hide { display: none; }
-  /* 二级弹层（菜单/对局之上）：实底防透字，底层文字不再与弹层内容叠压（2026-12-07 美术专场修复②） */
   #upgradeOv, #relicOv, #evoOv, #simOv, #libOv, #codexOv, #statsOv, #result {
     background: radial-gradient(ellipse at 50% 30%, rgba(20,26,40,0.98), rgba(9,11,17,0.99));
   }
@@ -169,7 +126,6 @@
   }
   .overlay .sub { color: #8b93a5; font-size: 14px; line-height: 1.7; }
   .overlay .stats { color: #5b6472; font-size: 12px; }
-  /* 主行动按钮：Kenney 黄色 depth_gloss（CC0） */
   .overlay button.big {
     background: url('ui/kenney/yellow/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
     border: none; border-radius: 12px; color: #4a2c02;
@@ -182,58 +138,6 @@
     background: none; border: 1px solid rgba(148,163,184,0.4); border-radius: 10px;
     color: #8b93a5; font-size: 14px; padding: 10px 24px; cursor: pointer;
   }
-  /* ---------- 对战模式卡（2×2）：Kenney 蓝色 depth_gloss ---------- */
-  .modeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 380px; }
-  .modeCard {
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
-    border: none; border-radius: 12px; color: #ffffff;
-    padding: 14px 6px 12px; cursor: pointer; font-family: inherit;
-    transition: transform 0.06s ease;
-  }
-  .modeCard:active { transform: translateY(4px); }
-  .modeCard b { font-size: 15px; color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.55); }
-  .modeCard i { font-style: normal; font-size: 10.5px; color: #d9edff; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
-  .modeCard span.ic { font-size: 24px; }
-  /* ---------- 次要功能：Kenney 灰色 depth_gloss 图标网格 ---------- */
-  .toolGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 380px; }
-  .tool {
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    background: url('ui/kenney/grey/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
-    border: none; border-radius: 10px;
-    color: #3a4252; font-size: 11px; font-weight: bold; padding: 10px 4px 9px; cursor: pointer; text-decoration: none; font-family: inherit;
-    transition: transform 0.06s ease;
-  }
-  .tool:active { transform: translateY(3px); }
-  .tool span, .tool::first-letter { font-size: 19px; }
-  .tool i { font-style: normal; }
-  /* ---------- 多人房间行（点1V1/合作展开） ---------- */
-  #mpBox, #coopBox {
-    display: none; flex-direction: column; gap: 8px; align-items: center;
-    border: 1.5px dashed rgba(56,189,248,0.4); border-radius: 12px; padding: 12px 10px; width: 100%; max-width: 380px;
-    background: rgba(9,12,20,0.6);
-  }
-  #mpBox.open, #coopBox.open { display: flex; }
-  #mpBox .row, #coopBox .row { display: flex; gap: 8px; }
-  #mpRoom {
-    background: url('ui/kenney/extra/input_rectangle.png') center/100% 100% no-repeat #f4f6f8;
-    border: none; border-radius: 6px; color: #2a303c; font-size: 16px; font-weight: bold;
-    padding: 9px 12px;
-    width: 110px; text-align: center; letter-spacing: 3px; text-transform: uppercase;
-  }
-  #mpRoom::placeholder { color: #9aa3b0; letter-spacing: 1px; }
-  #mpBox button, #coopBox button {
-    background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
-    border: none; border-radius: 8px;
-    color: #ffffff; font-size: 14px; font-weight: bold; padding: 9px 14px; cursor: pointer;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-    transition: transform 0.06s ease;
-  }
-  #mpBox button:active, #coopBox button:active { transform: translateY(3px); }
-  #mpStatus, #coopStatus { font-size: 12px; color: #5b6472; min-height: 16px; }
-  /* ---------- 结算屏：大数字展示感 ---------- */
-  #resStats { font-size: 15px; line-height: 2.1; color: #cbd5e1; }
-  #resStats b { color: #fbbf24; font-size: 22px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(251,191,36,0.35); }
   /* ---------- 抽卡动画 ---------- */
   .gachaCard {
     position: fixed; top: 50%; left: 50%; z-index: 30;
@@ -255,10 +159,8 @@
     80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
     100% { transform: translate(-50%, -50%) scale(0.9); opacity: 0; }
   }
-  /* ---------- 下一波预览（OVERNIGHT-002 G7） ---------- */
   #wavePreview {
     position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
-    /* 2026-12-07 r2修复⑤：top 由 showPreview 按 #hud 实际底缘动态设置，窄屏 HUD 换行后不再叠压 */
     background: rgba(15,23,42,0.94); border: 1.5px solid rgba(244,63,94,0.55);
     border-radius: 10px; padding: 6px 14px; font-size: 12.5px; z-index: 15;
     color: #e8ecf4; opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
@@ -266,17 +168,229 @@
     box-shadow: 0 4px 12px rgba(0,0,0,0.5);
   }
   #wavePreview.show { opacity: 1; }
-  /* ---------- 敌人图鉴（OVERNIGHT-002 G7） ---------- */
   #codexList { max-width: 420px; width: 100%; max-height: 56vh; overflow-y: auto; text-align: left; font-size: 13px; }
-  /* ---------- Toast ---------- */
   #toast {
     position: fixed; top: 18%; left: 50%; transform: translateX(-50%) translateY(-8px);
     background: rgba(15,23,42,0.96); border: 1.5px solid rgba(251,191,36,0.55);
-    border-radius: 10px; padding: 10px 20px; font-size: 15px; z-index: 18; /* 2026-12-07 r2修复③：降到弹层之下，toast 不再压住图鉴/强化等弹层内容 */
+    border-radius: 10px; padding: 10px 20px; font-size: 15px; z-index: 18;
     opacity: 0; transition: all 0.25s ease; pointer-events: none;
     box-shadow: 0 6px 20px rgba(0,0,0,0.6); max-width: 86vw; text-align: center;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #resStats { font-size: 15px; line-height: 2.1; color: #cbd5e1; }
+  #resStats b { color: #fbbf24; font-size: 22px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(251,191,36,0.35); }
+
+  /* ============================================================
+     主菜单 UI 4.0：球球英雄式亮色界面（仅 #menu 覆盖）
+     ============================================================ */
+  #menu {
+    background: linear-gradient(180deg, #5aaef2 0%, #8cc9f7 45%, #c3e6fd 100%);
+    padding: 0; gap: 0; overflow: hidden;
+    justify-content: flex-start; align-items: stretch;
+  }
+  #menu::before, #menu::after { margin: 0; }
+  #menu h1 { animation: none; }
+  /* ---------- 顶部状态栏 ---------- */
+  .bh-top {
+    flex-shrink: 0; display: flex; align-items: center; gap: 8px;
+    margin: 10px 10px 6px; padding: 6px 10px;
+    background: linear-gradient(180deg, #274b7a, #1b3a66);
+    border-radius: 14px; box-shadow: 0 3px 8px rgba(20,60,120,0.35);
+    color: #fff;
+  }
+  .bh-avatar {
+    position: relative; width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 30%, #ffe082, #f59e0b);
+    border: 2.5px solid #ffd54a; box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  .bh-name { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+  .bh-name b { font-size: 14px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.4); white-space: nowrap; }
+  .bh-name i { font-style: normal; font-size: 10.5px; color: #ffd54a; }
+  .bh-res { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .bh-res span {
+    display: flex; align-items: center; gap: 3px;
+    background: rgba(255,255,255,0.14); border-radius: 9px; padding: 3px 8px;
+    font-size: 12.5px; font-weight: bold; color: #fff; font-variant-numeric: tabular-nums;
+  }
+  .bh-menu-btn {
+    width: 34px; height: 34px; border: none; border-radius: 10px; flex-shrink: 0;
+    background: rgba(255,255,255,0.16); color: #fff; font-size: 17px; cursor: pointer;
+  }
+  .bh-menu-btn:active { transform: translateY(2px); }
+  /* ---------- 页面容器 ---------- */
+  .bh-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 10px 10px; }
+  .bh-page { display: none; flex-direction: column; gap: 10px; animation: pageIn 0.18s ease; }
+  .bh-page.active { display: flex; }
+  @keyframes pageIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  /* 白色圆角卡片 */
+  .bh-card {
+    background: rgba(255,255,255,0.92); border-radius: 14px;
+    box-shadow: 0 4px 12px rgba(30,80,160,0.18);
+    padding: 12px; color: #2a3a52;
+  }
+  .bh-card h3 {
+    font-size: 14px; color: #1b3a66; display: flex; align-items: center; gap: 6px;
+    padding-bottom: 8px; border-bottom: 2px solid #e3eefb; margin-bottom: 8px;
+  }
+  .bh-card h3 .cnt {
+    margin-left: auto; background: #f59e0b; color: #fff; font-size: 11px;
+    border-radius: 8px; padding: 1px 8px;
+  }
+  /* ---------- 对战页 ---------- */
+  #pageBattle { align-items: center; gap: 12px; padding-top: 8px; }
+  .bh-logo {
+    font-size: 40px; font-weight: 900; letter-spacing: 5px; color: #fff;
+    text-shadow: 0 2px 0 #2a6cb3, 0 4px 10px rgba(20,70,140,0.45), 0 0 24px rgba(255,255,255,0.35);
+    animation: logoFloat 3.2s ease-in-out infinite;
+  }
+  .bh-slogan { font-size: 12.5px; color: #eaf5ff; text-shadow: 0 1px 3px rgba(20,70,140,0.5); }
+  .bh-modes { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; }
+  .modeCard {
+    display: flex; align-items: center; gap: 12px; text-align: left;
+    border: none; border-radius: 16px; padding: 14px 18px; cursor: pointer; font-family: inherit;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.18), 0 8px 16px rgba(20,70,140,0.25);
+    transition: transform 0.06s ease;
+  }
+  .modeCard:active { transform: translateY(4px); }
+  .modeCard .ic {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    background: rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; font-size: 24px;
+  }
+  .modeCard b { display: block; font-size: 19px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+  .modeCard i { font-style: normal; font-size: 11.5px; color: rgba(255,255,255,0.92); }
+  #mpModeCard { background: linear-gradient(180deg, #ffb347, #f07f1e); }
+  #coopCreateBtn { background: linear-gradient(180deg, #57b3f7, #2a7fd4); }
+  /* 多人房间展开框（亮色版） */
+  #mpBox, #coopBox {
+    display: none; flex-direction: column; gap: 8px; align-items: center;
+    border: 2px dashed rgba(255,255,255,0.75); border-radius: 14px; padding: 12px 10px; width: 100%; max-width: 360px;
+    background: rgba(255,255,255,0.28);
+  }
+  #mpBox.open, #coopBox.open { display: flex; }
+  #mpBox .row, #coopBox .row { display: flex; gap: 8px; }
+  #mpRoom {
+    background: url('ui/kenney/extra/input_rectangle.png') center/100% 100% no-repeat #f4f6f8;
+    border: none; border-radius: 6px; color: #2a303c; font-size: 16px; font-weight: bold;
+    padding: 9px 12px;
+    width: 110px; text-align: center; letter-spacing: 3px; text-transform: uppercase;
+  }
+  #mpRoom::placeholder { color: #9aa3b0; letter-spacing: 1px; }
+  #mpBox button, #coopBox button {
+    background: url('ui/kenney/blue/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 8px;
+    color: #ffffff; font-size: 14px; font-weight: bold; padding: 9px 14px; cursor: pointer;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    transition: transform 0.06s ease;
+  }
+  #mpBox button:active, #coopBox button:active { transform: translateY(3px); }
+  #mpStatus, #coopStatus { font-size: 12px; color: #f3f9ff; text-shadow: 0 1px 2px rgba(20,70,140,0.5); }
+  #menuBest {
+    font-size: 12px; color: #f3f9ff; background: rgba(27,58,102,0.55);
+    border-radius: 10px; padding: 6px 14px; text-shadow: 0 1px 2px rgba(20,70,140,0.5);
+  }
+  /* ---------- 球球页：阵容网格 ---------- */
+  #deckChips {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    padding: 2px;
+  }
+  .deckChip {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: linear-gradient(180deg, #f6fafd, #e8f1fb);
+    border: 2px solid #cfe0f2; border-radius: 12px;
+    color: #5a6b84; font-size: 11px; padding: 8px 4px 6px; cursor: pointer; line-height: 1.2;
+    min-height: 64px; position: relative;
+    box-shadow: 0 2px 5px rgba(30,80,160,0.12);
+    transition: transform 0.06s ease;
+  }
+  .deckChip span { font-size: 24px; }
+  .deckChip i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .deckChip:active { transform: translateY(2px); }
+  .deckChip.on {
+    border-color: #f59e0b; color: #2a3a52;
+    background: linear-gradient(180deg, #fff7e0, #ffedc2);
+    box-shadow: 0 2px 5px rgba(245,158,11,0.35);
+  }
+  .deckChip.on::after {
+    content: '✓'; position: absolute; top: -7px; right: -5px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: linear-gradient(180deg, #fbbf24, #d97706); color: #1a1206;
+    font-size: 12px; font-weight: bold; line-height: 18px; text-align: center;
+    border: 1.5px solid #7c5a04; box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+  }
+  .deckChip.locked { opacity: 0.6; filter: grayscale(0.75); border-style: dashed; }
+  #fragBar { font-size: 12px; color: #5a6b84; margin-top: 8px; text-align: center; }
+  #fragBar small { display: block; font-size: 10px; color: #8fa3bd; margin-top: 2px; }
+  /* ---------- 商店页 ---------- */
+  .shop-hero {
+    background: linear-gradient(160deg, #ffd54a, #f59e0b);
+    border-radius: 14px; padding: 14px; color: #5a3a02;
+    box-shadow: 0 4px 12px rgba(30,80,160,0.2);
+    display: flex; flex-direction: column; gap: 8px; align-items: center;
+  }
+  .shop-hero h3 { font-size: 16px; color: #5a3a02; }
+  #signInBtn {
+    background: url('ui/kenney/yellow/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 10px; color: #4a2c02;
+    font-size: 15px; font-weight: 900; padding: 10px 22px; cursor: pointer; font-family: inherit;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+  }
+  #signInBtn:disabled { filter: grayscale(0.5); opacity: 0.75; cursor: default; }
+  .shop-note { font-size: 12px; color: #5a6b84; line-height: 1.8; }
+  .shop-note b { color: #d97706; }
+  /* ---------- 战绩页 ---------- */
+  .stat-row { display: flex; gap: 8px; }
+  .stat-cell {
+    flex: 1; background: linear-gradient(180deg, #f6fafd, #e8f1fb);
+    border-radius: 12px; padding: 10px 4px; text-align: center;
+    box-shadow: 0 2px 5px rgba(30,80,160,0.12);
+  }
+  .stat-cell b { display: block; font-size: 20px; color: #d97706; font-variant-numeric: tabular-nums; }
+  .stat-cell i { font-style: normal; font-size: 11px; color: #5a6b84; }
+  .bh-big-btn {
+    background: url('ui/kenney/yellow/button_rectangle_depth_gloss.png') center/100% 100% no-repeat;
+    border: none; border-radius: 12px; color: #4a2c02;
+    font-size: 17px; font-weight: 900; padding: 13px 30px; cursor: pointer; font-family: inherit;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+    box-shadow: 0 4px 10px rgba(30,80,160,0.25);
+    transition: transform 0.06s ease;
+  }
+  .bh-big-btn:active { transform: translateY(4px); }
+  /* ---------- 设置页：工具网格（亮色版） ---------- */
+  .toolGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .tool {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: linear-gradient(180deg, #f6fafd, #e8f1fb);
+    border: none; border-radius: 12px;
+    color: #2a3a52; font-size: 11px; font-weight: bold; padding: 12px 4px 10px; cursor: pointer; text-decoration: none; font-family: inherit;
+    box-shadow: 0 2px 5px rgba(30,80,160,0.12);
+    transition: transform 0.06s ease;
+  }
+  .tool:active { transform: translateY(3px); }
+  .tool span, .tool::first-letter { font-size: 20px; }
+  .tool i { font-style: normal; }
+  /* ---------- 底部导航 ---------- */
+  .bh-nav {
+    flex-shrink: 0; display: flex; align-items: stretch;
+    background: linear-gradient(180deg, #1b3a66, #142c50);
+    border-radius: 16px 16px 0 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 14px rgba(20,60,120,0.35);
+  }
+  .bh-nav button {
+    flex: 1; position: relative; border: none; background: none; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 6px 0 4px; border-radius: 12px;
+    color: #9db8dd; font-size: 10.5px; font-weight: bold;
+  }
+  .bh-nav button .ni { font-size: 20px; filter: grayscale(0.4) opacity(0.75); }
+  .bh-nav button.active { background: rgba(90,174,242,0.28); color: #ffd54a; }
+  .bh-nav button.active .ni { filter: none; }
+  .bh-nav button:active { transform: translateY(1px); }
+  .bh-nav .dot {
+    position: absolute; top: 4px; right: 22%;
+    width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e;
+    border: 1.5px solid #fff; display: none;
+  }
 </style>
 </head>
 <body>
@@ -298,46 +412,113 @@
     <button id="muteBtn">🔊</button>
   </div>
 
+  <!-- ============ 主菜单：顶部状态栏 + 五页 + 底部导航 ============ -->
   <div id="menu" class="overlay">
-    <h1>弹球英雄</h1>
-    <p class="sub">弹珠反弹 × 抽卡守卫 · 守住 15 波进攻</p>
-    <div id="deckBox">
-      <div class="dk-title">出战阵容 <b id="deckCount">5/5</b><span class="dk-hint">左右滑动选球球</span></div>
-      <div id="deckChips"></div>
-      <div id="fragBar"></div>
-    </div>
-    <!-- 经典模式入口已按用户 2026-12-13 要求从主菜单移除；?debug=1/?classic=1 时由 JS 恢复显示供测试 -->
-    <button class="big hide" id="startBtn">开始游戏</button>
-    <div class="modeGrid">
-      <button class="modeCard" id="mpModeCard"><span class="ic">⚔️</span><b>1V1 对战</b><i>点开输入房间码</i></button>
-      <button class="modeCard" id="coopCreateBtn"><span class="ic">🤝</span><b>合作共守</b><i>两人一图共守一波怪</i></button>
-    </div>
-    <div id="mpBox">
-      <div class="row">
-        <button id="mpCreateBtn">创建房间</button>
-        <button id="mpQuickBtn">⚡快速匹配</button>
+    <div class="bh-top">
+      <div class="bh-avatar">🎱</div>
+      <div class="bh-name"><b>弹球玩家</b><i>弹珠反弹 × 抽卡守卫</i></div>
+      <div class="bh-res">
+        <span title="通关次数">🏆<b id="bhTrophy">0</b></span>
+        <span title="最高波次">⭐<b id="bhBest">0</b></span>
       </div>
-      <div class="row">
-        <input id="mpRoom" placeholder="房间码" maxlength="4">
-        <button id="mpJoinBtn">加入</button>
-      </div>
-      <div id="mpStatus">一人开房，好友输码加入</div>
+      <button class="bh-menu-btn" id="bhTopMenu" title="设置">☰</button>
     </div>
-    <div id="coopBox">
-      <div class="row">
-        <button id="coopRoomBtn">创建房间</button>
-        <button id="coopQuickBtn">⚡快速匹配</button>
-      </div>
-      <div id="coopStatus">和好友一图共守，或快速匹配队友</div>
+
+    <div class="bh-body">
+      <!-- 对战页（默认） -->
+      <section class="bh-page active" id="pageBattle">
+        <div class="bh-logo">弹球英雄</div>
+        <div class="bh-slogan">守住 15 波进攻 · 抽卡组阵 · 弹珠反弹</div>
+        <div class="bh-modes">
+          <button class="modeCard" id="mpModeCard"><span class="ic">⚔️</span><span><b>竞技对战</b><i>1V1 · 点开输入房间码或快速匹配</i></span></button>
+          <button class="modeCard" id="coopCreateBtn"><span class="ic">🤝</span><span><b>合作共守</b><i>两人一图共守一波怪</i></span></button>
+        </div>
+        <div id="mpBox">
+          <div class="row">
+            <button id="mpCreateBtn">创建房间</button>
+            <button id="mpQuickBtn">⚡快速匹配</button>
+          </div>
+          <div class="row">
+            <input id="mpRoom" placeholder="房间码" maxlength="4">
+            <button id="mpJoinBtn">加入</button>
+          </div>
+          <div id="mpStatus">一人开房，好友输码加入</div>
+        </div>
+        <div id="coopBox">
+          <div class="row">
+            <button id="coopRoomBtn">创建房间</button>
+            <button id="coopQuickBtn">⚡快速匹配</button>
+          </div>
+          <div id="coopStatus">和好友一图共守，或快速匹配队友</div>
+        </div>
+        <!-- 经典模式入口已按用户 2026-12-13 要求从主菜单移除；?debug=1/?classic=1 时由 JS 恢复显示供测试 -->
+        <button class="big hide" id="startBtn">开始游戏</button>
+        <div id="menuBest"></div>
+      </section>
+
+      <!-- 球球页：出战阵容 + 全球球收集网格 -->
+      <section class="bh-page" id="pageBalls">
+        <div class="bh-card">
+          <h3>⚽ 出战阵容 <span class="cnt" id="deckCount">5/5</span></h3>
+          <div id="deckChips"></div>
+          <div id="fragBar"></div>
+        </div>
+        <div class="bh-card shop-note">
+          💡 点球球加入/移出阵容；带 🔒 的球球需要合作模式通关掉落的碎片解锁图片。
+        </div>
+      </section>
+
+      <!-- 商店页：每日签到 + 说明 -->
+      <section class="bh-page" id="pageShop">
+        <div class="shop-hero">
+          <h3>🎁 每日签到</h3>
+          <button id="signInBtn">🎁 领取今日奖励（白碎片×1）</button>
+          <div class="shop-note">每天进来领一次，碎片攒够可解锁新球球图片</div>
+        </div>
+        <div class="bh-card shop-note">
+          <b>💰 金币</b>：对局内开局自带，用于抽卡上场（25 金币起，局内升级可降价）。<br>
+          <b>🧩 碎片</b>：合作模式通关第 20/40/60 波起掉落白/蓝/紫碎片，集满 10 个解锁对应颜色卡牌图片。<br>
+          <b>🔮 SP</b>：对局内击杀怪物积攒，放技能清场。
+        </div>
+      </section>
+
+      <!-- 战绩页 -->
+      <section class="bh-page" id="pageStats">
+        <div class="bh-card">
+          <h3>📊 我的战绩</h3>
+          <div class="stat-row">
+            <div class="stat-cell"><b id="statWins">0</b><i>通关次数</i></div>
+            <div class="stat-cell"><b id="statBest">0</b><i>最高波次</i></div>
+            <div class="stat-cell"><b id="statKills">0</b><i>累计击杀</i></div>
+          </div>
+        </div>
+        <button class="bh-big-btn" id="statsBtn">📋 查看详细战绩</button>
+        <div class="bh-card shop-note">详细战绩里有最近 50 局的波次/阵容/击杀记录，可一键复制发给灵光帮你分析平衡。</div>
+      </section>
+
+      <!-- 设置页：工具入口 -->
+      <section class="bh-page" id="pageSet">
+        <div class="bh-card">
+          <h3>🧰 功能入口</h3>
+          <div class="toolGrid">
+            <a class="tool" href="editor.html"><span>🎨</span><i>地图编辑</i></a>
+            <button class="tool" id="libBtn"><span>📚</span><i>我的关卡</i></button>
+            <button class="tool" id="simBtn"><span>🔬</span><i>阵容模拟</i></button>
+            <button class="tool" id="codexBtn"><span>📖</span><i>敌人图鉴</i></button>
+          </div>
+        </div>
+        <div class="bh-card shop-note">🔊 对局内左下角小喇叭可静音；地图编辑器做的图点「试玩」可直接开一局。</div>
+      </section>
     </div>
-    <div class="toolGrid">
-      <a class="tool" href="editor.html"><span>🎨</span><i>地图编辑</i></a>
-      <button class="tool" id="libBtn"><span>📚</span><i>我的关卡</i></button>
-      <button class="tool" id="simBtn"><span>🔬</span><i>阵容模拟</i></button>
-      <button class="tool" id="codexBtn"><span>📖</span><i>敌人图鉴</i></button>
-      <button class="tool" id="statsBtn"><span>📊</span><i>战绩</i></button>
-    </div>
-    <div class="stats" id="menuBest"></div>
+
+    <!-- 底部导航 -->
+    <nav class="bh-nav">
+      <button data-page="pageBattle" class="active"><span class="ni">⚔️</span>对战</button>
+      <button data-page="pageBalls"><span class="ni">⚽</span>球球</button>
+      <button data-page="pageShop"><span class="ni">🏪</span>商店<span class="dot" id="shopDot"></span></button>
+      <button data-page="pageStats"><span class="ni">📊</span>战绩</button>
+      <button data-page="pageSet"><span class="ni">⚙️</span>设置</button>
+    </nav>
   </div>
 
   <div id="upgradeOv" class="overlay hide">
@@ -395,8 +576,20 @@
   <div id="wavePreview"></div>
   <div id="toast"></div>
   <script>
-    // UI 2.0：1V1 房间码行默认收起，点模式卡展开；其他模式开房时也自动展开显示状态
+    // UI 4.0：页签切换 + 1V1 房间码行默认收起，点模式卡展开；其他模式开房时也自动展开显示状态
     (function () {
+      const nav = document.querySelector('.bh-nav');
+      const pages = document.querySelectorAll('.bh-page');
+      nav.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-page]');
+        if (!btn) return;
+        pages.forEach(p => p.classList.toggle('active', p.id === btn.dataset.page));
+        nav.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      });
+      // 顶部 ☰ 直达设置页
+      document.getElementById('bhTopMenu').addEventListener('click', () => {
+        nav.querySelector('[data-page="pageSet"]').click();
+      });
       const mpBox = document.getElementById('mpBox');
       const open = () => mpBox.classList.add('open');
       document.getElementById('mpModeCard').addEventListener('click', () => mpBox.classList.toggle('open'));
@@ -406,6 +599,6 @@
     })();
   </script>
   <script src="mqtt.min.js"></script>
-  <script type="module" src="main.js?v=20261214c"></script>
+  <script type="module" src="main.js?v=20261214d"></script>
 </body>
 </html>

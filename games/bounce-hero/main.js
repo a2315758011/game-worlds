@@ -1827,8 +1827,11 @@ $('endlessBtn').onclick = () => {
 // ---------- 阵容模拟器（2026-12-06 P1） ----------
 function refreshMenuStats() {
   const dd = G.save.dd || 0;
-  $('menuBest').textContent = `最高波次 ${G.save.bestWave} · 通关 ${G.save.wins} 次 · 累计击杀 ${G.save.kills}`
-    + ` · 动态难度 ${dd > 0 ? '↑高' : dd < 0 ? '↓低' : '标准'}`;
+  $('menuBest').textContent = `最高波次 ${G.save.bestWave} · 通关 ${G.save.wins} 次 · 累计击杀 ${G.save.kills}`;
+  // UI 4.0：顶部状态栏与战绩页数据卡同步
+  const map = { bhTrophy: G.save.wins, bhBest: G.save.bestWave, statWins: G.save.wins, statBest: G.save.bestWave, statKills: G.save.kills };
+  for (const [id, v] of Object.entries(map)) { const el = $(id); if (el) el.textContent = v; }
+  $('menuBest').textContent += dd > 0 ? ' · 动态难度↑高' : dd < 0 ? ' · 动态难度↓低' : '';
 }
 $('simBtn').onclick = () => {
   SFX.click();
@@ -2494,6 +2497,30 @@ refreshMenuStats();
 renderDeckPicker(); // 五球阵容选择（2026-12-06 P0）
 resize();
 updateHud();
+
+// ---------- 商店·每日签到（2026-12-14 UI 4.0：商店页每天领白碎片×1） ----------
+const SIGN_KEY = 'bhero_signin_v1';
+function signToday() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function renderSignIn() {
+  const btn = $('signInBtn');
+  if (!btn) return;
+  const done = localStorage.getItem(SIGN_KEY) === signToday();
+  btn.disabled = done;
+  btn.textContent = done ? '✅ 今日已领取' : '🎁 领取今日奖励（白碎片×1）';
+  const dot = $('shopDot');
+  if (dot) dot.style.display = done ? 'none' : 'block';
+}
+$('signInBtn').onclick = () => {
+  if (localStorage.getItem(SIGN_KEY) === signToday()) return;
+  localStorage.setItem(SIGN_KEY, signToday());
+  G.frags.white++;
+  writeFrags();
+  renderDeckPicker();
+  renderSignIn();
+  toast('🎁 签到成功：白碎片×1', 2000);
+  SFX.gacha();
+};
+renderSignIn();
 // 编辑器「试玩」：URL 带 ?map=1 时自动载入编辑器传来的地图
 if (new URLSearchParams(location.search).get('map') === '1') {
   try {
