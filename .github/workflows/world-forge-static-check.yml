@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           source = Path("games/world-forge/index.html").read_text(encoding="utf-8")
-          opening = '<script type="module>'
+          opening = '<script type="module">'
           closing = '</script>'
           if source.count(opening) != 1:
               raise SystemExit("Expected exactly one module script")
