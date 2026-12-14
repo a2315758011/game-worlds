@@ -191,14 +191,20 @@
     {
       "id": "polyhaven-mossy-rock-pbr-candidate",
       "name": "Mossy Rock",
-      "type": "pbr-rock-surface-candidate",
+      "type": "pbr-cliff-face-material",
       "provider": "Poly Haven",
       "author": "Rob Tuytel",
       "license": "CC0",
       "sourcePage": "https://polyhaven.com/a/mossy_rock",
-      "runtimeResolution": "1K candidate",
-      "usage": "Potential mossy cliff/rock-face material with diffuse, normal, roughness and AO/displacement source maps; direct 1K file URLs not yet verified.",
-      "status": "Source page and CC0 reviewed; candidate only, no runtime texture URL registered."
+      "runtimeResolution": "1K",
+      "usage": "Applied to discrete cliff-face wall meshes; base color uses sRGB and data maps use linear color space. Runtime loader keeps the existing stone material as fallback.",
+      "status": "Runtime asynchronous loader integrated for cliff faces. Filenames are confirmed in published 1K file listings and URL structure follows the verified Poly Haven CDN pattern; actual URL HTTP/CORS and browser texture decode remain unverified.",
+      "textureMaps": {
+        "baseColor": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
+        "normalGL": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_rough_1k.jpg",
+        "ambientOcclusion": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_ao_1k.jpg"
+      }
     },
     {
       "id": "polyhaven-river-small-rocks-pbr-candidate",
