@@ -246,6 +246,7 @@
   }
   .bh-slogan { font-size: 12.5px; color: #eaf5ff; text-shadow: 0 1px 3px rgba(20,70,140,0.5); }
   .bh-modes { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; }
+  .modeItem { display: flex; flex-direction: column; gap: 10px; width: 100%; }
   .modeCard {
     display: flex; align-items: center; gap: 12px; text-align: left;
     border: none; border-radius: 16px; padding: 14px 18px; cursor: pointer; font-family: inherit;
@@ -430,26 +431,30 @@
         <div class="bh-logo">弹球英雄</div>
         <div class="bh-slogan">守住 15 波进攻 · 抽卡组阵 · 弹珠反弹</div>
         <div class="bh-modes">
-          <button class="modeCard" id="mpModeCard"><span class="ic">⚔️</span><span><b>竞技对战</b><i>1V1 · 点开输入房间码或快速匹配</i></span></button>
-          <button class="modeCard" id="coopCreateBtn"><span class="ic">🤝</span><span><b>合作共守</b><i>两人一图共守一波怪</i></span></button>
-        </div>
-        <div id="mpBox">
-          <div class="row">
-            <button id="mpCreateBtn">创建房间</button>
-            <button id="mpQuickBtn">⚡快速匹配</button>
+          <div class="modeItem">
+            <button class="modeCard" id="mpModeCard"><span class="ic">⚔️</span><span><b>竞技对战</b><i>1V1 · 点开输入房间码或快速匹配</i></span></button>
+            <div id="mpBox">
+              <div class="row">
+                <button id="mpCreateBtn">创建房间</button>
+                <button id="mpQuickBtn">⚡快速匹配</button>
+              </div>
+              <div class="row">
+                <input id="mpRoom" placeholder="房间码" maxlength="4">
+                <button id="mpJoinBtn">加入</button>
+              </div>
+              <div id="mpStatus">一人开房，好友输码加入</div>
+            </div>
           </div>
-          <div class="row">
-            <input id="mpRoom" placeholder="房间码" maxlength="4">
-            <button id="mpJoinBtn">加入</button>
+          <div class="modeItem">
+            <button class="modeCard" id="coopCreateBtn"><span class="ic">🤝</span><span><b>合作共守</b><i>两人一图共守一波怪</i></span></button>
+            <div id="coopBox">
+              <div class="row">
+                <button id="coopRoomBtn">创建房间</button>
+                <button id="coopQuickBtn">⚡快速匹配</button>
+              </div>
+              <div id="coopStatus">和好友一图共守，或快速匹配队友</div>
+            </div>
           </div>
-          <div id="mpStatus">一人开房，好友输码加入</div>
-        </div>
-        <div id="coopBox">
-          <div class="row">
-            <button id="coopRoomBtn">创建房间</button>
-            <button id="coopQuickBtn">⚡快速匹配</button>
-          </div>
-          <div id="coopStatus">和好友一图共守，或快速匹配队友</div>
         </div>
         <!-- 经典模式入口已按用户 2026-12-13 要求从主菜单移除；?debug=1/?classic=1 时由 JS 恢复显示供测试 -->
         <button class="big hide" id="startBtn">开始游戏</button>
@@ -604,6 +609,6 @@
     })();
   </script>
   <script src="mqtt.min.js"></script>
-  <script type="module" src="main.js?v=20261214h"></script>
+  <script type="module" src="main.js?v=20261214i"></script>
 </body>
 </html>
