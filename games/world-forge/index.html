@@ -100,10 +100,10 @@ const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,220);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.domElement.id='view';host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xeafaff,0x718b62,2.15));const sun=new THREE.DirectionalLight(0xfff3d8,2.5);sun.position.set(-25,42,24);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);
 const material=(color,rough=.9)=>new THREE.MeshStandardMaterial({color,roughness:rough});
-let pbrGroundMaps=null,groundReady=false,environmentReady=false,riverbankMaterial=null,riverbankReady=false,shorePebbleBatch=null;
+let pbrGroundMaps=null,groundReady=false,environmentReady=false,riverbankMaterial=null,riverbankReady=false,cliffRockReady=false,shorePebbleBatch=null;
 function makeGroundMaterial(){const opts={vertexColors:true,roughness:.96};if(pbrGroundMaps){for(const t of Object.values(pbrGroundMaps))if(t)t.repeat.set(Math.max(2,mapW/2),Math.max(2,mapH/2));opts.map=pbrGroundMaps.map;opts.normalMap=pbrGroundMaps.normal;opts.roughnessMap=pbrGroundMaps.rough;opts.aoMap=pbrGroundMaps.ao;opts.aoMapIntensity=.72;opts.normalScale=new THREE.Vector2(.72,.72)}return new THREE.MeshStandardMaterial(opts)}
 function showAssetCredit(message){let el=document.getElementById('assetCredit');if(!el){el=document.createElement('div');el.id='assetCredit';Object.assign(el.style,{position:'fixed',right:'10px',bottom:'8px',zIndex:'4',padding:'5px 8px',borderRadius:'8px',background:'rgba(12,30,40,.55)',color:'#e7f5ed',font:'10px system-ui',pointerEvents:'none',backdropFilter:'blur(6px)'});document.body.appendChild(el)}el.textContent=message}
-function updateAssetCredit(){const loaded=[];if(groundReady)loaded.push('PBR 地表');if(environmentReady)loaded.push('HDRI 环境光');if(loaded.length)showAssetCredit('Poly Haven · '+loaded.join(' + ')+' · CC0')}
+function updateAssetCredit(){const loaded=[];if(groundReady)loaded.push('PBR 地表');if(environmentReady)loaded.push('HDRI 环境光');if(cliffRockReady)loaded.push('苔藓岩壁');if(riverbankReady)loaded.push('河岸碎石');if(heroTreeTemplate)loaded.push('真实树木');if(loaded.length)showAssetCredit('Poly Haven / Mint · '+loaded.join(' + ')+' · CC0')}
 function loadTexture(url,colorSpace){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(url,t=>{t.colorSpace=colorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.repeat.set(Math.max(2,mapW/2),Math.max(2,mapH/2));resolve(t)},undefined,reject))}
 async function loadWorldPBR(){
  const root='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/';
@@ -135,7 +135,7 @@ async function loadRiverbankPBR(){
  mats.riverbank=riverbankMaterial;
  if(shorePebbleBatch){const previous=shorePebbleBatch.material;shorePebbleBatch.material=riverbankMaterial;if(previous&&!Object.values(mats).includes(previous))previous.dispose()}
  riverbankReady=true;
- showAssetCredit('Poly Haven · PBR 地表/HDRI + 河岸碎石材质 + CC0 Hero Tree');
+ updateAssetCredit();
 }
 
 
@@ -153,7 +153,7 @@ async function loadCliffRockPBR(){
  const mat=new THREE.MeshStandardMaterial({map:maps.map,normalMap:maps.normal,roughnessMap:maps.rough,aoMap:maps.ao||null,aoMapIntensity:.68,roughness:.96,normalScale:new THREE.Vector2(.72,.72)});
  mats.cliffRock=mat;
  for(const wall of terrainGroup.children)if(wall.userData.cliffFace)wall.material=mat;
- showAssetCredit('Poly Haven · PBR 地表/HDRI + 苔藓岩壁 + 河岸碎石 + CC0 Hero Tree');
+ cliffRockReady=true;updateAssetCredit();
 }
 
 
@@ -201,7 +201,7 @@ function loadHeroTreeAsset(){
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   heroTreeTemplate=new THREE.Group();heroTreeTemplate.add(model);heroTreeTemplate.updateMatrixWorld(true);updateHeroForestLod(true);
   for(const obj of objects){if(obj.userData.itemId!=='tree')continue;while(obj.children.length){const child=obj.children[0];obj.remove(child);child.traverse?.(n=>{if(n.geometry&&n.geometry!==model.geometry)n.geometry.dispose?.()})}obj.add(heroTreeTemplate.clone(true))}
-  showAssetCredit('Poly Haven · PBR 地表/HDRI + CC0 Hero Tree');
+  updateAssetCredit();
  },undefined,error=>console.warn('[WorldForge] Hero tree GLB unavailable; keeping procedural fallback',error));
 }
 
