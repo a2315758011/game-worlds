@@ -90,6 +90,8 @@ export function chooseBotTowerType(candidates, enemies, blocks = [], enemyTypes 
       if (t.kbDist) score += count * t.kbDist * 0.8 * threat;
       if (t.execThresh && e.hpMult >= 1.5) score += count * 0.9 * threat;
     }
+    // 雷神会锁定全场最高血量目标，BOSS波有护卫时其优先级应高于普通单体塔。
+    if (type === 'thor' && alive.some(m => m.boss)) score += 3.2 + Math.min(2, alive.length - 1) * 1.2;
     if (t.auraDmg) {
       const damageTowers = (blocks || []).filter(b => {
         const d = BLOCK_TYPES[b.type];
