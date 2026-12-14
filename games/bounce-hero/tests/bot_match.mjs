@@ -40,8 +40,12 @@ await page.evaluate(() => { window.__G.screen = 'menu'; window.startBotMatch ? s
 await page.waitForTimeout(1200);
 let st = await page.evaluate(() => ({ on: window.__G.mp.on, bot: window.__G.mp.bot, screen: window.__G.screen, life: window.__G.mp.oppLife }));
 if (!st.bot) {
-  await page.evaluate(() => { document.querySelector('#mpQuickBtn')?.click(); });
-  await page.waitForFunction(() => window.__G.mp.bot, null, { timeout: 15000 });
+  // 新版主菜单将快速匹配收在「竞技对战」展开框内；先展开，再禁用 MQTT 使无人匹配路径确定性降级为 AI。
+  await page.click('#mpModeCard');
+  await page.waitForSelector('#mpQuickBtn', { state: 'visible', timeout: 5000 });
+  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
+  await page.click('#mpQuickBtn');
+  await page.waitForFunction(() => window.__G.mp.bot, null, { timeout: 20000 });
 }
 await page.waitForFunction(() => window.__G.screen === 'playing', null, { timeout: 15000 });
 st = await page.evaluate(() => ({ bot: window.__G.mp.bot, life: window.__G.mp.oppLife, cmap: window.__G.cmap && window.__G.cmap.name }));
@@ -67,9 +71,60 @@ const fired = await page.evaluate(() => {
 });
 ok(fired.hurt || fired.botKills > 0 || fired.total < 4, '对面塔在开火（怪掉血/被杀）', JSON.stringify(fired));
 
-// 4. 对面漏怪不扣玩家血：看玩家生命是否只被自己路线的怪影响
-const lifeNow = await page.evaluate(() => window.__G.life);
-ok(lifeNow > 0, `玩家生命正常（${lifeNow}）`);
+// 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命。
+const leakBefore = await page.evaluate(() => {
+  const G = window.__G;
+  // 清掉玩家侧测试怪，避免同一帧发生玩家漏怪干扰断言。
+  G.monsters = G.monsters.filter(m => m.botSide);
+  const before = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.monsters.push({
+    id: 'qa-forced-bot-leak', etype: 'grunt', botSide: true,
+    col: 0, y: 6, dist: 99999, speed: 1,
+    hp: 7, maxHp: 7, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stealthed: false,
+  });
+  return before;
+});
+await page.waitForFunction(
+  before => !window.__G.monsters.some(m => m.id === 'qa-forced-bot-leak')
+    && window.__G.mp.oppLife === before.oppLife - 7,
+  leakBefore,
+  { timeout: 5000 }
+);
+const leakAfter = await page.evaluate(() => ({ oppLife: window.__G.mp.oppLife, playerLife: window.__G.life }));
+ok(leakAfter.oppLife === leakBefore.oppLife - 7, `AI 漏怪按剩余7点生命扣 AI 基地（${leakBefore.oppLife}→${leakAfter.oppLife}）`);
+ok(leakAfter.playerLife === leakBefore.playerLife, `AI 漏怪不扣玩家基地（${leakBefore.playerLife}）`);
+
+// 4b. 经典纵向场地的漏怪分支也必须隔离阵营（无自定义路线时 y 到底线）。
+const classicBefore = await page.evaluate(() => {
+  const G = window.__G;
+  window.__qaOriginalCmap = G.cmap;
+  G.cmap = null;
+  G.monsters = [];
+  const before = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.monsters.push({
+    id: 'qa-classic-bot-leak', etype: 'grunt', botSide: true,
+    col: 0, y: 6.29, dist: 0, speed: 10,
+    hp: 5, maxHp: 5, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stealthed: false,
+  });
+  return before;
+});
+await page.waitForFunction(
+  before => !window.__G.monsters.some(m => m.id === 'qa-classic-bot-leak')
+    && window.__G.mp.oppLife === before.oppLife - 5,
+  classicBefore,
+  { timeout: 5000 }
+);
+const classicAfter = await page.evaluate(() => {
+  const G = window.__G;
+  const result = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.cmap = window.__qaOriginalCmap;
+  delete window.__qaOriginalCmap;
+  return result;
+});
+ok(classicAfter.oppLife === classicBefore.oppLife - 5, `经典路线 AI 漏怪扣 AI 基地（${classicBefore.oppLife}→${classicAfter.oppLife}）`);
+ok(classicAfter.playerLife === classicBefore.playerLife, `经典路线 AI 漏怪不扣玩家基地（${classicBefore.playerLife}）`);
 
 // 5. 重开不丢人机
 await page.evaluate(() => { document.querySelector('#result')?.classList.remove('hide'); });
