@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用户中心 · 游戏大厅</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f4f8;color:#24292f;min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 48px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.top .back{color:#4a6cf7;text-decoration:none;font-size:14px;white-space:nowrap}
+.top h1{font-size:20px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px rgba(20,30,60,.06)}
+.card h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px}
+.tag.req{background:#fde8e8;color:#c0392b}
+.tag.opt{background:#e8f0fe;color:#3b6cd4}
+label{display:block;font-size:13px;color:#57606a;margin-bottom:12px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;margin-top:5px;padding:10px 12px;border:1px solid #d0d7de;border-radius:9px;font-size:15px;background:#fafbfc}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#4a6cf7;background:#fff}
+textarea{resize:vertical;min-height:70px}
+button{cursor:pointer;border:none;border-radius:9px;font-size:14px;padding:10px 18px}
+.primary{width:100%;background:#4a6cf7;color:#fff;font-weight:600;padding:12px}
+.primary:disabled{opacity:.6}
+.ghost{background:#eef1f6;color:#333}
+.danger{background:#fdecec;color:#c0392b}
+.err{color:#c0392b;font-size:13px;margin-top:8px;min-height:0}
+.ok-msg{color:#1a7f37;font-size:13px;margin-top:8px}
+.hint{color:#8b949e;font-size:12px;margin-top:6px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;background:#fff;border:1px solid #d0d7de;color:#57606a;padding:10px;border-radius:10px;font-weight:600}
+.tab.active{background:#4a6cf7;border-color:#4a6cf7;color:#fff}
+.fold{width:100%;background:#f6f8fa;color:#4a6cf7;font-weight:600;text-align:left;padding:11px 12px;margin:4px 0}
+#profSection{border-top:1px dashed #d0d7de;margin-top:10px;padding-top:14px}
+.head-card{display:flex;align-items:center;gap:14px}
+.big-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#e6e9ef;flex-shrink:0}
+.head-name{font-size:17px;font-weight:700}
+.head-sub{font-size:12px;color:#8b949e;margin-top:3px}
+.head-actions{margin-left:auto;display:flex;gap:8px}
+.field-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #f0f2f5}
+.field-row:last-of-type{border-bottom:none}
+.field-main{flex:1;min-width:0}
+.field-main label{margin-bottom:0}
+.vis{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#8b949e;margin:0;flex-shrink:0;padding-top:6px;cursor:pointer}
+.vis input{display:none}
+.switch{width:40px;height:22px;border-radius:11px;background:#c9d1d9;position:relative;transition:background .2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.vis input:checked+.switch{background:#1a9c5b}
+.vis input:checked+.switch::after{left:20px}
+.avatar-box{display:flex;align-items:center;gap:16px}
+.avatar-box img{width:72px;height:72px;border-radius:50%;object-fit:cover;background:#e6e9ef}
+.avatar-btns{display:flex;flex-direction:column;gap:8px}
+.avatar-btns button{padding:7px 14px;font-size:13px}
+.profile-line{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #f0f2f5;font-size:14px}
+.profile-line .k{width:76px;color:#8b949e;flex-shrink:0}
+.profile-line .v{flex:1;word-break:break-all}
+.badge{font-size:11px;padding:2px 8px;border-radius:10px;flex-shrink:0;height:fit-content}
+.badge.pub{background:#e6f6ec;color:#1a7f37}
+.badge.hide{background:#f0f2f5;color:#8b949e}
+.hidden-note{color:#c0392b;font-size:13px}
+.avatar-preview-lg{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#e6e9ef;display:block;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#24292f;color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
+.toast.show{opacity:.95}
+@media (max-width:480px){
+  .wrap{padding:12px 10px 40px}
+  .card{padding:14px}
+  .head-card{flex-wrap:wrap}
+  .head-actions{margin-left:0;width:100%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="/">← 返回大厅</a>
+    <h1>用户中心</h1>
+  </header>
+
+  <!-- 未登录：登录 / 注册 -->
+  <div id="guestView">
+    <div class="tabs">
+      <button type="button" class="tab active" id="tabLogin">登录</button>
+      <button type="button" class="tab" id="tabReg">注册</button>
+    </div>
+
+    <div class="card" id="loginCard">
+      <label>用户名<input type="text" id="liUser" maxlength="16" placeholder="2-16位，中文、字母、数字或下划线" autocomplete="off"></label>
+      <label>密码<input type="password" id="liPass" placeholder="至少6位"></label>
+      <button type="button" class="primary" id="liBtn">登录</button>
+      <p class="err" id="liErr"></p>
+    </div>
+
+    <div class="card" id="regCard" style="display:none">
+      <h3>账号信息 <span class="tag req">必填</span></h3>
+      <label>用户名<input type="text" id="rgUser" maxlength="16" placeholder="2-16位，中文、字母、数字或下划线" autocomplete="off"></label>
+      <label>密码<input type="password" id="rgPass" placeholder="至少6位"></label>
+      <label>确认密码<input type="password" id="rgPass2" placeholder="再输一遍密码"></label>
+      <p class="err" id="rgErr"></p>
+      <button type="button" class="fold" id="profFold">▸ 补充个人资料（选填，可以跳过）</button>
+      <div id="profSection" style="display:none">
+        <h3>基本资料 <span class="tag opt">选填</span></h3>
+        <div class="avatar-box">
+          <img id="rgAvatarPrev" alt="头像预览">
+          <div class="avatar-btns">
+            <button type="button" class="ghost" id="rgAvatarPick">选择头像</button>
+            <button type="button" class="ghost" id="rgAvatarClear" style="display:none">清除</button>
+          </div>
+          <input type="file" id="rgAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none">
+        </div>
+        <p class="hint">支持 JPG / PNG / WebP / GIF，不超过 2MB</p>
+        <p class="err" id="rgAvatarErr"></p>
+        <label style="margin-top:12px">昵称<input type="text" id="rgName" maxlength="30" placeholder="不填就默认用用户名"></label>
+        <label>性别<select id="rgGender">
+          <option value="">不透露</option>
+          <option value="male">男</option>
+          <option value="female">女</option>
+          <option value="other">其他</option>
+        </select></label>
+        <label>年龄<input type="number" id="rgAge" min="0" max="150" placeholder="0-150，可留空"></label>
+        <label>个人简介<textarea id="rgBio" maxlength="500" placeholder="介绍一下自己（选填）"></textarea></label>
+        <h3>联系方式 <span class="tag opt">选填</span></h3>
+        <label>QQ 号<input type="text" id="rgQQ" maxlength="20" placeholder="选填"></label>
+        <label>微信号<input type="text" id="rgWx" maxlength="50" placeholder="选填"></label>
+      </div>
+      <button type="button" class="primary" id="rgBtn" style="margin-top:14px">注册</button>
+      <p class="err" id="rgErr2"></p>
+    </div>
+  </div>
+
+  <!-- 已登录：主页 / 编辑 -->
+  <div id="userView" style="display:none">
+    <div class="card head-card">
+      <img class="big-avatar" id="headAvatar" alt="头像">
+      <div>
+        <div class="head-name" id="headName"></div>
+        <div class="head-sub" id="headSub"></div>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="ghost" id="logoutBtn">退出登录</button>
+      </div>
+    </div>
+    <div class="tabs" id="userTabs">
+      <button type="button" class="tab active" id="tabHome">我的主页</button>
+      <button type="button" class="tab" id="tabEdit">编辑资料</button>
+    </div>
+    <div class="card" id="homeCard"></div>
+    <div id="editCard" style="display:none">
+      <div class="card">
+        <h3>头像</h3>
+        <div class="avatar-box">
+          <img id="editAvatar" alt="头像">
+          <div class="avatar-btns">
+            <button type="button" class="ghost" id="avatarPick">更换头像</button>
+            <button type="button" class="danger" id="avatarDelete">删除头像</button>
+          </div>
+          <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none">
+        </div>
+        <p class="hint">支持 JPG / PNG / WebP / GIF，不超过 2MB</p>
+        <p class="err" id="avatarErr"></p>
+      </div>
+      <div class="card">
+        <h3>基本资料</h3>
+        <div class="field-row">
+          <div class="field-main"><label>昵称<input type="text" id="fDisplayName" maxlength="30"></label></div>
+          <label class="vis"><input type="checkbox" id="vDisplayName"><span class="switch"></span><span class="vis-txt">公开</span></label>
+        </div>
+        <div class="field-row">
+          <div class="field-main"><label>性别<select id="fGender">
+            <option value="">不透露</option>
+            <option value="male">男</option>
+            <option value="female">女</option>
+            <option value="other">其他</option>
+          </select></label></div>
+          <label class="vis"><input type="checkbox" id="vGender"><span class="switch"></span><span class="vis-txt">公开</span></label>
+        </div>
+        <div class="field-row">
+          <div class="field-main"><label>年龄<input type="number" id="fAge" min="0" max="150"></label></div>
+          <label class="vis"><input type="checkbox" id="vAge"><span class="switch"></span><span class="vis-txt">公开</span></label>
+        </div>
+        <div class="field-row">
+          <div class="field-main"><label>个人简介<textarea id="fBio" maxlength="500"></textarea></label></div>
+          <label class="vis"><input type="checkbox" id="vBio"><span class="switch"></span><span class="vis-txt">公开</span></label>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button type="button" class="primary" id="saveBasic" style="flex:1">保存基本资料</button>
+          <button type="button" class="ghost" id="cancelBasic">取消</button>
+        </div>
+        <p class="ok-msg" id="basicMsg"></p>
+        <p class="err" id="basicErr"></p>
+      </div>
+      <div class="card">
+        <h3>联系方式</h3>
+        <div class="field-row">
+          <div class="field-main"><label>QQ 号<input type="text" id="fQQ" maxlength="20"></label></div>
+          <label class="vis"><input type="checkbox" id="vQQ"><span class="switch"></span><span class="vis-txt">公开</span></label>
+        </div>
+        <div class="field-row">
+          <div class="field-main"><label>微信号<input type="text" id="fWx" maxlength="50"></label></div>
+          <label class="vis"><input type="checkbox" id="vWx"><span class="switch"></span><span class="vis-txt">公开</span></label>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button type="button" class="primary" id="saveContact" style="flex:1">保存联系方式</button>
+          <button type="button" class="ghost" id="cancelContact">取消</button>
+        </div>
+        <p class="ok-msg" id="contactMsg"></p>
+        <p class="err" id="contactErr"></p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 用户中心：注册 / 个人资料 / 隐私公开设置 / 个人主页 =====
+// 开发测试约定（2026-12-14，项目负责人确认）：密码按明文存云端 password 字段，
+// 登录、资料修改均通过云端安全函数校验；password 字段已禁止公开读取。
+// 正式上线前需由负责人改造为哈希存储。
+const SUPA_URL="https://apjzfrheriekbbcialrm.supabase.co";
+const SUPA_KEY="sb_publishable_U2rRgZp26qSN-8KN7tn_rA_AVrDRGFp";
+const ACC_KEY="gw_account";
+const AVATAR_BUCKET="avatars";
+const AVATAR_MAX=2*1024*1024;
+const AVATAR_TYPES=["image/jpeg","image/png","image/webp","image/gif"];
+const GENDER_LABEL={male:"男",female:"女",other:"其他",prefer_not_to_say:"不透露"};
+
+function headers(extra){return Object.assign({"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY},extra||{});}
+async function rpc(name,body){
+  const res=await fetch(SUPA_URL+"/rest/v1/rpc/"+name,{method:"POST",headers:headers({"Content-Type":"application/json"}),body:JSON.stringify(body)});
+  if(!res.ok){
+    let m="操作失败，请稍后再试";
+    try{m=(await res.json()).message||m;}catch(_){}
+    throw new Error(m);
+  }
+  try{return await res.json();}catch(_){return null;}
+}
+function friendly(e){
+  const map={
+    "already exists":"这个用户名已经被注册了",
+    "bad username":"用户名要2-16位，中文、字母、数字或下划线",
+    "bad password":"密码至少6位",
+    "no such user":"没有这个账号",
+    "wrong password":"密码不对，再想想",
+    "denied":"身份验证失败，请重新登录后再试",
+    "bad gender":"性别选项不对",
+    "bad age":"年龄要0-150之间的整数",
+    "bad updates":"提交的数据不对",
+    "bad field":"提交了不允许修改的字段"
+  };
+  const msg=e&&e.message?e.message:"";
+  if(map[msg])return map[msg];
+  if(msg.startsWith("too long"))return "内容太长了，请缩短后再保存";
+  if(msg.startsWith("bad field"))return "提交了不允许修改的字段";
+  if(/failed to fetch|networkerror|load failed/i.test(msg))return "网络不给力，稍后再试";
+  return msg||"操作失败，请稍后再试";
+}
+function loadAccount(){
+  try{
+    const a=JSON.parse(localStorage.getItem(ACC_KEY)||"");
+    if(a&&a.uid)return a;
+  }catch(_){}
+  return null;
+}
+function saveAccount(acc){try{localStorage.setItem(ACC_KEY,JSON.stringify(acc));}catch(_){}}
+function toast(t){
+  const el=document.getElementById("toast");
+  el.textContent=t;el.classList.add("show");
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("show"),2200);
+}
+function $(id){return document.getElementById(id);}
+function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function avatarUrl(path){return SUPA_URL+"/storage/v1/object/public/"+path;}
+
+// —— 头像文件校验与上传 ——
+let pendingRegAvatar=null; // 注册页待上传文件
+function validateAvatar(file){
+  if(!AVATAR_TYPES.includes(file.type))throw new Error("只支持 JPG / PNG / WebP / GIF 图片");
+  if(file.size>AVATAR_MAX)throw new Error("图片不能超过 2MB");
+}
+async function uploadAvatar(username,file){
+  const ext=(file.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"")||"png";
+  const path=AVATAR_BUCKET+"/"+encodeURIComponent(username)+"/"+Date.now()+"."+ext;
+  const res=await fetch(SUPA_URL+"/storage/v1/object/"+path,{method:"POST",headers:headers({"Content-Type":file.type,"x-upsert":"true"}),body:file});
+  if(!res.ok){
+    let d="";try{d=(await res.json()).message||"";}catch(_){}
+    throw new Error("头像上传失败："+(d||("错误码 "+res.status))+"，资料其余部分不受影响，可稍后在编辑资料里重试");
+  }
+  return avatarUrl(path);
+}
+async function deleteAvatarObject(url){
+  if(!url||!url.startsWith(SUPA_URL+"/storage/v1/object/public/"+AVATAR_BUCKET+"/"))return;
+  const path=url.split("/storage/v1/object/public/")[1];
+  if(!path)return;
+  try{await fetch(SUPA_URL+"/storage/v1/object/"+path,{method:"DELETE",headers:headers()});}catch(_){}
+}
+function readAvatarPreview(input,prevImg,cb){
+  input.addEventListener("change",()=>{
+    const f=input.files&&input.files[0];
+    if(!f)return;
+    try{
+      validateAvatar(f);
+      const url=URL.createObjectURL(f);
+      prevImg.src=url;
+      prevImg.style.display="block";
+      cb(f,null);
+    }catch(e){cb(null,e.message);}
+  });
+}
+
+// —— 视图切换 ——
+let account=loadAccount();
+let profile=null;      // 自己的完整资料（含隐私开关）
+let viewUser=null;     // 当前主页展示的用户名
+let isOwnView=true;
+const state={basicDirty:false,contactDirty:false};
+
+function showGuest(tab){
+  $("userView").style.display="none";
+  $("guestView").style.display="block";
+  $("loginCard").style.display=tab==="login"?"block":"none";
+  $("regCard").style.display=tab==="reg"?"block":"none";
+  $("tabLogin").classList.toggle("active",tab==="login");
+  $("tabReg").classList.toggle("active",tab==="reg");
+}
+function showUser(){
+  $("guestView").style.display="none";
+  $("userView").style.display="block";
+  $("headName").textContent=account.name;
+  $("headSub").textContent="账号："+account.name;
+  switchTab("home");
+}
+function switchTab(tab){
+  $("tabHome").classList.toggle("active",tab==="home");
+  $("tabEdit").classList.toggle("active",tab==="edit");
+  $("homeCard").style.display=tab==="home"?"block":"none";
+  $("editCard").style.display=tab==="edit"?"block":"none";
+  if(tab==="home")renderHome();
+  if(tab==="edit")fillEditForm();
+}
+$("tabLogin").addEventListener("click",()=>showGuest("login"));
+$("tabReg").addEventListener("click",()=>showGuest("reg"));
+$("tabHome").addEventListener("click",()=>switchTab("home"));
+$("tabEdit").addEventListener("click",()=>switchTab("edit"));
+
+// —— 登录 ——
+$("liBtn").addEventListener("click",async()=>{
+  $("liErr").textContent="";
+  const name=$("liUser").value.trim(),pass=$("liPass").value;
+  if(!name||!pass){$("liErr").textContent="请输入用户名和密码";return;}
+  const btn=$("liBtn");btn.disabled=true;btn.textContent="登录中…";
+  try{
+    await rpc("verify_login",{p_username:name,p_password:pass});
+    account={mode:"user",uid:name,name,guestUid:(account&&account.guestUid)||name,pw:pass};
+    saveAccount(account);
+    viewUser=name;isOwnView=true;
+    profile=await rpc("get_profile",{p_username:name,p_viewer:name,p_viewer_password:pass});
+    showUser();
+  }catch(e){$("liErr").textContent=friendly(e);}
+  btn.disabled=false;btn.textContent="登录";
+});
+$("liPass").addEventListener("keydown",e=>{if(e.key==="Enter")$("liBtn").click();});
+
+// —— 注册 ——
+$("profFold").addEventListener("click",()=>{
+  const sec=$("profSection");
+  const open=sec.style.display!=="none";
+  sec.style.display=open?"none":"block";
+  $("profFold").textContent=(open?"▸":"▾")+" 补充个人资料（选填，可以跳过）";
+});
+readAvatarPreview($("rgAvatarInput"),$("rgAvatarPrev"),(file,err)=>{
+  if(err){$("rgAvatarErr").textContent=err;$("rgAvatarInput").value="";pendingRegAvatar=null;return;}
+  $("rgAvatarErr").textContent="";
+  pendingRegAvatar=file;
+  $("rgAvatarClear").style.display=file?"inline-block":"none";
+});
+$("rgAvatarPick").addEventListener("click",()=>$("rgAvatarInput").click());
+$("rgAvatarClear").addEventListener("click",()=>{
+  pendingRegAvatar=null;$("rgAvatarInput").value="";$("rgAvatarPrev").src="";$("rgAvatarPrev").style.display="none";$("rgAvatarClear").style.display="none";
+});
+$("rgBtn").addEventListener("click",async()=>{
+  $("rgErr").textContent="";$("rgErr2").textContent="";
+  const name=$("rgUser").value.trim(),pass=$("rgPass").value,pass2=$("rgPass2").value;
+  if(!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,16}$/.test(name)){$("rgErr").textContent="用户名要2-16位，中文、字母、数字或下划线";return;}
+  if(pass.length<6){$("rgErr").textContent="密码至少6位";return;}
+  if(pass!==pass2){$("rgErr").textContent="两次输入的密码不一致，请检查";return;}
+  const ageRaw=$("rgAge").value.trim();
+  let age=null;
+  if(ageRaw!==""){age=Number(ageRaw);if(!Number.isInteger(age)||age<0||age>150){$("rgErr").textContent="年龄要0-150之间的整数";return;}}
+  const btn=$("rgBtn");btn.disabled=true;btn.textContent="注册中…";
+  try{
+    await rpc("register_user",{
+      p_username:name,p_password:pass,
+      p_display_name:$("rgName").value.trim()||null,
+      p_gender:$("rgGender").value||null,
+      p_age:age,
+      p_bio:$("rgBio").value.trim()||null,
+      p_qq_number:$("rgQQ").value.trim()||null,
+      p_wechat_id:$("rgWx").value.trim()||null
+    });
+    let avatarWarn="";
+    if(pendingRegAvatar){
+      try{
+        const url=await uploadAvatar(name,pendingRegAvatar);
+        await rpc("update_profile",{p_username:name,p_password:pass,p_updates:{avatar_url:url}});
+      }catch(e){avatarWarn=e.message;}
+    }
+    account={mode:"user",uid:name,name,guestUid:(account&&account.guestUid)||name,pw:pass};
+    saveAccount(account);
+    viewUser=name;isOwnView=true;
+    profile=await rpc("get_profile",{p_username:name,p_viewer:name,p_viewer_password:pass});
+    showUser();
+    if(avatarWarn)toast(avatarWarn);
+    else toast("注册成功，欢迎加入！");
+  }catch(e){$("rgErr2").textContent=friendly(e);}
+  btn.disabled=false;btn.textContent="注册";
+});
+
+// —— 主页渲染 ——
+function fieldLine(k,v,badge){
+  return '<div class="profile-line"><span class="k">'+escapeHtml(k)+'</span><span class="v">'+(v==null||v===""?'<span class="hidden-note">未填写</span>':escapeHtml(v))+'</span>'+(badge?'<span class="badge '+(badge==="公开"?"pub":"hide")+'">'+badge+"</span>":"")+"</div>";
+}
+function avatarLine(url,badge){
+  const img=url?'<img src="'+escapeHtml(url)+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover;vertical-align:middle">':'<span class="hidden-note">未填写</span>';
+  return '<div class="profile-line"><span class="k">头像</span><span class="v">'+img+'</span>'+(badge?'<span class="badge '+(badge==="公开"?"pub":"hide")+'">'+badge+"</span>":"")+"</div>";
+}
+function renderHome(){
+  const p=profile||{};
+  if(!p.exists){
+    $("homeCard").innerHTML='<p class="hint">这个账号还没有资料。</p>';
+    return;
+  }
+  let html="";
+  if(isOwnView){
+    $("headAvatar").src=p.avatar_url||"";
+    $("headAvatar").style.display=p.avatar_url?"block":"none";
+    html+=avatarLine(p.avatar_url,p.avatar_public===false?"隐藏":"公开");
+    html+=fieldLine("昵称",p.display_name,p.display_name_public===false?"隐藏":"公开");
+    html+=fieldLine("性别",p.gender?GENDER_LABEL[p.gender]||p.gender:null,p.gender_public===false?"隐藏":"公开");
+    html+=fieldLine("年龄",p.age==null?null:String(p.age),p.age_public===false?"隐藏":"公开");
+    html+=fieldLine("QQ 号",p.qq_number,p.qq_number_public===false?"隐藏":"公开");
+    html+=fieldLine("微信号",p.wechat_id,p.wechat_id_public===false?"隐藏":"公开");
+    html+=fieldLine("个人简介",p.bio,p.bio_public===false?"隐藏":"公开");
+    html+='<p class="hint" style="margin-top:10px">标「隐藏」的资料只有你自己能看到，其他访客完全读不到。</p>';
+  }else{
+    $("headAvatar").src=p.avatar_url||"";
+    $("headAvatar").style.display=p.avatar_url?"block":"none";
+    if(p.avatar_url)html+=avatarLine(p.avatar_url);
+    if(p.display_name)html+=fieldLine("昵称",p.display_name);
+    if(p.gender)html+=fieldLine("性别",GENDER_LABEL[p.gender]||p.gender);
+    if(p.age!=null)html+=fieldLine("年龄",String(p.age));
+    if(p.qq_number)html+=fieldLine("QQ 号",p.qq_number);
+    if(p.wechat_id)html+=fieldLine("微信号",p.wechat_id);
+    if(p.bio)html+=fieldLine("个人简介",p.bio);
+    if(!html)html='<p class="hint">TA 把资料都藏起来了。</p>';
+  }
+  $("homeCard").innerHTML=html;
+}
+
+// —— 编辑表单填充 ——
+function fillEditForm(){
+  const p=profile||{};
+  $("editAvatar").src=p.avatar_url||"";
+  $("editAvatar").style.display=p.avatar_url?"block":"none";
+  $("fDisplayName").value=p.display_name||"";
+  $("fGender").value=p.gender||"";
+  $("fAge").value=p.age==null?"":p.age;
+  $("fBio").value=p.bio||"";
+  $("fQQ").value=p.qq_number||"";
+  $("fWx").value=p.wechat_id||"";
+  $("vDisplayName").checked=p.display_name_public!==false;
+  $("vGender").checked=p.gender_public!==false;
+  $("vAge").checked=p.age_public!==false;
+  $("vBio").checked=p.bio_public!==false;
+  $("vQQ").checked=p.qq_number_public!==false;
+  $("vWx").checked=p.wechat_id_public!==false;
+  $("basicMsg").textContent="";$("basicErr").textContent="";
+  $("contactMsg").textContent="";$("contactErr").textContent="";
+  $("avatarErr").textContent="";
+  state.basicDirty=false;state.contactDirty=false;
+}
+function requireOwn(){
+  if(!isOwnView||!account||account.mode!=="user"||!account.pw){
+    throw new Error("请先登录自己的账号再修改资料");
+  }
+}
+async function saveUpdates(updates,okMsg){
+  requireOwn();
+  await rpc("update_profile",{p_username:account.name,p_password:account.pw,p_updates:updates});
+  profile=await rpc("get_profile",{p_username:account.name,p_viewer:account.name,p_viewer_password:account.pw});
+  fillEditForm();
+  if(okMsg)toast(okMsg);
+}
+
+// —— 隐私开关（单项立即保存）——
+const VIS_MAP=[["vDisplayName","display_name_public"],["vGender","gender_public"],["vAge","age_public"],["vBio","bio_public"],["vQQ","qq_number_public"],["vWx","wechat_id_public"]];
+VIS_MAP.forEach(([chk,field])=>{
+  $(chk).addEventListener("change",async e=>{
+    const on=e.target.checked;
+    const txt=$(chk).parentElement.querySelector(".vis-txt");
+    try{
+      await saveUpdates({[field]:on},null);
+      txt.textContent=on?"公开":"隐藏";
+      toast(on?"已设为公开":"已设为隐藏，其他访客读不到了");
+    }catch(err){
+      e.target.checked=!on;
+      txt.textContent=on?"隐藏":"公开";
+      toast(friendly(err));
+    }
+  });
+});
+
+// —— 基本资料保存 ——
+function collectBasic(){
+  const p=profile||{};
+  const updates={};
+  const dn=$("fDisplayName").value.trim();
+  if(dn!==(p.display_name||""))updates.display_name=dn||null;
+  const g=$("fGender").value;
+  if(g!==(p.gender||""))updates.gender=g||null;
+  const ageRaw=$("fAge").value.trim();
+  const age=ageRaw===""?null:Number(ageRaw);
+  if(JSON.stringify(age)!==JSON.stringify(p.age==null?null:p.age)){
+    if(age!==null&&(!Number.isInteger(age)||age<0||age>150))throw new Error("年龄要0-150之间的整数");
+    updates.age=age;
+  }
+  const bio=$("fBio").value.trim();
+  if(bio!==(p.bio||""))updates.bio=bio||null;
+  return updates;
+}
+$("saveBasic").addEventListener("click",async()=>{
+  $("basicErr").textContent="";$("basicMsg").textContent="";
+  try{
+    const updates=collectBasic();
+    if(!Object.keys(updates).length){$("basicMsg").textContent="资料没有变化";return;}
+    await saveUpdates(updates,"基本资料已保存");
+  }catch(e){$("basicErr").textContent=friendly(e);}
+});
+$("cancelBasic").addEventListener("click",()=>fillEditForm());
+
+// —— 联系方式保存 ——
+function collectContact(){
+  const p=profile||{};
+  const updates={};
+  const qq=$("fQQ").value.trim();
+  if(qq!==(p.qq_number||""))updates.qq_number=qq||null;
+  const wx=$("fWx").value.trim();
+  if(wx!==(p.wechat_id||""))updates.wechat_id=wx||null;
+  return updates;
+}
+$("saveContact").addEventListener("click",async()=>{
+  $("contactErr").textContent="";$("contactMsg").textContent="";
+  try{
+    const updates=collectContact();
+    if(!Object.keys(updates).length){$("contactMsg").textContent="联系方式没有变化";return;}
+    await saveUpdates(updates,"联系方式已保存");
+  }catch(e){$("contactErr").textContent=friendly(e);}
+});
+$("cancelContact").addEventListener("click",()=>fillEditForm());
+
+// —— 头像更换 / 删除 ——
+$("avatarPick").addEventListener("click",()=>$("avatarInput").click());
+$("avatarInput").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  $("avatarErr").textContent="";
+  const btn=$("avatarPick");
+  try{
+    requireOwn();
+    validateAvatar(f);
+    btn.disabled=true;btn.textContent="上传中…";
+    const url=await uploadAvatar(account.name,f);
+    await saveUpdates({avatar_url:url},"头像已更新");
+  }catch(err){$("avatarErr").textContent=friendly(err);}
+  btn.disabled=false;btn.textContent="更换头像";
+  e.target.value="";
+});
+$("avatarDelete").addEventListener("click",async()=>{
+  $("avatarErr").textContent="";
+  try{
+    requireOwn();
+    const old=profile&&profile.avatar_url;
+    await saveUpdates({avatar_url:null},"头像已删除");
+    if(old)deleteAvatarObject(old);
+  }catch(err){$("avatarErr").textContent=friendly(err);}
+});
+
+// —— 退出登录 ——
+$("logoutBtn").addEventListener("click",()=>{
+  account={mode:"guest",uid:(account&&account.guestUid)||"游客"+Math.random().toString(36).slice(2,8).toUpperCase(),name:"游客",guestUid:(account&&account.guestUid)||account.uid};
+  delete account.pw;
+  saveAccount(account);
+  profile=null;viewUser=null;isOwnView=true;
+  showGuest("login");
+});
+
+// —— 初始化 ——
+(async function init(){
+  const params=new URLSearchParams(location.search);
+  const uParam=params.get("u");
+  if(account&&account.mode==="user"&&account.name){
+    viewUser=uParam&&uParam!==account.name?uParam:account.name;
+    isOwnView=viewUser===account.name;
+    try{
+      profile=await rpc("get_profile",isOwnView
+        ?{p_username:account.name,p_viewer:account.name,p_viewer_password:account.pw||""}
+        :{p_username:viewUser});
+      showUser();
+      if(!isOwnView){
+        $("headName").textContent=viewUser;
+        $("headSub").textContent="正在查看 TA 的主页";
+        $("userTabs").style.display="none";
+        $("editCard").style.display="none";
+        renderHome();
+      }
+    }catch(e){
+      if(isOwnView){showGuest("login");$("liErr").textContent=friendly(e);}
+      else{$("guestView").style.display="none";$("userView").style.display="block";$("homeCard").innerHTML='<p class="hint">没有这个账号。</p>';}
+    }
+  }else{
+    showGuest(uParam?"login":"reg");
+  }
+})();
+</script>
+</body>
+</html>

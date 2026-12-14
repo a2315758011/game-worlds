@@ -513,8 +513,9 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
       <label>用户名<input id="accUser" type="text" maxlength="16" placeholder="2-16位，中文、字母、数字或下划线" autocomplete="off"></label>
       <label>密码<input id="accPass" type="password" placeholder="至少6位" autocomplete="off"></label>
       <div class="modal-actions"><button type="button" class="cancel" id="accDoRegister">注册</button><button type="button" class="ok" id="accDoLogin">登录</button></div>
+      <p class="guest-tip" style="text-align:center"><a href="account.html" style="color:#4a6cf7">要填昵称、头像等资料？去完整注册页 →</a></p>
     </div>
-    <div class="modal-actions" id="accUserActions" style="display:none"><button type="button" class="cancel" id="accLogout">退出登录</button></div>
+    <div class="modal-actions" id="accUserActions" style="display:none"><button type="button" class="cancel" id="accProfileBtn">个人主页 / 编辑资料</button><button type="button" class="cancel" id="accLogout">退出登录</button></div>
     <div id="accAdminBox" style="display:none">
       <label>账号名<input id="accAdminUser" type="text" maxlength="16" placeholder="要建号或重置的账号名" autocomplete="off"></label>
       <label>密码<input id="accAdminPass" type="password" placeholder="新密码，至少6位" autocomplete="off"></label>
@@ -589,9 +590,13 @@ document.getElementById("accClose").addEventListener("click",()=>accountModal.cl
 accountModal.addEventListener("click",e=>{if(e.target===accountModal)accountModal.classList.remove("show");});
 document.getElementById("accLogout").addEventListener("click",()=>{
   account={mode:"guest",uid:account.guestUid||account.uid,name:account.guestUid||"游客",guestUid:account.guestUid||account.uid};
+  delete account.pw;
   try{localStorage.setItem(ACC_KEY,JSON.stringify(account));}catch(_){}
   refreshAccountBtn();
   accountModal.classList.remove("show");
+});
+document.getElementById("accProfileBtn").addEventListener("click",()=>{
+  location.href="account.html?u="+encodeURIComponent(account.name||"");
 });
 // —— 云数据库存取（Supabase）——
 const SUPA_URL="https://apjzfrheriekbbcialrm.supabase.co"; // Supabase 项目地址
@@ -627,19 +632,31 @@ async function accRegister(name,pass){
   if(!supaReady())throw new Error("注册通道即将开放，敬请期待");
   if(!accCheckName(name))throw new Error("用户名要2-16位，中文、字母、数字或下划线");
   if(pass.length<6)throw new Error("密码至少6位");
-  const dup=await accGetUser(name);
-  if(dup)throw new Error("这个用户名已经被注册了");
-  await accInsert(name,pass);
+  // 开发测试约定（2026-12-14，项目负责人确认）：密码按明文存云端 password 字段，登录走云端安全函数比对；
+  // password 字段已禁止公开读取，正式上线前需改造为哈希存储。
+  const res=await fetch(SUPA_URL+"/rest/v1/rpc/register_user",{method:"POST",headers:supaHeaders({"Content-Type":"application/json"}),body:JSON.stringify({p_username:name,p_password:pass})});
+  if(!res.ok){
+    let m="注册失败，请稍后再试";
+    try{m=(await res.json()).message||m;}catch(_){}
+    if(m==="already exists")m="这个用户名已经被注册了";
+    if(m==="bad username")m="用户名要2-16位，中文、字母、数字或下划线";
+    if(m==="bad password")m="密码至少6位";
+    throw new Error(m);
+  }
 }
 async function accLogin(name,pass){
   if(!supaReady())throw new Error("登录通道即将开放，敬请期待");
-  const u=await accGetUser(name);
-  if(!u)throw new Error("没有这个账号，先注册一个吧");
-  const hash=await sha256hex(u.salt+pass);
-  if(hash!==u.hash)throw new Error("密码不对，再想想");
+  const res=await fetch(SUPA_URL+"/rest/v1/rpc/verify_login",{method:"POST",headers:supaHeaders({"Content-Type":"application/json"}),body:JSON.stringify({p_username:name,p_password:pass})});
+  if(!res.ok){
+    let m="登录失败，请稍后再试";
+    try{m=(await res.json()).message||m;}catch(_){}
+    if(m==="no such user")m="没有这个账号，先注册一个吧";
+    if(m==="wrong password")m="密码不对，再想想";
+    throw new Error(m);
+  }
 }
-function accSetUser(name){
-  account={mode:"user",uid:name,name,guestUid:account.guestUid||account.uid};
+function accSetUser(name,pw){
+  account={mode:"user",uid:name,name,guestUid:account.guestUid||account.uid,pw:pw||""};
   try{localStorage.setItem(ACC_KEY,JSON.stringify(account));}catch(_){}
   refreshAccountBtn();
   accountModal.classList.remove("show");
@@ -655,7 +672,7 @@ document.getElementById("accDoRegister").addEventListener("click",async()=>{
   const done=accBusy(document.getElementById("accDoRegister"),"注册中…");
   try{
     await accRegister(name,pass);
-    accSetUser(name);
+    accSetUser(name,pass);
   }catch(e){accShowMsg(e.message||"注册失败，请检查网络后重试");}
   done();
 });
@@ -665,7 +682,7 @@ document.getElementById("accDoLogin").addEventListener("click",async()=>{
   const done=accBusy(document.getElementById("accDoLogin"),"登录中…");
   try{
     await accLogin(name,pass);
-    accSetUser(name);
+    accSetUser(name,pass);
   }catch(e){accShowMsg(e.message||"登录失败，请检查网络后重试");}
   done();
 });

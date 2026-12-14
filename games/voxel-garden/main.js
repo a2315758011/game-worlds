@@ -2322,6 +2322,18 @@ let hudT = 0, saveT = 0;
 /* 逻辑固定步长 1/60 + 累加器：渲染帧率波动不影响游戏速度；暂停时不步进 */
 const FIXED_STEP = 1 / 60;
 let accumulator = 0;
+/* 隐藏倍速：URL 加 ?speed=N（2~20）后逻辑整体加速，用于快速实测；不带参数完全无感 */
+const _urlSpeed = parseFloat(new URLSearchParams(location.search).get('speed'));
+const SPEED_MULT = (_urlSpeed >= 2 && _urlSpeed <= 20) ? _urlSpeed : 1;
+if (SPEED_MULT > 1) {
+  try {
+    const b = document.createElement('div');
+    b.textContent = '倍速 x' + SPEED_MULT;
+    b.style.cssText = 'position:fixed;top:6px;right:8px;z-index:9999;background:rgba(0,0,0,.55);color:#ffd54a;font:12px/1.6 sans-serif;padding:2px 8px;border-radius:6px;pointer-events:none;';
+    document.body.appendChild(b);
+  } catch (e) {}
+  console.log('[voxel-garden] speed multiplier =', SPEED_MULT);
+}
 
 function animate() {
   requestAnimationFrame(animate);
@@ -2329,7 +2341,7 @@ function animate() {
 
   if (game) {
     if (game.state === 'playing' && !paused) {
-      accumulator += dt;
+      accumulator += dt * SPEED_MULT;
       while (accumulator >= FIXED_STEP) { game.step(FIXED_STEP); accumulator -= FIXED_STEP; }
       hudT += dt;
       if (hudT > 0.25) { hudT = 0; updateHUD(); }

@@ -1,0 +1,17 @@
+import { chromium } from '/root/.npm-global/lib/node_modules/playwright/index.mjs';
+const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--no-sandbox', '--ignore-certificate-errors'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.goto('http://127.0.0.1:8899/index.html?mode=sandbox', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.waitForTimeout(10000);
+await page.evaluate(() => { const c = document.querySelector('#sbCreate'); if (c) c.click(); });
+await page.waitForTimeout(8000);
+await page.evaluate(() => document.querySelector('#bagBtn').click());
+await page.waitForTimeout(500);
+await page.evaluate(() => { const b = [...document.querySelectorAll('#panel .tabs button')].find(x => x.dataset.tab === 'store'); if (b) b.click(); });
+await page.waitForTimeout(2500);
+await page.fill('#museumIdInput', '99999');
+await page.click('[data-museumdl]');
+await page.waitForTimeout(4000);
+const got = await page.evaluate(() => { const t = [...document.querySelectorAll('body *')].filter(d => d.children.length === 0 && /编号|失败/.test(d.textContent)).map(d => d.textContent.trim().slice(0, 60)); return t; });
+console.log(JSON.stringify(got));
+await browser.close();
