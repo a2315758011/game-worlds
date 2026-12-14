@@ -1808,6 +1808,11 @@ function consumeEvents() {
         if (z && (z.type === 'cone' || z.type === 'bucket' || z.type === 'football')) sfx.armor();
         else sfx.hit(ev.snow);
         // 仅在命中瞬间覆盖材质；原材质始终保留，死亡时也会先恢复。
+        const peaView = entities.peas.find(item => item.ref.id === ev.projectileId);
+        if (peaView) {
+          peaView.model.position.x = ev.x;
+          peaView.linger = 0.14;
+        }
         const e = entities.zombies.get(ev.id);
         if (e) {
           restoreZombieFlash(e);
@@ -2570,9 +2575,10 @@ function animate() {
   /* 豌豆（对象池回收） */
   for (let i = entities.peas.length - 1; i >= 0; i--) {
     const pe = entities.peas[i];
-    const live = game.projectiles.includes(pe.ref);
+    // peaShot 事件传递的是不可变快照，不是逻辑数组中的同一对象；必须按 projectile id 关联。
+    const live = game.projectiles.find(projectile => projectile.id === pe.ref.id);
     if (live) {
-      pe.model.position.x = pe.ref.x;
+      pe.model.position.x = live.x;
       pe.linger = 0.14;
     } else {
       // 命中/出界后保留极短可见尾帧，避免同帧生成又回收，玩家看不到弹道。
