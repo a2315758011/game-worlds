@@ -2323,8 +2323,7 @@ function botOppWaveTick(w) {
     surge: G.surgeActive ? 2 : 0,
   });
   let botBlocks = G.blocks.filter(b => b.bot);
-  if (botBlocks.length >= 10) {
-    if (!botMergeIfCapped(botBlocks, list)) return;
+  if (botBlocks.length >= 10 && botMergeIfCapped(botBlocks, list)) {
     botBlocks = G.blocks.filter(b => b.bot);
   }
   if (botBlocks.length < 10) {
