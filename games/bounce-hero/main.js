@@ -177,7 +177,7 @@ function updateHud() {
     ? `${G.mp.oppLife === null ? '?' : G.mp.oppLife}${G.mp.oppWave != null ? '·W' + G.mp.oppWave : ''}`
     : '-');
   // 不再用 disabled（点了没反应没提示）：保持可点，点了弹提示说明原因，仅视觉变灰
-  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX));
+  $('gachaBtn').classList.toggle('dim', G.gold < gachaCost() || !hasFieldSpot());
   hudHTML($('gachaBtn'), `🎲 抽卡<small>💰${gachaCost()}</small>`);
   // SP技能按钮
   for (const id of Object.keys(SKILLS)) {
@@ -237,6 +237,13 @@ function canPlaceAt(col, row) {
 }
 // 该格是否在某位玩家的区域内
 function inAnyZone(col, row) { return cmapZoneSets.some(z => z.has(col + ',' + row)); }
+
+// 场上是否还有可摆的空格（2026-12-14：格子满了抽卡直接无效）
+function hasFieldSpot() {
+  for (let c = 0; c < MC(); c++) for (let r = 0; r < MR(); r++)
+    if (!G.blocks.some(b => b.col === c && b.row === r) && canPlaceAt(c, r)) return true;
+  return false;
+}
 
 // 发球（带疾风弹珠加成）：弹珠速度恒定，升级后整体提速，撞塔更频繁
 function buffedLaunch(rng, zone) {
@@ -302,7 +309,11 @@ function placeCard(card) {
     }
     const pool = G.mp.coop ? mine : (inOwn.length ? inOwn : inZone.length ? inZone : empty);
     const spot = pool[Math.floor(G.rng() * pool.length)];
-    if (!spot) { G.pending.push(card); return 'pending'; }
+    if (!spot) {
+      // 没有合法落位格时，待选栏也必须遵守容量上限，避免事件/合成奖励堆出底栏。
+      if (G.pending.length < PENDING_MAX) { G.pending.push(card); return 'pending'; }
+      return null;
+    }
     G.blocks.push({ ...spot, ...card, cd: 0 });
     if (G.mp.coop) mpSend({ t: 'place', col: spot.col, row: spot.row, type: card.type, rarity: card.rarity, star: card.star });
     return 'field';
@@ -315,7 +326,7 @@ function placeCard(card) {
 function doGacha() {
   const cost = gachaCost();
   if (G.gold < cost) { toast(`金币不够，还差 ${cost - G.gold}💰`, 1600); return; }
-  if (G.blocks.length >= MC() * MR() && G.pending.length >= PENDING_MAX) { toast('场上和待选栏都满了，先卖掉一些方块再抽', 2000); return; }
+  if (!hasFieldSpot()) { toast('格子满了，先卖掉一些方块再抽', 2000); return; } // 格子满=抽卡无效（2026-12-14 用户反馈）
   G.gold -= cost;
   const r = rollGacha(G.rng, G.deck); // 五球阵容：只抽阵容内的球球
   SFX.gacha();
