@@ -21,26 +21,6 @@
       "featured": false
     },
     {
-      "num": 2,
-      "id": "procedural-3d-4",
-      "name": "球球塔防",
-      "creator": "jiaming",
-      "description": "3D 球球塔防：抽取并合成球球升星，利用 9 种球球能力守住 10 波怪物；支持单机、双人合作和 1V1。",
-      "url": "games/procedural-3d-4/index.html",
-      "cover": "forest",
-      "icon": "🎯",
-      "status": "open",
-      "genre": "塔防策略",
-      "tags": [
-        "3D塔防",
-        "球球合成",
-        "Boss挑战",
-        "合作对战"
-      ],
-      "mode": "单人 / 合作 / 对战",
-      "featured": false
-    },
-    {
       "num": 3,
       "id": "procedural-3d",
       "name": "轻量程序化 3D 世界",
