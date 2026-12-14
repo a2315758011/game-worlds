@@ -114,6 +114,37 @@ export function chooseBotTowerType(candidates, enemies, blocks = [], enemyTypes 
 }
 
 
+// 人机合成决策：只合并同类型、同星级且未达星级上限的塔。
+// 优先处理高星重复塔；避免为了合成拆掉关键职业羁绊或重复光环。
+export function chooseBotMergePair(blocks = []) {
+  const classCount = { ranger: 0, mage: 0, warrior: 0, support: 0 };
+  const typeCount = {};
+  for (const b of blocks) {
+    const def = BLOCK_TYPES[b.type];
+    if (!def) continue;
+    typeCount[b.type] = (typeCount[b.type] || 0) + 1;
+    if (classCount[def.cls] !== undefined) classCount[def.cls]++;
+  }
+  let best = null, bestScore = -Infinity;
+  for (let i = 0; i < blocks.length; i++) {
+    const a = blocks[i], def = BLOCK_TYPES[a.type];
+    if (!def || !Number.isFinite(a.star) || a.star >= MAX_STAR) continue;
+    for (let j = i + 1; j < blocks.length; j++) {
+      const b = blocks[j];
+      if (a.type !== b.type || a.star !== b.star) continue;
+      const count = typeCount[a.type] || 0;
+      const classN = classCount[def.cls] || 0;
+      const breaksSynergy = classN === 2 || classN === 4;
+      const auraPenalty = def.auraDmg || def.slowAura ? 60 : 0;
+      const score = a.star * 100 + count * 10 + (def.rarity || 0) * 4
+        + (def.dmg || 0) * 0.2 - (breaksSynergy ? 25 : 0) - auraPenalty;
+      if (score > bestScore) { bestScore = score; best = [i, j]; }
+    }
+  }
+  return best;
+}
+
+
 // ---------- 职业羁绊（2026-12-06 P0）：同职业在场越多加成越强，2/4两档 ----------
 export const CLASSES = {
   ranger:  { name: '游侠', color: '#4ade80' },

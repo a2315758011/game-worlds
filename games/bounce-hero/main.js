@@ -9,7 +9,7 @@ import {
   SP_MAX, SP_PER_FIRE, SKILLS, skillBoltDamage,
   FRAG_UNLOCK_COST, FRAG_NAMES, fragTierForWave, fragTierOfCard,
   bossPhase, BOSS_ENRAGE_SPEED,
-  validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor, chooseBotTowerType,
+  validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor, chooseBotTowerType, chooseBotMergePair,
 } from './logic.js?v=20261214a';
 // P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
 import {
@@ -2290,6 +2290,30 @@ function chooseBotTowerSpot(free, route, botBlocks) {
   }
   return best;
 }
+
+function botMergeIfCapped(botBlocks, enemies) {
+  const pair = chooseBotMergePair(botBlocks);
+  if (!pair) return false;
+  const a = botBlocks[pair[0]], b = botBlocks[pair[1]];
+  const result = mergeResult(a, b, G.rng);
+  let nextType = result.type;
+  // 1V1进化有二选一分支：人机按当前敌军威胁自动选，不弹玩家选择框。
+  if (result.evolved && !G.mp.coop) {
+    const options = evolveOptions(a.type, G.rng);
+    if (options.length === 2) {
+      const remaining = botBlocks.filter(x => x !== a && x !== b);
+      nextType = chooseBotTowerType(options, enemies, remaining, ENEMY_TYPES) || options[0];
+    }
+  }
+  b.type = nextType;
+  b.rarity = BLOCK_TYPES[nextType].rarity;
+  b.star = result.star;
+  b.cd = 0;
+  G.blocks.splice(G.blocks.indexOf(a), 1);
+  floatText(b.col + 0.5, b.row, '🤖 合成 ★' + b.star, '#fbbf24');
+  return true;
+}
+
 // 人机对手可见化（2026-12-14 用户反馈：1V1对面没人操作）：对面每波上塔+出怪走自己的路
 function botOppWaveTick(w) {
   const route = routeFor(G.cmap, 1);
@@ -2298,7 +2322,10 @@ function botOppWaveTick(w) {
     dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
     surge: G.surgeActive ? 2 : 0,
   });
-  const botBlocks = G.blocks.filter(b => b.bot);
+  let botBlocks = G.blocks.filter(b => b.bot);
+  if (botBlocks.length >= 10 && botMergeIfCapped(botBlocks, list)) {
+    botBlocks = G.blocks.filter(b => b.bot);
+  }
   if (botBlocks.length < 10) {
     const zone = cmapZones[1] || [];
     const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
@@ -2343,8 +2370,11 @@ function startBotCoop() {
 }
 // 人机队友每波上一座塔（第1波起，最多10座），根据本波敌军和现有羁绊选塔。
 function botMateWaveTick(w) {
-  const botBlocks = G.blocks.filter(b => b.bot);
-  if (botBlocks.length >= 10) return;
+  let botBlocks = G.blocks.filter(b => b.bot);
+  if (botBlocks.length >= 10) {
+    if (!botMergeIfCapped(botBlocks, G.waveQueue)) return;
+    botBlocks = G.blocks.filter(b => b.bot);
+  }
   const zone = cmapZones[1] || [];
   if (!zone.length) return;
   const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
