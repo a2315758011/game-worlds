@@ -140,18 +140,20 @@
       "triangles": 19720,
       "meshes": 1,
       "materials": 1,
-      "textures": 4,
+      "textures": 3,
       "boundsMeters": [
         1.9,
         1.55,
         1.89
       ],
       "usage": "Candidate for forest-floor foreground rocks; reserve for a few close-up placements due to 3.3 MB file size.",
-      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime. Texture-count discrepancy: model detail page reports 4 textures while this catalog snapshot reports 3; resolve against the actual GLB before approval.",
+      "status": "Official Mint model detail page and catalog now agree: 3 embedded textures (baseColorTexture, metallicRoughnessTexture, normalTexture), 19,720 triangles, 1 mesh, 1 material, 3,314,400 bytes. CC0 1.0. The earlier 4-texture figure was superseded by the current detail page. Actual CDN payload download, SHA-256, GLB header/chunk validation and Three.js GLTFLoader parsing remain unverified; candidate only, not loaded at runtime.",
       "file": "https://cdn.mint.gg/owned-artifacts/f47883dcc9fa02edf1f09decf5de3aa76de17174dd4a2946852038b08f636769",
       "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
       "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6",
-      "catalogTextureCount": 3
+      "catalogTextureCount": 3,
+      "detailPageTextureCount": 3,
+      "detailPageSource": "https://mint.gg/free-3d-models/mossy-boulder"
     },
     {
       "id": "mint-pebble-cluster-candidate",
@@ -270,7 +272,7 @@
     "Upgrade modular building materials and inspect river/shoreline visuals with screenshots."
   ],
   "verification": {
-    "checkedAt": "2026-12-14T05:30:00Z",
+    "checkedAt": "2026-12-14T08:25:00Z",
     "method": "Windows workstation curl.exe -I",
     "http200Count": 5,
     "cors": "Access-Control-Allow-Origin: *",
@@ -293,7 +295,12 @@
         "basalt-column-rock",
         "granite-cliff-rock"
       ],
-      "verification": "Direct CDN URLs and catalog metadata retrieved from GitHub; CDN payload bytes and GLB parsing not verified."
+      "verification": "Direct CDN URLs and catalog metadata retrieved from GitHub; CDN payload bytes and GLB parsing not verified.",
+      "detailPageCrossCheck": {
+        "pebbleCluster": "https://mint.gg/free-3d-models/pebble-cluster",
+        "mossyBoulder": "https://mint.gg/free-3d-models/mossy-boulder",
+        "result": "Both current Mint detail pages report GLB-measured texture counts matching the catalog: Pebble Cluster 3; Mossy Boulder 3. This is source-page metadata verification, not a fresh binary download or local parse."
+      }
     }
   }
 }
