@@ -83,3 +83,11 @@
 
 - 大厅账号系统接入 index.html：游客默认账号+进游戏丢数据提醒，注册登录对接云数据库（云库配置待填）（6995208）。
 - vendor/GLTFLoader.js 的 sibling import 路径修复（../utils → ./utils）已提交，修复 vendor 化后模块加载失败（ca31be3；此前 P0 资产保真小节记录为「未提交改动」，现已落账）。
+
+## 2026-12-14 — 游戏零件系统 P1：行为事件驱动 + 资源可再生 + 首个生物 AI
+
+- 行为系统重构：砍伐/开采/破坏/拾取从 harvestPart 硬编码改为事件驱动——新增 `on_interact` / `on_destroy` 两类行为事件（onPartEvent / emitPartEvent），harvestPart 只负责发射 on_interact；拾取类行为直接转发 on_destroy，耐久归零后触发 on_destroy 统一执行掉落、再生登记、移除与存档。P0 行为与存档格式完全兼容（pickup 即时拾取、hp 递减提示、无行为提示均保持原样）。
+- 资源可再生：树被砍伐后 2880 游戏分钟（2 个游戏日）原位重生，石头被开采后 4320 游戏分钟（3 个游戏日）重生；再生计时使用新增 worldTick（随游戏时间推进，暂停不加、倍速生效），到期由 tickRegrow 重建对象（保留 collectible 状态）。原木/补给箱等不再生。
+- 存档扩展：snapshot/restore 新增 `wt`（worldTick）与 `rg`（再生队列，含 id/坐标/朝向/到期时间/collectible）；旧种子与旧存档缺少这两个字段时默认 worldTick=0、队列为空，完全兼容；restore 过滤未知 id 与坐标非有限数的坏条目。
+- 首个生物 AI：接入 game-assets 中央仓库 Quaternius Animal Pets 赤狐 GLB（CC0 1.0，71,256 字节，asset_id=126，SHA-256 已登记；raw.githubusercontent 主路 + jsDelivr 兜底，双地址实测 HTTP 200），加载后归一化至 0.62 世界单位高度、居中落地、骨骼动画 ArmatureAction（1.066s）经 AnimationMixer 循环播放；在非水域草地随机生成 3 只，游走（0.85 u/s，每 3–6 秒换目标）+ 玩家靠近 4.2 单位内逃跑（2.3 u/s），朝向随速度向量、贴地地形高度、避水避界；暂停时生物停止。资产署名栏新增「赤狐(Quaternius CC0)」。
+- 验证：模块脚本 node --check 通过；提取真实 tickTime/行为事件/再生/快照代码在 Node 模拟环境执行 10 项断言全部通过（砍伐 3 次摧毁掉落、pickup 即时、再生到期时间、暂停/倍速对 worldTick 的影响、wt+rg 种子往返、旧种子兼容、坏数据过滤、自定义零件不再生、无行为提示）。浏览器实机与手机触屏验收待做。
