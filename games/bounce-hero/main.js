@@ -740,10 +740,14 @@ function fireBattleEvent(id) {
 // 统一出生入口：补默认字段（召唤/增援/事件怪都走这里）
 function spawnMonsters(list) {
   for (const m of list) {
+    // 自定义路线的玩家侧事件增援/召唤/首波怪统一从本玩家路线入口进入。
+    const route = G.cmap && !m.botSide ? routeFor(G.cmap, G.mp.myIdx || 0) : null;
+    const atEntry = route?.length && m.y < 0;
+    const spawn = atEntry ? { ...m, col: route[0][0], y: route[0][1] } : m;
     G.monsters.push({
       slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
       id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0,
-      etype: 'grunt', affixes: [], ...m,
+      etype: 'grunt', affixes: [], ...spawn,
     });
     if (!m.botSide) G.codex.met[m.etype || 'grunt'] = (G.codex.met[m.etype || 'grunt'] || 0) + 1;
   }
