@@ -27,6 +27,11 @@
   #waveBox{flex:1;text-align:center;font-size:14px;letter-spacing:.12em}
   #resBox{text-align:right;font-size:14px}
   #resBox .lbl{font-size:11px;opacity:.8;letter-spacing:.1em}
+  #fpsChip{position:fixed;top:66px;right:14px;z-index:5;font-size:11px;letter-spacing:.05em;color:rgba(255,240,220,.85);background:rgba(20,10,26,.5);border:1px solid rgba(255,232,200,.25);border-radius:4px;padding:3px 8px;cursor:pointer;user-select:none;-webkit-user-select:none;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  #fpsChip[data-grade="good"]{color:#9fe8a0}
+  #fpsChip[data-grade="warn"]{color:#ffd27a}
+  #fpsChip[data-grade="bad"]{color:#ff9a8a}
+  #fpsChip.folded{opacity:.55}
   #skillBtn{position:fixed;right:26px;bottom:36px;width:72px;height:72px;border-radius:50%;border:1px solid rgba(255,206,122,.6);background:rgba(43,18,64,.55);color:#ffe8d0;font-size:12px;letter-spacing:.06em;z-index:6;overflow:hidden}
   #skillFill{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);height:0}
   #skillBtn span{position:relative;z-index:1}
@@ -55,6 +60,7 @@
   <div id="waveBox"><span id="waveLabel">守卫战未开始</span></div>
   <div id="resBox"><div class="lbl">凝晶</div><span id="resNum">120</span></div>
 </div>
+<div id="fpsChip" title="点击收起/展开">FPS --</div>
 <div id="hud">点击画面开始探索 · WASD / 左侧摇杆移动 · 拖动视角</div>
 <div id="stick"><i></i></div>
 <button id="battleBtn">⚔ 开 始 守 卫 战</button>

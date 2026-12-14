@@ -7,6 +7,7 @@ import { Battle } from './combat/battle.js';
 import { BuildSystem } from './systems/build.js';
 import { HUD } from './ui/hud.js';
 import { preloadGameAssets, preloadUmMonsters, getLoadedAssetKeys } from './core/asset-library.js';
+import { FpsMeter } from './core/fps-meter.js';
 
 const app = document.getElementById('app');
 const loadEl = document.getElementById('load');
@@ -53,9 +54,12 @@ world.load((p) => { barEl.style.width = Math.round(p * 100) + '%'; }).then(() =>
 }).catch((err) => { loadEl.querySelector('p').textContent = '加载失败：' + err; });
 
 // ---- 主循环 ----
+const fpsMeter = new FpsMeter();
+fpsMeter.attach(document.getElementById('fpsChip'));
 const clock = new THREE.Clock();
 function tick() {
   requestAnimationFrame(tick);
+  fpsMeter.sample(performance.now());
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   cam.userData.time = t;
@@ -97,5 +101,6 @@ window.__SHRINE__ = {
     placeTower: (kind, x, z) => battle.placeTower(kind || 'rapid', x, z),   // 测试用：跳过校验直接放置
     assets: () => getLoadedAssetKeys(),
     enemyModels: () => battle.enemies.map((e) => e.mesh.name),
+    fps: () => fpsMeter.report(),
   },
 };
