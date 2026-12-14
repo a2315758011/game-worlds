@@ -432,7 +432,7 @@ class Game {
             p.fireT = 0;
             this.firePea(p, def);
             if (def.shots === 2) p.pendingShot = 0.15; // 双发射手第二发稍后补上
-          } else p.fireT = Math.min(p.fireT, def.fireEvery - 0.05);
+          }
         } else p.fireT = Math.min(p.fireT, def.fireEvery - 0.05);
         if (p.pendingShot > 0) {
           p.pendingShot -= dt;
