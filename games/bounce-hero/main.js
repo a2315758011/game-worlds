@@ -765,7 +765,7 @@ function updateMonsters(dt) {
             if (G.mp.oppLife <= 0 && !G.mp.over) {
               G.mp.over = true;
               toast('🤖 对手基地失守！', 1800);
-              setTimeout(() => finish(true), 500);
+              finish(true);
               return;
             }
             continue;
