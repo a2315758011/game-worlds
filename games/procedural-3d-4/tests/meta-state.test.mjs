@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { normalizeMeta } from '../meta-state.mjs';
+
+const main = await readFile(new URL('../main.js', import.meta.url), 'utf8');
 
 const config = {
   defaultDeck:['spark','spike','hammer','frost','gold'],
@@ -41,4 +44,8 @@ test('locked skin cannot remain selected',()=>{
 test('non-object save input falls back to safe defaults',()=>{
   const m=normalizeMeta(null,config);
   assert.equal(m.dust,0); assert.deepEqual(m.deck,config.defaultDeck);
+});
+
+test('runtime normalizes persisted data before use',()=>{
+  assert.ok(main.includes('meta = normalizeMeta(meta, {'));
 });
