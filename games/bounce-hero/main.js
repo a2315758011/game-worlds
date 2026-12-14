@@ -711,12 +711,24 @@ function fireBattleEvent(id) {
     const sideMonsters = G.mp.bot
       ? G.monsters.filter(m => !!m.botSide === botSide)
       : G.monsters;
+    // 玩家侧通过 waveQueue 延后出怪；人机侧已预生成在路线外，用 delay/dist 模拟同样的加速效果。
+    const botQueue = botSide
+      ? sideMonsters.filter(m => m.hp > 0 && m.dist < 0).map(m => ({ delay: m.delay || 0, monster: m }))
+      : G.waveQueue;
     const evs = applyBattleEvent(id, {
       monsters: sideMonsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
-      queue: botSide ? [] : G.waveQueue, cmap: !!G.cmap,
+      queue: botQueue, cmap: !!G.cmap,
       spawn: list => spawnMonsters(list.map(m => ({ ...m, ...(G.mp.bot ? { botSide } : {}) }))),
       fogT: null, chillT: null,
     });
+    if (botSide && id === 'haste') {
+      for (const q of botQueue) {
+        if (q.monster && q.monster.dist < 0) {
+          q.monster.delay = q.delay;
+          q.monster.dist = -q.delay * q.monster.speed - 0.6;
+        }
+      }
+    }
     for (const e of evs) {
       if (e.kind === 'event') {
         G.fogT = id === 'fog' ? 6 : G.fogT;
