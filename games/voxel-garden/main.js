@@ -1549,9 +1549,8 @@ function selectCard(type) {
   sfx.click();
   shovelMode = false;
   $('shovel').classList.remove('active');
-  if (selectedCard === type) { selectedCard = null; updateCards(); clearPlantConfirm(); return; }
+  if (selectedCard === type) { selectedCard = null; updateCards(); return; }
   selectedCard = type;
-  clearPlantConfirm();
   updateCards();
 }
 function updateCards() {
@@ -1646,6 +1645,7 @@ function spawnPlantView(p) {
   const model = acquireVoxelModel('plants', p.type);
   const pos = tilePos(p.row, p.col);
   model.position.copy(pos);
+  model.rotation.y = -Math.PI / 2; // 模型脸朝 +z（相机方向），转向 -x 迎击僵尸
   model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
   entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
   scene.add(model);
@@ -1961,11 +1961,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   if (selectedCard) {
     const lawnHit = pointerToLawn(e);
     if (lawnHit) {
-      // 4号窗：触屏两段式确认——先暂存目标格，点确认栏才真正种下，防误触
-      if (e.pointerType === 'touch') {
-        showPlantConfirm(selectedCard, lawnHit.row, lawnHit.col);
-        return;
-      }
+      // 用户拍板：点一下直接种，不要两段式确认（4号窗确认栏已撤）
       if (game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
         selectedCard = null;
         updateCards();
@@ -2110,7 +2106,7 @@ document.addEventListener('fullscreenchange', () => {
 syncFsBtn();
 
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; clearPlantConfirm(); }
+  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
 });
 
 window.addEventListener('resize', () => {
@@ -2573,35 +2569,6 @@ $('btn-settings-save').addEventListener('pointerdown', e => {
   saveSettings();
   closeSettings();
 });
-
-/* ==================== 4号窗：移动端两段式种植确认 ==================== */
-const confirmBar = $('plant-confirm-bar');
-const confirmName = $('plant-confirm-name');
-const confirmPos = $('plant-confirm-position');
-let pendingPlant = null; // { type, row, col }
-
-function showPlantConfirm(type, row, col) {
-  pendingPlant = { type, row, col };
-  confirmName.textContent = PLANTS[type].name;
-  confirmPos.textContent = `第 ${row + 1} 行 · 第 ${col + 1} 列`;
-  confirmBar.hidden = false;
-}
-function clearPlantConfirm() {
-  pendingPlant = null;
-  confirmBar.hidden = true;
-}
-function confirmPlant() {
-  if (!pendingPlant || !game) return;
-  const { type, row, col } = pendingPlant;
-  if (game.plant(type, row, col)) {
-    selectedCard = null;
-    updateCards();
-    hoverTile.visible = false;
-  } else showPlacementFeedback(type, row, col);
-  clearPlantConfirm();
-}
-$('btn-plant-confirm').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); confirmPlant(); });
-$('btn-plant-cancel').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); clearPlantConfirm(); });
 
 /* ==================== 4号窗：种植失败反馈 ==================== */
 const placementFeedback = $('placement-feedback');

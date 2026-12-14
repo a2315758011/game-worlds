@@ -43,6 +43,10 @@ await page.mouse.click(360, 700); // 草坪中部
 await page.waitForTimeout(1500);
 ok(await page.evaluate(() => window.__vg.game.plants.length) >= 1, '点击草地成功种下植物');
 ok(await page.evaluate(() => window.__vg.entities.plants.size) >= 1, '植物视图已生成');
+ok(await page.evaluate(() => {
+  const v = [...window.__vg.entities.plants.values()][0];
+  return v && Math.abs(v.model.rotation.y + Math.PI / 2) < 1e-6;
+}), '植物模型朝向僵尸行进方向（-x）');
 
 /* 收阳光 */
 await page.evaluate(() => {

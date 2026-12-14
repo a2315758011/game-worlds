@@ -259,24 +259,6 @@
     background: #e8b84f; color: #38270e; font-size: 16px; font-weight: bold; cursor: pointer;
   }
 
-  /* 4号窗：移动端两段式种植确认栏 */
-  #plant-confirm-bar {
-    position: fixed; z-index: 35;
-    left: 10px; right: 10px; bottom: max(12px, env(safe-area-inset-bottom));
-    display: flex; align-items: center; gap: 8px; padding: 10px;
-    border: 2px solid #d0ae63; border-radius: 14px;
-    background: rgba(38, 61, 44, 0.94); color: #fff;
-    box-shadow: 0 5px 20px rgba(0,0,0,0.5);
-  }
-  #plant-confirm-bar[hidden] { display: none; }
-  .plant-confirm-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; font-size: 13px; }
-  .plant-confirm-info span { color: #d8d8b8; font-size: 11px; }
-  #plant-confirm-bar button {
-    min-width: 64px; min-height: 44px; padding: 8px; border: 0; border-radius: 9px;
-    background: #77523a; color: #fff; font-weight: bold; cursor: pointer;
-  }
-  #btn-plant-confirm { background: #e5b94e; color: #35230d; }
-
   /* 4号窗：种植失败反馈 */
   #placement-feedback {
     position: fixed; z-index: 45; top: 35%; left: 50%; transform: translateX(-50%);
@@ -365,19 +347,9 @@
   </div>
 </div>
 
-<!-- 4号窗：移动端两段式种植确认栏 -->
-<div id="plant-confirm-bar" hidden>
-  <div class="plant-confirm-info">
-    <strong id="plant-confirm-name">选择植物</strong>
-    <span id="plant-confirm-position">请选择种植位置</span>
-  </div>
-  <button id="btn-plant-cancel" type="button">取消</button>
-  <button id="btn-plant-confirm" type="button">确认种植</button>
-</div>
-
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=29"></script>
+<script type="module" src="./main.js?v=30"></script>
 </body>
 </html>
