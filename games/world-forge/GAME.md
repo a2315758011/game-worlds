@@ -118,14 +118,15 @@
 
 - Poly Haven Forest Ground 01：1K Base Color、OpenGL Normal、Roughness、AO。
 - Poly Haven Forest Slope：1K HDRI，经 PMREM 生成环境反射/补光。
-- Mint Giant Redwood Tree：CC0 GLB，19,104 triangles、3 张内嵌贴图、约 2.18 MB；作为可放置树木的首个真实模型样板。运行时 CDN 和实际画面尚待浏览器验收。
+- Mint Giant Redwood Tree：CC0 GLB，19,104 triangles、3 张内嵌贴图、约 2.18 MB；用于可放置树木和玩家附近最多 32 株近景树实例，远景保留轻量代理。运行时 CDN 和实际画面尚待浏览器验收。
+- Mint / Poly Haven Brown Karoo Boulder：CC0 候选，19,393 triangles、3 张贴图、约 852 KB，尺寸 2.41 × 1.47 × 3.07 m；已完成授权与规格审查，暂未接入运行时，因为当前没有核实到可直接使用的 GLB 文件 URL。
 - 资产来源与技术规格统一登记于 `assets/asset-manifest.json`。
 
 ### 当前占位与验收状态
 
 - [x] PBR 地表/HDRI 运行时加载逻辑已接入。
 - [x] 第一棵 CC0 GLB 树木已接入可放置树木路径，并保留加载失败回退。
-- [ ] 森林批量实例仍有程序化树冠占位，需后续建立近景 GLB + 远景 LOD。
+- [x] 森林增加近景 GLB 实例 LOD：玩家附近最多 32 株使用真实 Redwood 模型，远景继续使用轻量程序树；按玩家位置约 0.85 秒更新，避免整片森林都加载高面数模型。浏览器画面与移动端帧率仍待验收。
 - [ ] 程序化岩石、角色和模块建筑仍需高品质真实资产替换。
 - [ ] 浏览器截图、GLB 实际加载、材质表现、移动端帧率和内存尚未验收。
 
