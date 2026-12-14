@@ -83,7 +83,7 @@ export function chooseBotTowerType(candidates, enemies, blocks = [], enemyTypes 
         if (t.bossMult && m.boss) hit *= t.bossMult;
         if (t.execThresh && m.maxHp > 0 && m.hp / m.maxHp < t.execThresh) hit *= t.execMult || 1;
         if (e.weakTo && e.weakTo.includes(type)) hit *= 1.5;
-        if (e.armor) hit = Math.max(1, hit - e.armor);
+        if (hit > 0 && e.armor) hit = Math.max(1, hit - e.armor);
         score += hit * threat * 0.22;
         if (t.dotDps) score += t.dotDps * Math.min(3, t.dotDur || 2) * threat * 0.12;
         if (t.slowF && !e.flying) {
@@ -93,18 +93,21 @@ export function chooseBotTowerType(candidates, enemies, blocks = [], enemyTypes 
         if (t.kbDist) score += t.kbDist * threat * 1.1;
         if (t.vulnF) score += existingDamage * (t.vulnF - 1) * 0.16;
       }
-      if (t.splashR && members.length > 1) {
-        // 只按真实坐标附近的聚集程度奖励溅射，不再把整波数量都当作同屏目标。
-        let bestCluster = 1;
-        for (const center of members) {
-          let nearby = 0;
-          for (const other of alive) {
-            if (Math.hypot((other.col ?? 0) - (center.col ?? 0), (other.y ?? 0) - (center.y ?? 0)) <= t.splashR) nearby++;
+    }
+    if (t.splashR && alive.length > 1) {
+      // 只按真实坐标附近的聚集程度奖励溅射，不再把整波数量都当作同屏目标；混合兵种也纳入同一爆炸范围。
+      let bestClusterValue = 0;
+      for (const center of alive) {
+        let clusterValue = 0;
+        for (const other of alive) {
+          if (Math.hypot((other.col ?? 0) - (center.col ?? 0), (other.y ?? 0) - (center.y ?? 0)) <= t.splashR) {
+            const otherType = enemyTypes[other.etype] || enemyTypes.grunt || {};
+            clusterValue += Math.max(0.25, otherType.splashResist ?? 1) * Math.max(1, otherType.threat || 1);
           }
-          bestCluster = Math.max(bestCluster, nearby);
         }
-        score += Math.max(0, bestCluster - 1) * Math.max(1, Number(t.dmg) || 1) * threat * 0.18;
+        bestClusterValue = Math.max(bestClusterValue, clusterValue);
       }
+      score += Math.max(0, bestClusterValue - 1) * Math.max(1, Number(t.dmg) || 1) * 0.18;
     }
     // 多目标射击与连锁塔的价值来自其实际多目标能力，而非假设对空/破盾等未定义机制。
     if (t.shots) score += Math.min(t.shots - 1, Math.max(0, alive.length - 1)) * (t.dmg || 0) * 0.35;
