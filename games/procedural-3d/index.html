@@ -2564,7 +2564,9 @@ async function handleNetMessage(d,fromPid){
     if(!g) g=makeAvatar({id:d.id,name:d.name,skin:d.skin,x:cx,z:cz,ry:ry});
     else{
       const now=Date.now(), dt=(now-(g.userData.pt||0))/1000;
-      if(dt>0.02&&dt<2){ g.userData.vx=(cx-g.userData.tx)/dt; g.userData.vz=(cz-g.userData.tz)/dt; }
+      if(dt>0.02&&dt<2){ g.userData.vx=Math.max(-13,Math.min(13,(cx-g.userData.tx)/dt)); g.userData.vz=Math.max(-13,Math.min(13,(cz-g.userData.tz)/dt)); } // 速度钳制：消息扎堆不再算出超速外推，防冲过头回弹的瞬移感
+      const jump=Math.hypot(cx-g.position.x,cz-g.position.z);
+      if(jump>12){ g.position.x=cx; g.position.z=cz; g.userData.vx=0; g.userData.vz=0; } // 断线重连级的大跳跃直接落位，不做跨图滑行
       g.userData.pt=now; g.userData.tx=cx; g.userData.tz=cz; g.userData.ry=ry; g.userData.cf=d.cf||0; g.userData.fy=(d.fy!=null)?d.fy:null;
       if(d.sex!==undefined)g.userData.sex=d.sex||null;
       if(d.age!==undefined)g.userData.age=d.age||null;
@@ -3448,7 +3450,7 @@ setInterval(()=>{ if(!netUp)return; const m=posMsg(),now=Date.now();
   if(changed||now-__pubMoveTs<250||now-__pubTs>=2000){ __pubTs=now; pub(m); }
   __pubKey=key; },100);
 setInterval(()=>{ const now=Date.now(); remotes.forEach((g,id)=>{ if(now-(lastSeen.get(id)||0)>7000){ removeRemote(id,g); } }); },2000);
-setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.5); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; g.position.x+=(ex-g.position.x)*.35; g.position.z+=(ez-g.position.z)*.35; const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z); g.position.y+=(ty-g.position.y)*.35; g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
+setInterval(()=>{ remotes.forEach(g=>{ const age=Math.min((Date.now()-(g.userData.pt||0))/1000,.3); const ex=g.userData.tx+(g.userData.vx||0)*age, ez=g.userData.tz+(g.userData.vz||0)*age; const ddx=ex-g.position.x, ddz=ez-g.position.z, dist=Math.hypot(ddx,ddz); const f=dist>3?.5:.35; g.position.x+=ddx*f; g.position.z+=ddz*f; const ty=(g.userData.fy!=null)?g.userData.fy:remoteY(g.userData.cf||0,g.position.x,g.position.z); g.position.y+=(ty-g.position.y)*.35; g.rotation.y+=(g.userData.ry-g.rotation.y)*.25; }); },50);
 // 远程动作逐帧推进（原来 50ms 一步，观感卡顿）
 function updateRemoteActs(dt){
   remotes.forEach(g=>{
