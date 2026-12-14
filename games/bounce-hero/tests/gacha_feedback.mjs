@@ -31,7 +31,7 @@ await page.evaluate(() => {
   const cols = G.cmap ? G.cmap.cols : 5, rows = G.cmap ? G.cmap.rows : 6;
   G.blocks = [];
   for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) G.blocks.push({ col: c, row: r, type: 'archer', star: 1, cd: 0 });
-  G.pending = [{ type: 'archer', rarity: 'common', star: 1 }, { type: 'bag', rarity: 'common', star: 1 }, { type: 'cannon', rarity: 'common', star: 1 }, { type: 'ice', rarity: 'common', star: 1 }, { type: 'poison', rarity: 'common', star: 1 }];
+  G.pending = [{ type: 'archer', rarity: 'common', star: 1 }, { type: 'cannon', rarity: 'common', star: 1 }, { type: 'ice', rarity: 'common', star: 1 }, { type: 'poison', rarity: 'common', star: 1 }];
 });
 await page.click('#gachaBtn');
 await page.waitForTimeout(300);

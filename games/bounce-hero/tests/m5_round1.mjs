@@ -1,6 +1,6 @@
 // 第5届斗蛐蛐第1轮红队修复回归（2026-12-07）
 // 覆盖：①招财猫击杀加金（killGoldBonus 纯函数）②致命一击遗物对新球生效 ③老球暴击路径不受影响
-import { fireBlock, killGoldBonus, BLOCK_TYPES } from '../logic.js';
+import { fireBlock, BLOCK_TYPES } from '../logic.js';
 
 const results = [];
 let fails = 0;
@@ -9,14 +9,6 @@ function ok(cond, name, extra = '') {
   else { results.push(`  ✗ ${name}${extra ? `（${extra}）` : ''}`); fails++; }
 }
 const mk = (hp) => ({ col: 2, y: 3, hp, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 });
-
-console.log('== 修复一：招财猫击杀加金（killGoldBonus） ==');
-ok(killGoldBonus([]) === 0, '空场无加金');
-ok(killGoldBonus([{ type: 'cat', star: 1 }]) === 1, '1星招财猫每杀+1金');
-ok(killGoldBonus([{ type: 'cat', star: 3 }]) === 3, '3星招财猫每杀+3金');
-ok(killGoldBonus([{ type: 'cat', star: 2 }, { type: 'cat', star: 1 }]) === 3, '两只招财猫按星数叠加');
-ok(killGoldBonus([{ type: 'cat', star: 2, ghost: true }]) === 0, '队友幽灵塔不计入自己加金');
-ok(killGoldBonus([{ type: 'archer', star: 3 }]) === 0, '无goldSteal的球不产加金');
 
 console.log('== 修复二：致命一击遗物对新球生效 ==');
 {

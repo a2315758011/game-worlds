@@ -8,7 +8,7 @@
 :root{color-scheme:light;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9d1;color:#40536a}
 canvas{display:block;width:100%;height:100%}
-#chip{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0eF;color:#52718a;font-size:12px;font-weight:850;box-shadow:0 4px 0 #6eacb7;backdrop-filter:blur(8px)}
+#chip{position:fixed;left:16px;top:112px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#fffdf0eF;color:#52718a;font-size:12px;font-weight:850;box-shadow:0 4px 0 #6eacb7;backdrop-filter:blur(8px)}
 #hotbar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;padding:7px;border:2px solid #fff;border-radius:16px;background:#fffdf0e8;backdrop-filter:blur(10px);box-shadow:0 6px 14px #466b7340}
 .slot{width:52px;height:52px;border-radius:12px;border:2px solid #e3ecdf;background:#f4faf0;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:24px;transition:transform .12s}
 .slot:hover{transform:translateY(-2px)}
@@ -43,19 +43,20 @@ button:hover{filter:brightness(1.03);transform:translateY(-1px)}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #d0e4dc}
 button.primary{background:#79d887;border-color:#68c879;color:#fff;box-shadow:0 3px 0 #4eae67}
 #stats{font-size:11px;color:#7b9290;margin-top:10px;line-height:1.7}
-@media(max-width:600px){#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100vw - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
+@media(max-width:600px){#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}#bagBtn{right:56px;top:8px}#panel{right:8px;width:calc(100% - 16px)}#hotbar{bottom:6px;gap:4px;padding:5px}.slot{width:44px;height:44px;font-size:20px}}
 #helpBtn{position:fixed;right:16px;top:16px;z-index:2;width:38px;height:38px;border-radius:14px;border:2px solid #fff;background:#fffdf0;color:#67a8b6;font-size:17px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2}
 #fsBtn{position:fixed;left:16px;top:64px;z-index:2;padding:8px 13px;border:2px solid #fff;border-radius:999px;background:#fffdf0;color:#67a8b6;font-size:12px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #75b8c2;user-select:none;white-space:nowrap}
 #fsBtn.on{background:#ffe184;color:#84652b;box-shadow:0 4px 0 #d5ad52}
 body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100%);transform-origin:top left;overflow:hidden}
 #modeBtn{position:fixed;left:16px;top:16px;z-index:2;padding:8px 14px;border:2px solid #fff;border-radius:999px;background:#ffe184;color:#84652b;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #d5ad52;user-select:none}
 #modeBtn.create{background:#cfe6ff;color:#3d6a8a;box-shadow:0 4px 0 #7fa8c9}
-#helpBox{position:fixed;right:16px;top:62px;z-index:2;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
+#helpBox{position:fixed;right:16px;top:62px;z-index:5;padding:12px 14px;border:2px solid #fff;border-radius:15px;background:#fffdf0ed;color:#607b89;font-size:12px;font-weight:700;line-height:1.9;display:none;box-shadow:0 8px 22px #466b7330}
 #helpBox.open{display:block}
 #toast{position:fixed;left:50%;bottom:55px;transform:translateX(-50%);padding:10px 16px;border:2px solid #fff;border-radius:14px;background:#fff2b8;color:#80672d;font-size:13px;font-weight:850;opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 4px 0 #d6bd70}
 #joy{display:none;position:fixed;left:24px;bottom:60px;width:124px;height:124px;border-radius:50%;border:2px solid #ffffffcc;background:#fffdf05c;backdrop-filter:blur(4px);touch-action:none;z-index:3;box-shadow:0 6px 14px #466b7330}
 #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:2px solid #fff;box-shadow:0 4px 0 #d69c70;pointer-events:none}
-@media(max-width:700px){#joy{display:block}#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}}
+body.touch #joy{display:block}
+@media(max-width:700px){#helpBtn{right:8px;top:8px}#fsBtn{left:8px;top:58px}#modeBtn{left:8px;top:8px}}
 #skills{position:fixed;right:0;bottom:0;width:300px;height:230px;pointer-events:none;z-index:2}
 .sk{position:absolute;border-radius:50%;background:linear-gradient(145deg,#fff6c9,#ffc98e);border:3px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 5px 0 #d69c70,0 8px 16px rgba(65,89,100,.2)}
 .sk:active{transform:scale(.93)}
@@ -73,6 +74,7 @@ body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100
 </head>
 <body>
 <div id="hotbar"></div>
+<div id="chip">物体 0</div>
 <div id="bagBtn" title="背包 / 商店 / 皮肤">🎒</div>
 <div id="panel">
   <div class="tabs">
@@ -89,8 +91,26 @@ body.fake-ls{position:fixed;top:0;left:0;transform:rotate(90deg) translateY(-100
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="flash"></div>
 <div id="toast"></div>
+<script>
+// CDN 资源加载失败兜底：12 秒内 3D 引擎没起来就给出重试提示，不再白屏干等
+setTimeout(function(){
+  if(window.__gw3d_ok) return;
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#9bc9d1';
+  d.innerHTML='<div style="background:#fffdf0;border:2px solid #fff;border-radius:16px;padding:18px 24px;font-weight:850;color:#80672d;text-align:center;box-shadow:0 8px 22px #466b7330;font-family:system-ui">加载失败：3D 引擎资源没取到<br><span style="font-size:12px;font-weight:700;color:#7b9290">请检查网络后重试</span><br><button onclick="location.reload()" style="margin-top:12px">🔄 重试</button></div>';
+  document.body.appendChild(d);
+},12000);
+</script>
 <script type="module">
 import * as THREE from 'three';
+window.__gw3d_ok=true;
+
+// WebGL 支持检测：不支持的设备给出明确提示，不再黑屏
+(function(){
+  try{ const c=document.createElement('canvas'); if(c.getContext('webgl2')||c.getContext('webgl')) return; }catch(e){}
+  document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#9bc9d1;z-index:99"><div style="background:#fffdf0;border:2px solid #fff;border-radius:16px;padding:18px 24px;font-weight:850;color:#80672d;text-align:center;box-shadow:0 8px 22px #466b7330;font-family:system-ui">这台设备不支持 WebGL，玩不了 3D 世界<br><span style="font-size:12px;font-weight:700;color:#7b9290">换一台较新的手机或电脑、或更新浏览器后再来</span></div></div>';
+  throw new Error('WebGL not supported');
+})();
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc9d1);
@@ -306,7 +326,17 @@ function sellSelected(){
 buildWorld();
 
 const helpBox=document.getElementById('helpBox');
-document.getElementById('helpBtn').addEventListener('click',()=>helpBox.classList.toggle('open'));
+function closeHelp(){ helpBox.classList.remove('open'); }
+document.getElementById('helpBtn').addEventListener('click',e=>{
+  e.stopPropagation();
+  const opening=!helpBox.classList.contains('open');
+  if(opening) panel.classList.remove('open'); // 帮助和背包面板互斥，不同时摊开
+  helpBox.classList.toggle('open');
+});
+// 点空白处收起帮助面板
+addEventListener('pointerdown',e=>{
+  if(helpBox.classList.contains('open') && !helpBox.contains(e.target) && e.target.id!=='helpBtn') closeHelp();
+});
 
 // ---------- 底部物品栏（迷你世界式） ----------
 const hotbarEl=document.getElementById('hotbar');
@@ -340,7 +370,7 @@ function renderPanel(){
     h+='<div class="panelTip">创造模式：物品无限。点底部物品栏选中物品，再点地面放置；拆除选中的物体即可移除。</div>';
     panelBody.innerHTML=h;
     panelBody.querySelector('#sellBtn').onclick=sellSelected;
-    panelBody.querySelector('#rebuildBtn').onclick=()=>{buildWorld();toast('世界已重开');};
+    panelBody.querySelector('#rebuildBtn').onclick=()=>{buildWorld();};
   }else if(tab==='shop'){
     let h='<div class="grid">';
     for(const k in ITEMS){const it=ITEMS[k];
@@ -370,7 +400,7 @@ function renderPanel(){
   }
 }
 document.querySelectorAll('#panel .tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderPanel();});
-document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();panel.classList.toggle('open');renderPanel();});
+document.getElementById('bagBtn').addEventListener('click',e=>{e.stopPropagation();closeHelp();panel.classList.toggle('open');renderPanel();});
 addEventListener('pointerdown',e=>{ if(panel.classList.contains('open') && !panel.contains(e.target) && e.target.id!=='bagBtn') panel.classList.remove('open'); });
 
 // 苍羽：程序化剑客人物（无外部模型）
@@ -628,6 +658,8 @@ SKILLS.forEach(cfg=>{
   d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ac(); playSkill(cfg.i); });
   skillsEl.appendChild(d); btns[cfg.i]=d;
 });
+// 缓存冷却遮罩元素，避免每帧 querySelector 白烧性能
+const cdEls=btns.map(el=>el?el.querySelector('.cd'):null);
 addEventListener('keydown',e=>{ const k=parseInt(e.key); if(k>=1&&k<=6&&!createMode){ ac(); playSkill(k-1); } });
 document.addEventListener('pointerdown',()=>ac(),{once:true});
 
@@ -651,13 +683,16 @@ function exitLs(){
 }
 fsBtn.addEventListener('click',async()=>{
   if(fakeLs){ exitLs(); return; }
-  let native=false;
+  let native=false, fsOk=false, fsDenied=false;
   try{
-    if(!document.fullscreenElement&&document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    if(!document.fullscreenElement&&document.documentElement.requestFullscreen){ await document.documentElement.requestFullscreen(); fsOk=true; }
     if(screen.orientation&&screen.orientation.lock){ await screen.orientation.lock('landscape'); native=true; }
-  }catch(e){}
-  if(native||innerWidth>innerHeight){
+  }catch(e){ fsDenied=!fsOk; }
+  if(native||(fsOk&&innerWidth>innerHeight)){
     setFsBtn(true,'✕'); toast('横屏游玩中');
+  }else if(fsDenied&&innerWidth>innerHeight){
+    // 全屏请求被浏览器拒绝：明说原因，不静默吞掉
+    toast('全屏请求被浏览器拒绝，画面保持原样');
   }else{
     // 设备不支持锁定横屏（如 iOS）：旋转画面模拟横屏，手机竖着拿即可
     fakeLs=true;
@@ -695,6 +730,8 @@ addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight
 addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
 // ---------- 虚拟摇杆 ----------
 const joyEl=document.getElementById('joy'), joyKnob=document.getElementById('joyKnob');
+// 摇杆按「是否触屏设备」显示，不再按屏幕宽度误判（电脑窄窗口不显示摇杆）
+if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window) document.body.classList.add('touch');
 let joyId=null, joyX=0, joyY=0;
 const JOY_R=44;
 function joyUpdate(e){
@@ -757,10 +794,12 @@ renderer.domElement.addEventListener('wheel',e=>{
   distance=Math.max(12,Math.min(96,distance+e.deltaY*.018));updateCamera();
 },{passive:true});
 
+// 窗口缩放防抖：拖动窗口时不再连续重算卡顿
+let rsTimer=null;
 addEventListener('resize',()=>{
   if(fakeLs&&innerWidth>innerHeight) exitLs();
   if(fakeLs){ document.body.style.width=innerHeight+'px'; document.body.style.height=innerWidth+'px'; }
-  applyLandscapeSize();
+  clearTimeout(rsTimer); rsTimer=setTimeout(applyLandscapeSize,120);
 });
 const clock=new THREE.Clock();
 function animate(){
@@ -845,7 +884,7 @@ function animate(){
   btns.forEach((el,i)=>{
     if(!el) return;
     const f=cds[i]/cdMax[i];
-    el.querySelector('.cd').style.background=f>0?('conic-gradient(rgba(4,9,18,.78) '+(f*360)+'deg, transparent 0deg)'):'none';
+    if(cdEls[i]) cdEls[i].style.background=f>0?('conic-gradient(rgba(4,9,18,.78) '+(f*360)+'deg, transparent 0deg)'):'none';
     el.classList.toggle('on',cds[i]<=0);
     el.classList.toggle('buff',i===5&&buffT>0);
   });

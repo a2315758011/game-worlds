@@ -299,9 +299,9 @@ for (const id of BOSS_LIST) {
 section('阵容对抗公平性');
 {
   const decks = {
-    '溅射阵': ['cannon', 'thor', 'archer', 'bag', 'medic'],
-    '减速阵': ['ice', 'poison', 'archer', 'bag', 'medic'],
-    '穿透阵': ['thor', 'missile', 'archer', 'bag', 'medic'],
+    '溅射阵': ['cannon', 'thor', 'archer', 'ice', 'medic'],
+    '减速阵': ['ice', 'poison', 'archer', 'cannon', 'medic'],
+    '穿透阵': ['thor', 'missile', 'archer', 'ice', 'medic'],
   };
   let unfair = 0;
   for (const [name, deck] of Object.entries(decks)) {

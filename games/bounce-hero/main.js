@@ -2,11 +2,12 @@
 import {
   COLS, ROWS, START_LIFE, START_GOLD, START_BALLS, MAX_BALLS, GACHA_COST, PENDING_MAX,
   MAX_STAR, BLOCK_COOLDOWN, WAVES_TOTAL, BLOCK_TYPES, RARITY_NAMES, RARITY_COLORS, RARITY_TIERS,
-  createRng, isBossWave, waveMonsterHp, waveSpawnList, monsterSpeed, killGold, waveClearBonus, sellValue, killGoldBonus,
+  createRng, isBossWave, waveMonsterHp, waveSpawnList, monsterSpeed, killGold, waveClearBonus, sellValue,
   rollGacha, stepBall, launchBall, canMerge, mergeResult, tickMonsterEffects, fireBlock,
   BALL_SPEED, auraOpts,
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
-  SP_MAX, SP_PER_FIRE, SKILLS, SKILL_COIN_GOLD, SKILL_HEAL_AMOUNT, skillBoltDamage,
+  SP_MAX, SP_PER_FIRE, SKILLS, SKILL_HEAL_AMOUNT, skillBoltDamage,
+  FRAG_UNLOCK_COST, FRAG_NAMES, fragTierForWave, fragTierOfCard,
   bossPhase, BOSS_ENRAGE_SPEED,
   validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
 } from './logic.js?v=20261213b';
@@ -49,9 +50,10 @@ const G = {
   rng: createRng(Date.now() & 0xffffffff),
   // 2026-12-06 P0：SP经济 / 局内升级 / 五球阵容
   sp: 0,
-  buffs: { dmg: 0, gold: 0, cd: 0, speed: 0, life: 0, gacha: 0, sp: 0 },
+  buffs: { dmg: 0, cd: 0, speed: 0, life: 0, gacha: 0, sp: 0 },
   upgradeOffer: null, // 三选一进行中：[升级定义×3]
   deck: loadDeck(),
+  frags: loadFrags(), unlocked: loadUnlocked(),
   invadeKills: 0,
   // 2026-12-06 P1：遗物/幸运格/分支进化/事件/无尽
   relics: [], relicOffer: null, featherUsed: false, vampCount: 0,
@@ -72,9 +74,38 @@ function loadDeck() {
     const d = JSON.parse(localStorage.getItem(DECK_KEY));
     if (Array.isArray(d) && d.length === DECK_SIZE && d.every(t => BLOCK_TYPES[t])) return d;
   } catch (e) {}
-  return ['archer', 'bag', 'cannon', 'ice', 'poison'];
+  return ['archer', 'cannon', 'ice', 'poison', 'medic'];
 }
 function writeDeck() { try { localStorage.setItem(DECK_KEY, JSON.stringify(G.deck)); } catch (e) {} }
+
+// ---------- 卡牌碎片与图鉴（2026-12-14 用户定）：合作模式通关掉碎片，解锁卡牌图片 ----------
+const FRAG_KEY = 'bhero_frags_v1', UNLOCK_KEY = 'bhero_unlock_v1';
+function loadFrags() {
+  try {
+    const f = JSON.parse(localStorage.getItem(FRAG_KEY));
+    if (f && typeof f === 'object') return { white: f.white || 0, blue: f.blue || 0, purple: f.purple || 0 };
+  } catch (e) {}
+  return { white: 0, blue: 0, purple: 0 };
+}
+function writeFrags() { try { localStorage.setItem(FRAG_KEY, JSON.stringify(G.frags)); } catch (e) {} }
+function loadUnlocked() {
+  try {
+    const u = JSON.parse(localStorage.getItem(UNLOCK_KEY));
+    if (Array.isArray(u)) return u.filter(t => BLOCK_TYPES[t]);
+  } catch (e) {}
+  return [];
+}
+function writeUnlocked() { try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(G.unlocked)); } catch (e) {} }
+// 合作模式通关掉碎片：20关起白、40关起蓝、60关起紫，每波1个
+function dropCoopFragments() {
+  if (!G.mp.coop) return;
+  const tier = fragTierForWave(G.wave);
+  if (!tier) return;
+  G.frags[tier]++;
+  writeFrags();
+  toast(`🧩 通关掉落${FRAG_NAMES[tier]}碎片×1（现有 ${G.frags[tier]}）`, 2200);
+  renderDeckPicker();
+}
 
 // ---------- 画布尺寸 ----------
 let cell = 40, ox = 0, oy = 0;
@@ -325,10 +356,6 @@ function castSkill(id) {
     lightning({ col: top.col, row: MR() - 1 }, top);
     // 合作模式队友端：伤害由房主对共享怪物结算
     if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'skill', id: 'bolt' });
-  } else if (id === 'coin') {
-    G.sp -= sk.cost;
-    G.gold += SKILL_COIN_GOLD;
-    floatText(MC() / 2, MR() / 2, `+${SKILL_COIN_GOLD}💰`, '#facc15');
   } else if (id === 'heal') {
     G.sp -= sk.cost;
     G.life = Math.min(G.lifeMax, G.life + SKILL_HEAL_AMOUNT);
@@ -351,9 +378,14 @@ function renderDeckPicker() {
   for (const id of Object.keys(BLOCK_TYPES)) {
     const t = BLOCK_TYPES[id];
     const chip = document.createElement('button');
-    chip.className = 'deckChip' + (G.deck.includes(id) ? ' on' : '');
-    chip.innerHTML = `<span>${t.icon}</span><i>${t.name}</i>`;
+    const isUnlocked = G.unlocked.includes(id);
+    chip.className = 'deckChip' + (G.deck.includes(id) ? ' on' : '') + (isUnlocked ? '' : ' locked');
+    chip.innerHTML = isUnlocked
+      ? `<span>${t.icon}</span><i>${t.name}</i>`
+      : `<span class="lockIc">🔒</span><i>${t.name}·${RARITY_NAMES[t.rarity]}</i>`;
+    chip.title = isUnlocked ? '' : `合作模式通关掉${FRAG_NAMES[fragTierOfCard(id)]}碎片解锁（${G.frags[fragTierOfCard(id)]}/${FRAG_UNLOCK_COST}）`;
     chip.onclick = () => {
+      if (!isUnlocked) { tryUnlockCard(id); return; }
       SFX.click();
       if (G.deck.includes(id)) G.deck = G.deck.filter(x => x !== id);
       else if (G.deck.length >= DECK_SIZE) { toast(`阵容最多 ${DECK_SIZE} 个，先取消一个`, 1500); return; }
@@ -364,6 +396,22 @@ function renderDeckPicker() {
     box.appendChild(chip);
   }
   $('deckCount').textContent = `${G.deck.length}/${DECK_SIZE}`;
+  const fragBar = $('fragBar');
+  if (fragBar) fragBar.innerHTML = `🧩 碎片：白 ${G.frags.white} · 蓝 ${G.frags.blue} · 紫 ${G.frags.purple}<small style="opacity:.7">（合作模式通关第20/40/60波起掉落，集满 ${FRAG_UNLOCK_COST} 个解锁对应颜色卡牌图片）</small>`;
+}
+// 解锁卡牌图片：消耗对应颜色碎片×10
+function tryUnlockCard(id) {
+  const tier = fragTierOfCard(id);
+  if (G.frags[tier] >= FRAG_UNLOCK_COST) {
+    G.frags[tier] -= FRAG_UNLOCK_COST;
+    G.unlocked.push(id);
+    writeFrags(); writeUnlocked();
+    toast(`🎉 解锁「${BLOCK_TYPES[id].name}」图片！`, 2000);
+    SFX.gacha();
+  } else {
+    toast(`碎片不足：${FRAG_NAMES[tier]}碎片 ${G.frags[tier]}/${FRAG_UNLOCK_COST}，合作模式通关掉落`, 2200);
+  }
+  renderDeckPicker();
 }
 
 // ---------- 场地点击：放方块 / 合成 ----------
@@ -409,8 +457,7 @@ canvas.addEventListener('pointerdown', e => {
     G.mergeCount++;
     const mb = mergeBonus(G.mergeCount, G.rng);
     if (mb) {
-      if (mb.kind === 'gold') { G.gold += mb.gold; floatText(col + 0.5, row, `合成奖励 +${mb.gold}💰`, '#facc15'); SFX.gold(); }
-      else if (mb.kind === 'sp') { G.sp = Math.min(SP_MAX, G.sp + mb.sp); floatText(col + 0.5, row, `合成奖励 +${mb.sp}🔮`, '#c084fc'); }
+      if (mb.kind === 'sp') { G.sp = Math.min(SP_MAX, G.sp + mb.sp); floatText(col + 0.5, row, `合成奖励 +${mb.sp}🔮`, '#c084fc'); }
       else {
         const r2 = rollGacha(G.rng, G.deck);
         const card2 = { type: r2.type, rarity: r2.rarity, star: 1 };
@@ -467,12 +514,13 @@ function startWave(w, fromNet) {
 }
 function endWave() {
   G.waveActive = false;
-  const bonus = Math.round(waveClearBonus(G.wave) * (1 + 0.2 * G.buffs.gold) * (G.surgeActive ? 2 : 1));
+  const bonus = Math.round(waveClearBonus(G.wave) * (G.surgeActive ? 2 : 1));
   G.surgeActive = false; G.frenzyNext = false; // 狂热只持续一波
   G.gold += bonus;
   if (G.mp.coop && G.mp.isHost) mpSend({ t: 'gold', v: bonus });
   toast(`第 ${G.wave} 波通关！+${bonus} 金币`, 1400);
   SFX.gold();
+  dropCoopFragments();
   if (G.wave >= WAVES_TOTAL && !G.endless) { finish(true); return; }
   // 地图事件（2026-12-06 P1）：波间30%概率随机事件
   const mev = rollMapEvent(G.rng);
@@ -513,12 +561,7 @@ function hidePreview() {
 // ---------- 地图事件（2026-12-06 P1） ----------
 function applyMapEvent(ev) {
   toast(`📢 ${ev.icon} ${ev.name}：${ev.desc}`, 2400);
-  if (ev.id === 'goldrain') {
-    const g = 20 + 3 * G.wave;
-    G.gold += g;
-    floatText(MC() / 2, MR() / 2, `+${g}💰`, '#facc15');
-    SFX.gold();
-  } else if (ev.id === 'surge') {
+  if (ev.id === 'surge') {
     G.surgeNext = true;
   } else if (ev.id === 'frenzy') {
     G.frenzyNext = true;
@@ -740,10 +783,7 @@ function updateMonsters(dt) {
       G.monsters.splice(i, 1);
       G.kills++; G.save.kills++;
       G.codex.kills[m.etype || 'grunt'] = (G.codex.kills[m.etype || 'grunt'] || 0) + 1;
-      G.gold += Math.round(killGold(G.wave) * (1 + 0.2 * G.buffs.gold));
-      // 击杀加金（2026-12-07 第5届R1修复）：场上有招财猫时每次击杀额外+金（按星数）
-      const kgBonus = killGoldBonus(G.blocks);
-      if (kgBonus > 0) { G.gold += kgBonus; floatText(m.col, Math.max(0.3, m.y) - 0.3, `+${kgBonus}💰`, '#fde047'); }
+      G.gold += Math.round(killGold(G.wave));
       burst(m.col + 0.5, Math.max(0.2, m.y), m.boss ? '#f43f5e' : '#f97316', m.boss ? 26 : 10);
       SFX.gold();
       // 嗜血图腾遗物（2026-12-06 P1）：每杀5只回1血
@@ -859,15 +899,12 @@ function loop(now) {
         if (bl.ghost) continue;
         // SP经济：球撞塔攒SP（2026-12-06 P0）
         G.sp = Math.min(SP_MAX, G.sp + SP_PER_FIRE * (1 + 0.25 * G.buffs.sp));
-        // 聚宝弹珠遗物（2026-12-06 P1）：每次撞塔额外+1金币
-        if (G.relics.includes('luckball')) G.gold += 1;
         // 被自爆震瘫的塔不出手（OVERNIGHT-002）
         if ((bl.stunT || 0) > 0) continue;
         // 职业羁绊 + 局内升级加成（2026-12-06 P0）
         const syn = synergyOpts(classCounts(G.blocks));
         // 在场光环（2026-12-07 球池扩容）：战鼓增伤
         syn.dmgMult *= auraOpts(G.blocks).dmgMult;
-        syn.goldMult *= 1 + 0.2 * G.buffs.gold;
         syn.dmgMult *= 1 + 0.15 * G.buffs.dmg;
         // 幸运格（动态棋盘）与狂热事件（2026-12-06 P1）
         if (G.luckyCells.some(p => p[0] === bl.col && p[1] === bl.row)) syn.dmgMult *= LUCKY_MULT;
@@ -905,18 +942,10 @@ function loop(now) {
           // 合作模式队友端：出手事件报给房主，由房主对共享怪物结算伤害
           if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'fire', col: bl.col, row: bl.row, type: bl.type, star: bl.star });
           for (const f of fxs) {
-            if (f.kind === 'gold') {
-              G.gold += f.gold;
-              SFX.gold();
-              floatText(bl.col + 0.5, bl.row, `+${f.gold}💰`, '#facc15');
-            } else if (f.kind === 'heal') {
+            if (f.kind === 'heal') {
               G.life = Math.min(G.lifeMax, G.life + f.amount);
               SFX.gold();
               floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
-            } else if (f.kind === 'killgold') {
-              // 击杀加金（2026-12-07 招财猫）
-              G.gold += f.gold;
-              floatText(bl.col + 0.5, bl.row, `+${f.gold}💰`, '#facc15');
             } else if (f.kind === 'hit') {
               SFX.hit();
               const m = f.target;
@@ -1077,16 +1106,6 @@ function makeTowerSprite(id) {
     g.moveTo(s * 0.9, 0); g.lineTo(s * 0.45, -s * 0.35);
     g.moveTo(s * 0.9, 0); g.lineTo(s * 0.45, s * 0.35);
     g.stroke();
-  } else if (id === 'bag') { // 钱袋 + 铜钱
-    g.beginPath(); g.arc(0, s * 0.15, s * 0.85, 0, Math.PI * 2); g.fill();
-    g.lineWidth = Math.max(1.4, cell * 0.05);
-    g.beginPath();
-    g.moveTo(-s * 0.35, -s * 0.5); g.lineTo(0, -s * 0.95); g.lineTo(s * 0.35, -s * 0.5);
-    g.stroke();
-    g.fillStyle = 'rgba(15,23,42,0.85)';
-    g.beginPath(); g.arc(0, s * 0.15, s * 0.42, 0, Math.PI * 2); g.fill();
-    g.fillStyle = t.color;
-    g.beginPath(); g.arc(0, s * 0.15, s * 0.22, 0, Math.PI * 2); g.fill();
   } else if (id === 'cannon') { // 炮座 + 炮管
     g.beginPath(); g.arc(0, s * 0.35, s * 0.75, 0, Math.PI * 2); g.fill();
     rr(g, -s * 0.28, -s * 1.0, s * 0.56, s * 1.3, s * 0.2); g.fill();
@@ -1659,7 +1678,7 @@ function resetGame() {
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
   // 2026-12-06 P0：SP/升级/施压计数每局清零；P1：遗物/事件/合成计数同步清零
   G.sp = 0; G.invadeKills = 0; G.upgradeOffer = null;
-  G.buffs = { dmg: 0, gold: 0, cd: 0, speed: 0, life: 0, gacha: 0, sp: 0 };
+  G.buffs = { dmg: 0, cd: 0, speed: 0, life: 0, gacha: 0, sp: 0 };
   G.relics = []; G.relicOffer = null; G.featherUsed = false; G.vampCount = 0;
   G.luckyCells = []; G.evoChoice = null; G.mergeCount = 0;
   G.surgeNext = false; G.surgeActive = false; G.frenzyNext = false; G.endless = false;
@@ -2319,7 +2338,6 @@ function coopHostApplyFire(msg) {
   syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
   const fxs = fireBlock(bl, G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
-    if (f.kind === 'gold' || f.kind === 'killgold') continue; // 金币产出归队友自己，本地已加
     if (f.kind === 'heal') {
       G.life = Math.min(START_LIFE, G.life + f.amount);
       floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');

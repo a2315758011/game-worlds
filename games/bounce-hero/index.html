@@ -121,6 +121,9 @@
     mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
   }
   #deckChips::-webkit-scrollbar { display: none; }
+  .deckChip.locked { opacity: 0.55; filter: grayscale(0.8); border-style: dashed; }
+  #fragBar { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+  #fragBar small { display: block; font-size: 10px; color: #64748b; margin-top: 2px; }
   .deckChip {
     flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px;
     background: linear-gradient(180deg, rgba(30,41,59,0.95), rgba(13,20,40,0.95));
@@ -297,7 +300,6 @@
     <div id="pendingBar"></div>
     <div id="skillBar">
       <button id="skill_bolt" title="雷劈血量最高的怪">⚡<i>25SP</i></button>
-      <button id="skill_coin" title="立即获得25金币">💰<i>20SP</i></button>
       <button id="skill_heal" title="回复5点生命">❤️<i>40SP</i></button>
     </div>
     <button id="muteBtn">🔊</button>
@@ -309,6 +311,7 @@
     <div id="deckBox">
       <div class="dk-title">出战阵容 <b id="deckCount">5/5</b><span class="dk-hint">左右滑动选球球</span></div>
       <div id="deckChips"></div>
+      <div id="fragBar"></div>
     </div>
     <!-- 经典模式入口已按用户 2026-12-13 要求从主菜单移除；?debug=1/?classic=1 时由 JS 恢复显示供测试 -->
     <button class="big hide" id="startBtn">开始游戏</button>

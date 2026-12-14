@@ -22,7 +22,6 @@ export const KILL_GOLD_BASE = 2;
 // 球撞到塔只要有怪在场就必定出手；另新增导弹、医疗站两种塔充实种类
 export const BLOCK_TYPES = {
   archer: { id: 'archer', name: '弓手', icon: '🏹', rarity: 0, dmg: 6, cls: 'ranger', color: '#4ade80', desc: '射击最近的怪物' },
-  bag:    { id: 'bag',    name: '钱袋', icon: '💰', rarity: 0, gold: 4, cls: 'support', color: '#facc15', desc: '被球撞到产出金币' },
   cannon: { id: 'cannon', name: '炮手', icon: '💣', rarity: 1, dmg: 5, splashR: 1.3, cls: 'warrior', color: '#fb923c', desc: '轰击最近的怪并范围溅射' },
   ice:    { id: 'ice',    name: '冰法', icon: '❄️', rarity: 1, dmg: 3, slowF: 0.6, slowDur: 2, cls: 'mage', color: '#38bdf8', desc: '命中最近的怪减速40%持续2秒' },
   poison: { id: 'poison', name: '毒师', icon: '☠️', rarity: 1, dmg: 2, dotDps: 4, dotDur: 3, cls: 'mage', color: '#a3e635', desc: '命中最近的怪附加3秒持续中毒' },
@@ -33,7 +32,6 @@ export const BLOCK_TYPES = {
   boulder:{ id: 'boulder', name: '石弹手', icon: '🪨', rarity: 0, dmg: 7, kbDist: 0.8, cls: 'warrior', color: '#a8a29e', desc: '命中击退怪物0.8格' },
   crossbow:{ id: 'crossbow', name: '弩手', icon: '🎯', rarity: 0, dmg: 9, crit: 0.2, critMult: 2, cls: 'ranger', color: '#f472b6', desc: '20%概率暴击（双倍伤害）' },
   flame:  { id: 'flame',   name: '火苗', icon: '🔥', rarity: 0, dmg: 3, dotDps: 3, dotDur: 2, cls: 'mage', color: '#f97316', desc: '命中点燃：2秒持续烧伤' },
-  cat:    { id: 'cat',     name: '招财猫', icon: '🐱', rarity: 0, gold: 3, goldSteal: 1, cls: 'support', color: '#fde047', desc: '被撞产金；场上每次击杀额外+金（按星数）' },
   drummer:{ id: 'drummer', name: '战鼓', icon: '🥁', rarity: 0, auraDmg: 1.15, cls: 'support', color: '#d97706', desc: '在场时全体伤害+15%（光环）' },
   slingshot:{ id: 'slingshot', name: '弹弓', icon: '🪃', rarity: 0, dmg: 5, shots: 2, cls: 'ranger', color: '#84cc16', desc: '同时射击最近的2个怪' },
   frost:  { id: 'frost',   name: '寒霜', icon: '🧊', rarity: 1, dmg: 4, slowF: 0.35, slowDur: 2.5, cls: 'mage', color: '#7dd3fc', desc: '命中减速65%持续2.5秒' },
@@ -41,7 +39,6 @@ export const BLOCK_TYPES = {
   hammer: { id: 'hammer',  name: '巨锤', icon: '🔨', rarity: 1, dmg: 8, stunDur: 0.8, cls: 'warrior', color: '#d6d3d1', desc: '命中眩晕怪物0.8秒' },
   vampire:{ id: 'vampire', name: '吸血蝠', icon: '🦇', rarity: 1, dmg: 5, lifesteal: 1, cls: 'warrior', color: '#be185d', desc: '命中回复1点生命（每星+1）' },
   saber:  { id: 'saber',   name: '破甲', icon: '🗡️', rarity: 1, dmg: 6, vulnF: 1.25, vulnDur: 3, cls: 'ranger', color: '#e2e8f0', desc: '命中易伤：3秒内受伤+25%' },
-  merchant:{ id: 'merchant', name: '商人', icon: '🪙', rarity: 1, gold: 6, cls: 'support', color: '#fbbf24', desc: '被球撞到产出金币' },
   nun:    { id: 'nun',     name: '修女', icon: '🕊️', rarity: 1, heal: 2, cls: 'support', color: '#a5f3fc', desc: '被球撞到回复生命（每星+2）' },
   mortar: { id: 'mortar',  name: '臼炮', icon: '🧨', rarity: 1, dmg: 6, splashR: 1.8, cls: 'mage', color: '#f59e0b', desc: '轰击最近的怪并大范围溅射' },
   reaper: { id: 'reaper',  name: '死神', icon: '⚰️', rarity: 2, dmg: 10, execThresh: 0.5, execMult: 2.5, cls: 'ranger', color: '#94a3b8', desc: '血量低于50%的怪受伤×2.5' },
@@ -49,7 +46,7 @@ export const BLOCK_TYPES = {
   icedragon:{ id: 'icedragon', name: '冰龙', icon: '🐉', rarity: 2, dmg: 6, slowF: 0.3, splashR: 1.5, cls: 'mage', color: '#22d3ee', desc: '溅射寒息：命中减速70%' },
   bomber: { id: 'bomber',  name: '轰炸手', icon: '💥', rarity: 2, dmg: 7, splashR: 2.2, cls: 'mage', color: '#f43f5e', desc: '超大范围溅射轰炸' },
   berserker:{ id: 'berserker', name: '狂战', icon: '🪓', rarity: 2, dmg: 4, rageAdd: 0.15, cls: 'warrior', color: '#ea580c', desc: '每次攻击自身伤害永久+15%' },
-  fairy:  { id: 'fairy',   name: '妖精', icon: '🧚', rarity: 2, heal: 2, gold: 2, cls: 'support', color: '#f0abfc', desc: '被撞回血又产金' },
+  fairy:  { id: 'fairy',   name: '妖精', icon: '🧚', rarity: 2, heal: 2, cls: 'support', color: '#f0abfc', desc: '被撞回血（2026-12-14 用户定：移除全部加经济内容，去掉产金）' },
   timemage:{ id: 'timemage', name: '时魔', icon: '⏳', rarity: 2, slowAura: 0.85, cls: 'mage', color: '#818cf8', desc: '在场时全场怪物减速15%（光环）' },
   assassin:{ id: 'assassin', name: '刺客', icon: '🥷', rarity: 2, dmg: 8, crit: 0.35, critMult: 2.5, cls: 'ranger', color: '#525252', desc: '35%概率暴击（2.5倍伤害）' },
 };
@@ -73,24 +70,36 @@ export function classCounts(blocks) {
 // 游侠2/4：全体伤害×1.1/×1.25；法师2/4：状态效果持续×1.5/×2；
 // 战士2/4：溅射半径+0.6/+1.2；辅助2/4：金币与治疗×1.4/×1.8
 export function synergyOpts(counts) {
-  const o = { dmgMult: 1, effectMult: 1, goldMult: 1, healMult: 1, splashAdd: 0 };
+  const o = { dmgMult: 1, effectMult: 1, healMult: 1, splashAdd: 0 };
   if (counts.ranger >= 4) o.dmgMult *= 1.25; else if (counts.ranger >= 2) o.dmgMult *= 1.1;
   if (counts.mage >= 4) o.effectMult *= 2; else if (counts.mage >= 2) o.effectMult *= 1.5;
   if (counts.warrior >= 4) o.splashAdd += 1.2; else if (counts.warrior >= 2) o.splashAdd += 0.6;
-  if (counts.support >= 4) { o.goldMult *= 1.8; o.healMult *= 1.8; }
-  else if (counts.support >= 2) { o.goldMult *= 1.4; o.healMult *= 1.4; }
+  if (counts.support >= 4) o.healMult *= 1.8;
+  else if (counts.support >= 2) o.healMult *= 1.4;
   return o;
 }
 
 // ---------- 稀有度与抽卡 ----------
 export const RARITY_WEIGHTS = [0.60, 0.32, 0.08];
-export const RARITY_NAMES = ['普通', '稀有', '史诗'];
-export const RARITY_COLORS = ['#94a3b8', '#38bdf8', '#fbbf24'];
+// 2026-12-14 用户定：卡牌按白/蓝/紫分档，合作模式通关掉对应颜色碎片解锁图鉴
+export const RARITY_NAMES = ['白卡', '蓝卡', '紫卡'];
+export const RARITY_COLORS = ['#e2e8f0', '#38bdf8', '#c084fc'];
 export const RARITY_TIERS = [
-  ['archer', 'bag', 'boulder', 'crossbow', 'flame', 'cat', 'drummer', 'slingshot'],
-  ['cannon', 'ice', 'poison', 'medic', 'frost', 'hunter', 'hammer', 'vampire', 'saber', 'merchant', 'nun', 'mortar'],
+  ['archer', 'boulder', 'crossbow', 'flame', 'drummer', 'slingshot'],
+  ['cannon', 'ice', 'poison', 'medic', 'frost', 'hunter', 'hammer', 'vampire', 'saber', 'nun', 'mortar'],
   ['thor', 'missile', 'reaper', 'dragonslayer', 'icedragon', 'bomber', 'berserker', 'fairy', 'timemage', 'assassin'],
 ];
+
+// ---------- 卡牌碎片（2026-12-14 用户定）：合作模式通关掉碎片，解锁卡牌图鉴 ----------
+// 掉落档位：20关起掉白碎片，40关起掉蓝碎片，60关起掉紫碎片
+export const FRAG_UNLOCK_COST = 10;
+export const FRAG_TIERS = ['white', 'blue', 'purple'];
+export const FRAG_NAMES = { white: '白', blue: '蓝', purple: '紫' };
+export function fragTierForWave(w) { return w >= 60 ? 'purple' : w >= 40 ? 'blue' : w >= 20 ? 'white' : null; }
+export function fragTierOfCard(type) {
+  const i = RARITY_TIERS.findIndex(t => t.includes(type));
+  return i < 0 ? null : FRAG_TIERS[i];
+}
 
 // ---------- 在场光环（2026-12-07 球池扩容）：战鼓增伤、时魔全场减速 ----------
 export function auraOpts(blocks) {
@@ -167,16 +176,6 @@ export function waveSpawnList(w, rng, dd = 0) {
 export function killGold(w) { return KILL_GOLD_BASE + Math.floor(w / 2); }
 export function waveClearBonus(w) { return 8 + 2 * w; }
 export function sellValue(star) { return Math.floor(GACHA_COST / 2) * star; }
-// 击杀加金（2026-12-07 第5届R1修复）：招财猫等带 goldSteal 的辅助球不出手，其「击杀加金」
-// 改为在场光环式结算——场上每次击杀额外 +goldSteal×星数（此前 hitOne 路径对辅助球不可达，属死功能）
-export function killGoldBonus(blocks) {
-  let s = 0;
-  for (const b of blocks) {
-    const t = BLOCK_TYPES[b.type];
-    if (t && t.goldSteal && !b.ghost) s += t.goldSteal * b.star;
-  }
-  return s;
-}
 export function blockDamage(type, star) {
   const b = BLOCK_TYPES[type];
   return Math.round(b.dmg * Math.pow(STAR_MULT, star - 1));
@@ -365,12 +364,10 @@ export function evolveOptions(type, rng) {
 
 // ---------- 遗物系统（2026-12-06 P1）：BOSS波后三选一，整局被动生效 ----------
 export const RELICS = [
-  { id: 'magnet',   name: '金币磁铁', icon: '🧲', desc: '金币获取 +25%' },
   { id: 'crit',     name: '致命一击', icon: '💥', desc: '攻击有 15% 概率造成双倍伤害' },
   { id: 'chain',    name: '传导之链', icon: '🔗', desc: '雷神连锁 +2 个目标' },
   { id: 'vampire',  name: '嗜血图腾', icon: '🩸', desc: '每击杀 5 只怪回复 1 点生命' },
   { id: 'feather',  name: '凤凰之羽', icon: '🪶', desc: '生命归零时原地复活一次（回复 8 点）' },
-  { id: 'luckball', name: '聚宝弹珠', icon: '✨', desc: '弹珠每次撞塔额外 +1 金币' },
   { id: 'frost',    name: '极寒核心', icon: '🧊', desc: '减速效果再增强 20%' },
   { id: 'bomb',     name: '殉爆火药', icon: '🧨', desc: '怪物死亡时对周围造成溅射伤害' },
 ];
@@ -397,7 +394,6 @@ export function rollLuckyCells(rng, blocks, cols, rows, n = 2) {
 // ---------- 地图事件（2026-12-06 P1）：波间30%概率随机事件 ----------
 export const EVENT_CHANCE = 0.3;
 export const MAP_EVENTS = [
-  { id: 'goldrain', name: '金币雨',   icon: '💰', desc: '天降金币！' },
   { id: 'surge',    name: '怪物潮',   icon: '🌊', desc: '下一波怪物 +2，通关奖励翻倍' },
   { id: 'frenzy',   name: '狂热',     icon: '🔥', desc: '下一波全体伤害 +30%' },
   { id: 'merchant', name: '神秘商人', icon: '🧙', desc: '花 30 金币随机获得一个稀有球球' },
@@ -411,8 +407,7 @@ export function rollMapEvent(rng) {
 export const MERGE_BONUS_EVERY = 3;
 export function mergeBonus(mergeIndex, rng) {
   if (mergeIndex <= 0 || mergeIndex % MERGE_BONUS_EVERY !== 0) return null;
-  const kind = ['gold', 'sp', 'block'][Math.floor(rng() * 3)];
-  if (kind === 'gold') return { kind, gold: 10 + Math.floor(rng() * 11) };
+  const kind = ['sp', 'block'][Math.floor(rng() * 2)];
   if (kind === 'sp') return { kind, sp: 8 + Math.floor(rng() * 9) };
   return { kind };
 }
@@ -433,7 +428,6 @@ export function simulateGacha(deck, rng, n = 100) {
 // ---------- 局内升级三选一（2026-12-06 P0）：每波通关三选一，整局可叠 ----------
 export const UPGRADE_POOL = [
   { id: 'dmg',   name: '磨刀霍霍', icon: '⚔️', desc: '全体方块伤害 +15%' },
-  { id: 'gold',  name: '生财有道', icon: '💰', desc: '金币获取 +20%' },
   { id: 'cd',    name: '热血沸腾', icon: '🔥', desc: '方块出手冷却 -12%' },
   { id: 'speed', name: '疾风弹珠', icon: '💨', desc: '弹珠速度 +8%，撞塔更频繁' },
   { id: 'life',  name: '坚壁清野', icon: '🛡️', desc: '生命上限 +3 并回复 3 点' },
@@ -451,10 +445,9 @@ export function offerUpgrades(rng, n = 3) {
 export const SP_MAX = 100, SP_PER_FIRE = 1;
 export const SKILLS = {
   bolt: { id: 'bolt', name: '雷击', icon: '⚡', cost: 25, desc: '雷劈血量最高的怪' },
-  coin: { id: 'coin', name: '征敛', icon: '💰', cost: 20, desc: '立即获得 25 金币' },
   heal: { id: 'heal', name: '复苏', icon: '❤️', cost: 40, desc: '回复 5 点生命' },
 };
-export const SKILL_COIN_GOLD = 25, SKILL_HEAL_AMOUNT = 5;
+export const SKILL_HEAL_AMOUNT = 5;
 export function skillBoltDamage(wave) { return 50 + 5 * wave; }
 
 // ---------- BOSS阶段机制（2026-12-06 P0）：血量66%/33%两道阈值，跨线狂暴 ----------
@@ -496,18 +489,15 @@ function nearestMonster(monsters, block) {
   return best;
 }
 
-// opts：羁绊与局内升级加成 {dmgMult, effectMult, goldMult, healMult, splashAdd}，全部可省略；
+// opts：羁绊与局内升级加成 {dmgMult, effectMult, healMult, splashAdd}，全部可省略；
 // 遗物加成（2026-12-06 P1）：critChance+rng（暴击）、chainAdd（雷神连锁+）、frostAdd（减速增强）
 export function fireBlock(block, monsters, opts = {}) {
   const t = BLOCK_TYPES[block.type];
   const ev = [];
-  if (t.gold) {
-    ev.push({ kind: 'gold', gold: Math.round(t.gold * block.star * (opts.goldMult || 1)), cell: block });
-  }
   if (t.heal) {
     ev.push({ kind: 'heal', amount: Math.round(t.heal * block.star * (opts.healMult || 1)), cell: block });
+    return ev; // 纯辅助球不出手
   }
-  if (t.gold || t.heal) return ev; // 纯辅助球不出手
   const dmg = Math.round(blockDamage(block.type, block.star) * (opts.dmgMult || 1));
   // 暴击（致命一击遗物）：主目标伤害翻倍
   const critRoll = () => (opts.critChance && opts.rng && opts.rng() < opts.critChance ? 2 : 1);
@@ -586,7 +576,6 @@ export function fireBlock(block, monsters, opts = {}) {
       }
       if (t.vulnF) { m.vulnF = Math.max(m.vulnF || 0, t.vulnF); m.vulnT = Math.max(m.vulnT || 0, (t.vulnDur || 3) * (opts.effectMult || 1)); }
       if (t.lifesteal) ev.push({ kind: 'heal', amount: Math.round(t.lifesteal * block.star), cell: block });
-      if (m.hp <= 0 && t.goldSteal) ev.push({ kind: 'killgold', gold: Math.round(t.goldSteal * block.star), cell: block });
       ev.push({ kind: 'hit', target: m, dmg: d, crit: cm > 1, fx: block.type });
     };
     if (t.splashR) {

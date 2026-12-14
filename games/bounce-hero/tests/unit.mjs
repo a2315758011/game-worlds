@@ -109,7 +109,7 @@ console.log('== 物理 ==');
 console.log('== 合成 ==');
 ok(canMerge({ type: 'archer', star: 1 }, { type: 'archer', star: 1 }), '同型同星可合成');
 ok(!canMerge({ type: 'archer', star: 1 }, { type: 'archer', star: 2 }), '不同星不可合成');
-ok(!canMerge({ type: 'archer', star: 1 }, { type: 'bag', star: 1 }), '不同型不可合成');
+ok(!canMerge({ type: 'archer', star: 1 }, { type: 'ice', star: 1 }), '不同型不可合成');
 ok(!canMerge({ type: 'thor', star: 3 }, { type: 'thor', star: 3 }), '满星不可再合成');
 
 console.log('== 状态效果 ==');
@@ -204,14 +204,6 @@ console.log('== 方块攻击 ==');
   eq(a.hp, 100 - Math.round(blockDamage('thor', 1) * 0.6), '连锁伤害60%');
   eq(c.hp, 100, '第3近的怪不受影响');
 }
-{
-  // 钱袋产金
-  const bl = { col: 2, row: 5, type: 'bag', star: 1, cd: 0 };
-  const ev = fireBlock(bl, []);
-  eq(ev[0].kind, 'gold', '钱袋产金币事件');
-  eq(ev[0].gold, 4, '钱袋1星产4金');
-}
-
 console.log('== 常量边界 ==');
 eq(COLS, 5, '场地5列');
 eq(ROWS, 6, '场地6行');
@@ -397,7 +389,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P0：职业羁绊 ==
 {
   console.log('\n== 职业羁绊 ==');
-  const blocks = [{ type: 'archer' }, { type: 'missile' }, { type: 'ice' }, { type: 'bag' }];
+  const blocks = [{ type: 'archer' }, { type: 'missile' }, { type: 'ice' }, { type: 'medic' }];
   const n = classCounts(blocks);
   eq(n.ranger, 2, '游侠计数=2');
   eq(n.mage, 1, '法师计数=1');
@@ -409,15 +401,12 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   near(synergyOpts({ ranger: 0, mage: 2, warrior: 0, support: 0 }).effectMult, 1.5, 1e-9, '法师2效果持续×1.5');
   near(synergyOpts({ ranger: 0, mage: 4, warrior: 0, support: 0 }).effectMult, 2, 1e-9, '法师4效果持续×2');
   ok(synergyOpts({ ranger: 0, mage: 0, warrior: 2, support: 0 }).splashAdd === 0.6, '战士2溅射+0.6');
-  near(synergyOpts({ ranger: 0, mage: 0, warrior: 0, support: 2 }).goldMult, 1.4, 1e-9, '辅助2金币×1.4');
+  near(synergyOpts({ ranger: 0, mage: 0, warrior: 0, support: 2 }).healMult, 1.4, 1e-9, '辅助2治疗×1.4（金币加成已移除）');
   // 羁绊经 fireBlock 生效
   const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
   const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   fireBlock(bl, [m], { dmgMult: 1.1 });
   eq(m.hp, 100 - Math.round(6 * 1.1), '羁绊伤害经fireBlock生效（6×1.1≈7）');
-  const bag = { col: 2, row: 5, type: 'bag', star: 1, cd: 0 };
-  const evG = fireBlock(bag, [], { goldMult: 1.4 });
-  eq(evG[0].gold, Math.round(4 * 1.4), '辅助羁绊放大钱袋产出');
   const ice = { col: 1, row: 5, type: 'ice', star: 1, cd: 0 };
   const mi = { col: 1, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   fireBlock(ice, [mi], { effectMult: 1.5 });
@@ -431,7 +420,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P0：五球阵容抽卡 ==
 {
   console.log('\n== 五球阵容抽卡 ==');
-  const deck = ['archer', 'bag', 'cannon', 'ice', 'poison']; // 无史诗
+  const deck = ['archer', 'cannon', 'ice', 'poison', 'medic']; // 无史诗
   const rng = createRng(21);
   let inDeck = true, noEpic = true;
   for (let i = 0; i < 500; i++) {
@@ -445,7 +434,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   const g2 = rollGacha(createRng(7));
   ok(RARITY_TIERS[g2.rarity].includes(g2.type), '不传阵容时按原稀有度分层抽卡');
   // 全史诗阵容：只出史诗
-  const epicDeck = ['thor', 'missile', 'archer', 'bag', 'cannon'];
+  const epicDeck = ['thor', 'missile', 'archer', 'ice', 'cannon'];
   const g3 = rollGacha(createRng(5), epicDeck);
   ok(epicDeck.includes(g3.type), '阵容抽卡返回合法类型');
 }
@@ -475,7 +464,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P0：局内升级三选一 ==
 {
   console.log('\n== 局内升级三选一 ==');
-  eq(UPGRADE_POOL.length, 7, '升级池共7种');
+  eq(UPGRADE_POOL.length, 6, '升级池共6种（生财有道已移除）');
   ok(new Set(UPGRADE_POOL.map(u => u.id)).size === UPGRADE_POOL.length, '升级ID不重复');
   const rng = createRng(9);
   for (let i = 0; i < 50; i++) {
@@ -492,7 +481,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   eq(SP_MAX, 100, 'SP上限100');
   eq(skillBoltDamage(1), 55, '雷击第1波伤害55');
   eq(skillBoltDamage(10), 100, '雷击第10波伤害100');
-  ok(SKILLS.bolt.cost === 25 && SKILLS.coin.cost === 20 && SKILLS.heal.cost === 40, '三技能费用25/20/40');
+  ok(SKILLS.bolt.cost === 25 && SKILLS.heal.cost === 40, '技能费用25/40（征敛已移除）');
 }
 
 // == 2026-12-06 P0：BOSS阶段 ==
@@ -510,7 +499,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P1：遗物系统 ==
 {
   console.log('\n== 遗物系统 ==');
-  ok(RELICS.length >= 8, `遗物池至少8件（实际${RELICS.length}）`);
+  ok(RELICS.length >= 6, `遗物池至少6件（两件金币遗物已移除，实际${RELICS.length}）`);
   ok(new Set(RELICS.map(r => r.id)).size === RELICS.length, '遗物ID不重复');
   const rng = createRng(13);
   const offer = offerRelics(rng, [], 3);
@@ -594,8 +583,8 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P1：地图事件 ==
 {
   console.log('\n== 地图事件 ==');
-  ok(MAP_EVENTS.length === 4, '地图事件共4种');
-  ok(new Set(MAP_EVENTS.map(e => e.id)).size === 4, '事件ID不重复');
+  ok(MAP_EVENTS.length === 3, '地图事件共3种（金币雨已移除）');
+  ok(new Set(MAP_EVENTS.map(e => e.id)).size === 3, '事件ID不重复');
   const rng = createRng(43);
   let fired = 0;
   const N = 4000;
@@ -649,7 +638,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   console.log('\n== 多人BOSS与阵容模拟器 ==');
   ok(COOP_BOSS_HP_MULT > 1, '合作BOSS血量加成>1');
   ok(COOP_BOSS_GOLD > 0, '合作BOSS击杀有金币奖励');
-  const deck = ['archer', 'bag', 'cannon', 'ice', 'poison'];
+  const deck = ['archer', 'cannon', 'ice', 'poison', 'medic'];
   const dist = simulateGacha(deck, createRng(53), 500);
   const total = Object.values(dist).reduce((s, c) => s + c, 0);
   eq(total, 500, '模拟抽卡总数=500');
@@ -687,10 +676,10 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-07：球池扩容到30球与新行为键 ==
 {
   console.log('\n== 30球池完整性 ==');
-  eq(Object.keys(BLOCK_TYPES).length, 30, '球池总数=30');
+  eq(Object.keys(BLOCK_TYPES).length, 27, '球池总数=27（钱袋/招财猫/商人已移除）');
   const all = RARITY_TIERS.flat();
-  eq(all.length, 30, '稀有度池总数=30');
-  ok(new Set(all).size === 30, '稀有度池无重复');
+  eq(all.length, 27, '稀有度池总数=27');
+  ok(new Set(all).size === 27, '稀有度池无重复');
   ok(Object.keys(BLOCK_TYPES).every(id => all.includes(id)), '每种球都进了稀有度池');
   for (const [id, t] of Object.entries(BLOCK_TYPES)) {
     ok(RARITY_TIERS[t.rarity].includes(id), `${t.name} 在自己的稀有度池`);
@@ -793,11 +782,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   eq(m.hp, 100 - Math.round(6 * 1.15), '战鼓光环经fireBlock放大伤害');
 }
 {
-  console.log('\n== 新行为键：击杀加金（招财猫）与燃烧（火苗） ==');
-  const cat = { col: 2, row: 5, type: 'cat', star: 1, cd: 0 };
-  const evG = fireBlock(cat, []);
-  eq(evG[0].kind, 'gold', '招财猫被撞产金');
-  eq(evG[0].gold, 3, '招财猫1星产3金');
+  console.log('\n== 新行为键：燃烧（火苗） ==');
   const bl = { col: 2, row: 5, type: 'flame', star: 1, cd: 0 };
   const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   fireBlock(bl, [m]);
@@ -820,7 +805,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   console.log('\n== 新球：辅助双效果（妖精/修女/商人） ==');
   const fairy = { col: 2, row: 5, type: 'fairy', star: 1, cd: 0 };
   const ev = fireBlock(fairy, []);
-  ok(ev.some(e => e.kind === 'gold' && e.gold === 2), '妖精被撞产2金');
+  ok(!ev.some(e => e.kind === 'gold'), '妖精不再产金（2026-12-14 移除经济卡）');
   ok(ev.some(e => e.kind === 'heal' && e.amount === 2), '妖精被撞回2血');
   const nun = { col: 2, row: 5, type: 'nun', star: 1, cd: 0 };
   const ev2 = fireBlock(nun, []);
