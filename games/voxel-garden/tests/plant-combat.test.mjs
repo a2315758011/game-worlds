@@ -36,3 +36,37 @@ test('multiple same-lane shooters emit distinct projectile snapshots', () => {
   assert.deepEqual(shots.map((event) => event.projectile.id), [1, 2]);
   assert.ok(shots.every((event) => event.projectile.row === 2));
 });
+test('chomper visibly winds up before killing its target', () => {
+  const game = new Game({ tutorial: false, rng: () => 0.5 });
+  const plant = game.plant('chomper', 2, 3);
+  const zombie = game.spawnZombie('normal', 2);
+  zombie.x = 4.4;
+
+  runTicks(game, 10);
+  assert.ok(game.zombies.includes(zombie), 'target must remain alive during the windup');
+  assert.ok(plant.chompWindup > 0, 'windup state must be active before the bite');
+  assert.equal(plant.chewing, 0);
+
+  runTicks(game, 40);
+  assert.ok(!game.zombies.includes(zombie), 'target is eaten only after the windup completes');
+  assert.ok(plant.chewing > 0, 'successful bite must enter the chewing cooldown');
+  const eaten = game.events.find((event) => event.type === 'zombieDied' && event.id === zombie.id);
+  assert.equal(eaten?.eaten, true);
+  assert.equal(eaten?.plantId, plant.id);
+});
+
+test('chomper cancels its windup if the locked target disappears', () => {
+  const game = new Game({ tutorial: false, rng: () => 0.5 });
+  const plant = game.plant('chomper', 2, 3);
+  const zombie = game.spawnZombie('normal', 2);
+  zombie.x = 4.4;
+
+  runTicks(game, 4);
+  assert.ok(plant.chompWindup > 0);
+  game.zombies.splice(game.zombies.indexOf(zombie), 1);
+  runTicks(game, 2);
+
+  assert.equal(plant.chompWindup, 0);
+  assert.equal(plant.chompTargetId, null);
+  assert.equal(plant.chewing, 0);
+});
