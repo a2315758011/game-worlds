@@ -163,6 +163,28 @@ const dragFall = await page.evaluate(() => {
 });
 ok(dragFall, '半空阳光拖动划过可收');
 
+/* 回归：最后一波清完才判胜（赢时场上不得有活僵尸） */
+await page.evaluate(() => {
+  const g = window.__vg.game;
+  g.sun = 9999;
+  for (let r = 0; r < 5; r++) g.plant('peashooter', r, 2);
+  // 直接把波次推到最后一波打完的临界状态：标记最后一波已进场并留一只活僵尸
+  g.finalWaveStarted = true;
+  g.waveSpawning = null;
+  g.spawnZombie('normal', 1);
+});
+await page.waitForTimeout(2500);
+ok(await page.evaluate(() => window.__vg.game.state) === 'playing', '最后一波还有活僵尸时不判胜');
+await page.evaluate(() => {
+  const g = window.__vg.game;
+  for (const z of g.zombies) z.hp = 1;
+  // 用豌豆自然击杀太慢，直接走核心扣血：模拟集火打死
+  for (const z of g.zombies) { z.hp = 0; }
+  g.zombies.length = 0;
+});
+await page.waitForTimeout(800);
+ok(await page.evaluate(() => window.__vg.game.state) === 'won', '清完最后一波僵尸后判胜');
+
 console.log(`\n${pass} 通过, ${fail} 失败`);
 await browser.close();
 if (fail > 0) process.exit(1);

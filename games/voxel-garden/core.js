@@ -168,6 +168,7 @@ class Game {
     this.mowers = Array.from({ length: GRID_ROWS }, () => ({ used: false, active: false, x: -0.7 }));
     this.cardCooldowns = {};   // type -> 剩余秒
     this.waveIndex = -1;       // 当前波（-1 表示还没开始）
+    this.finalWaveStarted = false; // 最后一波已全部进场（清完场上僵尸才判胜）
     this.waveTimer = this.level.firstDelay;
     this.waveSpawning = null;  // {queue:[{type,delay}], t}
     this.preWave = 0;          // 开波前停顿倒计时（秒）
@@ -384,6 +385,8 @@ class Game {
           if (this.preWave <= 0) { this.preWave = 0; this.startWave(); }
         }
       }
+      // 最后一波已进场且场上僵尸清零：这才算守住了
+      if (this.finalWaveStarted && !this.waveSpawning && this.zombies.length === 0) this.win();
     }
 
     // 情境提示：第一波僵尸逼近而场上没有射手
@@ -546,8 +549,13 @@ class Game {
   win() { this.state = 'won'; this.emit('gameOver', { win: true, kills: this.kills, time: this.time, sunSpent: this.sunSpent }); }
 
   startWave() {
+    if (this.finalWaveStarted) return; // 最后一波已进场，不再空转加波
     this.waveIndex++;
-    if (this.waveIndex >= this.level.waves.length) { this.win(); return; }
+    if (this.waveIndex >= this.level.waves.length) {
+      // 最后一波已全部进场：等场上僵尸清零再判胜，不再立刻赢（用户试玩反馈）
+      this.finalWaveStarted = true;
+      return;
+    }
     const wave = this.level.waves[this.waveIndex];
     this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z })), t: 0 };
     this.waveTimer = this.level.waveBreak;
@@ -574,7 +582,7 @@ class Game {
   completeTutorial() { this.finishTutorial(false); }
 
   progress() {
-    return { wave: Math.max(0, this.waveIndex + 1), total: this.level.waves.length };
+    return { wave: Math.min(this.waveIndex + 1, this.level.waves.length), total: this.level.waves.length };
   }
 }
 
