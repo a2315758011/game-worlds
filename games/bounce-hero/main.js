@@ -6,7 +6,7 @@ import {
   rollGacha, stepBall, launchBall, canMerge, mergeResult, tickMonsterEffects, fireBlock,
   BALL_SPEED, auraOpts,
   classCounts, synergyOpts, offerUpgrades, UPGRADE_POOL,
-  SP_MAX, SP_PER_FIRE, SKILLS, SKILL_HEAL_AMOUNT, skillBoltDamage,
+  SP_MAX, SP_PER_FIRE, SKILLS, skillBoltDamage,
   FRAG_UNLOCK_COST, FRAG_NAMES, fragTierForWave, fragTierOfCard,
   bossPhase, BOSS_ENRAGE_SPEED,
   validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
@@ -74,7 +74,7 @@ function loadDeck() {
     const d = JSON.parse(localStorage.getItem(DECK_KEY));
     if (Array.isArray(d) && d.length === DECK_SIZE && d.every(t => BLOCK_TYPES[t])) return d;
   } catch (e) {}
-  return ['archer', 'cannon', 'ice', 'poison', 'medic'];
+  return ['archer', 'cannon', 'ice', 'poison', 'frost'];
 }
 function writeDeck() { try { localStorage.setItem(DECK_KEY, JSON.stringify(G.deck)); } catch (e) {} }
 
@@ -356,10 +356,6 @@ function castSkill(id) {
     lightning({ col: top.col, row: MR() - 1 }, top);
     // 合作模式队友端：伤害由房主对共享怪物结算
     if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'skill', id: 'bolt' });
-  } else if (id === 'heal') {
-    G.sp -= sk.cost;
-    G.life = Math.min(G.lifeMax, G.life + SKILL_HEAL_AMOUNT);
-    floatText(MC() / 2, MR() / 2, `+${SKILL_HEAL_AMOUNT}❤️`, '#34d399');
   }
   SFX.merge();
   updateHud();
@@ -753,7 +749,7 @@ function updateMonsters(dt) {
         if (arrived) {
           G.monsters.splice(i, 1);
           if (m.hp <= 0) continue; // 已被打死的怪不再扣血（殉爆溅射误伤）
-          G.life -= ENEMY_TYPES[m.etype]?.leakDmg || 1;
+          G.life -= Math.max(1, Math.round(m.hp)); // 2026-12-14 用户定：漏怪按剩余血量扣血
           G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
           SFX.leak();
           flashRed();
@@ -786,13 +782,6 @@ function updateMonsters(dt) {
       G.gold += Math.round(killGold(G.wave));
       burst(m.col + 0.5, Math.max(0.2, m.y), m.boss ? '#f43f5e' : '#f97316', m.boss ? 26 : 10);
       SFX.gold();
-      // 嗜血图腾遗物（2026-12-06 P1）：每杀5只回1血
-      G.vampCount++;
-      if (G.relics.includes('vampire') && G.vampCount >= 5) {
-        G.vampCount = 0;
-        G.life = Math.min(G.lifeMax, G.life + 1);
-        floatText(m.col, Math.max(0.3, m.y), '+1❤️', '#34d399');
-      }
       // 殉爆火药遗物（2026-12-06 P1）：死亡溅射
       if (G.relics.includes('bomb')) {
         const bd = 8 + 2 * G.wave;
@@ -820,7 +809,7 @@ function updateMonsters(dt) {
     if (!G.cmap && m.y >= ROWS + 0.3) {
       G.monsters.splice(i, 1);
       if (m.hp <= 0) continue; // 已被打死的怪不再扣血
-      G.life -= ENEMY_TYPES[m.etype]?.leakDmg || 1;
+      G.life -= Math.max(1, Math.round(m.hp)); // 2026-12-14 用户定：漏怪按剩余血量扣血
       G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
       SFX.leak();
       flashRed();
@@ -942,11 +931,7 @@ function loop(now) {
           // 合作模式队友端：出手事件报给房主，由房主对共享怪物结算伤害
           if (G.mp.coop && !G.mp.isHost) mpSend({ t: 'fire', col: bl.col, row: bl.row, type: bl.type, star: bl.star });
           for (const f of fxs) {
-            if (f.kind === 'heal') {
-              G.life = Math.min(G.lifeMax, G.life + f.amount);
-              SFX.gold();
-              floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
-            } else if (f.kind === 'hit') {
+            if (f.kind === 'hit') {
               SFX.hit();
               const m = f.target;
               m.hitT = 0.12;
@@ -1701,7 +1686,12 @@ function resetGame() {
   } else {
     for (let i = 0; i < START_BALLS; i++) G.balls.push(buffedLaunch(G.rng));
   }
-  // 开局不再默认送弓手（2026-12-12 用户反馈「这个不要默出现」）：所有模式开局空场，塔全靠抽卡
+  // 开局送5个白球（2026-12-14 用户定）：从阵容内的白卡层随机送5颗上場
+  const whitePool = RARITY_TIERS[0].filter(t => G.deck.includes(t));
+  for (let i = 0; i < 5; i++) {
+    const type = whitePool.length ? whitePool[Math.floor(G.rng() * whitePool.length)] : RARITY_TIERS[0][0];
+    placeCard({ type, rarity: 0, star: 1 });
+  }
   G.reposT = 0;
   updateHud();
 }
@@ -2338,11 +2328,6 @@ function coopHostApplyFire(msg) {
   syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
   const fxs = fireBlock(bl, G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
-    if (f.kind === 'heal') {
-      G.life = Math.min(START_LIFE, G.life + f.amount);
-      floatText(bl.col + 0.5, bl.row, `+${f.amount}❤️`, '#34d399');
-      continue;
-    }
     if (f.kind === 'hit') {
       const m = f.target; m.hitT = 0.12;
       if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);

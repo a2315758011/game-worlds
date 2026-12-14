@@ -173,12 +173,12 @@ console.log('== 方块攻击 ==');
   eq(blockDamage('missile', 1), 12, '导弹1星伤害12');
 }
 {
-  // 医疗站：回血事件，不攻击
-  const bl = { col: 2, row: 5, type: 'medic', star: 2, cd: 0 };
+  // 巨锤：命中眩晕（医疗站已移除 2026-12-14）
+  const bl = { col: 2, row: 5, type: 'hammer', star: 2, cd: 0 };
   const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   const ev = fireBlock(bl, [m]);
-  ok(ev.length === 1 && ev[0].kind === 'heal' && ev[0].amount === 2, '医疗站2星回复2点生命');
-  eq(m.hp, 100, '医疗站不造成伤害');
+  ok(m.stunT > 0, '巨锤2星命中眩晕0.8秒');
+  ok(m.hp < 100, '巨锤造成伤害');
 }
 {
   // 炮手溅射
@@ -389,7 +389,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P0：职业羁绊 ==
 {
   console.log('\n== 职业羁绊 ==');
-  const blocks = [{ type: 'archer' }, { type: 'missile' }, { type: 'ice' }, { type: 'medic' }];
+  const blocks = [{ type: 'archer' }, { type: 'missile' }, { type: 'ice' }, { type: 'drummer' }];
   const n = classCounts(blocks);
   eq(n.ranger, 2, '游侠计数=2');
   eq(n.mage, 1, '法师计数=1');
@@ -401,7 +401,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   near(synergyOpts({ ranger: 0, mage: 2, warrior: 0, support: 0 }).effectMult, 1.5, 1e-9, '法师2效果持续×1.5');
   near(synergyOpts({ ranger: 0, mage: 4, warrior: 0, support: 0 }).effectMult, 2, 1e-9, '法师4效果持续×2');
   ok(synergyOpts({ ranger: 0, mage: 0, warrior: 2, support: 0 }).splashAdd === 0.6, '战士2溅射+0.6');
-  near(synergyOpts({ ranger: 0, mage: 0, warrior: 0, support: 2 }).healMult, 1.4, 1e-9, '辅助2治疗×1.4（金币加成已移除）');
+  ok(synergyOpts({ ranger: 0, mage: 0, warrior: 0, support: 2 }).healMult === undefined, '辅助羁绊治疗加成已移除（2026-12-14）');
   // 羁绊经 fireBlock 生效
   const bl = { col: 2, row: 5, type: 'archer', star: 1, cd: 0 };
   const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
@@ -420,7 +420,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P0：五球阵容抽卡 ==
 {
   console.log('\n== 五球阵容抽卡 ==');
-  const deck = ['archer', 'cannon', 'ice', 'poison', 'medic']; // 无史诗
+  const deck = ['archer', 'cannon', 'ice', 'poison', 'frost']; // 无史诗
   const rng = createRng(21);
   let inDeck = true, noEpic = true;
   for (let i = 0; i < 500; i++) {
@@ -481,7 +481,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   eq(SP_MAX, 100, 'SP上限100');
   eq(skillBoltDamage(1), 55, '雷击第1波伤害55');
   eq(skillBoltDamage(10), 100, '雷击第10波伤害100');
-  ok(SKILLS.bolt.cost === 25 && SKILLS.heal.cost === 40, '技能费用25/40（征敛已移除）');
+  ok(SKILLS.bolt.cost === 25 && SKILLS.heal === undefined, '技能费用25，复苏技能已移除（2026-12-14）');
 }
 
 // == 2026-12-06 P0：BOSS阶段 ==
@@ -499,7 +499,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-06 P1：遗物系统 ==
 {
   console.log('\n== 遗物系统 ==');
-  ok(RELICS.length >= 6, `遗物池至少6件（两件金币遗物已移除，实际${RELICS.length}）`);
+  ok(RELICS.length >= 5, `遗物池至少5件（金币与嗜血图腾遗物已移除，实际${RELICS.length}）`);
   ok(new Set(RELICS.map(r => r.id)).size === RELICS.length, '遗物ID不重复');
   const rng = createRng(13);
   const offer = offerRelics(rng, [], 3);
@@ -566,7 +566,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   console.log('\n== 分支进化 ==');
   const rng = createRng(41);
   // 稀有度1层有4种：进化任一种都给2个分支
-  for (const t of ['cannon', 'ice', 'poison', 'medic']) {
+  for (const t of ['cannon', 'ice', 'poison', 'frost']) {
     const opts = evolveOptions(t, rng);
     eq(opts.length, 2, `${t} 进化分支=2`);
     ok(!opts.includes(t), '分支不含原类型');
@@ -638,7 +638,7 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   console.log('\n== 多人BOSS与阵容模拟器 ==');
   ok(COOP_BOSS_HP_MULT > 1, '合作BOSS血量加成>1');
   ok(COOP_BOSS_GOLD > 0, '合作BOSS击杀有金币奖励');
-  const deck = ['archer', 'cannon', 'ice', 'poison', 'medic'];
+  const deck = ['archer', 'cannon', 'ice', 'poison', 'frost'];
   const dist = simulateGacha(deck, createRng(53), 500);
   const total = Object.values(dist).reduce((s, c) => s + c, 0);
   eq(total, 500, '模拟抽卡总数=500');
@@ -676,10 +676,10 @@ console.log('== 方块攻击：自定义地图小数列 ==');
 // == 2026-12-07：球池扩容到30球与新行为键 ==
 {
   console.log('\n== 30球池完整性 ==');
-  eq(Object.keys(BLOCK_TYPES).length, 27, '球池总数=27（钱袋/招财猫/商人已移除）');
+  eq(Object.keys(BLOCK_TYPES).length, 23, '球池总数=23（钱袋/招财猫/商人/医疗站/修女/妖精/吸血蝠已移除）');
   const all = RARITY_TIERS.flat();
-  eq(all.length, 27, '稀有度池总数=27');
-  ok(new Set(all).size === 27, '稀有度池无重复');
+  eq(all.length, 23, '稀有度池总数=23');
+  ok(new Set(all).size === 23, '稀有度池无重复');
   ok(Object.keys(BLOCK_TYPES).every(id => all.includes(id)), '每种球都进了稀有度池');
   for (const [id, t] of Object.entries(BLOCK_TYPES)) {
     ok(RARITY_TIERS[t.rarity].includes(id), `${t.name} 在自己的稀有度池`);
@@ -744,13 +744,6 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   eq(a.hp, 100, '第3近目标不受影响');
 }
 {
-  console.log('\n== 新行为键：吸血（吸血蝠） ==');
-  const bl = { col: 2, row: 5, type: 'vampire', star: 2, cd: 0 };
-  const m = { col: 2, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
-  const ev = fireBlock(bl, [m]);
-  ok(ev.some(e => e.kind === 'heal' && e.amount === 2), '吸血蝠2星命中回2血');
-}
-{
   console.log('\n== 新行为键：易伤（破甲） ==');
   const bl = { col: 2, row: 5, type: 'saber', star: 1, cd: 0 };
   const m = { col: 2, y: 3, hp: 1000, maxHp: 1000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
@@ -800,16 +793,6 @@ console.log('== 方块攻击：自定义地图小数列 ==');
   const m = { col: 1, y: 3, hp: 100, maxHp: 100, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0 };
   fireBlock(ice, [m]);
   ok(Math.abs(m.slowF - 0.35) < 1e-9, '寒霜命中减速65%');
-}
-{
-  console.log('\n== 新球：辅助双效果（妖精/修女/商人） ==');
-  const fairy = { col: 2, row: 5, type: 'fairy', star: 1, cd: 0 };
-  const ev = fireBlock(fairy, []);
-  ok(!ev.some(e => e.kind === 'gold'), '妖精不再产金（2026-12-14 移除经济卡）');
-  ok(ev.some(e => e.kind === 'heal' && e.amount === 2), '妖精被撞回2血');
-  const nun = { col: 2, row: 5, type: 'nun', star: 1, cd: 0 };
-  const ev2 = fireBlock(nun, []);
-  eq(ev2[0].amount, 2, '修女被撞回2血');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
