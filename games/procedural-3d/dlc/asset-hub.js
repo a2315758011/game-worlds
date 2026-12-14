@@ -188,7 +188,7 @@ function renderUnlock(body) {
     + '<div style="font-size:34px">🔐</div>'
     + '<div style="font-size:13px;font-weight:700;color:#40536a;margin:8px 0 4px">输入接入秘钥</div>'
     + '<div style="font-size:11px;color:#8aa0ae;margin-bottom:12px">秘钥由仓库管理员发放，输对一次本机长期有效</div>'
-    + '<input id="hubKeyIn" type="text" placeholder="输入秘钥" style="width:82%;padding:8px 10px;border-radius:8px;border:1px solid #cbd5dd;font-size:13px;text-align:center">'
+    + '<input id="hubKeyIn" type="text" maxlength="6" placeholder="输入6位秘钥" style="width:82%;padding:8px 10px;border-radius:8px;border:1px solid #cbd5dd;font-size:13px;text-align:center">'
     + '<div><button id="hubKeyGo" type="button" style="margin-top:10px;padding:7px 26px;border-radius:9px;border:1px solid #68c879;background:#79d887;color:#fff;font-weight:700;cursor:pointer;font-size:13px">开通</button></div></div>';
   const go = async () => {
     const v = body.querySelector('#hubKeyIn').value.trim();
