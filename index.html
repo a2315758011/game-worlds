@@ -515,7 +515,12 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
       <div class="modal-actions"><button type="button" class="cancel" id="accDoRegister">注册</button><button type="button" class="ok" id="accDoLogin">登录</button></div>
     </div>
     <div class="modal-actions" id="accUserActions" style="display:none"><button type="button" class="cancel" id="accLogout">退出登录</button></div>
-    <div class="modal-actions"><button type="button" class="cancel" id="accClose">关闭</button></div>
+    <div id="accAdminBox" style="display:none">
+      <label>账号名<input id="accAdminUser" type="text" maxlength="16" placeholder="要建号或重置的账号名" autocomplete="off"></label>
+      <label>密码<input id="accAdminPass" type="password" placeholder="新密码，至少6位" autocomplete="off"></label>
+      <div class="modal-actions"><button type="button" class="cancel" id="accAdminCreate">建号</button><button type="button" class="ok" id="accAdminReset">重置密码</button></div>
+    </div>
+    <div class="modal-actions"><button type="button" class="cancel" id="accAdminToggle">🔑 管理员入口</button><button type="button" class="cancel" id="accClose">关闭</button></div>
   </div>
 </div>
 <script>
@@ -608,16 +613,23 @@ async function accGetUser(name){
   const arr=await res.json();
   return arr[0]||null;
 }
+async function accInsert(name,pass){
+  const salt=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const hash=await sha256hex(salt+pass);
+  const res=await fetch(SUPA_URL+"/rest/v1/accounts",{method:"POST",headers:supaHeaders({"Content-Type":"application/json",Prefer:"return=minimal"}),body:JSON.stringify([{username:name,salt,hash,created:new Date().toISOString().slice(0,10)}])});
+  if(!res.ok)throw new Error("保存失败，请稍后再试");
+}
+async function accAdminResetPw(name,pass,adminPw){
+  const res=await fetch(SUPA_URL+"/rest/v1/rpc/admin_reset_password",{method:"POST",headers:supaHeaders({"Content-Type":"application/json"}),body:JSON.stringify({p_username:name,p_new_password:pass,p_admin_password:adminPw})});
+  if(!res.ok)throw new Error("重置失败，请检查管理员密码后重试");
+}
 async function accRegister(name,pass){
   if(!supaReady())throw new Error("注册通道即将开放，敬请期待");
   if(!accCheckName(name))throw new Error("用户名要2-16位，中文、字母、数字或下划线");
   if(pass.length<6)throw new Error("密码至少6位");
   const dup=await accGetUser(name);
   if(dup)throw new Error("这个用户名已经被注册了");
-  const salt=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,"0")).join("");
-  const hash=await sha256hex(salt+pass);
-  const res=await fetch(SUPA_URL+"/rest/v1/accounts",{method:"POST",headers:supaHeaders({"Content-Type":"application/json",Prefer:"return=minimal"}),body:JSON.stringify([{username:name,salt,hash,created:new Date().toISOString().slice(0,10)}])});
-  if(!res.ok)throw new Error("注册失败，请稍后再试");
+  await accInsert(name,pass);
 }
 async function accLogin(name,pass){
   if(!supaReady())throw new Error("登录通道即将开放，敬请期待");
@@ -657,6 +669,61 @@ document.getElementById("accDoLogin").addEventListener("click",async()=>{
   }catch(e){accShowMsg(e.message||"登录失败，请检查网络后重试");}
   done();
 });
+// —— 管理员入口（内测）：建号 / 重置密码，密码统一加密存云端 ——
+const ADMIN_ID="__admin__";
+let adminUnlocked=false, adminPwSaved="";
+const accAdminBox=document.getElementById("accAdminBox");
+const accAdminUser=document.getElementById("accAdminUser");
+const accAdminPass=document.getElementById("accAdminPass");
+async function accAdminVerify(pw){
+  if(!supaReady())throw new Error("通道即将开放，敬请期待");
+  if(!pw)throw new Error("先输入管理员密码");
+  const u=await accGetUser(ADMIN_ID);
+  if(!u){
+    await accInsert(ADMIN_ID,pw);
+    return "管理员密码已设置，下次输入这个密码进入";
+  }
+  const hash=await sha256hex(u.salt+pw);
+  if(hash!==u.hash)throw new Error("管理员密码不对");
+  return "";
+}
+document.getElementById("accAdminToggle").addEventListener("click",async()=>{
+  accMsg.style.display="none";
+  const pw=prompt("输入管理员密码（第一次输入即设为管理员密码）：");
+  if(pw===null)return;
+  try{
+    const msg=await accAdminVerify(pw);
+    adminUnlocked=true;
+    adminPwSaved=pw;
+    accAdminBox.style.display="block";
+    if(msg)accShowMsg(msg);
+  }catch(e){accShowMsg(e.message||"管理员验证失败");}
+});
+async function accAdminWrite(mode){
+  accMsg.style.display="none";
+  if(!adminUnlocked){accShowMsg("先点「管理员入口」验证");return;}
+  const name=accAdminUser.value.trim(),pass=accAdminPass.value;
+  if(!accCheckName(name)){accShowMsg("用户名要2-16位，中文、字母、数字或下划线");return;}
+  if(pass.length<6){accShowMsg("密码至少6位");return;}
+  const btn=document.getElementById(mode==="create"?"accAdminCreate":"accAdminReset");
+  const done=accBusy(btn,mode==="create"?"建号中…":"重置中…");
+  try{
+    if(mode==="create"){
+      const dup=await accGetUser(name);
+      if(dup)throw new Error("这个用户名已经存在");
+      await accInsert(name,pass);
+      accShowMsg("已建号："+name+"，把账号密码发给对方即可登录");
+    }else{
+      if(name===ADMIN_ID)throw new Error("管理员密码不能在这里重置");
+      await accAdminResetPw(name,pass,adminPwSaved);
+      accShowMsg("已重置："+name+" 的密码，把新密码发给对方");
+    }
+    accAdminUser.value="";accAdminPass.value="";
+  }catch(e){accShowMsg(e.message||"操作失败，请稍后再试");}
+  done();
+}
+document.getElementById("accAdminCreate").addEventListener("click",()=>accAdminWrite("create"));
+document.getElementById("accAdminReset").addEventListener("click",()=>accAdminWrite("reset"));
 // 游客进游戏前弹提醒
 let pendingHref=null;
 document.addEventListener("click",e=>{
