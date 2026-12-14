@@ -1766,7 +1766,7 @@ function consumeEvents() {
       case 'sunCollected': removeSunView(ev.id); sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
       case 'sunExpired': removeSunView(ev.id); break;
       case 'peaShot': {
-        const pr = game.projectiles[game.projectiles.length - 1];
+        const pr = ev.projectile;
         if (pr) {
           const m = acquirePeaModel(pr.slow);
           m.position.set(pr.x, 0.75, pr.row + 0.5);
