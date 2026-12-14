@@ -2416,7 +2416,17 @@ function coopHostApplyFire(msg, targets, sourceBlocks) {
   const attackBlocks = sourceBlocks || G.blocks;
   const syn = synergyOpts(classCounts(attackBlocks));
   syn.dmgMult *= auraOpts(attackBlocks).dmgMult;
-  syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
+  syn.damageHook = (m, d, type, splash) => {
+    if (m.affixes?.includes('vampire') && d > 0) {
+      const heal = d * 0.3;
+      for (const ally of G.monsters) {
+        if (ally !== m && !!ally.botSide === !!m.botSide && ally.hp > 0 && ally.hp < ally.maxHp && Math.hypot(ally.col - m.col, ally.y - m.y) <= 2) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+        }
+      }
+    }
+    return enemyDamage(m, d, type, splash);
+  };
   const fxs = fireBlock(bl, targets || G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
     if (f.kind === 'hit') {
