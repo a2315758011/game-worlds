@@ -83,6 +83,26 @@
       ],
       "usage": "Manually placeable tree asset. Normalized to 2.8 world units tall; shared template cloned per placed tree.",
       "status": "Source page reports CC0 and GLB facts; runtime CDN fetch and in-game rendering still require browser verification."
+    },
+    {
+      "id": "mint-brown-karoo-boulder-candidate",
+      "name": "Brown Karoo Boulder",
+      "provider": "Mint / Poly Haven",
+      "author": "Jenelle van Heerden and Dario Barresi",
+      "license": "CC0 1.0 Universal",
+      "sourcePage": "https://mint.gg/free-3d-models/brown-karoo-boulder",
+      "format": "GLB 2.0",
+      "runtimeBytes": 851612,
+      "triangles": 19393,
+      "meshes": 1,
+      "materials": 1,
+      "textures": 3,
+      "boundsMeters": [
+        2.41,
+        1.47,
+        3.07
+      ],
+      "status": "Audited candidate only. Direct GLB URL not yet verified; not loaded by runtime."
     }
   ],
   "rejectedCandidates": [
@@ -96,11 +116,11 @@
     }
   ],
   "nextGates": [
-    "Verify PBR maps and HDRI load in the actual browser session.",
-    "Verify Giant Redwood Tree GLB loads from Mint CDN, renders correctly, and preserves embedded textures.",
-    "Build a mobile-budgeted forest system with near-field GLB hero trees and distant LOD proxies.",
-    "Replace rock placeholders with inspected, measured CC0 PBR GLB assets.",
-    "Capture gameplay screenshots and profile draw calls, GPU memory and mobile frame time."
+    "Verify GLB runtime loading and in-game rendering in the actual browser.",
+    "Inspect a direct downloadable CC0 rock GLB and add it as a placeable asset before replacing terrain rocks.",
+    "Replace current 32-nearest-tree GLB batch LOD with validated forest coverage and mobile GPU profiling.",
+    "Replace capsule placeholder player with a rigged character and animation clips.",
+    "Upgrade modular building materials and inspect river/shoreline visuals with screenshots."
   ],
   "verification": {
     "checkedAt": "2026-12-13T11:30:05Z",
