@@ -212,6 +212,79 @@
   }
   .panel button:active { transform: scale(0.97); }
   .panel button + button { padding: 10px 30px; font-size: 14px; background: rgba(255,255,255,0.14); color: #fff; }
+
+  /* 4号窗：设置入口（右上已被铲子/暂停/波次占满，放左下角） */
+  #btn-settings {
+    position: fixed; z-index: 30;
+    bottom: calc(12px + env(safe-area-inset-bottom)); left: calc(12px + env(safe-area-inset-left));
+    width: 46px; height: 46px; border-radius: 10px; border: 2px solid #8a7a4e;
+    background: linear-gradient(180deg, #e8dfc0, #cbbd93);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.35); color: #4a3c1a;
+  }
+  #btn-settings:active { transform: scale(0.95); }
+
+  /* 4号窗：设置面板 */
+  #settings-panel {
+    position: fixed; inset: 0; z-index: 40; display: none;
+    align-items: center; justify-content: center; padding: 16px;
+    background: rgba(0, 0, 0, 0.72);
+  }
+  #settings-panel.open { display: grid; }
+  #settings-dialog {
+    width: min(400px, 100%); padding: 22px;
+    border: 3px solid #a9854c; border-radius: 18px;
+    background: linear-gradient(145deg, #426b43, #243d2b);
+    color: #fff; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+  }
+  #settings-dialog .dlg-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;
+  }
+  #settings-dialog .dlg-header h2 { margin: 0; font-size: 22px; }
+  #btn-settings-close {
+    width: 38px; height: 38px; border: 0; border-radius: 9px;
+    background: #754d35; color: #fff; font-size: 19px; cursor: pointer;
+  }
+  .setting-row {
+    display: grid; grid-template-columns: 1fr auto; gap: 10px;
+    margin: 18px 0; align-items: center; font-size: 14px;
+  }
+  .setting-row input, .setting-row select { grid-column: 1 / -1; width: 100%; }
+  .setting-row input[type="range"] { accent-color: #ffd45d; min-height: 32px; }
+  .setting-row select {
+    padding: 10px; border-radius: 8px; background: #fff; color: #222; border: 0;
+  }
+  #btn-settings-save {
+    width: 100%; min-height: 46px; margin-top: 8px; border: 0; border-radius: 10px;
+    background: #e8b84f; color: #38270e; font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+
+  /* 4号窗：移动端两段式种植确认栏 */
+  #plant-confirm-bar {
+    position: fixed; z-index: 35;
+    left: 10px; right: 10px; bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex; align-items: center; gap: 8px; padding: 10px;
+    border: 2px solid #d0ae63; border-radius: 14px;
+    background: rgba(38, 61, 44, 0.94); color: #fff;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+  }
+  #plant-confirm-bar[hidden] { display: none; }
+  .plant-confirm-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; font-size: 13px; }
+  .plant-confirm-info span { color: #d8d8b8; font-size: 11px; }
+  #plant-confirm-bar button {
+    min-width: 64px; min-height: 44px; padding: 8px; border: 0; border-radius: 9px;
+    background: #77523a; color: #fff; font-weight: bold; cursor: pointer;
+  }
+  #btn-plant-confirm { background: #e5b94e; color: #35230d; }
+
+  /* 4号窗：种植失败反馈 */
+  #placement-feedback {
+    position: fixed; z-index: 45; top: 35%; left: 50%; transform: translateX(-50%);
+    padding: 10px 18px; border-radius: 10px;
+    background: rgba(165, 47, 47, 0.92); color: #fff; font-weight: bold;
+    pointer-events: none; white-space: nowrap;
+  }
+  #placement-feedback[hidden] { display: none; }
 </style>
 <script type="importmap">
   { "imports": { "three": "./three.module.min.js" } }
@@ -262,6 +335,49 @@
   <button id="btn-pause-restart">重新开始</button>
 </div>
 
-<script type="module" src="./main.js?v=27"></script>
+<!-- 4号窗：设置入口与面板 -->
+<div class="hud" id="btn-settings" title="设置">⚙</div>
+<div id="settings-panel">
+  <div id="settings-dialog">
+    <div class="dlg-header">
+      <h2>游戏设置</h2>
+      <button id="btn-settings-close" type="button">✕</button>
+    </div>
+    <div class="setting-row">
+      <label for="music-volume">音乐音量</label>
+      <output id="music-volume-value">70%</output>
+      <input id="music-volume" type="range" min="0" max="100" step="1" value="70">
+    </div>
+    <div class="setting-row">
+      <label for="sfx-volume">音效音量</label>
+      <output id="sfx-volume-value">80%</output>
+      <input id="sfx-volume" type="range" min="0" max="100" step="1" value="80">
+    </div>
+    <div class="setting-row">
+      <label for="graphics-quality">画质</label>
+      <select id="graphics-quality">
+        <option value="low">低画质</option>
+        <option value="medium" selected>中画质</option>
+        <option value="high">高画质</option>
+      </select>
+    </div>
+    <button id="btn-settings-save" type="button">保存设置</button>
+  </div>
+</div>
+
+<!-- 4号窗：移动端两段式种植确认栏 -->
+<div id="plant-confirm-bar" hidden>
+  <div class="plant-confirm-info">
+    <strong id="plant-confirm-name">选择植物</strong>
+    <span id="plant-confirm-position">请选择种植位置</span>
+  </div>
+  <button id="btn-plant-cancel" type="button">取消</button>
+  <button id="btn-plant-confirm" type="button">确认种植</button>
+</div>
+
+<!-- 4号窗：种植失败反馈 -->
+<div id="placement-feedback" hidden></div>
+
+<script type="module" src="./main.js?v=28"></script>
 </body>
 </html>

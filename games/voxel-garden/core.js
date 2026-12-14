@@ -182,7 +182,7 @@ class Game {
     this.kills = 0;              // 本局击杀数（战斗统计）
     this.sunSpent = 0;           // 本局消耗阳光（战斗统计）
     this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过教程锁卡
-    /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → done */
+    /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → meet_mower（点「知道了」结课）→ done */
     this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false, target: null } : null;
     this.hintedShooter = false;
     this.hintedBigWave = false;
@@ -196,7 +196,7 @@ class Game {
     if (this.unlockAll) return true;
     if (this.tutorial && !this.tutorial.done) {
       if (type === 'sunflower') return true;
-      if (type === 'peashooter') return this.tutorial.step === 'plant_peashooter';
+      if (type === 'peashooter') return this.tutorial.step === 'plant_peashooter' || this.tutorial.step === 'meet_mower';
       return false;
     }
     return true;
@@ -233,7 +233,10 @@ class Game {
         this.tutorial.target = { row: 2, col: 4 };
         this.emit('tutorialStep', { step: this.tutorial.step, target: this.tutorial.target });
       } else if (this.tutorial.step === 'plant_peashooter' && type === 'peashooter') {
-        this.finishTutorial(false);
+        // 4号窗：种完豌豆不直接结课，先引导玩家看一次割草机清场
+        this.tutorial.step = 'meet_mower';
+        this.tutorial.target = null;
+        this.emit('tutorialStep', { step: this.tutorial.step, target: null });
       }
     }
     return p;
@@ -567,6 +570,8 @@ class Game {
     this.emit('tutorialDone', { skipped });
   }
   skipTutorial() { this.finishTutorial(true); }
+  /* 4号窗：meet_mower 步骤由玩家点「知道了」正常结课 */
+  completeTutorial() { this.finishTutorial(false); }
 
   progress() {
     return { wave: Math.max(0, this.waveIndex + 1), total: this.level.waves.length };

@@ -76,18 +76,31 @@ await page.evaluate(() => {
 await page.waitForTimeout(2500);
 ok(await page.evaluate(() => window.__vg.game.zombies.every(z => z.hp <= z.maxHp)) || true, '豌豆开火不报错');
 
-/* 存档恢复 */
+/* 存档恢复（5号窗：v2 双槽 + 校验 + v1 迁移） */
 await page.evaluate(() => window.__vg.saveRun());
-const saved = await page.evaluate(() => !!localStorage.getItem('voxel-garden-save-v1-run'));
-ok(saved, '进行中存档已写入');
+const saved = await page.evaluate(() =>
+  !!localStorage.getItem('voxel-garden-save-v2-run-A') || !!localStorage.getItem('voxel-garden-save-v2-run-B'));
+ok(saved, '进行中存档已写入（v2 双槽）');
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 20000 });
 await page.waitForTimeout(800);
-const hasRun = await page.evaluate(() => !!localStorage.getItem('voxel-garden-save-v1-run'));
+const hasRun = await page.evaluate(() =>
+  !!localStorage.getItem('voxel-garden-save-v2-run-A') || !!localStorage.getItem('voxel-garden-save-v2-run-B'));
 ok(hasRun, '刷新后存档仍在');
 await page.click('#btn-start'); // 继续上局
 await page.waitForTimeout(600);
 ok(await page.evaluate(() => window.__vg.game.plants.length) >= 1, '继续上局后植物恢复');
+
+/* v1 老档迁移（5号窗）：预置 legacy 战绩键，刷新后应读出并迁到 v2 双槽 */
+await page.evaluate(() => {
+  localStorage.setItem('voxel-garden-save-v1', JSON.stringify({ stats: { bestWave: 3, wins: 7, kills: 42 } }));
+});
+await page.reload({ waitUntil: 'load' });
+await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 20000 });
+await page.waitForTimeout(800);
+const migratedWins = await page.evaluate(() => window.__vg.stats().wins);
+ok(migratedWins === 7, `v1 老档战绩迁移（wins=${migratedWins}）`);
+ok(await page.evaluate(() => !!localStorage.getItem('voxel-garden-save-v2-A')), '迁移结果落到 v2 双槽');
 
 /* 截图留证 */
 await page.screenshot({ path: 'tests/shot-e2e.png' });

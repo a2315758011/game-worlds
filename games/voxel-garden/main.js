@@ -4,7 +4,8 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=21';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=22';
+import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
 const C = {
@@ -27,6 +28,20 @@ const C = {
   sign: 0x2e7d32, pole: 0x8a8f94,
 };
 
+/* ================= 设置（4号窗：设置面板，持久化） ================= */
+const SETTINGS_KEY = 'vg_settings_v1';
+const settings = Object.assign({ music: 70, sfx: 80, gfx: 'medium' }, (() => {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
+})());
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* 存储不可用 */ }
+}
+/* 画质档：低=固定1倍像素比，中=1.5倍封顶，高=2倍封顶 */
+function applyGraphics() {
+  const dpr = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(settings.gfx === 'low' ? 1 : settings.gfx === 'high' ? Math.min(dpr, 2) : Math.min(dpr, 1.5));
+}
+
 const TILE = 1;
 const LAWN_W = GRID_COLS * TILE;   // 9
 const LAWN_D = GRID_ROWS * TILE;   // 5
@@ -35,15 +50,25 @@ const LAWN_D = GRID_ROWS * TILE;   // 5
 class SFX {
   constructor() {
     this.ctx = null;
+    this.master = null;   // 主音量节点：设置面板的音效音量走这里
     this.enabled = true;
   }
   ensure() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (AC) {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.volume ?? 1;
+        this.master.connect(this.ctx.destination);
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     return this.ctx;
+  }
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.master) this.master.gain.value = this.volume;
   }
   tone(freq, dur, { type = 'sine', vol = 0.2, slide = 0, delay = 0 } = {}) {
     const ctx = this.ensure(); if (!ctx || !this.enabled) return;
@@ -53,7 +78,7 @@ class SFX {
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
     g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(this.master || ctx.destination);
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
   noise(dur, { vol = 0.2, freq = 1200, q = 1, delay = 0, type = 'bandpass' } = {}) {
@@ -68,7 +93,7 @@ class SFX {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    src.connect(f).connect(g).connect(ctx.destination);
+    src.connect(f).connect(g).connect(this.master || ctx.destination);
     src.start(t0);
   }
   click() { this.tone(760, 0.06, { type: 'square', vol: 0.08 }); this.tone(1140, 0.05, { type: 'square', vol: 0.05, delay: 0.03 }); }
@@ -116,6 +141,303 @@ class SFX {
 }
 const sfx = new SFX();
 
+/* ================= 动态背景音乐（3号窗：WebAudio 分层配乐） =================
+ * 平静层/紧张层/Boss低音层，强度随波次推进，与 SFX 共用 AudioContext。
+ * 暂停只淡出本类增益，不 suspend 共享上下文（否则音效一起哑掉）。 */
+class DynamicBGM {
+  constructor({ audioContext = null, output = null, volume = 0.38, bpmMin = 76, bpmMax = 148, fadeTime = 1.8 } = {}) {
+    this.ctx = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+    this.output = output || this.ctx.destination;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(this.output);
+    this.volume = this._clamp(volume, 0, 1);
+    this.bpmMin = bpmMin; this.bpmMax = bpmMax; this.fadeTime = fadeTime;
+    this.intensity = 0; this.bossMode = false;
+    this.running = false; this.paused = false;
+    this.bpm = bpmMin; this.step = 0; this.nextStepTime = 0;
+    this.scheduler = null;
+    this.layers = {};
+    this.persistentNodes = [];
+    this._stopTimer = null;
+    this.scale = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22]; // D小调/F大调氛围音阶
+    this.rootMidi = 50;
+  }
+  _clamp(v, min, max) { return Math.max(0, Math.min(max, Number(v) || 0)); }
+  _midiToHz(note) { return 440 * Math.pow(2, (note - 69) / 12); }
+  _setGain(gain, value, time = 0.2) {
+    const now = this.ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(Math.max(0, value), now, Math.max(0.005, time / 4));
+  }
+  _createLayer(name) {
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(this.master);
+    this.layers[name] = gain;
+    return gain;
+  }
+  _createDrone(parent, frequency, type, volume, detune = 0) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type; osc.frequency.value = frequency; osc.detune.value = detune;
+    gain.gain.value = volume;
+    osc.connect(gain); gain.connect(parent);
+    osc.start();
+    this.persistentNodes.push(osc, gain);
+    return osc;
+  }
+  _createPad(parent) {
+    // 平静层：柔和 Dm 和弦 + 缓慢起伏的氛围调制
+    [50, 53, 57, 62].forEach((note, index) => {
+      this._createDrone(parent, this._midiToHz(note), index === 0 ? 'triangle' : 'sine', index === 0 ? 0.20 : 0.10, index % 2 === 0 ? -4 : 4);
+    });
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    lfo.frequency.value = 0.12; lfoGain.gain.value = 0.045;
+    lfo.connect(lfoGain); lfoGain.connect(parent.gain);
+    lfo.start();
+    this.persistentNodes.push(lfo, lfoGain);
+  }
+  _createBass(parent) {
+    // Boss 专属低音压迫层
+    this._createDrone(parent, 36.71, 'sine', 0.65);
+    this._createDrone(parent, 55.00, 'triangle', 0.18);
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    lfo.frequency.value = 0.45; lfoGain.gain.value = 3;
+    lfo.connect(lfoGain);
+    const bass = this.persistentNodes.find((node) => typeof OscillatorNode !== 'undefined' && node instanceof OscillatorNode && Math.abs(node.frequency.value - 36.71) < 0.1);
+    if (bass) lfoGain.connect(bass.frequency);
+    lfo.start();
+    this.persistentNodes.push(lfo, lfoGain);
+  }
+  _initializeLayers() {
+    this._createLayer('calm'); this._createLayer('tension'); this._createLayer('boss');
+    this._createPad(this.layers.calm);
+    this._createBass(this.layers.boss);
+    this._createDrone(this.layers.tension, 110, 'triangle', 0.12);
+    this._createDrone(this.layers.tension, 220, 'sine', 0.055);
+    this._setGain(this.layers.calm, 0.9, 0.01);
+  }
+  async startBGM() {
+    if (this.running) { if (this.paused) await this.resume(); return; }
+    if (this._stopTimer) { clearTimeout(this._stopTimer); this._stopTimer = null; this._destroyNodes(); }
+    if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch (e) { /* 自动播放策略 */ } }
+    this.running = true; this.paused = false; this.step = 0;
+    this._initializeLayers();
+    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.3);
+    this.setIntensity(this.intensity, { boss: this.bossMode, immediate: true });
+    this.nextStepTime = this.ctx.currentTime + 0.05;
+    this.scheduler = setInterval(() => this._schedule(), 25);
+  }
+  /* level: 0完全平静 ~ 1最强进攻；options.boss 启用 Boss 低音层 */
+  setIntensity(level, options = {}) {
+    this.intensity = this._clamp(level, 0, 1);
+    if (typeof options.boss === 'boolean') this.bossMode = options.boss;
+    this.bpm = this.bpmMin + (this.bpmMax - this.bpmMin) * this.intensity;
+    if (!this.running || !this.layers.calm) return;
+    const fade = options.immediate ? 0.02 : this.fadeTime;
+    this._setGain(this.layers.calm, this.bossMode ? 0.08 : 0.9 * (1 - this.intensity * 0.82), fade);
+    this._setGain(this.layers.tension, 0.85 * this.intensity, fade);
+    this._setGain(this.layers.boss, this.bossMode ? 0.85 : 0, fade * 1.4);
+    this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.02);
+  }
+  setVolume(value) {
+    this.volume = this._clamp(value, 0, 1);
+    if (this.running) this._setGain(this.master, this.volume, 0.15);
+  }
+  _schedule() {
+    if (!this.running || this.paused) return;
+    const now = this.ctx.currentTime;
+    const beat = 60 / this.bpm;
+    const stepDuration = beat / 4;
+    while (this.nextStepTime < now + 0.12) {
+      this._scheduleStep(this.nextStepTime, this.step);
+      this.nextStepTime += stepDuration;
+      this.step = (this.step + 1) % 16;
+    }
+  }
+  _scheduleStep(time, step) {
+    if (this.intensity < 0.08) return;
+    const beatIndex = Math.floor(step / 4);
+    const isBoss = this.bossMode;
+    const kickPattern = isBoss ? [0, 4, 6, 8, 12, 14] : [0, 8];
+    if (kickPattern.includes(step)) this._playKick(time, isBoss ? 0.55 : 0.25);
+    if (step % 4 === 2 && this.intensity > 0.3) this._playTick(time, 1300 + this.intensity * 600, 0.025 * this.intensity);
+    const melodyPattern = isBoss ? [0, 3, 6, 10, 12, 15] : [0, 4, 8, 12];
+    if (melodyPattern.includes(step) && this.intensity > 0.45) {
+      const degree = this.scale[(beatIndex + Math.floor(this.intensity * 5) + (isBoss ? 3 : 0)) % this.scale.length];
+      const octave = isBoss ? 2 : 4;
+      this._playNote(time, this._midiToHz(this.rootMidi + degree + (octave - 3) * 12), isBoss ? 0.045 : 0.035, isBoss ? 'triangle' : 'sine', 0.16);
+    }
+  }
+  _playNote(time, frequency, volume, type, duration) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, time);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(volume, time + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    osc.connect(gain); gain.connect(this.layers.tension);
+    osc.start(time); osc.stop(time + duration + 0.02);
+  }
+  _playKick(time, volume) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(105, time);
+    osc.frequency.exponentialRampToValueAtTime(38, time + 0.13);
+    gain.gain.setValueAtTime(volume, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
+    osc.connect(gain); gain.connect(this.layers.tension);
+    osc.start(time); osc.stop(time + 0.2);
+  }
+  _playTick(time, frequency, volume) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square'; osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
+    osc.connect(gain); gain.connect(this.layers.tension);
+    osc.start(time); osc.stop(time + 0.04);
+  }
+  pause() {
+    if (!this.running || this.paused) return;
+    this.paused = true;
+    if (this.scheduler) { clearInterval(this.scheduler); this.scheduler = null; }
+    this._setGain(this.master, 0, 0.12);
+  }
+  resume() {
+    if (!this.running || !this.paused) return;
+    this.paused = false;
+    this._setGain(this.master, this.volume, 0.2);
+    this.nextStepTime = this.ctx.currentTime + 0.05;
+    this.scheduler = setInterval(() => this._schedule(), 25);
+  }
+  stopBGM() {
+    if (!this.running) return;
+    this.running = false; this.paused = false;
+    if (this.scheduler) { clearInterval(this.scheduler); this.scheduler = null; }
+    const now = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setTargetAtTime(0, now, 0.12);
+    this._stopTimer = setTimeout(() => { this._destroyNodes(); this._stopTimer = null; }, 700);
+  }
+  _destroyNodes() {
+    for (const node of this.persistentNodes) {
+      try { node.stop?.(); } catch (_) {}
+      try { node.disconnect(); } catch (_) {}
+    }
+    this.persistentNodes.length = 0;
+    for (const layer of Object.values(this.layers)) {
+      try { layer.disconnect(); } catch (_) {}
+    }
+    this.layers = {};
+  }
+  dispose() {
+    this.stopBGM();
+    if (this._stopTimer) { clearTimeout(this._stopTimer); this._stopTimer = null; }
+    this._destroyNodes();
+    try { this.master.disconnect(); } catch (_) {}
+  }
+}
+
+/* ================= 音效增强（3号窗）：阳光叮声/巨人低吼/胜利/失败 ================= */
+function installSFXEnhancements(SFXClass) {
+  if (!SFXClass || !SFXClass.prototype) throw new Error('SFX class is required');
+  const getContext = (instance) => {
+    const ctx = instance.ctx || instance.audioContext || instance.context;
+    if (!ctx) throw new Error('SFX needs ctx/audioContext');
+    return ctx;
+  };
+  const getOutput = (instance, ctx) => instance.master || instance.masterGain || instance.output || ctx.destination;
+  const playTone = (ctx, output, { frequency, endFrequency = frequency, type = 'sine', volume = 0.15, duration = 0.2, delay = 0 }) => {
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, start);
+    if (endFrequency !== frequency) osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.012, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain); gain.connect(output);
+    osc.start(start); osc.stop(start + duration + 0.02);
+  };
+  // 阳光收集：高频叮声 + 泛音尾音
+  SFXClass.prototype.sunCollected = function () {
+    const ctx = getContext(this);
+    const output = getOutput(this, ctx);
+    if (ctx.state === 'suspended') void ctx.resume();
+    const base = 1046.5 * (0.98 + Math.random() * 0.04);
+    playTone(ctx, output, { frequency: base, endFrequency: base * 1.04, type: 'sine', volume: 0.13, duration: 0.11 });
+    playTone(ctx, output, { frequency: base * 2, endFrequency: base * 1.98, type: 'sine', volume: 0.055, duration: 0.30, delay: 0.025 });
+    playTone(ctx, output, { frequency: base * 3, endFrequency: base * 2.5, type: 'sine', volume: 0.018, duration: 0.42, delay: 0.045 });
+  };
+  // 巨人 Boss 登场：低频下坠 + 粗糙低吼
+  SFXClass.prototype.giantBossRoar = function () {
+    const ctx = getContext(this);
+    const output = getOutput(this, ctx);
+    if (ctx.state === 'suspended') void ctx.resume();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const sub = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 1.15);
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(46, now);
+    sub.frequency.exponentialRampToValueAtTime(27, now + 1.3);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(260, now);
+    filter.frequency.exponentialRampToValueAtTime(110, now + 1.1);
+    filter.Q.value = 3;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.19, now + 0.15);
+    gain.gain.setValueAtTime(0.16, now + 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+    osc.connect(filter); sub.connect(filter);
+    filter.connect(gain); gain.connect(output);
+    osc.start(now); sub.start(now);
+    osc.stop(now + 1.55); sub.stop(now + 1.55);
+  };
+  // 胜利：D 大调短旋律
+  SFXClass.prototype.victory = function () {
+    const ctx = getContext(this);
+    const output = getOutput(this, ctx);
+    if (ctx.state === 'suspended') void ctx.resume();
+    [[587.33, 0], [739.99, 0.15], [880.00, 0.30], [1174.66, 0.52]].forEach(([frequency, delay], index) => {
+      playTone(ctx, output, { frequency, endFrequency: frequency * 1.005, type: 'sine', volume: index === 3 ? 0.13 : 0.09, duration: index === 3 ? 0.65 : 0.23, delay });
+    });
+  };
+  // 失败：低音下行，缓慢消失
+  SFXClass.prototype.defeat = function () {
+    const ctx = getContext(this);
+    const output = getOutput(this, ctx);
+    if (ctx.state === 'suspended') void ctx.resume();
+    playTone(ctx, output, { frequency: 220, endFrequency: 110, type: 'triangle', volume: 0.16, duration: 0.85 });
+    playTone(ctx, output, { frequency: 110, endFrequency: 55, type: 'sine', volume: 0.14, duration: 1.25, delay: 0.12 });
+  };
+}
+installSFXEnhancements(SFX);
+
+/* BGM 懒初始化：AudioContext 要等用户首次手势才由 SFX 创建 */
+let bgm = null;
+let bgmCalm = true; // 波间歇是否已回到平静层（避免每帧重复设置）
+function ensureBGM() {
+  if (!bgm) {
+    sfx.ensure();
+    if (!sfx.ctx) return null;
+    bgm = new DynamicBGM({ audioContext: sfx.ctx, output: sfx.master || sfx.ctx.destination, volume: (settings.music / 100) * 0.55 });
+  }
+  return bgm;
+}
+
 /* ================= 体素构建工具 ================= */
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const matCache = new Map();
@@ -160,7 +482,7 @@ function staticBox(w, h, d, x, y, z, color, ry = 0) {
 /* ================= 场景 ================= */
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+applyGraphics();
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -418,96 +740,583 @@ tutorialTile.position.y = 0.03;
 tutorialTile.visible = false;
 scene.add(tutorialTile);
 
-/* ================= 植物模型 ================= */
-function buildPlantModel(type) {
-  const g = new THREE.Group();
-  switch (type) {
-    case 'sunflower': {
-      vox(g, 0.14, 0.55, 0.14, 0, 0.28, 0, C.stemDark);
-      vox(g, 0.3, 0.08, 0.12, 0.16, 0.3, 0, C.stem);
-      const head = new THREE.Group(); head.position.y = 0.78; g.add(head);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        vox(head, 0.2, 0.2, 0.1, Math.cos(a) * 0.32, Math.sin(a) * 0.32, -0.02, C.petal, { emissive: 0xffd23f, eIntensity: 0.35 });
+/* ================= 角色模型工厂（2号窗：12角色重制版） =================
+ * 植物：peashooter/sunflower/snowpea/wallnut/cherrybomb/potatomine/chomper
+ * 僵尸：normal(zombie)/cone(conehead)/bucket(buckethead)/newspaper/flag(flagzombie)
+ * 纯 BoxGeometry + MeshLambertMaterial；命名部件挂在 userData.parts，
+ * 自带 resetPose()（对象池复用）与 dispose()（彻底销毁）。
+ * 双发射手/橄榄球/巨人保留原版模型（见下方两个工厂）。 */
+function buildVoxelModel(type) {
+  const T = THREE;
+
+  const aliases = {
+    pea: 'peashooter', peashooter: 'peashooter',
+    sunflower: 'sunflower',
+    snowpea: 'snowpea', icepea: 'snowpea',
+    wallnut: 'wallnut', nut: 'wallnut',
+    cherry: 'cherrybomb', cherrybomb: 'cherrybomb',
+    potato: 'potatomine', potatomine: 'potatomine',
+    chomper: 'chomper',
+    zombie: 'zombie', normal: 'zombie', normalzombie: 'zombie',
+    cone: 'conehead', conehead: 'conehead',
+    bucket: 'buckethead', buckethead: 'buckethead',
+    newspaper: 'newspaper',
+    flag: 'flagzombie', flagzombie: 'flagzombie',
+  };
+
+  const key = String(type || '').toLowerCase().replace(/[\s_-]/g, '');
+  const kind = aliases[key];
+  if (!kind) throw new Error(`不支持的模型类型：${type}`);
+
+  const root = new T.Group();
+  root.name = `Voxel_${kind}`;
+
+  const parts = Object.create(null);
+  const ownedMaterials = new Set();
+  const ownedGeometries = new Set();
+
+  const C = {
+    soil: 0x765033, soilTop: 0x9a7043,
+    leaf: 0x438d37, leafLight: 0x83c94c, leafDark: 0x28612c, stem: 0x47863b,
+    pea: 0x62b83e, peaLight: 0x9be65c, peaDark: 0x347332,
+    sunPetal: 0xffc52d, sunPetalLight: 0xffe56a, sunPetalDark: 0xe98b1c, sunCenter: 0x70401f, sunFace: 0xeeb76c,
+    ice: 0x61cce7, iceLight: 0xc7f5ff, iceDark: 0x2589a5,
+    nut: 0x98602f, nutLight: 0xc68a4c, nutDark: 0x633b20, nutCrack: 0x38251d,
+    cherry: 0xd82f43, cherryLight: 0xff7880, cherryDark: 0x8d1c2b,
+    potato: 0xc89b58, potatoLight: 0xe5c27d, potatoDark: 0x81562f,
+    chomper: 0x5ca847, chomperLight: 0x8dce62, chomperDark: 0x2c6b34, mouth: 0x471e25, tooth: 0xffefd1,
+    skin: 0x8d9d7a, skinLight: 0xb3bf91, skinDark: 0x596b4d, eye: 0xf4e9cf, pupil: 0x261d19,
+    shirt: 0x718a83, shirtLight: 0xa4b8a5, shirtDark: 0x405b55, pants: 0x485a77, pantsDark: 0x2d3d58, shoe: 0x382e29,
+    cone: 0xe97828, coneLight: 0xffad50, coneDark: 0xb74d1d,
+    bucket: 0x929da4, bucketLight: 0xcbd2d4, bucketDark: 0x56636b,
+    paper: 0xe9e2c9, paperLine: 0x655e50,
+    flag: 0xd83d36, flagLight: 0xff8060,
+  };
+
+  function material(color, options = {}) {
+    const m = new T.MeshLambertMaterial({
+      color,
+      transparent: !!options.transparent,
+      opacity: options.opacity === undefined ? 1 : options.opacity,
+      depthWrite: options.depthWrite === undefined ? true : options.depthWrite,
+    });
+    ownedMaterials.add(m);
+    return m;
+  }
+
+  function group(parent, name, x = 0, y = 0, z = 0) {
+    const g = new T.Group();
+    g.name = name;
+    g.position.set(x, y, z);
+    parent.add(g);
+    return g;
+  }
+
+  function box(parent, name, w, h, d, x, y, z, color, options = {}) {
+    const geometry = new T.BoxGeometry(w, h, d);
+    ownedGeometries.add(geometry);
+    const mesh = new T.Mesh(geometry, material(color, options));
+    mesh.name = name;
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function addPart(name, object) {
+    parts[name] = object;
+    root.userData[name] = object;
+    return object;
+  }
+
+  function basePlant() {
+    box(root, 'soil_base', 0.78, 0.12, 0.68, 0, 0.06, 0, C.soil);
+    box(root, 'soil_surface', 0.7, 0.045, 0.6, 0, 0.14, 0, C.soilTop);
+  }
+
+  function stem() {
+    return addPart('stem', box(root, 'stem', 0.15, 0.55, 0.15, 0, 0.48, 0, C.stem));
+  }
+
+  function leaf(name, x, y, z, angle, color = C.leaf) {
+    const g = group(root, name, x, y, z);
+    g.rotation.z = angle;
+    box(g, 'leaf_main', 0.28, 0.075, 0.19, 0, 0, 0, color);
+    box(g, 'leaf_tip', 0.13, 0.045, 0.12, 0.14, 0.02, 0, C.leafLight);
+    box(g, 'leaf_vein', 0.2, 0.025, 0.035, 0, 0.045, 0.015, C.leafDark);
+    return g;
+  }
+
+  /* 阶梯式方块堆叠构造球形轮廓，仍然只用 BoxGeometry */
+  function voxelBall(parent, name, cx, cy, cz, radius, color, layers = 5) {
+    const g = group(parent, name, cx, cy, cz);
+    const step = (radius * 2) / layers;
+    for (let iy = 0; iy < layers; iy++) {
+      const ny = -1 + (iy + 0.5) * 2 / layers;
+      const widthFactor = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const count = Math.max(1, Math.round(layers * widthFactor));
+      for (let ix = 0; ix < count; ix++) {
+        const nx = count === 1 ? 0 : -1 + (ix + 0.5) * 2 / count;
+        box(g, `${name}_voxel_${iy}_${ix}`, step * 1.04, step * 1.04, step * 1.04, nx * radius * widthFactor, ny * radius, 0, color);
       }
-      vox(head, 0.42, 0.42, 0.14, 0, 0, 0, C.petalCore, { emissive: 0xff9800, eIntensity: 0.3 });
-      vox(head, 0.07, 0.09, 0.05, -0.1, 0.05, 0.08, 0x3e2723);
-      vox(head, 0.07, 0.09, 0.05, 0.1, 0.05, 0.08, 0x3e2723);
-      vox(head, 0.16, 0.05, 0.05, 0, -0.1, 0.08, 0x3e2723);
-      g.userData.head = head;
-      break;
     }
-    case 'peashooter':
-    case 'snowpea':
-    case 'repeater': {
-      const col = type === 'snowpea' ? C.snowHead : type === 'repeater' ? C.peaHeadDark : C.peaHead;
-      vox(g, 0.14, 0.5, 0.14, 0, 0.25, 0, C.stemDark);
-      vox(g, 0.26, 0.07, 0.12, -0.16, 0.28, 0, C.stem);
-      const head = new THREE.Group(); head.position.y = 0.72; g.add(head);
-      vox(head, 0.5, 0.46, 0.46, 0, 0, 0, col);
-      if (type === 'repeater') {
-        // 双发射手：上下两根炮管，轮廓与单管豌豆明显区分
-        vox(head, 0.28, 0.16, 0.2, 0.34, 0.08, 0.12, col);
-        vox(head, 0.32, 0.2, 0.24, 0.42, 0.08, 0.12, col);
-        vox(head, 0.28, 0.16, 0.2, 0.34, -0.12, -0.12, col);
-        vox(head, 0.32, 0.2, 0.24, 0.42, -0.12, -0.12, col);
-      } else {
-        vox(head, 0.3, 0.22, 0.3, 0.34, -0.02, 0, col); // 嘴管
-        vox(head, 0.34, 0.26, 0.34, 0.42, -0.02, 0, col);
-      }
-      vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, 0.24, 0x1b2a15);
-      vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, -0.24, 0x1b2a15);
-      g.userData.head = head;
-      break;
+    return g;
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 1：豌豆射手
+   * ------------------------------------------------------------ */
+  function peashooter() {
+    basePlant();
+    stem();
+    leaf('leaf_L', -0.24, 0.38, 0, -0.5);
+    leaf('leaf_R', 0.24, 0.38, 0, 0.5);
+
+    const head = group(root, 'head', 0, 1.15, 0);
+    voxelBall(head, 'round_head', 0, 0, 0, 0.3, C.pea, 5);
+    box(head, 'muzzle_base', 0.34, 0.3, 0.25, 0, -0.02, 0.24, C.peaDark);
+    box(head, 'pea_barrel', 0.23, 0.23, 0.34, 0, -0.02, 0.48, C.peaLight);
+    box(head, 'barrel_inner', 0.13, 0.13, 0.025, 0, -0.02, 0.665, 0x24582b);
+    box(head, 'eye_L', 0.085, 0.12, 0.045, -0.14, 0.12, 0.24, C.eye);
+    box(head, 'eye_R', 0.085, 0.12, 0.045, 0.14, 0.12, 0.24, C.eye);
+    box(head, 'pupil_L', 0.04, 0.07, 0.025, -0.13, 0.11, 0.275, C.pupil);
+    box(head, 'pupil_R', 0.04, 0.07, 0.025, 0.15, 0.11, 0.275, C.pupil);
+
+    const buds = group(root, 'buds', 0, 1.53, -0.12);
+    box(buds, 'bud_center', 0.14, 0.19, 0.14, 0, 0, 0, C.leafLight);
+    box(buds, 'bud_left', 0.11, 0.12, 0.11, -0.1, -0.06, 0, C.leaf);
+    box(buds, 'bud_right', 0.11, 0.12, 0.11, 0.1, -0.06, 0, C.leaf);
+
+    addPart('head', head);
+    addPart('buds', buds);
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 2：向日葵
+   * ------------------------------------------------------------ */
+  function sunflower() {
+    basePlant();
+    stem();
+    leaf('leaf_L', -0.27, 0.39, 0, -0.55);
+    leaf('leaf_R', 0.27, 0.39, 0, 0.55);
+
+    const petals = group(root, 'petals', 0, 1.36, 0);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * 2 * i / 10;
+      const p = box(petals, `outer_petal_${i}`, 0.18, 0.31, 0.12, Math.sin(a) * 0.36, Math.cos(a) * 0.36, 0, i % 2 ? C.sunPetal : C.sunPetalLight);
+      p.rotation.z = -a;
     }
-    case 'wallnut': {
-      vox(g, 0.66, 0.95, 0.62, 0, 0.48, 0, C.nut);
-      vox(g, 0.66, 0.2, 0.62, 0, 1.0, 0, C.nutDark);
-      vox(g, 0.1, 0.14, 0.05, -0.14, 0.62, 0.32, 0x3e2723);
-      vox(g, 0.1, 0.14, 0.05, 0.14, 0.62, 0.32, 0x3e2723);
-      vox(g, 0.26, 0.06, 0.05, 0, 0.42, 0.32, 0x3e2723);
-      // 损伤表现：不画裂纹，血量越低整体越矮，慢慢沉进地里直到消失（见植物逐帧更新）
-      break;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI * 2 * i / 10 + Math.PI / 10;
+      const p = box(petals, `inner_petal_${i}`, 0.14, 0.23, 0.13, Math.sin(a) * 0.25, Math.cos(a) * 0.25, 0.07, C.sunPetalDark);
+      p.rotation.z = -a;
     }
-    case 'cherrybomb': {
-      const l = new THREE.Group(); l.position.set(-0.18, 0.55, 0); g.add(l);
-      const r = new THREE.Group(); r.position.set(0.18, 0.45, 0); g.add(r);
-      for (const [grp, s] of [[l, 1], [r, 0.9]]) {
-        vox(grp, 0.42 * s, 0.42 * s, 0.42 * s, 0, 0, 0, C.cherry, { emissive: 0xe53935, eIntensity: 0.25 });
-        vox(grp, 0.06, 0.3, 0.06, 0, 0.32 * s, 0, C.stemDark);
-        vox(grp, 0.09, 0.11, 0.05, -0.09, 0.06, 0.2, 0x1b0e0e);
-        vox(grp, 0.09, 0.11, 0.05, 0.09, 0.06, 0.2, 0x1b0e0e);
-      }
-      vox(g, 0.3, 0.06, 0.3, 0, 0.05, 0, C.stemDark);
-      break;
+
+    const face = group(root, 'face', 0, 1.36, 0.14);
+    box(face, 'face_disk', 0.54, 0.54, 0.18, 0, 0, 0, C.sunCenter);
+    box(face, 'face_front', 0.43, 0.43, 0.06, 0, 0, 0.12, C.sunFace);
+    box(face, 'eye_L', 0.065, 0.09, 0.035, -0.11, 0.06, 0.17, 0x38251b);
+    box(face, 'eye_R', 0.065, 0.09, 0.035, 0.11, 0.06, 0.17, 0x38251b);
+    box(face, 'smile', 0.17, 0.04, 0.035, 0, -0.1, 0.18, 0x63331e);
+    box(face, 'cheek_L', 0.07, 0.05, 0.025, -0.17, -0.03, 0.17, 0xe88c48);
+    box(face, 'cheek_R', 0.07, 0.05, 0.025, 0.17, -0.03, 0.17, 0xe88c48);
+
+    addPart('petals', petals);
+    addPart('face', face);
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 3：寒冰射手
+   * ------------------------------------------------------------ */
+  function snowpea() {
+    basePlant();
+    stem();
+    leaf('leaf_L', -0.25, 0.38, 0, -0.5, C.iceDark);
+    leaf('leaf_R', 0.25, 0.38, 0, 0.5, C.ice);
+
+    const crystals = group(root, 'crystals', 0, 1.61, -0.08);
+    box(crystals, 'crystal_center', 0.15, 0.29, 0.15, 0, 0, 0, C.iceLight);
+    box(crystals, 'crystal_left', 0.13, 0.21, 0.13, -0.16, -0.04, 0, C.ice);
+    box(crystals, 'crystal_right', 0.13, 0.21, 0.13, 0.16, -0.04, 0, C.iceDark);
+    box(crystals, 'crystal_tip', 0.1, 0.16, 0.1, 0, 0.22, 0, C.iceLight);
+
+    const head = group(root, 'head', 0, 1.15, 0);
+    voxelBall(head, 'ice_head', 0, 0, 0, 0.3, C.ice, 5);
+    box(head, 'frost_shell', 0.43, 0.43, 0.12, 0, 0, 0.25, C.iceLight, { transparent: true, opacity: 0.48, depthWrite: false });
+    box(head, 'barrel_base', 0.31, 0.28, 0.3, 0, -0.02, 0.27, C.iceDark);
+    box(head, 'ice_barrel', 0.22, 0.22, 0.32, 0, -0.02, 0.5, C.iceLight);
+    box(head, 'barrel_inner', 0.12, 0.12, 0.025, 0, -0.02, 0.67, 0x216b83);
+    box(head, 'eye_L', 0.08, 0.11, 0.045, -0.14, 0.13, 0.23, 0xffffff);
+    box(head, 'eye_R', 0.08, 0.11, 0.045, 0.14, 0.13, 0.23, 0xffffff);
+    box(head, 'pupil_L', 0.04, 0.06, 0.025, -0.13, 0.12, 0.265, 0x17647d);
+    box(head, 'pupil_R', 0.04, 0.06, 0.025, 0.15, 0.12, 0.265, 0x17647d);
+
+    addPart('head', head);
+    addPart('crystals', crystals);
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 4：坚果墙（血量三档裂纹：完好→裂纹→快碎）
+   * ------------------------------------------------------------ */
+  function wallnut() {
+    basePlant();
+
+    const head = group(root, 'head', 0, 0.98, 0);
+    box(head, 'nut_core', 0.64, 0.91, 0.47, 0, 0, 0, C.nut);
+    box(head, 'nut_top', 0.48, 0.13, 0.42, 0, 0.42, 0, C.nutLight);
+    box(head, 'nut_bottom', 0.48, 0.13, 0.42, 0, -0.42, 0, C.nutDark);
+    for (let i = 0; i < 6; i++) {
+      const y = -0.32 + i * 0.13;
+      box(head, `wood_grain_${i}`, 0.43 - Math.abs(i - 2.5) * 0.025, 0.025, 0.025, 0, y, 0.245, i % 2 ? C.nutDark : C.nutLight);
     }
-    case 'potatomine': {
-      vox(g, 0.62, 0.26, 0.62, 0, 0.13, 0, C.dirt);
-      vox(g, 0.4, 0.14, 0.4, 0, 0.3, 0, C.soil);
-      const light = vox(g, 0.16, 0.16, 0.16, 0, 0.44, 0, 0x9e9e9e);
-      g.userData.mineLight = light;
-      break;
+    box(head, 'eye_L', 0.09, 0.12, 0.045, -0.14, 0.13, 0.25, C.eye);
+    box(head, 'eye_R', 0.09, 0.12, 0.045, 0.14, 0.13, 0.25, C.eye);
+    box(head, 'pupil_L', 0.04, 0.065, 0.025, -0.13, 0.12, 0.285, C.pupil);
+    box(head, 'pupil_R', 0.04, 0.065, 0.025, 0.15, 0.12, 0.285, C.pupil);
+    box(head, 'mouth', 0.13, 0.04, 0.03, 0, -0.1, 0.27, 0x51301e);
+
+    const cracks = group(head, 'cracks', 0, 0, 0.27);
+    const damage1 = group(cracks, 'damage_1');
+    box(damage1, 'crack_a', 0.035, 0.22, 0.025, -0.13, -0.22, 0, C.nutCrack);
+    box(damage1, 'crack_b', 0.13, 0.035, 0.025, -0.07, -0.12, 0, C.nutCrack);
+    const damage2 = group(cracks, 'damage_2');
+    box(damage2, 'crack_a', 0.035, 0.34, 0.03, 0.13, -0.15, 0, C.nutCrack);
+    box(damage2, 'crack_b', 0.2, 0.035, 0.03, 0.02, -0.25, 0, C.nutCrack);
+    box(damage2, 'crack_c', 0.035, 0.18, 0.03, -0.08, 0.17, 0, C.nutCrack);
+    const damage3 = group(cracks, 'damage_3');
+    box(damage3, 'crack_a', 0.05, 0.46, 0.035, 0, -0.05, 0, C.nutCrack);
+    box(damage3, 'crack_b', 0.27, 0.045, 0.035, 0, -0.25, 0, C.nutCrack);
+    box(damage3, 'crack_c', 0.18, 0.04, 0.035, -0.1, 0.18, 0, C.nutCrack);
+    damage1.visible = damage2.visible = damage3.visible = false;
+
+    addPart('head', head);
+    addPart('cracks', cracks);
+
+    root.userData.setDamageStage = (stage) => {
+      const level = Math.max(0, Math.min(3, Math.floor(stage)));
+      damage1.visible = level === 1;
+      damage2.visible = level === 2;
+      damage3.visible = level === 3;
+    };
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 5：樱桃炸弹
+   * ------------------------------------------------------------ */
+  function cherrybomb() {
+    basePlant();
+
+    const stems = group(root, 'stems', 0, 1.0, 0);
+    box(stems, 'stem_L', 0.09, 0.27, 0.09, -0.18, 0.3, 0, C.leafDark);
+    box(stems, 'stem_R', 0.09, 0.27, 0.09, 0.18, 0.3, 0, C.leafDark);
+    box(stems, 'leaf_L', 0.22, 0.09, 0.15, -0.28, 0.4, 0, C.leaf);
+    box(stems, 'leaf_R', 0.22, 0.09, 0.15, 0.28, 0.4, 0, C.leafLight);
+
+    const cherries = group(root, 'cherries', 0, 1.0, 0);
+    for (const s of [-1, 1]) {
+      const cherry = group(cherries, s < 0 ? 'cherry_L' : 'cherry_R', s * 0.2, 0, 0);
+      voxelBall(cherry, 'round_cherry', 0, 0, 0, 0.22, C.cherry, 4);
+      box(cherry, 'shine', 0.12, 0.08, 0.04, -0.08, 0.1, 0.19, C.cherryLight);
+      box(cherry, 'eye_L', 0.055, 0.075, 0.03, -0.08, 0.03, 0.2, 0x261a1b);
+      box(cherry, 'eye_R', 0.055, 0.075, 0.03, 0.08, 0.03, 0.2, 0x261a1b);
+      box(cherry, 'mouth', 0.09, 0.035, 0.025, 0, -0.08, 0.21, 0x58151f);
     }
-    case 'chomper': {
-      vox(g, 0.16, 0.4, 0.16, 0, 0.2, 0, C.stemDark);
-      const head = new THREE.Group(); head.position.y = 0.62; g.add(head);
-      vox(head, 0.62, 0.4, 0.55, 0.1, 0.1, 0, C.chomper);       // 上颚
-      vox(head, 0.55, 0.26, 0.5, 0.08, -0.18, 0, 0x6c3d8e);     // 下颚
+
+    addPart('cherries', cherries);
+    addPart('stems', stems);
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 6：土豆地雷
+   * ------------------------------------------------------------ */
+  function potatomine() {
+    basePlant();
+
+    const body = group(root, 'body', 0, 0.52, 0);
+    box(body, 'potato_core', 0.62, 0.46, 0.52, 0, 0, 0, C.potato);
+    box(body, 'potato_top', 0.4, 0.12, 0.38, 0, 0.2, 0, C.potatoLight);
+    box(body, 'potato_side_L', 0.1, 0.25, 0.32, -0.29, 0, 0, C.potatoDark);
+    box(body, 'potato_side_R', 0.1, 0.25, 0.32, 0.29, 0, 0, C.potatoDark);
+    box(body, 'eye_L', 0.07, 0.09, 0.04, -0.13, 0.07, 0.27, 0x30231b);
+    box(body, 'eye_R', 0.07, 0.09, 0.04, 0.13, 0.07, 0.27, 0x30231b);
+    box(body, 'mouth', 0.11, 0.04, 0.03, 0, -0.1, 0.28, 0x59341d);
+
+    const spikes = group(root, 'spikes', 0, 0.82, 0);
+    box(spikes, 'spike_center', 0.12, 0.22, 0.12, 0, 0.16, 0, C.potatoDark);
+    box(spikes, 'spike_L', 0.1, 0.17, 0.1, -0.2, 0.13, 0, C.potatoLight);
+    box(spikes, 'spike_R', 0.1, 0.17, 0.1, 0.2, 0.13, 0, C.potatoLight);
+
+    addPart('body', body);
+    addPart('spikes', spikes);
+
+    root.userData.setActivated = (active) => {
+      spikes.visible = !active;
+      body.scale.setScalar(active ? 1.12 : 1);
+    };
+  }
+
+  /* ------------------------------------------------------------
+   * 植物 7：大嘴花
+   * ------------------------------------------------------------ */
+  function chomper() {
+    basePlant();
+    stem();
+    leaf('leaf_L', -0.29, 0.39, 0, -0.55);
+    leaf('leaf_R', 0.29, 0.39, 0, 0.55);
+
+    const head = group(root, 'head', 0, 1.17, 0);
+    box(head, 'head_back', 0.58, 0.55, 0.45, 0, 0.08, -0.1, C.chomper);
+    box(head, 'head_top', 0.45, 0.18, 0.4, 0, 0.35, 0, C.chomperLight);
+
+    const mouth = group(head, 'mouth', 0, -0.12, 0.25);
+    box(mouth, 'mouth_inside', 0.45, 0.3, 0.12, 0, 0, 0, C.mouth);
+
+    const upperJaw = group(mouth, 'upperJaw', 0, 0.12, 0);
+    box(upperJaw, 'upper_jaw', 0.49, 0.16, 0.18, 0, 0.04, 0, C.chomperLight);
+    for (let i = 0; i < 4; i++) {
+      box(upperJaw, `upper_tooth_${i}`, 0.07, 0.12, 0.1, -0.17 + i * 0.115, -0.06, 0.06, C.tooth);
+    }
+
+    const lowerJaw = group(mouth, 'lowerJaw', 0, -0.12, 0);
+    box(lowerJaw, 'lower_jaw', 0.49, 0.16, 0.18, 0, -0.04, 0, C.chomperDark);
+    for (let i = 0; i < 4; i++) {
+      box(lowerJaw, `lower_tooth_${i}`, 0.07, 0.12, 0.1, -0.17 + i * 0.115, 0.06, 0.06, C.tooth);
+    }
+
+    const eyes = group(head, 'eyes', 0, 0.19, 0.23);
+    box(eyes, 'eye_L', 0.1, 0.13, 0.05, -0.13, 0.07, 0, C.eye);
+    box(eyes, 'eye_R', 0.1, 0.13, 0.05, 0.13, 0.07, 0, C.eye);
+    box(eyes, 'pupil_L', 0.045, 0.07, 0.025, -0.12, 0.07, 0.04, C.pupil);
+    box(eyes, 'pupil_R', 0.045, 0.07, 0.025, 0.14, 0.07, 0.04, C.pupil);
+
+    addPart('head', head);
+    addPart('mouth', mouth);
+    addPart('jaw', lowerJaw);
+    addPart('upperJaw', upperJaw);
+    addPart('lowerJaw', lowerJaw);
+    addPart('eyes', eyes);
+
+    root.userData.setMouthOpen = (amount) => {
+      const v = Math.max(0, Math.min(1, Number(amount) || 0));
+      upperJaw.rotation.x = -v * 0.45;
+      lowerJaw.rotation.x = v * 0.65;
+    };
+  }
+
+  /* ------------------------------------------------------------
+   * 僵尸通用骨架：独立头部和肢体节点
+   * ------------------------------------------------------------ */
+  function zombieBase() {
+    const body = group(root, 'body');
+    box(body, 'torso', 0.54, 0.64, 0.32, 0, 1.03, 0, C.shirt);
+    box(body, 'collar', 0.28, 0.1, 0.35, 0, 1.37, 0, C.shirtLight);
+    box(body, 'shirt_tear_L', 0.12, 0.16, 0.035, -0.19, 0.81, 0.18, C.shirtDark);
+    box(body, 'shirt_tear_R', 0.1, 0.12, 0.035, 0.19, 0.91, 0.18, C.shirtDark);
+
+    const legs = group(root, 'legs');
+    for (const s of [-1, 1]) {
+      const leg = group(legs, s < 0 ? 'leg_L' : 'leg_R', s * 0.15, 0.55, 0);
+      box(leg, 'pants', 0.2, 0.53, 0.23, 0, -0.1, 0, C.pants);
+      box(leg, 'shoe', 0.24, 0.12, 0.34, 0, -0.38, 0.055, C.shoe);
+    }
+
+    const arms = group(root, 'arms');
+    for (const s of [-1, 1]) {
+      const arm = group(arms, s < 0 ? 'arm_L' : 'arm_R', s * 0.34, 1.22, 0.02);
+      arm.rotation.z = s * -0.25;
+      box(arm, 'sleeve', 0.2, 0.31, 0.24, 0, -0.12, 0, C.shirtDark);
+      box(arm, 'forearm', 0.14, 0.34, 0.15, 0, -0.39, 0.1, C.skin);
+      box(arm, 'palm', 0.22, 0.15, 0.12, 0, -0.58, 0.17, C.skinLight);
       for (let i = 0; i < 4; i++) {
-        vox(head, 0.08, 0.14, 0.08, -0.1 + i * 0.16, 0.02, 0.24, C.teeth);
-        vox(head, 0.08, 0.14, 0.08, -0.1 + i * 0.16, 0.02, -0.24, C.teeth);
+        box(arm, `finger_${i}`, 0.045, 0.16, 0.055, -0.075 + i * 0.05, -0.7, 0.21, C.skinLight);
       }
-      vox(head, 0.08, 0.1, 0.05, 0.3, 0.2, 0.14, 0x2d1b3d);
-      vox(head, 0.08, 0.1, 0.05, 0.3, 0.2, -0.14, 0x2d1b3d);
-      g.userData.head = head;
-      break;
+      box(arm, 'thumb', 0.055, 0.1, 0.065, s * 0.13, -0.59, 0.22, C.skin);
+    }
+
+    const head = group(root, 'head', 0, 1.58, 0);
+    box(head, 'skull', 0.57, 0.59, 0.48, 0, 0, 0, C.skin);
+    box(head, 'jaw', 0.42, 0.18, 0.43, 0, -0.25, 0.035, C.skinLight);
+    box(head, 'brow_L', 0.24, 0.09, 0.12, -0.14, 0.13, 0.25, C.skinDark);
+    box(head, 'brow_R', 0.24, 0.09, 0.12, 0.14, 0.13, 0.25, C.skinDark);
+    box(head, 'eye_L', 0.105, 0.13, 0.045, -0.13, 0.025, 0.25, C.eye);
+    box(head, 'eye_R', 0.105, 0.13, 0.045, 0.13, 0.025, 0.25, C.eye);
+    box(head, 'pupil_L', 0.045, 0.07, 0.025, -0.118, 0.015, 0.285, C.pupil);
+    box(head, 'pupil_R', 0.045, 0.07, 0.025, 0.142, 0.015, 0.285, C.pupil);
+    box(head, 'nose', 0.1, 0.14, 0.12, 0, -0.08, 0.28, C.skinDark);
+    box(head, 'mouth', 0.24, 0.045, 0.035, 0, -0.23, 0.26, 0x3b2924);
+    box(head, 'tooth', 0.065, 0.07, 0.04, 0.065, -0.2, 0.285, 0xf1e7cf);
+
+    addPart('body', body);
+    addPart('torso', body);
+    addPart('head', head);
+    addPart('arms', arms);
+    addPart('legs', legs);
+
+    return { body, head, arms, legs };
+  }
+
+  /* ------------------------------------------------------------
+   * 僵尸 1-5：普通、路障、铁桶、读报、旗帜
+   * ------------------------------------------------------------ */
+  function zombieVariant(variant) {
+    const base = zombieBase();
+
+    if (variant === 'conehead') {
+      const helmet = group(base.head, 'helmet', 0, 0.34, 0);
+      box(helmet, 'cone_base', 0.58, 0.13, 0.53, 0, 0, 0, C.coneDark);
+      box(helmet, 'cone_body', 0.39, 0.4, 0.39, 0, 0.22, 0, C.cone);
+      box(helmet, 'cone_tip', 0.17, 0.16, 0.17, 0, 0.48, 0, C.coneLight);
+      box(helmet, 'cone_band', 0.4, 0.07, 0.4, 0, 0.15, 0.005, C.coneLight);
+      addPart('helmet', helmet);
+      addPart('cone', helmet);
+    }
+
+    if (variant === 'buckethead') {
+      const helmet = group(base.head, 'helmet', 0, 0.34, 0);
+      box(helmet, 'bucket_body', 0.62, 0.43, 0.55, 0, 0.16, 0, C.bucket);
+      box(helmet, 'bucket_rim', 0.69, 0.09, 0.6, 0, -0.08, 0, C.bucketDark);
+      box(helmet, 'bucket_top', 0.54, 0.08, 0.48, 0, 0.39, 0, C.bucketLight);
+      box(helmet, 'handle_L', 0.07, 0.2, 0.07, -0.32, 0.15, 0, C.bucketDark);
+      box(helmet, 'handle_R', 0.07, 0.2, 0.07, 0.32, 0.15, 0, C.bucketDark);
+      addPart('helmet', helmet);
+      addPart('bucket', helmet);
+    }
+
+    if (variant === 'newspaper') {
+      const paper = group(root, 'paper', 0, 1.22, 0.4);
+      box(paper, 'paper_front', 0.56, 0.42, 0.045, 0, 0, 0, C.paper);
+      box(paper, 'paper_back', 0.56, 0.42, 0.035, 0, 0, -0.04, 0xc6bea8);
+      for (let i = 0; i < 5; i++) {
+        box(paper, `print_line_${i}`, 0.4 - (i % 2) * 0.06, 0.025, 0.018, 0, 0.13 - i * 0.065, 0.035, C.paperLine);
+      }
+      box(paper, 'fold', 0.1, 0.1, 0.03, 0.22, 0.16, 0.045, 0xb6ad98);
+
+      const paperArms = group(root, 'paperArms', 0, 1.03, 0.35);
+      box(paperArms, 'arm_L', 0.13, 0.3, 0.14, -0.27, 0, 0, C.skin);
+      box(paperArms, 'arm_R', 0.13, 0.3, 0.14, 0.27, 0, 0, C.skin);
+      box(paperArms, 'hand_L', 0.17, 0.12, 0.13, -0.27, 0.14, 0.05, C.skinLight);
+      box(paperArms, 'hand_R', 0.17, 0.12, 0.13, 0.27, 0.14, 0.05, C.skinLight);
+
+      addPart('paper', paper);
+      addPart('newspaper', paper);
+      addPart('paperArms', paperArms);
+    }
+
+    if (variant === 'flagzombie') {
+      const pole = group(root, 'flagpole', -0.48, 1.55, -0.02);
+      box(pole, 'pole', 0.07, 1.45, 0.07, 0, 0, 0, 0x75502d);
+      box(pole, 'pole_tip', 0.12, 0.12, 0.12, 0, 0.76, 0, 0xd4b66a);
+
+      const flag = group(pole, 'flag', 0.2, 0.48, 0);
+      box(flag, 'flag_cloth', 0.48, 0.32, 0.055, 0.2, 0, 0, C.flag);
+      box(flag, 'flag_highlight', 0.34, 0.045, 0.025, 0.19, 0.09, 0.04, C.flagLight);
+      box(flag, 'flag_emblem', 0.12, 0.13, 0.025, 0.2, -0.015, 0.045, 0xffd77b);
+
+      addPart('flagpole', pole);
+      addPart('flag', flag);
+
+      root.userData.setFlagRotation = (angle) => {
+        flag.rotation.z = Number(angle) || 0;
+      };
     }
   }
-  return g;
+
+  switch (kind) {
+    case 'peashooter': peashooter(); break;
+    case 'sunflower': sunflower(); break;
+    case 'snowpea': snowpea(); break;
+    case 'wallnut': wallnut(); break;
+    case 'cherrybomb': cherrybomb(); break;
+    case 'potatomine': potatomine(); break;
+    case 'chomper': chomper(); break;
+    case 'zombie':
+    case 'conehead':
+    case 'buckethead':
+    case 'newspaper':
+    case 'flagzombie':
+      zombieVariant(kind);
+      break;
+  }
+
+  root.userData.parts = parts;
+  root.userData.modelType = kind;
+  root.userData.isVoxelModel = true;
+
+  /* 保存初始姿态，适配对象池 */
+  const initialPose = [];
+  root.traverse((obj) => {
+    initialPose.push({
+      obj,
+      position: obj.position.clone(),
+      rotation: obj.rotation.clone(),
+      scale: obj.scale.clone(),
+      visible: obj.visible,
+    });
+  });
+
+  root.userData.resetPose = () => {
+    for (const item of initialPose) {
+      item.obj.position.copy(item.position);
+      item.obj.rotation.copy(item.rotation);
+      item.obj.scale.copy(item.scale);
+      item.obj.visible = item.visible;
+    }
+  };
+
+  /* 本模型独占资源；不要对共享 vendor 或其他模型资源调用此方法 */
+  root.userData.dispose = () => {
+    for (const geometry of ownedGeometries) geometry.dispose();
+    for (const mat of ownedMaterials) mat.dispose();
+    ownedGeometries.clear();
+    ownedMaterials.clear();
+  };
+
+  return root;
+}
+
+/* ================= 植物模型 ================= */
+function buildPlantModel(type) {
+  /* 双发射手保留原版模型（上下双炮管轮廓），其余植物走 2号窗重制版 */
+  if (type === 'repeater') {
+    const g = new THREE.Group();
+    const col = C.peaHeadDark;
+    vox(g, 0.14, 0.5, 0.14, 0, 0.25, 0, C.stemDark);
+    vox(g, 0.26, 0.07, 0.12, -0.16, 0.28, 0, C.stem);
+    const head = new THREE.Group(); head.position.y = 0.72; g.add(head);
+    vox(head, 0.5, 0.46, 0.46, 0, 0, 0, col);
+    vox(head, 0.28, 0.16, 0.2, 0.34, 0.08, 0.12, col);
+    vox(head, 0.32, 0.2, 0.24, 0.42, 0.08, 0.12, col);
+    vox(head, 0.28, 0.16, 0.2, 0.34, -0.12, -0.12, col);
+    vox(head, 0.32, 0.2, 0.24, 0.42, -0.12, -0.12, col);
+    vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, 0.24, 0x1b2a15);
+    vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, -0.24, 0x1b2a15);
+    g.userData.head = head;
+    return g;
+  }
+  const m = buildVoxelModel(type);
+  if (type === 'sunflower') m.userData.head = m.userData.parts.face; // 动画循环统一用 head 字段
+  return m;
 }
 
 /* ================= 僵尸模型 ================= */
+/* 5 类常规僵尸走 2号窗重制版；橄榄球/巨人保留原版模型 */
+const VOXEL_ZOMBIE_TYPES = new Set(['normal', 'cone', 'bucket', 'newspaper', 'flag']);
 function buildZombieModel(type) {
+  if (VOXEL_ZOMBIE_TYPES.has(type)) {
+    const m = buildVoxelModel(type);
+    /* 把重制版命名部件映射到动画循环使用的字段 */
+    const P = m.userData.parts;
+    const find = (grp, name) => (grp ? grp.children.find((c) => c.name === name) : null);
+    m.userData.legL = find(P.legs, 'leg_L');
+    m.userData.legR = find(P.legs, 'leg_R');
+    m.userData.armL = find(P.arms, 'arm_L');
+    m.userData.armR = find(P.arms, 'arm_R');
+    m.userData.head = P.head || null;
+    m.userData.body = P.body || null;
+    m.userData.paper = P.paper || null;
+    return m;
+  }
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
   // 四肢用轴心组挂接：腿绕胯摆、臂绕肩摆，不再绕肢体中段打转
@@ -535,14 +1344,7 @@ function buildZombieModel(type) {
   vox(armR, 0.13, 0.13, 0.5, 0, 0, 0.25, C.skin);
   armR.rotation.y = 0.12;
 
-  if (type === 'cone') {
-    vox(head, 0.3, 0.12, 0.3, 0, 0.32, 0, C.cone);
-    vox(head, 0.2, 0.16, 0.2, 0, 0.44, 0, C.cone);
-    vox(head, 0.1, 0.14, 0.1, 0, 0.56, 0, C.cone);
-  } else if (type === 'bucket') {
-    vox(head, 0.44, 0.4, 0.42, 0, 0.3, 0, C.bucket);
-    vox(head, 0.5, 0.08, 0.48, 0, 0.12, 0, 0x7d8286);
-  } else if (type === 'football') {
+  if (type === 'football') {
     // 橄榄球僵尸：红色运动头盔+面罩+胸甲肩甲，体型壮硕（整体放大见 spawnZombieView）
     vox(head, 0.46, 0.34, 0.44, 0, 0.26, 0, C.football);
     vox(head, 0.44, 0.1, 0.42, 0, 0.08, 0, C.footballDark);   // 盔沿
@@ -550,26 +1352,39 @@ function buildZombieModel(type) {
     vox(body, 0.54, 0.42, 0.36, 0, 0.82, 0, C.football);       // 胸甲
     vox(body, 0.62, 0.12, 0.4, 0, 1.02, 0, C.footballDark);    // 肩甲
   } else if (type === 'giant') {
-    // 巨人僵尸：扛一根大木桩，体型靠整体放大（1.7倍）
+    // 巨人僵尸：扛一根大木桩，体型靠整体放大（1.35倍）
     vox(armR, 0.18, 0.18, 0.8, 0, 0, 0.5, 0x6d4c33);
     vox(armR, 0.28, 0.28, 0.34, 0, 0, 1.05, 0x5d4030);
     vox(body, 0.56, 0.14, 0.36, 0, 1.06, 0, 0x4a3f35);         // 破头巾带
-  } else if (type === 'newspaper') {
-    const paper = new THREE.Group(); paper.position.set(0, 0.85, 0.45); body.add(paper);
-    vox(paper, 0.55, 0.4, 0.05, 0, 0, 0, C.paper);
-    vox(paper, 0.5, 0.06, 0.06, 0, 0.1, 0.01, 0x8a8a8a);
-    vox(paper, 0.5, 0.06, 0.06, 0, -0.05, 0.01, 0x9a9a9a);
-    g.userData.paper = paper;
-  } else if (type === 'flag') {
-    vox(body, 0.06, 1.5, 0.06, 0.34, 1.0, 0.1, 0x6d4c33);
-    const flag = vox(body, 0.6, 0.4, 0.05, 0.66, 1.55, 0.1, 0xc62828, { emissive: 0xc62828, eIntensity: 0.15 });
-    g.userData.flag = flag;
   }
   g.userData.legL = legL; g.userData.legR = legR;
   g.userData.armL = armL; g.userData.armR = armR;
   g.userData.head = head;
   g.userData.body = body;
   return g;
+}
+
+/* ================= 模型对象池（2号窗 resetPose 复用，避免反复重建几何体） ================= */
+const modelPools = { plants: new Map(), zombies: new Map() };
+function acquireVoxelModel(kind, type) {
+  const pool = modelPools[kind];
+  if (!pool.has(type)) pool.set(type, []);
+  const arr = pool.get(type);
+  const m = arr.pop();
+  if (m) {
+    m.userData.resetPose();
+    scene.add(m);
+    return m;
+  }
+  return kind === 'plants' ? buildPlantModel(type) : buildZombieModel(type);
+}
+function releaseVoxelModel(kind, type, model) {
+  scene.remove(model);
+  if (!model.userData || !model.userData.isVoxelModel) return; // 原版模型走共享几何体，无需池化
+  const pool = modelPools[kind];
+  if (!pool.has(type)) pool.set(type, []);
+  model.userData.resetPose();
+  pool.get(type).push(model);
 }
 
 /* ================= 阳光 / 豌豆 / 割草机 ================= */
@@ -623,8 +1438,8 @@ function makeIcon(type) {
   const sc = new THREE.Scene();
   sc.background = new THREE.Color(0xdce8c8);
   const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-  cam.position.set(1.6, 1.7, 2.6);
-  cam.lookAt(0, 0.55, 0);
+  cam.position.set(1.7, 1.9, 2.7);
+  cam.lookAt(0, 0.8, 0);
   sc.add(new THREE.HemisphereLight(0xffffff, 0x668855, 1.4));
   const dl = new THREE.DirectionalLight(0xffe0b0, 1.6);
   dl.position.set(-2, 3, 2);
@@ -675,15 +1490,21 @@ let dragging = false; // 手指按住拖动时，划过的阳光都收走
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
 let stats = { bestWave: 0, wins: 0, kills: 0 };
 
+/* 5号窗：存档v2双槽互备+写入校验，v1老档自动迁移（见 save-resource.js） */
+const saveStore = new SaveStore({
+  statsDefaults: { bestWave: 0, wins: 0, kills: 0 },
+  runDefaults: {
+    level: 0, sun: 0, waveIndex: -1, waveTimer: 0, time: 0,
+    mowers: [], cooldowns: null, plants: [], zombies: [],
+    waveQueue: null, preWave: 0, tutorial: null,
+  },
+});
+
 function loadStats() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && s.stats) stats = Object.assign(stats, s.stats);
-  } catch (e) { /* 忽略损坏存档 */ }
+  const s = saveStore.loadStats();
+  if (s) stats = Object.assign(stats, s);
 }
-function saveStats() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ stats })); } catch (e) { /* 存储不可用 */ }
-}
+function saveStats() { saveStore.saveStats(stats); }
 loadStats();
 
 /* ---- DOM 引用 ---- */
@@ -728,8 +1549,9 @@ function selectCard(type) {
   sfx.click();
   shovelMode = false;
   $('shovel').classList.remove('active');
-  if (selectedCard === type) { selectedCard = null; updateCards(); return; }
+  if (selectedCard === type) { selectedCard = null; updateCards(); clearPlantConfirm(); return; }
   selectedCard = type;
+  clearPlantConfirm();
   updateCards();
 }
 function updateCards() {
@@ -791,7 +1613,11 @@ function syncTutorial() {
     spotOn(cardEls.peashooter);
     showTutorialTile(t.target);
     tutorialTip.textContent = '很好！点击豌豆射手卡片，种在旁边发光的格子上';
+  } else if (t.step === 'meet_mower') {
+    tutorialTip.textContent = '最后认识一下割草机：僵尸溜到最左边时，它会替你清掉整行（只能用一次）';
   }
+  // 4号窗：最后一步按钮变「知道了」，点了正常结课；其余步骤仍是跳过
+  tutorialSkip.textContent = t.step === 'meet_mower' ? '知道了' : '跳过教程 ✕';
 }
 function spotOn(el) {
   if (!el) return;
@@ -805,7 +1631,10 @@ function spotOn(el) {
 tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
   sfx.click();
-  if (game) game.skipTutorial();
+  if (!game) return;
+  // 4号窗：meet_mower 步骤点「知道了」算正常完成，其余步骤仍是跳过
+  if (game.tutorial && !game.tutorial.done && game.tutorial.step === 'meet_mower') game.completeTutorial();
+  else game.skipTutorial();
 });
 
 /* ---- 实体管理 ---- */
@@ -814,25 +1643,26 @@ function tilePos(row, col) {
 }
 
 function spawnPlantView(p) {
-  const model = buildPlantModel(p.type);
+  const model = acquireVoxelModel('plants', p.type);
   const pos = tilePos(p.row, p.col);
   model.position.copy(pos);
-  model.scale.setScalar(0.122); // 种植弹入（放大到参考图比例）
+  model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
+  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
   scene.add(model);
-  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 1.22, homeX: model.position.x, shakeT: 0, attackT: 0 });
 }
 function removePlantView(id) {
   const e = entities.plants.get(id);
-  if (e) { scene.remove(e.model); entities.plants.delete(id); }
+  if (e) { releaseVoxelModel('plants', e.data.type, e.model); entities.plants.delete(id); }
 }
 function spawnZombieView(z) {
-  const model = buildZombieModel(z.type);
+  const model = acquireVoxelModel('zombies', z.type);
   model.position.set(z.x, 0, z.row + 0.5);
   model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
-  const scale = z.type === 'giant' ? 1.7 : z.type === 'football' ? 1.12 : 1.05;
+  /* 重制版僵尸约1.9格高（原版1.5），按比例缩小保持世界尺寸 */
+  const scale = z.type === 'giant' ? 1.35 : z.type === 'football' ? 0.9 : 0.85;
   model.scale.setScalar(scale);
-  scene.add(model);
   entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale });
+  scene.add(model);
 }
 function removeZombieView(id, died) {
   const e = entities.zombies.get(id);
@@ -842,7 +1672,7 @@ function removeZombieView(id, died) {
     e.dying = 0.6;
     dyingList.push(e);
   } else {
-    scene.remove(e.model);
+    releaseVoxelModel('zombies', e.data.type, e.model);
   }
   entities.zombies.delete(id);
 }
@@ -908,7 +1738,7 @@ function consumeEvents() {
         }
         break;
       }
-      case 'sunCollected': removeSunView(ev.id); sfx.collect(); break;
+      case 'sunCollected': removeSunView(ev.id); sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
       case 'sunExpired': removeSunView(ev.id); break;
       case 'peaShot': {
         const pr = game.projectiles[game.projectiles.length - 1];
@@ -953,7 +1783,18 @@ function consumeEvents() {
         break;
       }
       case 'mowerGo': sfx.mower(); break;
-      case 'waveStart': sfx.wave(ev.bigWave); showWaveBanner(ev); break;
+      case 'waveStart': {
+        sfx.wave(ev.bigWave); showWaveBanner(ev);
+        // 3号窗：配乐强度随波次推进，大潮/Boss波切低音压迫层并配巨人低吼
+        const b = ensureBGM();
+        if (b) {
+          const prog = Math.max(0, Math.min(1, ev.index / Math.max(1, (ev.total || 1) - 1)));
+          b.setIntensity(Math.min(1, 0.38 + prog * 0.62), { boss: !!ev.bigWave });
+          bgmCalm = false;
+        }
+        if (ev.bigWave) sfx.giantBossRoar();
+        break;
+      }
       case 'cherryFuse': break;
       case 'tutorialStep': syncTutorial(); break;
       case 'tutorialDone': {
@@ -1119,10 +1960,20 @@ renderer.domElement.addEventListener('pointerdown', e => {
   // 选中卡片时种植优先；没种上（点到草地外或格子被占）就顺手收一片阳光
   if (selectedCard) {
     const lawnHit = pointerToLawn(e);
-    if (lawnHit && game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
-      selectedCard = null;
-      updateCards();
-      hoverTile.visible = false;
+    if (lawnHit) {
+      // 4号窗：触屏两段式确认——先暂存目标格，点确认栏才真正种下，防误触
+      if (e.pointerType === 'touch') {
+        showPlantConfirm(selectedCard, lawnHit.row, lawnHit.col);
+        return;
+      }
+      if (game.plant(selectedCard, lawnHit.row, lawnHit.col)) {
+        selectedCard = null;
+        updateCards();
+        hoverTile.visible = false;
+        return;
+      }
+      showPlacementFeedback(selectedCard, lawnHit.row, lawnHit.col);
+      collectSunsNear(e, 1.5);
       return;
     }
     collectSunsNear(e, 1.5);
@@ -1170,10 +2021,12 @@ function pauseGame() {
   if (!game || game.state !== 'playing') return;
   paused = true;
   saveRun(); // 暂停即存档，关页面也不丢
+  if (bgm) bgm.pause(); // 3号窗：配乐淡出（不挂起共享上下文，音效仍可用）
   $('pause-panel').style.display = 'flex';
 }
 function resumeGame() {
   paused = false;
+  if (bgm) bgm.resume();
   $('pause-panel').style.display = 'none';
 }
 $('btn-pause').addEventListener('pointerdown', e => {
@@ -1186,7 +2039,7 @@ $('btn-pause-restart').addEventListener('click', () => {
   sfx.click();
   paused = false;
   $('pause-panel').style.display = 'none';
-  localStorage.removeItem(SAVE_KEY + '-run');
+  saveStore.clearRun();
   startGame(false);
 });
 
@@ -1257,7 +2110,7 @@ document.addEventListener('fullscreenchange', () => {
 syncFsBtn();
 
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
+  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; clearPlantConfirm(); }
 });
 
 window.addEventListener('resize', () => {
@@ -1279,6 +2132,12 @@ function updateHUD() {
   }
   waveLabelEl.textContent = waveText;
   waveFillEl.style.width = `${(prog.wave / prog.total) * 100}%`;
+  /* 3号窗：进攻波结束回落到平静层 */
+  if (!bgmCalm && game.state === 'playing' && !game.waveSpawning) {
+    const b = ensureBGM();
+    if (b) b.setIntensity(0.08, { boss: false });
+    bgmCalm = true;
+  }
   updateCards();
   syncTutorial();
 }
@@ -1286,9 +2145,12 @@ function updateHUD() {
 /* ---- 开始 / 结算 ---- */
 function startGame(resume, levelIndex) {
   overlay.style.display = 'none';
+  /* 3号窗：进入战斗即开动态BGM（用户手势上下文内，符合自动播放策略） */
+  const b = ensureBGM();
+  if (b) b.startBGM().catch(() => { /* 音频被浏览器拦截时静默降级 */ });
   // 清场
-  for (const e of entities.plants.values()) scene.remove(e.model);
-  for (const e of entities.zombies.values()) scene.remove(e.model);
+  for (const e of entities.plants.values()) releaseVoxelModel('plants', e.data.type, e.model);
+  for (const e of entities.zombies.values()) releaseVoxelModel('zombies', e.data.type, e.model);
   for (const e of entities.suns.values()) scene.remove(e.model);
   for (const p of entities.peas) releasePeaModel(p.model, p.ref.slow);
   for (const m of entities.mowers) scene.remove(m.model);
@@ -1298,10 +2160,8 @@ function startGame(resume, levelIndex) {
 
   if (resume) {
     // 续档：关卡序号以进行中存档为准
-    try {
-      const d = JSON.parse(localStorage.getItem(SAVE_KEY + '-run'));
-      if (d && d.level != null) currentLevel = d.level;
-    } catch (e) { /* 忽略 */ }
+    const d = saveStore.loadRun();
+    if (d && d.level != null) currentLevel = d.level;
   } else if (levelIndex != null) {
     currentLevel = levelIndex;
   }
@@ -1321,18 +2181,20 @@ function onGameOver(ev) {
   if (ev.win) {
     stats.wins++;
     stats.bestWave = Math.max(stats.bestWave, game.level.waves.length);
-    sfx.win();
+    if (bgm) bgm.stopBGM(); // 3号窗：结算先淡出配乐
+    sfx.victory();
     // 解锁下一关
     const next = currentLevel + 1;
     if (next < LEVELS.length && next + 1 > getUnlockedLevel()) setUnlockedLevel(next + 1);
     pendingNext = next < LEVELS.length ? next : null;
   } else {
     stats.bestWave = Math.max(stats.bestWave, game.progress().wave);
-    sfx.lose();
+    if (bgm) bgm.stopBGM();
+    sfx.defeat();
     pendingNext = null;
   }
   saveStats();
-  localStorage.removeItem(SAVE_KEY + '-run');
+  saveStore.clearRun();
   syncTutorial();
   // 战斗统计：击杀数、用时、消耗阳光（来自 core 事件，缺省回退当前局字段）
   const kills = ev.kills ?? game.kills ?? 0;
@@ -1371,13 +2233,12 @@ function saveRun() {
     preWave: game.preWave || 0,
     tutorial: game.tutorial ? { step: game.tutorial.step, collected: game.tutorial.collected, done: game.tutorial.done, target: game.tutorial.target } : null,
   };
-  try { localStorage.setItem(SAVE_KEY + '-run', JSON.stringify(data)); } catch (e) { /* 忽略 */ }
+  saveStore.saveRun(data);
 }
 function restoreProgress() {
-  let data = null;
-  try { data = JSON.parse(localStorage.getItem(SAVE_KEY + '-run')); } catch (e) { /* 忽略 */ }
+  const data = saveStore.loadRun();
   if (!data) return;
-  localStorage.removeItem(SAVE_KEY + '-run');
+  saveStore.clearRun();
   game.sun = data.sun;
   game.waveIndex = data.waveIndex;
   game.waveTimer = data.waveTimer;
@@ -1412,7 +2273,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 
 /* ---- 开始面板 ---- */
 function showStartPanel() {
-  const hasRun = !!localStorage.getItem(SAVE_KEY + '-run');
+  const hasRun = !!saveStore.loadRun();
   if (!hasRun) currentLevel = Math.min(getUnlockedLevel() - 1, LEVELS.length - 1); // 无进行中存档时从最新解锁关开始
   overlay.style.display = 'flex';
   $('panel-title').textContent = '体素花园保卫战';
@@ -1425,12 +2286,12 @@ function showStartPanel() {
 $('btn-start').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
   if (pendingNext != null) { const n = pendingNext; pendingNext = null; startGame(false, n); return; }
-  const hasRun = !!localStorage.getItem(SAVE_KEY + '-run');
+  const hasRun = !!saveStore.loadRun();
   startGame(hasRun);
 });
 $('btn-restart').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
-  localStorage.removeItem(SAVE_KEY + '-run');
+  saveStore.clearRun();
   startGame(false);
 });
 
@@ -1484,16 +2345,14 @@ function animate() {
         if (e.throwT <= 0) e.model.userData.head.rotation.x = 0;
       }
     }
-    if (p.type === 'wallnut') {
-      // 损伤表现：血量越低整体越矮（沉入地里），快死时几乎消失
-      const r = Math.max(0.05, p.hp / p.maxHp);
-      e.model.scale.y = e.model.scale.x * r;
+    if (p.type === 'wallnut' && e.model.userData.setDamageStage) {
+      // 损伤表现：血量三档裂纹（完好→裂纹→快碎），替代旧版整体变矮
+      const r = p.hp / p.maxHp;
+      e.model.userData.setDamageStage(r > 0.66 ? 0 : r > 0.4 ? 1 : r > 0.15 ? 2 : 3);
     }
-    if (p.type === 'potatomine') {
-      const light = e.model.userData.mineLight;
-      if (light) {
-        if (p.armed) { light.material = mat(0xff5252, { emissive: 0xff5252, eIntensity: 1 }); light.position.y = 0.44 + Math.sin(game.time * 6) * 0.04; }
-      }
+    if (p.type === 'potatomine' && e.model.userData.setActivated) {
+      // 引信激活：收起尖刺、身体鼓起（一次性状态切换）
+      if (p.armed && !e.activated) { e.model.userData.setActivated(true); e.activated = true; }
     }
     if ((p.type === 'peashooter' || p.type === 'snowpea') && e.model.userData.head) {
       // 开火后瞬间后坐：头部后缩回弹（fireT 刚清零时最明显）
@@ -1502,14 +2361,16 @@ function animate() {
       e.model.userData.head.scale.setScalar(1 + 0.18 * recoil);
     }
     if (p.type === 'chomper' && e.model.userData.head) {
-      // 咀嚼：上下颚开合晃动
+      // 咀嚼：上下颚开合晃动（head 建模原点在 y=1.17，直接写回基准值）
       const head = e.model.userData.head;
       if (p.chewing > 0) {
         head.rotation.z = Math.sin(game.time * 14) * 0.18;
-        head.position.y = 0.62 + Math.abs(Math.sin(game.time * 14)) * 0.05;
+        head.position.y = 1.17 + Math.abs(Math.sin(game.time * 14)) * 0.05;
+        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(0.5 + Math.sin(game.time * 14) * 0.5);
       } else {
         head.rotation.z *= 0.85;
-        head.position.y = 0.62;
+        head.position.y = 1.17;
+        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(0);
       }
     }
   }
@@ -1565,6 +2426,7 @@ function animate() {
       m.scale.setScalar(e.baseScale);
     }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
+    if (m.userData.setFlagRotation) m.userData.setFlagRotation(Math.sin(e.phase * 0.8) * 0.25);
   }
 
   /* 倒地渐隐 */
@@ -1573,7 +2435,7 @@ function animate() {
     e.dying -= dt;
     e.model.rotation.x = Math.min(Math.PI / 2, e.model.rotation.x + dt * 3);
     e.model.position.y = -(1 - e.dying / 0.6) * 0.3;
-    if (e.dying <= 0) { scene.remove(e.model); dyingList.splice(i, 1); }
+    if (e.dying <= 0) { releaseVoxelModel('zombies', e.data.type, e.model); dyingList.splice(i, 1); }
   }
 
   /* 阳光动画 */
@@ -1666,6 +2528,99 @@ animate();
   }, 250);
 })();
 
+/* ==================== 4号窗：设置面板 ==================== */
+const settingsPanel = $('settings-panel');
+const musicInput = $('music-volume'), musicOut = $('music-volume-value');
+const sfxInput = $('sfx-volume'), sfxOut = $('sfx-volume-value');
+const gfxSelect = $('graphics-quality');
+
+function openSettings() {
+  musicInput.value = settings.music; musicOut.textContent = `${settings.music}%`;
+  sfxInput.value = settings.sfx; sfxOut.textContent = `${settings.sfx}%`;
+  gfxSelect.value = settings.gfx;
+  settingsPanel.classList.add('open');
+}
+function closeSettings() { settingsPanel.classList.remove('open'); }
+
+$('btn-settings').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  openSettings();
+});
+$('btn-settings-close').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); closeSettings(); });
+settingsPanel.addEventListener('pointerdown', e => { if (e.target === settingsPanel) closeSettings(); }); // 点面板外关闭
+
+musicInput.addEventListener('input', () => {
+  musicOut.textContent = `${musicInput.value}%`;
+  settings.music = Number(musicInput.value);
+  saveSettings();
+  if (bgm) bgm.setVolume((settings.music / 100) * 0.55); // 实时生效，不用等保存
+});
+sfxInput.addEventListener('input', () => {
+  sfxOut.textContent = `${sfxInput.value}%`;
+  settings.sfx = Number(sfxInput.value);
+  saveSettings();
+  sfx.setVolume(settings.sfx / 100);
+});
+gfxSelect.addEventListener('change', () => {
+  settings.gfx = gfxSelect.value;
+  saveSettings();
+  applyGraphics();
+});
+$('btn-settings-save').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  saveSettings();
+  closeSettings();
+});
+
+/* ==================== 4号窗：移动端两段式种植确认 ==================== */
+const confirmBar = $('plant-confirm-bar');
+const confirmName = $('plant-confirm-name');
+const confirmPos = $('plant-confirm-position');
+let pendingPlant = null; // { type, row, col }
+
+function showPlantConfirm(type, row, col) {
+  pendingPlant = { type, row, col };
+  confirmName.textContent = PLANTS[type].name;
+  confirmPos.textContent = `第 ${row + 1} 行 · 第 ${col + 1} 列`;
+  confirmBar.hidden = false;
+}
+function clearPlantConfirm() {
+  pendingPlant = null;
+  confirmBar.hidden = true;
+}
+function confirmPlant() {
+  if (!pendingPlant || !game) return;
+  const { type, row, col } = pendingPlant;
+  if (game.plant(type, row, col)) {
+    selectedCard = null;
+    updateCards();
+    hoverTile.visible = false;
+  } else showPlacementFeedback(type, row, col);
+  clearPlantConfirm();
+}
+$('btn-plant-confirm').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); confirmPlant(); });
+$('btn-plant-cancel').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); clearPlantConfirm(); });
+
+/* ==================== 4号窗：种植失败反馈 ==================== */
+const placementFeedback = $('placement-feedback');
+let feedbackT = null;
+function showPlacementFeedback(type, row, col) {
+  const def = PLANTS[type];
+  let text;
+  if (game.sun < def.cost) text = '阳光不足';
+  else if (game.grid[row] && game.grid[row][col]) text = '这格已经有植物了';
+  else text = '这里种不了';
+  placementFeedback.textContent = text;
+  placementFeedback.hidden = false;
+  clearTimeout(feedbackT);
+  feedbackT = setTimeout(() => { placementFeedback.hidden = true; }, 1400);
+}
+
+/* 4号窗：页面隐藏时停掉配乐，避免后台放歌 */
+window.addEventListener('pagehide', () => { if (bgm) bgm.dispose(); });
+
 /* 调试句柄（E2E 用） */
 window.__vg = {
   get game() { return game; },
@@ -1679,4 +2634,5 @@ window.__vg = {
   pause: () => pauseGame(),
   resume: () => resumeGame(),
   stats: () => stats,
+  saveStore,
 };
