@@ -103,6 +103,126 @@
         3.07
       ],
       "status": "Audited candidate only. Direct GLB URL not yet verified; not loaded by runtime."
+    },
+    {
+      "id": "mint-basalt-column-rock-candidate",
+      "name": "Basalt Column Rock",
+      "provider": "Mint",
+      "author": "Mint",
+      "license": "CC0 1.0 Universal",
+      "sourcePage": "https://mint.gg/free-3d-models/basalt-column-rock",
+      "format": "GLB 2.0",
+      "runtimeBytes": 1927236,
+      "triangles": 18998,
+      "meshes": 1,
+      "materials": 1,
+      "textures": 3,
+      "boundsMeters": [
+        1.91,
+        1.67,
+        1.89
+      ],
+      "usage": "Candidate for cliff and coastal rock formations; not loaded by runtime.",
+      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+    },
+    {
+      "id": "mint-mossy-boulder-candidate",
+      "name": "Mossy Boulder",
+      "provider": "Mint",
+      "author": "Mint",
+      "license": "CC0 1.0 Universal",
+      "sourcePage": "https://mint.gg/free-3d-models/mossy-boulder",
+      "format": "GLB 2.0",
+      "runtimeBytes": 3314400,
+      "triangles": 19720,
+      "meshes": 1,
+      "materials": 1,
+      "textures": 4,
+      "boundsMeters": [
+        1.9,
+        1.55,
+        1.89
+      ],
+      "usage": "Candidate for forest-floor foreground rocks; reserve for a few close-up placements due to 3.3 MB file size.",
+      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+    },
+    {
+      "id": "mint-pebble-cluster-candidate",
+      "name": "Pebble Cluster",
+      "provider": "Mint",
+      "author": "Mint",
+      "license": "CC0 1.0 Universal",
+      "sourcePage": "https://mint.gg/free-3d-models/pebble-cluster",
+      "format": "GLB 2.0",
+      "runtimeBytes": 1399252,
+      "triangles": 19462,
+      "meshes": 1,
+      "materials": 1,
+      "textures": 3,
+      "boundsMeters": [
+        1.9,
+        0.661,
+        1.81
+      ],
+      "usage": "Candidate for riverbank and shore foreground dressing; not loaded by runtime.",
+      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+    },
+    {
+      "id": "mint-granite-cliff-rock-candidate",
+      "name": "Granite Cliff Rock",
+      "provider": "Mint",
+      "author": "Mint",
+      "license": "CC0 1.0 Universal",
+      "sourcePage": "https://mint.gg/free-3d-models/granite-cliff-rock",
+      "format": "GLB 2.0",
+      "runtimeBytes": 3566648,
+      "triangles": 19614,
+      "meshes": 1,
+      "materials": 1,
+      "textures": 4,
+      "boundsMeters": [
+        1.3,
+        1.91,
+        1.32
+      ],
+      "usage": "Candidate for rock outcrop silhouettes; evaluate as a small foreground cluster, not a terrain replacement.",
+      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+    },
+    {
+      "id": "polyhaven-mossy-rock-pbr-candidate",
+      "name": "Mossy Rock",
+      "type": "pbr-rock-surface-candidate",
+      "provider": "Poly Haven",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "sourcePage": "https://polyhaven.com/a/mossy_rock",
+      "runtimeResolution": "1K candidate",
+      "usage": "Potential mossy cliff/rock-face material with diffuse, normal, roughness and AO/displacement source maps; direct 1K file URLs not yet verified.",
+      "status": "Source page and CC0 reviewed; candidate only, no runtime texture URL registered."
+    },
+    {
+      "id": "polyhaven-river-small-rocks-pbr-candidate",
+      "name": "River Small Rocks",
+      "type": "pbr-riverbank-ground-candidate",
+      "provider": "Poly Haven",
+      "author": "Rico Cilliers and Rob Tuytel",
+      "license": "CC0",
+      "sourcePage": "https://polyhaven.com/a/river_small_rocks",
+      "runtimeResolution": "1K candidate",
+      "usage": "Potential riverbed and riverbank ground material; direct 1K file URLs not yet verified.",
+      "status": "Source page and CC0 reviewed; candidate only, no runtime texture URL registered."
+    },
+    {
+      "id": "polyhaven-rocks-ground-03-pbr-candidate",
+      "name": "Rocks Ground 03",
+      "type": "pbr-rocky-ground-candidate",
+      "provider": "Poly Haven",
+      "author": "Rob Tuytel",
+      "license": "CC0",
+      "sourcePage": "https://polyhaven.com/a/rocks_ground_03",
+      "runtimeResolution": "1K candidate",
+      "usage": "Potential rocky terrain transition material with gravel, stones and soil; direct 1K file URLs not yet verified.",
+      "status": "Source page and CC0 reviewed; candidate only, no runtime texture URL registered."
     }
   ],
   "rejectedCandidates": [
@@ -116,8 +236,10 @@
     }
   ],
   "nextGates": [
-    "Verify GLB runtime loading and in-game rendering in the actual browser.",
-    "Inspect a direct downloadable CC0 rock GLB and add it as a placeable asset before replacing terrain rocks.",
+    "Verify browser GLB loading and in-game rendering for the existing Redwood asset.",
+    "Resolve and verify direct GLB URLs and actual file bytes for the audited rock candidates; select one hero rock and one river pebble asset before runtime integration.",
+    "Verify 1K Poly Haven Mossy Rock, River Small Rocks and Rocks Ground 03 map URLs, CORS and file sizes before adding terrain material blending.",
+    "Replace procedural mountain rocks and shoreline pebbles only after the chosen GLB assets pass visual and runtime checks.",
     "Replace current 32-nearest-tree GLB batch LOD with validated forest coverage and mobile GPU profiling.",
     "Replace capsule placeholder player with a rigged character and animation clips.",
     "Upgrade modular building materials and inspect river/shoreline visuals with screenshots."
