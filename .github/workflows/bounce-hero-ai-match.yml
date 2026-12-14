@@ -1,0 +1,80 @@
+name: Bounce Hero AI match regression
+
+on:
+  pull_request:
+    paths:
+      - "games/bounce-hero/**"
+      - ".github/workflows/bounce-hero-ai-match.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "games/bounce-hero/**"
+      - ".github/workflows/bounce-hero-ai-match.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ai-match-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax-check game modules and browser test
+        run: |
+          node --experimental-default-type=module --check games/bounce-hero/main.js
+          node --experimental-default-type=module --check games/bounce-hero/enemy.js
+          node --experimental-default-type=module --check games/bounce-hero/logic.js
+          node --check games/bounce-hero/tests/bot_match.mjs
+      - name: Run core gameplay unit tests
+        run: node --experimental-default-type=module games/bounce-hero/tests/unit.mjs
+      - name: Run AI match logic regressions
+        run: node --experimental-default-type=module --test games/bounce-hero/ai-match-regression.test.mjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+      - name: Run 1v1 AI match browser regression
+        run: |
+          python3 -m http.server 8791 --directory games/bounce-hero > /tmp/bounce-hero-http.log 2>&1 &
+          echo $! > /tmp/bounce-hero-http.pid
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8791/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8791/index.html >/dev/null
+          E2E_BASE=http://127.0.0.1:8791 node games/bounce-hero/tests/bot_match.mjs
+      - name: Verify AI match integration contracts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("games/bounce-hero/main.js").read_text(encoding="utf-8")
+          classic_start = s.find("if (!G.cmap && m.y >= ROWS + 0.3)")
+          classic_end = s.find("G.life -= Math.max(1, Math.round(m.hp))", classic_start)
+          classic_leak_isolated = classic_start >= 0 and classic_end > classic_start and "if (m.botSide)" in s[classic_start:classic_end]
+          checks = {
+              "AI waves have a dedicated enemy side": "botSide: true" in s and "botOppWaveTick" in s,
+              "wave completion waits for both sides": "!G.monsters.some(m => m.hp > 0)" in s,
+              "AI base damage is based on actual leaks": "G.mp.oppLife = Math.max(0" in s,
+              "classic-lane AI leaks are side-local": classic_leak_isolated,
+              "AI death abilities use AI-only towers and monsters": "blocks: G.blocks.filter(b => b.bot), monsters: botGroup" in s,
+              "player death abilities use player-only towers and monsters": "blocks: playerBlocks, monsters: behaviorGroups[0]" in s,
+              "player tower synergy excludes AI towers": "synergyOpts(classCounts(playerBlocks))" in s and "auraOpts(playerBlocks).dmgMult" in s,
+              "tower slow aura is side-local": "const auraSlow = G.mp.bot && m.botSide ? botAuraSlow : playerAuraSlow" in s,
+              "AI wave composition uses the same seeded director": "buildWave(w, G.waveSeed" in s and "traits: deckTraits(G.deck)" in s,
+              "battle events affect both match lanes": "botEvs = runSide(botSide, botQueue, spawnBotMonsters)" in s and "const allEvents = evs.concat(botEvs.filter(e => e.kind !== 'event'))" in s,
+              "AI haste event mirrors player delay reduction": "const botQueue = botSide.filter(m => m.hp > 0 && m.dist < 0)" in s and "q.monster.dist = -q.delay * q.monster.speed - 0.6" in s,
+              "AI event reinforcements use the AI route": "function spawnBotMonsters(list)" in s and "routeFor(G.cmap, 1)" in s,
+              "player event reinforcements use the player route": "routeFor(G.cmap, G.mp.myIdx || 0)" in s,
+              "AI towers respect shared fog events": "if (G.fogT > 0 && G.rng() < 0.25) continue;" in s,
+              "AI attack targets only AI-lane monsters": "G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed)" in s,
+              "player attack targets exclude AI-lane monsters": "G.monsters.filter(m => m.hp > 0 && !m.stealthed && !m.botSide)" in s,
+              "vampire healing is side-local": "!!ally.botSide === !!m.botSide" in s,
+          }
+          for label, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + " " + label)
+          assert all(checks.values()), "AI match integration contract failed"
+          PY
