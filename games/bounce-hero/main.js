@@ -2306,6 +2306,7 @@ function botOppWaveTick(w) {
   if (!route || route.length < 2) return;
   const { list } = buildWave(w, G.waveSeed, {
     dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
+    surge: G.surgeActive ? 2 : 0,
   });
   list.forEach(m => {
     G.monsters.push({
@@ -2365,10 +2366,16 @@ setInterval(() => {
 // 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
 setInterval(() => {
   if (G.screen !== 'playing' || !G.mp.coop || !G.mp.botMate || !G.mp.isHost) return;
-  if (!G.monsters.some(m => m.hp > 0)) return;
-  for (const b of G.blocks) {
-    if (!b.bot || (b.cd || 0) > 0) continue;
-    const fxs = coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star });
+  const botBlocks = G.blocks.filter(x => x.bot);
+  const targets = G.monsters.filter(m => m.hp > 0 && !m.stealthed && !m.botSide);
+  if (!targets.length) return;
+  for (const b of botBlocks) {
+    if ((b.cd || 0) > 0 || (b.stunT || 0) > 0) continue;
+    const fxs = coopHostApplyFire(
+      { col: b.col, row: b.row, type: b.type, star: b.star },
+      targets,
+      botBlocks,
+    );
     if (fxs.length) {
       b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
       b._cdPenalty = 0;
