@@ -4,6 +4,9 @@
 // 背包：本机 IndexedDB（gw3d_assets/items），下载过的资源随时可摆
 // 放置：kind='u:'+assetId，地图存档（kind|x|z 字符串）天然兼容，恢复地图时自动重载
 // 由 index.html 在启动时动态引入；makePlaced 在模块就绪前不可用，netPlace 有兜底
+// 模型字节走 hub/gw-cache.js 共享缓存层（素材博物馆页与各游戏同一份，看过/下过处处复用）
+
+import { loadGwCache } from './asset-hub.js';
 
 let ctx = null; // {THREE, world, pickables, groundY, toast, getPlayerPosition}
 let modelLoadQueue = null, modelLoadQueueP = null;
@@ -131,11 +134,22 @@ async function loadAssetGlb(rec) {
     let buf;
     if (rec.src && rec.src.kind === 'official') {
       const path = 'assets/packs/' + encodeURIComponent(rec.src.pack) + '/' + rec.src.file.split('/').map(encodeURIComponent).join('/');
-      buf = await fetchWithSpeed(path);
+      const cache = await loadGwCache().catch(() => null);
+      if (cache) { try { const hit = await cache.getGLB('local/' + path); if (hit) buf = hit; } catch (e) {} }
+      if (!buf) {
+        buf = await fetchWithSpeed(path);
+        if (cache) cache.putGLB('local/' + path, buf).catch(() => {});
+      }
     } else if (rec.src && rec.src.kind === 'museum') {
       // 素材博物馆编号直达：从 game-assets 中央仓库取，GitHub raw 主路 + jsDelivr 兜底（与博物馆页同款双路）
-      try { buf = await fetchWithSpeed(MUSEUM_BASE + '/' + rec.src.path); }
-      catch (e) { buf = await fetchWithSpeed(MUSEUM_FALLBACK + '/' + rec.src.path); }
+      // 优先共享缓存层（与素材博物馆页/侧边栏同一份），命中零下载
+      const cache = await loadGwCache().catch(() => null);
+      if (cache) { try { const hit = await cache.getGLB(rec.src.path); if (hit) buf = hit; } catch (e) {} }
+      if (!buf) {
+        try { buf = await fetchWithSpeed(MUSEUM_BASE + '/' + rec.src.path); }
+        catch (e) { buf = await fetchWithSpeed(MUSEUM_FALLBACK + '/' + rec.src.path); }
+        if (cache) cache.putGLB(rec.src.path, buf).catch(() => {});
+      }
     } else {
       const { UgcStore } = await import('../ugc/ugc-core.js');
       const pack = await new UgcStore().get(rec.src.packId);

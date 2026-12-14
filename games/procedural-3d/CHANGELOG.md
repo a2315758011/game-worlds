@@ -73,3 +73,4 @@
 - 仅改 `games/procedural-3d` 目录；未碰 server.js/ugc/tower-defense 等并行 Agent 未提交改动；未破坏联机/存档/建造/世界系统/权限/地图同步/语音。
 - 2026-12-13 | jiaming | 新内容 | 【补记】模型按距离优先流式加载：新增 model-streaming-queue（进世界优先加载玩家附近 GLB，远处后台补载），asset-store 接入优先级队列并懒加载保启动兼容，游戏状态同步附近模型加载进度
 - 2026-12-14 | 灵光 | 新内容 | 素材库侧边栏接入秘钥换为6位数字（231575），秘钥输入框限长6位（hub/access.json 在 game-assets 仓库同步更换）
+- 2026-12-14 | 灵光 | 新内容 | 素材缓存统一：侧边栏/背包/素材博物馆页接同一共享缓存层 hub/gw-cache.js（模型字节存 IndexedDB「gw-hub-cache」，缩略图存 Cache Storage「gw3d-hub-thumbs」），看过或下过的模型处处复用零重下；asset-hub.js 新增 loadGwCache 导出，asset-store.js 的 museum/official 分支先查共享缓存再下载，侧边栏缩略图渲染字节同步入共享缓存。

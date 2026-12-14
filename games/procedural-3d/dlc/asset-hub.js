@@ -6,6 +6,7 @@
 // 数据源：game-assets 中央仓库（GitHub raw 主路 + jsDelivr 兜底）
 //   秘钥表 hub/access.json · 编号库 packs/registry.json
 // 缩略图：按需加载可见卡片，离屏渲染 112px 快照，快照存本机 Cache Storage，二次进馆零下载。
+// 缩略图与模型字节走 hub/gw-cache.js 共享缓存层（素材博物馆页与各游戏同一份，看过/下过处处复用）。
 
 const HUB_BASE = 'https://raw.githubusercontent.com/a2315758011/game-assets/main';
 const HUB_FALLBACK = 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@main';
@@ -74,6 +75,18 @@ async function loadKeys() {
 }
 function isUnlocked() { try { return !!localStorage.getItem(LS_KEY); } catch (e) { return false; } }
 
+// ---------- 共享缓存层（hub/gw-cache.js，素材博物馆页与各游戏同一份） ----------
+let gwCacheP = null;
+export function loadGwCache() {
+  if (gwCacheP) return gwCacheP;
+  gwCacheP = fetchHub('hub/gw-cache.js')
+    .then(r => r.text())
+    .then(t => import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' }))))
+    .then(m => m.gwCache || null)
+    .catch(() => null);
+  return gwCacheP;
+}
+
 // ---------- 缩略图引擎（离屏渲染 + 本机快照缓存） ----------
 let engine = null, loaderP = null;
 function getEngine() {
@@ -96,6 +109,14 @@ const thumbCache = new Map(); // url -> dataURL（内存，本次会话）
 async function cacheGet(url) {
   if (thumbCache.has(url)) return thumbCache.get(url);
   try {
+    const cache = await loadGwCache();
+    if (cache) {
+      const t = await cache.getThumb(url);
+      if (t) { thumbCache.set(url, t); return t; }
+      return null;
+    }
+  } catch (e) {}
+  try {
     const c = await caches.open(THUMB_STORE);
     const hit = await c.match(url);
     if (hit) { const t = await hit.text(); if (t.startsWith('data:')) { thumbCache.set(url, t); return t; } }
@@ -104,6 +125,10 @@ async function cacheGet(url) {
 }
 async function cachePut(url, dataUrl) {
   thumbCache.set(url, dataUrl);
+  try {
+    const cache = await loadGwCache();
+    if (cache) { await cache.putThumb(url, dataUrl); return; }
+  } catch (e) {}
   try { const c = await caches.open(THUMB_STORE); await c.put(url, new Response(dataUrl)); } catch (e) {}
 }
 function disposeTree(root) {
@@ -118,8 +143,14 @@ async function renderThumb(it) {
   const hit = await cacheGet(url);
   if (hit) return hit;
   let buf;
-  try { buf = await (await fetchHub(hubPath(it))).arrayBuffer(); }
-  catch (e) { buf = await (await fetch(HUB_FALLBACK + '/' + hubPath(it))).arrayBuffer(); }
+  try {
+    const cache = await loadGwCache();
+    if (cache) buf = await cache.fetchGLB(hubPath(it), { primary: HUB_BASE, fallback: HUB_FALLBACK });
+  } catch (e) {}
+  if (!buf) {
+    try { buf = await (await fetchHub(hubPath(it))).arrayBuffer(); }
+    catch (e) { buf = await (await fetch(HUB_FALLBACK + '/' + hubPath(it))).arrayBuffer(); }
+  }
   const loader = await getLoader();
   const glb = await new Promise((ok, err) => { try { loader.parse(buf, '', ok, err); } catch (e) { err(e); } });
   const e = getEngine();
