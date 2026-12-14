@@ -52,10 +52,14 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s = Path("games/bounce-hero/main.js").read_text(encoding="utf-8")
+          classic_start = s.find("if (!G.cmap && m.y >= ROWS + 0.3)")
+          classic_end = s.find("G.life -= Math.max(1, Math.round(m.hp))", classic_start)
+          classic_leak_isolated = classic_start >= 0 and classic_end > classic_start and "if (m.botSide)" in s[classic_start:classic_end]
           checks = {
               "AI waves have a dedicated enemy side": "botSide: true" in s and "botOppWaveTick" in s,
               "wave completion waits for both sides": "!G.monsters.some(m => m.hp > 0)" in s,
               "AI base damage is based on actual leaks": "G.mp.oppLife = Math.max(0" in s,
+              "classic-lane AI leaks are side-local": classic_leak_isolated,
               "AI death abilities use AI-only towers and monsters": "blocks: G.blocks.filter(b => b.bot), monsters: botGroup" in s,
               "AI attack targets only AI-lane monsters": "G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed)" in s,
               "battle events do not mutate the AI lane": "const eventSide = G.mp.bot ? G.monsters.filter(m => !m.botSide)" in s,
