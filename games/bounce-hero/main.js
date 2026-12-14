@@ -9,7 +9,7 @@ import {
   SP_MAX, SP_PER_FIRE, SKILLS, skillBoltDamage,
   FRAG_UNLOCK_COST, FRAG_NAMES, fragTierForWave, fragTierOfCard,
   bossPhase, BOSS_ENRAGE_SPEED,
-  validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor,
+  validateMap, stepPathMonster, pathSpawnList, playerZones, routeFor, chooseBotTowerType,
 } from './logic.js?v=20261214a';
 // P1 深度玩法层符号同样定义在 logic.js（2026-12-06 补：此前误从 enemy.js 导入导致模块加载失败）
 import {
@@ -2264,32 +2264,51 @@ function botWaveTick(w) {
   G.mp.oppWave = w;
   updateHud();
 }
+// 人机落塔位置：优先靠近对方路线，并轻微鼓励沿路线分散，避免随机堆角落。
+function chooseBotTowerSpot(free, route, botBlocks) {
+  if (!free.length) return null;
+  let best = free[0], bestScore = -Infinity;
+  for (const p of free) {
+    const x = p[0] + 0.5, y = p[1] + 0.5;
+    let routeDist = Infinity;
+    for (const q of route || []) routeDist = Math.min(routeDist, Math.hypot(x - (q[0] + 0.5), y - (q[1] + 0.5)));
+    if (!Number.isFinite(routeDist)) routeDist = 0;
+    let spacing = 0;
+    if (botBlocks.length) {
+      spacing = Infinity;
+      for (const b of botBlocks) spacing = Math.min(spacing, Math.hypot(x - (b.col + 0.5), y - (b.row + 0.5)));
+    }
+    const score = -routeDist + Math.min(spacing, 2.5) * 0.08;
+    if (score > bestScore) { bestScore = score; best = p; }
+  }
+  return best;
+}
 // 人机对手可见化（2026-12-14 用户反馈：1V1对面没人操作）：对面每波上塔+出怪走自己的路
 function botOppWaveTick(w) {
-  // 上塔：与人机队友同一套成长节奏，最多10座，星级随波次涨
-  if (G.blocks.filter(b => b.bot).length < 10) {
-    const zone = cmapZones[1] || [];
-    if (zone.length) {
-      const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
-      const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
-      if (free.length) {
-        const [col, row] = free[Math.floor(G.rng() * free.length)];
-        const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
-        const type = pool[Math.floor(G.rng() * pool.length)];
-        G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
-        floatText(col + 0.5, row, '🤖', '#7dd3fc');
-      }
-    }
-  }
-  // 出怪：同波怪物走对面路线（path2），只由人机的塔结算，漏了不扣玩家血
   const route = routeFor(G.cmap, 1);
-  if (!route || route.length < 2) return;
-  // 与玩家侧使用同一 seed+wave 的敌军编队，保留兵种、词缀、BOSS、护盾和出生间隔；
-  // 只将出生坐标切换到对手路线，确保双方对抗的是同一波敌军。
+  // 双方沿用同一份确定性敌军编队；AI据本波兵种构成选择克制塔，而非随机抽塔。
   const { list } = buildWave(w, G.waveSeed, {
     dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
     surge: G.surgeActive ? 2 : 0,
   });
+  const botBlocks = G.blocks.filter(b => b.bot);
+  if (botBlocks.length < 10) {
+    const zone = cmapZones[1] || [];
+    const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
+    const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
+    if (free.length) {
+      const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
+      const type = chooseBotTowerType(pool, list, botBlocks, ENEMY_TYPES) || pool[0];
+      const spot = chooseBotTowerSpot(free, route, botBlocks);
+      if (spot) {
+        const [col, row] = spot;
+        G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
+        floatText(col + 0.5, row, '🤖 ' + BLOCK_TYPES[type].name, '#7dd3fc');
+      }
+    }
+  }
+  // 出怪：同波怪物走对面路线，只由人机的塔结算，漏了不扣玩家血。
+  if (!route || route.length < 2) return;
   list.forEach(m => {
     G.monsters.push({
       ...m, botSide: true, col: route[0][0], y: route[0][1],
@@ -2315,19 +2334,23 @@ function startBotCoop() {
   toast('🤖 没等到真人，人机队友加入！', 2400);
   setTimeout(startGame, 500);
 }
-// 人机队友每波上一座塔（第1波起，最多10座），星级随波次成长
+// 人机队友每波上一座塔（第1波起，最多10座），根据本波敌军和现有羁绊选塔。
 function botMateWaveTick(w) {
-  if (G.blocks.filter(b => b.bot).length >= 10) return;
+  const botBlocks = G.blocks.filter(b => b.bot);
+  if (botBlocks.length >= 10) return;
   const zone = cmapZones[1] || [];
   if (!zone.length) return;
   const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
   const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
   if (!free.length) return;
-  const [col, row] = free[Math.floor(G.rng() * free.length)];
   const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
-  const type = pool[Math.floor(G.rng() * pool.length)];
+  const type = chooseBotTowerType(pool, G.waveQueue, botBlocks, ENEMY_TYPES) || pool[0];
+  const route = routeFor(G.cmap, 1) || [];
+  const spot = chooseBotTowerSpot(free, route, botBlocks);
+  if (!spot) return;
+  const [col, row] = spot;
   G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
-  floatText(col + 0.5, row, '🤖', '#7dd3fc');
+  floatText(col + 0.5, row, '🤖 ' + BLOCK_TYPES[type].name, '#7dd3fc');
 }
 // 人机对手出手：每1.5秒让对面冷却好的塔打一轮对面的怪（2026-12-14 用户反馈：对面没人操作）
 setInterval(() => {
