@@ -4,6 +4,8 @@
 > 一行格式：`日期 | 谁改的 | 分类 | 一句话说清改了什么`
 > 分类只有四个：玩法、bug修复、美术风格、新内容。想看玩法就只看玩法，按第四列筛选即可。
 
+2026-12-14 | 灵光 | 新内容 | 素材博物馆编号直达：资源页签新增「博物馆编号直达」输入框，输入素材博物馆永久编号（如 001，支持省略前导零），对应 GLB 模型直接进背包可放置；编号库实时取 game-assets 中央仓库 registry.json（raw 主路+jsDelivr 兜底，博物馆上新即时可用），贴图/音效/特效类编号明确提示暂不可放置。
+
 2026-12-13 | GPT-6 | bug修复 | 进入世界恢复地图时，玩家官方/UGC GLB 模型按玩家当前位置动态排序，附近模型优先读取、下载、解析和显示；桌面最多2路、触屏1路并发，远处模型后台补齐，已拆除对象跳过加载。
 
 2026-12-10 | 灵光 | 玩法 | 首屏瘦身：14个非关键功能包（emotes/ambience/quick-fun/weather-plus/economy/quests/eggs/share/filters/story/explore/creatures/soundpack/settings-center）改为进入世界后1200ms起每150ms错峰延后加载，__deferImport返回Promise保持.then/.catch链语义，关键路径（feedback/combat/asset-store/trystero）不动；首屏即时竞争减约170KB原始/63KB gzip；单测1658全绿+8组E2E全过（提交号见git log)

@@ -191,26 +191,38 @@
     {
       "id": "polyhaven-mossy-rock-pbr-candidate",
       "name": "Mossy Rock",
-      "type": "pbr-rock-surface-candidate",
+      "type": "pbr-cliff-face-material",
       "provider": "Poly Haven",
       "author": "Rob Tuytel",
       "license": "CC0",
       "sourcePage": "https://polyhaven.com/a/mossy_rock",
-      "runtimeResolution": "1K candidate",
-      "usage": "Potential mossy cliff/rock-face material with diffuse, normal, roughness and AO/displacement source maps; direct 1K file URLs not yet verified.",
-      "status": "Source page and CC0 reviewed; candidate only, no runtime texture URL registered."
+      "runtimeResolution": "1K",
+      "usage": "Applied to discrete cliff-face wall meshes; base color uses sRGB and data maps use linear color space. Runtime loader keeps the existing stone material as fallback.",
+      "status": "Runtime asynchronous loader integrated for cliff faces. Filenames are confirmed in published 1K file listings and URL structure follows the verified Poly Haven CDN pattern; actual URL HTTP/CORS and browser texture decode remain unverified.",
+      "textureMaps": {
+        "baseColor": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
+        "normalGL": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_rough_1k.jpg",
+        "ambientOcclusion": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_ao_1k.jpg"
+      }
     },
     {
       "id": "polyhaven-river-small-rocks-pbr-candidate",
       "name": "River Small Rocks",
-      "type": "pbr-riverbank-ground-candidate",
+      "type": "pbr-riverbank-material",
       "provider": "Poly Haven",
       "author": "Rico Cilliers and Rob Tuytel",
       "license": "CC0",
       "sourcePage": "https://polyhaven.com/a/river_small_rocks",
-      "runtimeResolution": "1K candidate",
-      "usage": "Potential riverbed and riverbank ground material; direct 1K file URLs not yet verified.",
-      "status": "Source page and CC0 reviewed; candidate only, no runtime texture URL registered."
+      "runtimeResolution": "1K",
+      "usage": "Applied to instanced shoreline pebble dressing; base color uses sRGB, normal/roughness/AO use linear color space. Runtime loader retains the procedural material fallback.",
+      "status": "Runtime asynchronous loader integrated for shoreline pebble batches. Filenames are confirmed in published 1K file listings and URL structure follows the verified Poly Haven CDN pattern; actual URL HTTP/CORS and browser texture decode remain unverified.",
+      "textureMaps": {
+        "baseColor": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_diff_1k.jpg",
+        "normalGL": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_nor_gl_1k.jpg",
+        "roughness": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_rough_1k.jpg",
+        "ambientOcclusion": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_ao_1k.jpg"
+      }
     },
     {
       "id": "polyhaven-rocks-ground-03-pbr-candidate",
@@ -236,9 +248,9 @@
     }
   ],
   "nextGates": [
+    "Verify River Small Rocks and Mossy Rock 1K runtime URLs, CORS and browser texture decoding; capture riverbank/cliff visuals in EGO Lite and profile mobile texture memory.",
     "Verify browser GLB loading and in-game rendering for the existing Redwood asset.",
     "Resolve and verify direct GLB URLs and actual file bytes for the audited rock candidates; select one hero rock and one river pebble asset before runtime integration.",
-    "Verify 1K Poly Haven Mossy Rock, River Small Rocks and Rocks Ground 03 map URLs, CORS and file sizes before adding terrain material blending.",
     "Replace procedural mountain rocks and shoreline pebbles only after the chosen GLB assets pass visual and runtime checks.",
     "Replace current 32-nearest-tree GLB batch LOD with validated forest coverage and mobile GPU profiling.",
     "Replace capsule placeholder player with a rigged character and animation clips.",

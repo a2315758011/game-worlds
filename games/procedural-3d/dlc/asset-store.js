@@ -119,6 +119,10 @@ async function loadAssetGlb(rec) {
     if (rec.src && rec.src.kind === 'official') {
       const path = 'assets/packs/' + encodeURIComponent(rec.src.pack) + '/' + rec.src.file.split('/').map(encodeURIComponent).join('/');
       buf = await fetchWithSpeed(path);
+    } else if (rec.src && rec.src.kind === 'museum') {
+      // 素材博物馆编号直达：从 game-assets 中央仓库取，GitHub raw 主路 + jsDelivr 兜底（与博物馆页同款双路）
+      try { buf = await fetchWithSpeed(MUSEUM_BASE + '/' + rec.src.path); }
+      catch (e) { buf = await fetchWithSpeed(MUSEUM_FALLBACK + '/' + rec.src.path); }
     } else {
       const { UgcStore } = await import('../ugc/ugc-core.js');
       const pack = await new UgcStore().get(rec.src.packId);
@@ -223,11 +227,46 @@ function loadManifest() {
   return manifestP;
 }
 
+// ---------- 素材博物馆编号直达（2026-12-14）：在博物馆看中哪件，报永久编号直接进背包 ----------
+// 编号库取 game-assets 中央仓库 packs/registry.json（main 分支，博物馆上新后编号即时可用），内存缓存本次会话
+const MUSEUM_BASE = 'https://raw.githubusercontent.com/a2315758011/game-assets/main';
+const MUSEUM_FALLBACK = 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@main';
+let museumRegP = null;
+function loadMuseumRegistry() {
+  if (!museumRegP) museumRegP = (async () => {
+    let r;
+    try { r = await fetch(MUSEUM_BASE + '/packs/registry.json'); if (!r.ok) throw 0; }
+    catch (e) { r = await fetch(MUSEUM_FALLBACK + '/packs/registry.json'); }
+    if (!r.ok) throw new Error('编号库加载失败');
+    const d = await r.json();
+    if (!d || !Array.isArray(d.items) || !d.items.length) throw new Error('编号库为空');
+    return d.items;
+  })().catch(e => { museumRegP = null; throw e; }); // 失败不缓存，下次重试
+  return museumRegP;
+}
+const museumNormId = s => String(s || '').trim().replace(/^#+/, '').replace(/\s+/g, '');
+async function museumLookup(rawId) {
+  const items = await loadMuseumRegistry();
+  const nid = museumNormId(rawId);
+  let hits = items.filter(it => String(it.asset_id) === nid);
+  if (!hits.length && /^\d+$/.test(nid)) hits = items.filter(it => String(it.asset_id) === nid.padStart(3, '0')); // 兼容少打前导零：1 → 001
+  return { nid, hits };
+}
+function museumAssetPath(it) { // registry 三种条目：pack_dir+相对路径 / 仓库根相对全路径 / vfx 贴图（不可放置，已在上游过滤）
+  return it.pack_dir ? 'packs/' + it.pack_dir + '/' + it.file : it.file;
+}
+
 export async function renderStoreTab(body, ui) {
   if (!ctx) { body.innerHTML = '<div class="panelTip">资源模块未就绪</div>'; return; }
   const owned = await bAll().catch(() => []);
   const ownedIds = new Set(owned.map(o => o.id));
   let h = '';
+
+  // 博物馆编号直达
+  h += '<div style="font-size:12px;font-weight:700;margin:2px 0 6px">🏛 博物馆编号直达 <span style="font-weight:400;color:#8aa0ae">（在素材博物馆看中哪件，报编号直接进背包）</span></div>'
+    + '<div style="display:flex;gap:6px;margin-bottom:8px">'
+    + '<input id="museumIdInput" inputmode="numeric" placeholder="输入博物馆编号，如 001" style="flex:1;min-width:0;padding:6px 9px;border-radius:8px;border:1px solid #cbd5dd;font-size:12px">'
+    + '<button data-museumdl type="button" style="' + BTN + ';border-color:#68c879;background:#79d887;color:#fff;font-weight:700">进背包</button></div>';
 
   // 背包
   h += '<div style="font-size:12px;font-weight:700;margin:2px 0 6px">🎒 我的背包 <span style="font-weight:400;color:#8aa0ae">（' + owned.length + ' 件，存本机）</span></div>';
@@ -306,6 +345,25 @@ export async function renderStoreTab(body, ui) {
   body.innerHTML = h;
 
   const refresh = () => renderStoreTab(body, ui);
+  body.querySelectorAll('[data-museumdl]').forEach(el => el.onclick = async () => {
+    const input = body.querySelector('#museumIdInput');
+    const raw = input && input.value;
+    if (!museumNormId(raw)) { ui.toast('请先输入博物馆编号'); return; }
+    const oldTxt = el.textContent;
+    el.disabled = true; el.textContent = '…';
+    try {
+      ui.toast('编号库加载中…');
+      const { nid, hits } = await museumLookup(raw);
+      if (!hits.length) throw new Error('编号库中没有 #' + nid);
+      const glbHits = hits.filter(it => /\.glb$/i.test(it.file || '')); // 暂只支持 GLB 模型；贴图/音效/特效类编号提示不可放置
+      if (!glbHits.length) throw new Error('#' + nid + ' 是贴图/音效/特效类素材，暂不能放进游戏');
+      const it = glbHits[0]; // 极少数重号编号取第一个 GLB（与博物馆展陈顺序一致）
+      const gid = 'm_' + it.asset_id;
+      await bPut({ id: gid, name: it.name, icon: '🏛', src: { kind: 'museum', path: museumAssetPath(it) }, addedAt: Date.now() });
+      ui.toast('「' + it.name + '」已进背包'); ui.refreshHotbar(); refresh();
+    } catch (e) { ui.toast('编号直达失败：' + (e && e.message)); }
+    finally { el.disabled = false; el.textContent = oldTxt; }
+  });
   body.querySelectorAll('[data-bpnav]').forEach(el => el.onclick = () => {
     bagPage += Number(el.dataset.bpnav); refresh();
   });

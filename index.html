@@ -204,6 +204,9 @@ main{position:relative;z-index:1;max-width:1360px;margin:0 auto;padding:0 26px 6
 .modal-actions button{height:36px;padding:0 16px;border:none;border-radius:10px;font-weight:950;cursor:pointer}
 .modal-actions .ok{background:#55c873;color:#fff}
 .modal-actions .cancel{background:#eef3f5;color:#5a6b7d}
+.nav-account{border:1px solid #d8edf1;background:#fff;border-radius:999px;padding:7px 14px;font-weight:900;font-size:12px;color:#31576a;cursor:pointer;box-shadow:0 4px 12px rgba(48,91,119,.08);white-space:nowrap}
+.nav-account:hover{box-shadow:0 6px 16px rgba(48,91,119,.14);transform:translateY(-1px)}
+.guest-tip{margin:0;font-size:13px;line-height:1.7;color:#5a6b7d}
 footer{position:relative;z-index:1;padding:24px;text-align:center;color:#879ca7;font-size:11px}
 footer a{color:#409db4;font-weight:900;text-decoration:none}
 
@@ -353,6 +356,7 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
     <a href="#worlds">游戏世界</a>
     <a href="#resources">资源大厅</a>
     <a href="docs/guide.html" class="nav-cta">创作者中心 ↗</a>
+    <button type="button" class="nav-account" id="accountBtn" title="我的账号">👤 游客</button>
   </nav>
 </header>
 <section class="hero" aria-label="游戏世界入口">
@@ -493,6 +497,27 @@ footer a{color:#409db4;font-weight:900;text-decoration:none}
     <div class="modal-actions"><button type="button" class="cancel" id="editCancel">取消</button><button type="button" class="ok" id="editSave">保存</button></div>
   </div>
 </div>
+<div class="modal" id="guestModal">
+  <div class="modal-box">
+    <h3>游客模式提醒</h3>
+    <p class="guest-tip">你正在以<b>游客身份</b>进入游戏：进度只保存在这台设备的浏览器里，清除浏览器数据或换设备后进度会丢失。注册账号后进度保存在云端，随时接着玩。</p>
+    <div class="modal-actions"><button type="button" class="cancel" id="guestRegister">去注册</button><button type="button" class="ok" id="guestContinue">继续游玩</button></div>
+  </div>
+</div>
+<div class="modal" id="accountModal">
+  <div class="modal-box">
+    <h3>我的账号</h3>
+    <p class="guest-tip" id="accInfo"></p>
+    <p class="guest-tip" id="accMsg" style="color:#c2554f;font-weight:700;display:none"></p>
+    <div id="accForm">
+      <label>用户名<input id="accUser" type="text" maxlength="16" placeholder="2-16位，中文、字母、数字或下划线" autocomplete="off"></label>
+      <label>密码<input id="accPass" type="password" placeholder="至少6位" autocomplete="off"></label>
+      <div class="modal-actions"><button type="button" class="cancel" id="accDoRegister">注册</button><button type="button" class="ok" id="accDoLogin">登录</button></div>
+    </div>
+    <div class="modal-actions" id="accUserActions" style="display:none"><button type="button" class="cancel" id="accLogout">退出登录</button></div>
+    <div class="modal-actions"><button type="button" class="cancel" id="accClose">关闭</button></div>
+  </div>
+</div>
 <script>
 const COVERS = {
   grass:{icon:"🌳",a:"#8bdc9a",b:"#54c5b8"},
@@ -516,6 +541,142 @@ const editBarText=document.getElementById("editBarText");
 const ghToken=document.getElementById("ghToken");
 const editModal=document.getElementById("editModal");
 ghToken.value=localStorage.getItem("gw_github_token")||"";
+// ===== 账号系统（2026-12-14）：游客默认账号 + 注册登录，账号数据存仓库 data/accounts.json =====
+const ACC_KEY="gw_account";
+function loadAccount(){
+  try{
+    const a=JSON.parse(localStorage.getItem(ACC_KEY)||"");
+    if(a&&a.uid)return a;
+  }catch(_){}
+  const uid="游客"+Math.random().toString(36).slice(2,8).toUpperCase();
+  const acc={mode:"guest",uid,name:uid,guestUid:uid};
+  try{localStorage.setItem(ACC_KEY,JSON.stringify(acc));}catch(_){}
+  return acc;
+}
+let account=loadAccount();
+const accountBtn=document.getElementById("accountBtn");
+const accountModal=document.getElementById("accountModal");
+const guestModal=document.getElementById("guestModal");
+const accInfo=document.getElementById("accInfo");
+const accMsg=document.getElementById("accMsg");
+const accForm=document.getElementById("accForm");
+const accUserActions=document.getElementById("accUserActions");
+function refreshAccountBtn(){
+  accountBtn.textContent=account.mode==="guest"?("👤 "+account.uid):("👤 "+account.name);
+}
+refreshAccountBtn();
+function accShowMsg(t){accMsg.textContent=t;accMsg.style.display="block";}
+function openAccountModal(){
+  accMsg.style.display="none";
+  if(account.mode==="guest"){
+    accInfo.innerHTML='当前身份：<b>'+escapeHtml(account.uid)+'</b><br>游客进度只保存在本机浏览器，清除浏览器数据后会丢失。注册账号后数据保存在云端，换设备也能继续。';
+    accForm.style.display="block";
+    accUserActions.style.display="none";
+  }else{
+    accInfo.innerHTML='当前身份：<b>'+escapeHtml(account.name)+'</b><br>已登录，账号数据保存在云端。';
+    accForm.style.display="none";
+    accUserActions.style.display="flex";
+  }
+  accountModal.classList.add("show");
+}
+accountBtn.addEventListener("click",openAccountModal);
+document.getElementById("accClose").addEventListener("click",()=>accountModal.classList.remove("show"));
+accountModal.addEventListener("click",e=>{if(e.target===accountModal)accountModal.classList.remove("show");});
+document.getElementById("accLogout").addEventListener("click",()=>{
+  account={mode:"guest",uid:account.guestUid||account.uid,name:account.guestUid||"游客",guestUid:account.guestUid||account.uid};
+  try{localStorage.setItem(ACC_KEY,JSON.stringify(account));}catch(_){}
+  refreshAccountBtn();
+  accountModal.classList.remove("show");
+});
+// —— 云数据库存取（Supabase）——
+const SUPA_URL=""; // 待填：项目地址
+const SUPA_KEY=""; // 待填：anon public key
+function supaReady(){return Boolean(SUPA_URL&&SUPA_KEY);}
+function supaHeaders(extra){
+  return Object.assign({apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY},extra||{});
+}
+async function sha256hex(str){
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));
+  return[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function accCheckName(name){
+  return /^[A-Za-z0-9_\u4e00-\u9fa5]{2,16}$/.test(name);
+}
+async function accGetUser(name){
+  const res=await fetch(SUPA_URL+"/rest/v1/accounts?username=eq."+encodeURIComponent(name)+"&select=username,salt,hash",{headers:supaHeaders()});
+  if(!res.ok)throw new Error("网络不给力，稍后再试");
+  const arr=await res.json();
+  return arr[0]||null;
+}
+async function accRegister(name,pass){
+  if(!supaReady())throw new Error("注册通道即将开放，敬请期待");
+  if(!accCheckName(name))throw new Error("用户名要2-16位，中文、字母、数字或下划线");
+  if(pass.length<6)throw new Error("密码至少6位");
+  const dup=await accGetUser(name);
+  if(dup)throw new Error("这个用户名已经被注册了");
+  const salt=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const hash=await sha256hex(salt+pass);
+  const res=await fetch(SUPA_URL+"/rest/v1/accounts",{method:"POST",headers:supaHeaders({"Content-Type":"application/json",Prefer:"return=minimal"}),body:JSON.stringify([{username:name,salt,hash,created:new Date().toISOString().slice(0,10)}])});
+  if(!res.ok)throw new Error("注册失败，请稍后再试");
+}
+async function accLogin(name,pass){
+  if(!supaReady())throw new Error("登录通道即将开放，敬请期待");
+  const u=await accGetUser(name);
+  if(!u)throw new Error("没有这个账号，先注册一个吧");
+  const hash=await sha256hex(u.salt+pass);
+  if(hash!==u.hash)throw new Error("密码不对，再想想");
+}
+function accSetUser(name){
+  account={mode:"user",uid:name,name,guestUid:account.guestUid||account.uid};
+  try{localStorage.setItem(ACC_KEY,JSON.stringify(account));}catch(_){}
+  refreshAccountBtn();
+  accountModal.classList.remove("show");
+}
+function accBusy(btn,text){
+  const old=btn.textContent;
+  btn.textContent=text;btn.disabled=true;
+  return()=>{btn.textContent=old;btn.disabled=false;};
+}
+document.getElementById("accDoRegister").addEventListener("click",async()=>{
+  accMsg.style.display="none";
+  const name=accUser.value.trim(),pass=accPass.value;
+  const done=accBusy(document.getElementById("accDoRegister"),"注册中…");
+  try{
+    await accRegister(name,pass);
+    accSetUser(name);
+  }catch(e){accShowMsg(e.message||"注册失败，请检查网络后重试");}
+  done();
+});
+document.getElementById("accDoLogin").addEventListener("click",async()=>{
+  accMsg.style.display="none";
+  const name=accUser.value.trim(),pass=accPass.value;
+  const done=accBusy(document.getElementById("accDoLogin"),"登录中…");
+  try{
+    await accLogin(name,pass);
+    accSetUser(name);
+  }catch(e){accShowMsg(e.message||"登录失败，请检查网络后重试");}
+  done();
+});
+// 游客进游戏前弹提醒
+let pendingHref=null;
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a.enter-btn,#featuredLink");
+  if(!a||account.mode!=="guest")return;
+  e.preventDefault();
+  pendingHref=a.href;
+  guestModal.classList.add("show");
+});
+document.getElementById("guestContinue").addEventListener("click",()=>{
+  guestModal.classList.remove("show");
+  if(pendingHref)location.href=pendingHref;
+  pendingHref=null;
+});
+document.getElementById("guestRegister").addEventListener("click",()=>{
+  guestModal.classList.remove("show");
+  pendingHref=null;
+  openAccountModal();
+});
+guestModal.addEventListener("click",e=>{if(e.target===guestModal){guestModal.classList.remove("show");pendingHref=null;}});
 function deepCopy(v){return JSON.parse(JSON.stringify(v))}
 function refreshBar(){
   editBar.classList.toggle("show",editOn);
