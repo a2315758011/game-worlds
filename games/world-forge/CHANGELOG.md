@@ -78,3 +78,8 @@
 - Poly Haven Mossy Rock / River Small Rocks 共 8 张 1K 贴图 URL 实测 HTTP 200 + CORS *；浏览器端解码仍待真机。
 - 遗留：骨骼/动画缺口（两个 GLB 均为静态模型，玩家角色替换属 P1）；碰撞缺口当前不阻塞零件行为（距离判定）；程序化岩石替换待画面验收后执行。
 - 未触碰 vendor/GLTFLoader.js 的未提交改动（import 路径修复，属其他窗口工作，不代为提交）。
+
+## 2026-12-14 — 补记：账号系统接入与 GLTFLoader 路径修复
+
+- 大厅账号系统接入 index.html：游客默认账号+进游戏丢数据提醒，注册登录对接云数据库（云库配置待填）（6995208）。
+- vendor/GLTFLoader.js 的 sibling import 路径修复（../utils → ./utils）已提交，修复 vendor 化后模块加载失败（ca31be3；此前 P0 资产保真小节记录为「未提交改动」，现已落账）。
