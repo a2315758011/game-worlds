@@ -52,3 +52,10 @@
 - LOD is refreshed during gameplay as the player moves. This keeps the 19,462-triangle asset from being multiplied across the entire shoreline.
 - Asset manifest now distinguishes runtime integration from runtime acceptance.
 - Not yet verified: CDN HTTP/CORS, actual binary byte count and SHA-256, live GLTFLoader decode, rendered appearance, mobile frame time and memory. No runtime acceptance claim is made.
+
+## 2026-12-14 — World Forge static CI added
+
+- Added `.github/workflows/world-forge-static-check.yml`.
+- CI extracts the inline module script and runs `node --check`.
+- CI parses the asset manifest and checks the Pebble Cluster metadata, proximity LOD limits, runtime loader entry point and procedural fallback contract.
+- Workflow file is committed, but GitHub returned no workflow run or commit status for the latest push. CI execution is therefore pending/unverified.
