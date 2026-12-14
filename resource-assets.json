@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 20,
   "reviewedAt": "2026-12-14",
   "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。 本轮新增 Christina Creates Games 的具体资产推荐，逐条区分博主直接推荐的作品与官方素材页技术信息；付费资源仅登记官方购买入口，不代表已购买、下载或镜像。移动端/WebGL 限制及动画兼容性按官方页面记录，不因宣传视频推断为可直接运行。 本轮新增的怪物、龙与机甲资源区分创作者原生作品与聚合目录；CC0/CC BY 按来源页声明记录。页面技术参数不等于本地实测；所有新增项均标注是否已下载，未下载资源不得计入真实二进制库存。AI 辅助生成作品明确标注，禁止将其与纯手工建模作品混为一谈。",
   "assets": [
@@ -3409,9 +3409,9 @@
       "license": "CC0 1.0 Public Domain",
       "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "url": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
-      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/9baaba309c2cdbc1f73ea26398ddb931462d1acb/packs/lbg-cyber-fantasy-avatar-pack-1/manifest.json",
-      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/9baaba309c2cdbc1f73ea26398ddb931462d1acb/packs/lbg-cyber-fantasy-avatar-pack-1/manifest.json",
-      "repository": "https://github.com/a2315758011/game-assets/tree/assets/lbg-cyber-fantasy-20261214/packs/lbg-cyber-fantasy-avatar-pack-1",
+      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-cyber-fantasy-avatar-pack-1/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-cyber-fantasy-avatar-pack-1/manifest.json",
+      "repository": "https://github.com/a2315758011/game-assets/tree/main/packs/lbg-cyber-fantasy-avatar-pack-1",
       "fileCount": 4,
       "assetIds": [],
       "acquisitionStatus": "本机原始VRM已下载并保全；中央仓库二进制同步待完成；官方提供的GLB为132字节空场景占位文件，未作为可用模型入库。",
@@ -3436,6 +3436,144 @@
         "人物"
       ],
       "primaryCategory": "人物"
+    },
+    {
+      "id": "lbg-dark-sci-fi-pack-02",
+      "name": "LBG Studios · Dark Sci-Fi Pack 02（4个VRM角色）",
+      "source": "LBG Studios",
+      "type": "3D二次元角色模型（原始VRM）",
+      "icon": "🧝",
+      "description": "4个暗黑科幻角色角色，原始VRM、表情、骨骼、SpringBone和授权说明已下载保全。",
+      "formats": [
+        "VRM原始文件",
+        "Humanoid骨骼",
+        "15组面部BlendShape",
+        "SpringBone动态骨骼",
+        "碰撞组",
+        "PBR材质/贴图"
+      ],
+      "license": "CC0 1.0 Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
+      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-dark-sci-fi-pack-02/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-dark-sci-fi-pack-02/manifest.json",
+      "repository": "https://github.com/a2315758011/game-assets/tree/main/packs/lbg-dark-sci-fi-pack-02",
+      "fileCount": 4,
+      "assetIds": [],
+      "acquisitionStatus": "本机原始VRM已下载并保全；中央仓库已登记技术清单；二进制镜像待同步；官方GLB文件为132字节空场景占位文件，不可直接用于游戏。",
+      "technicalNotes": "实际解析：约27k–38k triangles；129–162 joints；54个Humanoid映射；每角色15组具名表情；16–18组SpringBone及12组碰撞组；22–25材质、26–29贴图；无内置动画片段。下载文件实际为legacy VRM specVersion 0.0，商店页宣称VRM 1.0。",
+      "recommendationType": "创作者发布的免费素材包",
+      "recommendationEvidence": "官方 itch.io 下载页包含 Pack 02/03/04；逐角色 LICENSE 与 FICHE_BOUTIQUE 文件已保留；原始 VRM 二进制已逐个解析。",
+      "recommendationSourceUrl": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
+      "tags": [
+        "3D模型",
+        "二次元",
+        "人物角色",
+        "VRM",
+        "骨骼",
+        "面部表情",
+        "SpringBone",
+        "CC0",
+        "原始功能保全",
+        "本机已下载"
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物",
+      "qualityTier": "B"
+    },
+    {
+      "id": "lbg-royal-fantasy-pack-03",
+      "name": "LBG Studios · Royal Fantasy Pack 03（4个VRM角色）",
+      "source": "LBG Studios",
+      "type": "3D二次元角色模型（原始VRM）",
+      "icon": "🧝",
+      "description": "4个皇家奇幻角色角色，原始VRM、表情、骨骼、SpringBone和授权说明已下载保全。",
+      "formats": [
+        "VRM原始文件",
+        "Humanoid骨骼",
+        "15组面部BlendShape",
+        "SpringBone动态骨骼",
+        "碰撞组",
+        "PBR材质/贴图"
+      ],
+      "license": "CC0 1.0 Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
+      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-royal-fantasy-pack-03/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-royal-fantasy-pack-03/manifest.json",
+      "repository": "https://github.com/a2315758011/game-assets/tree/main/packs/lbg-royal-fantasy-pack-03",
+      "fileCount": 4,
+      "assetIds": [],
+      "acquisitionStatus": "本机原始VRM已下载并保全；中央仓库已登记技术清单；二进制镜像待同步；官方GLB文件为132字节空场景占位文件，不可直接用于游戏。",
+      "technicalNotes": "实际解析：约27k–38k triangles；129–162 joints；54个Humanoid映射；每角色15组具名表情；16–18组SpringBone及12组碰撞组；22–25材质、26–29贴图；无内置动画片段。下载文件实际为legacy VRM specVersion 0.0，商店页宣称VRM 1.0。",
+      "recommendationType": "创作者发布的免费素材包",
+      "recommendationEvidence": "官方 itch.io 下载页包含 Pack 02/03/04；逐角色 LICENSE 与 FICHE_BOUTIQUE 文件已保留；原始 VRM 二进制已逐个解析。",
+      "recommendationSourceUrl": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
+      "tags": [
+        "3D模型",
+        "二次元",
+        "人物角色",
+        "VRM",
+        "骨骼",
+        "面部表情",
+        "SpringBone",
+        "CC0",
+        "原始功能保全",
+        "本机已下载"
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物",
+      "qualityTier": "B"
+    },
+    {
+      "id": "lbg-neon-samurai-pack-04",
+      "name": "LBG Studios · Neon Samurai Pack 04（4个VRM角色）",
+      "source": "LBG Studios",
+      "type": "3D二次元角色模型（原始VRM）",
+      "icon": "🧝",
+      "description": "4个霓虹武士角色角色，原始VRM、表情、骨骼、SpringBone和授权说明已下载保全。",
+      "formats": [
+        "VRM原始文件",
+        "Humanoid骨骼",
+        "15组面部BlendShape",
+        "SpringBone动态骨骼",
+        "碰撞组",
+        "PBR材质/贴图"
+      ],
+      "license": "CC0 1.0 Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
+      "downloadUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-neon-samurai-pack-04/manifest.json",
+      "manifestUrl": "https://raw.githubusercontent.com/a2315758011/game-assets/main/packs/lbg-neon-samurai-pack-04/manifest.json",
+      "repository": "https://github.com/a2315758011/game-assets/tree/main/packs/lbg-neon-samurai-pack-04",
+      "fileCount": 4,
+      "assetIds": [],
+      "acquisitionStatus": "本机原始VRM已下载并保全；中央仓库已登记技术清单；二进制镜像待同步；官方GLB文件为132字节空场景占位文件，不可直接用于游戏。",
+      "technicalNotes": "实际解析：约27k–38k triangles；129–162 joints；54个Humanoid映射；每角色15组具名表情；16–18组SpringBone及12组碰撞组；22–25材质、26–29贴图；无内置动画片段。下载文件实际为legacy VRM specVersion 0.0，商店页宣称VRM 1.0。",
+      "recommendationType": "创作者发布的免费素材包",
+      "recommendationEvidence": "官方 itch.io 下载页包含 Pack 02/03/04；逐角色 LICENSE 与 FICHE_BOUTIQUE 文件已保留；原始 VRM 二进制已逐个解析。",
+      "recommendationSourceUrl": "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1",
+      "tags": [
+        "3D模型",
+        "二次元",
+        "人物角色",
+        "VRM",
+        "骨骼",
+        "面部表情",
+        "SpringBone",
+        "CC0",
+        "原始功能保全",
+        "本机已下载"
+      ],
+      "categories": [
+        "人物"
+      ],
+      "primaryCategory": "人物",
+      "qualityTier": "B"
     }
   ],
   "categorySchema": {
