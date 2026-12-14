@@ -162,6 +162,17 @@ class DynamicBGM {
     this._stopTimer = null;
     this.scale = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22]; // D小调/F大调氛围音阶
     this.rootMidi = 50;
+    /* 主旋律循环（32步=2小节，D小调）：进游戏就能听到完整曲子，不再是纯低鸣 */
+    this.melodySeq = [
+      { s: 0, n: 62, d: 3 }, { s: 4, n: 65, d: 2 }, { s: 6, n: 69, d: 2 },
+      { s: 8, n: 67, d: 3 }, { s: 12, n: 65, d: 2 }, { s: 14, n: 64, d: 2 },
+      { s: 16, n: 65, d: 3 }, { s: 20, n: 67, d: 2 }, { s: 22, n: 69, d: 2 },
+      { s: 24, n: 67, d: 3 }, { s: 28, n: 64, d: 2 }, { s: 30, n: 62, d: 2 },
+    ];
+    this.bassSeq = [
+      { s: 0, n: 38, d: 6 }, { s: 8, n: 45, d: 6 },
+      { s: 16, n: 41, d: 6 }, { s: 24, n: 43, d: 6 },
+    ];
   }
   _clamp(v, min, max) { return Math.max(0, Math.min(max, Number(v) || 0)); }
   _midiToHz(note) { return 440 * Math.pow(2, (note - 69) / 12); }
@@ -188,9 +199,9 @@ class DynamicBGM {
     return osc;
   }
   _createPad(parent) {
-    // 平静层：柔和 Dm 和弦 + 缓慢起伏的氛围调制
+    // 平静层：柔和 Dm 和弦垫底（音量压低，只做衬托，不再像白噪音）
     [50, 53, 57, 62].forEach((note, index) => {
-      this._createDrone(parent, this._midiToHz(note), index === 0 ? 'triangle' : 'sine', index === 0 ? 0.20 : 0.10, index % 2 === 0 ? -4 : 4);
+      this._createDrone(parent, this._midiToHz(note), index === 0 ? 'triangle' : 'sine', index === 0 ? 0.07 : 0.035, index % 2 === 0 ? -4 : 4);
     });
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
@@ -214,10 +225,12 @@ class DynamicBGM {
   }
   _initializeLayers() {
     this._createLayer('calm'); this._createLayer('tension'); this._createLayer('boss');
+    this._createLayer('lead'); // 主旋律层：全程可闻，不随强度淡出
+    this.layers.lead.gain.value = 0.9;
     this._createPad(this.layers.calm);
     this._createBass(this.layers.boss);
-    this._createDrone(this.layers.tension, 110, 'triangle', 0.12);
-    this._createDrone(this.layers.tension, 220, 'sine', 0.055);
+    this._createDrone(this.layers.tension, 110, 'triangle', 0.06);
+    this._createDrone(this.layers.tension, 220, 'sine', 0.03);
     this._setGain(this.layers.calm, 0.9, 0.01);
   }
   async startBGM() {
@@ -256,24 +269,32 @@ class DynamicBGM {
     while (this.nextStepTime < now + 0.12) {
       this._scheduleStep(this.nextStepTime, this.step);
       this.nextStepTime += stepDuration;
-      this.step = (this.step + 1) % 16;
+      this.step = (this.step + 1) % 32; // 32步=2小节主旋律循环
     }
   }
   _scheduleStep(time, step) {
-    if (this.intensity < 0.08) return;
-    const beatIndex = Math.floor(step / 4);
+    const step16 = step % 16;
     const isBoss = this.bossMode;
     const kickPattern = isBoss ? [0, 4, 6, 8, 12, 14] : [0, 8];
-    if (kickPattern.includes(step)) this._playKick(time, isBoss ? 0.55 : 0.25);
-    if (step % 4 === 2 && this.intensity > 0.3) this._playTick(time, 1300 + this.intensity * 600, 0.025 * this.intensity);
+    if (kickPattern.includes(step16)) this._playKick(time, isBoss ? 0.55 : 0.25);
+    if (step16 % 4 === 2 && this.intensity > 0.3) this._playTick(time, 1300 + this.intensity * 600, 0.025 * this.intensity);
+    /* 主旋律+低音：全程播放（用户反馈：进游戏就该是音乐，不是白噪音） */
+    const stepDur = (60 / this.bpm) / 4;
+    for (const ev of this.melodySeq) {
+      if (ev.s === step) this._playNote(time, this._midiToHz(ev.n), 0.06 + this.intensity * 0.03, 'triangle', ev.d * stepDur * 0.92, 'lead');
+    }
+    for (const ev of this.bassSeq) {
+      if (ev.s === step) this._playNote(time, this._midiToHz(ev.n), 0.1, 'sine', ev.d * stepDur * 0.9, 'lead');
+    }
+    /* 高强度时叠加原有即兴高音句 */
     const melodyPattern = isBoss ? [0, 3, 6, 10, 12, 15] : [0, 4, 8, 12];
-    if (melodyPattern.includes(step) && this.intensity > 0.45) {
-      const degree = this.scale[(beatIndex + Math.floor(this.intensity * 5) + (isBoss ? 3 : 0)) % this.scale.length];
+    if (melodyPattern.includes(step16) && this.intensity > 0.45) {
+      const degree = this.scale[(step16 + Math.floor(this.intensity * 5) + (isBoss ? 3 : 0)) % this.scale.length];
       const octave = isBoss ? 2 : 4;
       this._playNote(time, this._midiToHz(this.rootMidi + degree + (octave - 3) * 12), isBoss ? 0.045 : 0.035, isBoss ? 'triangle' : 'sine', 0.16);
     }
   }
-  _playNote(time, frequency, volume, type, duration) {
+  _playNote(time, frequency, volume, type, duration, layer = 'tension') {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
@@ -281,7 +302,7 @@ class DynamicBGM {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.linearRampToValueAtTime(volume, time + 0.025);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-    osc.connect(gain); gain.connect(this.layers.tension);
+    osc.connect(gain); gain.connect(this.layers[layer] || this.layers.tension);
     osc.start(time); osc.stop(time + duration + 0.02);
   }
   _playKick(time, volume) {
@@ -1645,7 +1666,7 @@ function spawnPlantView(p) {
   const model = acquireVoxelModel('plants', p.type);
   const pos = tilePos(p.row, p.col);
   model.position.copy(pos);
-  model.rotation.y = -Math.PI / 2; // 模型脸朝 +z（相机方向），转向 -x 迎击僵尸
+  model.rotation.y = Math.PI / 2; // 模型脸朝 +z，僵尸从 +x 进场向 -x 行进，转向 +x 迎敌
   model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
   entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
   scene.add(model);
