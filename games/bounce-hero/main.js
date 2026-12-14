@@ -704,18 +704,30 @@ function spawnTick(dt) {
 function fireBattleEvent(id) {
   const info = BATTLE_EVENTS[id];
   if (!info) return;
-  const evs = applyBattleEvent(id, {
-    monsters: G.monsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
-    queue: G.waveQueue, cmap: !!G.cmap, spawn: spawnMonsters,
-    fogT: null, chillT: null,
-  });
-  for (const e of evs) {
-    if (e.kind === 'event') {
-      G.fogT = id === 'fog' ? 6 : G.fogT;
-      G.chillT = id === 'chill' ? 5 : G.chillT;
-      toast(`${info.icon} 战场事件：${info.name}——${info.desc}`, 2400);
-      SFX.wave();
-    } else if (e.kind === 'shield') burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#60a5fa', 8, 1.2);
+  // 人机1V1两条路线是独立战场：事件效果分别作用于两侧，事件增援继承对应阵营。
+  const sides = G.mp.bot ? [false, true] : [false];
+  let announced = false;
+  for (const botSide of sides) {
+    const sideMonsters = G.mp.bot
+      ? G.monsters.filter(m => !!m.botSide === botSide)
+      : G.monsters;
+    const evs = applyBattleEvent(id, {
+      monsters: sideMonsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
+      queue: botSide ? [] : G.waveQueue, cmap: !!G.cmap,
+      spawn: list => spawnMonsters(list.map(m => ({ ...m, ...(G.mp.bot ? { botSide } : {}) }))),
+      fogT: null, chillT: null,
+    });
+    for (const e of evs) {
+      if (e.kind === 'event') {
+        G.fogT = id === 'fog' ? 6 : G.fogT;
+        G.chillT = id === 'chill' ? 5 : G.chillT;
+        if (!announced) {
+          toast(`${info.icon} 战场事件：${info.name}——${info.desc}`, 2400);
+          SFX.wave();
+          announced = true;
+        }
+      } else if (e.kind === 'shield') burst(e.m.col + 0.5, Math.max(0.2, e.m.y), '#60a5fa', 8, 1.2);
+    }
   }
 }
 // 统一出生入口：补默认字段（召唤/增援/事件怪都走这里）
@@ -816,7 +828,25 @@ function updateMonsters(dt) {
     } // end !stunned
     if (m.hp <= 0) {
       if (m.botSide) {
-        // 对面的怪被人机塔打死：只做表现，不进玩家战绩、不触发死亡词缀（2026-12-14）
+        // 人机侧同样执行死亡词缀，但只作用于人机阵营：分裂、复活、自爆和狂热不能跨路线。
+        const dev = onEnemyDeath(m, {
+          spawn: spawnMonsters,
+          blocks: G.blocks.filter(b => b.bot),
+          monsters: G.monsters.filter(o => !!o.botSide),
+          wave: G.wave,
+        });
+        if (dev.some(e => e.kind === 'revive')) {
+          for (const e of dev) if (e.kind === 'revive') {
+            toast('⚰️ 对手怪物复活了！', 1600);
+            burst(m.col + 0.5, Math.max(0.2, m.y), '#a78bfa', 16, 2);
+          }
+          continue;
+        }
+        for (const e of dev) {
+          if (e.kind === 'split') toast('🪄 对手分裂怪散成小怪！', 1500);
+          else if (e.kind === 'stun') burst(e.block.col + 0.5, e.block.row + 0.5, '#f43f5e', 14, 2.5);
+          else if (e.kind === 'enrage') toast('👑 对手全军狂暴！', 1800);
+        }
         G.monsters.splice(i, 1);
         burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
         G.mp.botKills = (G.mp.botKills || 0) + 1;
