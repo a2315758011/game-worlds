@@ -185,6 +185,7 @@ const eventResult = await page.evaluate(() => {
     botDist: bot?.dist ?? -999,
     botAdds: botAdds.length,
     playerAdds: playerAdds.length,
+    playerEntryValid: playerAdds.length === 3 && playerAdds.every(m => m.y >= 0),
     botEntryValid: botAdds.length === 3 && botAdds.every(m => m.y >= 0),
   };
   const old = window.__qaEventBackup;
@@ -197,7 +198,7 @@ const eventResult = await page.evaluate(() => {
 });
 ok(eventResult.playerRage > 0 && eventResult.botRage > 0, '同一波狂暴事件同时影响玩家与 AI 怪', JSON.stringify(eventResult));
 ok(eventResult.botDist > -1.2, '急行事件同步压缩 AI 路线待入场怪物距离', JSON.stringify(eventResult));
-ok(eventResult.botAdds === 3 && eventResult.playerAdds === 3 && eventResult.botEntryValid, '增援事件双方各生成3只，AI增援从AI路线入口出现', JSON.stringify(eventResult));
+ok(eventResult.botAdds === 3 && eventResult.playerAdds === 3 && eventResult.botEntryValid && eventResult.playerEntryValid, '增援事件双方各生成3只，分别从自己的路线入口出现', JSON.stringify(eventResult));
 
 // 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命.
 const leakBefore = await page.evaluate(() => {
