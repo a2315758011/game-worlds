@@ -95,6 +95,37 @@ const leakAfter = await page.evaluate(() => ({ oppLife: window.__G.mp.oppLife, p
 ok(leakAfter.oppLife === leakBefore.oppLife - 7, `AI 漏怪按剩余7点生命扣 AI 基地（${leakBefore.oppLife}→${leakAfter.oppLife}）`);
 ok(leakAfter.playerLife === leakBefore.playerLife, `AI 漏怪不扣玩家基地（${leakBefore.playerLife}）`);
 
+// 4b. 经典纵向场地的漏怪分支也必须隔离阵营（无自定义路线时 y 到底线）。
+const classicBefore = await page.evaluate(() => {
+  const G = window.__G;
+  window.__qaOriginalCmap = G.cmap;
+  G.cmap = null;
+  G.monsters = [];
+  const before = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.monsters.push({
+    id: 'qa-classic-bot-leak', etype: 'grunt', botSide: true,
+    col: 0, y: 6.29, dist: 0, speed: 10,
+    hp: 5, maxHp: 5, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stealthed: false,
+  });
+  return before;
+});
+await page.waitForFunction(
+  before => !window.__G.monsters.some(m => m.id === 'qa-classic-bot-leak')
+    && window.__G.mp.oppLife === before.oppLife - 5,
+  classicBefore,
+  { timeout: 5000 }
+);
+const classicAfter = await page.evaluate(() => {
+  const G = window.__G;
+  const result = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.cmap = window.__qaOriginalCmap;
+  delete window.__qaOriginalCmap;
+  return result;
+});
+ok(classicAfter.oppLife === classicBefore.oppLife - 5, `经典路线 AI 漏怪扣 AI 基地（${classicBefore.oppLife}→${classicAfter.oppLife}）`);
+ok(classicAfter.playerLife === classicBefore.playerLife, `经典路线 AI 漏怪不扣玩家基地（${classicBefore.playerLife}）`);
+
 // 5. 重开不丢人机
 await page.evaluate(() => { document.querySelector('#result')?.classList.remove('hide'); });
 await page.click('#restartBtn');
