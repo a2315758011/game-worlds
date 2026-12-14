@@ -38,6 +38,7 @@ for (let r = 0; r < 5; r++) layout.push(['wallnut', r, 5]);
 for (let i = 0; i < 60; i++) { // 最多等60轮把阵型种满
   const left = await page.evaluate((items) => {
     const g = window.__vg.game;
+    g.cardCooldowns = {}; // 暂停期间冷却不走，模拟冷却结束再种
     for (let j = items.length - 1; j >= 0; j--) {
       const [t, r, c] = items[j];
       if (g.plant(t, r, c)) items.splice(j, 1);
@@ -59,7 +60,7 @@ while (Date.now() - t0 < 240000) { // 最多4分钟真实时间
     return {
       state: g.state, level: g.level, wave: g.waveIndex + 1, waves: g.levelWaves ? g.levelWaves.length : '?',
       sun: Math.round(g.sun), plants: g.plants.length, zombies: g.zombies.length,
-      kills: g.stats ? g.stats.kills : '?', mowers: g.mowers ? g.mowers.filter(m => m.alive).length : '?',
+      kills: g.kills, mowers: g.mowers ? g.mowers.filter(m => !m.used).length : '?',
       sunsOnField: g.suns.length,
     };
   });

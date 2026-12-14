@@ -1,4 +1,4 @@
-/* 体素花园保卫战 - 渲染与交互（three.js 体素风）
+/* 植物大战僵尸3d像素版 - 渲染与交互（three.js 体素风）
  * 画面参照：黄昏暖光下的棋盘格草坪、白栅栏、红瓦民居、右侧马路，
  * 全部模型为程序化体素拼装，无外部素材。
  */
@@ -2297,7 +2297,7 @@ function showStartPanel() {
   const hasRun = !!saveStore.loadRun();
   if (!hasRun) currentLevel = Math.min(getUnlockedLevel() - 1, LEVELS.length - 1); // 无进行中存档时从最新解锁关开始
   overlay.style.display = 'flex';
-  $('panel-title').textContent = '体素花园保卫战';
+  $('panel-title').textContent = '植物大战僵尸3d像素版';
   $('panel-sub').innerHTML = hasRun
     ? '检测到上一局的战场，可以接着打'
     : `${LEVELS[currentLevel].name}：挡住 ${game ? game.level.waves.length : LEVELS[currentLevel].waves.length} 波僵尸<br>点击卡片选择植物，再点草地种下`;
