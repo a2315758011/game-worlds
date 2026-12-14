@@ -951,7 +951,7 @@ function loop(now) {
           if (m.affixes?.includes('vampire') && d > 0) {
             const heal = d * 0.3;
             for (const o of G.monsters) {
-              if (o !== m && o.hp > 0 && o.hp < o.maxHp && Math.hypot(o.col - m.col, o.y - m.y) <= 2) {
+              if (o !== m && !!o.botSide === !!m.botSide && o.hp > 0 && o.hp < o.maxHp && Math.hypot(o.col - m.col, o.y - m.y) <= 2) {
                 o.hp = Math.min(o.maxHp, o.hp + heal);
               }
             }
