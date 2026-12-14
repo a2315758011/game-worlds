@@ -74,7 +74,7 @@ export class Player {
       ix += this.touch.mx; iz += this.touch.my;
     }
     this._fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    this._right.set(this._fwd.z, 0, -this._fwd.x);
+    this._right.set(-this._fwd.z, 0, this._fwd.x);
     this.pos.addScaledVector(this._fwd, -iz * C.speed * dt);
     this.pos.addScaledVector(this._right, ix * C.speed * dt);
 

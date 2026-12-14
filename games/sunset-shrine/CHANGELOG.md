@@ -19,3 +19,4 @@
 | 2026-12-12 | 灵光 | 修复 | 线上版本卡加载页：game-worlds 副本漏同步 src/core/asset-library.js 与 assets/open/ 全部塔/怪物 GLB，tower.js 引用不存在模块导致入口卡死；已从正本完整同步 src/assets/utils/vendor 并本地无头验收（加载、四塔建造、闪电链击杀、波次推进均通过）；合并加载提速提交并清理账本冲突标记 |
 | 2026-12-12 | 灵光 | 新内容 | 同步正本 f7f59db：接入 Quaternius Ultimate Monsters 怪物包（40 只 CC0、Draco 压缩，assets/open/um/），后台补载按 scout/brute 分池随机出场；含 index.html 补齐烈焰图腾/雷暴尖塔建造按钮（副本此前落后正本） |
 | 2026-12-14 | 灵光 | 新功能 | 同步正本 df57696：新增帧率读数（fpsChip：FPS/近30秒最低/卡顿计数，点击收起，30帧基线变色），供真机验收客观读数 |
+| 2026-12-14 | 灵光 | 修复 | 同步正本修复：横移左右反向（player.js _right 向量符号写反），键盘/触屏一并修复，无头实测通过 |
