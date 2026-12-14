@@ -785,7 +785,19 @@ function updateMonsters(dt) {
         const arrived = stepPathMonster(m, dt * effRatio, m.botSide ? routeFor(G.cmap, 1) : myRoute());
         if (arrived) {
           G.monsters.splice(i, 1);
-          if (m.botSide) continue; // 对面路线的怪漏了：只消失，不扣玩家血
+          if (m.botSide) {
+            // 人机基地与玩家基地使用同一规则：漏怪按抵达终点时的剩余生命扣基地血。
+            if (m.hp > 0 && G.mp.bot && !G.mp.over) {
+              G.mp.oppLife = Math.max(0, G.mp.oppLife - Math.max(1, Math.round(m.hp)));
+              updateHud();
+              if (G.mp.oppLife <= 0) {
+                G.mp.over = true;
+                toast('🤖 人机基地失守！', 1600);
+                setTimeout(() => finish(true), 700);
+              }
+            }
+            continue;
+          }
           if (m.hp <= 0) continue; // 已被打死的怪不再扣血（殉爆溅射误伤）
           G.life -= Math.max(1, Math.round(m.hp)); // 2026-12-14 用户定：漏怪按剩余血量扣血
           G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
@@ -2205,17 +2217,9 @@ function startBotMatch() {
   toast('🤖 没等到真人，人机对战开始！', 2400);
   setTimeout(startGame, 500);
 }
-// 人机波次推进：与玩家同波，前期少漏后期多漏，带随机方差（约10~14波间倒下）
+// 人机波次只更新进度；基地生命必须由真实漏怪结算，不能再按波次随机扣血。
 function botWaveTick(w) {
   G.mp.oppWave = w;
-  const dmg = Math.max(1, Math.round(0.4 + w * 0.14 + (G.rng() - 0.4) * 1.6));
-  G.mp.oppLife = Math.max(0, G.mp.oppLife - dmg);
-  if (G.mp.oppLife <= 0 && !G.mp.over) {
-    G.mp.over = true;
-    toast('🤖 人机倒下了！', 1600);
-    setTimeout(() => finish(true), 700);
-    return;
-  }
   updateHud();
 }
 // 人机对手可见化（2026-12-14 用户反馈：1V1对面没人操作）：对面每波上塔+出怪走自己的路
@@ -2238,9 +2242,17 @@ function botOppWaveTick(w) {
   // 出怪：同波怪物走对面路线（path2），只由人机的塔结算，漏了不扣玩家血
   const route = routeFor(G.cmap, 1);
   if (!route || route.length < 2) return;
-  const list = waveSpawnList(w, G.rng, G.save.dd || 0);
-  list.forEach((m, k) => {
-    G.monsters.push({ ...m, botSide: true, col: route[0][0], y: route[0][1], dist: -0.6 - k * 0.4, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0 });
+  // 与玩家侧使用同一 seed+wave 的敌军编队，保留兵种、词缀、BOSS、护盾和出生间隔；
+  // 只将出生坐标切换到对手路线，确保双方对抗的是同一波敌军。
+  const { list } = buildWave(w, G.waveSeed, {
+    dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
+  });
+  list.forEach(m => {
+    G.monsters.push({
+      ...m, botSide: true, col: route[0][0], y: route[0][1],
+      slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0,
+      id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0,
+    });
   });
 }
 // 人机对手施压：每击杀8只往玩家路线送一只增援怪（与真人1V1的invade同节奏）
@@ -2282,7 +2294,11 @@ setInterval(() => {
   for (const b of G.blocks) {
     if (!b.bot || (b.cd || 0) > 0) continue;
     b.cd = BLOCK_COOLDOWN;
-    coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star }, targets);
+    coopHostApplyFire(
+      { col: b.col, row: b.row, type: b.type, star: b.star },
+      targets,
+      G.blocks.filter(x => x.bot),
+    );
   }
 }, 1500);
 // 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
@@ -2420,11 +2436,11 @@ function mpOnMsg(msg) {
 
 // 合作·房主端：把队友的出手事件结算到共享怪物上（表现同步做，让房主看见队友的塔在打）
 // targets 可选：人机对手开火时只打对面的怪，不污染玩家侧目标
-function coopHostApplyFire(msg, targets) {
+function coopHostApplyFire(msg, targets, sourceBlocks = G.blocks) {
   const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
-  // 2026-12-07 第5届R1修复：与本地出手同一套战场规则——战鼓光环、护甲/护盾/弱点词缀减伤、隐身目标过滤
-  const syn = synergyOpts(classCounts(G.blocks));
-  syn.dmgMult *= auraOpts(G.blocks).dmgMult;
+  // 2026-12-07 第5届R1修复：与本地出手同一套战场规则；第三参数允许人机只读取自己的塔羁绊。
+  const syn = synergyOpts(classCounts(sourceBlocks));
+  syn.dmgMult *= auraOpts(sourceBlocks).dmgMult;
   syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
   const fxs = fireBlock(bl, targets || G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
