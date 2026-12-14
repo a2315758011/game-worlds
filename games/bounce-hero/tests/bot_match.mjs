@@ -40,8 +40,12 @@ await page.evaluate(() => { window.__G.screen = 'menu'; window.startBotMatch ? s
 await page.waitForTimeout(1200);
 let st = await page.evaluate(() => ({ on: window.__G.mp.on, bot: window.__G.mp.bot, screen: window.__G.screen, life: window.__G.mp.oppLife }));
 if (!st.bot) {
-  await page.evaluate(() => { document.querySelector('#mpQuickBtn')?.click(); });
-  await page.waitForFunction(() => window.__G.mp.bot, null, { timeout: 15000 });
+  // 新版主菜单将快速匹配收在「竞技对战」展开框内；先展开，再禁用 MQTT 使无人匹配路径确定性降级为 AI。
+  await page.click('#mpModeCard');
+  await page.waitForSelector('#mpQuickBtn', { state: 'visible', timeout: 5000 });
+  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
+  await page.click('#mpQuickBtn');
+  await page.waitForFunction(() => window.__G.mp.bot, null, { timeout: 20000 });
 }
 await page.waitForFunction(() => window.__G.screen === 'playing', null, { timeout: 15000 });
 st = await page.evaluate(() => ({ bot: window.__G.mp.bot, life: window.__G.mp.oppLife, cmap: window.__G.cmap && window.__G.cmap.name }));
