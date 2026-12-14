@@ -48,66 +48,81 @@ export const BLOCK_TYPES = {
 };
 
 // ---------- 人机塔型策略：按真实敌军属性评估克制与阵容互补（纯函数） ----------
+// 人机塔型策略：使用真实塔机制、敌军属性和现有阵容进行效用评分（纯函数）。
+// 只读取 BLOCK_TYPES 中实际存在的字段；不把“高威胁”误当作“高伤害”或虚构克制。
 export function chooseBotTowerType(candidates, enemies, blocks = [], enemyTypes = {}) {
-  const valid = (candidates || []).filter(type => BLOCK_TYPES[type]);
+  const valid = [...new Set((candidates || []).filter(type => BLOCK_TYPES[type]))];
   if (!valid.length) return null;
   const alive = (enemies || []).filter(m => m && (m.hp == null || m.hp > 0));
   const groups = new Map();
   for (const m of alive) {
     const key = m.etype || 'grunt';
-    groups.set(key, (groups.get(key) || 0) + 1);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
   }
   const classCountsNow = { ranger: 0, mage: 0, warrior: 0, support: 0 };
   const typeCounts = {};
+  let existingDamage = 0;
   for (const b of blocks || []) {
     const def = BLOCK_TYPES[b.type];
     if (!def) continue;
     typeCounts[b.type] = (typeCounts[b.type] || 0) + 1;
     if (classCountsNow[def.cls] !== undefined) classCountsNow[def.cls]++;
+    existingDamage += Math.max(0, Number(def.dmg) || 0);
   }
   let best = valid[0], bestScore = -Infinity;
   for (const type of valid) {
     const t = BLOCK_TYPES[type];
     let score = 0;
-    for (const [etype, count] of groups) {
+    for (const [etype, members] of groups) {
       const e = enemyTypes[etype] || enemyTypes.grunt || {};
       const threat = Math.max(1, Number(e.threat) || 1);
-      let hit = Number(t.dmg) || 0;
-      if (t.crit) hit *= 1 + t.crit * ((t.critMult || 2) - 1);
-      if (e.weakTo && e.weakTo.includes(type)) hit *= 1.5;
-      if (e.armor) hit = Math.max(1, hit - e.armor);
-      if (t.bossMult && etype === 'grunt' && alive.some(m => m.etype === etype && m.boss)) hit *= t.bossMult;
-      if (t.execThresh && alive.some(m => m.etype === etype && m.maxHp > 0 && m.hp / m.maxHp < t.execThresh)) hit *= t.execMult || 1;
-      score += count * (hit * 0.18 + 0.45) * threat;
-      if (t.splashR && count > 1) {
-        score += (count - 1) * Math.min(2.2, t.splashR) * Math.max(1, hit) * 0.14 * (e.splashResist ?? 1) * threat;
+      for (const m of members) {
+        let hit = Math.max(0, Number(t.dmg) || 0);
+        if (t.crit) hit *= 1 + t.crit * ((t.critMult || 2) - 1);
+        if (t.bossMult && m.boss) hit *= t.bossMult;
+        if (t.execThresh && m.maxHp > 0 && m.hp / m.maxHp < t.execThresh) hit *= t.execMult || 1;
+        if (e.weakTo && e.weakTo.includes(type)) hit *= 1.5;
+        if (hit > 0 && e.armor) hit = Math.max(1, hit - e.armor);
+        score += hit * threat * 0.22;
+        if (t.dotDps) score += t.dotDps * Math.min(3, t.dotDur || 2) * threat * 0.12;
+        if (t.slowF && !e.flying) {
+          score += Math.max(0, (e.speedMult || 1) - 0.8) * (1 - t.slowF) * threat * 2.2;
+        }
+        if (t.stunDur) score += t.stunDur * threat * 1.5;
+        if (t.kbDist) score += t.kbDist * threat * 1.1;
+        if (t.vulnF) score += existingDamage * (t.vulnF - 1) * 0.16;
       }
-      if (t.slowF && !e.flying) {
-        score += count * Math.max(0, (e.speedMult || 1) - 0.8) * (1 - t.slowF) * 4 * threat;
+    }
+    if (t.splashR && alive.length > 1) {
+      // 只按真实坐标附近的聚集程度奖励溅射，不再把整波数量都当作同屏目标；混合兵种也纳入同一爆炸范围。
+      let bestClusterValue = 0;
+      for (const center of alive) {
+        let clusterValue = 0;
+        for (const other of alive) {
+          if (Math.hypot((other.col ?? 0) - (center.col ?? 0), (other.y ?? 0) - (center.y ?? 0)) <= t.splashR) {
+            const otherType = enemyTypes[other.etype] || enemyTypes.grunt || {};
+            clusterValue += Math.max(0.25, otherType.splashResist ?? 1) * Math.max(1, otherType.threat || 1);
+          }
+        }
+        bestClusterValue = Math.max(bestClusterValue, clusterValue);
       }
-      if (t.dotDps) score += count * t.dotDps * Math.min(3, t.dotDur || 2) * 0.07 * threat;
-      if (t.stunDur) score += count * t.stunDur * 1.1 * threat;
-      if (t.kbDist) score += count * t.kbDist * 0.8 * threat;
-      if (t.execThresh && e.hpMult >= 1.5) score += count * 0.9 * threat;
+      score += Math.max(0, bestClusterValue - 1) * Math.max(1, Number(t.dmg) || 1) * 0.18;
     }
-    // 雷神会锁定全场最高血量目标，BOSS波有护卫时其优先级应高于普通单体塔。
-    if (type === 'thor' && alive.some(m => m.boss)) score += 3.2 + Math.min(2, alive.length - 1) * 1.2;
-    if (t.auraDmg) {
-      const damageTowers = (blocks || []).filter(b => {
-        const d = BLOCK_TYPES[b.type];
-        return d && d.dmg;
-      }).length;
-      score += damageTowers * (t.auraDmg - 1) * 18;
-    }
+    // 多目标射击与连锁塔的价值来自其实际多目标能力，而非假设对空/破盾等未定义机制。
+    if (t.shots) score += Math.min(t.shots - 1, Math.max(0, alive.length - 1)) * (t.dmg || 0) * 0.35;
+    if (t.chain) score += Math.min(t.chain, Math.max(0, alive.length - 1)) * (t.dmg || 0) * 0.22;
+    if (t.auraDmg) score += existingDamage * (t.auraDmg - 1) * 0.72;
     if (t.slowAura) {
-      for (const [etype, count] of groups) {
+      for (const [etype, members] of groups) {
         const e = enemyTypes[etype] || {};
-        if (!e.flying) score += count * Math.max(0, (e.speedMult || 1) - 0.9) * (1 - t.slowAura) * 4 * (e.threat || 1);
+        if (!e.flying) score += members.length * Math.max(0, (e.speedMult || 1) - 0.9) * (1 - t.slowAura) * Math.max(1, e.threat || 1) * 2.4;
       }
     }
+    if (t.rageAdd) score += (t.dmg || 0) * t.rageAdd * 3.2;
     const sameClass = classCountsNow[t.cls] || 0;
-    if (sameClass === 1 || sameClass === 3) score += 1.8; // 朝职业羁绊的2/4档补位
-    score -= (typeCounts[type] || 0) * 1.35; // 防止无脑重复同一塔型
+    if (sameClass === 1 || sameClass === 3) score += 1.8;
+    score -= (typeCounts[type] || 0) * 1.35;
     if (score > bestScore) { bestScore = score; best = type; }
   }
   return best;

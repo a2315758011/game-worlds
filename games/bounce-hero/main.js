@@ -2331,7 +2331,7 @@ function botOppWaveTick(w) {
     const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
     const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
     if (free.length) {
-      const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
+      const pool = G.deck.filter(type => BLOCK_TYPES[type]); // 人机与玩家使用同一出战卡组，避免固定塔池导致策略单一或卡组不公平。
       const type = chooseBotTowerType(pool, list, botBlocks, ENEMY_TYPES) || pool[0];
       const spot = chooseBotTowerSpot(free, route, botBlocks);
       if (spot) {
@@ -2380,7 +2380,7 @@ function botMateWaveTick(w) {
   const taken = new Set(G.blocks.map(b => b.col + ',' + b.row));
   const free = zone.filter(p => !taken.has(p[0] + ',' + p[1]));
   if (!free.length) return;
-  const pool = w >= 8 ? ['thor', 'missile', 'cannon', 'frost'] : ['archer', 'cannon', 'ice', 'poison'];
+  const pool = G.deck.filter(type => BLOCK_TYPES[type]); // 人机与玩家使用同一出战卡组，避免固定塔池导致策略单一或卡组不公平。
   const type = chooseBotTowerType(pool, G.waveQueue, botBlocks, ENEMY_TYPES) || pool[0];
   const route = routeFor(G.cmap, 1) || [];
   const spot = chooseBotTowerSpot(free, route, botBlocks);
