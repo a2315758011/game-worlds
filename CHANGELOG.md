@@ -4,5 +4,6 @@
 > 一行格式：`日期 | 谁改的 | 分类 | 一句话说清改了什么`
 > 分类只有四个：玩法、bug修复、美术风格、新内容。
 
+- 2026-12-14 | 灵光 | 新内容 | 大厅账号系统新增管理员区：账号弹窗内🔑管理员入口（第一次输入即设管理员密码），验证后可建号、重置玩家密码；重置走云端安全函数 admin_reset_password（先验管理员密码再改，密码仍加盐哈希存云端，不明文不还原）。测试账号已清理，提交 d3b3a34
 - 2026-12-14 | 灵光 | 新内容 | 大厅账号系统配置收尾：index.html 填入 Supabase 项目地址（apjzfrheriekbbcialrm.supabase.co）与 publishable key（新版权钥体系，替代旧 anon JWT，公开可放前端）；云端 accounts 表已建（username/salt/hash/created，RLS 开启，anon 授予 select/insert/delete），REST 端到端验证通过（GET 200/POST 201/查询/清理测试数据）。提交 175d50d
 - 2026-12-14 | 灵光 | 新内容 | 大厅账号系统上线（6995208）：游客默认账号+进游戏丢数据提醒+注册登录界面，注册登录对接 Supabase 云数据库（当时配置待填）
