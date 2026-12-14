@@ -59,3 +59,13 @@
 - CI extracts the inline module script and runs `node --check`.
 - CI parses the asset manifest and checks the Pebble Cluster metadata, proximity LOD limits, runtime loader entry point and procedural fallback contract.
 - Workflow file is committed, but GitHub returned no workflow run or commit status for the latest push. CI execution is therefore pending/unverified.
+
+## 2026-12-14 — 游戏零件系统 P0 第一刀
+
+- 新增游戏零件系统 P0：物体可定义为「零件」，包含身份多标签（建筑/植物/岩石/生物/武器/道具，不互斥）、耐久属性与行为（砍伐/开采/破坏/拾取）及掉落物。
+- 新增零件编辑弹窗（顶部「零件」按钮或 P 键）：创造模式准星对准已放置物体即可编辑；保存后定义真实生效。
+- 默认零件：树=砍伐→木材×2、石块=开采→石料×2、原木=拾取→木材×1、补给箱=破坏→木材×2；其余物体默认无零件，可自行定义。
+- 探索模式 E 键 / 触屏互动键统一走互动链路：附近有星晶优先拾取星晶，否则触发最近零件的行为；血量归零后对象消失并掉落资源进背包。
+- 世界状态面板新增木材/石料资源计数；存档与 WF2 种子新增零件数组（与对象数组按索引对齐）及资源计数；旧种子/旧存档加载不报错，自然物体自动获得默认零件行为。
+- 环世界式 HUD 重排：顶部时间栏（暂停/1×/2×/4×、本地时钟与星元历）、右侧世界状态面板、底部功能栏（建造/地形/零件/模式/保存/种子/帮助）；暂停时时间与移动停止。
+- 验证：模块脚本 node --check 通过；DOM 引用检查通过（assetCredit 为运行时动态创建，非缺失）；提取真实 snapshot/restore/采集链路在 Node 模拟环境中执行 19 项断言全部通过（零件序列化对齐、种子往返、旧种子兼容、砍伐/开采/拾取/破坏链路、星晶优先级、自定义零件覆盖）。浏览器实机与手机触屏验收待做。
