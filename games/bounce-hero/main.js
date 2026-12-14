@@ -704,13 +704,25 @@ function spawnTick(dt) {
 function fireBattleEvent(id) {
   const info = BATTLE_EVENTS[id];
   if (!info) return;
-  const eventSide = G.mp.bot ? G.monsters.filter(m => !m.botSide) : G.monsters;
-  const evs = applyBattleEvent(id, {
-    monsters: eventSide, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
-    queue: G.waveQueue, cmap: !!G.cmap, spawn: spawnMonsters,
-    fogT: null, chillT: null,
+  // 同一波同一事件种子分别作用于两条路线，保证随机精英词缀/增援内容一致。
+  const eventSeed = ((G.waveSeed || 0) ^ Math.imul(G.wave || 1, 0x9E3779B9)
+    ^ id.split('').reduce((n, c) => n + c.charCodeAt(0), 0)) >>> 0;
+  const runSide = (monsters, queue, spawn) => applyBattleEvent(id, {
+    monsters, rng: createRng(eventSeed), wave: G.wave, dd: G.save.dd || 0,
+    queue, cmap: !!G.cmap, spawn, fogT: null, chillT: null,
   });
-  for (const e of evs) {
+  const playerSide = G.mp.bot ? G.monsters.filter(m => !m.botSide) : G.monsters;
+  const evs = runSide(playerSide, G.waveQueue, spawnMonsters);
+  let botEvs = [];
+  if (G.mp.bot) {
+    const botSide = G.monsters.filter(m => m.botSide);
+    botEvs = runSide(botSide, null, spawnBotMonsters);
+    // 急行事件压缩 AI 路线尚未入场的负 dist，与玩家侧缩短 queue.delay 同步。
+    if (id === 'haste') for (const m of botSide) if (m.hp > 0 && m.dist < 0) m.dist = -0.6 + (m.dist + 0.6) * 0.6;
+  }
+  // event 标记/全局 fog/chill 只表现一次；两侧的盾等局部表现分别保留。
+  const allEvents = evs.concat(botEvs.filter(e => e.kind !== 'event'));
+  for (const e of allEvents) {
     if (e.kind === 'event') {
       G.fogT = id === 'fog' ? 6 : G.fogT;
       G.chillT = id === 'chill' ? 5 : G.chillT;
@@ -727,8 +739,19 @@ function spawnMonsters(list) {
       id: Math.random().toString(36).slice(2), seed: Math.random() * Math.PI * 2, hitT: 0,
       etype: 'grunt', affixes: [], ...m,
     });
-    G.codex.met[m.etype || 'grunt'] = (G.codex.met[m.etype || 'grunt'] || 0) + 1;
+    if (!m.botSide) G.codex.met[m.etype || 'grunt'] = (G.codex.met[m.etype || 'grunt'] || 0) + 1;
   }
+}
+// AI 事件/召唤/分裂增援统一从对手路线入口生成；已有路径位置的分裂怪保留父级坐标。
+function spawnBotMonsters(list) {
+  const route = G.cmap ? routeFor(G.cmap, 1) : null;
+  spawnMonsters(list.map(m => {
+    const atEntry = m.y < 0 || m.dist == null;
+    return {
+      ...m, botSide: true,
+      ...(atEntry && route?.length ? { col: route[0][0], y: route[0][1] } : {}),
+    };
+  }));
 }
 function updateMonsters(dt) {
   // 人机对战双方的塔光环各自生效，不能跨阵营减速。
@@ -743,8 +766,8 @@ function updateMonsters(dt) {
   const beh = behaviorGroups.flatMap(group => tickEnemies(group, dt, {
     rng: G.rng, wave: G.wave, monsters: group,
     // 召唤怪继承所属路线，避免 AI 路线的增援刷到玩家基地。
-    spawn: list => spawnMonsters(list.map(m => G.mp.bot && group.some(parent => parent.botSide)
-      ? { ...m, botSide: true } : m)),
+    spawn: list => G.mp.bot && group.some(parent => parent.botSide)
+      ? spawnBotMonsters(list) : spawnMonsters(list),
     toast, stunTower: (b, dur) => { b.stunT = Math.max(b.stunT || 0, dur); },
     cmap: !!G.cmap,
     auraScope: G.mp.bot ? (group.some(m => m.botSide) ? 'bot-side' : 'player-side') : 'default',
@@ -831,7 +854,7 @@ function updateMonsters(dt) {
         // AI 路线死亡词缀只作用于 AI 自己的敌军与塔，不计入玩家经济/图鉴。
         const botGroup = G.monsters.filter(o => o.botSide);
         const dev = onEnemyDeath(m, {
-          spawn: list => spawnMonsters(list.map(x => ({ ...x, botSide: true }))),
+          spawn: spawnBotMonsters,
           blocks: G.blocks.filter(b => b.bot), monsters: botGroup, wave: G.wave,
         });
         if (dev.some(e => e.kind === 'revive')) continue;
@@ -2331,6 +2354,7 @@ setInterval(() => {
   const botBlocks = G.blocks.filter(b => b.bot);
   for (const b of botBlocks) {
     if ((b.cd || 0) > 0 || (b.stunT || 0) > 0) continue;
+    if (G.fogT > 0 && G.rng() < 0.25) continue;
     const fxs = coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star }, targets, botBlocks);
     if (fxs.length) {
       b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
