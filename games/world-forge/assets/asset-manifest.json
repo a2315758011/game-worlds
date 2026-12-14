@@ -123,7 +123,10 @@
         1.89
       ],
       "usage": "Candidate for cliff and coastal rock formations; not loaded by runtime.",
-      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime.",
+      "file": "https://cdn.mint.gg/owned-artifacts/97dce334cede3ef881bd1c01092373c02b441129adffe3054afdb2fcffb732be",
+      "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
+      "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6"
     },
     {
       "id": "mint-mossy-boulder-candidate",
@@ -144,7 +147,11 @@
         1.89
       ],
       "usage": "Candidate for forest-floor foreground rocks; reserve for a few close-up placements due to 3.3 MB file size.",
-      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime. Texture-count discrepancy: model detail page reports 4 textures while this catalog snapshot reports 3; resolve against the actual GLB before approval.",
+      "file": "https://cdn.mint.gg/owned-artifacts/f47883dcc9fa02edf1f09decf5de3aa76de17174dd4a2946852038b08f636769",
+      "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
+      "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6",
+      "catalogTextureCount": 3
     },
     {
       "id": "mint-pebble-cluster-candidate",
@@ -165,7 +172,10 @@
         1.81
       ],
       "usage": "Candidate for riverbank and shore foreground dressing; not loaded by runtime.",
-      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime.",
+      "file": "https://cdn.mint.gg/owned-artifacts/d5dc96300ee0e0594a15fa9b7b2673790cf26005fa0a3bfb279240db9ca28127",
+      "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
+      "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6"
     },
     {
       "id": "mint-granite-cliff-rock-candidate",
@@ -186,7 +196,10 @@
         1.32
       ],
       "usage": "Candidate for rock outcrop silhouettes; evaluate as a small foreground cluster, not a terrain replacement.",
-      "status": "Audited source-page facts. Direct GLB URL and file bytes not independently verified; candidate only."
+      "status": "Direct GLB URL, byte size and triangle count are present in the public Mint catalog snapshot. CDN HTTP response, downloaded file hash and GLTFLoader parsing have not been independently verified; candidate only, not loaded at runtime.",
+      "file": "https://cdn.mint.gg/owned-artifacts/cd5cfebd73aba483b3f7798cd3816c863f052cf627c30af55b43b47fc4f07d7e",
+      "catalogSource": "https://github.com/mintdotgg/free-3d-models/blob/main/catalog.json",
+      "catalogSnapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6"
     },
     {
       "id": "polyhaven-mossy-rock-pbr-candidate",
@@ -250,7 +263,7 @@
   "nextGates": [
     "Verify River Small Rocks and Mossy Rock 1K runtime URLs, CORS and browser texture decoding; capture riverbank/cliff visuals in EGO Lite and profile mobile texture memory.",
     "Verify browser GLB loading and in-game rendering for the existing Redwood asset.",
-    "Resolve and verify direct GLB URLs and actual file bytes for the audited rock candidates; select one hero rock and one river pebble asset before runtime integration.",
+    "Download and validate the now catalog-sourced Pebble Cluster and Mossy Boulder GLBs (HTTP status, exact bytes, SHA-256, embedded textures, GLTFLoader parse); resolve Mossy Boulder texture-count discrepancy before runtime integration.",
     "Replace procedural mountain rocks and shoreline pebbles only after the chosen GLB assets pass visual and runtime checks.",
     "Profile the 18-world-unit / 32-instance Redwood proximity LOD in browser and on mobile; tune radius and cap from measured frame time and memory.",
     "Replace capsule placeholder player with a rigged character and animation clips.",
@@ -269,6 +282,18 @@
     "moduleSyntax": "node --check PASS on 66,949-byte module extracted from GitHub test copy",
     "browserWebGL": "not yet verified; EGO Lite is currently in use for another project and browser bridge requests failed",
     "latestCodeChange": "7ab021b874a576579da99d26135fdee4470e7fe4",
-    "forestLodStaticReview": "18-world-unit radius gate and 32-instance cap added; browser behavior and mobile performance not yet verified."
+    "forestLodStaticReview": "18-world-unit radius gate and 32-instance cap added; browser behavior and mobile performance not yet verified.",
+    "mintCatalogSource": {
+      "repository": "mintdotgg/free-3d-models",
+      "path": "catalog.json",
+      "snapshotCommit": "6d9d0f554925ff9029737876db521e42563f92d6",
+      "recordsFound": [
+        "pebble-cluster",
+        "mossy-boulder",
+        "basalt-column-rock",
+        "granite-cliff-rock"
+      ],
+      "verification": "Direct CDN URLs and catalog metadata retrieved from GitHub; CDN payload bytes and GLB parsing not verified."
+    }
   }
 }
