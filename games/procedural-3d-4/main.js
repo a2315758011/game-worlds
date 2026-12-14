@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { resolvePathPosition } from './pathing.mjs';
+import { resetRoomEconomy } from './room-economy.mjs';
 
 /* ================= 数据配置 ================= */
 
@@ -1079,8 +1080,13 @@ function resetGame(){
   state.phase = 'build'; state.buildLeft = FIRST_BUILD_TIME;
   if (net.room){
     state.buildLeft = 45;   // 等朋友进房
-    net.golds = { [net.id]: state.gold };
-    net.draws = { [net.id]: 0 };
+    // 只有房主重置权威经济；必须保留房间内所有玩家，而不是只重置房主。
+    if (net.isHost){
+      const economy = resetRoomEconomy([net.id, ...Object.keys(net.peers)], state.gold);
+      net.golds = economy.golds;
+      net.draws = economy.draws;
+      net.hudDirty = true;
+    }
   }
   $('resultOverlay').style.display = 'none';
   updateHUD();
@@ -1259,7 +1265,9 @@ function netConnect(room, asHost, fresh=true){
         resetGame();
         showHint('房间开好了！把房间号 '+room+' 告诉朋友');
       } else {
-        showHint('连接恢复了，对局继续');   // 断线重连不重置比赛
+        showHint('连接恢复了，对局继续');
+        // 主机断线期间队友可能错过事件；恢复后发送完整权威状态快照。
+        for (const pid of Object.keys(net.peers)) netSendFull(pid);
       }
     } else {
       netPub({ t:'join', id:net.id, name:net.name, deck:myDeck() });
