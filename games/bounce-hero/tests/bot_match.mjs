@@ -40,8 +40,12 @@ await page.evaluate(() => { window.__G.screen = 'menu'; window.startBotMatch ? s
 await page.waitForTimeout(1200);
 let st = await page.evaluate(() => ({ on: window.__G.mp.on, bot: window.__G.mp.bot, screen: window.__G.screen, life: window.__G.mp.oppLife }));
 if (!st.bot) {
-  await page.evaluate(() => { document.querySelector('#mpQuickBtn')?.click(); });
-  await page.waitForFunction(() => window.__G.mp.bot, null, { timeout: 15000 });
+  // 新版主菜单将快速匹配收在「竞技对战」展开框内；先展开，再禁用 MQTT 使无人匹配路径确定性降级为 AI。
+  await page.click('#mpModeCard');
+  await page.waitForSelector('#mpQuickBtn', { state: 'visible', timeout: 5000 });
+  await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
+  await page.click('#mpQuickBtn');
+  await page.waitForFunction(() => window.__G.mp.bot, null, { timeout: 20000 });
 }
 await page.waitForFunction(() => window.__G.screen === 'playing', null, { timeout: 15000 });
 st = await page.evaluate(() => ({ bot: window.__G.mp.bot, life: window.__G.mp.oppLife, cmap: window.__G.cmap && window.__G.cmap.name }));
@@ -67,9 +71,150 @@ const fired = await page.evaluate(() => {
 });
 ok(fired.hurt || fired.botKills > 0 || fired.total < 4, '对面塔在开火（怪掉血/被杀）', JSON.stringify(fired));
 
-// 4. 对面漏怪不扣玩家血：看玩家生命是否只被自己路线的怪影响
-const lifeNow = await page.evaluate(() => window.__G.life);
-ok(lifeNow > 0, `玩家生命正常（${lifeNow}）`);
+// 3b. 双方自爆死亡词缀只能眩晕所属阵营的塔。
+const playerDeathProbe = await page.evaluate(() => {
+  const G = window.__G;
+  const botTower = G.blocks.find(b => b.bot);
+  if (!botTower) return null;
+  botTower.stunT = 0;
+  botTower._qaTag = 'qa-bot-tower';
+  G.blocks.push({ col: botTower.col, row: botTower.row, type: 'archer', star: 1, cd: 0, bot: false, stunT: 0, _qaTag: 'qa-player-probe' });
+  G.monsters.push({
+    id: 'qa-player-bomber-death', etype: 'bomber', col: botTower.col, y: botTower.row,
+    dist: 0, speed: 1, hp: 0, maxHp: 100, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stunT: 100,
+  });
+  return true;
+});
+ok(playerDeathProbe === true, '准备玩家侧自爆隔离探针');
+await page.waitForFunction(() => !window.__G.monsters.some(m => m.id === 'qa-player-bomber-death'), null, { timeout: 5000 });
+const playerDeathResult = await page.evaluate(() => {
+  const G = window.__G;
+  const bot = G.blocks.find(b => b._qaTag === 'qa-bot-tower');
+  const probe = G.blocks.find(b => b._qaTag === 'qa-player-probe');
+  const result = { botStun: bot?.stunT || 0, playerProbeStun: probe?.stunT || 0 };
+  if (bot) { bot.stunT = 0; delete bot._qaTag; }
+  G.blocks = G.blocks.filter(b => b._qaTag !== 'qa-player-probe');
+  return result;
+});
+ok(playerDeathResult.botStun === 0 && playerDeathResult.playerProbeStun > 0, '玩家自爆只眩晕玩家塔，不影响 AI 塔', JSON.stringify(playerDeathResult));
+
+const botDeathProbe = await page.evaluate(() => {
+  const G = window.__G;
+  const playerTower = G.blocks.find(b => !b.bot);
+  if (!playerTower) return null;
+  playerTower.stunT = 0;
+  playerTower._qaTag = 'qa-player-tower';
+  G.blocks.push({ col: playerTower.col, row: playerTower.row, type: 'archer', star: 1, cd: 0, bot: true, stunT: 0, _qaTag: 'qa-bot-probe' });
+  G.monsters.push({
+    id: 'qa-bot-bomber-death', etype: 'bomber', botSide: true, col: playerTower.col, y: playerTower.row,
+    dist: 0, speed: 1, hp: 0, maxHp: 100, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stunT: 100,
+  });
+  return true;
+});
+ok(botDeathProbe === true, '准备 AI 侧自爆隔离探针');
+await page.waitForFunction(() => !window.__G.monsters.some(m => m.id === 'qa-bot-bomber-death'), null, { timeout: 5000 });
+const botDeathResult = await page.evaluate(() => {
+  const G = window.__G;
+  const player = G.blocks.find(b => b._qaTag === 'qa-player-tower');
+  const probe = G.blocks.find(b => b._qaTag === 'qa-bot-probe');
+  const result = { playerStun: player?.stunT || 0, botProbeStun: probe?.stunT || 0 };
+  if (player) { player.stunT = 0; delete player._qaTag; }
+  G.blocks = G.blocks.filter(b => b._qaTag !== 'qa-bot-probe');
+  return result;
+});
+ok(botDeathResult.playerStun === 0 && botDeathResult.botProbeStun > 0, 'AI 自爆只眩晕 AI 塔，不影响玩家塔', JSON.stringify(botDeathResult));
+
+// 3c. 时魔塔的减速光环只能作用于自己的路线。
+const auraProbe = await page.evaluate(() => {
+  const G = window.__G;
+  window.__qaAuraBackup = { blocks: G.blocks, monsters: G.monsters, waveQueue: G.waveQueue, screen: G.screen, over: G.mp.over, oppLife: G.mp.oppLife };
+  G.screen = 'playing'; G.mp.over = false; G.mp.oppLife = 1000; G.waveQueue = [];
+  G.chillT = 0; G.fogT = 0;
+  const make = (id, botSide) => ({ id, etype: 'grunt', botSide, col: 1, y: 1, dist: 1, speed: 1, hp: 10000, maxHp: 10000, slowF: 1, slowT: 0, poisonDps: 0, poisonT: 0, affixes: [], stunT: 0, boss: false, stealthed: false });
+  const player = make('qa-player-aura', false), bot = make('qa-bot-aura', true);
+  G.blocks = [{ col: 0, row: 0, type: 'timemage', star: 1, cd: 0, bot: true }];
+  G.monsters = [player, bot];
+  return true;
+});
+ok(auraProbe === true, '准备双方时魔光环隔离探针');
+await page.waitForTimeout(500);
+const auraResult = await page.evaluate(() => {
+  const G = window.__G;
+  const p = G.monsters.find(m => m.id === 'qa-player-aura');
+  const b = G.monsters.find(m => m.id === 'qa-bot-aura');
+  const result = { playerDelta: p ? p.dist - 1 : 0, botDelta: b ? b.dist - 1 : 0 };
+  const old = window.__qaAuraBackup;
+  if (old) {
+    G.blocks = old.blocks; G.monsters = old.monsters; G.waveQueue = old.waveQueue;
+    G.screen = old.screen; G.mp.over = old.over; G.mp.oppLife = old.oppLife;
+    delete window.__qaAuraBackup;
+  }
+  return result;
+});
+ok(auraResult.playerDelta > auraResult.botDelta * 1.1, 'AI 时魔只减速 AI 怪，不减速玩家怪', JSON.stringify(auraResult));
+
+// 4. 强制一只 AI 怪抵达终点：只扣 AI 基地生命，不得扣玩家生命.
+const leakBefore = await page.evaluate(() => {
+  const G = window.__G;
+  // 将测试生命值设为充足且恢复运行态，避免前面自然漏怪/对局结束造成竞态。
+  G.screen = 'playing';
+  G.mp.over = false;
+  G.mp.oppLife = 100;
+  G.mp.oppWave = G.wave;
+  document.querySelector('#result')?.classList.add('hide');
+  // 清掉玩家侧测试怪，避免同一帧发生玩家漏怪干扰断言。
+  G.monsters = G.monsters.filter(m => m.botSide);
+  const before = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.monsters.push({
+    id: 'qa-forced-bot-leak', etype: 'grunt', botSide: true,
+    col: 0, y: 6, dist: 99999, speed: 1,
+    hp: 7, maxHp: 7, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stealthed: false,
+  });
+  return before;
+});
+await page.waitForFunction(
+  before => !window.__G.monsters.some(m => m.id === 'qa-forced-bot-leak')
+    && window.__G.mp.oppLife === before.oppLife - 7,
+  leakBefore,
+  { timeout: 5000 }
+);
+const leakAfter = await page.evaluate(() => ({ oppLife: window.__G.mp.oppLife, playerLife: window.__G.life }));
+ok(leakAfter.oppLife === leakBefore.oppLife - 7, `AI 漏怪按剩余7点生命扣 AI 基地（${leakBefore.oppLife}→${leakAfter.oppLife}）`);
+ok(leakAfter.playerLife === leakBefore.playerLife, `AI 漏怪不扣玩家基地（${leakBefore.playerLife}）`);
+
+// 4b. 经典纵向场地的漏怪分支也必须隔离阵营（无自定义路线时 y 到底线）。
+const classicBefore = await page.evaluate(() => {
+  const G = window.__G;
+  window.__qaOriginalCmap = G.cmap;
+  G.cmap = null;
+  G.monsters = [];
+  const before = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.monsters.push({
+    id: 'qa-classic-bot-leak', etype: 'grunt', botSide: true,
+    col: 0, y: 6.29, dist: 0, speed: 10,
+    hp: 5, maxHp: 5, slowF: 1, slowT: 0,
+    poisonDps: 0, poisonT: 0, affixes: [], boss: false, stealthed: false,
+  });
+  return before;
+});
+await page.waitForFunction(
+  before => !window.__G.monsters.some(m => m.id === 'qa-classic-bot-leak')
+    && window.__G.mp.oppLife === before.oppLife - 5,
+  classicBefore,
+  { timeout: 5000 }
+);
+const classicAfter = await page.evaluate(() => {
+  const G = window.__G;
+  const result = { oppLife: G.mp.oppLife, playerLife: G.life };
+  G.cmap = window.__qaOriginalCmap;
+  delete window.__qaOriginalCmap;
+  return result;
+});
+ok(classicAfter.oppLife === classicBefore.oppLife - 5, `经典路线 AI 漏怪扣 AI 基地（${classicBefore.oppLife}→${classicAfter.oppLife}）`);
+ok(classicAfter.playerLife === classicBefore.playerLife, `经典路线 AI 漏怪不扣玩家基地（${classicBefore.playerLife}）`);
 
 // 5. 重开不丢人机
 await page.evaluate(() => { document.querySelector('#result')?.classList.remove('hide'); });

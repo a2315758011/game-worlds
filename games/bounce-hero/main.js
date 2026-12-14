@@ -89,7 +89,7 @@ function loadFrags() {
 }
 function writeFrags() { try { localStorage.setItem(FRAG_KEY, JSON.stringify(G.frags)); } catch (e) {} }
 // 前四卡默认解锁（2026-12-14 用户要求：弓手/炮手/冰法/毒师默认白卡解锁状态，无需碎片）
-const DEFAULT_UNLOCKED = ['archer', 'cannon', 'ice', 'poison', 'slingshot'];
+const DEFAULT_UNLOCKED = ['archer', 'cannon', 'ice', 'poison'];
 function loadUnlocked() {
   try {
     const u = JSON.parse(localStorage.getItem(UNLOCK_KEY));
@@ -238,7 +238,7 @@ function canPlaceAt(col, row) {
 // 该格是否在某位玩家的区域内
 function inAnyZone(col, row) { return cmapZoneSets.some(z => z.has(col + ',' + row)); }
 
-// 场上是否还有合法空格（用于普通奖励/地图逻辑）。
+// 场上是否还有可摆的空格（2026-12-14：格子满了抽卡直接无效）
 function hasFieldSpot() {
   for (let c = 0; c < MC(); c++) for (let r = 0; r < MR(); r++)
     if (!G.blocks.some(b => b.col === c && b.row === r) && canPlaceAt(c, r)) return true;
@@ -704,8 +704,9 @@ function spawnTick(dt) {
 function fireBattleEvent(id) {
   const info = BATTLE_EVENTS[id];
   if (!info) return;
+  const eventSide = G.mp.bot ? G.monsters.filter(m => !m.botSide) : G.monsters;
   const evs = applyBattleEvent(id, {
-    monsters: G.monsters, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
+    monsters: eventSide, rng: G.rng, wave: G.wave, dd: G.save.dd || 0,
     queue: G.waveQueue, cmap: !!G.cmap, spawn: spawnMonsters,
     fogT: null, chillT: null,
   });
@@ -730,15 +731,24 @@ function spawnMonsters(list) {
   }
 }
 function updateMonsters(dt) {
-  // 在场光环（2026-12-07 球池扩容）：时魔全场减速
-  const auraSlow = auraOpts(G.blocks).slowAura;
+  // 人机对战双方的塔光环各自生效，不能跨阵营减速。
+  const playerBlocks = G.mp.bot ? G.blocks.filter(b => !b.bot) : G.blocks;
+  const botBlocks = G.mp.bot ? G.blocks.filter(b => b.bot) : playerBlocks;
+  const playerAuraSlow = auraOpts(playerBlocks).slowAura;
+  const botAuraSlow = auraOpts(botBlocks).slowAura;
   // 敌军行为推进（OVERNIGHT-002 G1/G6）：光环、治疗、召唤、隐身、BOSS阶段
-  const beh = tickEnemies(G.monsters, dt, {
-    rng: G.rng, wave: G.wave, monsters: G.monsters,
-    spawn: spawnMonsters,
+  const behaviorGroups = G.mp.bot
+    ? [G.monsters.filter(m => !m.botSide), G.monsters.filter(m => m.botSide)]
+    : [G.monsters];
+  const beh = behaviorGroups.flatMap(group => tickEnemies(group, dt, {
+    rng: G.rng, wave: G.wave, monsters: group,
+    // 召唤怪继承所属路线，避免 AI 路线的增援刷到玩家基地。
+    spawn: list => spawnMonsters(list.map(m => G.mp.bot && group.some(parent => parent.botSide)
+      ? { ...m, botSide: true } : m)),
     toast, stunTower: (b, dur) => { b.stunT = Math.max(b.stunT || 0, dur); },
     cmap: !!G.cmap,
-  });
+    auraScope: G.mp.bot ? (group.some(m => m.botSide) ? 'bot-side' : 'player-side') : 'default',
+  }));
   for (const e of beh) {
     if (e.kind === 'heal') floatText(e.m.col, Math.max(0.3, e.m.y - 0.4), `+${e.amt}💚`, '#34d399');
     else if (e.kind === 'summon') burst(e.from.col + 0.5, Math.max(0.2, e.from.y), '#818cf8', 8, 1.5);
@@ -765,8 +775,9 @@ function updateMonsters(dt) {
           const mhp = Math.max(1, Math.round(m.maxHp * 0.12));
           const minions = [];
           for (let k = 0; k < 2; k++) {
+            const route = m.botSide ? routeFor(G.cmap, 1) : myRoute();
             minions.push(G.cmap
-              ? { col: myRoute()[0][0], y: myRoute()[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 }
+              ? { col: route[0][0], y: route[0][1], dist: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0, botSide: !!m.botSide }
               : { col: Math.floor(G.rng() * MC()), y: -0.6 - k * 0.5, hp: mhp, maxHp: mhp, speed: monsterSpeed(G.wave), boss: false, delay: 0 });
           }
           spawnMonsters(minions);
@@ -777,6 +788,7 @@ function updateMonsters(dt) {
     if (dot > 0) m.hp -= dot;
     // 行走：用行为层合成的有效速度（光环/狂暴/事件加成）；眩晕时停走（2026-12-07 巨锤）
     const stunned = (m.stunT || 0) > 0;
+    const auraSlow = G.mp.bot && m.botSide ? botAuraSlow : playerAuraSlow;
     const effRatio = m.speed ? ((m._effSpeed || m.speed) / m.speed) * auraSlow : 1;
     if (!stunned) {
     if (G.cmap) {
@@ -786,15 +798,15 @@ function updateMonsters(dt) {
         if (arrived) {
           G.monsters.splice(i, 1);
           if (m.botSide) {
-            // 人机基地与玩家基地使用同一规则：漏怪按抵达终点时的剩余生命扣基地血。
-            if (m.hp > 0 && G.mp.bot && !G.mp.over) {
-              G.mp.oppLife = Math.max(0, G.mp.oppLife - Math.max(1, Math.round(m.hp)));
-              updateHud();
-              if (G.mp.oppLife <= 0) {
-                G.mp.over = true;
-                toast('🤖 人机基地失守！', 1600);
-                setTimeout(() => finish(true), 700);
-              }
+            // 人机真实漏怪结算：只有怪物抵达终点才扣对手生命。
+            G.mp.oppLife = Math.max(0, (G.mp.oppLife ?? BOT_LIFE) - Math.max(1, Math.round(m.hp)));
+            G.mp.oppWave = G.wave;
+            updateHud();
+            if (G.mp.oppLife <= 0 && !G.mp.over) {
+              G.mp.over = true;
+              toast('🤖 对手基地失守！', 1800);
+              finish(true);
+              return;
             }
             continue;
           }
@@ -816,7 +828,18 @@ function updateMonsters(dt) {
     } // end !stunned
     if (m.hp <= 0) {
       if (m.botSide) {
-        // 对面的怪被人机塔打死：只做表现，不进玩家战绩、不触发死亡词缀（2026-12-14）
+        // AI 路线死亡词缀只作用于 AI 自己的敌军与塔，不计入玩家经济/图鉴。
+        const botGroup = G.monsters.filter(o => o.botSide);
+        const dev = onEnemyDeath(m, {
+          spawn: list => spawnMonsters(list.map(x => ({ ...x, botSide: true }))),
+          blocks: G.blocks.filter(b => b.bot), monsters: botGroup, wave: G.wave,
+        });
+        if (dev.some(e => e.kind === 'revive')) continue;
+        for (const e of dev) {
+          if (e.kind === 'split') floatText(m.col + 0.5, Math.max(0.3, m.y - 0.4), '分裂！', '#a3e635');
+          else if (e.kind === 'stun') { floatText(e.block.col + 0.5, e.block.row, '眩晕', '#f43f5e'); }
+          else if (e.kind === 'enrage') floatText(m.col + 0.5, Math.max(0.3, m.y - 0.4), '狂暴！', '#f59e0b');
+        }
         G.monsters.splice(i, 1);
         burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
         G.mp.botKills = (G.mp.botKills || 0) + 1;
@@ -824,7 +847,8 @@ function updateMonsters(dt) {
         continue;
       }
       // 死亡结算（OVERNIGHT-002）：复活词缀可原地起跳
-      const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: G.blocks, monsters: G.monsters, wave: G.wave });
+      // 玩家侧死亡词缀只作用于玩家自己的塔与怪物，不波及 AI 阵营。
+      const dev = onEnemyDeath(m, { spawn: spawnMonsters, blocks: playerBlocks, monsters: behaviorGroups[0], wave: G.wave });
       if (dev.some(e => e.kind === 'revive')) {
         for (const e of dev) if (e.kind === 'revive') { toast('⚰️ 它复活了！', 1600); burst(m.col + 0.5, Math.max(0.2, m.y), '#a78bfa', 16, 2); }
         continue;
@@ -867,6 +891,19 @@ function updateMonsters(dt) {
     if (!G.cmap && m.y >= ROWS + 0.3) {
       G.monsters.splice(i, 1);
       if (m.hp <= 0) continue; // 已被打死的怪不再扣血
+      if (m.botSide) {
+        // 经典场地的纵向漏怪分支也必须按阵营结算，不能误扣玩家基地。
+        G.mp.oppLife = Math.max(0, (G.mp.oppLife ?? BOT_LIFE) - Math.max(1, Math.round(m.hp)));
+        G.mp.oppWave = G.wave;
+        updateHud();
+        if (G.mp.oppLife <= 0 && !G.mp.over) {
+          G.mp.over = true;
+          toast('🤖 对手基地失守！', 1800);
+          finish(true);
+          return;
+        }
+        continue;
+      }
       G.life -= Math.max(1, Math.round(m.hp)); // 2026-12-14 用户定：漏怪按剩余血量扣血
       G.codex.leaked[m.etype || 'grunt'] = (G.codex.leaked[m.etype || 'grunt'] || 0) + 1;
       SFX.leak();
@@ -905,7 +942,7 @@ function loop(now) {
       spawnTick(dt);
       updateMonsters(dt);
       if (G.screen !== 'playing') return;
-      if (!G.waveQueue.length && !G.monsters.some(m => !m.botSide)) endWave();
+      if (!G.waveQueue.length && !G.monsters.some(m => m.hp > 0)) endWave();
     } else if (G.wave > 0 && !G.upgradeOffer && !G.relicOffer) {
       // 三选一/遗物没选完不开下一波（2026-12-06 P0/P1）；无尽模式不设波次上限
       G.interT -= dt;
@@ -949,9 +986,10 @@ function loop(now) {
         // 被自爆震瘫的塔不出手（OVERNIGHT-002）
         if ((bl.stunT || 0) > 0) continue;
         // 职业羁绊 + 局内升级加成（2026-12-06 P0）
-        const syn = synergyOpts(classCounts(G.blocks));
+        const playerBlocks = G.mp.bot ? G.blocks.filter(b => !b.bot) : G.blocks;
+        const syn = synergyOpts(classCounts(playerBlocks));
         // 在场光环（2026-12-07 球池扩容）：战鼓增伤
-        syn.dmgMult *= auraOpts(G.blocks).dmgMult;
+        syn.dmgMult *= auraOpts(playerBlocks).dmgMult;
         syn.dmgMult *= 1 + 0.15 * G.buffs.dmg;
         // 幸运格（动态棋盘）与狂热事件（2026-12-06 P1）
         if (G.luckyCells.some(p => p[0] === bl.col && p[1] === bl.row)) syn.dmgMult *= LUCKY_MULT;
@@ -966,7 +1004,7 @@ function loop(now) {
           if (m.affixes?.includes('vampire') && d > 0) {
             const heal = d * 0.3;
             for (const o of G.monsters) {
-              if (o !== m && o.hp > 0 && o.hp < o.maxHp && Math.hypot(o.col - m.col, o.y - m.y) <= 2) {
+              if (o !== m && !!o.botSide === !!m.botSide && o.hp > 0 && o.hp < o.maxHp && Math.hypot(o.col - m.col, o.y - m.y) <= 2) {
                 o.hp = Math.min(o.maxHp, o.hp + heal);
               }
             }
@@ -2217,8 +2255,9 @@ function startBotMatch() {
   toast('🤖 没等到真人，人机对战开始！', 2400);
   setTimeout(startGame, 500);
 }
-// 人机波次只更新进度；基地生命必须由真实漏怪结算，不能再按波次随机扣血。
+// 人机波次推进：与玩家同波，前期少漏后期多漏，带随机方差（约10~14波间倒下）
 function botWaveTick(w) {
+  // 只同步对手当前波次；对手生命仅由 botSide 怪物实际漏过时扣除。
   G.mp.oppWave = w;
   updateHud();
 }
@@ -2239,11 +2278,9 @@ function botOppWaveTick(w) {
       }
     }
   }
-  // 出怪：同波怪物走对面路线（path2），只由人机的塔结算，漏了不扣玩家血
+  // 双方使用同 seed + wave 的编队，保证兵种、词缀、BOSS、护盾和出生间隔一致，只切换到 AI 路线。
   const route = routeFor(G.cmap, 1);
   if (!route || route.length < 2) return;
-  // 与玩家侧使用同一 seed+wave 的敌军编队，保留兵种、词缀、BOSS、护盾和出生间隔；
-  // 只将出生坐标切换到对手路线，确保双方对抗的是同一波敌军。
   const { list } = buildWave(w, G.waveSeed, {
     dd: G.save.dd || 0, path: true, traits: deckTraits(G.deck),
   });
@@ -2291,14 +2328,14 @@ setInterval(() => {
   if (G.screen !== 'playing' || !G.mp.bot) return;
   const targets = G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed);
   if (!targets.length) return;
-  for (const b of G.blocks) {
-    if (!b.bot || (b.cd || 0) > 0) continue;
-    b.cd = BLOCK_COOLDOWN;
-    coopHostApplyFire(
-      { col: b.col, row: b.row, type: b.type, star: b.star },
-      targets,
-      G.blocks.filter(x => x.bot),
-    );
+  const botBlocks = G.blocks.filter(b => b.bot);
+  for (const b of botBlocks) {
+    if ((b.cd || 0) > 0 || (b.stunT || 0) > 0) continue;
+    const fxs = coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star }, targets, botBlocks);
+    if (fxs.length) {
+      b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
+      b._cdPenalty = 0;
+    }
   }
 }, 1500);
 // 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
@@ -2307,8 +2344,11 @@ setInterval(() => {
   if (!G.monsters.some(m => m.hp > 0)) return;
   for (const b of G.blocks) {
     if (!b.bot || (b.cd || 0) > 0) continue;
-    b.cd = BLOCK_COOLDOWN;
-    coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star });
+    const fxs = coopHostApplyFire({ col: b.col, row: b.row, type: b.type, star: b.star });
+    if (fxs.length) {
+      b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
+      b._cdPenalty = 0;
+    }
   }
 }, 1500);
 function mpOnMsg(msg) {
@@ -2436,12 +2476,24 @@ function mpOnMsg(msg) {
 
 // 合作·房主端：把队友的出手事件结算到共享怪物上（表现同步做，让房主看见队友的塔在打）
 // targets 可选：人机对手开火时只打对面的怪，不污染玩家侧目标
-function coopHostApplyFire(msg, targets, sourceBlocks = G.blocks) {
+function coopHostApplyFire(msg, targets, sourceBlocks) {
   const bl = { col: msg.col, row: msg.row, type: msg.type, star: msg.star };
-  // 2026-12-07 第5届R1修复：与本地出手同一套战场规则；第三参数允许人机只读取自己的塔羁绊。
-  const syn = synergyOpts(classCounts(sourceBlocks));
-  syn.dmgMult *= auraOpts(sourceBlocks).dmgMult;
-  syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
+  // 统一攻击结算；人机使用自己的塔池计算羁绊与光环，不能借用玩家阵容加成。
+  const attackBlocks = sourceBlocks || G.blocks;
+  const syn = synergyOpts(classCounts(attackBlocks));
+  syn.dmgMult *= auraOpts(attackBlocks).dmgMult;
+  syn.damageHook = (m, d, type, splash) => {
+    if (m.affixes?.includes('vampire') && d > 0) {
+      const heal = d * 0.3;
+      for (const ally of G.monsters) {
+        if (ally !== m && !!ally.botSide === !!m.botSide && ally.hp > 0 && ally.hp < ally.maxHp && Math.hypot(ally.col - m.col, ally.y - m.y) <= 2) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+        }
+      }
+    }
+    return enemyDamage(m, d, type, splash);
+  };
+  syn.onHitHook = m => enemyOnHit(m, bl.type);
   const fxs = fireBlock(bl, targets || G.monsters.filter(m => m.hp > 0 && !m.stealthed), syn);
   for (const f of fxs) {
     if (f.kind === 'hit') {
@@ -2452,6 +2504,7 @@ function coopHostApplyFire(msg, targets, sourceBlocks = G.blocks) {
       if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
     }
   }
+  return fxs;
 }
 // 合作·队友端：本地推进怪物行走（快照之间补间），不做伤害与漏怪结算
 function coopClientMonsters(dt) {

@@ -443,15 +443,19 @@ export function threatStars(n) { return '★'.repeat(Math.max(1, Math.min(5, n))
 // 返回表现事件数组。光环定期重算进 m._aura，供伤害结算读取。
 // 性能修复④（2026-12-08）：光环距离计算O(n²)，后期召唤/分裂怪+指挥官同屏几十只是「越到后面越卡」次因；
 // 改为怪物集合变化或每0.2秒重算一次，期间新怪用默认值，视觉与结算误差不可感知
-let _auraT = 0, _prevAliveKey = null;
+const _auraStateByScope = new Map();
 export function tickEnemies(monsters, dt, ctx) {
   const ev = [];
   const alive = monsters.filter(m => m.hp > 0);
-  _auraT += dt;
+  // 1V1 人机双方独立缓存光环状态，避免同一帧交替更新时复用另一侧的缓存。
+  const scope = ctx.auraScope || 'default';
+  let auraState = _auraStateByScope.get(scope);
+  if (!auraState) { auraState = { elapsed: 0, aliveKey: null }; _auraStateByScope.set(scope, auraState); }
+  auraState.elapsed += dt;
   let aliveKey = '';
   for (const m of alive) aliveKey += (m.id || 0) + ',';
-  const recomputeAura = _prevAliveKey === null || aliveKey !== _prevAliveKey || _auraT >= 0.2;
-  if (recomputeAura) { _auraT = 0; _prevAliveKey = aliveKey; }
+  const recomputeAura = auraState.aliveKey === null || aliveKey !== auraState.aliveKey || auraState.elapsed >= 0.2;
+  if (recomputeAura) { auraState.elapsed = 0; auraState.aliveKey = aliveKey; }
   // 光环预计算（两段式：先全部初始化，再统一施加，避免顺序依赖）
   for (const m of alive) {
     if (recomputeAura || m._auraSpeed === undefined) { m._auraSpeed = 1; m._auraRegen = 0; m._jam = 1; m._jamActive = false; }
