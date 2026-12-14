@@ -1,0 +1,72 @@
+name: World Forge static checks
+
+on:
+  push:
+    paths:
+      - "games/world-forge/**"
+      - ".github/workflows/world-forge-static-check.yml"
+  pull_request:
+    paths:
+      - "games/world-forge/**"
+      - ".github/workflows/world-forge-static-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Extract and syntax-check World Forge module
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("games/world-forge/index.html").read_text(encoding="utf-8")
+          opening = '<script type="module>'
+          closing = '</script>'
+          if source.count(opening) != 1:
+              raise SystemExit("Expected exactly one module script")
+          start = source.index(opening) + len(opening)
+          end = source.index(closing, start)
+          Path("/tmp/world-forge.mjs").write_text(source[start:end], encoding="utf-8")
+          print(f"Extracted {end - start} JavaScript characters")
+          PY
+          node --check /tmp/world-forge.mjs
+
+      - name: Validate asset manifest and Pebble Cluster LOD contract
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("games/world-forge/assets/asset-manifest.json").read_text(encoding="utf-8"))
+          assets = manifest.get("assets", [])
+          pebble = next((item for item in assets if item.get("id") == "mint-pebble-cluster-candidate"), None)
+          assert pebble, "Pebble Cluster asset record missing"
+          assert pebble.get("license") == "CC0 1.0 Universal"
+          assert pebble.get("runtimeBytes") == 1399252
+          assert pebble.get("triangles") == 19462
+          assert pebble.get("textures") == 3
+          source = Path("games/world-forge/index.html").read_text(encoding="utf-8")
+          required = [
+              "PEBBLE_CLUSTER_NEAR_LIMIT=12",
+              "PEBBLE_CLUSTER_NEAR_RADIUS=22",
+              "function updatePebbleClusterLod",
+              "keeping procedural shoreline pebbles",
+              "loadPebbleClusterAsset();",
+          ]
+          missing = [item for item in required if item not in source]
+          assert not missing, f"Pebble Cluster runtime contract missing: {missing}"
+          print("Asset manifest JSON and Pebble Cluster LOD/fallback contract: PASS")
+          PY
