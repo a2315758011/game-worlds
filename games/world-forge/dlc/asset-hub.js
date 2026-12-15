@@ -197,7 +197,7 @@ async function renderThumb(it) {
   const url = HUB_BASE + '/' + hubPath(it);
   // Bump this key whenever thumbnail framing/rendering changes. Old snapshots
   // must not bypass the updated camera-fitting algorithm.
-  const thumbCacheKey = url + '?__gw_thumb=fit-v2';
+  const thumbCacheKey = url + '?__gw_thumb=fit-v3';
   const hit = await cacheGet(thumbCacheKey);
   if (hit) return hit;
   let buf;
@@ -210,7 +210,11 @@ async function renderThumb(it) {
   // without rewriting the model's own transforms or source asset.
   const wrapper = new hubDeps.THREE.Group();
   wrapper.add(root);
-  const box = new hubDeps.THREE.Box3().setFromObject(wrapper);
+  // GLTF skeleton joints can be siblings of their SkinnedMesh. Update the
+  // entire subtree first so bone.matrixWorld is current before measuring.
+  wrapper.updateMatrixWorld(true);
+  // Precise bounds use getVertexPosition(), including skinning and morph targets.
+  const box = new hubDeps.THREE.Box3().setFromObject(wrapper, true);
   if (box.isEmpty()) throw new Error('空模型');
   const sphere = box.getBoundingSphere(new hubDeps.THREE.Sphere());
   if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('模型尺寸无效');
