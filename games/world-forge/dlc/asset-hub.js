@@ -436,6 +436,8 @@ export function hubRender() {
   if (!isUnlocked()) renderUnlock(root);
   else renderGrid(root);
 }
+export function hubSetView(view) { hubTab = ['all','hist','fav'].includes(view) ? view : 'all'; if (hubDeps && isUnlocked()) renderGrid(hubDeps.root); }
+export function hubSetKind(kind) { hubKinds.clear(); if (kind && kind !== '全部') hubKinds.add(String(kind)); hubTab = 'all'; if (hubDeps && isUnlocked()) renderGrid(hubDeps.root); }
 export function hubSort() {
   sortMode = sortMode === 'id' ? 'name' : 'id';
   if (hubDeps && isUnlocked()) renderGrid(hubDeps.root);
