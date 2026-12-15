@@ -1,5 +1,7 @@
 import { resolveHubAssetPath } from './asset-path-core.mjs';
 
+import { resolveHubAssetPath } from './asset-path-core.mjs';
+
 const HUB_BASE = 'https://raw.githubusercontent.com/a2315758011/game-assets/main';
 const HUB_FALLBACK = 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@main';
 const LS_KEY = 'gw3d_hub_key';
@@ -562,7 +564,7 @@ async function fetchHub(path) {
   if (!r2.ok) throw new Error('中央仓库连接失败');
   return r2;
 }
-function hubPath(it) { return it.pack_dir ? 'packs/' + it.pack_dir + '/' + it.file : it.file; }
+function hubPath(it) { return resolveHubAssetPath(it); }
 
 async function fetchRegistryItems() {
   const r = await fetchHub('packs/registry.json');
@@ -699,7 +701,7 @@ async function renderThumb(it) {
   const url = HUB_BASE + '/' + hubPath(it);
   // Bump this key whenever thumbnail framing/rendering changes. Old snapshots
   // must not bypass the updated camera-fitting algorithm.
-  const thumbCacheKey = url + '?__gw_thumb=fit-v3';
+  const thumbCacheKey = url + '?__gw_thumb=fit-v4';
   const hit = await cacheGet(thumbCacheKey);
   if (hit) return hit;
   let buf;
