@@ -24,7 +24,7 @@ let ownedIds = new Set();
 let shown = 0;
 let filterText = '';
 let hubTab = 'all'; // all | hist | fav
-let hubKind = '全部';
+let hubKinds = new Set(); // 已选分类，空 = 全部
 let sortMode = 'id'; // id | name
 let io = null;
 
@@ -242,7 +242,7 @@ function visibleItems() {
   if (hubTab === 'hist') return itemsByIds(lsIds(LS_HIST));
   if (hubTab === 'fav') return itemsByIds(lsIds(LS_FAV));
   let list = regItems || [];
-  if (hubKind !== '全部') list = list.filter(it => (it.kind || '其他') === hubKind);
+  if (hubKinds.size) list = list.filter(it => hubKinds.has(it.kind || '其他'));
   const t = filterText.trim().toLowerCase();
   if (t) list = list.filter(it => (it.name || '').toLowerCase().includes(t) || String(it.asset_id).includes(t) || (it.pack || '').toLowerCase().includes(t));
   if (sortMode === 'name') list = [...list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh'));
@@ -257,13 +257,6 @@ function paintTabs(root) {
     b.style.borderColor = on ? '#c98f2e' : '#d8a24e';
     b.style.fontWeight = on ? '700' : '400';
   });
-  root.querySelectorAll('#hubKinds button').forEach(b => {
-    const on = b.dataset.kind === hubKind;
-    b.style.background = on ? '#f4ca62' : '#fff7e6';
-    b.style.color = on ? '#5d3a12' : '#7a4c1e';
-    b.style.borderColor = on ? '#c98f2e' : '#d8a24e';
-    b.style.fontWeight = on ? '700' : '400';
-  });
 }
 
 function renderGrid(root) {
@@ -273,25 +266,66 @@ function renderGrid(root) {
     + '<button type="button" data-tab="hist" style="flex:1;padding:5px 0;border-radius:8px;font-size:12px;cursor:pointer;border:1.5px solid #d8a24e">🕘 历史</button>'
     + '<button type="button" data-tab="fav" style="flex:1;padding:5px 0;border-radius:8px;font-size:12px;cursor:pointer;border:1.5px solid #d8a24e">⭐ 收藏</button>'
     + '</div>'
-    + '<div id="hubKinds" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px"></div>'
+    + '<div id="hubKindWrap" style="position:relative;margin-bottom:8px"></div>'
     + '<div id="hubGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px"></div>'
     + '<div id="hubMore" style="text-align:center;padding:8px;font-size:11px;color:#8a6a3c"></div>';
   root.querySelector('#hubFilter').oninput = e => { filterText = e.target.value; renderGrid(root); setTimeout(() => { const f = root.querySelector('#hubFilter'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 0); };
   root.querySelectorAll('#hubTabs button').forEach(b => {
     b.onclick = () => { hubTab = (hubTab === b.dataset.tab) ? 'all' : b.dataset.tab; renderGrid(root); };
   });
-  const kindBox = root.querySelector('#hubKinds');
-  const ks = ['全部', ...kinds()];
-  ks.forEach(k => {
-    const n = k === '全部' ? (regItems || []).length : (regItems || []).filter(it => (it.kind || '其他') === k).length;
-    if (k !== '全部' && !n) return;
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.kind = k;
-    b.textContent = k + ' ' + n;
-    b.style.cssText = 'border:1.5px solid #d8a24e;border-radius:9px;background:#fff7e6;color:#7a4c1e;padding:5px 8px;font-size:11px;cursor:pointer';
-    b.onclick = () => { hubKind = hubKind === k ? '全部' : k; renderGrid(root); };
-    kindBox.appendChild(b);
-  });
+  // 分类下拉多选：按钮显示当前选择，展开面板勾选，可叠加多个分类
+  const wrap = root.querySelector('#hubKindWrap');
+  const kindBtn = document.createElement('button');
+  kindBtn.type = 'button'; kindBtn.id = 'hubKindBtn';
+  kindBtn.style.cssText = 'width:100%;box-sizing:border-box;padding:6px 10px;border-radius:8px;border:1.5px solid #d8a24e;background:#fff7e6;color:#7a4c1e;font-size:12px;cursor:pointer;text-align:left';
+  const kindPanel = document.createElement('div');
+  kindPanel.id = 'hubKindPanel';
+  kindPanel.style.cssText = 'display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#fffdf5;border:1.5px solid #d8a24e;border-radius:10px;box-shadow:0 6px 16px rgba(93,58,18,.18);max-height:230px;overflow-y:auto;padding:4px';
+  wrap.append(kindBtn, kindPanel);
+  const kindLabel = () => hubKinds.size ? (hubKinds.size <= 2 ? [...hubKinds].join('、') : '已选 ' + hubKinds.size + ' 类') : '全部';
+  const paintKindBtn = () => { kindBtn.textContent = '🏷 分类：' + kindLabel() + ' ▾'; if (hubKinds.size) { kindBtn.style.background = '#f4ca62'; kindBtn.style.fontWeight = '700'; } else { kindBtn.style.background = '#fff7e6'; kindBtn.style.fontWeight = '400'; } };
+  const paintKindPanel = () => {
+    kindPanel.querySelectorAll('[data-kind]').forEach(r => {
+      const on = r.dataset.kind === '__all__' ? !hubKinds.size : hubKinds.has(r.dataset.kind);
+      r.style.background = on ? '#f4ca62' : 'transparent';
+      r.style.fontWeight = on ? '700' : '400';
+      r.querySelector('.hkCheck').textContent = on ? '✓' : '';
+    });
+  };
+  const refreshKindFilter = () => { shown = 0; const g = root.querySelector('#hubGrid'); if (g) g.innerHTML = ''; appendCards(root); };
+  const toggleKind = k => {
+    if (k === '__all__') hubKinds.clear();
+    else hubKinds.has(k) ? hubKinds.delete(k) : hubKinds.add(k);
+    paintKindBtn(); buildKindPanel(); paintKindPanel(); refreshKindFilter();
+  };
+  const mkKindRow = (k, n) => {
+    const r = document.createElement('div');
+    r.dataset.kind = k;
+    r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;font-size:12px;color:#7a4c1e;cursor:pointer';
+    r.innerHTML = '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(k) + '</span><span style="color:#8a6a3c;font-size:11px">' + n + '</span><span class="hkCheck" style="width:14px;text-align:center;color:#5d3a12"></span>';
+    r.onclick = () => toggleKind(k);
+    return r;
+  };
+  // 面板行排序：已选分类置顶（方便取消），其余按数量从多到少
+  const buildKindPanel = () => {
+    kindPanel.innerHTML = '';
+    const counts = new Map(kinds().map(k => [k, (regItems || []).filter(it => (it.kind || '其他') === k).length]));
+    const rows = ['__all__', ...kinds()].sort((a, b) => {
+      if (a === '__all__') return -1;
+      if (b === '__all__') return 1;
+      const sa = hubKinds.has(a) ? 0 : 1, sb = hubKinds.has(b) ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      return (counts.get(b) || 0) - (counts.get(a) || 0);
+    });
+    rows.forEach(k => kindPanel.appendChild(mkKindRow(k, k === '__all__' ? (regItems || []).length : (counts.get(k) || 0))));
+  };
+  buildKindPanel();
+  kindBtn.onclick = e => { e.stopPropagation(); kindPanel.style.display = kindPanel.style.display === 'none' ? 'block' : 'none'; paintKindPanel(); };
+  kindPanel.onclick = e => e.stopPropagation();
+  if (root._hubKindCloser) document.removeEventListener('click', root._hubKindCloser);
+  root._hubKindCloser = () => { kindPanel.style.display = 'none'; };
+  document.addEventListener('click', root._hubKindCloser);
+  paintKindBtn(); paintKindPanel();
   paintTabs(root);
   appendCards(root);
   const firstLoad = !regItems;
