@@ -93,6 +93,29 @@
  #quest{bottom:170px;left:8px}
 }
 
+
+/* Mini-world inspired inventory layout */
+#warehouse{position:fixed;inset:3.2vh 2.2vw;right:auto;top:auto;bottom:auto;width:auto;max-width:none;z-index:30;padding:0;display:none;overflow:hidden;flex-direction:column;background:#e9eeeb;border:1px solid #cbd6d0;border-radius:25px;box-shadow:0 24px 70px #092b3d70;color:#34464b}
+#warehouse.open{display:flex}
+#warehouse .whhead{position:relative;top:auto;z-index:4;flex:0 0 76px;margin:0;padding:12px 20px;background:linear-gradient(100deg,#dff2e9,#edf1ed);border-bottom:1px solid #d0ddd6;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.whbrand{display:flex;align-items:center;gap:12px;color:#34464b}.whbrand-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#25c7a6;color:#fff;font-size:27px;font-weight:900;box-shadow:0 3px 0 #159c86}.whbrand h3{margin:0;font-size:23px;color:#34464b}.whbrand small{display:block;margin-top:2px;color:#71827c;font-size:10px;letter-spacing:1px}.whhead-actions{display:flex;align-items:center;gap:10px}.whhead-actions .action{background:#fff;color:#3d4c50;border:1px solid #dce4df;border-radius:24px;padding:10px 18px;font-size:14px;box-shadow:0 3px 0 #d6ded9}.whhead-actions .close{width:46px;height:46px;border-radius:50%;background:#fff;color:#4a5557;border:1px solid #dce4df;font-size:22px;box-shadow:0 3px 0 #d6ded9}
+.wh-layout{display:flex;min-height:0;flex:1;background:#f0f3f1}
+#whNav{width:178px;flex:0 0 178px;padding:16px 12px;background:linear-gradient(180deg,#d8f0e7,#c6e9dd);display:flex;flex-direction:column;gap:7px;overflow-y:auto}
+.wh-nav{min-height:48px;border:0;border-radius:14px;background:transparent;color:#52656a;text-align:left;padding:9px 13px;font-size:15px;font-weight:800;display:flex;align-items:center;gap:11px;cursor:pointer}.wh-nav span{width:28px;text-align:center;font-size:20px}.wh-nav:hover{background:#ffffff80}.wh-nav.on{background:#fff;color:#785c39;box-shadow:0 3px 0 #c8d9d0}.wh-nav-caption{margin:14px 8px 2px;color:#81958e;font-size:10px;font-weight:800;letter-spacing:1px}.wh-nav.muted{min-height:38px;font-size:13px;padding-left:17px}.wh-nav-foot{margin-top:auto;padding:12px 8px;color:#6e9186;font-size:10px;line-height:1.6}
+#whMain{min-width:0;min-height:0;flex:1;padding:16px 18px;overflow:hidden;display:flex;flex-direction:column}
+#whBody{min-height:0;flex:1;overflow:auto;padding:0 4px 12px;color:#425258}
+#whBody #hubFilter{height:44px;border:0!important;border-radius:24px!important;padding:0 18px!important;background:#dfe5e2!important;color:#34464b!important;font-size:15px!important;outline:none}
+#whBody #hubTabs{gap:8px!important}#whBody #hubTabs button{border-radius:20px!important;padding:8px 14px!important;background:#fff7e6;color:#785c39;border-color:#dfd2b5}
+#whBody #hubKindBtn{border-radius:12px!important;background:#fff!important;border:1px solid #d5dfd9!important;color:#52656a!important;padding:9px 12px!important}
+#whBody #hubGrid{grid-template-columns:repeat(auto-fill,minmax(94px,1fr))!important;gap:10px!important}
+#whBody #hubGrid>[data-wh-id]{background:#e1e7e4!important;border:1px solid #d4ddd8!important;border-radius:15px!important;padding:7px!important;min-height:116px;transition:transform .12s,box-shadow .12s}
+#whBody #hubGrid>[data-wh-id]:hover{transform:translateY(-2px);box-shadow:0 5px 12px #536c5b22}
+#whBody #hubGrid>[data-wh-id]>div:first-child{background:#f7f9f7!important;border-radius:11px!important}
+#whBody #hubGrid>[data-wh-id]>div:last-child{font-size:11px!important;color:#425258!important;padding:5px 1px 1px}
+#whBody .sub{color:#71827c}
+@media(max-width:720px){#warehouse{inset:1vh 1vw;border-radius:17px}#warehouse .whhead{flex-basis:62px;padding:8px 10px}.whbrand-icon{width:40px;height:40px}.whbrand h3{font-size:19px}.whhead-actions .action{padding:8px 10px;font-size:11px}.whhead-actions .close{width:38px;height:38px}#whNav{width:104px;flex-basis:104px;padding:10px 6px;gap:5px}.wh-nav{font-size:12px;min-height:42px;padding:7px 6px;gap:5px}.wh-nav span{width:20px;font-size:16px}.wh-nav.muted{font-size:11px;min-height:34px;padding-left:8px}.wh-nav-foot{font-size:9px}#whMain{padding:10px 8px}#whBody #hubGrid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))!important}}
+@media(max-width:420px){#whNav{width:84px;flex-basis:84px}.wh-nav{font-size:10px;padding:6px 4px}.wh-nav span{display:none}}
+
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js"}}
@@ -112,7 +135,7 @@
  <section id="drawer" class="glass"><div class="dhead"><h3>建造</h3><div id="tabs"></div><button class="close" id="closeDrawer">✕</button></div><div id="items" class="items"></div><p class="sub">先放地基，再装地板、墙体、门窗、楼梯和屋顶。墙体自动吸附边缘；R 旋转。成品小木屋可直接放置。</p></section>
  <div id="toast" class="glass"></div>
 <div id="lockHint">🖱️ 已锁定鼠标控制视角 · 按 Esc 释放光标，点击画面重新锁定</div>
-<div id="warehouse"><div class="whhead"><h3>🎒 素材仓库</h3><button class="action" id="whSort">整理</button><button class="close" id="closeWh">✕</button></div><div id="whBody"></div></div>
+<div id="warehouse"><div class="whhead"><div class="whbrand"><span class="whbrand-icon">☷</span><div><h3>背包</h3><small>我的创造素材</small></div></div><div class="whhead-actions"><button class="action" id="whSort">⇅ 整理</button><button class="close" id="closeWh" aria-label="关闭背包">✕</button></div></div><div class="wh-layout"><nav id="whNav" aria-label="背包分类"><button class="wh-nav on" data-hub-view="all"><span>▦</span>素材总览</button><button class="wh-nav" data-hub-view="hist"><span>◷</span>最近使用</button><button class="wh-nav" data-hub-view="fav"><span>☆</span>我的收藏</button><div class="wh-nav-caption">资源类型</div><button class="wh-nav muted" data-hub-kind="模型">3D 模型</button><button class="wh-nav muted" data-hub-kind="方块">方块</button><button class="wh-nav muted" data-hub-kind="建筑">建筑</button><button class="wh-nav muted" data-hub-kind="自然">自然</button><button class="wh-nav muted" data-hub-kind="其他">其他</button><div class="wh-nav-foot">拖动物品到下方快捷栏</div></nav><main id="whMain"><div id="whBody"></div></main></div></div>
  <div id="touch"><div id="joy"><div id="knob"></div></div><button class="touchbtn jump" id="jumpBtn">跳跃</button><button class="touchbtn use" id="placeBtn">放置</button><button class="touchbtn remove" id="removeBtn">拆除</button><button class="touchbtn rotate" id="rotateBtn">旋转</button><button class="touchbtn interact" id="interactBtn">互动</button></div>
 </div>
 <div id="start"><div class="startcard"><div class="logo">🏝️</div><h1>造物世界</h1><p>先画出你想要的山川与河流，再走进自己创造的世界。<br>自由探索、建造基地、保存地图，并用世界种子分享给其他玩家。</p><button class="startbtn" id="enterBtn">进入我的世界</button></div></div>
@@ -151,7 +174,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from './vendor/RGBELoader.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { initAssetHub, hubRender, hubFind, hubFetchGLB, hubPick, hubSort, hubThumb } from './dlc/asset-hub.js?v=8';
+import { initAssetHub, hubRender, hubFind, hubFetchGLB, hubPick, hubSort, hubThumb, hubSetView, hubSetKind } from './dlc/asset-hub.js?v=8';
 const $=s=>document.querySelector(s),host=$('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bdcf2);scene.fog=new THREE.Fog(0x9bdcf2,42,125);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,220);
@@ -417,6 +440,7 @@ async function loadWhGlb(it,ok,fail){if(glbCache.has(it.asset_id)){ok(glbCache.g
 const openWh=()=>{const p=$('#warehouse');p.classList.toggle('open');document.exitPointerLock?.();if(p.classList.contains('open'))hubRender()};
 $('#closeWh').onclick=()=>$('#warehouse').classList.remove('open');
 $('#whSort').onclick=()=>{hubSort();toast('已整理')};
+$('#whNav').addEventListener('click',e=>{const b=e.target.closest('[data-hub-view],[data-hub-kind]');if(!b)return;$('#whNav').querySelectorAll('.wh-nav').forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.hubView)hubSetView(b.dataset.hubView);else hubSetKind(b.dataset.hubKind)});
 // 面板卡片：点按选用，拖到快捷栏格子放入（触屏+鼠标通用）
 $('#whBody').addEventListener('pointerdown',e=>{const cell=e.target.closest('[data-wh-id]');if(!cell||e.target.closest('.hubFav'))return;e.preventDefault();document.exitPointerLock?.();const it=hubFind(cell.dataset.whId);if(!it)return;let ghost=null,target=null;const sx=e.clientX,sy=e.clientY;let moved=false;const move=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;if(!moved&&Math.hypot(dx,dy)<8)return;if(!moved){moved=true;ghost=document.createElement('div');ghost.textContent='📦';ghost.style.cssText='position:fixed;z-index:99;pointer-events:none;font-size:26px;transform:translate(-50%,-50%)';document.body.appendChild(ghost)}ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';const el=document.elementFromPoint(ev.clientX,ev.clientY);target=el&&el.closest('.slot')?el.closest('.slot'):null;document.querySelectorAll('.slot').forEach(s=>s.style.outline=s===target?'3px solid #f08c2e':'')};const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);if(ghost)ghost.remove();document.querySelectorAll('.slot').forEach(s=>s.style.outline='');if(moved&&target){const pg=Number(target.dataset.page),si=Number(target.dataset.slot);if(target.classList.contains('slot')&&pg>=0&&si>=0){quickPages[pg][si]='wh:'+it.asset_id;quickPage=pg;saveQuick();drawQuick();choose('wh:'+it.asset_id);hubPick(it)}}else if(!moved){hubPick(it)}};document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)});
 initAssetHub({THREE,toast,onPick:async it=>{choose('wh:'+it.asset_id)},getOwnedIds:async()=>new Set(quickPages.flat().filter(x=>x.startsWith('wh:')).map(x=>x.slice(3))),root:document.getElementById('whBody')});
