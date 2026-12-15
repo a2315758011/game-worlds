@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS } from './core.js?v=24';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS } from './core.js?v=24';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -529,29 +529,116 @@ renderer.toneMappingExposure = 1.3;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-/* 黄昏天空：渐变画布 + 右侧落日光晕 */
-{
+
+/* ================= 战场氛围（天空/雾/光照，按场地切换） ================= */
+/* 天空画布：day黄昏落日 / night深夜月光 / pool晴朗白天 / roof城市暮色 */
+const skyCache = {};
+function makeSkyTexture(kind) {
+  if (skyCache[kind]) return skyCache[kind];
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
   const g = cv.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#7a6f9e');
-  grad.addColorStop(0.35, '#c97f8a');
-  grad.addColorStop(0.62, '#f0975e');
-  grad.addColorStop(0.82, '#ffb168');
-  grad.addColorStop(1, '#ffd894');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 256);
-  // 落日光晕（画面右上角，落日在马路方向）
-  const glow = g.createRadialGradient(430, 55, 8, 430, 55, 170);
-  glow.addColorStop(0, 'rgba(255,236,180,0.95)');
-  glow.addColorStop(0.3, 'rgba(255,190,110,0.5)');
-  glow.addColorStop(1, 'rgba(255,170,90,0)');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, 512, 256);
+  if (kind === 'night') {
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#060a20');
+    grad.addColorStop(0.55, '#101a3e');
+    grad.addColorStop(1, '#1c2a52');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 256);
+    // 星星
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * 512, y = Math.random() * 170;
+      const s = Math.random() < 0.85 ? 1 : 2;
+      g.fillStyle = `rgba(255,255,240,${0.35 + Math.random() * 0.6})`;
+      g.fillRect(x, y, s, s);
+    }
+    // 月亮（右上，带月晕）
+    const halo = g.createRadialGradient(420, 52, 6, 420, 52, 90);
+    halo.addColorStop(0, 'rgba(220,230,255,0.9)');
+    halo.addColorStop(0.25, 'rgba(180,200,255,0.35)');
+    halo.addColorStop(1, 'rgba(160,190,255,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 512, 256);
+    g.fillStyle = '#e8eeff';
+    g.beginPath(); g.arc(420, 52, 22, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(150,170,220,0.5)';
+    g.beginPath(); g.arc(414, 46, 5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(428, 58, 3.4, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'pool') {
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#3f8fd4');
+    grad.addColorStop(0.5, '#7cc0ec');
+    grad.addColorStop(1, '#cfeaf8');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 256);
+    // 白云
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const [cx, cy, s] of [[110, 60, 1], [300, 40, 0.8], [430, 90, 0.7]]) {
+      g.beginPath();
+      g.arc(cx, cy, 22 * s, 0, Math.PI * 2); g.arc(cx + 24 * s, cy + 4 * s, 16 * s, 0, Math.PI * 2);
+      g.arc(cx - 24 * s, cy + 6 * s, 15 * s, 0, Math.PI * 2); g.fill();
+    }
+    // 太阳光晕
+    const glow = g.createRadialGradient(440, 40, 8, 440, 40, 140);
+    glow.addColorStop(0, 'rgba(255,250,210,0.95)');
+    glow.addColorStop(0.3, 'rgba(255,240,170,0.4)');
+    glow.addColorStop(1, 'rgba(255,240,170,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 512, 256);
+  } else if (kind === 'roof') {
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#3a2e5e');
+    grad.addColorStop(0.45, '#8a4f7a');
+    grad.addColorStop(0.72, '#e08a5e');
+    grad.addColorStop(1, '#f7b878');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 256);
+    const glow = g.createRadialGradient(440, 120, 8, 440, 120, 160);
+    glow.addColorStop(0, 'rgba(255,214,150,0.9)');
+    glow.addColorStop(0.3, 'rgba(255,170,110,0.4)');
+    glow.addColorStop(1, 'rgba(255,170,110,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 512, 256);
+  } else {
+    // day：原黄昏落日
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#7a6f9e');
+    grad.addColorStop(0.35, '#c97f8a');
+    grad.addColorStop(0.62, '#f0975e');
+    grad.addColorStop(0.82, '#ffb168');
+    grad.addColorStop(1, '#ffd894');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 256);
+    const glow = g.createRadialGradient(430, 55, 8, 430, 55, 170);
+    glow.addColorStop(0, 'rgba(255,236,180,0.95)');
+    glow.addColorStop(0.3, 'rgba(255,190,110,0.5)');
+    glow.addColorStop(1, 'rgba(255,170,90,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 512, 256);
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  scene.background = tex;
+  skyCache[kind] = tex;
+  return tex;
+}
+
+/* 光照/雾/天空按战场切换；夜战压暗、泳池提亮、屋顶暮色 */
+const LIGHT_PRESETS = {
+  day:   { hemiSky: 0xffc98a, hemiGround: 0x3e5a3a, hemiInt: 0.95, sunColor: 0xff9a4d, sunInt: 3.0, sunPos: [20, 7, 3], fog: 0xf0a868 },
+  night: { hemiSky: 0x6a7ec8, hemiGround: 0x1a2820, hemiInt: 0.55, sunColor: 0xc8d6ff, sunInt: 1.1, sunPos: [16, 12, -4], fog: 0x0e1430 },
+  pool:  { hemiSky: 0xcfe8ff, hemiGround: 0x4a7a4e, hemiInt: 1.05, sunColor: 0xfff2c8, sunInt: 2.7, sunPos: [18, 10, 2], fog: 0x9fd8f0 },
+  roof:  { hemiSky: 0xffb37a, hemiGround: 0x4a4a55, hemiInt: 0.9, sunColor: 0xff8a4a, sunInt: 2.6, sunPos: [20, 6, 4], fog: 0xd88a5a },
+};
+function applyBattlefieldAtmosphere(bfKey) {
+  const p = LIGHT_PRESETS[bfKey] || LIGHT_PRESETS.day;
+  hemi.color.setHex(p.hemiSky);
+  hemi.groundColor.setHex(p.hemiGround);
+  hemi.intensity = p.hemiInt;
+  sunLight.color.setHex(p.sunColor);
+  sunLight.intensity = p.sunInt;
+  sunLight.position.set(...p.sunPos);
+  scene.fog.color.setHex(p.fog);
+  scene.background = makeSkyTexture(bfKey);
 }
 scene.fog = new THREE.Fog(0xf0a868, 34, 85);
 
@@ -608,138 +695,258 @@ const fill = new THREE.DirectionalLight(0x8a9bd0, 0.3);
 fill.position.set(-8, 6, 10);
 scene.add(fill);
 
-/* ================= 静态世界 ================= */
-function buildWorld() {
-  // 草坪棋盘格
+/* ================= 静态世界（按战场构建，可重建） ================= */
+let worldMesh = null;        // 当前静态世界合并网格
+let waterOverlays = [];      // 泳池水面动画层
+function clearWorld() {
+  if (worldMesh) {
+    scene.remove(worldMesh);
+    worldMesh.geometry.dispose();
+    worldMesh.material.dispose();
+    worldMesh = null;
+  }
+  for (const m of waterOverlays) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  waterOverlays = [];
+  staticGeos.length = 0;
+}
+
+function buildWorld(bfKey = 'day', graves = []) {
+  clearWorld();
+  const bf = BATTLEFIELDS[bfKey] || BATTLEFIELDS.day;
+  const isRoof = bfKey === 'roof';
+  const isPool = bfKey === 'pool';
+  const isNight = bfKey === 'night';
+  const waterRows = bf.waterRows || [];
+  const isWater = (r) => waterRows.includes(r);
+
+  // 战场地面：白天/夜晚=草地棋盘，泳池=陆地草格+水路深色底，屋顶=石板棋盘
+  const tileColors = isRoof
+    ? { light: 0x70747c, dark: 0x5c6068 }
+    : isNight
+      ? { light: 0x4a7a30, dark: 0x356024 }
+      : { light: C.grassLight, dark: C.grassDark };
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
       const light = (r + c) % 2 === 0;
-      staticBox(TILE, 0.12, TILE, c + 0.5, -0.06, r + 0.5, light ? C.grassLight : C.grassDark);
+      if (isWater(r)) {
+        // 水路：深水底色（动画水面在上方单独一层）
+        staticBox(TILE, 0.12, TILE, c + 0.5, -0.06, r + 0.5, 0x1f6f9e);
+      } else {
+        staticBox(TILE, 0.12, TILE, c + 0.5, -0.06, r + 0.5, light ? tileColors.light : tileColors.dark);
+      }
     }
   }
-  // 草坪外围土沿
-  staticBox(LAWN_W + 1.6, 0.1, 0.7, LAWN_W / 2 - 0.3, -0.09, -0.55, C.soil);
-  staticBox(LAWN_W + 1.6, 0.1, 0.7, LAWN_W / 2 - 0.3, -0.09, LAWN_D + 0.55, C.soil);
-  staticBox(0.7, 0.1, LAWN_D, -0.55, -0.09, LAWN_D / 2, C.soil);
-
-  // 白色尖桩栅栏（草坪后侧与前侧）
-  const picket = (x, z, ry) => {
-    staticBox(0.09, 0.62, 0.05, x, 0.31, z, C.fence, ry);
-    staticBox(0.13, 0.1, 0.06, x, 0.62, z, C.fence, ry); // 尖头
-  };
-  for (let x = -0.4; x <= LAWN_W + 0.4; x += 0.34) {
-    picket(x, -0.42, 0);
-    if (x > 0.2) picket(x, LAWN_D + 0.42, 0);
+  // 泳池水面动画层（半透明，主循环里做波光）
+  if (isPool) {
+    for (const r of waterRows) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(TILE * 0.98, 0.05, TILE * 0.98),
+          new THREE.MeshLambertMaterial({ color: 0x6fd0f0, transparent: true, opacity: 0.55, depthWrite: false })
+        );
+        m.position.set(c + 0.5, 0.03, r + 0.5);
+        scene.add(m);
+        waterOverlays.push(m);
+      }
+    }
+    // 泳池白边（水路上下沿）
+    for (const r of waterRows) {
+      staticBox(LAWN_W + 0.3, 0.1, 0.16, LAWN_W / 2, 0.02, r - 0.02, 0xe8ecef);
+      staticBox(LAWN_W + 0.3, 0.1, 0.16, LAWN_W / 2, 0.02, r + 1.02, 0xe8ecef);
+    }
+    // 泳池扶梯（右侧水路尽头）
+    for (const r of waterRows) {
+      staticBox(0.08, 0.7, 0.08, LAWN_W + 0.15, 0.3, r + 0.3, 0xdfe6ea);
+      staticBox(0.08, 0.7, 0.08, LAWN_W + 0.15, 0.3, r + 0.7, 0xdfe6ea);
+      staticBox(0.08, 0.08, 0.5, LAWN_W + 0.15, 0.62, r + 0.5, 0xdfe6ea);
+    }
+    // 泳池漂浮圈点缀
+    staticBox(0.5, 0.08, 0.5, 3.2, 0.1, waterRows[0] + 0.5, 0xff8a5e);
   }
-  staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.42, -0.42, C.fence);
-  staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.42, LAWN_D + 0.42, C.fence);
-  staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.18, -0.42, C.fence);
-  staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.18, LAWN_D + 0.42, C.fence);
 
-  // 左侧民居：红瓦白墙（往左收，少占画面）
-  const hx = -4.2, hz = 2.5;
-  staticBox(4.4, 2.6, LAWN_D + 1.2, hx, 1.3, hz, C.wall);            // 墙体
-  staticBox(4.5, 0.3, LAWN_D + 1.3, hx, 2.75, hz, C.wallShade);      // 檐口
-  // 屋顶（错台红瓦 + 瓦楞横纹）
-  for (let i = 0; i < 4; i++) {
-    staticBox(4.8 - i * 0.5, 0.34, LAWN_D + 1.6 - i * 0.5, hx, 3.0 + i * 0.32, hz, i % 2 ? C.roofDark : C.roof);
+  if (!isRoof) {
+    // 草坪外围土沿（屋顶没有草坪）
+    staticBox(LAWN_W + 1.6, 0.1, 0.7, LAWN_W / 2 - 0.3, -0.09, -0.55, C.soil);
+    staticBox(LAWN_W + 1.6, 0.1, 0.7, LAWN_W / 2 - 0.3, -0.09, LAWN_D + 0.55, C.soil);
+    staticBox(0.7, 0.1, LAWN_D, -0.55, -0.09, LAWN_D / 2, C.soil);
+
+    // 白色尖桩栅栏（草坪后侧与前侧）
+    const picket = (x, z, ry) => {
+      staticBox(0.09, 0.62, 0.05, x, 0.31, z, C.fence, ry);
+      staticBox(0.13, 0.1, 0.06, x, 0.62, z, C.fence, ry); // 尖头
+    };
+    for (let x = -0.4; x <= LAWN_W + 0.4; x += 0.34) {
+      picket(x, -0.42, 0);
+      if (x > 0.2) picket(x, LAWN_D + 0.42, 0);
+    }
+    staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.42, -0.42, C.fence);
+    staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.42, LAWN_D + 0.42, C.fence);
+    staticBox(LAWN_W + 1, 0.07, 0.05, LAWN_W / 2, 0.18, -0.42, C.fence);
+    staticBox(LAWN_W - 1, 0.07, 0.05, LAWN_W / 2 + 0.5, 0.18, LAWN_D + 0.42, C.fence);
   }
-  for (let i = 0; i < 4; i++) {
-    const w = 4.8 - i * 0.5, y = 3.0 + i * 0.32;
-    for (let k = 0; k < 5; k++) {
-      staticBox(w + 0.06, 0.1, 0.16, hx, y + 0.2, hz - (LAWN_D + 1.6 - i * 0.5) / 2 + 0.3 + k * ((LAWN_D + 1.6 - i * 0.5 - 0.6) / 4), k % 2 ? C.roofDark : 0xd05540);
+
+  if (!isRoof) {
+    // 左侧民居：红瓦白墙（往左收，少占画面）
+    const hx = -4.2, hz = 2.5;
+    staticBox(4.4, 2.6, LAWN_D + 1.2, hx, 1.3, hz, isNight ? 0x9a8f78 : C.wall);            // 墙体
+    staticBox(4.5, 0.3, LAWN_D + 1.3, hx, 2.75, hz, C.wallShade);      // 檐口
+    // 屋顶（错台红瓦 + 瓦楞横纹）
+    for (let i = 0; i < 4; i++) {
+      staticBox(4.8 - i * 0.5, 0.34, LAWN_D + 1.6 - i * 0.5, hx, 3.0 + i * 0.32, hz, i % 2 ? C.roofDark : C.roof);
+    }
+    for (let i = 0; i < 4; i++) {
+      const w = 4.8 - i * 0.5, y = 3.0 + i * 0.32;
+      for (let k = 0; k < 5; k++) {
+        staticBox(w + 0.06, 0.1, 0.16, hx, y + 0.2, hz - (LAWN_D + 1.6 - i * 0.5) / 2 + 0.3 + k * ((LAWN_D + 1.6 - i * 0.5 - 0.6) / 4), k % 2 ? C.roofDark : 0xd05540);
+      }
+    }
+    // 门（朝草坪）
+    staticBox(0.12, 1.5, 0.9, hx + 2.22, 0.75, hz - 1.2, C.door);
+    staticBox(0.14, 0.18, 0.95, hx + 2.22, 1.55, hz - 1.2, C.roofDark);
+    // 窗户（夜晚亮灯）
+    const win = (wy, wz) => {
+      staticBox(0.1, 0.9, 0.9, hx + 2.22, wy, wz, isNight ? 0xffe9a8 : C.glass);
+      staticBox(0.13, 0.98, 0.1, hx + 2.22, wy, wz - 0.45, C.fence);
+      staticBox(0.13, 0.98, 0.1, hx + 2.22, wy, wz + 0.45, C.fence);
+      staticBox(0.13, 0.1, 0.98, hx + 2.22, wy + 0.48, wz, C.fence);
+      staticBox(0.13, 0.1, 0.98, hx + 2.22, wy - 0.48, wz, C.fence);
+    };
+    win(1.5, hz - 1.2 + 2.4);
+    win(1.5, hz + 1.2);
+    // 门廊
+    staticBox(1.2, 0.16, LAWN_D + 0.6, hx + 2.7, 0.08, hz, C.porch);
+    staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz - 2.2, C.porch);
+    staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz + 2.2, C.porch);
+    staticBox(0.7, 0.12, LAWN_D + 0.8, hx + 3.2, 2.3, hz, 0x9a6b40);
+
+    // 右侧人行道 + 柏油路（加宽，落日方向）
+    staticBox(1.4, 0.1, LAWN_D + 3, LAWN_W + 0.7, -0.08, LAWN_D / 2, C.sidewalk);
+    staticBox(4.4, 0.1, LAWN_D + 3, LAWN_W + 3.6, -0.1, LAWN_D / 2, C.road);
+    staticBox(0.16, 0.02, LAWN_D + 3, LAWN_W + 3.0, -0.04, LAWN_D / 2, C.roadLine); // 中线
+    // 路缘石
+    staticBox(0.14, 0.16, LAWN_D + 3, LAWN_W + 1.45, -0.02, LAWN_D / 2, 0xcfcfc8);
+
+    // 路牌
+    staticBox(0.08, 1.6, 0.08, LAWN_W + 2.2, 0.8, -0.9, C.pole);
+    staticBox(1.1, 0.5, 0.06, LAWN_W + 2.2, 1.7, -0.9, C.sign);
+    staticBox(1.14, 0.12, 0.07, LAWN_W + 2.2, 1.9, -0.9, 0x1b5e20);
+
+    // 弯头路灯（人行道边两盏；夜晚灯头发光）
+    const lamp = (z) => {
+      const lx = LAWN_W + 1.35;
+      staticBox(0.1, 2.6, 0.1, lx, 1.3, z, 0x4a4e54);
+      staticBox(0.7, 0.08, 0.08, lx - 0.35, 2.62, z, 0x4a4e54);
+      staticBox(0.3, 0.14, 0.2, lx - 0.7, 2.55, z, isNight ? 0xfff3c0 : 0xffe9a8);
+    };
+    lamp(-0.6); lamp(LAWN_D + 0.6);
+
+    // 背景树篱（草坪上沿一排深绿灌木，右侧留缺口让落日天空透出来）
+    let hx2 = -3.2;
+    while (hx2 < LAWN_W + 1) {
+      const w2 = 1.4 + Math.random() * 1.2, h2 = 0.8 + Math.random() * 0.5;
+      staticBox(w2, h2, 1.5 + Math.random() * 0.6, hx2 + w2 / 2, h2 / 2, -1.7 + Math.random() * 0.5, Math.random() > 0.5 ? (isNight ? 0x24401f : 0x3a6b35) : (isNight ? 0x2c4d26 : 0x447a3c));
+      hx2 += w2 + 0.15;
+    }
+    // 树篱后方树冠层（只在左半边，压低推远，右侧留给落日天空）
+    let hx3 = -3.5;
+    while (hx3 < LAWN_W - 4) {
+      const w3 = 2 + Math.random() * 1.6, h3 = 0.9 + Math.random() * 0.6;
+      staticBox(w3, h3, 1.8, hx3 + w3 / 2, h3 / 2 + 0.5, -5.4 + Math.random() * 0.8, Math.random() > 0.5 ? (isNight ? 0x2a4a26 : 0x4a8544) : (isNight ? 0x32582c : 0x549150));
+      hx3 += w3 + 0.2;
+    }
+
+    // 背景树（树篱之间探出的高树）
+    const tree = (x, z, s) => {
+      staticBox(0.5 * s, 1.6 * s, 0.5 * s, x, 0.8 * s, z, C.trunk);
+      staticBox(1.9 * s, 1.1 * s, 1.9 * s, x, 2.0 * s, z, isNight ? 0x2a4a26 : C.leaf1);
+      staticBox(1.3 * s, 0.9 * s, 1.3 * s, x, 2.8 * s, z, isNight ? 0x32582c : C.leaf2);
+    };
+    tree(1.6, -7.0, 1.3); tree(8.6, -7.6, 1.4); tree(14.6, 3.2, 1.2);
+
+    // 前景灌木（画面底部一排矮深绿灌木，放远放矮避免挡视线）
+    let fx = -4;
+    while (fx < LAWN_W + 6) {
+      const fw = 1.2 + Math.random() * 1.4, fh = 0.28 + Math.random() * 0.3;
+      staticBox(fw, fh, 1.0, fx + fw / 2, fh / 2, LAWN_D + 2.4 + Math.random() * 0.6, Math.random() > 0.5 ? (isNight ? 0x1f3d1d : 0x2f5e2c) : (isNight ? 0x24401f : 0x3a6b35));
+      fx += fw + 0.2;
+    }
+
+    // 远处第二排房子剪影（放远放左，不挡右侧落日）
+    staticBox(3.4, 2.2, 2.4, 1.5, 1.1, -7.5, isNight ? 0x3a3f56 : 0xd8c9a8);
+    for (let i = 0; i < 3; i++) staticBox(3.6 - i * 0.4, 0.3, 2.6 - i * 0.4, 1.5, 2.35 + i * 0.28, -7.5, C.roofDark);
+  }
+
+  if (isRoof) {
+    // 屋顶战场：远处城市天际线（高低楼群剪影）
+    let bx = -6;
+    while (bx < LAWN_W + 10) {
+      const bw = 1.6 + Math.random() * 2.2, bh = 2.2 + Math.random() * 4.5;
+      staticBox(bw, bh, 2.2, bx + bw / 2, bh / 2 - 2.5, -6.5 - Math.random() * 2.5, Math.random() > 0.5 ? 0x4a4258 : 0x5a5068);
+      // 楼顶灯（夜晚感的小亮点）
+      if (Math.random() < 0.5) staticBox(0.14, 0.14, 0.14, bx + bw / 2, bh - 2.4, -6.5 - Math.random() * 2.5, 0xffd77b);
+      bx += bw + 0.4 + Math.random();
+    }
+    // 更近一排矮楼
+    let cx2 = -5;
+    while (cx2 < LAWN_W + 8) {
+      const bw2 = 1.4 + Math.random() * 1.8, bh2 = 1.6 + Math.random() * 2.4;
+      staticBox(bw2, bh2, 2.0, cx2 + bw2 / 2, bh2 / 2 - 2.5, -3.6 - Math.random() * 1.2, Math.random() > 0.5 ? 0x6a5a70 : 0x7a6878);
+      cx2 += bw2 + 0.5 + Math.random();
+    }
+    // 屋顶围沿（女儿墙）
+    staticBox(LAWN_W + 1.6, 0.42, 0.24, LAWN_W / 2 - 0.3, 0.15, -0.35, 0x8a8478);
+    staticBox(LAWN_W + 1.6, 0.42, 0.24, LAWN_W / 2 - 0.3, 0.15, LAWN_D + 0.35, 0x8a8478);
+    staticBox(0.24, 0.42, LAWN_D, -0.35, 0.15, LAWN_D / 2, 0x8a8478);
+    // 烟囱 + 电视天线（屋顶装饰）
+    staticBox(0.7, 1.1, 0.7, 1.6, 0.55, -1.2, 0x9a5a48);
+    staticBox(0.84, 0.16, 0.84, 1.6, 1.16, -1.2, 0x7a463a);
+    staticBox(0.06, 1.6, 0.06, 7.4, 0.8, -1.4, 0x555a60);
+    staticBox(0.9, 0.06, 0.06, 7.4, 1.5, -1.4, 0x555a60);
+    staticBox(0.7, 0.06, 0.06, 7.4, 1.2, -1.4, 0x555a60);
+    // 天窗（斜面用扁盒近似）
+    staticBox(1.1, 0.14, 0.9, 5.6, 0.07, LAWN_D + 0.9, 0x3e5a6e);
+  }
+
+  // 夜晚墓碑（灰色石碑，占格且会钻出僵尸）
+  if (isNight) {
+    for (const g of graves) {
+      const gx = g.col + 0.5, gz = g.row + 0.5;
+      staticBox(0.5, 0.62, 0.18, gx, 0.28, gz, 0x8a8f96);
+      staticBox(0.34, 0.2, 0.2, gx, 0.66, gz, 0x8a8f96);          // 圆顶
+      staticBox(0.52, 0.1, 0.22, gx, 0.05, gz, 0x6a6f76);          // 底座
+      staticBox(0.2, 0.06, 0.06, gx, 0.4, gz + 0.1, 0x6a6f76);     // 碑文横线
+      staticBox(0.14, 0.06, 0.06, gx, 0.28, gz + 0.1, 0x6a6f76);
     }
   }
-  // 门（朝草坪）
-  staticBox(0.12, 1.5, 0.9, hx + 2.22, 0.75, hz - 1.2, C.door);
-  staticBox(0.14, 0.18, 0.95, hx + 2.22, 1.55, hz - 1.2, C.roofDark);
-  // 窗户
-  const win = (wy, wz) => {
-    staticBox(0.1, 0.9, 0.9, hx + 2.22, wy, wz, C.glass);
-    staticBox(0.13, 0.98, 0.1, hx + 2.22, wy, wz - 0.45, C.fence);
-    staticBox(0.13, 0.98, 0.1, hx + 2.22, wy, wz + 0.45, C.fence);
-    staticBox(0.13, 0.1, 0.98, hx + 2.22, wy + 0.48, wz, C.fence);
-    staticBox(0.13, 0.1, 0.98, hx + 2.22, wy - 0.48, wz, C.fence);
-  };
-  win(1.5, hz - 1.2 + 2.4);
-  win(1.5, hz + 1.2);
-  // 门廊
-  staticBox(1.2, 0.16, LAWN_D + 0.6, hx + 2.7, 0.08, hz, C.porch);
-  staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz - 2.2, C.porch);
-  staticBox(0.14, 2.2, 0.14, hx + 3.2, 1.1, hz + 2.2, C.porch);
-  staticBox(0.7, 0.12, LAWN_D + 0.8, hx + 3.2, 2.3, hz, 0x9a6b40);
 
-  // 右侧人行道 + 柏油路（加宽，落日方向）
-  staticBox(1.4, 0.1, LAWN_D + 3, LAWN_W + 0.7, -0.08, LAWN_D / 2, C.sidewalk);
-  staticBox(4.4, 0.1, LAWN_D + 3, LAWN_W + 3.6, -0.1, LAWN_D / 2, C.road);
-  staticBox(0.16, 0.02, LAWN_D + 3, LAWN_W + 3.0, -0.04, LAWN_D / 2, C.roadLine); // 中线
-  // 路缘石
-  staticBox(0.14, 0.16, LAWN_D + 3, LAWN_W + 1.45, -0.02, LAWN_D / 2, 0xcfcfc8);
-
-  // 路牌
-  staticBox(0.08, 1.6, 0.08, LAWN_W + 2.2, 0.8, -0.9, C.pole);
-  staticBox(1.1, 0.5, 0.06, LAWN_W + 2.2, 1.7, -0.9, C.sign);
-  staticBox(1.14, 0.12, 0.07, LAWN_W + 2.2, 1.9, -0.9, 0x1b5e20);
-
-  // 弯头路灯（人行道边两盏）
-  const lamp = (z) => {
-    const lx = LAWN_W + 1.35;
-    staticBox(0.1, 2.6, 0.1, lx, 1.3, z, 0x4a4e54);
-    staticBox(0.7, 0.08, 0.08, lx - 0.35, 2.62, z, 0x4a4e54);
-    staticBox(0.3, 0.14, 0.2, lx - 0.7, 2.55, z, 0xffe9a8);
-  };
-  lamp(-0.6); lamp(LAWN_D + 0.6);
-
-  // 背景树篱（草坪上沿一排深绿灌木，右侧留缺口让落日天空透出来）
-  let hx2 = -3.2;
-  while (hx2 < LAWN_W + 1) {
-    const w2 = 1.4 + Math.random() * 1.2, h2 = 0.8 + Math.random() * 0.5;
-    staticBox(w2, h2, 1.5 + Math.random() * 0.6, hx2 + w2 / 2, h2 / 2, -1.7 + Math.random() * 0.5, Math.random() > 0.5 ? 0x3a6b35 : 0x447a3c);
-    hx2 += w2 + 0.15;
-  }
-  // 树篱后方树冠层（只在左半边，压低推远，右侧留给落日天空）
-  let hx3 = -3.5;
-  while (hx3 < LAWN_W - 4) {
-    const w3 = 2 + Math.random() * 1.6, h3 = 0.9 + Math.random() * 0.6;
-    staticBox(w3, h3, 1.8, hx3 + w3 / 2, h3 / 2 + 0.5, -5.4 + Math.random() * 0.8, Math.random() > 0.5 ? 0x4a8544 : 0x549150);
-    hx3 += w3 + 0.2;
+  // 夜晚：立体月亮 + 高空星星（配合天空画布）
+  if (isNight) {
+    staticBox(1.6, 1.6, 0.2, 13, 14, -12, 0xf2f6ff);
+    for (let i = 0; i < 26; i++) {
+      staticBox(0.12, 0.12, 0.12, -6 + Math.random() * 26, 10 + Math.random() * 8, -14 - Math.random() * 6, 0xeef2ff);
+    }
   }
 
-  // 背景树（树篱之间探出的高树）
-  const tree = (x, z, s) => {
-    staticBox(0.5 * s, 1.6 * s, 0.5 * s, x, 0.8 * s, z, C.trunk);
-    staticBox(1.9 * s, 1.1 * s, 1.9 * s, x, 2.0 * s, z, C.leaf1);
-    staticBox(1.3 * s, 0.9 * s, 1.3 * s, x, 2.8 * s, z, C.leaf2);
-  };
-  tree(1.6, -7.0, 1.3); tree(8.6, -7.6, 1.4); tree(14.6, 3.2, 1.2);
-
-  // 前景灌木（画面底部一排矮深绿灌木，放远放矮避免挡视线）
-  let fx = -4;
-  while (fx < LAWN_W + 6) {
-    const fw = 1.2 + Math.random() * 1.4, fh = 0.28 + Math.random() * 0.3;
-    staticBox(fw, fh, 1.0, fx + fw / 2, fh / 2, LAWN_D + 2.4 + Math.random() * 0.6, Math.random() > 0.5 ? 0x2f5e2c : 0x3a6b35);
-    fx += fw + 0.2;
+  // 大地面（草坪外围的草地；屋顶换成楼下街道）
+  staticBox(90, 0.08, 90, LAWN_W / 2, isRoof ? -3.2 : -0.16, LAWN_D / 2, isRoof ? 0x3a3d44 : (isNight ? 0x2c4a22 : 0x557f38));
+  if (!isRoof) {
+    // 草丛簇 + 小花点缀（草坪边缘和外围）
+    for (let i = 0; i < 90; i++) {
+      const gx = -3 + Math.random() * (LAWN_W + 8);
+      const gz = Math.random() < 0.5 ? -1.4 - Math.random() * 3 : LAWN_D + 0.8 + Math.random() * 3;
+      staticBox(0.14, 0.22 + Math.random() * 0.18, 0.14, gx, 0.12, gz, isNight ? 0x2c4a22 : 0x4e7d33);
+      if (Math.random() < 0.3) staticBox(0.1, 0.1, 0.1, gx + 0.15, 0.28, gz + 0.1, Math.random() < 0.5 ? 0xffd54f : 0xfff3e0);
+    }
   }
 
-  // 远处第二排房子剪影（放远放左，不挡右侧落日）
-  staticBox(3.4, 2.2, 2.4, 1.5, 1.1, -7.5, 0xd8c9a8);
-  for (let i = 0; i < 3; i++) staticBox(3.6 - i * 0.4, 0.3, 2.6 - i * 0.4, 1.5, 2.35 + i * 0.28, -7.5, C.roofDark);
-
-  // 大地面（草坪外围的草地）
-  staticBox(90, 0.08, 90, LAWN_W / 2, -0.16, LAWN_D / 2, 0x557f38);
-  // 草丛簇 + 小花点缀（草坪边缘和外围）
-  for (let i = 0; i < 90; i++) {
-    const gx = -3 + Math.random() * (LAWN_W + 8);
-    const gz = Math.random() < 0.5 ? -1.4 - Math.random() * 3 : LAWN_D + 0.8 + Math.random() * 3;
-    staticBox(0.14, 0.22 + Math.random() * 0.18, 0.14, gx, 0.12, gz, 0x4e7d33);
-    if (Math.random() < 0.3) staticBox(0.1, 0.1, 0.1, gx + 0.15, 0.28, gz + 0.1, Math.random() < 0.5 ? 0xffd54f : 0xfff3e0);
-  }
   const merged = BufferGeometryUtils.mergeGeometries(staticGeos, false);
   const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.receiveShadow = true;
   scene.add(mesh);
+  worldMesh = mesh;
+  applyBattlefieldAtmosphere(bfKey);
 }
-buildWorld();
+buildWorld('day');
 
 /* 飘落树叶（氛围粒子） */
 const leaves = [];
@@ -790,6 +997,9 @@ function buildVoxelModel(type) {
     cherry: 'cherrybomb', cherrybomb: 'cherrybomb',
     potato: 'potatomine', potatomine: 'potatomine',
     chomper: 'chomper',
+    sunshroom: 'sunshroom', sunShroom: 'sunshroom',
+    lilypad: 'lilypad', lily: 'lilypad',
+    flowerpot: 'flowerpot', pot: 'flowerpot',
     zombie: 'zombie', normal: 'zombie', normalzombie: 'zombie',
     cone: 'conehead', conehead: 'conehead',
     bucket: 'buckethead', buckethead: 'buckethead',
@@ -1255,6 +1465,46 @@ function buildVoxelModel(type) {
     }
   }
 
+  /* ------------------------------------------------------------
+   * 战场专属植物：阳光菇 / 睡莲 / 花盆
+   * ------------------------------------------------------------ */
+  function sunshroom() {
+    basePlant();
+    // 矮胖菌柄
+    box(root, 'shroom_stem', 0.2, 0.42, 0.2, 0, 0.36, 0, 0xd8cbb4);
+    // 菌盖（分层圆顶，蓝紫色带荧光斑点）
+    const cap = group(root, 'cap', 0, 0.72, 0);
+    box(cap, 'cap_wide', 0.62, 0.2, 0.56, 0, 0, 0, 0x7f6fd4);
+    box(cap, 'cap_mid', 0.44, 0.18, 0.4, 0, 0.16, 0, 0x9187e0);
+    box(cap, 'cap_top', 0.24, 0.14, 0.22, 0, 0.3, 0, 0xa89df0);
+    box(cap, 'spot_L', 0.1, 0.05, 0.1, -0.16, 0.12, 0.12, 0xe8e2ff);
+    box(cap, 'spot_R', 0.1, 0.05, 0.1, 0.14, 0.14, -0.1, 0xe8e2ff);
+    // 睡眼
+    box(root, 'eye_L', 0.07, 0.09, 0.04, -0.09, 0.42, 0.11, 0x2a2440);
+    box(root, 'eye_R', 0.07, 0.09, 0.04, 0.09, 0.42, 0.11, 0x2a2440);
+    addPart('cap', cap);
+  }
+
+  function lilypad() {
+    // 水面基底：无土盆，扁平板叶直接漂在水上
+    box(root, 'pad_main', 0.86, 0.07, 0.8, 0, 0.05, 0, 0x3f9b4f);
+    box(root, 'pad_top', 0.7, 0.05, 0.64, 0, 0.1, 0, 0x54b862);
+    // 缺刻叶缘（睡莲叶经典V形缺口）
+    box(root, 'pad_notch', 0.2, 0.09, 0.2, 0.3, 0.06, 0.24, 0x2a6f97);
+    box(root, 'pad_vein_L', 0.34, 0.03, 0.06, -0.14, 0.13, 0.05, 0x2f7a3c);
+    box(root, 'pad_vein_R', 0.06, 0.03, 0.34, 0.05, 0.13, -0.14, 0x2f7a3c);
+    box(root, 'bud', 0.14, 0.12, 0.14, -0.22, 0.14, -0.2, 0xffc0d8);
+  }
+
+  function flowerpot() {
+    // 陶土花盆：梯形轮廓用两层方块堆
+    box(root, 'pot_rim', 0.72, 0.16, 0.66, 0, 0.1, 0, 0xc9704a);
+    box(root, 'pot_body', 0.56, 0.34, 0.52, 0, 0.32, 0, 0xb95f3c);
+    box(root, 'pot_base', 0.44, 0.1, 0.42, 0, 0.5, 0, 0xa04f30);
+    box(root, 'soil_top', 0.5, 0.06, 0.46, 0, 0.55, 0, 0x6b4a2e);
+    box(root, 'pot_band', 0.74, 0.06, 0.68, 0, 0.16, 0, 0xd98a5f);
+  }
+
   switch (kind) {
     case 'peashooter': peashooter(); break;
     case 'sunflower': sunflower(); break;
@@ -1263,6 +1513,9 @@ function buildVoxelModel(type) {
     case 'cherrybomb': cherrybomb(); break;
     case 'potatomine': potatomine(); break;
     case 'chomper': chomper(); break;
+    case 'sunshroom': sunshroom(); break;
+    case 'lilypad': lilypad(); break;
+    case 'flowerpot': flowerpot(); break;
     case 'zombie':
     case 'conehead':
     case 'buckethead':
@@ -1514,7 +1767,21 @@ function getUnlockedLevel() {
 function setUnlockedLevel(n) {
   try { localStorage.setItem(LEVEL_KEY, String(Math.min(n, LEVELS.length))); } catch (e) { /* 存储不可用 */ }
 }
-const CARD_ORDER = ['sunflower', 'peashooter', 'repeater', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper'];
+const CARD_ORDER = ['sunflower', 'peashooter', 'repeater', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper', 'sunshroom', 'lilypad', 'flowerpot'];
+/* 关卡显示名：附战场标识（如「第4关·夜晚」） */
+function levelDisplayName(i) {
+  const lv = LEVELS[i];
+  if (!lv) return `第${i + 1}关`;
+  const bf = BATTLEFIELDS[lv.battlefield || 'day'];
+  return `${lv.name}·${bf ? bf.name : ''}`;
+}
+/* 战场专属卡片只在对应场地出现：阳光菇→夜晚、睡莲→泳池、花盆→屋顶 */
+function cardVisibleOnBattlefield(type, bf) {
+  if (type === 'sunshroom') return bf === 'night';
+  if (type === 'lilypad') return bf === 'pool';
+  if (type === 'flowerpot') return bf === 'roof';
+  return true;
+}
 
 let game = null;
 let selectedCard = null;
@@ -1588,9 +1855,13 @@ function selectCard(type) {
   updateCards();
 }
 function updateCards() {
+  const bf = game ? game.battlefield : 'day';
   for (const type of CARD_ORDER) {
     const el = cardEls[type];
     const def = PLANTS[type];
+    // 战场专属卡片：不在对应场地直接隐藏，避免误点
+    el.style.display = cardVisibleOnBattlefield(type, bf) ? '' : 'none';
+    if (!cardVisibleOnBattlefield(type, bf)) continue;
     const cd = game ? (game.cardCooldowns[type] || 0) : 0;
     const locked = game ? !game.isUnlocked(type) : false;
     const afford = game && game.sun >= def.cost && cd <= 0 && !locked;
@@ -1683,20 +1954,34 @@ function spawnPlantView(p) {
   model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
   entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
   scene.add(model);
+  // 底座（睡莲/花盆）：种在基底上的植物底下补一个底座模型
+  if (p.onBase) {
+    const baseModel = acquireVoxelModel('plants', p.onBase);
+    baseModel.position.copy(pos);
+    baseModel.rotation.y = 0;
+    baseModel.scale.setScalar(0.75);
+    scene.add(baseModel);
+    entities.plants.get(p.id).baseModel = baseModel;
+  }
 }
 function removePlantView(id) {
   const e = entities.plants.get(id);
-  if (e) { releaseVoxelModel('plants', e.data.type, e.model); entities.plants.delete(id); }
+  if (e) {
+    releaseVoxelModel('plants', e.data.type, e.model);
+    if (e.baseModel) releaseVoxelModel('plants', e.data.onBase || 'lilypad', e.baseModel);
+    entities.plants.delete(id);
+  }
 }
-function spawnZombieView(z) {
+function spawnZombieView(z, fromGrave) {
   const model = acquireVoxelModel('zombies', z.type);
   model.position.set(z.x, 0, z.row + 0.5);
   model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
   /* 重制版僵尸约1.9格高（原版1.5），按比例缩小保持世界尺寸 */
   const scale = z.type === 'giant' ? 1.35 : z.type === 'football' ? 0.9 : 0.85;
-  model.scale.setScalar(scale);
-  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale });
+  model.scale.setScalar(fromGrave ? 0.01 : scale);
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale, riseT: fromGrave ? 0.7 : 0 });
   scene.add(model);
+  if (fromGrave) sfx.groan(); // 墓碑钻出配一声低吼
 }
 function removeZombieView(id, died) {
   const e = entities.zombies.get(id);
@@ -1746,7 +2031,7 @@ function consumeEvents() {
       case 'plantRemoved': removePlantView(ev.id); break;
       case 'zombieSpawned': {
         const z = game.zombies.find(x => x.id === ev.id);
-        if (z) spawnZombieView(z);
+        if (z) spawnZombieView(z, ev.fromGrave);
         break;
       }
       case 'zombieDied': {
@@ -2174,7 +2459,7 @@ window.addEventListener('resize', () => {
 function updateHUD() {
   sunCountEl.textContent = game.sun;
   const prog = game.progress();
-  let waveText = `${LEVELS[currentLevel] ? LEVELS[currentLevel].name : ''} ${prog.wave}/${prog.total}`;
+  let waveText = `${levelDisplayName(currentLevel)} ${prog.wave}/${prog.total}`;
   if (game.state === 'playing') {
     if (game.waveSpawning) {
       waveText += ' · 进攻中';
@@ -2219,10 +2504,14 @@ function startGame(resume, levelIndex) {
     currentLevel = levelIndex;
   }
   game = new Game({ levelIndex: currentLevel, tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial') });
+  // 战场系统：按本关场地重建世界（地形/天空/光照/墓碑）
+  buildWorld(game.battlefield, game.graves);
   if (resume) restoreProgress();
   initMowers();
   updateHUD();
   syncTutorial();
+  // 进场提示：本关战场的专属规则（可感知场地差异）
+  showToast(BATTLEFIELDS[game.battlefield].tip);
   if (!localStorage.getItem(SAVE_KEY + '-hint')) {
     hintEl.style.opacity = '1';
     setTimeout(() => { hintEl.style.opacity = '0'; localStorage.setItem(SAVE_KEY + '-hint', '1'); }, 7000);
@@ -2230,7 +2519,7 @@ function startGame(resume, levelIndex) {
 }
 
 function onGameOver(ev) {
-  const lvName = LEVELS[currentLevel] ? LEVELS[currentLevel].name : `第${currentLevel + 1}关`;
+  const lvName = levelDisplayName(currentLevel);
   if (ev.win) {
     stats.wins++;
     stats.bestWave = Math.max(stats.bestWave, game.level.waves.length);
@@ -2267,11 +2556,11 @@ function onGameOver(ev) {
     $('panel-title').textContent = ev.win ? `${lvName} · 花园守住了！` : `${lvName} · 僵尸吃掉了你的脑子…`;
     $('panel-sub').textContent = ev.win
       ? (pendingNext != null
-        ? `全部 ${game.level.waves.length} 波僵尸都被击退，解锁${LEVELS[pendingNext].name}（${statText}）`
-        : `全部 ${game.level.waves.length} 波僵尸都被击退（${statText}）`)
+        ? `全部 ${game.level.waves.length} 波僵尸都被击退，解锁${levelDisplayName(pendingNext)}（${statText}）`
+        : `全部 ${game.level.waves.length} 波僵尸都被击退，${LEVELS.length} 关全部通关！（${statText}）`)
       : `坚持到第 ${game.progress().wave} 波 · ${statText}`;
     $('btn-start').textContent = ev.win
-      ? (pendingNext != null ? `进入${LEVELS[pendingNext].name}` : '再打一遍')
+      ? (pendingNext != null ? `进入${levelDisplayName(pendingNext)}` : '再打一遍')
       : '再试一次';
   }, 1200);
 }
@@ -2287,8 +2576,9 @@ function saveRun() {
     time: game.time,
     mowers: game.mowers.map(m => ({ used: m.used })),
     cooldowns: game.cardCooldowns,
-    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0 })),
+    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0, onBase: p.onBase || null })),
     zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
+    graves: game.graves || [],
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
     preWave: game.preWave || 0,
     tutorial: game.tutorial ? { step: game.tutorial.step, collected: game.tutorial.collected, done: game.tutorial.done, target: game.tutorial.target } : null,
@@ -2311,14 +2601,16 @@ function restoreProgress() {
       id: game.plantId++, type: p.type, row: p.row, col: p.col,
       hp: p.hp, maxHp: def.hp, t: p.t, fireT: p.fireT || 0,
       armed: p.armed, fusing: p.fusing, chewing: p.chewing || 0,
-      nextSun: p.nextSun, pendingShot: p.pendingShot || 0,
+      nextSun: p.nextSun, pendingShot: p.pendingShot || 0, onBase: p.onBase || null,
     };
     game.grid[p.row][p.col] = np;
     game.plants.push(np);
   }
+  if (data.graves && data.graves.length) game.graves = data.graves.map(g => ({ row: g.row, col: g.col }));
   for (const z of data.zombies) {
     const nz = game.spawnZombie(z.type, z.row);
     Object.assign(nz, { x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed });
+    nz.row = z.row; // 夜晚墓碑钻出会改行，恢复时以存档为准
   }
   if (data.waveQueue) game.waveSpawning = { t: data.waveQueue.t, queue: data.waveQueue.queue };
   game.preWave = data.preWave || 0;
@@ -2339,8 +2631,8 @@ function showStartPanel() {
   $('panel-title').textContent = '植物大战僵尸3d像素版';
   $('panel-sub').innerHTML = hasRun
     ? '检测到上一局的战场，可以接着打'
-    : `${LEVELS[currentLevel].name}：挡住 ${game ? game.level.waves.length : LEVELS[currentLevel].waves.length} 波僵尸<br>点击卡片选择植物，再点草地种下`;
-  $('btn-start').textContent = hasRun ? '继续上局' : LEVELS[currentLevel].name + ' 开打';
+    : `${levelDisplayName(currentLevel)}：挡住 ${game ? game.level.waves.length : LEVELS[currentLevel].waves.length} 波僵尸<br>点击卡片选择植物，再点草地种下`;
+  $('btn-start').textContent = hasRun ? '继续上局' : levelDisplayName(currentLevel) + ' 开打';
   $('btn-restart').style.display = hasRun ? 'inline-block' : 'none';
 }
 $('btn-start').addEventListener('click', () => {
@@ -2393,7 +2685,7 @@ function showLevelPanel() {
     } else {
       btn.classList.add('done'); // 已通关
       btn.textContent = '✓';
-      btn.title = lv.name + '（已通关）';
+      btn.title = levelDisplayName(i) + '（已通关）';
     }
     btn.addEventListener('click', () => {
       sfx.ensure(); sfx.click();
@@ -2549,6 +2841,19 @@ function animate() {
     m.position.x = z.x;
     m.position.z = z.row + 0.5;
     m.position.y = Math.abs(Math.sin(e.phase)) * 0.04;
+    // 墓碑钻出：从地里升起（缩放+下沉渐出）
+    if (e.riseT > 0) {
+      e.riseT -= dt;
+      const k = Math.max(0, e.riseT) / 0.7;
+      m.scale.setScalar(Math.max(0.01, e.baseScale * (1 - k)));
+      m.position.y = -(1 - k) * 0.5;
+      if (e.riseT <= 0) m.scale.setScalar(e.baseScale);
+    }
+    // 泳池水路：僵尸半身泡在水里
+    if (game.battlefield === 'pool') {
+      const wr = (BATTLEFIELDS.pool.waterRows || []);
+      if (wr.includes(z.row)) m.position.y = -0.3 + Math.abs(Math.sin(e.phase)) * 0.03;
+    }
     const swing = Math.sin(e.phase) * 0.5;
     m.userData.legL.rotation.x = swing;
     m.userData.legR.rotation.x = -swing;
@@ -2643,6 +2948,16 @@ function animate() {
     lf.rotation.x += dt * lf.userData.spin;
     lf.rotation.y += dt * lf.userData.spin * 0.7;
     if (lf.position.y < 0.05) { lf.position.y = 5 + Math.random() * 3; lf.position.x = -2 + Math.random() * 16; lf.position.z = -2 + Math.random() * 10; }
+  }
+
+  /* 泳池水面波光：透明度与高度轻微起伏 */
+  if (waterOverlays.length) {
+    const wt = clock.elapsedTime;
+    for (let i = 0; i < waterOverlays.length; i++) {
+      const m = waterOverlays[i];
+      m.material.opacity = 0.48 + Math.sin(wt * 1.7 + i * 0.7) * 0.1;
+      m.position.y = 0.03 + Math.sin(wt * 1.3 + i) * 0.012;
+    }
   }
 
   /* 波次横幅淡出 */

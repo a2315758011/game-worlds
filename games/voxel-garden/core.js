@@ -17,7 +17,28 @@ const PLANTS = {
   cherrybomb: { name: '樱桃炸弹', cost: 150, hp: 9999, cooldown: 22, explodeDamage: 1800, fuse: 1.1, radius: 1 },
   potatomine: { name: '土豆雷',   cost: 25,  hp: 300,  cooldown: 18, armTime: 12, explodeDamage: 1800 },
   chomper:    { name: '大嘴花',   cost: 150, hp: 300,  cooldown: 18, chewTime: 7, range: 1.2 },
+  /* 战场专属植物：阳光菇（夜晚经济）、睡莲（泳池水路基底）、花盆（屋顶基底） */
+  sunshroom:  { name: '阳光菇',   cost: 25,  hp: 300,  cooldown: 7.5, sunEvery: 11, firstSun: 5, sunValue: 15 },
+  lilypad:    { name: '睡莲',     cost: 25,  hp: 300,  cooldown: 7.5, base: 'water' },
+  flowerpot:  { name: '花盆',     cost: 25,  hp: 300,  cooldown: 7.5, base: 'pot' },
 };
+
+/* 战场配置：不同关卡段对应不同场地与专属规则
+ * day：经典白天草坪，天上掉阳光
+ * night：夜晚草坪，天上不掉阳光（靠阳光菇/向日葵），墓碑占格且会钻出僵尸
+ * pool：泳池，waterRows 为水路（必须先种睡莲才能种植物），水路僵尸游泳
+ * roof：屋顶，所有格子必须先放花盆才能种植物 */
+const BATTLEFIELDS = {
+  day:   { name: '白天草坪', skySun: true,  tip: '白天草坪：经典战场，天上会掉阳光' },
+  night: { name: '夜晚草坪', skySun: false, graves: 5, startSun: 150, graveSpawnChance: 0.3,
+           tip: '夜晚草坪：天上不掉阳光！靠阳光菇和向日葵攒经济，小心墓碑里钻出僵尸' },
+  pool:  { name: '泳池', waterRows: [1, 2], skySun: true,
+           tip: '泳池：中间两行是水路，必须先种睡莲才能在水里种植物，水里的僵尸会游泳' },
+  roof:  { name: '屋顶', pots: true, skySun: true,
+           tip: '屋顶：所有格子都要先放花盆才能种植物' },
+};
+/* 关卡→战场分配：1-3白天、4-5夜晚、6-8泳池、9-10屋顶 */
+const battlefieldForIndex = (i) => (i < 3 ? 'day' : i < 5 ? 'night' : i < 8 ? 'pool' : 'roof');
 
 const ZOMBIES = {
   normal:    { name: '普通僵尸',   hp: 200,  speed: 0.20 },
@@ -150,6 +171,8 @@ const LEVELS = [
   ] },
 ];
 const LEVEL = LEVELS[0]; // 兼容旧引用（测试等）
+/* 战场绑定：统一在表后补字段，避免逐关改动出怪配置 */
+LEVELS.forEach((lv, i) => { lv.battlefield = lv.battlefield || battlefieldForIndex(i); });
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -191,6 +214,20 @@ class Game {
     this.bestWave = opts.bestWave || 0;
     this.kills = 0;              // 本局击杀数（战斗统计）
     this.sunSpent = 0;           // 本局消耗阳光（战斗统计）
+    /* 战场系统：场地类型、夜晚墓碑格、起始阳光 */
+    this.battlefield = this.level.battlefield || 'day';
+    const bf = BATTLEFIELDS[this.battlefield];
+    this.sun = bf.startSun || 100;
+    this.graves = [];            // 夜晚墓碑格 [{row,col}]，占格且会钻出僵尸
+    if (this.battlefield === 'night' && bf.graves > 0) {
+      const cells = [];
+      for (let r = 0; r < GRID_ROWS; r++) for (let c = 0; c < GRID_COLS; c++) cells.push({ r, c });
+      for (let i = 0; i < bf.graves; i++) {
+        const idx = Math.floor(this.rng() * cells.length);
+        const { r, c } = cells.splice(idx, 1)[0];
+        this.graves.push({ row: r, col: c });
+      }
+    }
     this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过教程锁卡
     /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → meet_mower（点「知道了」结课）→ done */
     this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false, target: null } : null;
@@ -213,30 +250,58 @@ class Game {
   }
 
   /* ---------- 种植 / 铲除 ---------- */
+  /* 战场种植规则：
+   * - 夜晚墓碑格不能种任何植物
+   * - 泳池水路：空水格只能种睡莲；普通植物必须种在已有睡莲的格子上（睡莲被占用消耗）
+   * - 屋顶：空格只能放花盆；普通植物必须放在已有花盆上（花盆被占用消耗）
+   * - 睡莲不能种陆地、花盆不能种非屋顶关卡 */
   canPlant(type, row, col) {
     const def = PLANTS[type];
     if (!def || this.state !== 'playing') return false;
     if (!this.isUnlocked(type)) return false;
     if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) return false;
-    if (this.grid[row][col]) return false;
     if (this.sun < def.cost) return false;
     if ((this.cardCooldowns[type] || 0) > 0) return false;
-    return true;
+    if (this.graves.some(g => g.row === row && g.col === col)) return false;
+    const bf = BATTLEFIELDS[this.battlefield];
+    const isWater = !!(bf.waterRows && bf.waterRows.includes(row));
+    const base = def.base;
+    if (isWater) {
+      const cur = this.grid[row][col];
+      if (base === 'water') return !cur;                 // 睡莲只种空水格
+      return !!(cur && cur.type === 'lilypad');          // 其他植物必须踩睡莲
+    }
+    if (base === 'water') return false;                  // 睡莲不能种陆地
+    if (this.battlefield === 'roof') {
+      const cur = this.grid[row][col];
+      if (base === 'pot') return !cur;                   // 花盆只放空格
+      return !!(cur && cur.type === 'flowerpot');        // 其他植物必须放花盆上
+    }
+    if (base === 'pot') return false;                    // 花盆不能种非屋顶
+    return !this.grid[row][col];
   }
 
   plant(type, row, col) {
     if (!this.canPlant(type, row, col)) return null;
     const def = PLANTS[type];
+    /* 底座占用：睡莲/花盆被新植物顶替消耗，新植物记录 onBase 供视图画底座 */
+    let onBase = null;
+    const cur = this.grid[row][col];
+    if (cur && (cur.type === 'lilypad' || cur.type === 'flowerpot')) {
+      this.plants.splice(this.plants.indexOf(cur), 1);
+      onBase = cur.type;
+    }
+    this.grid[row][col] = null;
     this.sun -= def.cost;
     this.sunSpent += def.cost;
     this.cardCooldowns[type] = def.cooldown;
     const p = {
       id: this.plantId++, type, row, col, hp: def.hp, maxHp: def.hp,
-      t: 0, fireT: 0, armed: type !== 'potatomine', fusing: false, chewing: 0,
+      t: 0, fireT: 0, armed: type !== 'potatomine', fusing: false, chewing: 0, onBase,
     };
     this.grid[row][col] = p;
     this.plants.push(p);
-    this.emit('plant', { id: p.id, type, row, col });
+    this.emit('plant', { id: p.id, type, row, col, onBase });
     if (this.tutorial && !this.tutorial.done) {
       if (this.tutorial.step === 'plant_sunflower' && type === 'sunflower') {
         this.tutorial.step = 'plant_peashooter';
@@ -282,8 +347,8 @@ class Game {
     return s.value;
   }
 
-  spawnSun(x, y, z, fromSky, toss) {
-    const s = { id: this.sunId++, x, y, z, value: 25, life: 15, fromSky, fallTo: fromSky ? 0.4 : y };
+  spawnSun(x, y, z, fromSky, toss, value = 25) {
+    const s = { id: this.sunId++, x, y, z, value, life: 15, fromSky, fallTo: fromSky ? 0.4 : y };
     if (toss) {
       // 向日葵抛掷：向右前方抛物线飞出，落在本格或右隔一格内
       s.tossed = true;
@@ -305,8 +370,16 @@ class Game {
       speed: def.speed, raging: false, eating: null, slowT: 0,
       paperHp: def.paperHp || 0,
     };
+    /* 夜晚战场：概率从墓碑里钻出（原地出现，带钻出动画） */
+    let fromGrave = false;
+    const bf = BATTLEFIELDS[this.battlefield];
+    if (this.battlefield === 'night' && this.graves.length && this.rng() < (bf.graveSpawnChance || 0)) {
+      const g = this.graves[Math.floor(this.rng() * this.graves.length)];
+      z.row = g.row; z.x = g.col + 0.5;
+      fromGrave = true;
+    }
     this.zombies.push(z);
-    this.emit('zombieSpawned', { id: z.id, type, row });
+    this.emit('zombieSpawned', { id: z.id, type, row: z.row, fromGrave });
     return z;
   }
 
@@ -347,13 +420,15 @@ class Game {
       if (this.cardCooldowns[k] > 0) this.cardCooldowns[k] = Math.max(0, this.cardCooldowns[k] - dt);
     }
 
-    // 天降阳光
-    this.sunTimer -= dt;
-    if (this.sunTimer <= 0) {
-      this.sunTimer = this.level.skySunEvery * (0.8 + this.rng() * 0.4);
-      const col = Math.floor(this.rng() * GRID_COLS);
-      const row = Math.floor(this.rng() * GRID_ROWS);
-      this.spawnSun(col + 0.5, 7.5, row + 0.5, true);
+    // 天降阳光（夜晚战场没有天降阳光，只能靠植物生产）
+    if (BATTLEFIELDS[this.battlefield].skySun !== false) {
+      this.sunTimer -= dt;
+      if (this.sunTimer <= 0) {
+        this.sunTimer = this.level.skySunEvery * (0.8 + this.rng() * 0.4);
+        const col = Math.floor(this.rng() * GRID_COLS);
+        const row = Math.floor(this.rng() * GRID_ROWS);
+        this.spawnSun(col + 0.5, 7.5, row + 0.5, true);
+      }
     }
 
     // 阳光存活
@@ -422,13 +497,13 @@ class Game {
         this.emit('plantRemoved', { id: p.id, row: p.row, col: p.col, eaten: true });
         continue;
       }
-      if (p.type === 'sunflower') {
+      if (p.type === 'sunflower' || p.type === 'sunshroom') {
         p.fireT += dt;
         const every = p.fireT < def.firstSun ? def.firstSun : def.sunEvery;
         if (p.fireT >= def.sunEvery && p.t >= def.firstSun - 0.01) {
           if (p.fireT >= (p.nextSun || def.firstSun)) {
             p.nextSun = def.sunEvery;
-            this.spawnSun(p.col + 0.5, 1.2, p.row + 0.5, false, true);
+            this.spawnSun(p.col + 0.5, 1.2, p.row + 0.5, false, true, def.sunValue || 25);
             p.fireT = 0;
           }
         }
@@ -597,4 +672,4 @@ class Game {
   }
 }
 
-export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, GRID_ROWS, GRID_COLS, mulberry32 };
+export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, BATTLEFIELDS, GRID_ROWS, GRID_COLS, mulberry32 };
