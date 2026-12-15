@@ -485,6 +485,26 @@
       ],
       "mode": "单人",
       "featured": true
+    },
+    {
+      "num": 25,
+      "id": "horde-siege",
+      "name": "万人围城",
+      "creator": "jiaming",
+      "description": "上万敌军同屏围杀的海量射击：走位躲弹、火力全自动、杀敌升级三选一变强；极限同屏模式约2分钟逼近万人同屏，手机也流畅。",
+      "url": "games/horde-siege/index.html",
+      "cover": "nether",
+      "icon": "🔫",
+      "status": "open",
+      "genre": "生存射击",
+      "tags": [
+        "万人同屏",
+        "割草",
+        "升级构筑",
+        "Boss"
+      ],
+      "mode": "单人",
+      "featured": false
     }
   ]
 }

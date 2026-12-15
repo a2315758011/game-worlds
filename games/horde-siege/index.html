@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>万人围城</title>
+<style>
+  :root { --ui: 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0f16; font-family: var(--ui); }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: rgba(8, 12, 20, 0.82); color: #dfe7f5; z-index: 20; text-align: center;
+  }
+  .screen h1 { font-size: 42px; letter-spacing: 8px; color: #4be0d2; text-shadow: 0 0 24px #4be0d288; }
+  .screen .sub { color: #8fa3c0; font-size: 14px; }
+  .btn {
+    min-width: 150px; padding: 13px 30px; font-size: 18px; letter-spacing: 4px;
+    background: linear-gradient(180deg, #2ee6d6, #17a396); color: #04211e; border: none;
+    border-radius: 10px; cursor: pointer; font-weight: 700; box-shadow: 0 4px 18px #17a39655;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn.ghost { background: transparent; color: #8fa3c0; border: 1px solid #3a4a63; box-shadow: none; }
+  .opt { display: flex; gap: 8px; align-items: center; color: #8fa3c0; font-size: 14px; }
+  .opt input { width: 17px; height: 17px; accent-color: #2ee6d6; }
+  #best-line { color: #ffd23b; font-size: 14px; }
+  /* HUD */
+  #hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; display: none; color: #dfe7f5; }
+  .hud-top { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .bars { display: flex; gap: 8px; align-items: center; }
+  .bar { height: 14px; flex: 1; background: #00000088; border: 1px solid #ffffff22; border-radius: 7px; overflow: hidden; position: relative; }
+  #hp-bar { max-width: 240px; }
+  .bar i { display: block; height: 100%; border-radius: 7px; }
+  #hp-fill { background: linear-gradient(90deg, #ff5d7a, #ff8a5d); width: 100%; }
+  #xp-fill { background: linear-gradient(90deg, #4be0d2, #2e86e6); width: 0; }
+  #xp-bar { height: 8px; max-width: 260px; }
+  .hud-stats { display: flex; gap: 14px; font-size: 13px; color: #aebdd6; text-shadow: 0 1px 3px #000; }
+  .hud-stats b { color: #fff; }
+  #level { color: #ffd23b; font-weight: 700; }
+  #bossbar { display: none; max-width: 420px; margin: 0 auto; }
+  #bossbar .bar { height: 10px; }
+  #boss-fill { background: linear-gradient(90deg, #ff3b5c, #ff8a5d); width: 100%; }
+  .hud-btns { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 8px; pointer-events: auto; }
+  .icon-btn {
+    width: 42px; height: 42px; border-radius: 10px; border: 1px solid #ffffff33;
+    background: #0b0f16cc; color: #dfe7f5; font-size: 18px; cursor: pointer;
+    pointer-events: auto;
+  }
+  #kills-wrap { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); text-align: center; }
+  #kills-wrap .num { font-size: 26px; font-weight: 800; color: #fff; text-shadow: 0 0 12px #4be0d2aa; }
+  #kills-wrap .lbl { font-size: 11px; color: #8fa3c0; letter-spacing: 2px; }
+  #alive-chip { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #ffd23b; text-shadow: 0 1px 3px #000; }
+  #toast {
+    position: absolute; top: 38%; left: 50%; transform: translateX(-50%);
+    background: #0b0f16dd; border: 1px solid #4be0d255; color: #dfe7f5;
+    padding: 10px 22px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .4s;
+    pointer-events: none; white-space: nowrap;
+  }
+  /* 摇杆 */
+  #stick { position: absolute; width: 112px; height: 112px; border: 2px solid #ffffff33; border-radius: 50%; display: none; z-index: 15; pointer-events: none; }
+  #stick-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: #4be0d288; border: 2px solid #4be0d2; }
+  /* 升级三选一 */
+  #levelup-cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .card {
+    width: 150px; padding: 16px 10px; border-radius: 12px; border: 1px solid #4be0d255;
+    background: #101826; color: #dfe7f5; cursor: pointer; display: flex; flex-direction: column; gap: 6px; font-size: 14px;
+  }
+  .card b { color: #4be0d2; font-size: 16px; }
+  .card i { color: #8fa3c0; font-style: normal; font-size: 12px; }
+  .card:active { transform: scale(0.95); border-color: #4be0d2; }
+  #death-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 30px; font-size: 16px; }
+  #death-stats b { color: #ffd23b; font-size: 20px; }
+  @media (max-width: 600px) {
+    .screen h1 { font-size: 30px; letter-spacing: 5px; }
+    .card { width: 44%; }
+    #levelup-cards { gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="bars">
+      <div class="bar" id="hp-bar"><i id="hp-fill"></i></div>
+      <span id="hp-text" style="font-size:12px;min-width:64px;text-align:center">100/100</span>
+      <button class="icon-btn" id="btn-pause" title="暂停">⏸</button>
+      <button class="icon-btn" id="btn-fullscreen" title="全屏">⛶</button>
+    </div>
+    <div class="bars">
+      <div class="bar" id="xp-bar"><i id="xp-fill"></i></div>
+      <span id="level" style="font-size:13px">Lv.1</span>
+    </div>
+    <div id="bossbar"><div class="bar"><i id="boss-fill"></i></div></div>
+  </div>
+  <div id="kills-wrap"><div class="num" id="kills">0</div><div class="lbl">击杀 · <span id="time">0:00</span></div></div>
+  <div id="alive-chip">同屏敌人 <b id="alive">0</b></div>
+  <div id="toast"></div>
+</div>
+
+<div id="stick"><div id="stick-knob"></div></div>
+
+<div class="screen" id="screen-start" style="display:flex">
+  <h1>万人围城</h1>
+  <p class="sub">上万敌军同屏围杀 · 走位躲弹 · 火力全自动 · 边杀边变强</p>
+  <p id="best-line"></p>
+  <button class="btn" id="btn-start">开 始</button>
+  <div class="opt"><input type="checkbox" id="toggle-extreme" checked><label for="toggle-extreme">极限同屏模式（敌人更多更密）</label></div>
+  <div class="opt"><input type="checkbox" id="toggle-sfx-start" checked><label for="toggle-sfx-start">音效</label></div>
+  <p class="sub" style="max-width:420px">电脑：WASD/方向键移动 · 手机：左屏拖动摇杆 · 攻击自动锁定最近敌人</p>
+</div>
+
+<div class="screen" id="screen-levelup" style="display:none">
+  <h1 style="font-size:26px;letter-spacing:4px">升级！选一项强化</h1>
+  <div id="levelup-cards"></div>
+</div>
+
+<div class="screen" id="screen-pause" style="display:none">
+  <h1 style="font-size:26px">已暂停</h1>
+  <button class="btn" id="btn-resume">继续</button>
+  <button class="btn ghost" id="btn-quit">回主菜单</button>
+</div>
+
+<div class="screen" id="screen-death" style="display:none">
+  <h1 style="font-size:30px;color:#ff5d7a">你被围杀了</h1>
+  <div id="death-stats"></div>
+  <button class="btn" id="btn-restart">再来一局</button>
+</div>
+
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
