@@ -202,20 +202,34 @@ async function renderThumb(it) {
   const glb = await new Promise((ok, err) => { try { loader.parse(buf, '', ok, err); } catch (e) { err(e); } });
   const e = getEngine();
   const root = glb.scene;
-  const box = new hubDeps.THREE.Box3().setFromObject(root);
+  // Use a wrapper so centering also works when the GLTF scene has a
+  // translated/rotated/scaled root or nested node transforms.
+  const wrapper = new hubDeps.THREE.Group();
+  wrapper.add(root);
+  const box = new hubDeps.THREE.Box3().setFromObject(wrapper);
   if (box.isEmpty()) throw new Error('空模型');
-  const size = box.getSize(new hubDeps.THREE.Vector3());
-  const center = box.getCenter(new hubDeps.THREE.Vector3());
-  root.position.sub(center);
-  e.scene.add(root);
-  const maxD = Math.max(size.x, size.y, size.z) || 1;
-  const dist = maxD / (2 * Math.tan(19 * Math.PI / 180)) * 1.12;
-  e.camera.position.set(dist * .72, dist * .58, dist * .72);
+  const sphere = box.getBoundingSphere(new hubDeps.THREE.Sphere());
+  if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('模型尺寸无效');
+  wrapper.position.sub(sphere.center);
+  e.scene.add(wrapper);
+
+  // Fit the complete 3D bounding sphere, not only the longest axis.
+  // This prevents long, wide and diagonally oriented assets being clipped.
+  const halfVerticalFov = hubDeps.THREE.MathUtils.degToRad(e.camera.fov * .5);
+  const aspect = e.renderer.domElement.width / Math.max(1, e.renderer.domElement.height);
+  const halfHorizontalFov = Math.atan(Math.tan(halfVerticalFov) * aspect);
+  const limitingHalfFov = Math.min(halfVerticalFov, halfHorizontalFov);
+  const dist = sphere.radius / Math.sin(limitingHalfFov) * 1.2;
+  const viewDirection = new hubDeps.THREE.Vector3(1, .72, 1).normalize();
+  e.camera.position.copy(viewDirection.multiplyScalar(dist));
+  e.camera.near = Math.max(.001, dist / 1000);
+  e.camera.far = Math.max(2000, dist * 10);
+  e.camera.updateProjectionMatrix();
   e.camera.lookAt(0, 0, 0);
   e.renderer.render(e.scene, e.camera);
   let dataUrl;
   try { dataUrl = e.renderer.domElement.toDataURL('image/webp', .82); } catch (err) { dataUrl = e.renderer.domElement.toDataURL(); }
-  e.scene.remove(root);
+  e.scene.remove(wrapper);
   disposeTree(root);
   await cachePut(url, dataUrl);
   return dataUrl;
