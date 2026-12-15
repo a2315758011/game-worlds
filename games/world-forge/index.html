@@ -120,7 +120,7 @@
    <div class="group"><h4>悬崖与坡道 · 独立层级</h4><div class="toolrow" id="cliffTools"><button class="action" data-tool="cliffUp">抬高一层</button><button class="action" data-tool="cliffDown">降低一层</button><button class="action" data-tool="cliffLevel">统一层级</button><button class="action" data-tool="ramp">坡道</button><button class="action" data-tool="erase">橡皮擦</button></div><p class="sub">悬崖层级与平滑山坡分开；坡道用于连接不同高度的平台。</p></div>
    <div class="group"><h4>河流样条 · 独立水系</h4><div class="toolrow" id="riverTools"><button class="action" data-tool="river">绘制河流</button><button class="action" data-tool="riverErase">河流橡皮擦</button></div><div class="rowline" style="margin-top:8px"><label>河道宽度</label><input id="riverWidth" type="range" min="0.5" max="6" step="0.25" value="1.8"><b id="riverWidthLabel">1.80 格</b></div><div class="rowline"><label>河床深度</label><input id="riverDepth" type="range" min="0.08" max="0.65" step="0.01" value="0.28"><b id="riverDepthLabel">0.28</b></div><p class="sub">按住拖动绘制连续河道；河岸自动平滑，河床下切，水面按独立水域图层生成。单次拖动可撤销。</p></div>
    <div class="group"><h4>编辑操作</h4><div class="actions"><button class="action" id="undoBtn">撤销</button><button class="action" id="redoBtn">重做</button><button class="action" id="fillBtn">填充当前地形</button><button class="action" id="clearMapBtn">一键清空</button></div></div>
-   <div class="group"><h4>保存与生成</h4><div class="actions"><button class="action" id="saveMapBtn">保存绘板</button><button class="action" id="loadMapBtn">加载绘板</button><button class="action primary" id="applyMapBtn">应用地形到世界</button></div><p class="sub">绘板存档与游戏世界存档分开管理。应用前可反复修改。</p></div>
+   <div class="group"><h4>保存与生成</h4><div class="actions"><button class="action" id="saveMapBtn">保存绘板</button><button class="action" id="loadMapBtn">加载绘板</button><button class="action primary" id="applyMapBtn">应用地形到世界</button></div><p class="sub">一键清空会移除当前世界中玩家放置的建筑、方块和道具，并恢复默认草地；系统任务星晶、已获得资源及地图尺寸保留。</p></div>
    <div class="group"><h4>世界种子 · 复制给朋友或 AI</h4><textarea id="seedText" class="seedbox" placeholder="点击「生成种子」或粘贴 WF1. / WF2. 世界种子"></textarea><div class="actions" style="margin-top:7px"><button class="action" id="makeSeedBtn">生成种子</button><button class="action" id="copySeedBtn">复制种子</button><button class="action good" id="pasteSeedBtn">粘贴并加载</button></div><p class="sub">WF2 种子包含地图尺寸、地形类型、浮点高度、悬崖层级、坡道、建筑物坐标与方向；兼容旧 WF1 种子。</p></div>
   </div>
  </div>
@@ -513,7 +513,36 @@ $('#brushSize').oninput=e=>{brushSize=Number(e.target.value);$('#brushValue').te
 $('#resizeMap').onclick=()=>{const w=Math.max(5,Math.min(64,Number($('#mapW').value)||10)),h=Math.max(5,Math.min(64,Number($('#mapH').value)||10));recordUndo();const oldW=draftW,oldH=draftH,old=draftCells,oldField=draftHeightField;draftW=w;draftH=h;draftCells=Array.from({length:w*h},(_,i)=>{const x=i%w,z=Math.floor(i/w);return x<oldW&&z<oldH?old[z*oldW+x]:{type:0,h:4,cliff:0,ramp:false}});draftHeightField=resizeHeightField(oldField,oldW,oldH,w,h);draftWaterField=resizeWaterField(draftWaterField,oldW,oldH,w,h);drawEditor();toast('绘板尺寸已调整为 '+w+' × '+h)};
 $('#undoBtn').onclick=()=>{if(!undoStack.length)return;redoStack.push(cloneHistory());restoreHistory(undoStack.pop())};$('#redoBtn').onclick=()=>{if(!redoStack.length)return;undoStack.push(cloneHistory());restoreHistory(redoStack.pop())};
 $('#fillBtn').onclick=()=>{recordUndo();draftCells.forEach((c,i)=>{if(brushType===1||c.type===1){const x=i%draftW,z=Math.floor(i/draftW);for(let sy=0;sy<HEIGHT_RES;sy++)for(let sx=0;sx<HEIGHT_RES;sx++)draftWaterField[(z*HEIGHT_RES+sy)*draftW*HEIGHT_RES+x*HEIGHT_RES+sx]=brushType===1?1:0}c.type=brushType});drawEditor()};
-$('#clearMapBtn').onclick=()=>{recordUndo();draftCells=Array.from({length:draftW*draftH},()=>({type:0,h:4,cliff:0,ramp:false}));draftHeightField=new Float32Array(draftW*HEIGHT_RES*draftH*HEIGHT_RES);draftHeightField.fill(4);draftWaterField=new Float32Array(draftW*HEIGHT_RES*draftH*HEIGHT_RES);drawEditor();toast('地形已一键清空：恢复草地与4层默认高度')};
+$('#clearMapBtn').onclick=()=>{
+ const placedObjects=objects.filter(o=>o.userData.editable&&!o.userData.collectible);
+ placedObjects.forEach(o=>scene.remove(o));
+ objects=objects.filter(o=>!placedObjects.includes(o));
+
+ // Clear the live world and the editor draft together so the map cannot
+ // appear empty in the editor while old terrain or placed blocks remain in 3D.
+ cells=Array.from({length:mapW*mapH},()=>({type:0,h:4,cliff:0,ramp:false}));
+ heightField=new Float32Array(mapW*HEIGHT_RES*mapH*HEIGHT_RES);
+ heightField.fill(4);
+ waterField=new Float32Array(mapW*HEIGHT_RES*mapH*HEIGHT_RES);
+ draftW=mapW;
+ draftH=mapH;
+ draftCells=cells.map(c=>({type:c.type,h:c.h,cliff:c.cliff,ramp:c.ramp}));
+ draftHeightField=heightField.slice();
+ draftWaterField=waterField.slice();
+
+ // Old terrain-only undo snapshots must not reapply a draft that no longer
+ // matches the cleared live world.
+ undoStack=[];
+ redoStack=[];
+ lastPaintCell='';
+ lastRiverPoint=null;
+ buildTerrain();
+ placePlayerAtSpawn();
+ updateQuest();
+ drawEditor();
+ saveWorld(false);
+ toast('已清空地图：移除 '+placedObjects.length+' 个玩家放置物，地形恢复默认草地');
+};
 $('#saveMapBtn').onclick=()=>{localStorage.setItem('world-forge-map-design',JSON.stringify({w:draftW,h:draftH,cells:draftCells,hf:encodeHeightField(draftHeightField,draftW,draftH),wf:encodeWaterField(draftWaterField,draftW,draftH),rd:riverDepth,hr:HEIGHT_RES}));toast('绘板设计已保存')};
 $('#loadMapBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('world-forge-map-design')||'null');if(!d||!Number.isInteger(d.w)||!Number.isInteger(d.h)||d.w<5||d.h<5||d.w>64||d.h>64||!Array.isArray(d.cells)||d.cells.length!==d.w*d.h)throw new Error('绘板存档无效或不存在');draftW=d.w;draftH=d.h;draftCells=d.cells.map(c=>({type:Math.max(0,Math.min(4,Number(c.type)|0)),h:THREE.MathUtils.clamp(Number.isFinite(Number(c.h))?Number(c.h):1,0,8),cliff:Math.max(0,Math.min(4,Number(c.cliff)||0)),ramp:!!c.ramp}));draftHeightField=d.hf?decodeHeightField(d.hf,d.w,d.h):makeHeightField(draftCells,d.w,d.h);draftWaterField=d.wf?decodeWaterField(d.wf,d.w,d.h):makeWaterField(draftCells,d.w,d.h);riverDepth=THREE.MathUtils.clamp(Number(d.rd)||.28,.08,.65);undoStack=[];redoStack=[];drawEditor();toast('绘板设计已加载')}catch(e){toast(e.message)}};
 $('#applyMapBtn').onclick=()=>{mapW=draftW;mapH=draftH;cells=draftCells.map(c=>({type:c.type,h:c.h,cliff:c.cliff||0,ramp:!!c.ramp}));heightField=draftHeightField.slice();waterField=draftWaterField.slice();buildTerrain();for(const o of objects){o.position.x=THREE.MathUtils.clamp(o.position.x,-mapW/2+.6,mapW/2-.6);o.position.z=THREE.MathUtils.clamp(o.position.z,-mapH/2+.6,mapH/2-.6);o.position.y=terrainHeightAt(o.position.x,o.position.z)}placePlayerAtSpawn();updateCount();saveWorld(false);$('#editorModal').classList.remove('open');toast('手绘地形已应用到 3D 世界')};
