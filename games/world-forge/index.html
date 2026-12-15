@@ -144,6 +144,9 @@
  <div class="actions"><button class="action primary" id="savePart">保存零件</button><button class="action" id="clearPart">清除定义</button></div>
  <p class="sub" style="margin-top:8px">用法：创造模式准星对准已放置的物体，按 P 或点顶部「零件」打开本面板；保存后进入探索模式，走近按 E 砍伐 / 开采 / 拾取，血量归零后消失并掉落资源。零件定义随世界存档与种子一起保存。</p>
 </div></div>
+<script>
+(function(){var b=document.getElementById('enterBtn');if(!b)return;var t=b.textContent;b.textContent='资源加载中…';window.__wfEnterReady=false;b.addEventListener('click',function(){if(!window.__wfEnterReady){b.textContent='还在加载，请稍候…';setTimeout(function(){if(!window.__wfEnterReady)b.textContent='资源加载中…';},1600)}});window.__wfEnterGo=function(){window.__wfEnterReady=true;b.textContent=t}})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { RGBELoader } from './vendor/RGBELoader.js';
@@ -603,6 +606,7 @@ if(!flying){velY-=18*dt;player.position.y+=velY*dt;if(player.position.y<floor){p
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 buildTerrain();loadWorldPBR();loadRiverbankPBR();loadCliffRockPBR();loadHeroTreeAsset();loadPebbleClusterAsset();loadQuick();updateCount();drawQuick();drawDrawer();loadSaved();updateQuest();
 $('#enterBtn').onclick=()=>{started=true;$('#start').classList.add('hidden');toast('欢迎来到你的世界，开始创造吧')};
+if(window.__wfEnterGo)window.__wfEnterGo();
 animate();
 </script>
 </body>
