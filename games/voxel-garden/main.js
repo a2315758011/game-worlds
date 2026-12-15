@@ -2555,9 +2555,9 @@ function animate() {
   /* 豌豆（对象池回收） */
   for (let i = entities.peas.length - 1; i >= 0; i--) {
     const pe = entities.peas[i];
-    const live = game.projectiles.includes(pe.ref);
+    const live = game.projectiles.find(p => p.id === pe.ref.id); // peaShot 事件里是快照副本，位置须按 id 回查逻辑层实时坐标
     if (!live) { releasePeaModel(pe.model, pe.ref.slow); entities.peas.splice(i, 1); continue; }
-    pe.model.position.x = pe.ref.x;
+    pe.model.position.x = live.x;
   }
 
   /* 割草机 */
@@ -2697,6 +2697,7 @@ window.__vg = {
   get game() { return game; },
   get entities() { return entities; },
   get camera() { return camera; },
+  get scene() { return scene; },
   view, fitCamera,
   startGame,
   selectCard,
