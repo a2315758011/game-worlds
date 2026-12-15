@@ -1,7 +1,5 @@
 import { resolveHubAssetPath } from './asset-path-core.mjs';
 
-import { resolveHubAssetPath } from './asset-path-core.mjs';
-
 const HUB_BASE = 'https://raw.githubusercontent.com/a2315758011/game-assets/main';
 const HUB_FALLBACK = 'https://cdn.jsdelivr.net/gh/a2315758011/game-assets@main';
 const LS_KEY = 'gw3d_hub_key';
