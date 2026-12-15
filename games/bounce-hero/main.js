@@ -2218,6 +2218,15 @@ function qmStart(mode) {
   if (G.screen !== 'menu') return;
   toast(mode === 'coop' ? '⚡ 正在匹配队友，最多等 7 秒…' : '⚡ 正在匹配对手，最多等 7 秒…', 2600);
   let matched = false, client = null;
+  // 匹配倒计时：状态栏实时显示剩余秒数（2026-12-15 用户要求补上匹配时间）
+  const qmStatusEl = mode === 'coop' ? $('coopStatus') : $('mpStatus');
+  let qmRemain = Math.round(QM_WAIT_MS / 1000);
+  qmStatusEl.textContent = `⚡ 匹配中… 剩余 ${qmRemain} 秒`;
+  const qmTick = setInterval(() => {
+    if (matched) { clearInterval(qmTick); return; }
+    qmRemain--;
+    if (qmRemain > 0) qmStatusEl.textContent = `⚡ 匹配中… 剩余 ${qmRemain} 秒`;
+  }, 1000);
   const lobbyMsg = (msg) => {
     if (msg.from === MY_ID || matched) return;
     if (msg.t === 'qm' && msg.mode === mode) {
@@ -2232,7 +2241,9 @@ function qmStart(mode) {
     try { c.publish('bhero/' + QM_LOBBY, JSON.stringify({ t: 'qm', from: MY_ID, mode })); } catch (e) {}
   }).catch(() => { client = null; });
   setTimeout(() => {
+    clearInterval(qmTick);
     if (matched) return;
+    qmStatusEl.textContent = '没等到真人，转人机对战…';
     try { client && client.end(true); } catch (e) {}
     if (mode === 'coop') startBotCoop(); else startBotMatch();
   }, QM_WAIT_MS);
@@ -2240,6 +2251,8 @@ function qmStart(mode) {
 function qmHost(lobbyClient, peerId, mode) {
   // 字典序小者当房主：建房→大厅广播房间码→对方 join 后走既有开局流程
   const room = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const hostStatusEl = mode === 'coop' ? $('coopStatus') : $('mpStatus');
+  hostStatusEl.textContent = `已匹配！建房 ${room}，等待对手进入…`;
   mpConnect(room, mpOnMsg).then(roomClient => {
     G.mp = mode === 'coop'
       ? { ...freshMp(), on: true, room, isHost: true, client: roomClient, coop: true, coopMap: COOP_MAP }
@@ -2262,6 +2275,7 @@ function qmJoin(room, mode) {
   mpConnect(room, mpOnMsg).then(client => {
     G.mp = { ...freshMp(), on: true, room, client };
     mpSend({ t: 'join' });
+    (mode === 'coop' ? $('coopStatus') : $('mpStatus')).textContent = `已匹配！加入房间 ${room}`;
     toast(mode === 'coop' ? '⚡ 匹配到队友！' : '⚡ 匹配到对手！', 1800);
   }).catch(() => { if (mode === 'coop') startBotCoop(); else startBotMatch(); });
 }

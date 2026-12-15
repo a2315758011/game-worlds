@@ -38,17 +38,21 @@ await page.waitForFunction(() => document.querySelector('#hudWave').textContent.
 ok(true, `第1波开始（HUD=${await page.textContent('#hudWave')}）`);
 // 三选一强化（2026-12-06 P0）：弹窗出现就自动点第一张，不卡波次与失败结算
 // 遗物/进化弹窗（2026-12-06 P1）同理自动点第一张
-await page.evaluate(() => {
-  setInterval(() => {
-    for (const [ovSel, cardSel] of [['#upgradeOv', '.upCard'], ['#relicOv', '.upCard'], ['#evoOv', '.upCard']]) {
-      const ov = document.querySelector(ovSel);
-      if (ov && !ov.classList.contains('hide')) {
-        const c = document.querySelector(cardSel);
-        if (c) c.click();
+// 2026-12-15：抽成函数，后续段落 page.goto 重载后需重装（定时器随页面刷新失效）
+async function installAutoPick() {
+  await page.evaluate(() => {
+    setInterval(() => {
+      for (const [ovSel, cardSel] of [['#upgradeOv', '.upCard'], ['#relicOv', '.upCard'], ['#evoOv', '.upCard']]) {
+        const ov = document.querySelector(ovSel);
+        if (ov && !ov.classList.contains('hide')) {
+          const c = document.querySelector(cardSel);
+          if (c) c.click();
+        }
       }
-    }
-  }, 400);
-});
+    }, 400);
+  });
+}
+await installAutoPick();
 
 // ---------- 3. 抽卡（空场自动上场） ----------
 const gold0 = Number(await page.textContent('#hudGold'));
@@ -126,6 +130,7 @@ if (mapJson) {
 // ---------- 9. 1V1快速匹配：无MQTT环境7秒后降级人机（2026-12-12） ----------
 {
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await installAutoPick();
   await page.waitForSelector('#mpModeCard', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(1200);
   // 屏蔽 mqtt 组件：mpConnect 立即拒绝，走「7秒没人→人机」降级路径，测试不依赖外网
@@ -134,9 +139,10 @@ if (mapJson) {
   await page.click('#mpQuickBtn');
   await page.waitForFunction(() => window.__G && window.__G.screen === 'playing' && window.__G.mp.bot, null, { timeout: 20000 });
   ok(true, '快速对战7秒无人匹配→自动进入人机对战');
-  await page.waitForFunction(() => window.__G.wave >= 1 && window.__G.mp.oppLife !== null && window.__G.mp.oppLife < 15, null, { timeout: 20000 });
+  // 2026-12-14起人机AI变强（deck-aware/可合并升级），前几波不再漏怪，约第5波才首次掉血：等待窗口放宽到180s
+  await page.waitForFunction(() => window.__G.wave >= 1 && window.__G.mp.oppLife !== null && window.__G.mp.oppLife < 15, null, { timeout: 180000 });
   const botLife1 = await page.evaluate(() => window.__G.mp.oppLife);
-  ok(botLife1 >= 13 && botLife1 <= 14, `人机第1波同步掉血（人机生命=${botLife1}，应为13~14）`);
+  ok(botLife1 >= 0 && botLife1 < 15, `人机漏怪同步掉血（人机生命=${botLife1}，应<15）`);
   const oppHud = (await page.textContent('#hudOpp')).trim();
   ok(oppHud.length > 0 && oppHud !== '-', `对手HUD芯片显示人机生命（HUD=${oppHud}）`);
 }
@@ -144,6 +150,7 @@ if (mapJson) {
 // ---------- 10. 1V1建房无人加入→转人机对战（2026-12-12） ----------
 {
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await installAutoPick();
   await page.waitForSelector('#mpModeCard', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(1200);
   await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
@@ -156,6 +163,7 @@ if (mapJson) {
 // ---------- 11. 合作建房无人加入→人机队友（2026-12-12） ----------
 {
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await installAutoPick();
   await page.waitForSelector('#coopCreateBtn', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(1200);
   await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
@@ -172,6 +180,7 @@ if (mapJson) {
 // ---------- 12. 合作快速匹配按钮→无人转人机队友（2026-12-12） ----------
 {
   await page.goto(`${BASE}/index.html?debug=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await installAutoPick();
   await page.waitForTimeout(1200);
   await page.evaluate(() => { try { window.mqtt = undefined; } catch (e) {} });
   await page.click('#coopCreateBtn');
