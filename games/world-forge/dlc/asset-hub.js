@@ -26,7 +26,8 @@ let ownedIds = new Set();
 let shown = 0;
 let filterText = '';
 let hubTab = 'all'; // all | hist | fav
-let hubKinds = new Set(); // 已选分类，空 = 全部
+let hubKinds = new Set(); // 已选原始 kind，空 = 全部
+let hubKindGroup = ''; // 左侧导航的归并分类
 let sortMode = 'id'; // id | name
 let io = null;
 
@@ -288,11 +289,22 @@ function kinds() {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
 
+function classifyHubKind(kind) {
+  const k = String(kind || '其他');
+  if (/(方块|积木|地形|砖块|石块)/.test(k)) return '方块';
+  if (/(建筑|家具|城市|村|聚落|小镇|宫殿|园林|港湾|长屋|街市|基地|神庙|风车)/.test(k)) return '建筑';
+  if (/(动物|生物|怪物|宠物|昆虫|飞禽|水生|古生物|恐龙|龙类|兽人|僵尸|敌军|植物|树木|森林|沼泽)/.test(k)) return '自然';
+  if (/(特效|光效|子弹|炮弹|箭矢|弹匣|投掷物|弓)/.test(k)) return '其他';
+  if (/^3D|模型|角色/.test(k)) return '模型';
+  return '其他';
+}
+
 function visibleItems() {
   if (hubTab === 'hist') return itemsByIds(lsIds(LS_HIST));
   if (hubTab === 'fav') return itemsByIds(lsIds(LS_FAV));
   let list = regItems || [];
-  if (hubKinds.size) list = list.filter(it => hubKinds.has(it.kind || '其他'));
+  if (hubKindGroup) list = list.filter(it => classifyHubKind(it.kind || '其他') === hubKindGroup);
+  else if (hubKinds.size) list = list.filter(it => hubKinds.has(it.kind || '其他'));
   const t = filterText.trim().toLowerCase();
   if (t) list = list.filter(it => (it.name || '').toLowerCase().includes(t) || String(it.asset_id).includes(t) || (it.pack || '').toLowerCase().includes(t));
   if (sortMode === 'name') list = [...list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh'));
@@ -333,11 +345,11 @@ function renderGrid(root) {
   kindPanel.id = 'hubKindPanel';
   kindPanel.style.cssText = 'display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#fffdf5;border:1.5px solid #d8a24e;border-radius:10px;box-shadow:0 6px 16px rgba(93,58,18,.18);max-height:230px;overflow-y:auto;padding:4px';
   wrap.append(kindBtn, kindPanel);
-  const kindLabel = () => hubKinds.size ? (hubKinds.size <= 2 ? [...hubKinds].join('、') : '已选 ' + hubKinds.size + ' 类') : '全部';
-  const paintKindBtn = () => { kindBtn.textContent = '🏷 分类：' + kindLabel() + ' ▾'; if (hubKinds.size) { kindBtn.style.background = '#f4ca62'; kindBtn.style.fontWeight = '700'; } else { kindBtn.style.background = '#fff7e6'; kindBtn.style.fontWeight = '400'; } };
+  const kindLabel = () => hubKindGroup || (hubKinds.size ? (hubKinds.size <= 2 ? [...hubKinds].join('、') : '已选 ' + hubKinds.size + ' 类') : '全部');
+  const paintKindBtn = () => { kindBtn.textContent = '🏷 分类：' + kindLabel() + ' ▾'; if (hubKinds.size || hubKindGroup) { kindBtn.style.background = '#f4ca62'; kindBtn.style.fontWeight = '700'; } else { kindBtn.style.background = '#fff7e6'; kindBtn.style.fontWeight = '400'; } };
   const paintKindPanel = () => {
     kindPanel.querySelectorAll('[data-kind]').forEach(r => {
-      const on = r.dataset.kind === '__all__' ? !hubKinds.size : hubKinds.has(r.dataset.kind);
+      const on = r.dataset.kind === '__all__' ? (!hubKinds.size && !hubKindGroup) : (hubKindGroup ? classifyHubKind(r.dataset.kind) === hubKindGroup : hubKinds.has(r.dataset.kind));
       r.style.background = on ? '#f4ca62' : 'transparent';
       r.style.fontWeight = on ? '700' : '400';
       r.querySelector('.hkCheck').textContent = on ? '✓' : '';
@@ -345,8 +357,8 @@ function renderGrid(root) {
   };
   const refreshKindFilter = () => { shown = 0; const g = root.querySelector('#hubGrid'); if (g) g.innerHTML = ''; appendCards(root); };
   const toggleKind = k => {
-    if (k === '__all__') hubKinds.clear();
-    else hubKinds.has(k) ? hubKinds.delete(k) : hubKinds.add(k);
+    if (k === '__all__') { hubKinds.clear(); hubKindGroup = ''; }
+    else { hubKindGroup = ''; hubKinds.has(k) ? hubKinds.delete(k) : hubKinds.add(k); }
     paintKindBtn(); buildKindPanel(); paintKindPanel(); refreshKindFilter();
   };
   const mkKindRow = (k, n) => {
@@ -364,7 +376,7 @@ function renderGrid(root) {
     const rows = ['__all__', ...kinds()].sort((a, b) => {
       if (a === '__all__') return -1;
       if (b === '__all__') return 1;
-      const sa = hubKinds.has(a) ? 0 : 1, sb = hubKinds.has(b) ? 0 : 1;
+      const sa = (hubKindGroup ? classifyHubKind(a) === hubKindGroup : hubKinds.has(a)) ? 0 : 1, sb = (hubKindGroup ? classifyHubKind(b) === hubKindGroup : hubKinds.has(b)) ? 0 : 1;
       if (sa !== sb) return sa - sb;
       return (counts.get(b) || 0) - (counts.get(a) || 0);
     });
@@ -487,8 +499,8 @@ export function hubRender() {
   if (!isUnlocked()) renderUnlock(root);
   else renderGrid(root);
 }
-export function hubSetView(view) { hubTab = ['all','hist','fav'].includes(view) ? view : 'all'; if (hubDeps && isUnlocked()) renderGrid(hubDeps.root); }
-export function hubSetKind(kind) { hubKinds.clear(); if (kind && kind !== '全部') hubKinds.add(String(kind)); hubTab = 'all'; if (hubDeps && isUnlocked()) renderGrid(hubDeps.root); }
+export function hubSetView(view) { hubTab = ['all','hist','fav'].includes(view) ? view : 'all'; if (hubTab === 'all') { hubKinds.clear(); hubKindGroup = ''; } if (hubDeps && isUnlocked()) renderGrid(hubDeps.root); }
+export function hubSetKind(kind) { const value = String(kind || ''); hubKinds.clear(); hubKindGroup = ['模型','方块','建筑','自然','其他'].includes(value) ? value : ''; if (value && value !== '全部' && !hubKindGroup) hubKinds.add(value); hubTab = 'all'; if (hubDeps && isUnlocked()) renderGrid(hubDeps.root); }
 export function hubSort() {
   sortMode = sortMode === 'id' ? 'name' : 'id';
   if (hubDeps && isUnlocked()) renderGrid(hubDeps.root);
