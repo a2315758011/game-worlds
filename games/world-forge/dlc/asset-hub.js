@@ -19,7 +19,9 @@ const HIST_MAX = 60;
 const PAGE = 60; // 每次追加的卡片数，滚动到底自动补
 
 let hubDeps = null;
+const LS_REG = 'gw3d_hub_registry'; // 清单本机缓存：秒开网格，后台刷新
 let regItems = null;
+let regLoaded = null;
 let ownedIds = new Set();
 let shown = 0;
 let filterText = '';
@@ -59,14 +61,40 @@ async function fetchHub(path) {
 }
 function hubPath(it) { return it.pack_dir ? 'packs/' + it.pack_dir + '/' + it.file : it.file; }
 
-async function loadRegistry() {
-  if (regItems) return regItems;
+async function fetchRegistryItems() {
   const r = await fetchHub('packs/registry.json');
   const d = await r.json();
   const items = (d && d.items || []).filter(it => /\.glb$/i.test(it.file || ''));
   if (!items.length) throw new Error('编号库为空');
-  regItems = items;
   return items;
+}
+function readRegCache() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_REG));
+    if (o && Array.isArray(o.items) && o.items.length) return o;
+  } catch (e) {}
+  return null;
+}
+function saveRegCache(items) { try { localStorage.setItem(LS_REG, JSON.stringify({ t: Date.now(), items })); } catch (e) {} }
+
+// 清单加载：有本机缓存先秒出，后台拉最新，有变化才重渲染；拉取失败不影响使用
+function loadRegistry() {
+  if (regItems) return Promise.resolve(regItems);
+  if (regLoaded) return regLoaded;
+  const cached = readRegCache();
+  if (cached) {
+    regItems = cached.items;
+    regLoaded = Promise.resolve(regItems);
+    fetchRegistryItems().then(items => {
+      const changed = JSON.stringify(items) !== JSON.stringify(cached.items);
+      regItems = items;
+      saveRegCache(items);
+      if (changed && hubDeps && hubDeps.root && hubDeps.root.isConnected) renderGrid(hubDeps.root);
+    }).catch(() => {});
+    return regLoaded;
+  }
+  regLoaded = fetchRegistryItems().then(items => { regItems = items; saveRegCache(items); return items; });
+  return regLoaded;
 }
 
 // ---------- 秘钥（与游戏2同表 hub/access.json、同本机键） ----------
@@ -77,17 +105,10 @@ async function loadKeys() {
 }
 function isUnlocked() { try { return !!localStorage.getItem(LS_KEY); } catch (e) { return false; } }
 
-// ---------- 共享缓存层（hub/gw-cache.js，素材博物馆页与各游戏同一份） ----------
-let gwCacheP = null;
-export function loadGwCache() {
-  if (gwCacheP) return gwCacheP;
-  gwCacheP = fetchHub('hub/gw-cache.js')
-    .then(r => r.text())
-    .then(t => import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' }))))
-    .then(m => m.gwCache || null)
-    .catch(() => null);
-  return gwCacheP;
-}
+// ---------- 共享缓存层（本地 vendor 的 dlc/gw-cache.js，与素材博物馆页同一实现同一存储） ----------
+// 不再从远端拉缓存层代码：raw.githubusercontent 不稳时会导致模型缓存整层失效
+import { gwCache as gwCacheShared } from './gw-cache.js';
+export function loadGwCache() { return Promise.resolve(gwCacheShared || null); }
 
 // 模型字节：共享缓存 → 主路 → 兜底；取到后自动入缓存（供游戏侧放置加载复用）
 export async function hubFetchGLB(it) {
@@ -122,7 +143,19 @@ function getEngine() {
   return engine;
 }
 function getLoader() {
-  if (!loaderP) loaderP = import('../vendor/GLTFLoader.js').then(m => new m.GLTFLoader());
+  if (!loaderP) loaderP = Promise.all([
+    import('../vendor/GLTFLoader.js'),
+    import('../vendor/DRACOLoader.js'),
+    import('../vendor/meshopt_decoder.module.js')
+  ]).then(([m, dracoMod, meshoptMod]) => {
+    const loader = new m.GLTFLoader();
+    // DRACO/Meshopt 压缩模型不配解码器会解析失败，缩略图永远进不了缓存、每次打开都重试
+    const draco = new dracoMod.DRACOLoader();
+    draco.setDecoderPath('./vendor/draco/'); // 相对页面（index.html）解析，不是相对本模块
+    loader.setDRACOLoader(draco);
+    loader.setMeshoptDecoder(meshoptMod.MeshoptDecoder);
+    return loader;
+  });
   return loaderP;
 }
 const thumbCache = new Map();
@@ -199,6 +232,7 @@ function pumpThumb() {
   while (thumbActive < 2 && thumbQueue.size) {
     const [it, img] = thumbQueue.entries().next().value;
     thumbQueue.delete(it);
+    if (!img.isConnected) continue; // 面板已重渲染，跳过失效卡片，别占并发坑位
     thumbActive++;
     renderThumb(it)
       .then(u => { if (img.isConnected) img.src = u; })
@@ -261,6 +295,7 @@ function paintTabs(root) {
 
 function renderGrid(root) {
   shown = 0;
+  thumbQueue.clear(); // 重渲染后旧队列全部失效，立即清空让位给可见卡片
   root.innerHTML = '<input id="hubFilter" type="text" placeholder="搜名字 / 编号 / 资源包" style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1.5px solid #d8a24e;font-size:12px;margin-bottom:8px;background:#fff7e6;color:#5d3a12">'
     + '<div id="hubTabs" style="display:flex;gap:6px;margin-bottom:6px">'
     + '<button type="button" data-tab="hist" style="flex:1;padding:5px 0;border-radius:8px;font-size:12px;cursor:pointer;border:1.5px solid #d8a24e">🕘 历史</button>'
