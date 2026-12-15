@@ -1787,6 +1787,7 @@ let game = null;
 let selectedCard = null;
 let shovelMode = false;
 let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
+let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
 let stats = { bestWave: 0, wins: 0, kills: 0 };
@@ -2380,6 +2381,16 @@ $('btn-pause-restart').addEventListener('click', () => {
   saveStore.clearRun();
   startGame(false);
 });
+// 回主菜单：保留残局，回开始面板可「继续上局」
+$('btn-pause-menu').addEventListener('click', () => {
+  sfx.click();
+  paused = false;
+  inMenu = true;
+  saveRun();
+  if (bgm) bgm.stopBGM();
+  $('pause-panel').style.display = 'none';
+  showStartPanel();
+});
 
 // 相机键：点一下锁定视角（🔒），再点一下恢复自由拖动（🎥）
 function syncCamBtn() {
@@ -2449,6 +2460,8 @@ syncFsBtn();
 
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
+  // P 键快捷暂停/继续（电脑端顺手）
+  if ((e.key === 'p' || e.key === 'P') && game && game.state === 'playing') { paused ? resumeGame() : pauseGame(); }
 });
 
 window.addEventListener('resize', () => {
@@ -2483,9 +2496,15 @@ function updateHUD() {
 /* ---- 开始 / 结算 ---- */
 function startGame(resume, levelIndex) {
   overlay.style.display = 'none';
+  inMenu = false; // 离开菜单，逻辑恢复步进
   /* 3号窗：进入战斗即开动态BGM（用户手势上下文内，符合自动播放策略） */
   const b = ensureBGM();
   if (b) b.startBGM().catch(() => { /* 音频被浏览器拦截时静默降级 */ });
+  // 开场过渡：准备迎战横幅，给玩家1.6秒布防缓冲提示
+  const bb = $('wave-banner');
+  bb.textContent = '准备迎战！';
+  bb.style.opacity = '1';
+  bannerT = 1.6;
   // 清场
   for (const e of entities.plants.values()) releaseVoxelModel('plants', e.data.type, e.model);
   for (const e of entities.zombies.values()) releaseVoxelModel('zombies', e.data.type, e.model);
@@ -2625,6 +2644,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 
 /* ---- 开始面板 ---- */
 function showStartPanel() {
+  inMenu = true; // 停在菜单：残局逻辑冻结，继续上局时再恢复
   const hasRun = !!saveStore.loadRun();
   if (!hasRun) currentLevel = Math.min(getUnlockedLevel() - 1, LEVELS.length - 1); // 无进行中存档时从最新解锁关开始
   overlay.style.display = 'flex';
@@ -2758,7 +2778,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.1);
 
   if (game) {
-    if (game.state === 'playing' && !paused) {
+    if (game.state === 'playing' && !paused && !inMenu) {
       accumulator += dt * SPEED_MULT;
       while (accumulator >= FIXED_STEP) { game.step(FIXED_STEP); accumulator -= FIXED_STEP; }
       hudT += dt;
