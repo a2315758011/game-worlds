@@ -289,7 +289,7 @@ function kinds() {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
 
-function classifyHubKind(kind) {
+export function classifyHubKind(kind) {
   const k = String(kind || '其他');
   if (/(方块|积木|地形|砖块|石块)/.test(k)) return '方块';
   if (/(建筑|家具|城市|村|聚落|小镇|宫殿|园林|港湾|长屋|街市|基地|神庙|风车)/.test(k)) return '建筑';
