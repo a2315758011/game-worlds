@@ -1,3 +1,5 @@
+import { resolveHubAssetPath } from './asset-path-core.mjs';
+
 // dlc/asset-hub.js — 素材仓库通用接入组件（照抄游戏2样板 games/procedural-3d/dlc/asset-hub.js）
 // 数据源、共享缓存、秘钥、历史/收藏、缩略图引擎与游戏2完全一致；外壳换成造物世界的迷你世界风面板。
 // 用法：
@@ -60,7 +62,7 @@ async function fetchHub(path) {
   if (!r2.ok) throw new Error('中央仓库连接失败');
   return r2;
 }
-function hubPath(it) { return it.pack_dir ? 'packs/' + it.pack_dir + '/' + it.file : it.file; }
+function hubPath(it) { return resolveHubAssetPath(it); }
 
 async function fetchRegistryItems() {
   const r = await fetchHub('packs/registry.json');
@@ -197,7 +199,7 @@ async function renderThumb(it) {
   const url = HUB_BASE + '/' + hubPath(it);
   // Bump this key whenever thumbnail framing/rendering changes. Old snapshots
   // must not bypass the updated camera-fitting algorithm.
-  const thumbCacheKey = url + '?__gw_thumb=fit-v3';
+  const thumbCacheKey = url + '?__gw_thumb=fit-v4';
   const hit = await cacheGet(thumbCacheKey);
   if (hit) return hit;
   let buf;
