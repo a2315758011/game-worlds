@@ -355,6 +355,39 @@ section('关卡扩展');
   ok(LEVELS[9].waves.length > LEVELS[0].waves.length, '第10关波数多于第1关（难度递增）');
 }
 
+/* ---------- 每关组合/节奏/难度曲线 ---------- */
+section('关卡节奏与难度曲线');
+{
+  const threat = (lv) => lv.waves.reduce((s, w) => s + w.zombies.reduce((t, z) => {
+    const d = ZOMBIES[z.type]; return t + d.hp + (d.paperHp || 0);
+  }, 0), 0);
+  const bigDensity = (lv) => {
+    const big = lv.waves[lv.waves.length - 1];
+    return big.zombies.length / big.zombies[big.zombies.length - 1].delay;
+  };
+  for (let i = 0; i < LEVELS.length; i++) {
+    const lv = LEVELS[i];
+    ok(Number.isFinite(lv.firstDelay) && Number.isFinite(lv.waveBreak), `${lv.name}有独立节奏参数`);
+    if (i > 0) {
+      ok(lv.firstDelay <= LEVELS[i - 1].firstDelay, `${lv.name}开局准备不比上一关长`);
+      ok(lv.waveBreak <= LEVELS[i - 1].waveBreak, `${lv.name}波间喘息不比上一关长`);
+    }
+    if (i > 0) ok(threat(lv) > threat(LEVELS[i - 1]), `${lv.name}总威胁高于${LEVELS[i - 1].name}（曲线无倒退）`);
+    if (i >= 6) ok(bigDensity(lv) > bigDensity(LEVELS[i - 1]), `${lv.name}末波大潮比上一关更密`);
+  }
+  ok(threat(LEVELS[9]) / threat(LEVELS[8]) >= 1.1, '第10关威胁明显高于第9关（高潮强度）');
+  const has = (i, t) => LEVELS[i].waves.some(w => w.zombies.some(z => z.type === t));
+  const only = (i, ts) => LEVELS[i].waves.every(w => w.zombies.every(z => ts.includes(z.type)));
+  ok(only(0, ['normal']), '第1关只有普通僵尸');
+  ok(has(1, 'cone') && only(1, ['normal', 'cone']), '第2关首出路障');
+  ok(only(2, ['normal', 'cone']), '第3关只有普通+路障');
+  ok(has(3, 'bucket') && !has(2, 'bucket'), '第4关首出铁桶');
+  ok(has(4, 'newspaper') && !has(3, 'newspaper'), '第5关首出读报');
+  ok(has(5, 'flag'), '第6关有旗帜大潮');
+  ok(has(6, 'football') && !has(5, 'football'), '第7关首出橄榄球');
+  ok(has(9, 'giant'), '第10关有巨人Boss');
+}
+
 /* ---------- 战斗统计 ---------- */
 section('战斗统计');
 {

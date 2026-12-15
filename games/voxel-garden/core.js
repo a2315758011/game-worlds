@@ -29,10 +29,12 @@ const ZOMBIES = {
   giant:     { name: '巨人僵尸',   hp: 6000, speed: 0.16, crush: true },
 };
 
-/* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss） */
-const LEVEL_BASE = { waveBreak: 15, firstDelay: 25, skySunEvery: 7.5 };
+/* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss）。
+ * 节奏与难度曲线（2026-12-15 重做）：firstDelay 开局准备、waveBreak 波间喘息随关卡递减（25/15 → 12/10）；
+ * 末波大潮出怪密度逐关加大（约0.6→0.8只/秒）；总威胁值（按僵尸血量+报纸血量合计）逐关平滑上升，第10关巨人Boss大潮为最高潮。 */
+const LEVEL_BASE = { skySunEvery: 7.5 };
 const LEVELS = [
-  { name: '第1关', ...LEVEL_BASE, waves: [
+  { name: '第1关', ...LEVEL_BASE, firstDelay: 25, waveBreak: 15, waves: [
     { zombies: [{ type: 'normal', delay: 0 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 10 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 8 }, { type: 'normal', delay: 16 }] },
@@ -40,7 +42,7 @@ const LEVELS = [
       { type: 'normal', delay: 0 }, { type: 'normal', delay: 2 }, { type: 'normal', delay: 4 }, { type: 'normal', delay: 6 },
     ] },
   ] },
-  { name: '第2关', ...LEVEL_BASE, waves: [
+  { name: '第2关', ...LEVEL_BASE, firstDelay: 22, waveBreak: 15, waves: [
     { zombies: [{ type: 'normal', delay: 0 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 10 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }, { type: 'normal', delay: 16 }] },
@@ -48,7 +50,7 @@ const LEVELS = [
       { type: 'cone', delay: 0 }, { type: 'normal', delay: 2 }, { type: 'normal', delay: 4 }, { type: 'cone', delay: 6 },
     ] },
   ] },
-  { name: '第3关', ...LEVEL_BASE, waves: [
+  { name: '第3关', ...LEVEL_BASE, firstDelay: 20, waveBreak: 14, waves: [
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
     { zombies: [{ type: 'cone', delay: 0 }, { type: 'cone', delay: 8 }, { type: 'normal', delay: 14 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'normal', delay: 6 }, { type: 'cone', delay: 12 }] },
@@ -58,7 +60,7 @@ const LEVELS = [
       { type: 'normal', delay: 5 }, { type: 'cone', delay: 7 },
     ] },
   ] },
-  { name: '第4关', ...LEVEL_BASE, waves: [
+  { name: '第4关', ...LEVEL_BASE, firstDelay: 20, waveBreak: 14, waves: [
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'bucket', delay: 12 }] },
     { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 8 }, { type: 'normal', delay: 14 }] },
@@ -68,17 +70,17 @@ const LEVELS = [
       { type: 'cone', delay: 6 }, { type: 'bucket', delay: 8 },
     ] },
   ] },
-  { name: '第5关', ...LEVEL_BASE, waves: [
+  { name: '第5关', ...LEVEL_BASE, firstDelay: 18, waveBreak: 13, waves: [
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
     { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 8 }, { type: 'normal', delay: 14 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'newspaper', delay: 6 }, { type: 'cone', delay: 12 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'cone', delay: 6 }, { type: 'newspaper', delay: 12 }, { type: 'normal', delay: 18 }] },
     { bigWave: true, zombies: [
       { type: 'bucket', delay: 0 }, { type: 'newspaper', delay: 2 }, { type: 'cone', delay: 3.5 },
-      { type: 'normal', delay: 6 }, { type: 'newspaper', delay: 8 },
+      { type: 'normal', delay: 6 }, { type: 'newspaper', delay: 8 }, { type: 'bucket', delay: 10 },
     ] },
   ] },
-  { name: '第6关', ...LEVEL_BASE, waves: [
+  { name: '第6关', ...LEVEL_BASE, firstDelay: 18, waveBreak: 13, waves: [
     { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 9 }, { type: 'bucket', delay: 14 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'bucket', delay: 7 }, { type: 'cone', delay: 12 }, { type: 'newspaper', delay: 16 }, { type: 'normal', delay: 20 }] },
     { zombies: [{ type: 'normal', delay: 0 }, { type: 'newspaper', delay: 6 }, { type: 'cone', delay: 10 }, { type: 'bucket', delay: 15 }, { type: 'normal', delay: 20 }] },
@@ -92,52 +94,58 @@ const LEVELS = [
       { type: 'bucket', delay: 16 }, { type: 'normal', delay: 17 }, { type: 'cone', delay: 19 },
     ] },
   ] },
-  { name: '第7关', ...LEVEL_BASE, waves: [
-    { zombies: [{ type: 'normal', delay: 0 }, { type: 'cone', delay: 8 }] },
-    { zombies: [{ type: 'football', delay: 0 }, { type: 'normal', delay: 6 }] },
-    { zombies: [{ type: 'cone', delay: 0 }, { type: 'football', delay: 6 }, { type: 'bucket', delay: 12 }] },
-    { zombies: [{ type: 'football', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 10 }, { type: 'normal', delay: 15 }] },
-    { bigWave: true, zombies: [
-      { type: 'football', delay: 0 }, { type: 'bucket', delay: 2 }, { type: 'cone', delay: 3.5 },
-      { type: 'newspaper', delay: 6 }, { type: 'football', delay: 9 }, { type: 'normal', delay: 11 },
-    ] },
-  ] },
-  { name: '第8关', ...LEVEL_BASE, waves: [
-    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 6 }, { type: 'football', delay: 12 }] },
-    { zombies: [{ type: 'football', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'cone', delay: 10 }] },
-    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }] },
-    { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'football', delay: 4 }, { type: 'football', delay: 9 }, { type: 'bucket', delay: 14 }] },
-    { zombies: [{ type: 'cone', delay: 0 }, { type: 'bucket', delay: 4 }, { type: 'football', delay: 8 }, { type: 'newspaper', delay: 12 }, { type: 'cone', delay: 16 }] },
+  { name: '第7关', ...LEVEL_BASE, firstDelay: 16, waveBreak: 12, waves: [
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'cone', delay: 6 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'football', delay: 5 }, { type: 'normal', delay: 10 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 6 }, { type: 'newspaper', delay: 12 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 5 }, { type: 'cone', delay: 10 }, { type: 'normal', delay: 15 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }, { type: 'football', delay: 18 }, { type: 'football', delay: 21 }] },
     { bigWave: true, zombies: [
       { type: 'football', delay: 0 }, { type: 'bucket', delay: 1.5 }, { type: 'football', delay: 3 },
-      { type: 'cone', delay: 5 }, { type: 'newspaper', delay: 7 }, { type: 'bucket', delay: 9 },
-      { type: 'football', delay: 12 }, { type: 'normal', delay: 13 }, { type: 'cone', delay: 15 },
+      { type: 'cone', delay: 4.5 }, { type: 'newspaper', delay: 6 }, { type: 'bucket', delay: 7.5 },
+      { type: 'football', delay: 9 }, { type: 'normal', delay: 10.5 }, { type: 'cone', delay: 12 },
+      { type: 'bucket', delay: 14 }, { type: 'football', delay: 15.5 },
     ] },
   ] },
-  { name: '第9关', ...LEVEL_BASE, waves: [
-    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 5 }, { type: 'cone', delay: 10 }] },
-    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 4 }, { type: 'newspaper', delay: 9 }, { type: 'football', delay: 14 }] },
-    { zombies: [{ type: 'football', delay: 0 }, { type: 'football', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }] },
-    { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'bucket', delay: 4 }, { type: 'football', delay: 8 }, { type: 'bucket', delay: 12 }, { type: 'cone', delay: 16 }] },
-    { zombies: [{ type: 'football', delay: 0 }, { type: 'cone', delay: 3 }, { type: 'bucket', delay: 6 }, { type: 'football', delay: 10 }, { type: 'newspaper', delay: 14 }] },
+  { name: '第8关', ...LEVEL_BASE, firstDelay: 16, waveBreak: 12, waves: [
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 6 }, { type: 'cone', delay: 12 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'newspaper', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }] },
+    { zombies: [{ type: 'cone', delay: 0 }, { type: 'football', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'football', delay: 15 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 5 }, { type: 'newspaper', delay: 10 }, { type: 'cone', delay: 14 }, { type: 'football', delay: 18 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 4 }, { type: 'cone', delay: 8 }, { type: 'newspaper', delay: 12 }, { type: 'bucket', delay: 16 }] },
     { bigWave: true, zombies: [
-      { type: 'bucket', delay: 0 }, { type: 'football', delay: 1 }, { type: 'football', delay: 2.5 },
-      { type: 'cone', delay: 4 }, { type: 'bucket', delay: 6 }, { type: 'newspaper', delay: 8 },
-      { type: 'football', delay: 10 }, { type: 'bucket', delay: 12 }, { type: 'football', delay: 14 },
-      { type: 'cone', delay: 16 }, { type: 'normal', delay: 17 },
+      { type: 'football', delay: 0 }, { type: 'bucket', delay: 1.5 }, { type: 'football', delay: 3 },
+      { type: 'cone', delay: 4.5 }, { type: 'newspaper', delay: 6 }, { type: 'bucket', delay: 7.5 },
+      { type: 'football', delay: 9 }, { type: 'cone', delay: 10.5 }, { type: 'normal', delay: 12 }, { type: 'football', delay: 13.5 },
     ] },
   ] },
-  { name: '第10关', ...LEVEL_BASE, waves: [
+  { name: '第9关', ...LEVEL_BASE, firstDelay: 14, waveBreak: 11, waves: [
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 6 }, { type: 'cone', delay: 12 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 5 }, { type: 'newspaper', delay: 10 }, { type: 'football', delay: 14 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'football', delay: 5 }, { type: 'bucket', delay: 10 }, { type: 'cone', delay: 14 }] },
+    { zombies: [{ type: 'newspaper', delay: 0 }, { type: 'bucket', delay: 5 }, { type: 'football', delay: 9 }, { type: 'bucket', delay: 13 }, { type: 'cone', delay: 17 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'cone', delay: 4 }, { type: 'bucket', delay: 8 }, { type: 'football', delay: 12 }, { type: 'newspaper', delay: 16 }] },
+    { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 4 }, { type: 'newspaper', delay: 8 }, { type: 'cone', delay: 12 }, { type: 'football', delay: 16 }, { type: 'bucket', delay: 20 }] },
+    { bigWave: true, zombies: [
+      { type: 'bucket', delay: 0 }, { type: 'football', delay: 1.5 }, { type: 'football', delay: 3 },
+      { type: 'cone', delay: 4.5 }, { type: 'bucket', delay: 6 }, { type: 'newspaper', delay: 7.5 },
+      { type: 'football', delay: 9 }, { type: 'bucket', delay: 10.5 }, { type: 'cone', delay: 12 },
+      { type: 'football', delay: 13 }, { type: 'normal', delay: 14 },
+    ] },
+  ] },
+  { name: '第10关', ...LEVEL_BASE, firstDelay: 12, waveBreak: 10, waves: [
     { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 5 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'football', delay: 4 }, { type: 'newspaper', delay: 8 }, { type: 'cone', delay: 12 }] },
     { zombies: [{ type: 'football', delay: 0 }, { type: 'football', delay: 4 }, { type: 'bucket', delay: 9 }, { type: 'football', delay: 13 }] },
     { zombies: [{ type: 'bucket', delay: 0 }, { type: 'newspaper', delay: 4 }, { type: 'football', delay: 8 }, { type: 'bucket', delay: 12 }, { type: 'cone', delay: 16 }] },
     { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 3 }, { type: 'football', delay: 7 }, { type: 'newspaper', delay: 11 }, { type: 'bucket', delay: 15 }] },
+    { zombies: [{ type: 'football', delay: 0 }, { type: 'bucket', delay: 4 }, { type: 'cone', delay: 8 }, { type: 'football', delay: 12 }, { type: 'newspaper', delay: 16 }, { type: 'bucket', delay: 20 }] },
     { bigWave: true, zombies: [
       { type: 'giant', delay: 0 },
-      { type: 'football', delay: 2 }, { type: 'bucket', delay: 4 }, { type: 'football', delay: 6 },
-      { type: 'cone', delay: 8 }, { type: 'newspaper', delay: 10 }, { type: 'bucket', delay: 12 },
-      { type: 'football', delay: 14 }, { type: 'normal', delay: 16 }, { type: 'cone', delay: 18 },
+      { type: 'football', delay: 1.5 }, { type: 'bucket', delay: 3 }, { type: 'football', delay: 4.5 },
+      { type: 'cone', delay: 6 }, { type: 'newspaper', delay: 7.5 }, { type: 'bucket', delay: 9 },
+      { type: 'football', delay: 10.5 }, { type: 'normal', delay: 12 }, { type: 'cone', delay: 13 },
+      { type: 'football', delay: 14 }, { type: 'bucket', delay: 15 },
     ] },
   ] },
 ];
