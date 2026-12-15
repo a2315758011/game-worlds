@@ -448,6 +448,14 @@ function installSFXEnhancements(SFXClass) {
     playTone(ctx, output, { frequency: 220, endFrequency: 110, type: 'triangle', volume: 0.16, duration: 0.85 });
     playTone(ctx, output, { frequency: 110, endFrequency: 55, type: 'sine', volume: 0.14, duration: 1.25, delay: 0.12 });
   };
+  // 食人花吞咽：短促下滑"咕嘟"（主体+低频尾音）
+  SFXClass.prototype.gulp = function () {
+    const ctx = getContext(this);
+    const output = getOutput(this, ctx);
+    if (ctx.state === 'suspended') void ctx.resume();
+    playTone(ctx, output, { frequency: 340, endFrequency: 120, type: 'sine', volume: 0.18, duration: 0.16 });
+    playTone(ctx, output, { frequency: 140, endFrequency: 70, type: 'sine', volume: 0.12, duration: 0.22, delay: 0.1 });
+  };
 }
 installSFXEnhancements(SFX);
 
@@ -1808,6 +1816,7 @@ function consumeEvents() {
         break;
       }
       case 'mowerGo': sfx.mower(); break;
+      case 'chomp': sfx.gulp(); break; // 食人花吞下僵尸：短促下滑吞咽声（此前该事件无处理，静默失效）
       case 'waveStart': {
         sfx.wave(ev.bigWave); showWaveBanner(ev);
         // 3号窗：配乐强度随波次推进，大潮/Boss波切低音压迫层并配巨人低吼
