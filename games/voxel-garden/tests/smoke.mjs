@@ -415,5 +415,32 @@ section('战斗统计');
   ok(sawDmg, '命中事件携带伤害数值');
 }
 
+/* ---------- 商店强化参数（金币/商店系统配套） ---------- */
+section('商店强化参数');
+{
+  const g = freshGame();
+  ok(g.sun === 100, '默认开局阳光 100');
+  // 阳光启动包：extraSun 开局额外阳光
+  const g2 = new Game({ rng: mulberry32(42), unlockAll: true, extraSun: 75 });
+  g2.events.length = 0;
+  ok(g2.sun === 175, 'extraSun 开局额外阳光生效（100+75）');
+  // 向日葵强化：sunBonus 每颗阳光加值
+  const g3 = new Game({ rng: mulberry32(42), unlockAll: true, sunBonus: 5 });
+  g3.events.length = 0;
+  g3.spawnSun(1.5, 1, 1.5, false);
+  ok(g3.suns[0].value === 30, 'sunBonus 阳光产出加值 +5（25→30）');
+  // 射手强化：dmgBonus 射手伤害加值
+  const g4 = new Game({ rng: mulberry32(42), unlockAll: true, dmgBonus: 4 });
+  g4.events.length = 0;
+  g4.sun = 1000;
+  const p = g4.plant('peashooter', 1, 1);
+  g4.firePea(p, { damage: 22 });
+  ok(g4.projectiles[0].dmg === 26, 'dmgBonus 射手伤害加值 +4（22→26）');
+  // 不传参数时行为与旧版一致（存档兼容）
+  const g5 = freshGame();
+  g5.spawnSun(1.5, 1, 1.5, false);
+  ok(g5.suns[0].value === 25, '无强化时阳光产出仍为 25');
+}
+
 console.log(`\n${passed} 通过, ${failed} 失败`);
 if (failed > 0) process.exit(1);

@@ -19,7 +19,7 @@ await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 200
 await page.waitForTimeout(1500);
 
 ok(errors.length === 0, `页面无报错（${errors.length}条）${errors[0] ? '：' + errors[0].slice(0, 150) : ''}`);
-ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 8, '卡片栏 8 张植物卡');
+ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 11, '卡片栏 11 张植物卡');
 ok(await page.evaluate(() => document.querySelectorAll('.card img').forEach ? [...document.querySelectorAll('.card img')].every(i => i.src.startsWith('data:image')) : false), '卡片图标为真实模型快照');
 
 /* 冒险模式地图 */
@@ -201,6 +201,69 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(800);
 ok(await page.evaluate(() => window.__vg.game.state) === 'won', '清完最后一波僵尸后判胜');
+
+/* ===== 金币/商店/成就/存档 ===== */
+await page.waitForTimeout(1400); // 等结算面板弹出
+const settleText = await page.evaluate(() => document.getElementById('panel-sub').textContent);
+ok(/通关奖励 \+\d+ 金币/.test(settleText), '结算面板显示通关金币奖励');
+ok(/持有 \d+ 金币/.test(settleText), '结算面板显示持有金币');
+
+/* 金币入账与成就检查（走真实存档对象） */
+const coinState = await page.evaluate(() => {
+  const vg = window.__vg;
+  const before = vg.stats().coins;
+  vg.earnCoins(50, '测试');
+  vg.checkAchievements();
+  return { before, after: vg.stats().coins, total: vg.stats().totalCoins };
+});
+ok(coinState.after === coinState.before + 50, '金币入账正确');
+ok(coinState.total >= 50, '累计金币同步记录');
+
+/* 商店面板：打开、余额显示、购买扣款 */
+await page.evaluate(() => window.__vg.showShopPanel());
+await page.waitForTimeout(200);
+ok(await page.evaluate(() => document.getElementById('shop-panel').style.display === 'flex'), '商店面板可打开');
+ok(await page.evaluate(() => Number(document.getElementById('shop-coin-count').textContent)) === coinState.after, '商店余额与持有金币一致');
+const buyResult = await page.evaluate(() => {
+  const vg = window.__vg;
+  const before = vg.stats().coins;
+  const btn = document.querySelector('.shop-buy');
+  btn.click();
+  return { before, after: vg.stats().coins, packs: vg.stats().shop.sunPack };
+});
+ok(buyResult.after === buyResult.before - 80 && buyResult.packs === 1, '购买阳光启动包扣款并入库存档');
+await page.click('#btn-shop-back');
+await page.waitForTimeout(200);
+
+/* 成就面板：列表渲染与达成状态 */
+await page.evaluate(() => window.__vg.showAchPanel());
+await page.waitForTimeout(200);
+const achState = await page.evaluate(() => ({
+  open: document.getElementById('ach-panel').style.display === 'flex',
+  rows: document.querySelectorAll('.ach-item').length,
+  done: document.querySelectorAll('.ach-item.done').length,
+  label: document.getElementById('ach-progress').textContent,
+}));
+ok(achState.open, '成就面板可打开');
+ok(achState.rows === 9, '成就面板渲染 9 项成就');
+ok(achState.done === Number(achState.label.match(/\d+/)[0]), '成就进度标签与达成数一致');
+await page.click('#btn-ach-back');
+await page.waitForTimeout(200);
+
+/* 存档持久化：刷新后金币/成就/商店不丢 */
+await page.reload({ waitUntil: 'load' });
+await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 20000 });
+await page.waitForTimeout(1200);
+const persisted = await page.evaluate(() => {
+  const s = window.__vg.stats();
+  return { coins: s.coins, packs: s.shop.sunPack, achCount: s.achievements.length };
+});
+ok(persisted.coins > 0, `刷新后金币保留（${persisted.coins}）`);
+ok(persisted.packs >= 1, '刷新后商店库存保留');
+ok(persisted.achCount >= 1, '刷新后成就记录保留');
+
+/* 重置入口：设置面板内有重置按钮 */
+ok(await page.evaluate(() => !!document.getElementById('btn-reset-save')), '设置面板提供存档重置入口');
 
 console.log(`\n${pass} 通过, ${fail} 失败`);
 await browser.close();

@@ -18,14 +18,15 @@
 - 性能：豌豆对象池复用；主循环固定步长 1/60（accumulator），暂停时逻辑与存档计时全停。
 - 全部模型 three.js 程序化体素拼装（main.js），无外部素材；音效 WebAudio 程序化合成（SFX 类）。
 - 存档：`save-resource.js` v2 双槽互备（`voxel-garden-save-v2-A/B` 及 `-run-A/B`）+ 按骨架清洗坏数据 + v1 老档自动迁移；关页面再进可继续。
+- 金币经济（2026-12-15）：击杀按品种给金币（普通2/路障3/读报4/旗帜3/铁桶5/橄榄球6/巨人30），通关奖励30+关卡×10；开始面板「商店」可买阳光启动包（下局+75阳光）、金币翻倍卡（胜利金币×2）消耗品与向日葵/射手永久强化（各3级，core.js 经 extraSun/sunBonus/dmgBonus 参数生效）；9项梯度成就达成弹提示并奖励金币；金币/成就/商店/累计计数并入 v2 战绩档持久化，设置面板有「重置全部存档」两步确认入口。
 
 ## 文件
 - `index.html` 外壳与 HUD（importmap：three → 本地模块）
 - `core.js` 纯逻辑（种植/阳光/僵尸/波次/结算），node 可测
 - `main.js` 渲染与交互（three.module.min.js 本地 vendor）
 - `save-resource.js` 存档系统 v2（双槽互备/坏数据清洗/v1 迁移）
-- `tests/smoke.mjs` 逻辑测试：`node tests/smoke.mjs`（92 项）
-- `tests/browser.mjs` 浏览器 E2E：本地 `python3 -m http.server 8977` 后 `node tests/browser.mjs`（26 项）
+- `tests/smoke.mjs` 逻辑测试：`node tests/smoke.mjs`（150 项）
+- `tests/browser.mjs` 浏览器 E2E：本地 `python3 -m http.server 8977` 后 `node tests/browser.mjs`（48 项）
 - `tests/plant-combat.test.mjs` 战斗回归：射手开火计时器与多射手独立子弹事件（2 项）
 - `tests/battlefield.test.mjs` 战场规则回归：战场绑定/夜晚规则/墓碑钻出/泳池睡莲/屋顶花盆/阳光菇/白天回归/存档字段（8 项）
 - `tests/battlefield-shots.mjs` 四战场截图核验脚本（输出到 review/bf-*.png）

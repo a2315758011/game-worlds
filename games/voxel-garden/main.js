@@ -1790,11 +1790,66 @@ let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
-let stats = { bestWave: 0, wins: 0, kills: 0 };
+let stats = {
+  bestWave: 0, wins: 0, kills: 0,
+  coins: 0,            // 当前持有金币
+  totalCoins: 0,       // 累计获得金币（成就用）
+  totalSun: 0,         // 累计收集阳光颗数
+  totalPlants: 0,      // 累计种下植物株数
+  achievements: [],    // 已达成成就 id 列表
+  shop: { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 }, // 商店：消耗品数量与永久强化等级
+};
+
+/* ---- 金币经济：击杀奖励 / 通关奖励 / 成就奖励 / 商店 ---- */
+const COIN_REWARD = {
+  normal: 2, cone: 3, bucket: 5, newspaper: 4, flag: 3, football: 6, giant: 30,
+};
+const victoryCoins = (levelIndex) => 30 + levelIndex * 10;
+
+const ACHIEVEMENTS = [
+  { id: 'first_win',  name: '初战告捷',   desc: '通关任意一关',        reward: 30,  check: s => s.wins >= 1 },
+  { id: 'win5',       name: '连战连捷',   desc: '累计通关 5 次',       reward: 60,  check: s => s.wins >= 5 },
+  { id: 'win15',      name: '王牌园丁',   desc: '累计通关 15 次',      reward: 120, check: s => s.wins >= 15 },
+  { id: 'adventure',  name: '冒险大师',   desc: '解锁第 10 关',        reward: 150, check: () => getUnlockedLevel() >= 10 },
+  { id: 'kill100',    name: '僵尸猎人',   desc: '累计击退 100 只僵尸', reward: 40,  check: s => s.kills >= 100 },
+  { id: 'kill500',    name: '僵尸终结者', desc: '累计击退 500 只僵尸', reward: 120, check: s => s.kills >= 500 },
+  { id: 'sun200',     name: '阳光大亨',   desc: '累计收集 200 颗阳光', reward: 60,  check: s => s.totalSun >= 200 },
+  { id: 'plant150',   name: '种植达人',   desc: '累计种下 150 株植物', reward: 60,  check: s => s.totalPlants >= 150 },
+  { id: 'rich1000',   name: '富甲一方',   desc: '累计获得 1000 金币',  reward: 80,  check: s => s.totalCoins >= 1000 },
+];
+
+const SHOP_ITEMS = [
+  {
+    id: 'sunPack', name: '阳光启动包', icon: '☀️', consumable: true, prices: null, price: 80,
+    desc: '下局开局额外 +75 阳光（购买后自动在下局生效一次）',
+  },
+  {
+    id: 'coinCard', name: '金币翻倍卡', icon: '🪙', consumable: true, prices: null, price: 120,
+    desc: '下一次通关的金币奖励翻倍（购买后自动在下局生效一次）',
+  },
+  {
+    id: 'sunflowerUp', name: '向日葵强化', icon: '🌻', consumable: false, prices: [150, 300, 500], maxLevel: 3,
+    desc: '向日葵每颗阳光产出 +5（永久，最多 3 级）',
+  },
+  {
+    id: 'shooterUp', name: '射手强化', icon: '🔫', consumable: false, prices: [200, 400, 650], maxLevel: 3,
+    desc: '豌豆/寒冰/双发射手伤害 +4（永久，最多 3 级）',
+  },
+];
+function shopItemPrice(item) {
+  if (item.consumable) return item.price;
+  const lv = stats.shop[item.id] || 0;
+  return item.prices[Math.min(lv, item.prices.length - 1)];
+}
 
 /* 5号窗：存档v2双槽互备+写入校验，v1老档自动迁移（见 save-resource.js） */
 const saveStore = new SaveStore({
-  statsDefaults: { bestWave: 0, wins: 0, kills: 0 },
+  statsDefaults: {
+    bestWave: 0, wins: 0, kills: 0,
+    coins: 0, totalCoins: 0, totalSun: 0, totalPlants: 0,
+    achievements: [],
+    shop: { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 },
+  },
   runDefaults: {
     level: 0, sun: 0, waveIndex: -1, waveTimer: 0, time: 0,
     mowers: [], cooldowns: null, plants: [], zombies: [],
@@ -1805,9 +1860,37 @@ const saveStore = new SaveStore({
 function loadStats() {
   const s = saveStore.loadStats();
   if (s) stats = Object.assign(stats, s);
+  if (!stats.shop || typeof stats.shop !== 'object') stats.shop = { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 };
+  if (!Array.isArray(stats.achievements)) stats.achievements = [];
 }
 function saveStats() { saveStore.saveStats(stats); }
 loadStats();
+
+/* ---- 金币入账与成就检查 ---- */
+let statsDirty = false; // 脏标记：只有金币/成就/商店变动过才在退出时落盘，避免无谓写入干扰 v1 老档迁移
+function earnCoins(n, reason) {
+  stats.coins += n;
+  stats.totalCoins += n;
+  statsDirty = true;
+  if (reason) showToast(`💰 +${n} 金币（${reason}）`);
+}
+function checkAchievements() {
+  let changed = false;
+  for (const a of ACHIEVEMENTS) {
+    if (stats.achievements.includes(a.id)) continue;
+    let hit = false;
+    try { hit = !!a.check(stats); } catch (e) { /* 成就条件异常不阻断游戏 */ }
+    if (hit) {
+      stats.achievements.push(a.id);
+      stats.coins += a.reward;
+      stats.totalCoins += a.reward;
+      changed = true;
+      showToast(`🏆 成就达成：${a.name}（+${a.reward} 金币）`);
+    }
+  }
+  if (changed) { statsDirty = true; saveStats(); }
+}
+function saveStatsIfDirty() { if (statsDirty) { statsDirty = false; saveStats(); } }
 
 /* ---- DOM 引用 ---- */
 const $ = id => document.getElementById(id);
@@ -2026,6 +2109,7 @@ function consumeEvents() {
       case 'plant': {
         const p = game.plants.find(x => x.id === ev.id);
         if (p) spawnPlantView(p);
+        stats.totalPlants++;
         sfx.plant();
         break;
       }
@@ -2036,8 +2120,13 @@ function consumeEvents() {
         break;
       }
       case 'zombieDied': {
+        // 事件 type 字段被事件名占用（见 GAME.md 铁律），僵尸品种要从视图实体上取
+        const ve = entities.zombies.get(ev.id);
+        const ztype = ve && ve.data ? ve.data.type : null;
         removeZombieView(ev.id, true);
         stats.kills++;
+        earnCoins(COIN_REWARD[ztype] || 1); // 击杀金币奖励（结算时汇总展示）
+        checkAchievements();
         sfx.zombieDeath();
         break;
       }
@@ -2058,7 +2147,7 @@ function consumeEvents() {
         }
         break;
       }
-      case 'sunCollected': removeSunView(ev.id); sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
+      case 'sunCollected': removeSunView(ev.id); stats.totalSun++; sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
       case 'sunExpired': removeSunView(ev.id); break;
       case 'peaShot': {
         const pr = ev.projectile;
@@ -2522,7 +2611,23 @@ function startGame(resume, levelIndex) {
   } else if (levelIndex != null) {
     currentLevel = levelIndex;
   }
-  game = new Game({ levelIndex: currentLevel, tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial') });
+  // 商店：新开局时消耗品自动生效一次（用掉即减）；续档不重复生效
+  let extraSun = 0, coinMult = 1;
+  const usedItems = [];
+  if (!resume) {
+    if (stats.shop.sunPack > 0) { stats.shop.sunPack--; extraSun += 75; usedItems.push('阳光启动包 +75阳光'); }
+    if (stats.shop.coinCard > 0) { stats.shop.coinCard--; coinMult = 2; usedItems.push('金币翻倍卡（本次胜利金币×2）'); }
+    if (usedItems.length) { statsDirty = false; saveStats(); }
+  }
+  game = new Game({
+    levelIndex: currentLevel,
+    tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial'),
+    extraSun,
+    sunBonus: (stats.shop.sunflowerUp || 0) * 5,
+    dmgBonus: (stats.shop.shooterUp || 0) * 4,
+  });
+  game.coinMult = coinMult;
+  if (usedItems.length) showToast(`已使用：${usedItems.join('、')}`);
   // 战场系统：按本关场地重建世界（地形/天空/光照/墓碑）
   buildWorld(game.battlefield, game.graves);
   if (resume) restoreProgress();
@@ -2539,9 +2644,16 @@ function startGame(resume, levelIndex) {
 
 function onGameOver(ev) {
   const lvName = levelDisplayName(currentLevel);
+  let rewardText = '';
   if (ev.win) {
     stats.wins++;
     stats.bestWave = Math.max(stats.bestWave, game.level.waves.length);
+    // 通关金币奖励：基础 30+关卡×10，金币翻倍卡生效时×2
+    const base = victoryCoins(currentLevel);
+    const mult = game.coinMult || 1;
+    const gained = base * mult;
+    earnCoins(gained);
+    rewardText = mult > 1 ? `｜通关奖励 +${gained} 金币（翻倍卡×2）` : `｜通关奖励 +${gained} 金币`;
     if (bgm) bgm.stopBGM(); // 3号窗：结算先淡出配乐
     sfx.victory();
     // 解锁下一关
@@ -2554,6 +2666,8 @@ function onGameOver(ev) {
     sfx.defeat();
     pendingNext = null;
   }
+  checkAchievements();
+  statsDirty = false;
   saveStats();
   saveStore.clearRun();
   syncTutorial();
@@ -2562,7 +2676,7 @@ function onGameOver(ev) {
   const secs = Math.floor(ev.time ?? game.time ?? 0);
   const timeText = `${Math.floor(secs / 60)}分${secs % 60}秒`;
   const spent = ev.sunSpent ?? game.sunSpent ?? 0;
-  const statText = `击退 ${kills} 只僵尸 · 用时 ${timeText} · 消耗阳光 ${spent}`;
+  const statText = `击退 ${kills} 只僵尸 · 用时 ${timeText} · 消耗阳光 ${spent}${rewardText}｜持有 ${stats.coins} 金币`;
   setTimeout(() => {
     overlay.style.display = 'flex';
     if (ev.win && currentLevel === LEVELS.length - 1) {
@@ -2639,8 +2753,8 @@ function restoreProgress() {
   for (const z of game.zombies) spawnZombieView(z);
   game.events.length = 0;
 }
-window.addEventListener('beforeunload', saveRun);
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+window.addEventListener('beforeunload', () => { saveRun(); saveStatsIfDirty(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveRun(); saveStatsIfDirty(); } });
 
 /* ---- 开始面板 ---- */
 function showStartPanel() {
@@ -2654,6 +2768,7 @@ function showStartPanel() {
     : `${levelDisplayName(currentLevel)}：挡住 ${game ? game.level.waves.length : LEVELS[currentLevel].waves.length} 波僵尸<br>点击卡片选择植物，再点草地种下`;
   $('btn-start').textContent = hasRun ? '继续上局' : levelDisplayName(currentLevel) + ' 开打';
   $('btn-restart').style.display = hasRun ? 'inline-block' : 'none';
+  $('panel-coins').textContent = `💰 ${stats.coins} 金币 · 🏆 ${stats.achievements.length}/${ACHIEVEMENTS.length} 成就`;
 }
 $('btn-start').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
@@ -2752,6 +2867,78 @@ $('btn-intro-back').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
   $('intro-panel').style.display = 'none';
   showLevelPanel();
+});
+
+/* ---- 商店：金币买消耗品与永久强化 ---- */
+function showShopPanel() {
+  overlay.style.display = 'none';
+  $('shop-coin-count').textContent = String(stats.coins);
+  const list = $('shop-list');
+  list.innerHTML = '';
+  for (const item of SHOP_ITEMS) {
+    const lv = stats.shop[item.id] || 0;
+    const maxed = !item.consumable && lv >= item.maxLevel;
+    const price = shopItemPrice(item);
+    const row = document.createElement('div');
+    row.className = 'shop-item';
+    const owned = item.consumable ? `持有 ${lv}` : `等级 ${lv}/${item.maxLevel}`;
+    row.innerHTML = `
+      <div class="shop-icon">${item.icon}</div>
+      <div class="shop-info">
+        <div class="shop-name">${item.name} <span class="shop-owned">${owned}</span></div>
+        <div class="shop-desc">${item.desc}</div>
+      </div>
+      <button type="button" class="shop-buy" ${maxed || stats.coins < price ? 'disabled' : ''}>
+        ${maxed ? '已满级' : `💰${price}`}
+      </button>`;
+    row.querySelector('.shop-buy').addEventListener('click', () => {
+      sfx.ensure(); sfx.click();
+      if (maxed) return;
+      if (stats.coins < price) { showToast('金币不够，去关卡里赚一些吧'); return; }
+      stats.coins -= price;
+      if (item.consumable) stats.shop[item.id] = (stats.shop[item.id] || 0) + 1;
+      else stats.shop[item.id] = lv + 1;
+      statsDirty = false;
+      saveStats();
+      showToast(item.consumable ? `已购买${item.name}，下局开局自动生效` : `${item.name}升到 ${lv + 1} 级！`);
+      showShopPanel(); // 刷新余额与按钮状态
+    });
+    list.appendChild(row);
+  }
+  $('shop-panel').style.display = 'flex';
+}
+$('btn-shop-back').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  $('shop-panel').style.display = 'none';
+  showStartPanel();
+});
+
+/* ---- 成就面板 ---- */
+function showAchPanel() {
+  overlay.style.display = 'none';
+  $('ach-coin-count').textContent = String(stats.coins);
+  $('ach-progress').textContent = `已达成 ${stats.achievements.length}/${ACHIEVEMENTS.length}`;
+  const list = $('ach-list');
+  list.innerHTML = '';
+  for (const a of ACHIEVEMENTS) {
+    const done = stats.achievements.includes(a.id);
+    const row = document.createElement('div');
+    row.className = `ach-item${done ? ' done' : ''}`;
+    row.innerHTML = `
+      <div class="ach-badge">${done ? '🏆' : '🔒'}</div>
+      <div class="ach-info">
+        <div class="ach-name">${a.name}</div>
+        <div class="ach-desc">${a.desc}</div>
+      </div>
+      <div class="ach-reward">${done ? '已达成' : `💰+${a.reward}`}</div>`;
+    list.appendChild(row);
+  }
+  $('ach-panel').style.display = 'flex';
+}
+$('btn-ach-back').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  $('ach-panel').style.display = 'none';
+  showStartPanel();
 });
 
 /* ================= 主循环 ================= */
@@ -3068,6 +3255,32 @@ $('btn-settings-save').addEventListener('pointerdown', e => {
   closeSettings();
 });
 
+/* ---- 存档重置（两步确认，防误触）：清空金币/成就/商店/关卡进度/进行中存档，保留音量画质设置 ---- */
+const resetBtn = $('btn-reset-save');
+let resetArmed = false, resetT = null;
+resetBtn.addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  if (!resetArmed) {
+    resetArmed = true;
+    resetBtn.textContent = '再点一次确认重置';
+    resetBtn.classList.add('armed');
+    clearTimeout(resetT);
+    resetT = setTimeout(() => {
+      resetArmed = false;
+      resetBtn.textContent = '重置全部存档';
+      resetBtn.classList.remove('armed');
+    }, 4000);
+    return;
+  }
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    for (const k of keys) if (k && k.startsWith('voxel-garden-save')) localStorage.removeItem(k);
+  } catch (err) { /* 存储不可用时直接重载 */ }
+  location.reload();
+});
+
 /* ==================== 4号窗：种植失败反馈 ==================== */
 const placementFeedback = $('placement-feedback');
 let feedbackT = null;
@@ -3101,4 +3314,8 @@ window.__vg = {
   resume: () => resumeGame(),
   stats: () => stats,
   saveStore,
+  showShopPanel,
+  showAchPanel,
+  earnCoins,
+  checkAchievements,
 };

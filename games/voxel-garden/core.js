@@ -190,7 +190,10 @@ class Game {
     this.levelIndex = opts.levelIndex || 0;
     this.level = opts.level || LEVELS[this.levelIndex];
     this.events = [];          // 视图层消费的事件队列
-    this.sun = 100;
+    /* 商店强化入口（视图层按存档传入）：extraSun 开局额外阳光 / sunBonus 每颗阳光加值 / dmgBonus 射手伤害加值 */
+    this.sunBonus = opts.sunBonus || 0;
+    this.dmgBonus = opts.dmgBonus || 0;
+    this.sun = 100 + (opts.extraSun || 0);
     this.grid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
     this.plants = [];
     this.zombies = [];
@@ -217,7 +220,7 @@ class Game {
     /* 战场系统：场地类型、夜晚墓碑格、起始阳光 */
     this.battlefield = this.level.battlefield || 'day';
     const bf = BATTLEFIELDS[this.battlefield];
-    this.sun = bf.startSun || 100;
+    this.sun = (bf.startSun || 100) + (opts.extraSun || 0);
     this.graves = [];            // 夜晚墓碑格 [{row,col}]，占格且会钻出僵尸
     if (this.battlefield === 'night' && bf.graves > 0) {
       const cells = [];
@@ -347,8 +350,10 @@ class Game {
     return s.value;
   }
 
-  spawnSun(x, y, z, fromSky, toss, value = 25) {
-    const s = { id: this.sunId++, x, y, z, value, life: 15, fromSky, fallTo: fromSky ? 0.4 : y };
+  spawnSun(x, y, z, fromSky, toss, value) {
+    // 四战场阳光菇传显式 value；未传时用基础值+商店向日葵强化加值
+    const v = value != null ? value : 25 + this.sunBonus;
+    const s = { id: this.sunId++, x, y, z, value: v, life: 15, fromSky, fallTo: fromSky ? 0.4 : y };
     if (toss) {
       // 向日葵抛掷：向右前方抛物线飞出，落在本格或右隔一格内
       s.tossed = true;
@@ -560,7 +565,7 @@ class Game {
   }
 
   firePea(p, def) {
-    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: def.damage, slow: !!def.snow || !!def.slow };
+    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow };
     this.projectiles.push(projectile);
     // 事件携带本次发射的不可变快照；视图层不能在稍后消费时再猜测数组中的“最后一发”。
     this.emit('peaShot', { projectile: { ...projectile }, row: p.row, col: p.col, snow: projectile.slow });

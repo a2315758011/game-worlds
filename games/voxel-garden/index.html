@@ -307,6 +307,43 @@
     pointer-events: none; white-space: nowrap;
   }
   #placement-feedback[hidden] { display: none; }
+
+  /* 金币/成就/商店：开始面板金币行 + 商店与成就面板 */
+  #panel-coins { font-size: 15px; font-weight: 800; color: #ffe23b; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+  #shop-list, #ach-list {
+    display: flex; flex-direction: column; gap: 10px;
+    width: min(560px, 92vw); max-height: 52vh; overflow-y: auto; padding: 4px;
+  }
+  .shop-item, .ach-item {
+    display: flex; align-items: center; gap: 12px; text-align: left;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 12px; padding: 10px 14px;
+  }
+  .shop-icon, .ach-badge { font-size: 26px; width: 40px; text-align: center; flex: none; }
+  .shop-info, .ach-info { flex: 1; min-width: 0; }
+  .shop-name, .ach-name { font-size: 15px; font-weight: 800; }
+  .shop-owned { font-size: 12px; font-weight: 600; color: #ffe23b; margin-left: 6px; }
+  .shop-desc, .ach-desc { font-size: 12px; color: #e8ddc8; line-height: 1.6; margin-top: 2px; }
+  .shop-buy {
+    flex: none; padding: 9px 16px; font-size: 14px; font-weight: 800;
+    border: none; border-radius: 18px; cursor: pointer; color: #3a2c10;
+    background: linear-gradient(180deg, #ffe23b, #f5a623);
+    box-shadow: 0 3px 10px rgba(245, 166, 35, 0.4);
+  }
+  .shop-buy:disabled { filter: grayscale(0.7) brightness(0.75); cursor: not-allowed; box-shadow: none; }
+  .ach-item.done { border-color: rgba(255, 226, 59, 0.65); background: rgba(255, 226, 59, 0.12); }
+  .ach-reward { flex: none; font-size: 13px; font-weight: 800; color: #ffe23b; }
+  .coin-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(30, 40, 24, 0.72); border: 2px solid rgba(255, 226, 59, 0.55);
+    padding: 5px 14px; border-radius: 12px; font-size: 16px; font-weight: 800; color: #ffe23b;
+  }
+  #btn-reset-save {
+    width: 100%; min-height: 42px; margin-top: 14px; border: 1px solid rgba(255, 82, 82, 0.6);
+    border-radius: 10px; background: rgba(165, 47, 47, 0.25); color: #ff9a8a;
+    font-size: 14px; font-weight: bold; cursor: pointer;
+  }
+  #btn-reset-save.armed { background: #a52f2f; color: #fff; border-color: #ff5252; }
 </style>
 <script type="importmap">
   { "imports": { "three": "./three.module.min.js" } }
@@ -345,9 +382,12 @@
 <div class="panel" id="overlay">
   <h1 id="panel-title">植物大战僵尸3d像素版</h1>
   <div class="sub" id="panel-sub"></div>
+  <div id="panel-coins"></div>
   <button id="btn-start">开始游戏</button>
   <button id="btn-restart">重新开始</button>
   <button id="btn-levels">冒险模式</button>
+  <button id="btn-shop">商店</button>
+  <button id="btn-ach">成就</button>
 </div>
 
 <!-- 冒险模式地图：蜿蜒路线串起 10 关，通关哪关就能直接选哪关 -->
@@ -372,6 +412,25 @@
   <div class="sub" id="intro-sub"></div>
   <button id="btn-intro-start">开打</button>
   <button id="btn-intro-back">返回地图</button>
+</div>
+
+<!-- 商店：用金币买消耗品与永久强化 -->
+<div class="panel" id="shop-panel">
+  <h1>🛒 花园商店</h1>
+  <div class="coin-chip">💰 <span id="shop-coin-count">0</span></div>
+  <div id="shop-list"></div>
+  <div class="sub">消耗品下局开局自动生效；强化永久有效</div>
+  <button id="btn-shop-back">返回</button>
+</div>
+
+<!-- 成就：达成领金币奖励 -->
+<div class="panel" id="ach-panel">
+  <h1>🏆 成就</h1>
+  <div class="coin-chip">💰 <span id="ach-coin-count">0</span></div>
+  <div class="sub" id="ach-progress"></div>
+  <div id="ach-list"></div>
+  <button id="btn-ach-back">返回</button>
+</div>
 </div>
 
 <!-- 暂停菜单 -->
@@ -410,12 +469,13 @@
       </select>
     </div>
     <button id="btn-settings-save" type="button">保存设置</button>
+    <button id="btn-reset-save" type="button">重置全部存档</button>
   </div>
 </div>
 
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=43"></script>
+<script type="module" src="./main.js?v=44"></script>
 </body>
 </html>
