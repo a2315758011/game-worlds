@@ -94,6 +94,9 @@
 }
 
 
+/* Keep the real in-game quickbar above the inventory so assets can be dragged into slots. */
+#hud:has(#warehouse.open) #quickbar{z-index:31;bottom:calc(3.2vh + 10px)}
+@media(max-width:720px){#hud:has(#warehouse.open) #quickbar{bottom:calc(1vh + 6px)}}
 /* Mini-world inspired inventory layout */
 #warehouse{position:fixed;inset:3.2vh 2.2vw;width:auto;max-width:none;z-index:30;padding:0;display:none;overflow:hidden;flex-direction:column;background:#e9eeeb;border:1px solid #cbd6d0;border-radius:25px;box-shadow:0 24px 70px #092b3d70;color:#34464b}
 #warehouse.open{display:flex}
