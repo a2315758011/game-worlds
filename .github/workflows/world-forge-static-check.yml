@@ -43,6 +43,9 @@ jobs:
           PY
           node --check /tmp/world-forge.mjs
 
+      - name: Test player collision controller
+        run: node games/world-forge/tests/collision-controller.test.cjs
+
       - name: Validate asset manifest and Pebble Cluster LOD contract
         shell: bash
         run: |
