@@ -2347,6 +2347,42 @@ $('btn-restart').addEventListener('click', () => {
   startGame(false);
 });
 
+/* ---- 选关面板：像植物大战僵尸一样，通关哪关就能直接选哪关 ---- */
+function showLevelPanel() {
+  overlay.style.display = 'none';
+  const unlocked = getUnlockedLevel();
+  const grid = $('level-grid');
+  grid.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lv-btn';
+    if (i + 1 > unlocked) {
+      btn.classList.add('locked');
+      btn.textContent = '🔒' + (i + 1);
+    } else {
+      btn.textContent = lv.name;
+      if (i + 1 === unlocked) btn.classList.add('current'); // 最新解锁关高亮
+    }
+    btn.addEventListener('click', () => {
+      sfx.ensure(); sfx.click();
+      if (i + 1 > unlocked) { showToast(`先通关${LEVELS[i - 1] ? LEVELS[i - 1].name : '上一关'}才能解锁`); return; }
+      saveStore.clearRun();       // 选关开新局，丢弃进行中残局
+      pendingNext = null;
+      $('level-panel').style.display = 'none';
+      startGame(false, i);
+    });
+    grid.appendChild(btn);
+  });
+  $('level-panel').style.display = 'flex';
+}
+$('btn-levels').addEventListener('click', () => { sfx.ensure(); sfx.click(); showLevelPanel(); });
+$('btn-levels-back').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  $('level-panel').style.display = 'none';
+  showStartPanel();
+});
+
 /* ================= 主循环 ================= */
 const clock = new THREE.Clock();
 let hudT = 0, saveT = 0;

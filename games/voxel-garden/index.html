@@ -259,6 +259,24 @@
     background: #e8b84f; color: #38270e; font-size: 16px; font-weight: bold; cursor: pointer;
   }
 
+  /* 选关面板：关卡格子 */
+  #level-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+    width: min(420px, 88vw);
+  }
+  .lv-btn {
+    padding: 14px 0; font-size: 15px; font-weight: 800; letter-spacing: 1px;
+    border: 2px solid #8a7a4e; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(180deg, #ffe23b, #f5a623); color: #3a2c10;
+    box-shadow: 0 3px 10px rgba(245, 166, 35, 0.4);
+  }
+  .lv-btn:active { transform: scale(0.95); }
+  .lv-btn.locked {
+    background: rgba(255,255,255,0.14); color: rgba(255,255,255,0.55);
+    box-shadow: none; cursor: not-allowed; border-color: rgba(255,255,255,0.25);
+  }
+  .lv-btn.current { border-color: #7ed957; box-shadow: 0 0 12px rgba(126, 217, 87, 0.7); }
+
   /* 4号窗：种植失败反馈 */
   #placement-feedback {
     position: fixed; z-index: 45; top: 35%; left: 50%; transform: translateX(-50%);
@@ -307,6 +325,15 @@
   <div class="sub" id="panel-sub"></div>
   <button id="btn-start">开始游戏</button>
   <button id="btn-restart">重新开始</button>
+  <button id="btn-levels">选关</button>
+</div>
+
+<!-- 选关面板：像植物大战僵尸一样，通关哪关就能直接选哪关 -->
+<div class="panel" id="level-panel">
+  <h1>选择关卡</h1>
+  <div class="sub">通关一关解锁下一关，已解锁的关卡随时可以重打</div>
+  <div id="level-grid"></div>
+  <button id="btn-levels-back">返回</button>
 </div>
 
 <!-- 暂停菜单 -->
@@ -350,6 +377,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=38"></script>
+<script type="module" src="./main.js?v=39"></script>
 </body>
 </html>
