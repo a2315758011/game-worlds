@@ -22,6 +22,23 @@ ok(errors.length === 0, `页面无报错（${errors.length}条）${errors[0] ? '
 ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 8, '卡片栏 8 张植物卡');
 ok(await page.evaluate(() => document.querySelectorAll('.card img').forEach ? [...document.querySelectorAll('.card img')].every(i => i.src.startsWith('data:image')) : false), '卡片图标为真实模型快照');
 
+/* 冒险模式地图 */
+await page.click('#btn-levels');
+await page.waitForTimeout(300);
+ok(await page.evaluate(() => document.querySelectorAll('#map-nodes .map-node').length) === 10, '冒险地图 10 个关卡节点');
+ok(await page.evaluate(() => document.querySelectorAll('.map-node.locked').length) === 9, '新档仅第1关解锁，9 个节点锁定');
+ok(await page.evaluate(() => document.querySelector('.map-node.current')?.textContent) === '1', '当前关节点为第1关');
+ok(await page.evaluate(() => document.getElementById('map-path-lit').getAttribute('points').trim().split(/\s+/).length) === 1, '已走路段从起点点亮');
+await page.click('.map-node.current');
+await page.waitForTimeout(200);
+ok(await page.evaluate(() => document.getElementById('intro-panel').style.display === 'flex'), '点关卡出关卡引入面板');
+ok(await page.evaluate(() => document.getElementById('intro-title').textContent) === '第1关', '引入面板显示关名');
+await page.click('#btn-intro-back');
+await page.waitForTimeout(200);
+ok(await page.evaluate(() => document.getElementById('level-panel').style.display === 'flex'), '返回后回到冒险地图');
+await page.click('#btn-levels-back');
+await page.waitForTimeout(200);
+
 /* 开始游戏 */
 await page.click('#btn-start');
 await page.waitForTimeout(400);

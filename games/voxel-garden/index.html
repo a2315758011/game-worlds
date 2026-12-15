@@ -204,14 +204,14 @@
   }
   .panel h1 { font-size: 34px; letter-spacing: 5px; text-shadow: 0 2px 14px rgba(255, 160, 60, 0.5); }
   .panel .sub { font-size: 14px; color: #f0e4cf; line-height: 2; }
-  .panel button {
+  .panel button:not(.map-node) {
     margin-top: 6px; padding: 13px 46px; font-size: 17px; letter-spacing: 3px;
     border: none; border-radius: 26px; cursor: pointer; color: #3a2c10; font-weight: 800;
     background: linear-gradient(180deg, #ffe23b, #f5a623);
     box-shadow: 0 4px 18px rgba(245, 166, 35, 0.5);
   }
-  .panel button:active { transform: scale(0.97); }
-  .panel button + button { padding: 10px 30px; font-size: 14px; background: rgba(255,255,255,0.14); color: #fff; }
+  .panel button:not(.map-node):active { transform: scale(0.97); }
+  .panel button:not(.map-node) + button:not(.map-node) { padding: 10px 30px; font-size: 14px; background: rgba(255,255,255,0.14); color: #fff; }
 
   /* 4号窗：设置入口（右上已被铲子/暂停/波次占满，放左下角） */
   #btn-settings {
@@ -259,23 +259,45 @@
     background: #e8b84f; color: #38270e; font-size: 16px; font-weight: bold; cursor: pointer;
   }
 
-  /* 选关面板：关卡格子 */
-  #level-grid {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
-    width: min(420px, 88vw);
+  /* 冒险模式地图：一条蜿蜒路线串起 10 关 */
+  #adventure-map {
+    position: relative; width: min(600px, 92vw); aspect-ratio: 16 / 10;
+    max-height: 54vh; margin: 0 auto;
+    border: 3px solid #8a7a4e; border-radius: 16px; overflow: hidden;
+    background:
+      radial-gradient(circle at 22% 28%, rgba(255,255,255,0.07), transparent 42%),
+      radial-gradient(circle at 78% 72%, rgba(0,0,0,0.10), transparent 46%),
+      linear-gradient(160deg, #6fae4e, #4d8a38 55%, #3c6f2c);
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.25), 0 6px 18px rgba(0,0,0,0.4);
   }
-  .lv-btn {
-    padding: 14px 0; font-size: 15px; font-weight: 800; letter-spacing: 1px;
-    border: 2px solid #8a7a4e; border-radius: 12px; cursor: pointer;
-    background: linear-gradient(180deg, #ffe23b, #f5a623); color: #3a2c10;
-    box-shadow: 0 3px 10px rgba(245, 166, 35, 0.4);
+  #adventure-map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #map-nodes { position: absolute; inset: 0; }
+  #map-path-dim { fill: none; stroke: rgba(20, 30, 12, 0.38); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  #map-path-lit { fill: none; stroke: #ffe23b; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255,226,59,0.8)); }
+  .map-deco {
+    position: absolute; transform: translate(-50%, -50%); font-size: 26px;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); pointer-events: none;
   }
-  .lv-btn:active { transform: scale(0.95); }
-  .lv-btn.locked {
-    background: rgba(255,255,255,0.14); color: rgba(255,255,255,0.55);
-    box-shadow: none; cursor: not-allowed; border-color: rgba(255,255,255,0.25);
+  .map-node {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid #8a7a4e; cursor: pointer;
+    font-size: 16px; font-weight: 900; color: #3a2c10;
+    background: linear-gradient(180deg, #ffe23b, #f5a623);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
   }
-  .lv-btn.current { border-color: #7ed957; box-shadow: 0 0 12px rgba(126, 217, 87, 0.7); }
+  .map-node:active { transform: translate(-50%, -50%) scale(0.94); }
+  .map-node.done { background: linear-gradient(180deg, #9ede6a, #5da23c); color: #1e3a10; }
+  .map-node.current { border-color: #fff; animation: map-pulse 1.2s ease-in-out infinite; }
+  @keyframes map-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 226, 59, 0.7), 0 3px 10px rgba(0,0,0,0.45); }
+    50% { box-shadow: 0 0 0 9px rgba(255, 226, 59, 0), 0 3px 10px rgba(0,0,0,0.45); }
+  }
+  .map-node.locked {
+    background: rgba(255,255,255,0.16); color: rgba(255,255,255,0.6);
+    border-color: rgba(255,255,255,0.25); cursor: not-allowed; box-shadow: none;
+  }
 
   /* 4号窗：种植失败反馈 */
   #placement-feedback {
@@ -325,15 +347,31 @@
   <div class="sub" id="panel-sub"></div>
   <button id="btn-start">开始游戏</button>
   <button id="btn-restart">重新开始</button>
-  <button id="btn-levels">选关</button>
+  <button id="btn-levels">冒险模式</button>
 </div>
 
-<!-- 选关面板：像植物大战僵尸一样，通关哪关就能直接选哪关 -->
+<!-- 冒险模式地图：蜿蜒路线串起 10 关，通关哪关就能直接选哪关 -->
 <div class="panel" id="level-panel">
-  <h1>选择关卡</h1>
-  <div class="sub">通关一关解锁下一关，已解锁的关卡随时可以重打</div>
-  <div id="level-grid"></div>
+  <h1>冒险模式</h1>
+  <div class="sub" id="adventure-sub"></div>
+  <div id="adventure-map">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <polyline id="map-path-dim" points="" vector-effect="non-scaling-stroke" />
+      <polyline id="map-path-lit" points="" vector-effect="non-scaling-stroke" />
+    </svg>
+    <span class="map-deco" style="left:5%;top:93%;">🏠</span>
+    <span class="map-deco" style="left:78%;top:13%;">💀</span>
+    <div id="map-nodes"></div>
+  </div>
   <button id="btn-levels-back">返回</button>
+</div>
+
+<!-- 关卡引入：进关前预告本关新僵尸 -->
+<div class="panel" id="intro-panel">
+  <h1 id="intro-title"></h1>
+  <div class="sub" id="intro-sub"></div>
+  <button id="btn-intro-start">开打</button>
+  <button id="btn-intro-back">返回地图</button>
 </div>
 
 <!-- 暂停菜单 -->
@@ -377,6 +415,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=40"></script>
+<script type="module" src="./main.js?v=41"></script>
 </body>
 </html>

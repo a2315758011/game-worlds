@@ -1506,6 +1506,7 @@ const SAVE_KEY = 'voxel-garden-save-v1';
 const LEVEL_KEY = SAVE_KEY + '-level';      // 已解锁到的关（1起）
 let currentLevel = 0;                        // 当前关卡序号（0起）
 let pendingNext = null;                      // 过关后待进入的下一关
+let beatAdventure = false;                   // 刚打通第10关：结算按钮改为回冒险地图
 function getUnlockedLevel() {
   const n = parseInt(localStorage.getItem(LEVEL_KEY) || '1', 10);
   return Number.isFinite(n) && n >= 1 ? Math.min(n, LEVELS.length) : 1;
@@ -2253,14 +2254,21 @@ function onGameOver(ev) {
   const secs = Math.floor(ev.time ?? game.time ?? 0);
   const timeText = `${Math.floor(secs / 60)}分${secs % 60}秒`;
   const spent = ev.sunSpent ?? game.sunSpent ?? 0;
+  const statText = `击退 ${kills} 只僵尸 · 用时 ${timeText} · 消耗阳光 ${spent}`;
   setTimeout(() => {
     overlay.style.display = 'flex';
+    if (ev.win && currentLevel === LEVELS.length - 1) {
+      beatAdventure = true; // 冒险模式通关结局
+      $('panel-title').textContent = '🎉 冒险模式通关！';
+      $('panel-sub').textContent = `恭喜！${LEVELS.length} 关全部守住，花园安全了（${statText}）`;
+      $('btn-start').textContent = '回到冒险地图';
+      return;
+    }
     $('panel-title').textContent = ev.win ? `${lvName} · 花园守住了！` : `${lvName} · 僵尸吃掉了你的脑子…`;
-    const statText = `击退 ${kills} 只僵尸 · 用时 ${timeText} · 消耗阳光 ${spent}`;
     $('panel-sub').textContent = ev.win
       ? (pendingNext != null
         ? `全部 ${game.level.waves.length} 波僵尸都被击退，解锁${LEVELS[pendingNext].name}（${statText}）`
-        : `全部 ${game.level.waves.length} 波僵尸都被击退，${LEVELS.length} 关全部通关！（${statText}）`)
+        : `全部 ${game.level.waves.length} 波僵尸都被击退（${statText}）`)
       : `坚持到第 ${game.progress().wave} 波 · ${statText}`;
     $('btn-start').textContent = ev.win
       ? (pendingNext != null ? `进入${LEVELS[pendingNext].name}` : '再打一遍')
@@ -2337,6 +2345,7 @@ function showStartPanel() {
 }
 $('btn-start').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
+  if (beatAdventure && pendingNext == null) { beatAdventure = false; showLevelPanel(); return; } // 通关结局：回冒险地图
   if (pendingNext != null) { const n = pendingNext; pendingNext = null; startGame(false, n); return; }
   const hasRun = !!saveStore.loadRun();
   startGame(hasRun);
@@ -2347,33 +2356,60 @@ $('btn-restart').addEventListener('click', () => {
   startGame(false);
 });
 
-/* ---- 选关面板：像植物大战僵尸一样，通关哪关就能直接选哪关 ---- */
+/* ---- 冒险模式地图：蜿蜒路线串起 10 关，通关哪关就能直接选哪关 ---- */
+const MAP_NODES = [
+  [10, 84], [26, 72], [42, 84], [58, 72], [74, 84],   // 底部一排
+  [88, 62], [72, 48], [54, 58], [36, 44], [56, 24],   // 往上绕到Boss
+];
+/* 每种僵尸首次出现的关（0起），用于关卡引入的新僵尸预告 */
+const ZOMBIE_FIRST = {};
+LEVELS.forEach((lv, i) => lv.waves.forEach(w => w.zombies.forEach(z => {
+  if (!(z.type in ZOMBIE_FIRST)) ZOMBIE_FIRST[z.type] = i;
+})));
+function newZombiesOf(i) {
+  return Object.keys(ZOMBIE_FIRST).filter(t => ZOMBIE_FIRST[t] === i && t !== 'normal').map(t => ZOMBIES[t].name);
+}
+let introLevel = 0;
 function showLevelPanel() {
   overlay.style.display = 'none';
   const unlocked = getUnlockedLevel();
-  const grid = $('level-grid');
-  grid.innerHTML = '';
+  const nodesLayer = $('map-nodes');
+  nodesLayer.innerHTML = '';
   LEVELS.forEach((lv, i) => {
+    const [x, y] = MAP_NODES[i];
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'lv-btn';
+    btn.className = 'map-node';
+    btn.style.left = x + '%';
+    btn.style.top = y + '%';
     if (i + 1 > unlocked) {
       btn.classList.add('locked');
-      btn.textContent = '🔒' + (i + 1);
+      btn.textContent = '🔒';
+      btn.title = '未解锁';
+    } else if (i + 1 === unlocked) {
+      btn.classList.add('current'); // 最新解锁关高亮
+      btn.textContent = i + 1;
+      btn.title = lv.name + '（当前）';
     } else {
-      btn.textContent = lv.name;
-      if (i + 1 === unlocked) btn.classList.add('current'); // 最新解锁关高亮
+      btn.classList.add('done'); // 已通关
+      btn.textContent = '✓';
+      btn.title = lv.name + '（已通关）';
     }
     btn.addEventListener('click', () => {
       sfx.ensure(); sfx.click();
       if (i + 1 > unlocked) { showToast(`先通关${LEVELS[i - 1] ? LEVELS[i - 1].name : '上一关'}才能解锁`); return; }
       saveStore.clearRun();       // 选关开新局，丢弃进行中残局
       pendingNext = null;
-      $('level-panel').style.display = 'none';
-      startGame(false, i);
+      showLevelIntro(i);
     });
-    grid.appendChild(btn);
+    nodesLayer.appendChild(btn);
   });
+  const pts = MAP_NODES.map(p => p.join(',')).join(' ');
+  $('map-path-dim').setAttribute('points', pts);
+  $('map-path-lit').setAttribute('points', MAP_NODES.slice(0, unlocked).map(p => p.join(',')).join(' '));
+  $('adventure-sub').textContent = unlocked >= LEVELS.length
+    ? `全部 ${LEVELS.length} 关已通关，随时重打任意一关`
+    : `已通关 ${unlocked - 1} / ${LEVELS.length} 关，打亮脚下的路`;
   $('level-panel').style.display = 'flex';
 }
 $('btn-levels').addEventListener('click', () => { sfx.ensure(); sfx.click(); showLevelPanel(); });
@@ -2381,6 +2417,29 @@ $('btn-levels-back').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
   $('level-panel').style.display = 'none';
   showStartPanel();
+});
+
+/* ---- 关卡引入：进关前预告关名与新僵尸 ---- */
+function showLevelIntro(i) {
+  $('level-panel').style.display = 'none';
+  const lv = LEVELS[i];
+  const news = newZombiesOf(i);
+  $('intro-title').textContent = lv.name;
+  $('intro-sub').innerHTML = news.length
+    ? `新僵尸登场：${news.join('、')}！<br>本关共 ${lv.waves.length} 波，守住花园`
+    : `本关共 ${lv.waves.length} 波僵尸，守住花园`;
+  introLevel = i;
+  $('intro-panel').style.display = 'flex';
+}
+$('btn-intro-start').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  $('intro-panel').style.display = 'none';
+  startGame(false, introLevel);
+});
+$('btn-intro-back').addEventListener('click', () => {
+  sfx.ensure(); sfx.click();
+  $('intro-panel').style.display = 'none';
+  showLevelPanel();
 });
 
 /* ================= 主循环 ================= */
