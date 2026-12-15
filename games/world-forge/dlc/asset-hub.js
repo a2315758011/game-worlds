@@ -411,4 +411,9 @@ export function hubFind(assetId) {
   if (!regItems) return null;
   return regItems.find(it => String(it.asset_id) === String(assetId)) || null;
 }
+export async function hubThumb(assetId) {
+  const it = hubFind(assetId);
+  if (!it) return null;
+  try { return await renderThumb(it); } catch (e) { return null; }
+}
 export function isHubUnlocked() { return isUnlocked(); }
