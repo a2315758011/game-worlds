@@ -19,7 +19,7 @@ await page.waitForFunction(() => window.__vg && window.__vg.game, { timeout: 200
 await page.waitForTimeout(1500);
 
 ok(errors.length === 0, `页面无报错（${errors.length}条）${errors[0] ? '：' + errors[0].slice(0, 150) : ''}`);
-ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 11, '卡片栏 11 张植物卡');
+ok(await page.evaluate(() => document.querySelectorAll('.card').length) === 11, '卡片栏 11 张植物卡（含3张战场专属）');
 ok(await page.evaluate(() => document.querySelectorAll('.card img').forEach ? [...document.querySelectorAll('.card img')].every(i => i.src.startsWith('data:image')) : false), '卡片图标为真实模型快照');
 
 /* 冒险模式地图 */
@@ -264,6 +264,25 @@ ok(persisted.achCount >= 1, '刷新后成就记录保留');
 
 /* 重置入口：设置面板内有重置按钮 */
 ok(await page.evaluate(() => !!document.getElementById('btn-reset-save')), '设置面板提供存档重置入口');
+
+/* 图鉴：植物/僵尸两个页签（真实点击；不依赖前面偶发的波次时序，直接确保开始面板可见） */
+await page.evaluate(() => { document.getElementById('overlay').style.display = 'flex'; });
+await page.evaluate(() => { window.__vg.game.spawnZombie('normal', 2); }); // 确保普通僵尸已遭遇（不依赖波次时序）
+await page.waitForTimeout(400);
+await page.click('#btn-codex');
+await page.waitForTimeout(300);
+ok(await page.evaluate(() => document.getElementById('codex-panel').style.display === 'flex'), '图鉴面板打开');
+ok(await page.evaluate(() => document.querySelectorAll('#codex-list .codex-item').length) === 11, '植物图鉴 11 条');
+ok(await page.evaluate(() => [...document.querySelectorAll('#codex-list .codex-item img')].every(i => i.src.startsWith('data:image'))), '植物图鉴图标为模型快照');
+ok(await page.evaluate(() => document.querySelector('#codex-list .codex-item .codex-lv').textContent.startsWith('Lv')), '植物条目显示成长等级');
+await page.click('#tab-zombies');
+await page.waitForTimeout(300);
+ok(await page.evaluate(() => document.querySelectorAll('#codex-list .codex-item').length) === 7, '僵尸图鉴 7 条');
+ok(await page.evaluate(() => document.querySelector('#codex-list .codex-item .codex-name').textContent.includes('普通僵尸')), '已遭遇僵尸显示名称');
+ok(await page.evaluate(() => document.querySelector('#codex-list .codex-item:last-child .codex-name').textContent.includes('？？？')), '未遭遇僵尸隐藏名称');
+await page.click('#btn-codex-back');
+await page.waitForTimeout(200);
+ok(await page.evaluate(() => document.getElementById('overlay').style.display === 'flex'), '图鉴返回开始面板');
 
 console.log(`\n${pass} 通过, ${fail} 失败`);
 await browser.close();

@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS } from './core.js?v=24';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf } from './core.js?v=24';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -1717,20 +1717,21 @@ function buildMowerModel() {
   return g;
 }
 
-/* ================= 卡片图标（用真实模型渲染快照） ================= */
-function makeIcon(type) {
+/* ================= 卡片图标（用真实模型渲染快照；植物/僵尸通用） ================= */
+function makeIcon(type, kind = 'plants') {
   const size = 72;
   const rt = new THREE.WebGLRenderTarget(size, size);
   const sc = new THREE.Scene();
   sc.background = new THREE.Color(0xdce8c8);
   const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
+  const isZombie = kind === 'zombies';
   cam.position.set(1.7, 1.9, 2.7);
-  cam.lookAt(0, 0.8, 0);
+  cam.lookAt(0, isZombie ? 0.9 : 0.8, 0);
   sc.add(new THREE.HemisphereLight(0xffffff, 0x668855, 1.4));
   const dl = new THREE.DirectionalLight(0xffe0b0, 1.6);
   dl.position.set(-2, 3, 2);
   sc.add(dl);
-  const m = buildPlantModel(type);
+  const m = isZombie ? buildZombieModel(type) : buildPlantModel(type);
   sc.add(m);
   renderer.setRenderTarget(rt);
   renderer.render(sc, cam);
@@ -1790,6 +1791,10 @@ let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
+/* 图鉴成长档默认值：按植物/僵尸表生成，老档缺字段自动补默认值 */
+const GROWTH_DEFAULTS = Object.fromEntries(Object.keys(PLANTS).map(t => [t, 0]));
+const SEEN_DEFAULTS = Object.fromEntries(Object.keys(ZOMBIES).map(t => [t, 0]));
+
 let stats = {
   bestWave: 0, wins: 0, kills: 0,
   coins: 0,            // 当前持有金币
@@ -1798,6 +1803,8 @@ let stats = {
   totalPlants: 0,      // 累计种下植物株数
   achievements: [],    // 已达成成就 id 列表
   shop: { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 }, // 商店：消耗品数量与永久强化等级
+  growth: { ...GROWTH_DEFAULTS },    // 图鉴成长档：植物成长经验
+  zombiesSeen: { ...SEEN_DEFAULTS }, // 图鉴遭遇记录
 };
 
 /* ---- 金币经济：击杀奖励 / 通关奖励 / 成就奖励 / 商店 ---- */
@@ -1849,6 +1856,7 @@ const saveStore = new SaveStore({
     coins: 0, totalCoins: 0, totalSun: 0, totalPlants: 0,
     achievements: [],
     shop: { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 },
+    growth: GROWTH_DEFAULTS, zombiesSeen: SEEN_DEFAULTS,
   },
   runDefaults: {
     level: 0, sun: 0, waveIndex: -1, waveTimer: 0, time: 0,
@@ -1862,12 +1870,15 @@ function loadStats() {
   if (s) stats = Object.assign(stats, s);
   if (!stats.shop || typeof stats.shop !== 'object') stats.shop = { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 };
   if (!Array.isArray(stats.achievements)) stats.achievements = [];
+  // 老档可能缺图鉴字段，补齐默认值防 undefined
+  stats.growth = Object.assign({ ...GROWTH_DEFAULTS }, stats.growth || {});
+  stats.zombiesSeen = Object.assign({ ...SEEN_DEFAULTS }, stats.zombiesSeen || {});
 }
 function saveStats() { saveStore.saveStats(stats); }
+let statsDirty = false; // 脏标记：图鉴/成长/金币/成就/商店有更新才落盘，避免无谓写入干扰 v1 老档迁移
 loadStats();
 
 /* ---- 金币入账与成就检查 ---- */
-let statsDirty = false; // 脏标记：只有金币/成就/商店变动过才在退出时落盘，避免无谓写入干扰 v1 老档迁移
 function earnCoins(n, reason) {
   stats.coins += n;
   stats.totalCoins += n;
@@ -1928,7 +1939,9 @@ function selectCard(type) {
   if (!game || game.state !== 'playing') return;
   if (!game.isUnlocked(type)) {
     sfx.click();
-    showToast('先完成教程步骤再选它');
+    showToast((PLANT_UNLOCK_LEVEL[type] || 1) > getUnlockedLevel()
+      ? `通关到第${PLANT_UNLOCK_LEVEL[type]}关解锁${PLANTS[type].name}`
+      : '先完成教程步骤再选它');
     return;
   }
   sfx.click();
@@ -1958,10 +1971,10 @@ function updateCards() {
       cdEl.style.display = 'block';
       cdEl.style.height = `${(cd / def.cooldown) * 100}%`;
     } else cdEl.style.display = 'none';
-    // 不可用原因明示：冷却带剩余秒数 / 阳光不足 / 未解锁，不能只灰显
+    // 不可用原因明示：未到解锁关 / 冷却带剩余秒数 / 阳光不足，不能只灰显
     const st = el.querySelector('.status');
     let txt = '';
-    if (locked) txt = '未解锁';
+    if (locked) txt = `第${PLANT_UNLOCK_LEVEL[type] || 1}关解锁`;
     else if (cd > 0) txt = `冷却 ${cd.toFixed(1)}s`;
     else if (game && game.sun < def.cost) txt = '阳光不足';
     st.textContent = txt;
@@ -2117,6 +2130,8 @@ function consumeEvents() {
       case 'zombieSpawned': {
         const z = game.zombies.find(x => x.id === ev.id);
         if (z) spawnZombieView(z, ev.fromGrave);
+        // 图鉴：首次遭遇的僵尸类型记入档案（ev.type 被事件名覆盖，从实体上取真实类型）
+        if (z && !stats.zombiesSeen[z.type]) { stats.zombiesSeen[z.type] = 1; statsDirty = true; }
         break;
       }
       case 'zombieDied': {
@@ -2219,6 +2234,13 @@ function consumeEvents() {
           bigWave: '大潮将至！趁喘息补种防线',
         };
         if (hints[ev.key]) showToast(hints[ev.key]);
+        break;
+      }
+      case 'growthLevelUp': {
+        // 植物升级：本局立即生效（成长数值按局内实时等级换算），顺手落盘
+        sfx.win();
+        showToast(`🌱 ${PLANTS[ev.plantType].name}升到 ${ev.level} 级！${PLANT_GROWTH.bonus[ev.plantType].desc}`);
+        statsDirty = true;
         break;
       }
       case 'gameOver': onGameOver(ev); break;
@@ -2622,6 +2644,8 @@ function startGame(resume, levelIndex) {
   game = new Game({
     levelIndex: currentLevel,
     tutorial: !localStorage.getItem(SAVE_KEY + '-tutorial'),
+    unlockedLevel: getUnlockedLevel(),
+    growth: stats.growth,
     extraSun,
     sunBonus: (stats.shop.sunflowerUp || 0) * 5,
     dmgBonus: (stats.shop.shooterUp || 0) * 4,
@@ -2729,7 +2753,7 @@ function restoreProgress() {
   data.mowers.forEach((m, i) => { if (game.mowers[i]) game.mowers[i].used = m.used; });
   for (const [k, v] of Object.entries(data.cooldowns || {})) game.cardCooldowns[k] = v;
   for (const p of data.plants) {
-    const def = PLANTS[p.type];
+    const def = game.plantDef(p.type); // 含成长加成的耐久上限
     const np = {
       id: game.plantId++, type: p.type, row: p.row, col: p.col,
       hp: p.hp, maxHp: def.hp, t: p.t, fireT: p.fireT || 0,
@@ -2941,6 +2965,73 @@ $('btn-ach-back').addEventListener('click', () => {
   showStartPanel();
 });
 
+/* ---- 图鉴面板：植物图鉴（解锁+成长）与僵尸图鉴（遭遇记录） ---- */
+const ZOMBIE_ORDER = ['normal', 'cone', 'bucket', 'newspaper', 'flag', 'football', 'giant'];
+function zombieFirstLevel(type) {
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (LEVELS[i].waves.some(w => w.zombies.some(z => z.type === type))) return i + 1;
+  }
+  return null;
+}
+const zombieIcons = {};
+function showCodex(tab) {
+  overlay.style.display = 'none';
+  $('level-panel').style.display = 'none';
+  const list = $('codex-list');
+  list.innerHTML = '';
+  $('tab-plants').classList.toggle('active', tab === 'plants');
+  $('tab-zombies').classList.toggle('active', tab === 'zombies');
+  if (tab === 'plants') {
+    for (const type of CARD_ORDER) {
+      const def = PLANTS[type];
+      const unlocked = (PLANT_UNLOCK_LEVEL[type] || 1) <= getUnlockedLevel();
+      const xp = stats.growth[type] || 0;
+      const lv = growthLevelOf(xp);
+      const nextT = PLANT_GROWTH.thresholds[lv - 1];
+      const item = document.createElement('div');
+      item.className = 'codex-item' + (unlocked ? '' : ' codex-locked');
+      item.innerHTML = `
+        <img alt="${def.name}" src="${iconCache[type]}">
+        <div class="codex-info">
+          <div class="codex-name">${def.name}<span class="codex-lv">Lv${lv}</span>${unlocked ? '' : `<span class="codex-tag">🔒第${PLANT_UNLOCK_LEVEL[type]}关解锁</span>`}</div>
+          <div class="codex-desc">${PLANT_DESC[type]}</div>
+          <div class="codex-meta">阳光${def.cost} · ${unlocked
+            ? (nextT ? `击杀${xp}/${nextT}升${lv + 1}级 · ${PLANT_GROWTH.bonus[type].desc}` : `已满级 · ${PLANT_GROWTH.bonus[type].desc}`)
+            : '通关解锁后开始成长'}</div>
+        </div>`;
+      list.appendChild(item);
+    }
+  } else {
+    for (const type of ZOMBIE_ORDER) {
+      const def = ZOMBIES[type];
+      const seen = !!stats.zombiesSeen[type];
+      const firstLv = zombieFirstLevel(type);
+      if (!zombieIcons[type]) zombieIcons[type] = makeIcon(type, 'zombies');
+      const item = document.createElement('div');
+      item.className = 'codex-item' + (seen ? '' : ' codex-locked');
+      item.innerHTML = `
+        <img alt="${def.name}" src="${zombieIcons[type]}">
+        <div class="codex-info">
+          <div class="codex-name">${seen ? def.name : '？？？'}<span class="codex-tag">第${firstLv}关登场</span></div>
+          <div class="codex-desc">${seen ? ZOMBIE_DESC[type] : '还没有遭遇过这种僵尸'}</div>
+          <div class="codex-meta">${seen
+            ? `耐久${def.hp}${def.paperHp ? ' + 报纸' + def.paperHp : ''}${def.crush ? ' · 会踩扁植物' : ''}${def.rageSpeed ? ' · 报纸打烂会狂暴' : ''}${def.speed >= 0.3 ? ' · 速度较快' : ''}`
+            : '遭遇后揭晓详情'}</div>
+        </div>`;
+      list.appendChild(item);
+    }
+  }
+  $('codex-panel').style.display = 'flex';
+}
+$('btn-codex').addEventListener('click', () => { sfx.ensure(); sfx.click(); showCodex('plants'); });
+$('tab-plants').addEventListener('click', () => { sfx.click(); showCodex('plants'); });
+$('tab-zombies').addEventListener('click', () => { sfx.click(); showCodex('zombies'); });
+$('btn-codex-back').addEventListener('click', () => {
+  sfx.click();
+  $('codex-panel').style.display = 'none';
+  showStartPanel();
+});
+
 /* ================= 主循环 ================= */
 const clock = new THREE.Clock();
 let hudT = 0, saveT = 0;
@@ -2971,7 +3062,7 @@ function animate() {
       hudT += dt;
       if (hudT > 0.25) { hudT = 0; updateHUD(); }
       saveT += dt;
-      if (saveT > 5) { saveT = 0; saveRun(); }
+      if (saveT > 5) { saveT = 0; saveRun(); if (statsDirty) { saveStats(); statsDirty = false; } }
     } else accumulator = 0;
     consumeEvents(); // 结算等事件在任何状态下都要消费
   }
@@ -3190,7 +3281,7 @@ function animate() {
 /* ---- 启动 ---- */
 buildIcons();
 buildCards();
-game = new Game({ tutorial: false });   // 先建一局用于面板展示波数
+game = new Game({ tutorial: false, unlockedLevel: getUnlockedLevel(), growth: stats.growth });   // 先建一局用于面板展示波数
 initMowers();
 showStartPanel();
 updateHUD();
@@ -3318,4 +3409,5 @@ window.__vg = {
   showAchPanel,
   earnCoins,
   checkAchievements,
+  showCodex,
 };

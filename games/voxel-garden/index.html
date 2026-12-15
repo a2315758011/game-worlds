@@ -344,6 +344,43 @@
     font-size: 14px; font-weight: bold; cursor: pointer;
   }
   #btn-reset-save.armed { background: #a52f2f; color: #fff; border-color: #ff5252; }
+
+  /* 图鉴面板：植物/僵尸两个页签，条目卡片列表（移动端可滚动） */
+  .codex-tabs { display: flex; gap: 10px; }
+  .codex-tab {
+    padding: 10px 30px; font-size: 15px; font-weight: 800; letter-spacing: 2px;
+    border: 2px solid #8a7a4e; border-radius: 20px; cursor: pointer;
+    background: rgba(255,255,255,0.14); color: #fff;
+  }
+  .codex-tab.active { background: linear-gradient(180deg, #ffe23b, #f5a623); color: #3a2c10; border-color: #f5a623; }
+  .codex-tab:active { transform: scale(0.95); }
+  #codex-list {
+    width: min(440px, 92vw); max-height: 56vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px; padding: 4px;
+  }
+  .codex-item {
+    display: flex; gap: 12px; align-items: center; text-align: left;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 14px; padding: 10px 12px;
+  }
+  .codex-item img {
+    width: 58px; height: 58px; border-radius: 10px; flex: none;
+    background: #dce8c8; object-fit: contain; image-rendering: pixelated;
+  }
+  .codex-item.codex-locked img { filter: brightness(0.22) grayscale(1); }
+  .codex-item.codex-locked { opacity: 0.85; }
+  .codex-name { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .codex-lv {
+    font-size: 11px; font-weight: 800; color: #3a2c10;
+    background: linear-gradient(180deg, #ffe23b, #f5a623);
+    border-radius: 8px; padding: 1px 8px;
+  }
+  .codex-tag {
+    font-size: 11px; font-weight: 700; color: #ffe23b;
+    border: 1px solid rgba(255,226,59,0.6); border-radius: 8px; padding: 1px 8px;
+  }
+  .codex-desc { font-size: 12px; color: #f0e4cf; line-height: 1.6; margin-top: 3px; }
+  .codex-meta { font-size: 11px; color: rgba(255,255,255,0.65); margin-top: 3px; }
 </style>
 <script type="importmap">
   { "imports": { "three": "./three.module.min.js" } }
@@ -388,6 +425,18 @@
   <button id="btn-levels">冒险模式</button>
   <button id="btn-shop">商店</button>
   <button id="btn-ach">成就</button>
+  <button id="btn-codex">📖 图鉴</button>
+</div>
+
+<!-- 图鉴面板：植物图鉴 + 僵尸图鉴，成长与遭遇记录随存档走 -->
+<div class="panel" id="codex-panel">
+  <h1>图鉴</h1>
+  <div class="codex-tabs">
+    <button id="tab-plants" class="codex-tab active" type="button">🌱 植物</button>
+    <button id="tab-zombies" class="codex-tab" type="button">🧟 僵尸</button>
+  </div>
+  <div id="codex-list"></div>
+  <button id="btn-codex-back">返回</button>
 </div>
 
 <!-- 冒险模式地图：蜿蜒路线串起 10 关，通关哪关就能直接选哪关 -->
@@ -476,6 +525,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=44"></script>
+<script type="module" src="./main.js?v=45"></script>
 </body>
 </html>

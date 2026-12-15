@@ -54,6 +54,64 @@ const ZOMBIES = {
  * 节奏与难度曲线（2026-12-15 重做）：firstDelay 开局准备、waveBreak 波间喘息随关卡递减（25/15 → 12/10）；
  * 末波大潮出怪密度逐关加大（约0.6→0.8只/秒）；总威胁值（按僵尸血量+报纸血量合计）逐关平滑上升，第10关巨人Boss大潮为最高潮。 */
 const LEVEL_BASE = { skySunEvery: 7.5 };
+
+/* 植物图鉴文案（图鉴面板用，逻辑层只存文案不存数值） */
+const PLANT_DESC = {
+  sunflower: '每隔几秒产出25阳光，经济核心，先种它攒阳光',
+  peashooter: '朝同行僵尸发射豌豆，最基础的输出手',
+  repeater: '一次连射两颗豌豆，火力翻倍的豌豆射手',
+  snowpea: '冰豌豆命中后冻慢僵尸，拖慢进攻节奏',
+  wallnut: '高耐久肉盾挡住僵尸去路，血量越低越矮',
+  cherrybomb: '种下后点燃引信即爆炸，炸伤一片区域的僵尸（一次性）',
+  potatomine: '埋伏12秒后激活，僵尸踩到即炸（一次性）',
+  chomper: '近身一口吞掉僵尸，咀嚼几秒后才能再吞（巨人除外）',
+  sunshroom: '夜晚专属经济，产15阳光的小蘑菇（夜晚战场才可见）',
+  lilypad: '泳池水路的基座，先种它才能在水上种植物（泳池战场才可见）',
+  flowerpot: '屋顶的基座，先放它才能在屋顶种植物（屋顶战场才可见）',
+};
+
+/* 植物解锁：按冒险进度（第X关起可用，1=开局可用；战场专属植物随战场关卡开放） */
+const PLANT_UNLOCK_LEVEL = {
+  sunflower: 1, peashooter: 1,
+  wallnut: 2, potatomine: 3, repeater: 4,
+  snowpea: 5, cherrybomb: 6, chomper: 7,
+  sunshroom: 4, lilypad: 6, flowerpot: 9,
+};
+
+/* 植物能力成长：击杀积累经验升级（Lv1~Lv3），升级加成见 bonus */
+const PLANT_GROWTH = {
+  thresholds: [10, 30], // 累计击杀达到 10 → Lv2，30 → Lv3
+  bonus: {
+    sunflower:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
+    peashooter: { desc: '每级伤害+15%', dmgMul: 0.15 },
+    repeater:   { desc: '每级伤害+15%', dmgMul: 0.15 },
+    snowpea:    { desc: '每级伤害+15%', dmgMul: 0.15 },
+    wallnut:    { desc: '每级耐久+25%', hpMul: 0.25 },
+    cherrybomb: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
+    potatomine: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
+    chomper:    { desc: '每级咀嚼时间缩短1秒', chewCut: 1 },
+    sunshroom:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
+    lilypad:    { desc: '每级耐久+25%', hpMul: 0.25 },
+    flowerpot:  { desc: '每级耐久+25%', hpMul: 0.25 },
+  },
+};
+function growthLevelOf(xp) {
+  let lv = 1;
+  for (const t of PLANT_GROWTH.thresholds) if ((xp || 0) >= t) lv++;
+  return lv;
+}
+
+/* 僵尸图鉴文案（图鉴面板用） */
+const ZOMBIE_DESC = {
+  normal: '最普通的僵尸，慢吞吞地直冲你的脑子',
+  cone: '头顶路障当头盔，比普通僵尸耐打得多',
+  bucket: '戴着铁桶当头盔，防护极高，需要大量火力才能击穿',
+  newspaper: '拿报纸挡伤害，报纸被打烂后会狂暴加速冲过来',
+  flag: '举旗带队冲锋的大潮先锋，跑得比普通僵尸快',
+  football: '穿橄榄球装备的冲锋手，又快又硬，别让它贴近',
+  giant: '扛着木桩的巨人Boss，一锤踩扁植物不啃食，大嘴花吞不下',
+};
+
 const LEVELS = [
   { name: '第1关', ...LEVEL_BASE, firstDelay: 25, waveBreak: 15, waves: [
     { zombies: [{ type: 'normal', delay: 0 }] },
@@ -232,6 +290,8 @@ class Game {
       }
     }
     this.unlockAll = !!opts.unlockAll;   // 测试/调试用：跳过教程锁卡
+    this.unlockedLevel = opts.unlockedLevel ?? 99; // 冒险进度解锁（未传=全解锁，兼容旧测试）
+    this.growth = opts.growth || null;   // 植物成长经验 {type: 累计击杀}，与存档共享引用
     /* 新手教程状态机（第一波即教程）：collect_sun ×3 → plant_sunflower → plant_peashooter → meet_mower（点「知道了」结课）→ done */
     this.tutorial = opts.tutorial ? { step: 'collect_sun', collected: 0, done: false, target: null } : null;
     this.hintedShooter = false;
@@ -241,15 +301,41 @@ class Game {
 
   emit(type, data) { this.events.push(Object.assign({}, data, { type })); }
 
-  /* ---------- 教程锁卡（仅教程期间，教程外全部可用） ---------- */
+  /* ---------- 教程锁卡（仅教程期间，教程外按关卡进度解锁） ---------- */
   isUnlocked(type) {
     if (this.unlockAll) return true;
+    if ((PLANT_UNLOCK_LEVEL[type] || 1) > this.unlockedLevel) return false;
     if (this.tutorial && !this.tutorial.done) {
       if (type === 'sunflower') return true;
       if (type === 'peashooter') return this.tutorial.step === 'plant_peashooter' || this.tutorial.step === 'meet_mower';
       return false;
     }
     return true;
+  }
+
+  /* ---------- 植物能力成长：按成长等级换算有效数值 ---------- */
+  growthLevel(type) { return this.growth ? growthLevelOf(this.growth[type] || 0) : 1; }
+  plantDef(type) {
+    const def = PLANTS[type];
+    const lv = this.growthLevel(type);
+    if (lv <= 1) return def;
+    const b = PLANT_GROWTH.bonus[type];
+    const d = Object.assign({}, def);
+    if (b.dmgMul) d.damage = Math.round(def.damage * (1 + b.dmgMul * (lv - 1)));
+    if (b.hpMul) d.hp = Math.round(def.hp * (1 + b.hpMul * (lv - 1)));
+    if (b.explodeMul) d.explodeDamage = Math.round(def.explodeDamage * (1 + b.explodeMul * (lv - 1)));
+    if (b.sunEveryCut) d.sunEvery = Math.max(5, def.sunEvery - b.sunEveryCut * (lv - 1));
+    if (b.chewCut) d.chewTime = Math.max(3, def.chewTime - b.chewCut * (lv - 1));
+    return d;
+  }
+  /* 击杀归因：给对应植物记成长经验，跨阈值时发升级事件 */
+  addGrowth(type, n = 1) {
+    if (!this.growth || !PLANTS[type]) return;
+    const before = this.growthLevel(type);
+    this.growth[type] = (this.growth[type] || 0) + n;
+    const after = this.growthLevel(type);
+    // 注意：emit 会用事件名覆盖 data.type，这里用 plantType 携带植物类型
+    if (after > before) this.emit('growthLevelUp', { plantType: type, level: after });
   }
 
   /* ---------- 种植 / 铲除 ---------- */
@@ -286,7 +372,7 @@ class Game {
 
   plant(type, row, col) {
     if (!this.canPlant(type, row, col)) return null;
-    const def = PLANTS[type];
+    const def = this.plantDef(type);
     /* 底座占用：睡莲/花盆被新植物顶替消耗，新植物记录 onBase 供视图画底座 */
     let onBase = null;
     const cur = this.grid[row][col];
@@ -388,7 +474,7 @@ class Game {
     return z;
   }
 
-  hurtZombie(z, dmg, slow) {
+  hurtZombie(z, dmg, slow, src) {
     if (z.hp <= 0) return;
     if (z.paperHp > 0) {
       z.paperHp -= dmg;
@@ -400,16 +486,17 @@ class Game {
     if (z.hp <= 0) {
       this.zombies.splice(this.zombies.indexOf(z), 1);
       this.kills++;
+      if (src) this.addGrowth(src, 1); // 击杀归因：喂给对应植物的成长经验
       this.emit('zombieDied', { id: z.id, type: z.type, row: z.row });
     }
   }
 
-  explodeAt(row, col, radius, dmg) {
+  explodeAt(row, col, radius, dmg, src) {
     this.emit('explosion', { row, col, radius });
     const cx = col + 0.5;
     for (const z of [...this.zombies]) {
       if (Math.abs(z.row - row) <= radius && z.x >= cx - radius - 0.6 && z.x <= cx + radius + 0.7) {
-        this.hurtZombie(z, dmg, false);
+        this.hurtZombie(z, dmg, false, src);
       }
     }
   }
@@ -494,7 +581,7 @@ class Game {
 
   stepPlants(dt) {
     for (const p of [...this.plants]) {
-      const def = PLANTS[p.type];
+      const def = this.plantDef(p.type); // 含成长加成的有效数值
       p.t += dt;
       if (p.hp <= 0) {
         this.grid[p.row][p.col] = null;
@@ -530,7 +617,7 @@ class Game {
         if (!p.fusing) { p.fusing = true; this.emit('cherryFuse', { id: p.id, row: p.row, col: p.col }); }
         p.fireT += dt;
         if (p.fireT >= def.fuse) {
-          this.explodeAt(p.row, p.col, def.radius, def.explodeDamage);
+          this.explodeAt(p.row, p.col, def.radius, def.explodeDamage, 'cherrybomb');
           this.grid[p.row][p.col] = null;
           this.plants.splice(this.plants.indexOf(p), 1);
           this.emit('plantRemoved', { id: p.id, row: p.row, col: p.col, exploded: true });
@@ -541,7 +628,7 @@ class Game {
         } else {
           const touch = this.zombies.find(z => z.row === p.row && Math.abs(z.x - (p.col + 0.5)) < 0.7);
           if (touch) {
-            this.explodeAt(p.row, p.col, 0, def.explodeDamage);
+            this.explodeAt(p.row, p.col, 0, def.explodeDamage, 'potatomine');
             this.grid[p.row][p.col] = null;
             this.plants.splice(this.plants.indexOf(p), 1);
             this.emit('plantRemoved', { id: p.id, row: p.row, col: p.col, exploded: true });
@@ -555,6 +642,7 @@ class Game {
           if (prey) {
             this.zombies.splice(this.zombies.indexOf(prey), 1);
             this.kills++;
+            this.addGrowth('chomper', 1); // 吞噬也算大嘴花的击杀
             this.emit('zombieDied', { id: prey.id, type: prey.type, row: prey.row, eaten: true });
             p.chewing = def.chewTime;
             this.emit('chomp', { id: p.id });
@@ -565,7 +653,7 @@ class Game {
   }
 
   firePea(p, def) {
-    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow };
+    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow, src: p.type };
     this.projectiles.push(projectile);
     // 事件携带本次发射的不可变快照；视图层不能在稍后消费时再猜测数组中的“最后一发”。
     this.emit('peaShot', { projectile: { ...projectile }, row: p.row, col: p.col, snow: projectile.slow });
@@ -577,7 +665,7 @@ class Game {
       if (pr.x > GRID_COLS + 2) { this.projectiles.splice(this.projectiles.indexOf(pr), 1); continue; }
       const hit = this.zombies.find(z => z.row === pr.row && Math.abs(z.x - pr.x) < 0.42 && z.hp > 0);
       if (hit) {
-        this.hurtZombie(hit, pr.dmg, pr.slow);
+        this.hurtZombie(hit, pr.dmg, pr.slow, pr.src);
         this.projectiles.splice(this.projectiles.indexOf(pr), 1);
         this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id, dmg: pr.dmg });
       }
@@ -677,4 +765,4 @@ class Game {
   }
 }
 
-export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, BATTLEFIELDS, GRID_ROWS, GRID_COLS, mulberry32 };
+export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, BATTLEFIELDS, GRID_ROWS, GRID_COLS, mulberry32, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf };

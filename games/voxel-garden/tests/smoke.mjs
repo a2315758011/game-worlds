@@ -442,5 +442,74 @@ section('商店强化参数');
   ok(g5.suns[0].value === 25, '无强化时阳光产出仍为 25');
 }
 
+/* ---------- 植物按关卡解锁 ---------- */
+section('植物按关卡解锁');
+{
+  const g1 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 1 });
+  g1.events.length = 0;
+  ok(g1.isUnlocked('sunflower') && g1.isUnlocked('peashooter'), '第1关向日葵豌豆可用');
+  ok(!g1.isUnlocked('wallnut'), '第1关坚果未解锁');
+  ok(!g1.isUnlocked('chomper'), '第1关大嘴花未解锁');
+  const g2 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 2 });
+  g2.events.length = 0;
+  ok(g2.isUnlocked('wallnut'), '第2关坚果解锁');
+  ok(!g2.isUnlocked('snowpea'), '第2关寒冰豌豆仍未解锁');
+  const g7 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 7 });
+  g7.events.length = 0;
+  ok(!g7.isUnlocked('flowerpot'), '第7关花盆（屋顶专属）未解锁');
+  const g9 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 9 });
+  g9.events.length = 0;
+  for (const type of Object.keys(PLANTS)) ok(g9.isUnlocked(type), `第9关 ${PLANTS[type].name} 全部解锁`);
+  // 未传 unlockedLevel 默认全解锁（兼容旧测试与调试）
+  const gAll = new Game({ rng: mulberry32(42), tutorial: false });
+  ok(gAll.isUnlocked('chomper'), '未传进度默认全解锁');
+}
+
+/* ---------- 植物能力成长 ---------- */
+section('植物能力成长');
+{
+  // 成长等级换算
+  const g = new Game({ rng: mulberry32(42), unlockAll: true, growth: { peashooter: 0, wallnut: 10, sunflower: 30 } });
+  ok(g.growthLevel('peashooter') === 1, '0击杀为1级');
+  ok(g.growthLevel('wallnut') === 2, '10击杀为2级');
+  ok(g.growthLevel('sunflower') === 3, '30击杀为3级');
+  // 成长加成生效：坚果耐久+25%/级
+  g.sun = 1000;
+  g.plant('wallnut', 2, 2);
+  ok(g.plants[0].maxHp === Math.round(PLANTS.wallnut.hp * 1.25), '2级坚果耐久+25%');
+  // 射手伤害成长
+  const g2 = new Game({ rng: mulberry32(42), unlockAll: true, growth: { peashooter: 30 } });
+  g2.sun = 1000;
+  g2.plant('peashooter', 1, 1);
+  ok(g2.plantDef('peashooter').damage === Math.round(PLANTS.peashooter.damage * 1.3), '3级豌豆伤害+30%');
+  // 击杀归因：豌豆击杀记经验并跨阈值发升级事件
+  const g3 = new Game({ rng: mulberry32(42), unlockAll: true, growth: { peashooter: 9 } });
+  g3.spawnZombie('normal', 0);
+  g3.hurtZombie(g3.zombies[0], 999, false, 'peashooter');
+  ok(g3.growth.peashooter === 10, '击杀归因+1经验');
+  ok(g3.events.some(e => e.type === 'growthLevelUp' && e.plantType === 'peashooter' && e.level === 2), '跨阈值发升级事件');
+  // 无 growth 引用时不记经验也不报错
+  const g4 = new Game({ rng: mulberry32(42), unlockAll: true });
+  g4.spawnZombie('normal', 0);
+  g4.hurtZombie(g4.zombies[0], 999, false, 'peashooter');
+  ok(g4.growth === null, '未传成长档不报错');
+  // 樱桃炸弹爆炸归因
+  const g5 = new Game({ rng: mulberry32(42), unlockAll: true, growth: { cherrybomb: 0 } });
+  g5.sun = 1000;
+  g5.spawnZombie('bucket', 2);
+  g5.zombies[0].x = 4.5;
+  g5.plant('cherrybomb', 2, 4);
+  for (let i = 0; i < 40 && g5.zombies.length > 0; i++) g5.step(0.1);
+  ok(g5.growth.cherrybomb === 1, '樱桃炸弹爆炸击杀归因');
+  // 大嘴花吞噬归因
+  const g6 = new Game({ rng: mulberry32(42), unlockAll: true, growth: { chomper: 0 } });
+  g6.sun = 1000;
+  g6.plant('chomper', 1, 4);
+  g6.spawnZombie('normal', 1);
+  g6.zombies[0].x = 5.2;
+  for (let i = 0; i < 80 && g6.zombies.length > 0; i++) g6.step(0.1);
+  ok(g6.growth.chomper === 1, '大嘴花吞噬归因');
+}
+
 console.log(`\n${passed} 通过, ${failed} 失败`);
 if (failed > 0) process.exit(1);
