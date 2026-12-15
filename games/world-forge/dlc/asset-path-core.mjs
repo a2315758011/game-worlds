@@ -2,9 +2,12 @@
 // Older records store paths relative to pack_dir; newer records may already be
 // repository-root-relative. Preserve the latter exactly.
 export function resolveHubAssetPath(it) {
-  const file = String(it?.file ?? '').replace(/^\\/+/, '');
+  let file = String(it?.file ?? '');
+  while (file.startsWith('/')) file = file.slice(1);
   if (!file) throw new TypeError('素材记录缺少 file 路径');
-  if (/^packs\\//i.test(file)) return file;
-  const packDir = String(it?.pack_dir ?? '').replace(/^\\/+|\\/+$/g, '');
+  if (file.startsWith('packs/')) return file;
+  let packDir = String(it?.pack_dir ?? '');
+  while (packDir.startsWith('/')) packDir = packDir.slice(1);
+  while (packDir.endsWith('/')) packDir = packDir.slice(0, -1);
   return packDir ? 'packs/' + packDir + '/' + file : file;
 }
