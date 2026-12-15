@@ -46,6 +46,9 @@ jobs:
       - name: Test asset registry path resolver
         run: node --test games/world-forge/tests/asset-path-core.test.mjs
 
+      - name: Test asset registry path resolver
+        run: node --test games/world-forge/tests/asset-path-core.test.mjs
+
       - name: Test player collision controller
         run: node games/world-forge/tests/collision-controller.test.cjs
 
