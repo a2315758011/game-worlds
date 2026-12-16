@@ -33,7 +33,7 @@ test('属性点结算：第4-9关首通按难度发点，重复通关0点', () =
 
 test('属性点结算：第10关Boss关每次通关固定1点不乘系数', () => {
   const bossIndex = LEVELS.length - 1;
-  assert.equal(bossIndex, 9);
+  assert.equal(bossIndex, 19);
   assert.equal(pointsForWin(bossIndex, 'normal', false), 1);
   assert.equal(pointsForWin(bossIndex, 'normal', true), 1);   // 重复通关仍发1点（唯一可刷点）
   assert.equal(pointsForWin(bossIndex, 'hard', true), 1);     // 不乘难度系数
@@ -45,7 +45,7 @@ test('属性点结算：里程碑数值', () => {
 });
 
 test('难度表：三档修正系数与设计一致', () => {
-  assert.deepEqual(DIFFICULTIES.normal, { name: '普通', hpMul: 1, speedMul: 1, waveBreakDelta: 0, densityMul: 1, skySunDelta: 0, points: 1 });
+  assert.deepEqual(DIFFICULTIES.normal, { name: '普通', hpMul: 1, speedMul: 1, biteMul: 1, waveBreakDelta: 0, densityMul: 1, skySunDelta: 0, points: 1 });
   assert.equal(DIFFICULTIES.hard.hpMul, 1.4);
   assert.equal(DIFFICULTIES.hard.speedMul, 1.15);
   assert.equal(DIFFICULTIES.hard.waveBreakDelta, -3);
@@ -107,7 +107,7 @@ test('难度修正：困难僵尸血量×1.4、移速×1.15', () => {
 test('难度修正：噩梦波间喘息压缩与天降阳光间隔+2秒', () => {
   const nm = new Game({ tutorial: false, difficulty: 'nightmare', rng: () => 0.5 });
   const base = new Game({ tutorial: false, rng: () => 0.5 });
-  assert.equal(nm.waveBreak, Math.max(4, base.level.waveBreak - 0 + 0)); // 噩梦不改波间喘息
+  assert.equal(nm.waveBreak, Math.max(4, base.level.waveBreak + DIFFICULTIES.nightmare.waveBreakDelta));
   const hd = new Game({ tutorial: false, difficulty: 'hard', rng: () => 0.5 });
   assert.equal(hd.waveBreak, Math.max(4, base.level.waveBreak - 3));
   assert.ok(Math.abs(nm.skySunEvery - (base.skySunEvery + 2)) < 1e-9);
