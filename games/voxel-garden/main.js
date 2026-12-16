@@ -2371,7 +2371,7 @@ function spawnBoom(x, z, radius) {
 let bannerT = 0;
 function showWaveBanner(ev) {
   const b = $('wave-banner');
-  b.textContent = ev.bigWave ? '最后一波大潮！' : `第 ${ev.index + 1} 波`;
+  b.textContent = ev.bossName ? `首领来袭 · ${ev.bossName}` : ev.bigWave ? '最后一波大潮！' : `第 ${ev.index + 1} 波`;
   b.style.opacity = '1';
   bannerT = 2.2;
 }
