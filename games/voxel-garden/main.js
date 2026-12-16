@@ -2942,11 +2942,71 @@ $('btn-restart').addEventListener('click', () => {
 });
 
 /* ---- 冒险模式地图：20关蛇形路线，逐关解锁 ---- */
+/* ---- 程序化动态冒险地图：手绘地貌、石板路线与环境动画 ---- */
+function installAdventureMapArt() {
+  const host = $('adventure-map');
+  if (!host || host.dataset.artReady) return;
+  host.dataset.artReady = '1';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'adventure-world-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  host.insertBefore(canvas, host.firstChild);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  const W=1000,H=1500, terrain=document.createElement('canvas');
+  terrain.width=W; terrain.height=H;
+  const g=terrain.getContext('2d');
+  let width=0,height=0,dpr=1,raf=0,last=0;
+  const rand=(seed)=>{let n=seed>>>0;return()=>((n=(n*1664525+1013904223)>>>0)/4294967296);};
+  const rnd=rand(20261217), path=MAP_NODES.map(([x,y])=>[x*10,y*15]);
+  function line(c,pts){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];c.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2);}c.lineTo(pts[pts.length-1][0],pts[pts.length-1][1]);}
+  function tree(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='rgba(4,18,13,.3)';g.beginPath();g.ellipse(4,13,24,12,0,0,Math.PI*2);g.fill();g.fillStyle='#594b35';g.fillRect(-3,-2,7,18);[[-10,-7,17,'#244a37'],[8,-12,18,'#315d3d'],[-1,-20,17,'#3b7047'],[13,1,12,'#426f45']].forEach(([x,y,r,c])=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();});g.fillStyle='rgba(174,197,119,.25)';g.beginPath();g.arc(-7,-23,7,0,Math.PI*2);g.fill();g.restore();}
+  function flower(x,y,s,h){g.save();g.translate(x,y);g.scale(s,s);g.strokeStyle='#557e43';g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(0,9);g.stroke();for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.fillStyle='hsl('+h+',65%,68%)';g.beginPath();g.arc(Math.cos(a)*5,Math.sin(a)*5,3.2,0,Math.PI*2);g.fill();}g.fillStyle='#f4d477';g.beginPath();g.arc(0,0,3,0,Math.PI*2);g.fill();g.restore();}
+  function build(){
+    const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#294c3b');bg.addColorStop(.48,'#1d4939');bg.addColorStop(1,'#17392f');g.fillStyle=bg;g.fillRect(0,0,W,H);
+    for(let i=0;i<30;i++){const x=rnd()*W,y=rnd()*H,rx=80+rnd()*150,ry=70+rnd()*125,gr=g.createRadialGradient(x,y,4,x,y,Math.max(rx,ry));gr.addColorStop(0,i%2?'rgba(137,157,91,.16)':'rgba(202,170,103,.12)');gr.addColorStop(1,'rgba(20,48,35,0)');g.fillStyle=gr;g.beginPath();g.ellipse(x,y,rx,ry,rnd(),0,Math.PI*2);g.fill();}
+    for(let j=0;j<14;j++){const y=50+j*108;g.beginPath();g.moveTo(-80,y);g.bezierCurveTo(240,y-85,610,y+95,1080,y-35);g.strokeStyle='rgba(190,190,132,.08)';g.lineWidth=2;g.stroke();}
+    // 左上池塘
+    g.save();g.translate(165,260);g.rotate(-.24);g.fillStyle='rgba(9,26,22,.4)';g.beginPath();g.ellipse(0,0,105,72,0,0,Math.PI*2);g.fill();const water=g.createRadialGradient(-28,-24,8,0,0,112);water.addColorStop(0,'#5c9b83');water.addColorStop(.7,'#326f65');water.addColorStop(1,'#214b43');g.fillStyle=water;g.beginPath();g.ellipse(0,-7,99,65,0,0,Math.PI*2);g.fill();g.strokeStyle='rgba(193,211,153,.4)';g.lineWidth=3;g.stroke();g.restore();
+    // 右侧古代花园遗迹
+    for(let i=0;i<5;i++){const x=820+(i%2)*42,y=440+Math.floor(i/2)*42;g.fillStyle='rgba(9,24,18,.4)';g.fillRect(x+5,y+7,25,30);g.fillStyle='#a18d65';g.fillRect(x,y,24,28);g.fillStyle='rgba(238,218,165,.3)';g.fillRect(x+3,y+3,5,20);}
+    g.strokeStyle='rgba(218,196,142,.28)';g.lineWidth=7;g.beginPath();g.arc(855,495,78,Math.PI*1.05,Math.PI*1.85);g.stroke();
+    for(let i=0;i<78;i++){const x=rnd()*W,y=rnd()*H;if(Math.min(...path.map(p=>Math.hypot((p[0]-x)*.72,p[1]-y)))<67)continue;tree(x,y,.5+rnd()*.65);}
+    // 20关蜿蜒石板路
+    line(g,path);g.lineCap='round';g.lineJoin='round';g.strokeStyle='rgba(5,20,15,.5)';g.lineWidth=94;g.stroke();
+    line(g,path);g.strokeStyle='#756b4c';g.lineWidth=80;g.stroke();
+    line(g,path);g.strokeStyle='#b19a69';g.lineWidth=68;g.stroke();
+    line(g,path);g.strokeStyle='#d0b77d';g.lineWidth=56;g.stroke();
+    for(let i=0;i<260;i++){const seg=rnd()*(path.length-1),t=rnd(),a=path[Math.floor(seg)],b=path[Math.min(path.length-1,Math.floor(seg)+1)],x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,side=rnd()>.5?1:-1;g.fillStyle=rnd()>.5?'rgba(73,72,49,.5)':'rgba(255,239,191,.35)';g.beginPath();g.ellipse(x+side*(35+rnd()*14),y+(rnd()-.5)*12,3+rnd()*5,2+rnd()*3,rnd(),0,Math.PI*2);g.fill();}
+    for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.floor(len/24);for(let k=0;k<steps;k++){const t=(k+.35)/steps,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;g.save();g.translate(x,y);g.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));g.fillStyle=k%2?'rgba(94,83,58,.18)':'rgba(255,239,191,.2)';g.fillRect(-5,-22,10,44);g.restore();}}
+    for(let i=0;i<160;i++){const x=rnd()*W,y=rnd()*H;if(Math.min(...path.map(p=>Math.hypot((p[0]-x)*.72,p[1]-y)))<55)continue;flower(x,y,.45+rnd()*.7,[42,335,22][i%3]);}
+    for(let i=0;i<22;i++){const x=30+rnd()*940,y=40+rnd()*1420;g.fillStyle='#d8b6a0';g.beginPath();g.ellipse(x,y,5,7,0,Math.PI,Math.PI*2);g.fill();g.fillStyle='#c9a58a';g.fillRect(x-5,y,10,5);}
+    const vign=g.createRadialGradient(500,720,300,500,720,900);vign.addColorStop(0,'rgba(4,16,12,0)');vign.addColorStop(1,'rgba(4,16,12,.42)');g.fillStyle=vign;g.fillRect(0,0,W,H);
+    [['SUNLIT GROVE',105,115],['ANCIENT RUINS',790,365],['MISTY POND',145,350],['THE OLD GARDEN',500,1390]].forEach(([t,x,y])=>{g.font='700 13px Georgia,serif';g.fillStyle='rgba(241,222,174,.48)';g.fillText(t,x,y);});
+  }
+  build();
+  const motes=Array.from({length:52},()=>({x:rnd()*W,y:rnd()*H,r:1+rnd()*2,phase:rnd()*6.28,speed:.35+rnd()*.8}));
+  const leaves=Array.from({length:14},()=>({x:rnd()*W,y:rnd()*H,rot:rnd()*6.28,speed:.25+rnd()*.45,size:3+rnd()*4}));
+  const ripples=Array.from({length:5},(_,i)=>i/5*6.28);
+  function resize(){const r=host.getBoundingClientRect();width=Math.max(1,r.width);height=Math.max(1,r.height);dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);}
+  const ro=new ResizeObserver(resize);ro.observe(host);resize();
+  function frame(ts){if(!width||!height){raf=requestAnimationFrame(frame);return;}const t=ts/1000,dt=Math.min(.04,(ts-last)/1000||.016);last=ts;ctx.setTransform(dpr*width/W,0,0,dpr*height/H,0,0);ctx.drawImage(terrain,0,0);
+    for(const phase of ripples){const p=(t*.16+phase)%(Math.PI*2),r=12+p/(Math.PI*2)*58;ctx.strokeStyle='rgba(202,232,191,'+(.13*(1-p/(Math.PI*2)))+')';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(165,253,r,r*.56,-.24,0,Math.PI*2);ctx.stroke();}
+    for(const m of motes){m.x+=Math.sin(t*m.speed+m.phase)*.18;m.y-=dt*(3+m.speed*5);if(m.y<-8)m.y=H+8;const glow=.35+.65*(.5+.5*Math.sin(t*2.2+m.phase));ctx.fillStyle='rgba(255,226,133,'+(.24*glow)+')';ctx.beginPath();ctx.arc(m.x,m.y,m.r*4,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,244,184,'+(.82*glow)+')';ctx.beginPath();ctx.arc(m.x,m.y,m.r,0,Math.PI*2);ctx.fill();}
+    for(const l of leaves){l.y+=dt*(8+l.speed*10);l.x+=Math.sin(t+l.rot)*dt*12;l.rot+=dt*l.speed;if(l.y>H+12){l.y=-12;l.x=rnd()*W;}ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.rot);ctx.fillStyle='rgba(190,190,111,.68)';ctx.beginPath();ctx.ellipse(0,0,l.size,l.size*.48,.35,0,Math.PI*2);ctx.fill();ctx.restore();}
+    const progress=(t*.035)%1,seg=progress*(path.length-1),idx=Math.floor(seg),f=seg-idx,a=path[idx],b=path[Math.min(idx+1,path.length-1)],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f,halo=ctx.createRadialGradient(x,y,1,x,y,46);halo.addColorStop(0,'rgba(255,232,157,.24)');halo.addColorStop(1,'rgba(255,232,157,0)');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,46,0,Math.PI*2);ctx.fill();
+    raf=requestAnimationFrame(frame);
+  }
+  const visibility=()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else if(!raf)raf=requestAnimationFrame(frame);};document.addEventListener('visibilitychange',visibility);
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){ctx.setTransform(dpr*width/W,0,0,dpr*height/H,0,0);ctx.drawImage(terrain,0,0);}else raf=requestAnimationFrame(frame);
+}
+
 const MAP_NODES = Array.from({ length: 20 }, (_, i) => {
   const row = Math.floor(i / 4);
   const col = i % 4;
   return [12 + (row % 2 ? 3 - col : col) * 25.3, 10 + row * 20];
 });
+installAdventureMapArt();
 /* 每种僵尸首次出现的关（0起），用于关卡引入的新僵尸预告 */
 const ZOMBIE_FIRST = {};
 LEVELS.forEach((lv, i) => lv.waves.forEach(w => w.zombies.forEach(z => {
