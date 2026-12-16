@@ -2098,16 +2098,17 @@ function spotWorldTarget(target){
  tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+minX-5}px`;tutorialSpot.style.top=`${rect.top+minY-5}px`;
  tutorialSpot.style.width=`${Math.max(44,maxX-minX+10)}px`;tutorialSpot.style.height=`${Math.max(44,maxY-minY+10)}px`;
 }
-function renderTutorialPanel(copy){
+function renderTutorialPanel(copy,t){
  const bars=TUTORIAL_STEPS.map((_,i)=>`<i class="${i<=copy.index?'done':''}></i>`).join('');
- tutorialTip.innerHTML=`<div class="tutorial-kicker"><span>新手教学 · STEP ${copy.index+1}/4</span><span>跟随高亮完成</span></div><div class="tutorial-progress">${bars}</div><strong>${copy.title}</strong><div class="tutorial-detail">${copy.detail}</div><div class="tutorial-action">目标：${copy.action}</div>`;
+ const count=t.step==='collect_sun'?`<div class="tutorial-action">已收集：${t.collected||0}/3 颗阳光</div>`:'';
+ tutorialTip.innerHTML=`<div class="tutorial-kicker"><span>新手教学 · STEP ${copy.index+1}/4</span><span>跟随高亮完成</span></div><div class="tutorial-progress">${bars}</div><strong>${copy.title}</strong><div class="tutorial-detail">${copy.detail}</div><div class="tutorial-action">目标：${copy.action}</div>${count}`;
 }
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
  tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';tutorialTile.visible=false;
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
  if(!active)return;
- const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy);
+ const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy,t);
  if(t.step==='plant_sunflower'||t.step==='plant_peashooter'){
   spotOn(cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter']);showTutorialTile(t.target);spotWorldTarget(t.target);
  }else if(t.step==='collect_sun'){
