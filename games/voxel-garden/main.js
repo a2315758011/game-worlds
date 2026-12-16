@@ -1563,24 +1563,31 @@ function buildVoxelModel(type) {
 
 /* ================= 植物模型 ================= */
 function buildPlantModel(type) {
-  /* 双发射手保留原版模型（上下双炮管轮廓），其余植物走 2号窗重制版 */
-  if (type === 'repeater') {
-    const g = new THREE.Group();
-    const col = C.peaHeadDark;
-    vox(g, 0.14, 0.5, 0.14, 0, 0.25, 0, C.stemDark);
-    vox(g, 0.26, 0.07, 0.12, -0.16, 0.28, 0, C.stem);
-    const head = new THREE.Group(); head.position.y = 0.72; g.add(head);
-    vox(head, 0.5, 0.46, 0.46, 0, 0, 0, col);
-    vox(head, 0.28, 0.16, 0.2, 0.34, 0.08, 0.12, col);
-    vox(head, 0.32, 0.2, 0.24, 0.42, 0.08, 0.12, col);
-    vox(head, 0.28, 0.16, 0.2, 0.34, -0.12, -0.12, col);
-    vox(head, 0.32, 0.2, 0.24, 0.42, -0.12, -0.12, col);
-    vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, 0.24, 0x1b2a15);
-    vox(head, 0.08, 0.1, 0.05, 0.05, 0.1, -0.24, 0x1b2a15);
-    g.userData.head = head;
-    return g;
-  }
-  const m = buildVoxelModel(type);
+  // 新增植物复用成熟体素骨架，并按品种做独立配色，保持统一比例与轮廓。
+  const archetypes = {
+    fireflower: 'cherrybomb', cactus: 'peashooter', melonpult: 'chomper',
+    gloomshroom: 'sunshroom', garlic: 'wallnut', tallnut: 'wallnut',
+    squash: 'chomper', jalapeno: 'cherrybomb', marigold: 'sunflower',
+    starfruit: 'peashooter',
+  };
+  const archetype = archetypes[type] || type;
+  const m = buildVoxelModel(archetype);
+  const tints = {
+    fireflower: 0xff7138, cactus: 0x56a65c, melonpult: 0x78b94a,
+    gloomshroom: 0x9c72c9, garlic: 0xe7d7a5, tallnut: 0x9a7047,
+    squash: 0xffa33b, jalapeno: 0xe53c2f, marigold: 0xffd65a,
+    starfruit: 0xf2c84b,
+  };
+  if (tints[type] != null) m.traverse((o) => {
+    if (o.isMesh && o.material) {
+      o.material = o.material.clone();
+      o.material.color.lerp(new THREE.Color(tints[type]), 0.48);
+    }
+  });
+  if (type === 'sunflower' || type === 'marigold') m.userData.head = m.userData.parts?.face || null;
+  return m;
+}
+
   if (type === 'sunflower') m.userData.head = m.userData.parts.face; // 动画循环统一用 head 字段
   return m;
 }
@@ -1589,6 +1596,12 @@ function buildPlantModel(type) {
 /* 5 类常规僵尸走 2号窗重制版；橄榄球/巨人保留原版模型 */
 const VOXEL_ZOMBIE_TYPES = new Set(['normal', 'cone', 'bucket', 'newspaper', 'flag']);
 function buildZombieModel(type) {
+  const zombieTints = { miner: 0x8b7558, diver: 0x4c91a8, dancer: 0xb54c88, imp: 0x9b795f, doctor: 0xe8e8dc, shield: 0x7b8794, runner: 0xc17d3b, bomber: 0x9d5145, wizard: 0x7555a8, frost: 0x78c9d8 };
+  if (zombieTints[type] != null) {
+    const g = buildZombieModel('normal');
+    g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(zombieTints[type]), 0.42); } });
+    return g;
+  }
   if (VOXEL_ZOMBIE_TYPES.has(type)) {
     const m = buildVoxelModel(type);
     /* 把重制版命名部件映射到动画循环使用的字段 */
@@ -1768,7 +1781,7 @@ function getUnlockedLevel() {
 function setUnlockedLevel(n) {
   try { localStorage.setItem(LEVEL_KEY, String(Math.min(n, LEVELS.length))); } catch (e) { /* 存储不可用 */ }
 }
-const CARD_ORDER = ['sunflower', 'peashooter', 'repeater', 'snowpea', 'wallnut', 'cherrybomb', 'potatomine', 'chomper', 'sunshroom', 'lilypad', 'flowerpot'];
+const CARD_ORDER = ['sunflower','peashooter','snowpea','fireflower','cactus','melonpult','gloomshroom','starfruit','wallnut','tallnut','garlic','cherrybomb','squash','jalapeno','potatomine','chomper','marigold','sunshroom','lilypad','flowerpot'];
 /* 关卡显示名：附战场标识（如「第4关·夜晚」） */
 function levelDisplayName(i) {
   const lv = LEVELS[i];
@@ -1904,7 +1917,6 @@ function availablePoints() {
 const UPGRADE_MILESTONE_DESC = {
   sunflower:    { 3: '产阳光更快', 10: '每颗阳光+10', 20: '50%双倍阳光', 30: '阳光引擎' },
   peashooter:   { 3: '解锁双发', 10: '双发常驻', 20: '三连发', 30: '豌豆机枪手' },
-  repeater:     { 3: '伤害+15%', 10: '第三发20%', 20: '三连发常驻', 30: '四重奏' },
   snowpea:      { 3: '减速更强', 10: '冰冻定身', 20: '冰冻50%', 30: '冰霜机枪' },
   wallnut:      { 3: '每30秒回血5%', 10: '回血10%', 20: '黏胶减速', 30: '堡垒反伤' },
   cherrybomb:   { 3: '爆炸范围+', 10: '50%留种', 20: '范围再+', 30: '连环樱桃' },
@@ -2088,7 +2100,7 @@ function spawnPlantView(p) {
   const model = acquireVoxelModel('plants', p.type);
   const pos = tilePos(p.row, p.col);
   model.position.copy(pos);
-  model.rotation.y = p.type === 'repeater' ? 0 : Math.PI / 2; // 普通重制模型正面为 +z；原版双发射手炮口沿 +x，不能套用统一旋转
+  model.rotation.y = Math.PI / 2;
   model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
   entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
   scene.add(model);
