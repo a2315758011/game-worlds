@@ -659,14 +659,20 @@ function fitCamera() {
   applyView();
   const aspect = effW() / effH();
   const wide = aspect > 1.2;
+  const portrait = aspect < 0.72;
   camLook.copy(camLookBase);
   if (wide) camLook.x = 7.2; // 横屏：视线右移，房子只露屋角、马路进画面
+  if (portrait) camLook.x = 4.8; // 竖屏：镜头从道路一侧观察，让九列战场纵向展开
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const halfW = 6.0, halfH = wide ? 3.4 : 4.4;
-  const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * 1.02 * view.zoom;
+  // 竖屏将镜头水平偏航约90°：九列沿屏幕纵向排列，五条路线横向展开。
+  // 取对应轴向的战场半尺寸，避免沿用横屏构图导致草坪缩成一条窄带。
+  const halfW = portrait ? 3.15 : 6.0;
+  const halfH = portrait ? 5.55 : wide ? 3.4 : 4.4;
+  const dist = Math.max(halfW / Math.tan(hFov / 2), halfH / Math.tan(vFov / 2)) * (portrait ? 1.06 : 1.02) * view.zoom;
   // 方向随玩家微调旋转：先绕世界Y偏航，再绕世界X俯仰
-  const dir = camDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), view.yaw);
+  const yaw = view.yaw + (portrait ? Math.PI / 2 : 0);
+  const dir = camDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   dir.applyAxisAngle(new THREE.Vector3(1, 0, 0), view.pitch).normalize();
   camBase.copy(dir).multiplyScalar(dist).add(camLook);
   camera.position.copy(camBase);
