@@ -55,10 +55,7 @@
   #sun-icon::after { content:""; position:absolute; inset:-5px; border:1px dashed rgba(255,224,132,.62); border-radius:50%; }
   #sun-count { color:#ffe7a0; font-size:22px; font-weight:900; letter-spacing:.4px; min-width:2.2em; font-variant-numeric:tabular-nums; text-shadow:0 2px 5px #172317; }
 
-  /* 教程双目标聚焦：植物卡片层级高于全屏暗幕，目标卡保持原色，其余卡片退暗 */
-  #cards.tutorial-focus { z-index:16; background:linear-gradient(180deg,rgba(23,43,31,.72),rgba(28,48,34,.66)); border-color:transparent; box-shadow:none; backdrop-filter:none; }
-  #cards.tutorial-focus .card:not(.tutorial-focus-card) { filter:grayscale(.85) brightness(.58); opacity:.62; }
-  #cards.tutorial-focus .card.tutorial-focus-card { position:relative; z-index:2; filter:none!important; opacity:1!important; transform:none; }
+  /* 教程暗幕只压暗战场，不覆盖 HUD 卡片栏 */
   #cards {
     top: calc(13px + var(--safe-top)); left: 50%; transform: translateX(-50%);
     display:flex; align-items:flex-start; gap:7px; max-width:min(64vw,760px); overflow-x:auto; overflow-y:hidden; scrollbar-width:thin;
@@ -165,7 +162,7 @@
     pointer-events:none; opacity:0; transition:opacity .25s;
   }
   /* 只做遮罩挖空：不画边框、不加光柱，完整露出原有草坪格子 */
-  #tutorial-spot { position:fixed; z-index:15; pointer-events:none; border:0; border-radius:8px; background:transparent; box-shadow:0 0 0 9999px rgba(4,12,7,.58); display:none; transition:left .18s,top .18s,width .18s,height .18s; }
+  #tutorial-spot { position:fixed; z-index:9; pointer-events:none; border:0; border-radius:8px; background:transparent; box-shadow:0 0 0 9999px rgba(4,12,7,.58); display:none; transition:left .18s,top .18s,width .18s,height .18s; }
   @keyframes tutorial-ring-pulse { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.45)} }
   #tutorial-card-spot { position:fixed;z-index:17;pointer-events:none;border:2px solid #ffe58a;border-radius:13px;box-shadow:0 0 14px 3px rgba(255,214,76,.78);display:none;animation:tutorial-ring-pulse 1.2s ease-in-out infinite; }
   #tutorial-tip { position:fixed; z-index:17; top:calc(104px + var(--safe-top)); left:50%; transform:translateX(-50%); display:none; box-sizing:border-box; width:min(560px,calc(100vw - 32px)); min-width:0; padding:14px 18px 15px; border:1px solid rgba(255,220,112,.9); border-radius:16px; color:#fff8e7; background:linear-gradient(145deg,rgba(22,48,33,.98),rgba(11,26,19,.98)); box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(255,204,74,.18); font-size:14px; font-weight:650; line-height:1.55; text-align:left; white-space:normal; overflow-wrap:break-word; pointer-events:none; backdrop-filter:blur(10px); }
@@ -809,6 +806,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=58"></script>
+<script type="module" src="./main.js?v=59"></script>
 </body>
 </html>
