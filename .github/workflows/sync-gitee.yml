@@ -16,4 +16,7 @@ jobs:
         run: |
           git clone --mirror "https://x-access-token:${{ github.token }}@github.com/a2315758011/game-worlds.git" repo.git
           cd repo.git
-          git push --mirror "https://qxgp:${GITEE_TOKEN}@gitee.com/qxgp/game-worlds.git"
+          # 先强制推送所有分支和标签（覆盖 Gitee 初始分支）
+          git for-each-ref --format='%(refname)' refs/heads refs/tags | while read ref; do
+            git push --force "https://qxgp:${GITEE_TOKEN}@gitee.com/qxgp/game-worlds.git" "$ref" || true
+          done
