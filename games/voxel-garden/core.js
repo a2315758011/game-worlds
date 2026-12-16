@@ -928,15 +928,18 @@ class Game {
   }
 
   firePea(p, def, dmgOverride) {
-    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: dmgOverride != null ? dmgOverride : def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow, src: p.type, burn: !!def.burn, pierce: !!def.pierce, splash: !!def.splash };
-    /* 加点成长：寒冰豌豆Lv10+按概率冰冻定身1秒（发射时掷骰，命中即生效） */
-    if (p.type === 'snowpea') {
-      const u = upgradeStats('snowpea', this.upgradeLevel('snowpea'));
-      projectile.freeze = u.freezeProb > 0 && this.rng() * 100 < u.freezeProb;
+    const rows = def.multiLane ? [p.row - 1, p.row, p.row + 1].filter(row => row >= 0 && row < GRID_ROWS) : [p.row];
+    for (const row of rows) {
+      const projectile = { id: this.projectileId++, row, col: p.col, x: p.col + 0.55, dmg: dmgOverride != null ? dmgOverride : def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow, src: p.type, burn: !!def.burn, pierce: !!def.pierce, splash: !!def.splash };
+      /* 加点成长：寒冰豌豆Lv10+按概率冰冻定身1秒（发射时掷骰，命中即生效） */
+      if (p.type === 'snowpea') {
+        const u = upgradeStats('snowpea', this.upgradeLevel('snowpea'));
+        projectile.freeze = u.freezeProb > 0 && this.rng() * 100 < u.freezeProb;
+      }
+      this.projectiles.push(projectile);
+      // 事件携带本次发射的不可变快照；视图层不能在稍后消费时再猜测数组中的“最后一发”。
+      this.emit('peaShot', { projectile: { ...projectile }, row, col: p.col, snow: projectile.slow });
     }
-    this.projectiles.push(projectile);
-    // 事件携带本次发射的不可变快照；视图层不能在稍后消费时再猜测数组中的“最后一发”。
-    this.emit('peaShot', { projectile: { ...projectile }, row: p.row, col: p.col, snow: projectile.slow });
   }
 
   stepProjectiles(dt) {
