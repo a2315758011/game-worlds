@@ -2083,7 +2083,7 @@ const TUTORIAL_COPY={
  collect_sun:{title:'收集阳光',detail:'阳光是种植植物的资源。点击草坪上方发光的太阳，累计收集 3 颗。',action:'点击发光的太阳',index:0},
  plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先选择上方保持明亮的向日葵卡片，再点击草坪上露出的目标格。',action:'先选向日葵卡片，再点目标格',index:1},
  plant_peashooter:{title:'建立攻击防线',detail:'豌豆射手会自动攻击来袭的僵尸。选择上方保持明亮的豌豆射手卡片，再种在草坪露出的目标格里。',action:'先选豌豆射手卡片，再点目标格',index:2},
- meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险。它不会主动攻击，只有僵尸突破到草坪最左侧时才会自动冲出。接下来会现场演示一次。',action:'点「演示割草机」，观察左侧机器',index:3},
+ meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险。它不会主动攻击，只有僵尸突破到草坪最左侧时才会自动冲出。点击左侧金色高亮的割草机，立即开始演示；也可以点击右上角按钮。',action:'点击左侧高亮割草机，或右上角「演示割草机」',index:3},
  mower_demo:{title:'观察自动防守',detail:'看！演示僵尸正在接近左侧边界。割草机即将自动启动并清除这一行的僵尸。',action:'观察割草机冲出并清场',index:3},
  mower_complete:{title:'防线教学完成',detail:'你已经亲眼看到割草机自动冲出并清除了僵尸。记住：每行割草机只能救场一次，之后仍要靠植物守住阵线。',action:'点击「开始实战」进入正式战斗',index:4}
 };
@@ -2107,7 +2107,7 @@ function renderTutorialPanel(copy,t){
 }
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
- tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';
+ tutorialSpot.style.display='none';tutorialSpot.classList.remove('tutorial-clickable');tutorialCardSpot.style.display='none';
  cardsEl.classList.remove('tutorial-focus');
  Object.values(cardEls).forEach(el=>el.classList.remove('tutorial-focus-card'));
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
@@ -2125,7 +2125,9 @@ function syncTutorial(){
  }else if(t.step==='meet_mower'||t.step==='mower_demo'){
   const mower=entities.mowers[t.demoRow ?? 2];
   if(mower){const p=mower.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
-   tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-38}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-34}px`;tutorialSpot.style.width='76px';tutorialSpot.style.height='68px';}
+   tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-42}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-38}px`;tutorialSpot.style.width='84px';tutorialSpot.style.height='76px';
+   if(t.step==='meet_mower')tutorialSpot.classList.add('tutorial-clickable');
+  }
  }
  tutorialSkip.textContent=t.step==='meet_mower'?'演示割草机 →':t.step==='mower_complete'?'开始实战 →':'跳过教程 ✕';
 }
@@ -2134,6 +2136,19 @@ function spotOn(el){
  tutorialCardSpot.style.left=`${r.left-7}px`;tutorialCardSpot.style.top=`${r.top-7}px`;
  tutorialCardSpot.style.width=`${r.width+14}px`;tutorialCardSpot.style.height=`${r.height+14}px`;
 }
+// 教程箭头指向的割草机模型本身也是有效点击目标，避免玩家按箭头操作却没有反应。
+tutorialSpot.setAttribute('role','button');
+tutorialSpot.setAttribute('tabindex','0');
+tutorialSpot.setAttribute('aria-label','点击演示割草机');
+function activateTutorialMowerTarget(e){
+  if(!game||!game.tutorial||game.tutorial.done||game.tutorial.step!=='meet_mower')return;
+  e.preventDefault();e.stopPropagation();
+  sfx.click();
+  game.startTutorialMowerDemo();
+}
+tutorialSpot.addEventListener('pointerdown',activateTutorialMowerTarget);
+tutorialSpot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){activateTutorialMowerTarget(e);}});
+
 tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
   sfx.click();
