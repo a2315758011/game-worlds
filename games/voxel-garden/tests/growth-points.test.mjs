@@ -51,7 +51,7 @@ test('难度表：三档修正系数与设计一致', () => {
   assert.equal(DIFFICULTIES.hard.waveBreakDelta, -3);
   assert.equal(DIFFICULTIES.nightmare.hpMul, 1.8);
   assert.equal(DIFFICULTIES.nightmare.speedMul, 1.25);
-  assert.equal(DIFFICULTIES.nightmare.densityMul, 1.2);
+  assert.equal(DIFFICULTIES.nightmare.densityMul, 1.25);
   assert.equal(DIFFICULTIES.nightmare.skySunDelta, 2);
 });
 
