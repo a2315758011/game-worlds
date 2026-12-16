@@ -2081,8 +2081,8 @@ function showToast(text) {
 const TUTORIAL_STEPS=['collect_sun','plant_sunflower','plant_peashooter','meet_mower','mower_complete'];
 const TUTORIAL_COPY={
  collect_sun:{title:'收集阳光',detail:'阳光是种植植物的资源。点击草坪上方发光的太阳，累计收集 3 颗。',action:'点击发光的太阳',index:0},
- plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先点上方的向日葵卡片，再点草坪上金色光柱标记的格子。',action:'先选卡片，再点金色目标格',index:1},
- plant_peashooter:{title:'建立攻击防线',detail:'豌豆射手会自动攻击来袭的僵尸。选择豌豆射手卡片，种在第二个发光格子里。',action:'选择豌豆射手并种下',index:2},
+ plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先选择上方保持明亮的向日葵卡片，再点击草坪上露出的目标格。',action:'先选向日葵卡片，再点目标格',index:1},
+ plant_peashooter:{title:'建立攻击防线',detail:'豌豆射手会自动攻击来袭的僵尸。选择上方保持明亮的豌豆射手卡片，再种在草坪露出的目标格里。',action:'先选豌豆射手卡片，再点目标格',index:2},
  meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险。它不会主动攻击，只有僵尸突破到草坪最左侧时才会自动冲出。接下来会现场演示一次。',action:'点「演示割草机」，观察左侧机器',index:3},
  mower_demo:{title:'观察自动防守',detail:'看！演示僵尸正在接近左侧边界。割草机即将自动启动并清除这一行的僵尸。',action:'观察割草机冲出并清场',index:3},
  mower_complete:{title:'防线教学完成',detail:'你已经亲眼看到割草机自动冲出并清除了僵尸。记住：每行割草机只能救场一次，之后仍要靠植物守住阵线。',action:'点击「开始实战」进入正式战斗',index:4}
@@ -2108,11 +2108,16 @@ function renderTutorialPanel(copy,t){
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
  tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';
+ cardsEl.classList.remove('tutorial-focus');
+ Object.values(cardEls).forEach(el=>el.classList.remove('tutorial-focus-card'));
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
  if(!active)return;
  const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy,t);
  if(t.step==='plant_sunflower'||t.step==='plant_peashooter'){
-  spotOn(cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter']);spotWorldTarget(t.target);
+  const focusCard=cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter'];
+  cardsEl.classList.add('tutorial-focus');
+  focusCard?.classList.add('tutorial-focus-card');
+  spotOn(focusCard);spotWorldTarget(t.target);
  }else if(t.step==='collect_sun'){
   const firstSun=entities.suns.values().next().value;
   if(firstSun){const p=firstSun.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
