@@ -2108,15 +2108,11 @@ function renderTutorialPanel(copy,t){
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
  tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';
- cardsEl.classList.remove('tutorial-focus');
- Object.values(cardEls).forEach(el=>el.classList.remove('tutorial-focus-card'));
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
  if(!active)return;
  const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy,t);
  if(t.step==='plant_sunflower'||t.step==='plant_peashooter'){
   const focusCard=cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter'];
-  cardsEl.classList.add('tutorial-focus');
-  focusCard?.classList.add('tutorial-focus-card');
   spotOn(focusCard);spotWorldTarget(t.target);
  }else if(t.step==='collect_sun'){
   const firstSun=entities.suns.values().next().value;
