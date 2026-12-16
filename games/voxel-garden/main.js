@@ -2997,8 +2997,12 @@ function installAdventureMapArt() {
     const progress=(t*.035)%1,seg=progress*(path.length-1),idx=Math.floor(seg),f=seg-idx,a=path[idx],b=path[Math.min(idx+1,path.length-1)],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f,halo=ctx.createRadialGradient(x,y,1,x,y,46);halo.addColorStop(0,'rgba(255,232,157,.24)');halo.addColorStop(1,'rgba(255,232,157,0)');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,46,0,Math.PI*2);ctx.fill();
     raf=requestAnimationFrame(frame);
   }
-  const visibility=()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else if(!raf)raf=requestAnimationFrame(frame);};document.addEventListener('visibilitychange',visibility);
-  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){ctx.setTransform(dpr*width/W,0,0,dpr*height/H,0,0);ctx.drawImage(terrain,0,0);}else raf=requestAnimationFrame(frame);
+  const panel=host.closest('#level-panel');
+  const panelObserver=new MutationObserver(()=>{const shown=host.getClientRects().length>0;if(document.hidden||!shown){if(raf){cancelAnimationFrame(raf);raf=0;}}else if(!raf)raf=requestAnimationFrame(frame);});
+  if(panel)panelObserver.observe(panel,{attributes:true,attributeFilter:['style','class']});
+  const visibility=()=>{if(document.hidden||!host.getClientRects().length){if(raf){cancelAnimationFrame(raf);raf=0;}}else if(!raf)raf=requestAnimationFrame(frame);};
+  document.addEventListener('visibilitychange',visibility);
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){ctx.setTransform(dpr*width/W,0,0,dpr*height/H,0,0);ctx.drawImage(terrain,0,0);}else if(host.getClientRects().length)raf=requestAnimationFrame(frame);
 }
 
 const MAP_NODES = Array.from({ length: 20 }, (_, i) => {
