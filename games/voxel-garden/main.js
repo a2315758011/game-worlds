@@ -1760,7 +1760,7 @@ const SAVE_KEY = 'voxel-garden-save-v1';
 const LEVEL_KEY = SAVE_KEY + '-level';      // 已解锁到的关（1起）
 let currentLevel = 0;                        // 当前关卡序号（0起）
 let pendingNext = null;                      // 过关后待进入的下一关
-let beatAdventure = false;                   // 刚打通第10关：结算按钮改为回冒险地图
+let beatAdventure = false;                   // 刚打通第20关：结算按钮改为回冒险地图
 function getUnlockedLevel() {
   const n = parseInt(localStorage.getItem(LEVEL_KEY) || '1', 10);
   return Number.isFinite(n) && n >= 1 ? Math.min(n, LEVELS.length) : 1;
