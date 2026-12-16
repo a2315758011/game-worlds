@@ -1069,6 +1069,47 @@ function loop(now) {
       b.x = nb.x; b.y = nb.y; b.vx = nb.vx; b.vy = nb.vy;
     }
   }
+  // 人机也走同一套操作逻辑（2026-12-16 用户反馈：人机所有塔同时开火是另一套逻辑，像开挂）：
+  // 给人机一颗真实的球，在自己区域内弹、撞塔触发开火，与玩家完全同一条物理+开火管线。
+  const botActive = G.mp.bot || (G.mp.coop && G.mp.botMate && G.mp.isHost);
+  if (botActive && cmapZoneSets[1] && cmapZoneSets[1].size) {
+    if (!G.botBall) G.botBall = launchBall(G.rng, cmapZones[1]);
+    // 球逃逸保险丝：人机的球同样不许飞出自己区域
+    const bbc = Math.floor(G.botBall.x), bbr = Math.floor(G.botBall.y);
+    if (!cmapZoneSets[1].has(bbc + ',' + bbr)) G.botBall = launchBall(G.rng, cmapZones[1]);
+    const botBlocks = G.blocks.filter(x => x.bot);
+    const botTargets = G.monsters.filter(m => m.hp > 0 && !m.stealthed && (!!m.botSide === !!G.mp.bot));
+    const botMaxMove = BALL_SPEED * dt * chillK;
+    const botSub = Math.max(1, Math.ceil(botMaxMove / 0.2));
+    const bsdt = dt / botSub;
+    for (let s = 0; s < botSub; s++) {
+      const evs = stepBall(G.botBall, bsdt, botBlocks, { cols: MC(), rows: MR(), walls: cmapWalls, region: cmapZoneSets[1], rng: G.rng, jitterDeg: 15 });
+      for (const ev of evs) {
+        if (ev.kind !== 'blockHit') continue;
+        const bl = ev.block;
+        // 与玩家塔同一套限制：冷却中/被震瘫的塔不出手
+        if ((bl.cd || 0) > 0 || (bl.stunT || 0) > 0) continue;
+        const syn = synergyOpts(classCounts(botBlocks));
+        syn.dmgMult *= auraOpts(botBlocks).dmgMult;
+        syn.damageHook = (m, d, type, splash) => enemyDamage(m, d, type, splash);
+        syn.onHitHook = (m) => enemyOnHit(m, bl.type);
+        const fxs = fireBlock(bl, botTargets, syn);
+        if (fxs.length) {
+          bl.cd = BLOCK_COOLDOWN + (bl._cdPenalty || 0);
+          bl._cdPenalty = 0;
+          for (const f of fxs) {
+            if (f.kind === 'hit') {
+              const m = f.target; m.hitT = 0.12;
+              if (f.fx === 'thor' || f.fx === 'thor-chain') lightning(bl, m);
+              else if (f.fx === 'cannon') burst(m.col + 0.5, Math.max(0.2, m.y), '#fb923c', 12, 0.5);
+              else beam(bl, m, (BLOCK_TYPES[f.fx] && BLOCK_TYPES[f.fx].color) || '#4ade80');
+              if (m.hp <= 0) burst(m.col + 0.5, Math.max(0.2, m.y), '#f43f5e', 8);
+            }
+          }
+        }
+      }
+    }
+  }
   // 弹珠在主人区域内随机换位：间隔可由地图配置（编辑器「球换位间隔」），0=不换位；老地图默认10秒
   if (cmapZones.length) {
     const reposIv = (G.cmap && Number.isFinite(G.cmap.reposSec)) ? G.cmap.reposSec : 10;
@@ -1711,6 +1752,13 @@ function draw() {
     ctx.drawImage(SPR.glow, bx - gs / 2, by - gs / 2, gs, gs);
     ctx.drawImage(SPR.ball, bx - bs / 2, by - bs / 2, bs, bs);
   }
+  // 人机的球（2026-12-16）：对面也在用自己的球撞塔开火，看得见才像真人在玩
+  if (G.botBall && (G.mp.bot || (G.mp.coop && G.mp.botMate))) {
+    const bx = G.botBall.x * cell, by = G.botBall.y * cell;
+    const gs = SPR.glow.width / 2, bs = SPR.ball.width / 2;
+    ctx.drawImage(SPR.glow, bx - gs / 2, by - gs / 2, gs, gs);
+    ctx.drawImage(SPR.ball, bx - bs / 2, by - bs / 2, bs, bs);
+  }
 
   // 粒子
   for (const p of G.parts) {
@@ -1769,6 +1817,7 @@ function resetGame() {
   // 自定义地图可指定初始金币（10~1000），没带则用默认
   G.gold = (G.cmap && Number.isFinite(G.cmap.startGold)) ? G.cmap.startGold : START_GOLD;
   G.blocks = []; G.balls = []; G.monsters = []; G.parts = []; G.fx = []; G.trails = [];
+  G.botBall = null; // 人机的球每局重开
   G.pending = []; G.sel = null; G.kills = 0; G.dmgDealt = {};
   // 2026-12-06 P0：SP/升级/施压计数每局清零；P1：遗物/事件/合成计数同步清零
   G.sp = 0; G.invadeKills = 0; G.upgradeOffer = null;
@@ -2425,46 +2474,7 @@ function botMateWaveTick(w) {
   G.blocks.push({ col, row, type, rarity: BLOCK_TYPES[type].rarity, star: Math.min(3, 1 + Math.floor(w / 5)), cd: 0, bot: true });
   floatText(col + 0.5, row, '🤖 ' + BLOCK_TYPES[type].name, '#7dd3fc');
 }
-// 人机对手出手：每1.5秒让对面冷却好的塔打一轮对面的怪（2026-12-14 用户反馈：对面没人操作）
-setInterval(() => {
-  if (G.screen !== 'playing' || !G.mp.bot) return;
-  const targets = G.monsters.filter(m => m.botSide && m.hp > 0 && !m.stealthed);
-  if (!targets.length) return;
-  const botBlocks = G.blocks.filter(x => x.bot);
-  for (const b of botBlocks) {
-    // 人机塔必须遵守与玩家塔相同的眩晕限制；无有效命中时不空转冷却。
-    if ((b.cd || 0) > 0 || (b.stunT || 0) > 0) continue;
-    const fxs = coopHostApplyFire(
-      { col: b.col, row: b.row, type: b.type, star: b.star },
-      targets,
-      botBlocks,
-    );
-    if (fxs.length) {
-      b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
-      b._cdPenalty = 0;
-    }
-  }
-}, 1500);
-// 人机队友出手：每1.5秒让冷却好的塔按队友结算路径打一轮（球进不了人机区域，不能靠球撞触发）
-setInterval(() => {
-  if (G.screen !== 'playing' || !G.mp.coop || !G.mp.botMate || !G.mp.isHost) return;
-  if (!G.monsters.some(m => m.hp > 0)) return;
-  const botBlocks = G.blocks.filter(x => x.bot);
-  const targets = G.monsters.filter(m => m.hp > 0 && !m.stealthed && !m.botSide);
-  if (!targets.length) return;
-  for (const b of botBlocks) {
-    if ((b.cd || 0) > 0 || (b.stunT || 0) > 0) continue;
-    const fxs = coopHostApplyFire(
-      { col: b.col, row: b.row, type: b.type, star: b.star },
-      targets,
-      botBlocks,
-    );
-    if (fxs.length) {
-      b.cd = BLOCK_COOLDOWN + (b._cdPenalty || 0);
-      b._cdPenalty = 0;
-    }
-  }
-}, 1500);
+// 人机开火已改为真实球撞塔触发（2026-12-16）：与玩家同一条物理+开火管线，见主循环 botActive 段。
 function mpOnMsg(msg) {
   if (msg.from === MY_ID) return; // 自己发的回声，忽略
   if ((msg.t === 'hello' || msg.t === 'join') && G.mp.isHost && !G.mp.started) {
