@@ -101,7 +101,7 @@ test('加点数值：向日葵、坚果成长保持温和且有上限', () => {
   assert.equal(upgradeStats('wallnut', 30).reflect, 8);
 });
 
-test('加点数值：大嘴花Lv20才吞橄榄球、Lv30才吞巨人；土豆雷Lv30必留雷', () => {
+test('加点数值：大嘴花Lv20才吞橄榄球、Lv30才吞巨人；土豆雷Lv30留雷概率40%', () => {
   assert.equal(upgradeStats('chomper', 19).eatFootball, false);
   assert.equal(upgradeStats('chomper', 20).eatFootball, true);
   assert.equal(upgradeStats('chomper', 29).eatGiant, false);
