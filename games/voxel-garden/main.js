@@ -3321,12 +3321,13 @@ function animate() {
         head.rotation.z = idle * 0.045 + settle * 0.08;
       }
     }
-    if (p.type === 'sunflower' && m.userData.head) {
-      if (e.throwT > 0) {
+    if (p.type === 'sunflower' || p.type === 'marigold') {
+      const flowerFace = m.userData.head || m.userData.face;
+      if (flowerFace && e.throwT > 0) {
         e.throwT = Math.max(0, e.throwT - dt);
         const k = 1 - e.throwT / 0.5;
-        m.userData.head.rotation.x = k < 0.42 ? -0.55 * (k / 0.42) : -0.55 + 0.9 * ((k - 0.42) / 0.58);
-      } else if (Math.abs(m.userData.head.rotation.x) > 0.08) m.userData.head.rotation.x *= 0.82;
+        flowerFace.rotation.x = k < 0.42 ? -0.55 * (k / 0.42) : -0.55 + 0.9 * ((k - 0.42) / 0.58);
+      } else if (flowerFace && Math.abs(flowerFace.rotation.x) > 0.08) flowerFace.rotation.x *= 0.82;
     }
     if (p.type === 'wallnut') {
       const r = Math.max(0.05, p.hp / p.maxHp);
