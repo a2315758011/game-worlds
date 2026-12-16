@@ -3308,6 +3308,9 @@ function animate() {
       else if (attack < 0.55) { wind = 1 - (attack - 0.28) / 0.27; thrust = (attack - 0.28) / 0.27; }
       else { thrust = Math.max(0, 1 - (attack - 0.55) / 0.45); settle = Math.sin((attack - 0.55) / 0.45 * Math.PI); }
     }
+    // 攻击动作同时带动整株重心，确保没有独立头部的品种也能看见预备与出力。
+    m.rotation.z += -wind * 0.075 + thrust * 0.095 + settle * 0.025;
+    if (e.shakeT > 0) m.rotation.z += Math.sin(t * 58) * 0.055 * (e.shakeT / 0.3);
     if (head) {
       head.rotation.y = (p.type === 'sunflower' || p.type === 'marigold') ? Math.sin(phase * 0.7) * 0.2 : Math.sin(phase * 0.45) * 0.035;
       if (['peashooter','snowpea','cactus','starfruit'].includes(p.type)) {
@@ -3318,6 +3321,7 @@ function animate() {
         head.rotation.x = Math.sin(phase * 0.8) * 0.045 + 0.18 * thrust - 0.12 * wind;
         head.rotation.z = idle * 0.035 + settle * 0.04;
       } else {
+        head.rotation.x = -0.12 * wind + 0.16 * thrust + settle * 0.05;
         head.rotation.z = idle * 0.045 + settle * 0.08;
       }
     }
