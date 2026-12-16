@@ -166,6 +166,8 @@
   @keyframes tutorial-ring-pulse { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.45)} }
   #tutorial-card-spot { position:fixed;z-index:17;pointer-events:none;border:2px solid #ffe58a;border-radius:13px;box-shadow:0 0 14px 3px rgba(255,214,76,.78);display:none;animation:tutorial-ring-pulse 1.2s ease-in-out infinite; }
   #tutorial-tip { position:fixed; z-index:17; top:calc(104px + var(--safe-top)); left:50%; transform:translateX(-50%); display:none; box-sizing:border-box; width:min(560px,calc(100vw - 32px)); min-width:0; padding:14px 18px 15px; border:1px solid rgba(255,220,112,.9); border-radius:16px; color:#fff8e7; background:linear-gradient(145deg,rgba(22,48,33,.98),rgba(11,26,19,.98)); box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(255,204,74,.18); font-size:14px; font-weight:650; line-height:1.55; text-align:left; white-space:normal; overflow-wrap:break-word; pointer-events:none; backdrop-filter:blur(10px); }
+   #tutorial-tip { display:block; isolation:isolate; max-height:min(190px,calc(100dvh - 132px)); overflow-y:auto; }
+   #tutorial-tip .tutorial-detail { position:static!important; inset:auto!important; float:none!important; transform:none!important; writing-mode:horizontal-tb!important; text-orientation:mixed!important; display:block!important; width:100%!important; max-width:100%!important; white-space:normal!important; overflow-wrap:anywhere!important; }
   #tutorial-tip > * { box-sizing:border-box; min-width:0; }
   #tutorial-tip .tutorial-detail { display:block; width:100%; max-width:100%; min-width:0; color:#e2eadb; font-size:13px; line-height:1.65; white-space:normal; overflow-wrap:break-word; }
   #tutorial-tip .tutorial-kicker { display:flex;justify-content:space-between;gap:10px;color:#ffdf83;font-size:11px;font-weight:900;letter-spacing:.05em;margin-bottom:8px; }
@@ -806,6 +808,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=59"></script>
+<script type="module" src="./main.js?v=61"></script>
 </body>
 </html>
