@@ -11,13 +11,22 @@ const LAWN_Z = 0; // 逻辑层不关心世界坐标，仅视图用
 const PLANTS = {
   sunflower:  { name: '向日葵',   cost: 50,  hp: 300,  cooldown: 6,  sunEvery: 9,  firstSun: 4 },
   peashooter: { name: '豌豆射手', cost: 100, hp: 300,  cooldown: 6,  damage: 22,  fireEvery: 1.5 },
-  repeater:   { name: '双发射手', cost: 150, hp: 300,  cooldown: 8,  damage: 22,  fireEvery: 1.5, shots: 2 },
   snowpea:    { name: '寒冰豌豆', cost: 175, hp: 300,  cooldown: 8,  damage: 22,  fireEvery: 1.5, slow: true },
   wallnut:    { name: '坚果墙',   cost: 50,  hp: 4000, cooldown: 18 },
   cherrybomb: { name: '樱桃炸弹', cost: 150, hp: 9999, cooldown: 22, explodeDamage: 1800, fuse: 1.1, radius: 1 },
   potatomine: { name: '土豆雷',   cost: 25,  hp: 300,  cooldown: 18, armTime: 12, explodeDamage: 1800 },
   chomper:    { name: '大嘴花',   cost: 150, hp: 300,  cooldown: 18, chewTime: 7, range: 1.2 },
   /* 战场专属植物：阳光菇（夜晚经济）、睡莲（泳池水路基底）、花盆（屋顶基底） */
+  fireflower: { name: '烈焰花', cost: 175, hp: 300, cooldown: 9, damage: 38, fireEvery: 1.8, burn: true },
+  cactus: { name: '仙人掌', cost: 125, hp: 360, cooldown: 8, damage: 30, fireEvery: 1.25, pierce: true },
+  melonpult: { name: '西瓜投手', cost: 225, hp: 300, cooldown: 10, damage: 75, fireEvery: 2.8, splash: true },
+  gloomshroom: { name: '忧郁菇', cost: 200, hp: 300, cooldown: 10, damage: 18, fireEvery: 0.8, multiLane: true },
+  garlic: { name: '大蒜', cost: 75, hp: 1200, cooldown: 14, redirect: true },
+  tallnut: { name: '高坚果', cost: 125, hp: 7200, cooldown: 24 },
+  squash: { name: '窝瓜', cost: 125, hp: 9999, cooldown: 18, explodeDamage: 1250, fuse: 0.25, radius: 0 },
+  jalapeno: { name: '火爆辣椒', cost: 175, hp: 9999, cooldown: 26, explodeDamage: 850, fuse: 0.5, radius: 5 },
+  marigold: { name: '金盏花', cost: 75, hp: 300, cooldown: 8, sunEvery: 12, firstSun: 5, sunValue: 15 },
+  starfruit: { name: '杨桃', cost: 175, hp: 300, cooldown: 9, damage: 26, fireEvery: 1.4, multiLane: true },
   sunshroom:  { name: '阳光菇',   cost: 25,  hp: 300,  cooldown: 7.5, sunEvery: 11, firstSun: 5, sunValue: 15 },
   lilypad:    { name: '睡莲',     cost: 25,  hp: 300,  cooldown: 7.5, base: 'water' },
   flowerpot:  { name: '花盆',     cost: 25,  hp: 300,  cooldown: 7.5, base: 'pot' },
@@ -48,6 +57,7 @@ const ZOMBIES = {
   flag:      { name: '旗帜僵尸',   hp: 200,  speed: 0.32 },
   football:  { name: '橄榄球僵尸', hp: 1100, speed: 0.38 },
   giant:     { name: '巨人僵尸',   hp: 6000, speed: 0.16, crush: true },
+  miner: { name: '矿工僵尸', hp: 720, speed: 0.24 }, diver: { name: '潜水僵尸', hp: 900, speed: 0.23 }, dancer: { name: '舞王僵尸', hp: 1100, speed: 0.27 }, imp: { name: '小鬼僵尸', hp: 260, speed: 0.48 }, doctor: { name: '医生僵尸', hp: 850, speed: 0.19 }, shield: { name: '盾牌僵尸', hp: 1800, speed: 0.13 }, runner: { name: '疾跑僵尸', hp: 480, speed: 0.52 }, bomber: { name: '爆破僵尸', hp: 650, speed: 0.25 }, wizard: { name: '巫师僵尸', hp: 780, speed: 0.17 }, frost: { name: '寒霜僵尸', hp: 1250, speed: 0.15 },
 };
 
 /* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss）。
@@ -59,7 +69,6 @@ const LEVEL_BASE = { skySunEvery: 7.5 };
 const PLANT_DESC = {
   sunflower: '每隔几秒产出25阳光，经济核心，先种它攒阳光',
   peashooter: '朝同行僵尸发射豌豆，最基础的输出手',
-  repeater: '一次连射两颗豌豆，火力翻倍的豌豆射手',
   snowpea: '冰豌豆命中后冻慢僵尸，拖慢进攻节奏',
   wallnut: '高耐久肉盾挡住僵尸去路，血量越低越矮',
   cherrybomb: '种下后点燃引信即爆炸，炸伤一片区域的僵尸（一次性）',
@@ -68,28 +77,27 @@ const PLANT_DESC = {
   sunshroom: '夜晚专属经济，产15阳光的小蘑菇（夜晚战场才可见）',
   lilypad: '泳池水路的基座，先种它才能在水上种植物（泳池战场才可见）',
   flowerpot: '屋顶的基座，先放它才能在屋顶种植物（屋顶战场才可见）',
+  fireflower: '喷射灼热火球，命中后持续灼烧目标', cactus: '高速发射尖刺，可穿透目标', melonpult: '抛射重型西瓜，对命中点造成范围伤害', gloomshroom: '释放环形孢子，同时压制相邻路线', garlic: '坚硬蒜瓣吸引攻击，强化防线', tallnut: '超高耐久防线，长时间阻挡僵尸', squash: '锁定近处敌人后猛砸，造成高额伤害', jalapeno: '引燃整条路线，造成范围伤害', marigold: '缓慢产出阳光，补充经济', starfruit: '向多方向发射星形弹，覆盖相邻路线',
 };
 
 /* 植物解锁：按冒险进度（第X关起可用，1=开局可用；战场专属植物随战场关卡开放） */
 const PLANT_UNLOCK_LEVEL = {
-  sunflower: 1, peashooter: 1,
-  wallnut: 2, potatomine: 3, repeater: 4,
-  snowpea: 5, cherrybomb: 6, chomper: 7,
-  sunshroom: 4, lilypad: 6, flowerpot: 9,
+  sunflower: 1, peashooter: 1, wallnut: 2, potatomine: 3, fireflower: 4,
+  snowpea: 5, cherrybomb: 6, chomper: 7, sunshroom: 4, lilypad: 6, flowerpot: 9,
+  cactus: 6, melonpult: 8, gloomshroom: 10, garlic: 5, tallnut: 9, squash: 7, jalapeno: 11, marigold: 3, starfruit: 12,
 };
 
 /* 植物能力成长：击杀积累经验升级（Lv1~Lv3），升级加成见 bonus */
 const PLANT_GROWTH = {
   thresholds: [10, 30], // 累计击杀达到 10 → Lv2，30 → Lv3
   bonus: {
-    sunflower:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
-    peashooter: { desc: '每级伤害+15%', dmgMul: 0.15 },
-    repeater:   { desc: '每级伤害+15%', dmgMul: 0.15 },
+    sunflower:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 }, marigold: { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
+    peashooter: { desc: '每级伤害+15%', dmgMul: 0.15 }, fireflower: { desc: '每级伤害+15%', dmgMul: 0.15 }, cactus: { desc: '每级伤害+15%', dmgMul: 0.15 }, melonpult: { desc: '每级伤害+15%', dmgMul: 0.15 }, gloomshroom: { desc: '每级伤害+15%', dmgMul: 0.15 }, starfruit: { desc: '每级伤害+15%', dmgMul: 0.15 },
     snowpea:    { desc: '每级伤害+15%', dmgMul: 0.15 },
-    wallnut:    { desc: '每级耐久+25%', hpMul: 0.25 },
+    wallnut:    { desc: '每级耐久+25%', hpMul: 0.25 }, garlic: { desc: '每级耐久+25%', hpMul: 0.25 }, tallnut: { desc: '每级耐久+25%', hpMul: 0.25 },
     cherrybomb: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
     potatomine: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
-    chomper:    { desc: '每级咀嚼时间缩短1秒', chewCut: 1 },
+    chomper:    { desc: '每级咀嚼时间缩短1秒', chewCut: 1 }, squash: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 }, jalapeno: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
     sunshroom:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
     lilypad:    { desc: '每级耐久+25%', hpMul: 0.25 },
     flowerpot:  { desc: '每级耐久+25%', hpMul: 0.25 },
@@ -153,13 +161,6 @@ function upgradeStats(type, level) {
       u.tripleProb = lv >= 30 ? 0 : interpAt(lv, [[1, 0], [20, 30], [29, 98]]); // Lv20解锁三连发；Lv30改为稳定四连发
       u.quad = lv >= 30;                                             // 终极形态「豌豆机枪手」
       break;
-    case 'repeater':
-      u.damageMul = dmgScale;
-      u.baseShots = 2;
-      u.tripleProb = interpAt(lv, [[1, 0], [10, 20], [20, 100]]);    // Lv10第三发20%，Lv20常驻
-      u.damageBonusPct = lv >= 3 ? 15 : 0;                           // Lv3伤害+15%
-      u.quad = lv >= 30;                                             // 终极形态「四重奏」
-      break;
     case 'snowpea': {
       u.damageMul = dmgScale;
       u.slowBonus = lv >= 3 ? 10 : 0;                                // Lv3减速+10%（减速系数0.45→0.35）
@@ -214,6 +215,7 @@ const ZOMBIE_DESC = {
   flag: '举旗带队冲锋的大潮先锋，跑得比普通僵尸快',
   football: '穿橄榄球装备的冲锋手，又快又硬，别让它贴近',
   giant: '扛着木桩的巨人Boss，一锤踩扁植物不啃食，大嘴花吞不下',
+  miner: '携带矿镐的突击者，移动较快', diver: '水路专精僵尸，耐久较高', dancer: '舞步轻快的精英僵尸', imp: '体型小、速度极快但脆弱', doctor: '身穿医疗服的高耐久僵尸', shield: '举着重型盾牌，正面防护极强', runner: '高速冲锋单位，必须尽早处理', bomber: '携带爆炸物的危险单位', wizard: '身披长袍的慢速精英', frost: '寒霜装甲单位，移动缓慢且难以击破',
 };
 
 const LEVELS = [
@@ -336,11 +338,11 @@ const LEVELS = [
 function buildAdvancedLevels() {
   const result = [];
   const pools = [
-    ['normal', 'cone', 'bucket', 'newspaper', 'football'],
-    ['normal', 'cone', 'bucket', 'newspaper', 'flag', 'football'],
-    ['cone', 'bucket', 'newspaper', 'flag', 'football'],
-    ['cone', 'bucket', 'newspaper', 'flag', 'football', 'giant'],
-    ['bucket', 'newspaper', 'flag', 'football', 'giant'],
+    ['normal', 'cone', 'bucket', 'newspaper', 'football', 'imp', 'runner'],
+    ['normal', 'cone', 'bucket', 'newspaper', 'flag', 'football', 'miner', 'diver'],
+    ['cone', 'bucket', 'newspaper', 'flag', 'football', 'dancer', 'doctor'],
+    ['cone', 'bucket', 'newspaper', 'flag', 'football', 'giant', 'shield', 'bomber'],
+    ['bucket', 'newspaper', 'flag', 'football', 'giant', 'wizard', 'frost'],
   ];
   for (let n = 11; n <= 20; n++) {
     const tier = n - 10;
@@ -773,7 +775,7 @@ class Game {
         this.emit('plantRemoved', { id: p.id, row: p.row, col: p.col, eaten: true });
         continue;
       }
-      if (p.type === 'sunflower' || p.type === 'sunshroom') {
+      if (p.type === 'sunflower' || p.type === 'sunshroom' || p.type === 'marigold') {
         p.fireT += dt;
         const every = p.fireT < def.firstSun ? def.firstSun : def.sunEvery;
         if (p.fireT >= def.sunEvery && p.t >= def.firstSun - 0.01) {
@@ -781,7 +783,7 @@ class Game {
             p.nextSun = def.sunEvery;
             /* 加点成长：向日葵Lv20+概率双倍阳光；阳光菇夜晚翻倍、Lv30相邻加成 */
             const up = this.upgradeLevel(p.type);
-            let value = def.sunValue || 25;
+            let value = def.sunValue || (p.type === 'marigold' ? 15 : 25);
             if (p.type === 'sunshroom') {
               if (up >= 20 && this.battlefield === 'night') value *= 2;
               if (up >= 30) {
@@ -801,8 +803,9 @@ class Game {
             p.fireT = 0;
           }
         }
-      } else if (p.type === 'peashooter' || p.type === 'snowpea' || p.type === 'repeater') {
-        const target = this.zombies.some(z => z.row === p.row && z.x > p.col - 0.2 && z.x < GRID_COLS + 1.5);
+      } else if (['peashooter','snowpea','fireflower','cactus','melonpult','gloomshroom','starfruit'].includes(p.type)) {
+        const laneRadius = (p.type === 'gloomshroom' || p.type === 'starfruit') ? 1 : 0;
+        const target = this.zombies.some(z => Math.abs(z.row - p.row) <= laneRadius && z.x > p.col - 0.2 && z.x < GRID_COLS + 1.5);
         if (target) {
           p.fireT += dt;
           if (p.fireT >= def.fireEvery) {
@@ -831,7 +834,7 @@ class Game {
             } else p.pendingShots = null;
           }
         }
-      } else if (p.type === 'cherrybomb') {
+      } else if (p.type === 'cherrybomb' || p.type === 'squash' || p.type === 'jalapeno') {
         if (!p.fusing) { p.fusing = true; this.emit('cherryFuse', { id: p.id, row: p.row, col: p.col }); }
         p.fireT += dt;
         if (p.fireT >= def.fuse) {
@@ -892,7 +895,7 @@ class Game {
             this.emit('chomp', { id: p.id });
           }
         }
-      } else if (p.type === 'wallnut') {
+      } else if (p.type === 'wallnut' || p.type === 'tallnut' || p.type === 'garlic') {
         /* 加点成长：Lv3+每30秒回复最大耐久百分比 */
         const up = upgradeStats('wallnut', this.upgradeLevel('wallnut'));
         if (up.regenPct) {
@@ -921,18 +924,11 @@ class Game {
       if (shots.length === 2 && this.rng() * 100 < u.tripleProb) shots.push(main);
       return shots;
     }
-    if (type === 'repeater') {
-      const u = upgradeStats('repeater', up);
-      if (u.quad) return [main, main, main, main]; // 终极形态「四重奏」
-      const shots = [main, main]; // 基础双发
-      if (this.rng() * 100 < u.tripleProb) shots.push(main);
-      return shots;
-    }
     return [main]; // 寒冰豌豆单发
   }
 
   firePea(p, def, dmgOverride) {
-    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: dmgOverride != null ? dmgOverride : def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow, src: p.type };
+    const projectile = { id: this.projectileId++, row: p.row, col: p.col, x: p.col + 0.55, dmg: dmgOverride != null ? dmgOverride : def.damage + this.dmgBonus, slow: !!def.snow || !!def.slow, src: p.type, burn: !!def.burn, pierce: !!def.pierce, splash: !!def.splash };
     /* 加点成长：寒冰豌豆Lv10+按概率冰冻定身1秒（发射时掷骰，命中即生效） */
     if (p.type === 'snowpea') {
       const u = upgradeStats('snowpea', this.upgradeLevel('snowpea'));
@@ -951,7 +947,9 @@ class Game {
       if (hit) {
         if (pr.freeze) hit.freezeT = 1; // 冰冻定身1秒
         this.hurtZombie(hit, pr.dmg, pr.slow, pr.src);
-        this.projectiles.splice(this.projectiles.indexOf(pr), 1);
+        if (pr.burn) hit.burnT = Math.max(hit.burnT || 0, 3);
+        if (pr.splash) this.explodeAt(hit.row, Math.max(0, Math.min(GRID_COLS - 1, Math.floor(hit.x))), 1, Math.round(pr.dmg * 0.45), pr.src);
+        if (pr.pierce) { pr.dmg *= 0.65; pr.x += 0.45; } else this.projectiles.splice(this.projectiles.indexOf(pr), 1);
         this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id, dmg: pr.dmg });
       }
     }
@@ -968,6 +966,7 @@ class Game {
     for (const z of [...this.zombies]) {
       if (z.slowT > 0) z.slowT -= dt;
       if (z.freezeT > 0) { z.freezeT -= dt; z.eating = null; continue; } // 冰冻定身：不动不啃
+      if (z.burnT > 0) { z.burnT -= dt; if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.hurtZombie(z, 8, false, 'fireflower'); }
       const spd = z.speed * (z.slowT > 0 ? slowF : 1);
       // 前方有植物则啃食
       const col = Math.floor(z.x - 0.25);
