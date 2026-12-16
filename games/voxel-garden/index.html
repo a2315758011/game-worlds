@@ -280,7 +280,7 @@
   .atlas-legend-mark.done { background:#83a977; border-color:#b4d19a; }
   .atlas-legend-mark.locked { background:#34463e; border-color:#617067; }
   #adventure-map {
-    position:relative; width:100%; min-height:350px; height:100%; max-height:none; aspect-ratio:16/9;
+    position:relative; width:100%; min-height:350px; height:auto; max-height:58vh; aspect-ratio:16/9;
     margin:0; overflow:hidden; isolation:isolate;
     border:1px solid rgba(222,194,137,.43); border-radius:20px;
     background:
@@ -348,7 +348,7 @@
     #level-panel h1 { font-size:25px; letter-spacing:3px; }
     #level-panel h1::before { font-size:8px; letter-spacing:2px; }
     #adventure-sub { font-size:10px; }
-    .adventure-layout { width:100%; flex:1; grid-template-columns:1fr; grid-template-rows:auto minmax(260px,1fr); gap:9px; }
+    .adventure-layout { width:100%; flex:0 0 auto; grid-template-columns:1fr; grid-template-rows:auto auto; gap:9px; }
     .atlas-sidebar { display:grid; grid-template-columns:1fr auto; align-content:center; gap:6px 12px; padding:10px 13px; border-radius:13px; }
     .atlas-kicker { grid-column:1/-1; font-size:8px; }
     .atlas-sidebar h2 { font-size:16px; }
@@ -356,14 +356,14 @@
     .atlas-progress { width:min(180px,40vw); grid-column:2; grid-row:2; margin:0; }
     .atlas-progress-head { font-size:9px; }
     .atlas-progress-track { margin-top:5px; height:4px; }
-    #adventure-map { min-height:250px; aspect-ratio:16/10; border-radius:14px; }
+    #adventure-map { width:100%; height:auto; min-height:225px; max-height:42vh; aspect-ratio:16/10; border-radius:14px; }
     .map-node { width:38px; height:38px; }
     .map-node.current { width:48px; height:48px; }
     .map-node .node-caption { top:calc(100% + 4px); font-size:8px; padding:3px 5px; }
     #btn-levels-back { min-height:38px!important; }
   }
   @media (max-width: 420px) {
-    #adventure-map { min-height:225px; }
+    #adventure-map { min-height:225px; max-height:42vh; }
     .map-node { width:32px; height:32px; }
     .map-node.current { width:42px; height:42px; }
     .map-node .node-index { font-size:12px; }
