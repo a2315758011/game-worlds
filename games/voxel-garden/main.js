@@ -2901,18 +2901,27 @@ function showLevelPanel() {
     btn.className = 'map-node';
     btn.style.left = x + '%';
     btn.style.top = y + '%';
+    const number = document.createElement('span');
+    number.className = 'node-index';
+    const caption = document.createElement('span');
+    caption.className = 'node-caption';
+    caption.textContent = lv.name;
+    btn.append(number, caption);
     if (i + 1 > unlocked) {
       btn.classList.add('locked');
-      btn.textContent = '🔒';
-      btn.title = '未解锁';
+      number.textContent = '·';
+      btn.title = lv.name + '（尚未开放）';
+      btn.setAttribute('aria-label', lv.name + '，尚未开放');
     } else if (i + 1 === unlocked) {
       btn.classList.add('current'); // 最新解锁关高亮
-      btn.textContent = i + 1;
-      btn.title = lv.name + '（当前）';
+      number.textContent = String(i + 1).padStart(2, '0');
+      btn.title = lv.name + '（当前可挑战）';
+      btn.setAttribute('aria-label', lv.name + '，当前可挑战');
     } else {
       btn.classList.add('done'); // 已通关
-      btn.textContent = '✓';
-      btn.title = levelDisplayName(i) + '（已通关）';
+      number.textContent = '✓';
+      btn.title = lv.name + '（已通关）';
+      btn.setAttribute('aria-label', lv.name + '，已通关');
     }
     btn.addEventListener('click', () => {
       sfx.ensure(); sfx.click();
@@ -2926,9 +2935,14 @@ function showLevelPanel() {
   const pts = MAP_NODES.map(p => p.join(',')).join(' ');
   $('map-path-dim').setAttribute('points', pts);
   $('map-path-lit').setAttribute('points', MAP_NODES.slice(0, unlocked).map(p => p.join(',')).join(' '));
+  const cleared = Math.max(0, unlocked - 1);
   $('adventure-sub').textContent = unlocked >= LEVELS.length
     ? `全部 ${LEVELS.length} 关已通关，随时重打任意一关`
-    : `已通关 ${unlocked - 1} / ${LEVELS.length} 关，打亮脚下的路`;
+    : `已完成 ${cleared} / ${LEVELS.length} 关 · 当前开放第 ${unlocked} 关`;
+  const progressText = $('atlas-progress-text');
+  const progressFill = $('atlas-progress-fill');
+  if (progressText) progressText.textContent = `${cleared} / ${LEVELS.length}`;
+  if (progressFill) progressFill.style.width = `${(cleared / LEVELS.length) * 100}%`;
   $('level-panel').style.display = 'flex';
 }
 $('btn-levels').addEventListener('click', () => { sfx.ensure(); sfx.click(); showLevelPanel(); });
