@@ -2976,7 +2976,7 @@ function showLevelIntro(i) {
     if (key === 'normal') btn.classList.add('active');
     diffBox.appendChild(btn);
   }
-  diffBox.style.display = i < 3 ? 'none' : 'flex'; // 前3关新手教程只有普通难度
+  diffBox.style.display = 'flex'; // 全部20关均可选择普通/困难/噩梦，按本关通关记录逐档解锁
   $('intro-panel').style.display = 'flex';
 }
 $('btn-intro-start').addEventListener('click', () => {
