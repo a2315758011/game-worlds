@@ -199,6 +199,25 @@ function upgradeStats(type, level) {
       u.eatFootball = lv >= 20;                                      // Lv20可吞橄榄球僵尸
       u.eatGiant = lv >= 30;                                         // Lv30可吞巨人
       break;
+    case 'fireflower':
+    case 'cactus':
+    case 'melonpult':
+    case 'gloomshroom':
+    case 'starfruit':
+      u.damageMul = dmgScale; // 新增攻击型植物统一每级+2%伤害
+      break;
+    case 'garlic':
+    case 'tallnut':
+      u.hpMul = interpAt(lv, [[1, 1], [3, 1.25], [20, 1.5], [30, 2]]);
+      break;
+    case 'squash':
+    case 'jalapeno':
+      u.explodeMul = dmgScale;
+      break;
+    case 'marigold':
+      u.sunEvery = interpAt(lv, [[1, 12], [3, 11], [10, 9], [30, 6]]);
+      u.sunValue = interpAt(lv, [[1, 15], [10, 20], [30, 30]]);
+      break;
     case 'sunshroom':
       u.sunValue = interpAt(lv, [[1, 15], [3, 20]]);                 // Lv3产量+5
       u.sunEvery = interpAt(lv, [[1, 11], [10, 10]]);                // Lv10-1秒
@@ -515,6 +534,8 @@ class Game {
       if (u.damageMul && d.damage != null) d.damage = d.damage * u.damageMul;
       if (u.damageBonusPct && d.damage != null) d.damage = d.damage * (1 + u.damageBonusPct / 100);
       if (u.hpMul && d.hp != null) d.hp = Math.round(d.hp * u.hpMul);
+      if (u.explodeMul && d.explodeDamage != null) d.explodeDamage = Math.round(d.explodeDamage * u.explodeMul);
+      if (u.sunValue && d.sunValue != null) d.sunValue = u.sunValue;
       if (u.sunEvery) d.sunEvery = u.sunEvery;
       if (u.sunValue) d.sunValue = u.sunValue;
       if (u.cooldown && u.sunEvery == null) d.cooldown = u.cdHalf ? u.cooldown / 2 : u.cooldown;
