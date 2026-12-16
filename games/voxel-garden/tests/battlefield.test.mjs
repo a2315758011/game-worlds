@@ -6,10 +6,10 @@ function runTicks(game, count = 120) {
   for (let i = 0; i < count; i += 1) game.step(1 / 60);
 }
 
-test('levels are bound to battlefields: 1-3 day, 4-5 night, 6-8 pool, 9-10 roof', () => {
-  const expected = ['day', 'day', 'day', 'night', 'night', 'pool', 'pool', 'pool', 'roof', 'roof'];
+test('levels are bound to battlefields: 1-3 day, 4-6 night, 7-10 pool, 11-14 roof, 15-17 night, 18-20 pool', () => {
+  const expected = ['day','day','day','night','night','night','pool','pool','pool','pool','roof','roof','roof','roof','night','night','night','pool','pool','pool'];
   assert.deepEqual(
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => new Game({ levelIndex: i, tutorial: false }).battlefield),
+    Array.from({ length: 20 }, (_, i) => i).map((i) => new Game({ levelIndex: i, tutorial: false }).battlefield),
     expected
   );
 });
@@ -43,7 +43,7 @@ test('night battlefield: zombies can emerge from graves', () => {
 });
 
 test('pool battlefield: water rows require lilypad, land rows behave normally', () => {
-  const game = new Game({ levelIndex: 5, tutorial: false, rng: () => 0.5 });
+  const game = new Game({ levelIndex: 6, tutorial: false, rng: () => 0.5 });
   game.sun = 1000;
   assert.equal(game.battlefield, 'pool');
   const waterRow = BATTLEFIELDS.pool.waterRows[0];
@@ -67,7 +67,7 @@ test('pool battlefield: water rows require lilypad, land rows behave normally', 
 });
 
 test('roof battlefield: all cells require flowerpot first', () => {
-  const game = new Game({ levelIndex: 8, tutorial: false, rng: () => 0.5 });
+  const game = new Game({ levelIndex: 10, tutorial: false, rng: () => 0.5 });
   game.sun = 1000;
   assert.equal(game.battlefield, 'roof');
   assert.equal(game.canPlant('peashooter', 2, 3), false);
