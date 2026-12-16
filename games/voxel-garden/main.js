@@ -2078,7 +2078,7 @@ function showToast(text) {
 }
 
 /* ---- 新手教程 UI：目标高亮、步骤进度与即时反馈 ---- */
-const TUTORIAL_STEPS=['collect_sun','plant_sunflower','plant_peashooter','meet_mower','mower_complete'];
+const TUTORIAL_STEPS=['collect_sun','plant_sunflower','plant_peashooter','meet_mower'];
 const TUTORIAL_COPY={
  collect_sun:{title:'收集阳光',detail:'阳光是种植植物的资源。点击草坪上方发光的太阳，累计收集 3 颗。',action:'点击发光的太阳',index:0},
  plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先选择上方保持明亮的向日葵卡片，再点击草坪上露出的目标格。',action:'先选向日葵卡片，再点目标格',index:1},
