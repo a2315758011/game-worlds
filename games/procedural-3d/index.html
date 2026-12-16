@@ -2631,7 +2631,7 @@ function pub(o){
   }
   else{ const s=p2pSends[o.t]; if(s){ if((o.t==='state'||o.t==='chat')&&o.to) s(o,{target:o.to}); else s(o); } }
 }
-const BROKERS=['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker-cn.emqx.io:8084/mqtt']; // 2026-12-16：broker-cn 域名在大陆被DNS污染（解析到假IP），全球节点解析干净实测TLS可达，调到首位；broker-cn留作恢复后兜底
 let brokerIdx=0;
 function netConnect(){
   if(typeof mqtt==='undefined'){ toast('联机组件未加载，单人模式'); return; }
