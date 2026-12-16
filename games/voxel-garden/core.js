@@ -568,6 +568,14 @@ class Game {
   }
 
   plant(type, row, col) {
+    if (this.tutorial && !this.tutorial.done) {
+      const t=this.tutorial;
+      const expected=t.step==='plant_sunflower'?'sunflower':t.step==='plant_peashooter'?'peashooter':null;
+      if (expected && (type!==expected || !t.target || row!==t.target.row || col!==t.target.col)) {
+        this.emit('tutorialHint',{message:type!==expected?(expected==='sunflower'?'这一步先种向日葵，其他植物稍后再学。':'这一步先选择豌豆射手。'):'试着种在发光的格子里，跟着目标位置操作。'});
+        return null;
+      }
+    }
     if (!this.canPlant(type, row, col)) return null;
     const def = this.plantDef(type);
     /* 底座占用：睡莲/花盆被新植物顶替消耗，新植物记录 onBase 供视图画底座 */
@@ -624,6 +632,7 @@ class Game {
     this.emit('sunCollected', { id, value: s.value });
     if (this.tutorial && !this.tutorial.done && this.tutorial.step === 'collect_sun') {
       this.tutorial.collected++;
+      this.emit('tutorialProgress', { step:this.tutorial.step, collected:this.tutorial.collected, required:3 });
       if (this.tutorial.collected >= 3) {
         this.tutorial.step = 'plant_sunflower';
         this.tutorial.target = { row: 2, col: 3 };
