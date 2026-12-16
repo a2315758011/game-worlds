@@ -1594,9 +1594,12 @@ function buildPlantModel(type) {
 const VOXEL_ZOMBIE_TYPES = new Set(['normal', 'cone', 'bucket', 'newspaper', 'flag']);
 function buildZombieModel(type) {
   const zombieTints = { miner: 0x8b7558, diver: 0x4c91a8, dancer: 0xb54c88, imp: 0x9b795f, doctor: 0xe8e8dc, shield: 0x7b8794, runner: 0xc17d3b, bomber: 0x9d5145, wizard: 0x7555a8, frost: 0x78c9d8 };
+  const zombieArchetypes = { miner: 'cone', diver: 'bucket', dancer: 'flag', imp: 'normal', doctor: 'newspaper', shield: 'bucket', runner: 'normal', bomber: 'football', wizard: 'flag', frost: 'bucket' };
   if (zombieTints[type] != null) {
-    const g = buildZombieModel('normal');
+    const g = buildZombieModel(zombieArchetypes[type]);
     g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(zombieTints[type]), 0.42); } });
+    if (type === 'imp') g.scale.setScalar(0.72);
+    if (type === 'shield' || type === 'frost') g.scale.set(1.08, 1.12, 1.08);
     return g;
   }
   if (VOXEL_ZOMBIE_TYPES.has(type)) {
