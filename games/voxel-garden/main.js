@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=29';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=30';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -2088,12 +2088,14 @@ function showToast(text) {
 }
 
 /* ---- 新手教程 UI：目标高亮、步骤进度与即时反馈 ---- */
-const TUTORIAL_STEPS=['collect_sun','plant_sunflower','plant_peashooter','meet_mower'];
+const TUTORIAL_STEPS=['collect_sun','plant_sunflower','plant_peashooter','meet_mower','mower_complete'];
 const TUTORIAL_COPY={
  collect_sun:{title:'收集阳光',detail:'阳光是种植植物的资源。点击草坪上方发光的太阳，累计收集 3 颗。',action:'点击发光的太阳',index:0},
  plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先点上方的向日葵卡片，再点草坪上金色光柱标记的格子。',action:'先选卡片，再点金色目标格',index:1},
  plant_peashooter:{title:'建立攻击防线',detail:'豌豆射手会自动攻击来袭的僵尸。选择豌豆射手卡片，种在第二个发光格子里。',action:'选择豌豆射手并种下',index:2},
- meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险：僵尸突破到草坪最左侧时会自动冲出，清除该行敌人；每行只能触发一次。',action:'记住割草机的位置，然后开始实战',index:3}
+ meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险。它不会主动攻击，只有僵尸突破到草坪最左侧时才会自动冲出。接下来会现场演示一次。',action:'点「演示割草机」，观察左侧机器',index:3},
+ mower_demo:{title:'观察自动防守',detail:'看！演示僵尸正在接近左侧边界。割草机即将自动启动并清除这一行的僵尸。',action:'观察割草机冲出并清场',index:3},
+ mower_complete:{title:'防线教学完成',detail:'你已经亲眼看到割草机自动冲出并清除了僵尸。记住：每行割草机只能救场一次，之后仍要靠植物守住阵线。',action:'点击「开始实战」进入正式战斗',index:4}
 };
 function showTutorialTile(target){
  tutorialTile.visible=false;if(!target)return;
@@ -2125,12 +2127,12 @@ function syncTutorial(){
   const firstSun=entities.suns.values().next().value;
   if(firstSun){const p=firstSun.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
    tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-27}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-27}px`;tutorialSpot.style.width='54px';tutorialSpot.style.height='54px';}
- }else if(t.step==='meet_mower'){
-  const mower=entities.mowers[2];
+ }else if(t.step==='meet_mower'||t.step==='mower_demo'){
+  const mower=entities.mowers[t.demoRow ?? 2];
   if(mower){const p=mower.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
-   tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-34}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-30}px`;tutorialSpot.style.width='68px';tutorialSpot.style.height='60px';}
+   tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-38}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-34}px`;tutorialSpot.style.width='76px';tutorialSpot.style.height='68px';}
  }
- tutorialSkip.textContent=t.step==='meet_mower'?'开始实战 →':'跳过教程 ✕';
+ tutorialSkip.textContent=t.step==='meet_mower'?'演示割草机 →':t.step==='mower_complete'?'开始实战 →':'跳过教程 ✕';
 }
 function spotOn(el){
  if(!el)return;const r=el.getBoundingClientRect();tutorialCardSpot.style.display='block';
@@ -2141,8 +2143,9 @@ tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
   sfx.click();
   if (!game) return;
-  // 教程最后一步点击「开始实战」后正常结课，其余步骤可跳过
-  if (game.tutorial && !game.tutorial.done && game.tutorial.step === 'meet_mower') game.completeTutorial();
+  // 割草机步骤先触发一次真实演示；演示完成后再进入正式战斗。
+  if (game.tutorial && !game.tutorial.done && game.tutorial.step === 'meet_mower') game.startTutorialMowerDemo();
+  else if (game.tutorial && !game.tutorial.done && game.tutorial.step === 'mower_complete') game.completeTutorial();
   else game.skipTutorial();
 });
 
