@@ -2608,9 +2608,9 @@ function updateHUD() {
 function startGame(resume, levelIndex) {
   overlay.style.display = 'none';
   inMenu = false; // 离开菜单，逻辑恢复步进
-  /* 3号窗：进入战斗即开动态BGM（用户手势上下文内，符合自动播放策略） */
+  /* 3号窗：进入战斗即开动态BGM（用户手势上下文内，符合自动播放策略）；天幕音乐播放中则让位 */
   const b = ensureBGM();
-  if (b) b.startBGM().catch(() => { /* 音频被浏览器拦截时静默降级 */ });
+  if (b && !tianmuMusicActive()) b.startBGM().catch(() => { /* 音频被浏览器拦截时静默降级 */ });
   // 开场过渡：准备迎战横幅，给玩家1.6秒布防缓冲提示
   const bb = $('wave-banner');
   bb.textContent = '准备迎战！';
@@ -3372,6 +3372,267 @@ resetBtn.addEventListener('pointerdown', e => {
   location.reload();
 });
 
+/* ==================== 天幕影音：本地音乐 + 整屏天幕视频 + LRC歌词 ====================
+ * 素材全部为运行时用户本地上传（blob URL），不进仓库、不持久化；音量/透明度等设置走 localStorage。
+ * 播放用户音乐时游戏配乐自动让位（暂停），停止后恢复；视频铺满整个天空（内翻球面），有音乐时按音乐进度对齐。 */
+settings.tianmuVol = settings.tianmuVol ?? 80;
+settings.tianmuOpacity = settings.tianmuOpacity ?? 50;
+settings.tianmuPulse = !!settings.tianmuPulse;
+
+const tianmu = {
+  tracks: [],          // { name, url }
+  idx: -1,
+  audio: new Audio(),
+  video: null, videoURL: null,
+  dome: null, videoTex: null,
+  lrc: [], lrcIdx: -1,
+  ducked: false,       // 用户音乐播放期间游戏配乐已让位
+  analyser: null, analyserData: null,
+  pulseOn: settings.tianmuPulse,
+  videoWasPlaying: false,
+};
+tianmu.audio.volume = settings.tianmuVol / 100;
+tianmu.audio.preload = 'auto';
+
+/* 用户音乐是否正在播放（战斗配乐启动前用来让位） */
+function tianmuMusicActive() { return tianmu.tracks.length > 0 && !tianmu.audio.paused; }
+
+function tianmuDuck(on) {
+  if (on && !tianmu.ducked) {
+    tianmu.ducked = true;
+    if (bgm && bgm.running && !bgm.paused) bgm.pause();
+  } else if (!on && tianmu.ducked) {
+    tianmu.ducked = false;
+    if (bgm && bgm.running && bgm.paused && !paused && game.state === 'playing') bgm.resume();
+    else if (bgm && !bgm.running && game.state === 'playing' && !paused) bgm.startBGM().catch(() => {});
+  }
+}
+
+function tianmuPlay(i) {
+  if (!tianmu.tracks.length) return;
+  tianmu.idx = ((i % tianmu.tracks.length) + tianmu.tracks.length) % tianmu.tracks.length;
+  const t = tianmu.tracks[tianmu.idx];
+  tianmu.lrcIdx = -1;
+  tianmu.audio.src = t.url;
+  tianmu.audio.play().then(() => {
+    tianmuDuck(true);
+    showLyricText(t.name.replace(/\.[^.]+$/, ''), !tianmu.lrc.length); // 无歌词时先亮出歌名
+  }).catch(() => { /* 自动播放被拦截时等用户点播放键 */ });
+  updateTianmuUI();
+}
+
+/* ---- 悬浮歌词 ---- */
+function tianmuParseLrc(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^((?:\[\d{1,2}:\d{1,2}(?:[.:]\d{1,3})?\])+)(.*)$/);
+    if (!m) continue;
+    const times = [...m[1].matchAll(/\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+    const content = m[2].trim();
+    for (const t of times) {
+      const sec = (+t[1]) * 60 + (+t[2]) + (t[3] ? +(`0.${t[3]}`) : 0);
+      out.push({ t: sec, text: content });
+    }
+  }
+  out.sort((a, b) => a.t - b.t);
+  return out;
+}
+function showLyricText(text, isTitle) {
+  const el = document.getElementById('tianmu-lyric');
+  if (!el) return;
+  if (!text) { el.classList.remove('show'); el.textContent = ''; return; }
+  el.textContent = text;
+  el.classList.toggle('as-title', !!isTitle);
+  el.classList.remove('show');
+  void el.offsetWidth; // 强制重排以重启动画
+  el.classList.add('show');
+}
+function tianmuLyricTick(cur) {
+  const lrc = tianmu.lrc;
+  if (!lrc.length) return;
+  if (tianmu.lrcIdx >= lrc.length || cur < (lrc[tianmu.lrcIdx] ? lrc[tianmu.lrcIdx].t : -1)) tianmu.lrcIdx = -1; // 进度回退（切歌/拖动）
+  let idx = -1, i = Math.max(tianmu.lrcIdx, 0);
+  while (i < lrc.length && lrc[i].t <= cur) { idx = i; i++; }
+  if (idx !== tianmu.lrcIdx) {
+    tianmu.lrcIdx = idx;
+    showLyricText(idx >= 0 ? lrc[idx].text : '');
+  }
+}
+
+/* ---- 整屏天幕视频：内翻球面 + 视频纹理，铺满整个天空 ---- */
+function tianmuClearVideo() {
+  if (tianmu.dome) { scene.remove(tianmu.dome); tianmu.dome.geometry.dispose(); tianmu.dome = null; }
+  if (tianmu.videoTex) { tianmu.videoTex.dispose(); tianmu.videoTex = null; }
+  if (tianmu.video) { try { tianmu.video.pause(); } catch (e) {} tianmu.video = null; }
+  if (tianmu.videoURL) { URL.revokeObjectURL(tianmu.videoURL); tianmu.videoURL = null; }
+}
+function tianmuSetVideo(file) {
+  tianmuClearVideo();
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.setAttribute('playsinline', '');
+  v.loop = true;
+  v.src = URL.createObjectURL(file);
+  tianmu.videoURL = v.src;
+  v.addEventListener('loadedmetadata', () => {
+    if (tianmu.video !== v) return; // 期间被替换
+    try {
+      tianmu.videoTex = new THREE.VideoTexture(v);
+      tianmu.videoTex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tianmu.videoTex, side: THREE.BackSide, transparent: true,
+        opacity: settings.tianmuOpacity / 100, fog: false, depthWrite: false,
+      });
+      tianmu.dome = new THREE.Mesh(new THREE.SphereGeometry(88, 32, 16), mat);
+      tianmu.dome.renderOrder = -1;
+      scene.add(tianmu.dome);
+      v.play().catch(() => {});
+    } catch (e) { /* 视频天幕创建失败则保持原天空 */ }
+  });
+  tianmu.video = v;
+}
+
+/* ---- 节奏脉动（可选，默认关）：低频能量驱动天幕亮度轻微起伏 ---- */
+function tianmuSetPulse(on) {
+  settings.tianmuPulse = !!on;
+  saveSettings();
+  if (on) {
+    try {
+      sfx.ensure();
+      const ctx = sfx.ctx;
+      if (!ctx) throw new Error('no audio context');
+      if (!tianmu.analyser) {
+        const src = ctx.createMediaElementSource(tianmu.audio);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        tianmu.analyser = analyser;
+        tianmu.analyserData = new Uint8Array(analyser.frequencyBinCount);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      tianmu.pulseOn = true;
+    } catch (e) { tianmu.pulseOn = false; settings.tianmuPulse = false; saveSettings(); }
+  } else {
+    tianmu.pulseOn = false;
+    if (tianmu.dome) tianmu.dome.material.opacity = settings.tianmuOpacity / 100;
+  }
+}
+
+/* ---- 每帧：音画对齐 / 歌词 / 脉动 ---- */
+function tianmuTick() {
+  requestAnimationFrame(tianmuTick);
+  const a = tianmu.audio, v = tianmu.video;
+  if (v && tianmu.dome) {
+    const hasMusic = !a.paused && a.duration > 0 && v.duration > 0;
+    if (hasMusic) {
+      v.loop = false; // 跟着音乐走，音乐循环时视频按取模回卷
+      const target = a.currentTime % v.duration;
+      if (v.paused || v.ended || Math.abs(v.currentTime - target) > 0.35) {
+        v.currentTime = target;
+        v.play().catch(() => {});
+      }
+    } else {
+      v.loop = true; // 没放音乐时自由循环
+      if (v.paused && !document.hidden) v.play().catch(() => {});
+    }
+  }
+  if (tianmu.lrc.length && !a.paused) tianmuLyricTick(a.currentTime);
+  if (tianmu.pulseOn && tianmu.analyser && tianmu.dome) {
+    tianmu.analyser.getByteFrequencyData(tianmu.analyserData);
+    let sum = 0;
+    for (let i = 0; i < 8; i++) sum += tianmu.analyserData[i];
+    const bass = sum / (8 * 255);
+    tianmu.dome.material.opacity = Math.min(1, settings.tianmuOpacity / 100 + bass * 0.10);
+  }
+}
+tianmuTick();
+
+/* ---- 页面隐藏时暂停视频，回来继续（音乐照常） ---- */
+document.addEventListener('visibilitychange', () => {
+  const v = tianmu.video;
+  if (!v || !tianmu.dome) return;
+  if (document.hidden) { tianmu.videoWasPlaying = !v.paused; if (!v.paused) v.pause(); }
+  else if (tianmu.videoWasPlaying) { tianmu.videoWasPlaying = false; v.play().catch(() => {}); }
+});
+
+/* ---- 面板 UI ---- */
+const tianmuPanel = $('tianmu-panel');
+function openTianmu() {
+  closeSettings();
+  syncTianmuUI();
+  tianmuPanel.style.display = 'flex';
+}
+function closeTianmu() { tianmuPanel.style.display = 'none'; }
+function syncTianmuUI() {
+  $('tianmu-vol').value = settings.tianmuVol;
+  $('tianmu-vol-value').textContent = `${settings.tianmuVol}%`;
+  $('tianmu-opacity').value = settings.tianmuOpacity;
+  $('tianmu-opacity-value').textContent = `${settings.tianmuOpacity}%`;
+  $('tianmu-pulse').checked = settings.tianmuPulse;
+}
+function updateTianmuUI() {
+  const now = $('tianmu-now');
+  now.textContent = tianmu.idx >= 0 ? `▶ ${tianmu.tracks[tianmu.idx].name}` : (tianmu.tracks.length ? '已就绪' : '未播放');
+  $('tianmu-toggle').textContent = tianmu.audio.paused ? '▶' : '⏸';
+}
+$('btn-tianmu-open').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); openTianmu(); });
+$('btn-tianmu-back').addEventListener('click', () => { sfx.click(); closeTianmu(); });
+
+$('tianmu-audio-files').addEventListener('change', e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  for (const t of tianmu.tracks) URL.revokeObjectURL(t.url);
+  tianmu.tracks = files.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));
+  tianmu.lrc = []; tianmu.lrcIdx = -1;
+  tianmuPlay(0);
+});
+$('tianmu-video-file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) tianmuSetVideo(f);
+});
+$('tianmu-lrc-file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then(txt => { tianmu.lrc = tianmuParseLrc(txt); tianmu.lrcIdx = -1; }).catch(() => {});
+});
+
+$('tianmu-prev').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); if (tianmu.tracks.length) tianmuPlay(tianmu.idx - 1); });
+$('tianmu-next').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); if (tianmu.tracks.length) tianmuPlay(tianmu.idx + 1); });
+$('tianmu-toggle').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  if (!tianmu.tracks.length) return;
+  if (tianmu.audio.paused) {
+    if (!tianmu.audio.src) tianmuPlay(0);
+    else tianmu.audio.play().catch(() => {});
+  } else {
+    tianmu.audio.pause();
+  }
+  updateTianmuUI();
+});
+
+const tVol = $('tianmu-vol'), tVolOut = $('tianmu-vol-value');
+tVol.addEventListener('input', () => {
+  tVolOut.textContent = `${tVol.value}%`;
+  settings.tianmuVol = Number(tVol.value);
+  tianmu.audio.volume = settings.tianmuVol / 100;
+  saveSettings();
+});
+const tOpa = $('tianmu-opacity'), tOpaOut = $('tianmu-opacity-value');
+tOpa.addEventListener('input', () => {
+  tOpaOut.textContent = `${tOpa.value}%`;
+  settings.tianmuOpacity = Number(tOpa.value);
+  if (tianmu.dome && !tianmu.pulseOn) tianmu.dome.material.opacity = settings.tianmuOpacity / 100;
+  saveSettings();
+});
+$('tianmu-pulse').addEventListener('change', e => { sfx.click(); tianmuSetPulse(e.target.checked); });
+
+tianmu.audio.addEventListener('play', () => { tianmuDuck(true); updateTianmuUI(); });
+tianmu.audio.addEventListener('pause', () => { if (!tianmu.audio.ended) tianmuDuck(false); updateTianmuUI(); });
+tianmu.audio.addEventListener('ended', () => { if (tianmu.tracks.length) tianmuPlay(tianmu.idx + 1); });
+
 /* ==================== 4号窗：种植失败反馈 ==================== */
 const placementFeedback = $('placement-feedback');
 let feedbackT = null;
@@ -3410,4 +3671,5 @@ window.__vg = {
   earnCoins,
   checkAchievements,
   showCodex,
+  tianmu,
 };

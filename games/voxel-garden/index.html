@@ -381,6 +381,49 @@
   }
   .codex-desc { font-size: 12px; color: #f0e4cf; line-height: 1.6; margin-top: 3px; }
   .codex-meta { font-size: 11px; color: rgba(255,255,255,0.65); margin-top: 3px; }
+
+  /* 天幕影音：设置面板入口 + 独立面板 + 悬浮歌词 */
+  #btn-tianmu-open {
+    width: 100%; min-height: 42px; margin-top: 10px; border: 1px solid rgba(255, 226, 59, 0.55);
+    border-radius: 10px; background: rgba(255, 226, 59, 0.14); color: #ffe23b;
+    font-size: 14px; font-weight: bold; cursor: pointer;
+  }
+  #btn-tianmu-open:active { transform: scale(0.98); }
+  #tianmu-panel .tianmu-box {
+    width: min(440px, 92vw); max-height: 56vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px; text-align: left;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 14px; padding: 14px;
+  }
+  .tianmu-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-size: 14px; }
+  .tianmu-row input[type="file"] { grid-column: 1 / -1; width: 100%; font-size: 12px; color: #e8ddc8; }
+  .tianmu-row input[type="range"] { grid-column: 1 / -1; accent-color: #ffd45d; min-height: 28px; }
+  #tianmu-now {
+    font-size: 13px; font-weight: 700; color: #ffe23b; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .tianmu-ctrl { display: flex; justify-content: center; gap: 14px; }
+  .tianmu-ctrl button {
+    width: 52px; height: 42px; border: 1px solid rgba(255,255,255,0.3); border-radius: 12px;
+    background: rgba(255,255,255,0.14); color: #fff; font-size: 17px; cursor: pointer;
+  }
+  .tianmu-ctrl button:active { transform: scale(0.94); }
+  .tianmu-note { font-size: 11px; color: rgba(255,255,255,0.65); line-height: 1.6; }
+  #tianmu-lyric {
+    position: fixed; z-index: 12; top: 17%; left: 50%; transform: translateX(-50%);
+    max-width: 88vw; text-align: center; pointer-events: none;
+    color: #fff; font-size: 22px; font-weight: 900; letter-spacing: 1px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8), 0 0 22px rgba(255, 226, 59, 0.45);
+    opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #tianmu-lyric.show { animation: tianmu-lyric-float 4.2s ease-out forwards; }
+  #tianmu-lyric.as-title { font-size: 16px; font-weight: 700; color: rgba(255,255,255,0.92); }
+  @keyframes tianmu-lyric-float {
+    0% { opacity: 0; transform: translate(-50%, 14px) scale(0.96); }
+    10% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    75% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -26px) scale(1.02); }
+  }
 </style>
 <script type="importmap">
   { "imports": { "three": "./three.module.min.js" } }
@@ -518,13 +561,58 @@
       </select>
     </div>
     <button id="btn-settings-save" type="button">保存设置</button>
+    <button id="btn-tianmu-open" type="button">🎵 天幕影音（音乐 / 视频 / 歌词）</button>
     <button id="btn-reset-save" type="button">重置全部存档</button>
   </div>
 </div>
 
+<!-- 天幕影音：本地音乐 + 整屏天幕视频 + LRC歌词（文件不持久化，退出后需重选） -->
+<div class="panel" id="tianmu-panel">
+  <h1>🎵 天幕影音</h1>
+  <div class="tianmu-box">
+    <div class="tianmu-row">
+      <label for="tianmu-audio-files">🎶 音乐（可多选）</label>
+      <input id="tianmu-audio-files" type="file" accept="audio/*" multiple>
+    </div>
+    <div class="tianmu-row">
+      <label for="tianmu-video-file">🎬 天幕视频（铺满整个天空）</label>
+      <input id="tianmu-video-file" type="file" accept="video/*">
+    </div>
+    <div class="tianmu-row">
+      <label for="tianmu-lrc-file">🎤 歌词 .lrc（可选）</label>
+      <input id="tianmu-lrc-file" type="file" accept=".lrc,text/plain">
+    </div>
+    <div id="tianmu-now">未播放</div>
+    <div class="tianmu-ctrl">
+      <button id="tianmu-prev" type="button" title="上一首">⏮</button>
+      <button id="tianmu-toggle" type="button" title="播放/暂停">▶</button>
+      <button id="tianmu-next" type="button" title="下一首">⏭</button>
+    </div>
+    <div class="tianmu-row">
+      <label for="tianmu-vol">音乐音量</label>
+      <output id="tianmu-vol-value">80%</output>
+      <input id="tianmu-vol" type="range" min="0" max="100" step="1" value="80">
+    </div>
+    <div class="tianmu-row">
+      <label for="tianmu-opacity">天幕透明度</label>
+      <output id="tianmu-opacity-value">50%</output>
+      <input id="tianmu-opacity" type="range" min="10" max="100" step="1" value="50">
+    </div>
+    <div class="tianmu-row">
+      <label for="tianmu-pulse">节奏脉动（天幕随鼓点轻微闪烁）</label>
+      <input id="tianmu-pulse" type="checkbox">
+    </div>
+    <div class="tianmu-note">音乐 / 视频 / 歌词只在本次游戏中有效，退出后需重新选择；视频建议用剪映导出 720P。播放你的音乐时，游戏配乐会自动让位。</div>
+  </div>
+  <button id="btn-tianmu-back">返回</button>
+</div>
+
+<!-- 天幕悬浮歌词 -->
+<div id="tianmu-lyric"></div>
+
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=45"></script>
+<script type="module" src="./main.js?v=46"></script>
 </body>
 </html>
