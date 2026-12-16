@@ -232,32 +232,141 @@
     display:inline-flex; align-items:center; justify-content:center; min-width:145px; margin:4px 5px 0;
   }
 
-  /* 冒险地图 */
-  #adventure-map {
-    position:relative; width:min(620px,88vw); aspect-ratio:4/5; max-height:62vh; margin:4px auto;
-    overflow:hidden; border:2px solid rgba(240,210,139,.7); border-radius:19px;
+  /* ── 冒险地图：手绘世界图鉴 / 章节式关卡导航 ── */
+  #level-panel {
+    justify-content:flex-start; gap:clamp(12px,2vh,22px);
+    padding:clamp(26px,4vh,44px) clamp(24px,5vw,84px) calc(22px + var(--safe-bottom));
     background:
-      radial-gradient(circle at 20% 28%,rgba(255,255,255,.12),transparent 35%),
-      radial-gradient(circle at 78% 72%,rgba(12,40,15,.2),transparent 46%),
-      linear-gradient(155deg,#78ad5b,#477d3d 58%,#315e32);
-    box-shadow:inset 0 0 45px rgba(13,37,17,.35),0 12px 30px rgba(0,0,0,.34);
+      radial-gradient(ellipse at 50% 52%,rgba(64,105,72,.34),transparent 56%),
+      radial-gradient(ellipse at 12% 88%,rgba(181,133,70,.12),transparent 34%),
+      linear-gradient(135deg,#101e1a 0%,#182b24 48%,#101d1a 100%);
   }
-  #adventure-map svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  #map-nodes { position:absolute; inset:0; }
-  #map-path-dim { fill:none; stroke:rgba(20,40,18,.45); stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
-  #map-path-lit { fill:none; stroke:#ffe49a; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 5px rgba(255,226,128,.8)); }
-  .map-deco { position:absolute; transform:translate(-50%,-50%); font-size:clamp(18px,3vw,28px); filter:drop-shadow(0 3px 4px rgba(0,0,0,.55)); pointer-events:none; }
+  #level-panel::after {
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.16;
+    background-image:radial-gradient(rgba(238,220,172,.28) .7px,transparent .7px);
+    background-size:5px 5px; mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);
+  }
+  #level-panel h1 { z-index:1; margin:0; font-size:clamp(28px,3.2vw,42px); letter-spacing:5px; }
+  #level-panel h1::before {
+    content:"FIELD JOURNAL  /  ADVENTURE"; display:block; margin-bottom:8px;
+    color:#c5a66d; font:700 10px/1.2 ui-sans-serif,system-ui,sans-serif; letter-spacing:3px;
+    text-shadow:none;
+  }
+  #level-panel h1::after { width:92px; margin-top:9px; }
+  #adventure-sub { z-index:1; color:#d7d1b9; font-size:12px; letter-spacing:1px; }
+  .adventure-layout {
+    z-index:1; width:min(1320px,100%); min-height:0; flex:1;
+    display:grid; grid-template-columns:minmax(190px,245px) minmax(0,1fr);
+    gap:clamp(14px,2vw,28px); align-items:stretch;
+  }
+  .atlas-sidebar {
+    display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
+    gap:15px; padding:clamp(18px,2.2vw,30px);
+    border:1px solid rgba(219,190,132,.24); border-radius:18px;
+    background:linear-gradient(155deg,rgba(34,55,45,.88),rgba(18,34,29,.92));
+    box-shadow:0 16px 38px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07);
+    text-align:left;
+  }
+  .atlas-kicker { color:#c6a66c; font-size:10px; font-weight:900; letter-spacing:2.5px; }
+  .atlas-sidebar h2 { color:#f1e5c7; font-size:clamp(19px,2vw,25px); line-height:1.35; letter-spacing:1px; }
+  .atlas-sidebar p { color:#b9c4b2; font-size:12px; line-height:1.9; }
+  .atlas-progress { width:100%; margin-top:4px; }
+  .atlas-progress-head { display:flex; justify-content:space-between; gap:8px; color:#e8d8b3; font-size:11px; font-weight:800; }
+  .atlas-progress-track { height:6px; margin-top:9px; overflow:hidden; border-radius:8px; background:rgba(0,0,0,.36); }
+  #atlas-progress-fill { width:0; height:100%; border-radius:8px; background:linear-gradient(90deg,#9fbd7b,#e4c17a); box-shadow:0 0 12px rgba(228,193,122,.45); transition:width .35s ease; }
+  .atlas-legend { display:grid; gap:10px; width:100%; margin-top:8px; padding-top:15px; border-top:1px solid rgba(255,255,255,.1); }
+  .atlas-legend-row { display:flex; align-items:center; gap:9px; color:#c4cbbb; font-size:11px; }
+  .atlas-legend-mark { width:12px; height:12px; flex:none; border-radius:50%; border:1px solid #d8bc7e; background:#d7b46c; box-shadow:0 0 8px rgba(215,180,108,.25); }
+  .atlas-legend-mark.done { background:#83a977; border-color:#b4d19a; }
+  .atlas-legend-mark.locked { background:#34463e; border-color:#617067; }
+  #adventure-map {
+    position:relative; width:100%; min-height:350px; height:100%; max-height:none; aspect-ratio:16/9;
+    margin:0; overflow:hidden; isolation:isolate;
+    border:1px solid rgba(222,194,137,.43); border-radius:20px;
+    background:
+      radial-gradient(ellipse at 22% 24%,rgba(194,173,116,.15),transparent 29%),
+      radial-gradient(ellipse at 77% 74%,rgba(36,92,70,.45),transparent 35%),
+      linear-gradient(145deg,#314c3e 0%,#253e35 45%,#1d352f 100%);
+    box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 0 70px rgba(4,18,13,.5),inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  #adventure-map::before {
+    content:""; position:absolute; inset:-8%; z-index:-1; opacity:.48;
+    background:
+      radial-gradient(ellipse 15% 25% at 12% 20%,rgba(128,153,101,.34),transparent 70%),
+      radial-gradient(ellipse 22% 17% at 42% 75%,rgba(128,153,101,.22),transparent 72%),
+      radial-gradient(ellipse 18% 28% at 81% 24%,rgba(122,150,107,.24),transparent 72%),
+      radial-gradient(ellipse 28% 22% at 90% 88%,rgba(13,27,24,.42),transparent 70%);
+    filter:blur(13px);
+  }
+  #adventure-map::after {
+    content:""; position:absolute; inset:0; z-index:0; pointer-events:none; opacity:.22;
+    background-image:repeating-linear-gradient(27deg,transparent 0 28px,rgba(232,220,183,.12) 29px,transparent 30px 56px);
+    mask-image:linear-gradient(115deg,transparent 4%,#000 30%,#000 70%,transparent 96%);
+  }
+  #adventure-map svg { position:absolute; inset:0; z-index:1; width:100%; height:100%; pointer-events:none; overflow:visible; }
+  #map-nodes { position:absolute; inset:0; z-index:2; }
+  #map-path-dim { fill:none; stroke:rgba(8,21,17,.5); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #map-path-lit { fill:none; stroke:#e6c784; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 3px rgba(239,204,129,.75)); }
+  .map-deco { position:absolute; z-index:1; transform:translate(-50%,-50%); pointer-events:none; opacity:.76; }
+  .map-deco.home { left:6%!important; top:89%!important; font-size:clamp(24px,3vw,38px); filter:drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
+  .map-deco.boss { left:91%!important; top:13%!important; font-size:clamp(23px,3vw,36px); filter:drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
   .map-node {
-    position:absolute; transform:translate(-50%,-50%); width:clamp(34px,5vw,46px); height:clamp(34px,5vw,46px);
-    border:2px solid #8d7042; border-radius:50%; cursor:pointer; color:#45351b;
-    background:linear-gradient(180deg,#ffedaa,#e1ae50); box-shadow:0 4px 10px rgba(0,0,0,.42);
-    font-size:15px; font-weight:950; display:flex; align-items:center; justify-content:center;
+    position:absolute; transform:translate(-50%,-50%); width:clamp(43px,4.2vw,58px); height:clamp(43px,4.2vw,58px);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    border:1px solid rgba(237,213,163,.65); border-radius:50%; cursor:pointer;
+    color:#2b3427; background:radial-gradient(circle at 34% 26%,#f4e2b1,#c79d5b 76%);
+    box-shadow:0 5px 13px rgba(0,0,0,.38),inset 0 2px 2px rgba(255,255,255,.45),inset 0 -3px 5px rgba(94,64,29,.2);
+    font-size:15px; font-weight:950; transition:transform .18s,filter .18s,box-shadow .18s;
   }
-  .map-node:active { transform:translate(-50%,-50%) scale(.94); }
-  .map-node.done { background:linear-gradient(180deg,#b3e58a,#65a64b); color:#1d3b1c; }
-  .map-node.current { border:3px solid #fff8d9; animation:map-pulse 1.2s ease-in-out infinite; }
-  @keyframes map-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,226,59,.65),0 4px 10px rgba(0,0,0,.42)} 50%{box-shadow:0 0 0 9px rgba(255,226,59,0),0 4px 10px rgba(0,0,0,.42)} }
-  .map-node.locked { background:rgba(27,48,32,.65); color:rgba(255,255,255,.48); border-color:rgba(255,255,255,.22); cursor:not-allowed; box-shadow:none; }
+  .map-node:hover { transform:translate(-50%,-50%) scale(1.12); filter:brightness(1.12); z-index:5; }
+  .map-node .node-index { font-size:15px; line-height:1; font-weight:950; }
+  .map-node .node-caption {
+    position:absolute; top:calc(100% + 7px); left:50%; transform:translateX(-50%);
+    max-width:120px; padding:4px 8px; border:1px solid rgba(222,202,158,.22); border-radius:6px;
+    color:#e6dfc9; background:rgba(13,27,23,.78); font-size:10px; font-weight:750;
+    line-height:1.25; white-space:nowrap; text-shadow:0 1px 3px #111; pointer-events:none;
+  }
+  .map-node.done { color:#172c22; border-color:#c1d5a5; background:radial-gradient(circle at 35% 25%,#d7e8b5,#83aa79 78%); }
+  .map-node.done .node-index { font-size:19px; }
+  .map-node.current {
+    width:clamp(54px,5vw,68px); height:clamp(54px,5vw,68px);
+    color:#332b1c; border:2px solid #fff0c2;
+    background:radial-gradient(circle at 32% 24%,#fff1c6,#e1b75f 76%);
+    box-shadow:0 0 0 5px rgba(232,199,126,.15),0 0 22px rgba(236,199,119,.58),0 8px 18px rgba(0,0,0,.42);
+    animation:map-pulse 2s ease-in-out infinite;
+  }
+  .map-node.current .node-index { font-size:19px; }
+  .map-node.current .node-caption { color:#fff1c9; border-color:rgba(239,207,135,.5); background:rgba(24,37,29,.94); }
+  @keyframes map-pulse { 0%,100%{box-shadow:0 0 0 4px rgba(232,199,126,.13),0 0 17px rgba(236,199,119,.42),0 8px 18px rgba(0,0,0,.42)} 50%{box-shadow:0 0 0 10px rgba(232,199,126,0),0 0 25px rgba(236,199,119,.7),0 8px 18px rgba(0,0,0,.42)} }
+  .map-node.locked { color:#8c9a8e; border-color:rgba(190,205,185,.22); background:radial-gradient(circle at 34% 24%,#64756b,#34483e 80%); box-shadow:0 4px 10px rgba(0,0,0,.25),inset 0 1px 1px rgba(255,255,255,.12); cursor:not-allowed; }
+  .map-node.locked .node-caption { color:#94a096; border-color:rgba(255,255,255,.08); background:rgba(15,26,22,.56); }
+  #btn-levels-back { z-index:1; min-width:160px!important; min-height:43px!important; margin:0!important; }
+  @media (max-width: 760px) {
+    #level-panel { justify-content:flex-start; gap:10px; padding:calc(20px + var(--safe-top)) 14px calc(14px + var(--safe-bottom)); }
+    #level-panel h1 { font-size:25px; letter-spacing:3px; }
+    #level-panel h1::before { font-size:8px; letter-spacing:2px; }
+    #adventure-sub { font-size:10px; }
+    .adventure-layout { width:100%; flex:1; grid-template-columns:1fr; grid-template-rows:auto minmax(260px,1fr); gap:9px; }
+    .atlas-sidebar { display:grid; grid-template-columns:1fr auto; align-content:center; gap:6px 12px; padding:10px 13px; border-radius:13px; }
+    .atlas-kicker { grid-column:1/-1; font-size:8px; }
+    .atlas-sidebar h2 { font-size:16px; }
+    .atlas-sidebar p, .atlas-legend { display:none; }
+    .atlas-progress { width:min(180px,40vw); grid-column:2; grid-row:2; margin:0; }
+    .atlas-progress-head { font-size:9px; }
+    .atlas-progress-track { margin-top:5px; height:4px; }
+    #adventure-map { min-height:250px; aspect-ratio:16/10; border-radius:14px; }
+    .map-node { width:38px; height:38px; }
+    .map-node.current { width:48px; height:48px; }
+    .map-node .node-caption { top:calc(100% + 4px); font-size:8px; padding:3px 5px; }
+    #btn-levels-back { min-height:38px!important; }
+  }
+  @media (max-width: 420px) {
+    #adventure-map { min-height:225px; }
+    .map-node { width:32px; height:32px; }
+    .map-node.current { width:42px; height:42px; }
+    .map-node .node-index { font-size:12px; }
+    .map-node .node-caption { max-width:76px; font-size:7px; }
+  }
 
   /* 设置、音频 */
   #settings-panel {
@@ -509,20 +618,36 @@
   <button id="btn-codex-back">返回</button>
 </div>
 
-<!-- 冒险模式地图：蜿蜒路线串起 10 关，通关哪关就能直接选哪关 -->
+<!-- 冒险模式：章节式手绘世界地图 -->
 <div class="panel" id="level-panel">
   <h1>冒险模式</h1>
   <div class="sub" id="adventure-sub"></div>
-  <div id="adventure-map">
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-      <polyline id="map-path-dim" points="" vector-effect="non-scaling-stroke" />
-      <polyline id="map-path-lit" points="" vector-effect="non-scaling-stroke" />
-    </svg>
-    <span class="map-deco" style="left:5%;top:93%;">🏠</span>
-    <span class="map-deco" style="left:78%;top:13%;">💀</span>
-    <div id="map-nodes"></div>
+  <div class="adventure-layout">
+    <aside class="atlas-sidebar">
+      <div class="atlas-kicker">THE GARDEN CHRONICLES</div>
+      <h2>失落花园</h2>
+      <p>沿着古老的林间小径前进，逐步夺回被僵尸侵占的花园。每一处营地都藏着新的挑战。</p>
+      <div class="atlas-progress">
+        <div class="atlas-progress-head"><span>探索进度</span><span id="atlas-progress-text">0 / 20</span></div>
+        <div class="atlas-progress-track"><div id="atlas-progress-fill"></div></div>
+      </div>
+      <div class="atlas-legend">
+        <div class="atlas-legend-row"><i class="atlas-legend-mark done"></i>已完成</div>
+        <div class="atlas-legend-row"><i class="atlas-legend-mark"></i>当前关卡</div>
+        <div class="atlas-legend-row"><i class="atlas-legend-mark locked"></i>尚未开放</div>
+      </div>
+    </aside>
+    <div id="adventure-map">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polyline id="map-path-dim" points="" vector-effect="non-scaling-stroke" />
+        <polyline id="map-path-lit" points="" vector-effect="non-scaling-stroke" />
+      </svg>
+      <span class="map-deco home" aria-hidden="true">⌂</span>
+      <span class="map-deco boss" aria-hidden="true">♜</span>
+      <div id="map-nodes"></div>
+    </div>
   </div>
-  <button id="btn-levels-back">返回</button>
+  <button id="btn-levels-back">返回主界面</button>
 </div>
 
 <!-- 关卡引入：进关前预告本关新僵尸 + 三档难度选择 -->
