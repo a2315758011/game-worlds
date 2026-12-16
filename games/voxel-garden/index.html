@@ -408,13 +408,25 @@
   }
   .tianmu-ctrl button:active { transform: scale(0.94); }
   .tianmu-note { font-size: 11px; color: rgba(255,255,255,0.65); line-height: 1.6; }
+  /* 歌词三个极小入口：样式/模式/位置，点按循环切换，不铺滑块 */
+  /* 特异性需压过 .panel button:not(.map-node) 的大按钮样式，否则小入口被撑爆 */
+  #tianmu-panel .tianmu-lyric-btns { display: flex; gap: 6px; margin: 2px auto 0; width: 88%; }
+  #tianmu-panel .tianmu-lyric-btns button {
+    flex: 1 1 0; min-width: 0; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px;
+    background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85);
+    box-shadow: none; font-weight: normal; letter-spacing: 0;
+    font-size: 11px; padding: 7px 2px; cursor: pointer; white-space: nowrap;
+  }
+  #tianmu-panel .tianmu-lyric-btns button:active { transform: scale(0.97); }
+  /* 屏幕字幕模式（歌词显示模式之三）：底部/顶部字幕条 */
   #tianmu-lyric {
-    position: fixed; z-index: 12; top: 17%; left: 50%; transform: translateX(-50%);
+    position: fixed; z-index: 12; left: 50%; bottom: 12%; transform: translateX(-50%);
     max-width: 88vw; text-align: center; pointer-events: none;
     color: #fff; font-size: 22px; font-weight: 900; letter-spacing: 1px;
     text-shadow: 0 2px 8px rgba(0,0,0,0.8), 0 0 22px rgba(255, 226, 59, 0.45);
     opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  #tianmu-lyric.as-top { bottom: auto; top: 12%; }
   #tianmu-lyric.show { animation: tianmu-lyric-float 4.2s ease-out forwards; }
   #tianmu-lyric.as-title { font-size: 16px; font-weight: 700; color: rgba(255,255,255,0.92); }
   @keyframes tianmu-lyric-float {
@@ -423,6 +435,28 @@
     75% { opacity: 1; }
     100% { opacity: 0; transform: translate(-50%, -26px) scale(1.02); }
   }
+  #tianmu-lyric.anim-bounce.show { animation: tianmu-lyric-bounce 3.6s ease-out forwards; }
+  @keyframes tianmu-lyric-bounce {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(0.3); }
+    16% { opacity: 1; transform: translate(-50%, 0) scale(1.18); }
+    28% { transform: translate(-50%, 0) scale(0.94); }
+    38% { transform: translate(-50%, 0) scale(1); }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -18px) scale(1); }
+  }
+  #tianmu-lyric.anim-slide.show { animation: tianmu-lyric-slide 4.2s ease-out forwards; }
+  @keyframes tianmu-lyric-slide {
+    0% { opacity: 0; transform: translate(calc(-50% + 60px), 0); }
+    12% { opacity: 1; transform: translate(-50%, 0); }
+    78% { opacity: 1; transform: translate(calc(-50% - 30px), 0); }
+    100% { opacity: 0; transform: translate(calc(-50% - 60px), 0); }
+  }
+  #tianmu-lyric.anim-karaoke.show { animation: tianmu-lyric-karaoke-in 0.3s ease-out forwards; }
+  @keyframes tianmu-lyric-karaoke-in { from { opacity: 0; } to { opacity: 1; } }
+  #tianmu-lyric.anim-karaoke .k-char { color: rgba(255,255,255,0.42); transition: color 0.12s, text-shadow 0.12s; }
+  #tianmu-lyric.anim-karaoke .k-char.on { color: #ffe23b; text-shadow: 0 2px 8px rgba(0,0,0,0.8), 0 0 22px rgba(255,226,59,0.75); }
+  #tianmu-lyric.font-round { font-family: "Yuanti SC", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 700; letter-spacing: 2px; }
+  #tianmu-lyric.font-pixel { font-family: ui-monospace, "Cascadia Mono", "Courier New", monospace; font-weight: 700; letter-spacing: 3px; }
 </style>
 <script type="importmap">
   { "imports": { "three": "./three.module.min.js" } }
@@ -588,17 +622,22 @@
       <button id="tianmu-next" type="button" title="下一首">⏭</button>
     </div>
     <div id="tianmu-video-status" class="tianmu-note" style="color:#ffd45d;min-height:1em;"></div>
+    <div class="tianmu-lyric-btns">
+      <button id="tianmu-lyric-style" type="button">🎨 上浮·默认</button>
+      <button id="tianmu-lyric-mode" type="button">🧭 前方悬浮</button>
+      <button id="tianmu-lyric-pos" type="button">📍 近·低</button>
+    </div>
     <div class="tianmu-note">音乐 / 视频 / 歌词只在本次游戏中有效，退出后需重新选择；视频用剪映导出 720P，编码选 H.264（别选 H.265/高画质，部分手机浏览器放不了）。播放你的音乐时，游戏配乐会自动让位。</div>
   </div>
   <button id="btn-tianmu-back">返回</button>
 </div>
 
-<!-- 天幕悬浮歌词 -->
+<!-- 天幕歌词：屏幕字幕模式用（前方悬浮/天幕飘字为3D世界内精灵） -->
 <div id="tianmu-lyric"></div>
 
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=48"></script>
+<script type="module" src="./main.js?v=49"></script>
 </body>
 </html>

@@ -3387,6 +3387,28 @@ const tianmu = {
   video: null, videoURL: null,
   dome: null, videoTex: null,
   lrc: [], lrcIdx: -1,
+  styleIdx: 0,         // 歌词动效+字体预设（不持久化）
+  modeIdx: 0,          // 显示模式：前方悬浮/天幕飘字/屏幕字幕（不持久化）
+  posIdx: 0,           // 位置预设：近远×低高（不持久化）
+  domEntry: null,      // 屏幕字幕模式的当前句
+  kStart: 0, kEnd: 0,  // 卡拉OK当前句起止
+  get lyricText() {
+    const e = lyricSprites.find(s => !s.dying);
+    if (e) return e.text;
+    return tianmu.domEntry ? tianmu.domEntry.text : '';
+  },
+  get lyricChars() {
+    const e = lyricSprites.find(s => !s.dying);
+    if (e) return e.style.karaoke ? e.charW.length : 0;
+    return tianmu.domEntry && tianmu.domEntry.isKaraoke ? tianmu.domEntry.chars : 0;
+  },
+  get lyricLit() {
+    const e = lyricSprites.find(s => !s.dying);
+    if (e) return e.kLit;
+    return tianmu.domEntry ? tianmu.domEntry.kLit : 0;
+  },
+  get lyricSpriteInScene() { const e = lyricSprites.find(s => !s.dying); return !!e && scene.children.includes(e.sprite); },
+  get lyricVisible() { const el = document.getElementById('tianmu-lyric'); return !!el && el.classList.contains('show'); },
   ducked: false,       // 用户音乐播放期间游戏配乐已让位
   videoWasPlaying: false,
   hint: '',            // 播放被拦截等需要用户行动的提示
@@ -3416,7 +3438,7 @@ function tianmuPlay(i) {
   tianmu.audio.src = t.url;
   tianmu.audio.play().then(() => {
     tianmuDuck(true);
-    showLyricText(t.name.replace(/\.[^.]+$/, ''), !tianmu.lrc.length); // 无歌词时先亮出歌名
+    tianmuSpawnLyric(t.name.replace(/\.[^.]+$/, ''), true); // 开播先亮出歌名（标题样式）
   }).catch(() => {
     // 自动播放被拦截（真机常见）：明确告诉用户下一步，不再静默
     tianmu.hint = '已选好，点 ▶ 开始播放';
@@ -3425,7 +3447,29 @@ function tianmuPlay(i) {
   updateTianmuUI();
 }
 
-/* ---- 悬浮歌词 ---- */
+/* ---- 3D 悬浮歌词：世界坐标文字精灵，生成在玩家面前几米处，走过留在身后 ---- */
+/* 动效+字体预设与显示模式均为数据驱动：加新模板直接往数组里加一项即可 */
+const TIANMU_STYLES = [
+  { anim: 'anim-float',   font: '',           label: '上浮·默认',   karaoke: false },
+  { anim: 'anim-bounce',  font: 'font-round', label: '弹跳·圆润',   karaoke: false },
+  { anim: 'anim-karaoke', font: 'font-pixel', label: '卡拉OK·像素', karaoke: true },
+  { anim: 'anim-slide',   font: 'font-round', label: '横移·圆润',   karaoke: false },
+];
+/* 显示模式：front=世界3D面前悬浮；sky=远处高空贴天幕；screen=DOM字幕条兜底（最省性能） */
+const TIANMU_MODES = [
+  { id: 'front',  label: '前方悬浮' },
+  { id: 'sky',    label: '天幕飘字' },
+  { id: 'screen', label: '屏幕字幕' },
+];
+/* 位置预设：front/sky 调距离远近与高度；screen 低=底部字幕 高=顶部字幕 */
+const TIANMU_POS = [
+  { label: '近·低', dist: 4, dy: 0.3 },
+  { label: '近·高', dist: 4, dy: 2.2 },
+  { label: '远·低', dist: 9, dy: 0.3 },
+  { label: '远·高', dist: 9, dy: 2.2 },
+];
+const TIANMU_LYRIC_FADE = 1.6; // 被替换后原地淡出时长
+const lyricSprites = [];       // 存活歌词精灵（含淡出中的旧句）
 function tianmuParseLrc(text) {
   const out = [];
   for (const line of text.split(/\r?\n/)) {
@@ -3441,15 +3485,166 @@ function tianmuParseLrc(text) {
   out.sort((a, b) => a.t - b.t);
   return out;
 }
-function showLyricText(text, isTitle) {
+function tianmuLyricStyle() { return TIANMU_STYLES[tianmu.styleIdx % TIANMU_STYLES.length]; }
+function tianmuFontFamily(st) {
+  if (st.font === 'font-pixel') return 'ui-monospace, "Cascadia Mono", "Courier New", monospace';
+  if (st.font === 'font-round') return '"Yuanti SC", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif';
+  return 'sans-serif';
+}
+/* 画布重绘：底层暗字 + 卡拉OK按已点亮宽度裁剪亮字 */
+function tianmuDrawLyric(e, litCount) {
+  const { canvas, ctx } = e;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.font = `${e.fontWeight} ${e.fontPx}px ${e.family}`;
+  const cy = canvas.height / 2;
+  ctx.fillStyle = e.isTitle ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.95)';
+  ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 14;
+  ctx.fillText(e.text, e.pad, cy);
+  if (litCount > 0) {
+    ctx.shadowColor = 'rgba(255,226,59,0.75)'; ctx.shadowBlur = 20;
+    ctx.fillStyle = '#ffe23b';
+    const litW = e.charW.slice(0, litCount).reduce((a, b) => a + b, 0);
+    ctx.save(); ctx.beginPath(); ctx.rect(e.pad, 0, litW, canvas.height); ctx.clip();
+    ctx.fillText(e.text, e.pad, cy); ctx.restore();
+  }
+  e.tex.needsUpdate = true;
+}
+/* 生成一句歌词：按当前显示模式（前方悬浮/天幕飘字/屏幕字幕）+ 位置预设 */
+function tianmuSpawnLyric(text, isTitle) {
+  if (!text) return null;
+  const st = tianmuLyricStyle();
+  const mode = TIANMU_MODES[tianmu.modeIdx % TIANMU_MODES.length];
+  tianmuRetireLyrics(); // 旧句退场
+  if (mode.id === 'screen') return tianmuSpawnLyricDom(text, isTitle, st);
+  return tianmuSpawnLyricSprite(text, isTitle, st, mode);
+}
+/* 屏幕字幕模式：DOM 字幕条（低=底部 高=顶部），CSS 动效，最省性能 */
+function tianmuSpawnLyricDom(text, isTitle, st) {
   const el = document.getElementById('tianmu-lyric');
-  if (!el) return;
-  if (!text) { el.classList.remove('show'); el.textContent = ''; return; }
-  el.textContent = text;
-  el.classList.toggle('as-title', !!isTitle);
-  el.classList.remove('show');
+  if (!el) return null;
+  el.className = '';
+  const pos = TIANMU_POS[tianmu.posIdx % TIANMU_POS.length];
+  tianmu.domEntry = { text, isTitle, isKaraoke: st.karaoke && !isTitle, chars: 0, kLit: 0 };
+  if (st.font) el.classList.add(st.font);
+  el.classList.toggle('as-top', pos.dy >= 1.5);
+  if (isTitle) {
+    el.classList.add('as-title');
+    el.textContent = text;
+  } else {
+    el.classList.add(st.anim);
+    if (st.karaoke) {
+      el.textContent = '';
+      const frag = document.createDocumentFragment();
+      for (const ch of text) {
+        const s = document.createElement('span');
+        s.className = 'k-char'; s.textContent = ch;
+        frag.appendChild(s);
+      }
+      el.appendChild(frag);
+      tianmu.domEntry.chars = [...text].length;
+    } else el.textContent = text;
+  }
   void el.offsetWidth; // 强制重排以重启动画
   el.classList.add('show');
+  return tianmu.domEntry;
+}
+/* 世界3D模式：CanvasTexture 文字精灵，固定在世界坐标不跟人走 */
+function tianmuSpawnLyricSprite(text, isTitle, st, mode) {
+  const family = tianmuFontFamily(st);
+  const fontWeight = st.font === 'font-pixel' ? 700 : 900;
+  let fontPx = isTitle ? 60 : 92;
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = `${fontWeight} ${fontPx}px ${family}`;
+  let textW = meas.measureText(text).width;
+  if (textW > 960) { fontPx = Math.floor(fontPx * 960 / textW); meas.font = `${fontWeight} ${fontPx}px ${family}`; textW = meas.measureText(text).width; }
+  const pad = 40;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(textW) + pad * 2; canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  const charW = [...text].map(ch => { meas.font = `${fontWeight} ${fontPx}px ${family}`; return meas.measureText(ch).width; });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  sprite.renderOrder = 30;
+  // 位置：沿视线方向取水平距离处，再抬到视线上方一点；天幕模式推远抬高、字放大
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const horizRaw = Math.hypot(dir.x, dir.z);
+  const flat = horizRaw > 0.2 ? new THREE.Vector3(dir.x / horizRaw, 0, dir.z / horizRaw) : new THREE.Vector3(0, 0, -1);
+  const pos = TIANMU_POS[tianmu.posIdx % TIANMU_POS.length];
+  let d;
+  if (mode.id === 'sky') {
+    d = pos.dist * 4 + 16;
+    const p = camera.position.clone().addScaledVector(flat, d);
+    p.y = Math.max(p.y + pos.dy + 5, 6); // 高空贴着天幕
+    sprite.position.copy(p);
+  } else {
+    d = pos.dist / Math.max(horizRaw, 0.25);
+    const p = camera.position.clone().addScaledVector(dir, d);
+    p.y = Math.max(p.y + pos.dy, 1.2); // 视线上方一点，别埋进地里
+    sprite.position.copy(p);
+  }
+  // 字高按观察距离与视口宽度收敛：近了别糊满脸，长句横向也不出屏
+  const vFov = ((camera.fov || 55) * Math.PI) / 180;
+  const visW = 2 * d * Math.tan(vFov / 2) * (camera.aspect || 0.5625);
+  const aspect = canvas.width / canvas.height;
+  const hBase = Math.max(0.3, Math.min(d * 0.14, (visW * 0.9) / aspect));
+  sprite.scale.set(hBase * aspect, hBase, 1);
+  scene.add(sprite);
+  const entry = {
+    sprite, tex, canvas, ctx, text, isTitle, style: st, mode: mode.id,
+    born: performance.now() / 1000, charW, textW, fontPx, family, fontWeight, pad,
+    kLit: 0, dying: false,
+    baseX: sprite.scale.x, baseYs: sprite.scale.y,
+    px: sprite.position.x, py: sprite.position.y, pz: sprite.position.z,
+    rx: flat.z, rz: -flat.x, // 横移方向（水平面内垂直于视线）
+  };
+  tianmuDrawLyric(entry, 0); // 所有样式都要首绘，否则纹理空白精灵不可见（卡拉OK后续逐字重绘）
+  lyricSprites.push(entry);
+  return entry;
+}
+function tianmuRetireLyrics() {
+  for (const s of lyricSprites) s.dying = true;
+  const el = document.getElementById('tianmu-lyric');
+  if (el) { el.className = ''; el.textContent = ''; }
+  tianmu.domEntry = null;
+}
+/* 每帧：按预设推进动效（上浮/弹跳/横移/淡出），卡拉OK由 tianmuLyricTick 重绘 */
+function tianmuLyricFrame() {
+  const now = performance.now() / 1000;
+  for (let i = lyricSprites.length - 1; i >= 0; i--) {
+    const e = lyricSprites[i];
+    const age = now - e.born;
+    if (e.dying) {
+      const k = 1 - age / TIANMU_LYRIC_FADE;
+      if (k <= 0) { scene.remove(e.sprite); e.tex.dispose(); e.sprite.material.dispose(); lyricSprites.splice(i, 1); }
+      else e.sprite.material.opacity = k;
+      continue;
+    }
+    const st = e.style;
+    let op = 1, yOff = 0, xOff = 0, sc = 1;
+    if (st.anim === 'anim-float') {
+      op = age < 0.4 ? age / 0.4 : age < 3.2 ? 1 : Math.max(0, 1 - (age - 3.2));
+      yOff = age < 0.4 ? -0.22 * (1 - age / 0.4) : (age - 0.4) * 0.1;
+      sc = age < 0.4 ? 0.96 + 0.04 * (age / 0.4) : 1.02;
+    } else if (st.anim === 'anim-bounce') {
+      if (age < 0.58) { sc = 0.3 + 0.88 * (age / 0.58); op = age / 0.58; }
+      else if (age < 1.0) sc = 1.18 - 0.24 * ((age - 0.58) / 0.42);
+      else if (age < 1.37) sc = 0.94 + 0.06 * ((age - 1.0) / 0.37);
+      op = age < 0.58 ? age / 0.58 : age < 2.88 ? 1 : Math.max(0, 1 - (age - 2.88) / 0.72);
+      if (age > 2.88) yOff = -0.3 * ((age - 2.88) / 0.72);
+    } else if (st.anim === 'anim-slide') {
+      const p = Math.min(age / 4.2, 1);
+      xOff = p < 0.12 ? 1.5 * (1 - p / 0.12) : p < 0.78 ? -0.75 * ((p - 0.12) / 0.66) : -0.75 - 0.75 * ((p - 0.78) / 0.22);
+      op = p < 0.12 ? p / 0.12 : p < 0.78 ? 1 : Math.max(0, 1 - (p - 0.78) / 0.22);
+    } else { // 卡拉OK：原地常驻直到下一句
+      op = Math.min(age / 0.3, 1);
+    }
+    e.sprite.material.opacity = op;
+    e.sprite.scale.set(e.baseX * sc, e.baseYs * sc, 1);
+    e.sprite.position.set(e.px + e.rx * xOff, e.py + yOff, e.pz + e.rz * xOff);
+  }
 }
 function tianmuLyricTick(cur) {
   const lrc = tianmu.lrc;
@@ -3459,7 +3654,34 @@ function tianmuLyricTick(cur) {
   while (i < lrc.length && lrc[i].t <= cur) { idx = i; i++; }
   if (idx !== tianmu.lrcIdx) {
     tianmu.lrcIdx = idx;
-    showLyricText(idx >= 0 ? lrc[idx].text : '');
+    if (idx >= 0) tianmuSpawnLyric(lrc[idx].text, false);
+    else tianmuRetireLyrics();
+    if (idx >= 0) {
+      tianmu.kStart = lrc[idx].t;
+      tianmu.kEnd = lrc[idx + 1] ? lrc[idx + 1].t : lrc[idx].t + 6; // 末句按6秒唱完
+    }
+  }
+  // 卡拉OK逐字点亮：按当前句内进度比例点亮（支持回退熄灭）
+  if (idx >= 0) {
+    const span = Math.max(tianmu.kEnd - tianmu.kStart, 0.001);
+    const mode = TIANMU_MODES[tianmu.modeIdx % TIANMU_MODES.length];
+    if (mode.id === 'screen') {
+      const de = tianmu.domEntry;
+      if (de && de.isKaraoke && de.chars) {
+        const lit = Math.max(0, Math.min(de.chars, Math.ceil(((cur - tianmu.kStart) / span) * de.chars)));
+        if (lit !== de.kLit) {
+          de.kLit = lit;
+          const el = document.getElementById('tianmu-lyric');
+          el.querySelectorAll('.k-char').forEach((s, j) => s.classList.toggle('on', j < lit));
+        }
+      }
+    } else {
+      const e = lyricSprites.find(s => !s.dying && s.style.karaoke);
+      if (e && e.charW.length) {
+        const lit = Math.max(0, Math.min(e.charW.length, Math.ceil(((cur - tianmu.kStart) / span) * e.charW.length)));
+        if (lit !== e.kLit) { e.kLit = lit; tianmuDrawLyric(e, lit); }
+      }
+    }
   }
 }
 
@@ -3534,6 +3756,7 @@ function tianmuTick() {
     }
   }
   if (tianmu.lrc.length && !a.paused) tianmuLyricTick(a.currentTime);
+  tianmuLyricFrame();
 }
 tianmuTick();
 
@@ -3572,6 +3795,7 @@ $('tianmu-audio-files').addEventListener('change', e => {
   for (const t of tianmu.tracks) URL.revokeObjectURL(t.url);
   tianmu.tracks = files.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));
   tianmu.lrc = []; tianmu.lrcIdx = -1;
+  tianmuRetireLyrics();
   tianmuPlay(0);
 });
 $('tianmu-video-file').addEventListener('change', e => {
@@ -3581,7 +3805,36 @@ $('tianmu-video-file').addEventListener('change', e => {
 $('tianmu-lrc-file').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
-  f.text().then(txt => { tianmu.lrc = tianmuParseLrc(txt); tianmu.lrcIdx = -1; }).catch(() => {});
+  f.text().then(txt => { tianmu.lrc = tianmuParseLrc(txt); tianmu.lrcIdx = -1; tianmuRetireLyrics(); }).catch(() => {});
+});
+
+/* 歌词三个极小入口：样式（动效+字体）/ 模式（显示方式）/ 位置（距离高度预设），点按循环切换，正在显示的句子立即重渲染 */
+function tianmuRerenderLyric() {
+  if (tianmu.lrcIdx >= 0 && tianmu.lrc.length) { tianmuSpawnLyric(tianmu.lrc[tianmu.lrcIdx].text, false); return; }
+  const sp = lyricSprites.find(s => !s.dying && s.isTitle);
+  if (tianmu.domEntry && tianmu.domEntry.isTitle) tianmuSpawnLyric(tianmu.domEntry.text, true);
+  else if (sp) tianmuSpawnLyric(sp.text, true);
+}
+$('tianmu-lyric-style').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  tianmu.styleIdx = (tianmu.styleIdx + 1) % TIANMU_STYLES.length;
+  $('tianmu-lyric-style').textContent = `🎨 ${TIANMU_STYLES[tianmu.styleIdx].label}`;
+  tianmuRerenderLyric();
+});
+$('tianmu-lyric-mode').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  tianmu.modeIdx = (tianmu.modeIdx + 1) % TIANMU_MODES.length;
+  $('tianmu-lyric-mode').textContent = `🧭 ${TIANMU_MODES[tianmu.modeIdx].label}`;
+  tianmuRerenderLyric();
+});
+$('tianmu-lyric-pos').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  sfx.click();
+  tianmu.posIdx = (tianmu.posIdx + 1) % TIANMU_POS.length;
+  $('tianmu-lyric-pos').textContent = `📍 ${TIANMU_POS[tianmu.posIdx].label}`;
+  tianmuRerenderLyric();
 });
 
 $('tianmu-prev').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); if (tianmu.tracks.length) tianmuPlay(tianmu.idx - 1); });
