@@ -558,6 +558,43 @@
     #wave-box { width:76px; }
     #overlay #btn-levels, #overlay #btn-shop, #overlay #btn-ach, #overlay #btn-codex, #overlay #btn-garden { min-width:calc(50% - 12px); font-size:12px; }
   }
+  /* 手机竖屏专用：为底部卡槽与右侧操作键预留独立触控区 */
+  @media (max-width: 620px) and (orientation: portrait) {
+    #sun-box { top:calc(8px + var(--safe-top)); left:calc(8px + var(--safe-left)); }
+    #wave-box {
+      top:calc(8px + var(--safe-top)); right:calc(8px + var(--safe-right));
+      width:104px; min-height:42px; padding:7px 9px;
+    }
+    #wave-label { font-size:10px; line-height:1.25; text-align:right; }
+    #btn-pause { top:calc(59px + var(--safe-top)); right:calc(55px + var(--safe-right)); }
+    #shovel { top:calc(59px + var(--safe-top)); right:calc(8px + var(--safe-right)); }
+    #btn-cam {
+      top:calc(59px + var(--safe-top)); bottom:auto;
+      right:calc(102px + var(--safe-right)); width:39px; height:39px;
+    }
+    #cards {
+      left:calc(50% + 1px); bottom:calc(8px + var(--safe-bottom));
+      width:calc(100vw - 108px); max-width:calc(100vw - 108px);
+      min-height:78px; padding:6px 7px 7px; gap:6px;
+      align-items:center; scroll-snap-type:x mandatory; overscroll-behavior-x:contain;
+    }
+    .card { width:49px; height:65px; flex-basis:49px; scroll-snap-align:center; }
+    .card img { height:44px; }
+    #btn-settings, #btn-fs { bottom:calc(10px + var(--safe-bottom)); }
+    #hint { bottom:calc(94px + var(--safe-bottom)); max-width:calc(100vw - 28px); }
+    #toast { bottom:calc(142px + var(--safe-bottom)); }
+    #tutorial-tip { top:calc(108px + var(--safe-top)); max-width:calc(100vw - 24px); }
+    #tutorial-skip { top:calc(8px + var(--safe-top)); right:calc(8px + var(--safe-right)); }
+    #wave-banner { top:28%; font-size:clamp(18px,5vw,25px); letter-spacing:2px; }
+    .panel { padding-left:14px; padding-right:14px; }
+    #adventure-map { width:min(92vw,480px); max-height:54vh; }
+  }
+  @media (max-width: 380px) and (orientation: portrait) {
+    #wave-box { width:92px; }
+    #cards { width:calc(100vw - 98px); max-width:calc(100vw - 98px); }
+    .card { width:45px; height:62px; flex-basis:45px; }
+    #btn-cam { right:calc(94px + var(--safe-right)); }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
@@ -772,6 +809,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=53"></script>
+<script type="module" src="./main.js?v=54"></script>
 </body>
 </html>
