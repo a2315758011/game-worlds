@@ -2173,7 +2173,7 @@ function spawnZombieView(z, fromGrave) {
   /* 重制版僵尸约1.9格高（原版1.5），按比例缩小保持世界尺寸 */
   const scale = ZOMBIES[z.type]?.boss ? (ZOMBIES[z.type].scale || 1.35) : z.type === 'giant' ? 1.35 : z.type === 'football' ? 0.9 : 0.85;
   model.scale.setScalar(fromGrave ? 0.01 : scale);
-  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, hitT: 0, flashT: 0, baseScale: scale, riseT: fromGrave ? 0.7 : 0 });
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, hitT: 0, stompT: 0, flashT: 0, baseScale: scale, riseT: fromGrave ? 0.7 : 0 });
   scene.add(model);
   if (fromGrave) sfx.groan(); // 墓碑钻出配一声低吼
 }
@@ -2304,6 +2304,8 @@ function consumeEvents() {
         sfx.crush();
         const pe = entities.plants.get(ev.id);
         if (pe) pe.shakeT = 0.3;
+        const attacker = entities.zombies.get(ev.zombieId);
+        if (attacker) attacker.stompT = 0.48;
         break;
       }
       case 'mowerGo': sfx.mower(); break;
@@ -3360,6 +3362,7 @@ function animate() {
     e.phase += dt * (z.eating ? 6.5 : (z.type === 'football' || z.type === 'runner' ? 5.2 : 3.4));
     if (e.attackT > 0) e.attackT = Math.max(0, e.attackT - dt);
     if (e.hitT > 0) e.hitT = Math.max(0, e.hitT - dt);
+    if (e.stompT > 0) e.stompT = Math.max(0, e.stompT - dt);
     const m = e.model;
     if (e.flashT > 0) {
       e.flashT -= dt;
@@ -3388,9 +3391,12 @@ function animate() {
     m.userData.legR.rotation.x = -swing;
     const hit = e.hitT > 0 ? Math.sin((1 - e.hitT / 0.24) * Math.PI) : 0;
     const hitKick = e.hitT > 0 ? e.hitT / 0.24 : 0;
+    const stomp = e.stompT > 0 ? Math.sin((1 - e.stompT / 0.48) * Math.PI) : 0;
+    const stompWind = e.stompT > 0 ? Math.max(0, 1 - (1 - e.stompT / 0.48) / 0.32) : 0;
     m.position.x += hit * 0.13 + hitKick * 0.045;
-    m.rotation.z = (z.eating ? 0 : Math.sin(e.phase * 0.42) * 0.035) - hit * 0.18;
-    m.rotation.x = hit * 0.08;
+    m.rotation.z = (z.eating ? 0 : Math.sin(e.phase * 0.42) * 0.035) - hit * 0.18 - stompWind * 0.14 + stomp * 0.2;
+    m.rotation.x = hit * 0.08 + stomp * 0.045;
+    if (e.stompT > 0) m.position.y += stompWind * 0.16 - stomp * 0.13;
     m.userData.head.rotation.x = Math.sin(e.phase * 0.55) * 0.035 + hit * 0.24;
     m.userData.head.rotation.z = Math.sin(e.phase * 0.31) * 0.055 + hit * 0.12;
     m.userData.armL.rotation.z = -0.25 + Math.sin(e.phase * 0.6) * 0.045;
@@ -3423,7 +3429,8 @@ function animate() {
       m.userData.armR.rotation.x = -Math.sin(e.phase * 0.62 + 0.4) * 0.14 - 0.12 - hit * 0.42;
       m.userData.armL.rotation.y = -0.12 - hit * 0.12;
       m.userData.armR.rotation.y = 0.12 + hit * 0.12;
-      m.scale.set(e.baseScale * (1 - hit * 0.055), e.baseScale * (1 + hit * 0.075 + breathe * 0.012), e.baseScale * (1 - hit * 0.055));
+      const stompSquash = stomp * 0.13;
+      m.scale.set(e.baseScale * (1 - hit * 0.055 + stompSquash * 0.2), e.baseScale * (1 + hit * 0.075 + breathe * 0.012 - stompSquash), e.baseScale * (1 - hit * 0.055 + stompSquash * 0.2));
     }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
     if (m.userData.setFlagRotation) m.userData.setFlagRotation(Math.sin(e.phase * 0.8) * 0.25);
