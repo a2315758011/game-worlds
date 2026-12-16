@@ -971,17 +971,7 @@ hoverTile.position.y = 0.02;
 hoverTile.visible = false;
 scene.add(hoverTile);
 
-/* 教程目标格高亮（脉冲发光，告诉玩家往哪种） */
-const tutorialTile = new THREE.Group();
-const tutorialTileFill = new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.92),new THREE.MeshBasicMaterial({color:0xffd52a,transparent:true,opacity:0.58,side:THREE.DoubleSide,depthWrite:false}));
-tutorialTileFill.rotation.x=-Math.PI/2; tutorialTileFill.position.y=0.045; tutorialTile.add(tutorialTileFill);
-const tutorialTileEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.08,0.08,1.08)),new THREE.LineBasicMaterial({color:0xffef75,transparent:true,opacity:1}));
-tutorialTileEdges.position.y=0.07; tutorialTile.add(tutorialTileEdges);
-const tutorialBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.16,1.45,12,1,true),new THREE.MeshBasicMaterial({color:0xffd83d,transparent:true,opacity:0.22,side:THREE.DoubleSide,depthWrite:false}));
-tutorialBeacon.position.y=0.82; tutorialTile.add(tutorialBeacon);
-const tutorialArrow = new THREE.Mesh(new THREE.ConeGeometry(0.19,0.34,4),new THREE.MeshBasicMaterial({color:0xfff4a0,emissive:0x8a5a00,emissiveIntensity:0.7}));
-tutorialArrow.position.y=1.62; tutorialTile.add(tutorialArrow);
-tutorialTile.visible=false; scene.add(tutorialTile);
+/* 教程目标格不再叠加第二套 3D 高亮；由屏幕遮罩挖空，露出草坪原有格子效果。 */
 
 /* ================= 角色模型工厂（2号窗：12角色重制版） =================
  * 植物：peashooter/sunflower/snowpea/wallnut/cherrybomb/potatomine/chomper
@@ -2097,32 +2087,32 @@ const TUTORIAL_COPY={
  mower_demo:{title:'观察自动防守',detail:'看！演示僵尸正在接近左侧边界。割草机即将自动启动并清除这一行的僵尸。',action:'观察割草机冲出并清场',index:3},
  mower_complete:{title:'防线教学完成',detail:'你已经亲眼看到割草机自动冲出并清除了僵尸。记住：每行割草机只能救场一次，之后仍要靠植物守住阵线。',action:'点击「开始实战」进入正式战斗',index:4}
 };
-function showTutorialTile(target){
- tutorialTile.visible=false;if(!target)return;
- tutorialTile.position.set(target.col+.5,.035,target.row+.5);tutorialTile.visible=true;
-}
 function spotWorldTarget(target){
  if(!target)return;
  const pts=[new THREE.Vector3(target.col,.08,target.row),new THREE.Vector3(target.col+1,.08,target.row),new THREE.Vector3(target.col,.08,target.row+1),new THREE.Vector3(target.col+1,.08,target.row+1)].map(v=>v.project(camera));
  const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight,rect=renderer.domElement.getBoundingClientRect();
  const xs=pts.map(p=>(p.x*.5+.5)*w),ys=pts.map(p=>(-.5*p.y+.5)*h);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
- tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+minX-5}px`;tutorialSpot.style.top=`${rect.top+minY-5}px`;
- tutorialSpot.style.width=`${Math.max(44,maxX-minX+10)}px`;tutorialSpot.style.height=`${Math.max(44,maxY-minY+10)}px`;
+ tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+minX}px`;tutorialSpot.style.top=`${rect.top+minY}px`;
+ tutorialSpot.style.width=`${Math.max(1,maxX-minX)}px`;tutorialSpot.style.height=`${Math.max(1,maxY-minY)}px`;
 }
 function renderTutorialPanel(copy,t){
+ const stepCount=TUTORIAL_STEPS.length;
+ const renderKey=`${t.step}:${t.collected??''}`;
+ if(tutorialTip.dataset.renderKey===renderKey)return;
+ tutorialTip.dataset.renderKey=renderKey;
  const bars=TUTORIAL_STEPS.map((_,i)=>`<i class="${i<=copy.index?'done':''}></i>`).join('');
  const count=t.step==='collect_sun'?`<div class="tutorial-action">已收集：${t.collected||0}/3 颗阳光</div>`:'';
- tutorialTip.innerHTML=`<div class="tutorial-kicker"><span>新手教学 · STEP ${copy.index+1}/4</span><span>跟随高亮完成</span></div><div class="tutorial-progress">${bars}</div><strong>${copy.title}</strong><div class="tutorial-detail">${copy.detail}</div><div class="tutorial-action">目标：${copy.action}</div>${count}`;
+ tutorialTip.innerHTML=`<div class="tutorial-kicker"><span>新手教学 · STEP ${copy.index+1}/${stepCount}</span><span>跟随高亮完成</span></div><div class="tutorial-progress">${bars}</div><strong>${copy.title}</strong><div class="tutorial-detail">${copy.detail}</div><div class="tutorial-action">目标：${copy.action}</div>${count}`;
 }
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
- tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';tutorialTile.visible=false;
+ tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
  if(!active)return;
  const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy,t);
  if(t.step==='plant_sunflower'||t.step==='plant_peashooter'){
-  spotOn(cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter']);showTutorialTile(t.target);spotWorldTarget(t.target);
+  spotOn(cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter']);spotWorldTarget(t.target);
  }else if(t.step==='collect_sun'){
   const firstSun=entities.suns.values().next().value;
   if(firstSun){const p=firstSun.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
@@ -3493,15 +3483,6 @@ function animate() {
     if (bannerT <= 0) $('wave-banner').style.opacity = '0';
   }
 
-  /* 教程目标格脉冲发光 */
-  if (tutorialTile.visible) {
-    const pulse=0.5+Math.sin(clock.elapsedTime*5)*0.5;
-    tutorialTileFill.material.opacity=0.34+pulse*0.3;
-    tutorialTileEdges.material.opacity=0.72+pulse*0.28;
-    tutorialBeacon.material.opacity=0.12+pulse*0.2;
-    tutorialArrow.position.y=1.55+Math.sin(clock.elapsedTime*4)*0.12;
-    tutorialArrow.rotation.y=clock.elapsedTime*1.1;
-  }
 
   /* 相机轻微呼吸感 */
   const t = clock.elapsedTime;
