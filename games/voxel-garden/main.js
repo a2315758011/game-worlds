@@ -1593,8 +1593,38 @@ function buildPlantModel(type) {
 /* 5 类常规僵尸走 2号窗重制版；橄榄球/巨人保留原版模型 */
 const VOXEL_ZOMBIE_TYPES = new Set(['normal', 'cone', 'bucket', 'newspaper', 'flag']);
 function buildZombieModel(type) {
+  const bossTints = {
+    stone_colossus: 0x827b6a, inferno_lord: 0xd94b25, frost_king: 0x72cde8,
+    plague_shaman: 0x78a64b, storm_captain: 0x4b80d6, iron_behemoth: 0x68717d,
+    phantom_knight: 0x7954a8, toxic_overlord: 0x54a65a, warlord: 0xb64b3d,
+    garden_destroyer: 0x5d4935,
+  };
   const zombieTints = { miner: 0x8b7558, diver: 0x4c91a8, dancer: 0xb54c88, imp: 0x9b795f, doctor: 0xe8e8dc, shield: 0x7b8794, runner: 0xc17d3b, bomber: 0x9d5145, wizard: 0x7555a8, frost: 0x78c9d8 };
   const zombieArchetypes = { miner: 'cone', diver: 'bucket', dancer: 'flag', imp: 'normal', doctor: 'newspaper', shield: 'bucket', runner: 'normal', bomber: 'football', wizard: 'flag', frost: 'bucket' };
+  if (bossTints[type] != null) {
+    const g = buildZombieModel('giant');
+    g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(bossTints[type]), 0.58); } });
+    // 每个首领都有独立的头冠/肩甲轮廓，避免只换色的换皮感。
+    const accents = {
+      stone_colossus: 0xc5b99b, inferno_lord: 0xffa33c, frost_king: 0xc9f5ff,
+      plague_shaman: 0xb8d66b, storm_captain: 0x9bc8ff, iron_behemoth: 0xc3cbd3,
+      phantom_knight: 0xd2a8ff, toxic_overlord: 0xb6e36b, warlord: 0xf0b46a,
+      garden_destroyer: 0xe5c77a,
+    };
+    const head = g.userData.head, body = g.userData.body;
+    if (head) {
+      vox(head, 0.16, 0.42, 0.16, -0.24, 0.28, 0, accents[type]);
+      vox(head, 0.16, 0.42, 0.16, 0.24, 0.28, 0, accents[type]);
+      vox(head, 0.44, 0.12, 0.12, 0, 0.36, 0.22, accents[type]);
+    }
+    if (body) {
+      vox(body, 0.68, 0.13, 0.42, 0, 1.15, 0, accents[type]);
+      if (type === 'iron_behemoth' || type === 'garden_destroyer') {
+        vox(body, 0.76, 0.28, 0.46, 0, 0.86, 0, 0x454b52);
+      }
+    }
+    return g;
+  }
   if (zombieTints[type] != null) {
     const g = buildZombieModel(zombieArchetypes[type]);
     g.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(zombieTints[type]), 0.42); } });
@@ -2127,7 +2157,7 @@ function spawnZombieView(z, fromGrave) {
   model.position.set(z.x, 0, z.row + 0.5);
   model.rotation.y = -Math.PI / 2; // 模型脸朝 +z，僵尸向 -x 行进，转向行进方向
   /* 重制版僵尸约1.9格高（原版1.5），按比例缩小保持世界尺寸 */
-  const scale = z.type === 'giant' ? 1.35 : z.type === 'football' ? 0.9 : 0.85;
+  const scale = ZOMBIES[z.type]?.boss ? (ZOMBIES[z.type].scale || 1.35) : z.type === 'giant' ? 1.35 : z.type === 'football' ? 0.9 : 0.85;
   model.scale.setScalar(fromGrave ? 0.01 : scale);
   entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale, riseT: fromGrave ? 0.7 : 0 });
   scene.add(model);
@@ -3089,7 +3119,7 @@ $('btn-ach-back').addEventListener('click', () => {
 });
 
 /* ---- 图鉴面板：植物图鉴（解锁+成长）与僵尸图鉴（遭遇记录） ---- */
-const ZOMBIE_ORDER = ['normal', 'cone', 'bucket', 'newspaper', 'flag', 'football', 'giant'];
+const ZOMBIE_ORDER = Object.keys(ZOMBIES);
 function zombieFirstLevel(type) {
   for (let i = 0; i < LEVELS.length; i++) {
     if (LEVELS[i].waves.some(w => w.zombies.some(z => z.type === type))) return i + 1;
