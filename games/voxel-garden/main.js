@@ -1998,6 +1998,7 @@ const waveLabelEl = $('wave-label');
 const overlay = $('overlay');
 const hintEl = $('hint');
 const tutorialSpot = $('tutorial-spot');
+const tutorialCardSpot = $('tutorial-card-spot');
 const tutorialTip = $('tutorial-tip');
 const tutorialSkip = $('tutorial-skip');
 const toastEl = $('toast');
@@ -2103,12 +2104,16 @@ function renderTutorialPanel(copy){
 }
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
- tutorialSpot.style.display='none';tutorialTile.visible=false;
+ tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';tutorialTile.visible=false;
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
  if(!active)return;
  const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy);
  if(t.step==='plant_sunflower'||t.step==='plant_peashooter'){
   spotOn(cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter']);showTutorialTile(t.target);spotWorldTarget(t.target);
+ }else if(t.step==='collect_sun'){
+  const firstSun=entities.suns.values().next().value;
+  if(firstSun){const p=firstSun.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
+   tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-27}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-27}px`;tutorialSpot.style.width='54px';tutorialSpot.style.height='54px';}
  }else if(t.step==='meet_mower'){
   const mower=entities.mowers[2];
   if(mower){const p=mower.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
@@ -2117,9 +2122,9 @@ function syncTutorial(){
  tutorialSkip.textContent=t.step==='meet_mower'?'开始实战 →':'跳过教程 ✕';
 }
 function spotOn(el){
- if(!el)return;const r=el.getBoundingClientRect();tutorialSpot.style.display='block';
- tutorialSpot.style.left=`${r.left-7}px`;tutorialSpot.style.top=`${r.top-7}px`;
- tutorialSpot.style.width=`${r.width+14}px`;tutorialSpot.style.height=`${r.height+14}px`;
+ if(!el)return;const r=el.getBoundingClientRect();tutorialCardSpot.style.display='block';
+ tutorialCardSpot.style.left=`${r.left-7}px`;tutorialCardSpot.style.top=`${r.top-7}px`;
+ tutorialCardSpot.style.width=`${r.width+14}px`;tutorialCardSpot.style.height=`${r.height+14}px`;
 }
 tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
