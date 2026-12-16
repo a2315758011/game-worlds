@@ -51,6 +51,21 @@ ok(st.videoPlaying, '天幕视频播放中');
 ok(st.videoMuted === true, '天幕视频静音');
 ok(st.lrcLines === 2, 'LRC 解析出 2 行');
 ok(st.nowText.includes('test'), '正在播放显示歌名');
+const vs1 = await page.evaluate(() => ({
+  inDom: !!document.querySelector('video'),
+  status: document.getElementById('tianmu-video-status').textContent,
+}));
+ok(vs1.inDom, '视频元素已挂进页面（真机解码前提）');
+ok(vs1.status.includes('天幕'), `视频状态有反馈（${vs1.status}）`);
+
+/* 编码不支持路径：H.264 MP4 在无专有解码的内核里应报错并给出人话提示 */
+await page.setInputFiles('#tianmu-video-file', '/tmp/tianmu/black.mp4');
+await page.waitForTimeout(1200);
+const vs2 = await page.evaluate(() => document.getElementById('tianmu-video-status').textContent);
+ok(vs2.includes('编码') || vs2.includes('H.264'), `编码不支持有人话提示（${vs2}）`);
+// 恢复可用视频
+await page.setInputFiles('#tianmu-video-file', '/tmp/tianmu/test.webm');
+await page.waitForTimeout(1500);
 
 /* 歌词同步：按音乐进度等第一句/第二句（无头环境取数有延迟，第一句只断言已是真歌词而非歌名） */
 await page.waitForFunction(() => window.__vg.tianmu.audio.currentTime >= 0.6, null, { timeout: 15000 });

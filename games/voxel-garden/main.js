@@ -3390,6 +3390,7 @@ const tianmu = {
   analyser: null, analyserData: null,
   pulseOn: settings.tianmuPulse,
   videoWasPlaying: false,
+  hint: '',            // 播放被拦截等需要用户行动的提示
 };
 tianmu.audio.volume = settings.tianmuVol / 100;
 tianmu.audio.preload = 'auto';
@@ -3417,7 +3418,11 @@ function tianmuPlay(i) {
   tianmu.audio.play().then(() => {
     tianmuDuck(true);
     showLyricText(t.name.replace(/\.[^.]+$/, ''), !tianmu.lrc.length); // 无歌词时先亮出歌名
-  }).catch(() => { /* 自动播放被拦截时等用户点播放键 */ });
+  }).catch(() => {
+    // 自动播放被拦截（真机常见）：明确告诉用户下一步，不再静默
+    tianmu.hint = '已选好，点 ▶ 开始播放';
+    updateTianmuUI();
+  });
   updateTianmuUI();
 }
 
@@ -3463,8 +3468,14 @@ function tianmuLyricTick(cur) {
 function tianmuClearVideo() {
   if (tianmu.dome) { scene.remove(tianmu.dome); tianmu.dome.geometry.dispose(); tianmu.dome = null; }
   if (tianmu.videoTex) { tianmu.videoTex.dispose(); tianmu.videoTex = null; }
-  if (tianmu.video) { try { tianmu.video.pause(); } catch (e) {} tianmu.video = null; }
+  if (tianmu.video) { try { tianmu.video.pause(); } catch (e) {} tianmu.video.remove(); tianmu.video = null; }
   if (tianmu.videoURL) { URL.revokeObjectURL(tianmu.videoURL); tianmu.videoURL = null; }
+  const vs = document.getElementById('tianmu-video-status');
+  if (vs) vs.textContent = '';
+}
+function tianmuVideoStatus(text) {
+  const vs = document.getElementById('tianmu-video-status');
+  if (vs) vs.textContent = text;
 }
 function tianmuSetVideo(file) {
   tianmuClearVideo();
@@ -3472,9 +3483,15 @@ function tianmuSetVideo(file) {
   v.muted = true;
   v.playsInline = true;
   v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', ''); // 旧版 iOS 内核
   v.loop = true;
+  v.preload = 'auto';
+  // 关键：部分手机内核（X5/WebView/iOS）不解码未挂进页面的视频，必须入 DOM（缩到页面外一角，不可见）
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
+  document.body.appendChild(v);
   v.src = URL.createObjectURL(file);
   tianmu.videoURL = v.src;
+  tianmuVideoStatus('视频解码中…');
   v.addEventListener('loadedmetadata', () => {
     if (tianmu.video !== v) return; // 期间被替换
     try {
@@ -3487,8 +3504,14 @@ function tianmuSetVideo(file) {
       tianmu.dome = new THREE.Mesh(new THREE.SphereGeometry(88, 32, 16), mat);
       tianmu.dome.renderOrder = -1;
       scene.add(tianmu.dome);
-      v.play().catch(() => {});
-    } catch (e) { /* 视频天幕创建失败则保持原天空 */ }
+      tianmuVideoStatus('天幕已展开 ✓');
+      v.play().catch(() => { tianmuVideoStatus('天幕已就绪，点一下屏幕开始播放'); });
+    } catch (e) { tianmuVideoStatus('⚠ 天幕创建失败，请换一个视频试试'); }
+  });
+  v.addEventListener('playing', () => { if (tianmu.video === v) tianmuVideoStatus('天幕播放中…'); });
+  v.addEventListener('error', () => {
+    if (tianmu.video !== v) return;
+    tianmuVideoStatus('⚠ 这个视频的编码放不了：请用 H.264 编码的 MP4（剪映导出别选 H.265/高画质）');
   });
   tianmu.video = v;
 }
@@ -3557,6 +3580,12 @@ document.addEventListener('visibilitychange', () => {
   else if (tianmu.videoWasPlaying) { tianmu.videoWasPlaying = false; v.play().catch(() => {}); }
 });
 
+/* ---- 真机兜底：部分内核要求手势才能放视频，任意点按都补一次播放尝试 ---- */
+document.addEventListener('pointerdown', () => {
+  const v = tianmu.video;
+  if (v && tianmu.dome && v.paused && v.readyState >= 2 && !document.hidden) v.play().catch(() => {});
+}, true);
+
 /* ---- 面板 UI ---- */
 const tianmuPanel = $('tianmu-panel');
 function openTianmu() {
@@ -3574,7 +3603,7 @@ function syncTianmuUI() {
 }
 function updateTianmuUI() {
   const now = $('tianmu-now');
-  now.textContent = tianmu.idx >= 0 ? `▶ ${tianmu.tracks[tianmu.idx].name}` : (tianmu.tracks.length ? '已就绪' : '未播放');
+  now.textContent = tianmu.hint || (tianmu.idx >= 0 ? `▶ ${tianmu.tracks[tianmu.idx].name}` : (tianmu.tracks.length ? '已就绪' : '未播放'));
   $('tianmu-toggle').textContent = tianmu.audio.paused ? '▶' : '⏸';
 }
 $('btn-tianmu-open').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); openTianmu(); });
@@ -3629,7 +3658,7 @@ tOpa.addEventListener('input', () => {
 });
 $('tianmu-pulse').addEventListener('change', e => { sfx.click(); tianmuSetPulse(e.target.checked); });
 
-tianmu.audio.addEventListener('play', () => { tianmuDuck(true); updateTianmuUI(); });
+tianmu.audio.addEventListener('play', () => { tianmu.hint = ''; tianmuDuck(true); updateTianmuUI(); });
 tianmu.audio.addEventListener('pause', () => { if (!tianmu.audio.ended) tianmuDuck(false); updateTianmuUI(); });
 tianmu.audio.addEventListener('ended', () => { if (tianmu.tracks.length) tianmuPlay(tianmu.idx + 1); });
 
