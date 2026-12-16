@@ -1018,7 +1018,7 @@ class Game {
         if (ZOMBIES[z.type].crush) {
           // 巨人僵尸踩扁植物：直接砸毁继续前进，不吃不啃
           target.hp = 0;
-          this.emit('plantCrushed', { id: target.id, row: z.row, col });
+          this.emit('plantCrushed', { id: target.id, row: z.row, col, zombieId: z.id, zombieType: z.type });
         } else {
           z.eating = target;
           target.hp -= biteDmg * dt;
