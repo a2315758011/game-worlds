@@ -37,7 +37,7 @@ const BATTLEFIELDS = {
   roof:  { name: '屋顶', pots: true, skySun: true,
            tip: '屋顶：所有格子都要先放花盆才能种植物' },
 };
-/* 关卡→战场分配：1-3白天、4-5夜晚、6-8泳池、9-10屋顶 */
+/* 关卡→战场分配：1-3白天、4-6夜晚、7-10泳池、11-14屋顶、15-17夜晚、18-20泳池 */
 const battlefieldForIndex = (i) => (i < 3 ? 'day' : i < 6 ? 'night' : i < 10 ? 'pool' : i < 14 ? 'roof' : i < 17 ? 'night' : 'pool');
 
 const ZOMBIES = {
@@ -52,7 +52,7 @@ const ZOMBIES = {
 
 /* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss）。
  * 节奏与难度曲线（2026-12-15 重做）：firstDelay 开局准备、waveBreak 波间喘息随关卡递减（25/15 → 12/10）；
- * 末波大潮出怪密度逐关加大（约0.6→0.8只/秒）；总威胁值（按僵尸血量+报纸血量合计）逐关平滑上升，第20关多巨人Boss大潮为最终高潮。 */
+ * 末波大潮出怪密度逐关加大；总威胁值逐关上升，第10关首次巨人Boss，第15关Boss强化，第20关多巨人最终决战。 */
 const LEVEL_BASE = { skySunEvery: 7.5 };
 
 /* 植物图鉴文案（图鉴面板用，逻辑层只存文案不存数值） */
@@ -103,7 +103,7 @@ function growthLevelOf(xp) {
 
 /* ================= 难度系统（2026-12-17 成长体系） =================
  * 每关三档难度：通关普通解锁该关困难，通关困难解锁噩梦。
- * 困难=血量+40%、移速+15%、波间喘息-3秒；噩梦=血量+80%、移速+25%、出怪密度+20%、天降阳光间隔+2秒。 */
+ * 困难=血量+40%、移速+15%、啃咬伤害+15%、出怪密度+12%、波间喘息-3秒；噩梦=血量+80%、移速+25%、啃咬伤害+35%、出怪密度+25%、天降阳光间隔+2秒。 */
 const DIFFICULTIES = {
   normal:    { name: '普通', hpMul: 1,   speedMul: 1,    biteMul: 1,    waveBreakDelta: 0,  densityMul: 1,    skySunDelta: 0, points: 1 },
   hard:      { name: '困难', hpMul: 1.4, speedMul: 1.15, biteMul: 1.15, waveBreakDelta: -3, densityMul: 1.12, skySunDelta: 0, points: 2 },
@@ -111,7 +111,7 @@ const DIFFICULTIES = {
 };
 
 /* ================= 属性点结算（2026-12-17 成长体系） =================
- * 第1-3关新手教程不发点（前三关通关计入里程碑）；第4-9关每关每难度首通发点（普通1/困难2/噩梦3），
+ * 第1-3关新手教程不发点（前三关通关计入里程碑）；第4-19关每关每难度首通发点（普通1/困难2/噩梦3），
  * 重复通关0点；第20关最终Boss关唯一可刷点：每次通关固定1点不乘系数；失败不发点。
  * 里程碑：全部普通通关+5 / 全部困难通关+10 / 全部噩梦通关+15（一次性）。 */
 const TUTORIAL_LEVELS = 3;
@@ -353,7 +353,8 @@ function buildAdvancedLevels() {
       const zombies = [];
       for (let j = 0; j < count; j++) {
         let type = pool[(j * 3 + w + tier) % pool.length];
-        if (isFinal && (n === 15 || n === 20) && j % 4 === 0) type = 'giant';
+        if (isFinal && n === 15 && j === 0) type = 'giant';
+        else if (isFinal && n === 20 && (j === 0 || j === Math.floor(count * 0.6))) type = 'giant';
         else if (tier >= 4 && j % 7 === 0) type = 'football';
         else if (tier >= 3 && j % 5 === 0) type = 'bucket';
         else if (tier >= 2 && j % 6 === 0) type = 'flag';
@@ -633,7 +634,7 @@ class Game {
       x: GRID_COLS + 3.6 + this.rng() * 0.8, // 出生点在草坪外3格多的马路方向
       hp: Math.round(def.hp * dif.hpMul), maxHp: Math.round(def.hp * dif.hpMul),
       speed: def.speed * dif.speedMul, raging: false, eating: null, slowT: 0, freezeT: 0,
-      paperHp: def.paperHp || 0,
+      paperHp: Math.round((def.paperHp || 0) * dif.hpMul),
     };
     /* 夜晚战场：概率从墓碑里钻出（原地出现，带钻出动画） */
     let fromGrave = false;
