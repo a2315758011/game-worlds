@@ -25,8 +25,8 @@ ok(await page.evaluate(() => document.querySelectorAll('.card img').forEach ? [.
 /* 冒险模式地图 */
 await page.click('#btn-levels');
 await page.waitForTimeout(300);
-ok(await page.evaluate(() => document.querySelectorAll('#map-nodes .map-node').length) === 10, '冒险地图 10 个关卡节点');
-ok(await page.evaluate(() => document.querySelectorAll('.map-node.locked').length) === 9, '新档仅第1关解锁，9 个节点锁定');
+ok(await page.evaluate(() => document.querySelectorAll('#map-nodes .map-node').length) === 20, '冒险地图 10 个关卡节点');
+ok(await page.evaluate(() => document.querySelectorAll('.map-node.locked').length) === 19, '新档仅第1关解锁，9 个节点锁定');
 ok(await page.evaluate(() => document.querySelector('.map-node.current')?.textContent) === '1', '当前关节点为第1关');
 ok(await page.evaluate(() => document.getElementById('map-path-lit').getAttribute('points').trim().split(/\s+/).length) === 1, '已走路段从起点点亮');
 await page.click('.map-node.current');

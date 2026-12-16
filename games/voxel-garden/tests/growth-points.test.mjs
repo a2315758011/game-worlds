@@ -2,7 +2,7 @@
  * 运行：node tests/growth-points.test.mjs */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, LEVELS, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from '../core.js';
+import { Game, LEVELS, PLANTS, DIFFICULTIES, pointsForWin, POINT_MILESTONES, REPEAT_CLEAR_POINTS, FINAL_BOSS_REPEAT_POINTS, REWARDED_GROWTH_MULTIPLIER, upgradeStats, UPGRADE_MAX } from '../core.js';
 import { SaveStore, SAVE_VERSION } from '../save-resource.js';
 
 /* ---------- 内存版 localStorage（老档迁移测试用） ---------- */
@@ -23,21 +23,32 @@ test('属性点结算：第1-3关教程关不发点', () => {
   }
 });
 
-test('属性点结算：第4-9关首通按难度发点，重复通关0点', () => {
-  assert.equal(pointsForWin(3, 'normal', false), 1);  // 第4关普通首通
-  assert.equal(pointsForWin(3, 'hard', false), 2);    // 第4关困难首通
-  assert.equal(pointsForWin(8, 'nightmare', false), 3); // 第9关噩梦首通
-  assert.equal(pointsForWin(3, 'normal', true), 0);   // 重复通关
-  assert.equal(pointsForWin(8, 'hard', true), 0);
+test('属性点结算：首通按难度发点，重复通关持续给少量成长资源', () => {
+  assert.equal(pointsForWin(3, 'normal', false), 1);
+  assert.equal(pointsForWin(3, 'hard', false), 2);
+  assert.equal(pointsForWin(8, 'nightmare', false), 3);
+  assert.deepEqual(REPEAT_CLEAR_POINTS, { normal: 1, hard: 1, nightmare: 2 });
+  assert.equal(pointsForWin(3, 'normal', true), 1);
+  assert.equal(pointsForWin(8, 'hard', true), 1);
+  assert.equal(pointsForWin(8, 'nightmare', true), 2);
 });
 
-test('属性点结算：第10关Boss关每次通关固定1点不乘系数', () => {
+test('属性点结算：最终Boss首通按难度结算，重复挑战给更高奖励', () => {
   const bossIndex = LEVELS.length - 1;
   assert.equal(bossIndex, 19);
   assert.equal(pointsForWin(bossIndex, 'normal', false), 1);
-  assert.equal(pointsForWin(bossIndex, 'normal', true), 1);   // 重复通关仍发1点（唯一可刷点）
-  assert.equal(pointsForWin(bossIndex, 'hard', true), 1);     // 不乘难度系数
-  assert.equal(pointsForWin(bossIndex, 'nightmare', true), 1);
+  assert.deepEqual(FINAL_BOSS_REPEAT_POINTS, { normal: 2, hard: 3, nightmare: 4 });
+  assert.equal(pointsForWin(bossIndex, 'normal', true), 2);
+  assert.equal(pointsForWin(bossIndex, 'hard', true), 3);
+  assert.equal(pointsForWin(bossIndex, 'nightmare', true), 4);
+});
+
+test('广告只提供双倍成长资源，不改变无广告基础奖励', () => {
+  assert.equal(REWARDED_GROWTH_MULTIPLIER, 2);
+  assert.equal(pointsForWin(3, 'normal', false), 1);
+  assert.equal(pointsForWin(3, 'normal', false, 2), 2);
+  assert.equal(pointsForWin(19, 'nightmare', true, 2), 8);
+  assert.equal(pointsForWin(3, 'normal', false, 99), 2); // 上限锁定2倍
 });
 
 test('属性点结算：里程碑数值', () => {
@@ -55,36 +66,39 @@ test('难度表：三档修正系数与设计一致', () => {
   assert.equal(DIFFICULTIES.nightmare.skySunDelta, 2);
 });
 
-test('加点数值：豌豆里程碑（Lv3双发20%/Lv10常驻75%/Lv20三连发/Lv30四连发）', () => {
+test('加点数值：豌豆射手满级仍保留概率型连射，不出现稳定四连发', () => {
   assert.equal(upgradeStats('peashooter', 1).doubleProb, 0);
   const u3 = upgradeStats('peashooter', 3);
-  assert.equal(u3.doubleProb, 20);
-  assert.equal(u3.secondDmgPct, 25);
+  assert.equal(u3.doubleProb, 10);
+  assert.equal(u3.secondDmgPct, 20);
   const u10 = upgradeStats('peashooter', 10);
-  assert.equal(u10.doubleProb, 100);
-  assert.equal(u10.secondDmgPct, 75);
+  assert.equal(u10.doubleProb, 40);
+  assert.equal(u10.secondDmgPct, 45);
   const u20 = upgradeStats('peashooter', 20);
-  assert.equal(u20.secondDmgPct, 100);
-  assert.ok(u20.tripleProb > 0 && u20.tripleProb < 100);
+  assert.equal(u20.secondDmgPct, 55);
+  assert.ok(u20.tripleProb > 0 && u20.tripleProb < 20);
   const u30 = upgradeStats('peashooter', 30);
-  assert.equal(u30.quad, true);
-  assert.ok(!u30.tripleProb); // Lv30 改为稳定四连发，不再掷三连发骰
+  assert.equal(u30.doubleProb, 60);
+  assert.equal(u30.tripleProb, 18);
+  assert.equal(u30.quad, false);
 });
 
-test('加点数值：射手伤害每级+2%', () => {
+test('加点数值：射手伤害每级+1%，满级+29%', () => {
   assert.ok(Math.abs(upgradeStats('peashooter', 1).damageMul - 1) < 1e-9);
-  assert.ok(Math.abs(upgradeStats('peashooter', 11).damageMul - Math.pow(1.02, 10)) < 1e-9);
+  assert.ok(Math.abs(upgradeStats('peashooter', 11).damageMul - 1.10) < 1e-9);
+  assert.ok(Math.abs(upgradeStats('peashooter', 30).damageMul - 1.29) < 1e-9);
 });
 
-test('加点数值：向日葵Lv30阳光引擎（sunEvery=4.8）与坚果回血（5%/10%）', () => {
-  assert.ok(Math.abs(upgradeStats('sunflower', 30).sunEvery - 4.8) < 1e-9);
-  assert.equal(upgradeStats('sunflower', 10).sunValue, 35);
-  assert.equal(upgradeStats('wallnut', 3).regenPct, 5);
-  assert.equal(upgradeStats('wallnut', 10).regenPct, 10);
-  assert.equal(upgradeStats('wallnut', 2).regenPct, 2.5); // 里程碑之间线性插值
-  assert.equal(upgradeStats('wallnut', 30).hpMul, 2);
-  assert.equal(upgradeStats('wallnut', 20).glueSlow, 30);
-  assert.equal(upgradeStats('wallnut', 30).reflect, 25);
+test('加点数值：向日葵、坚果成长保持温和且有上限', () => {
+  assert.ok(Math.abs(upgradeStats('sunflower', 30).sunEvery - 7.2) < 1e-9);
+  assert.equal(upgradeStats('sunflower', 10).sunValue, 30);
+  assert.equal(upgradeStats('sunflower', 30).doubleSunProb, 25);
+  assert.equal(upgradeStats('wallnut', 3).regenPct, 2);
+  assert.equal(upgradeStats('wallnut', 10).regenPct, 5);
+  assert.equal(upgradeStats('wallnut', 2).regenPct, 1);
+  assert.equal(upgradeStats('wallnut', 30).hpMul, 1.5);
+  assert.equal(upgradeStats('wallnut', 20).glueSlow, 15);
+  assert.equal(upgradeStats('wallnut', 30).reflect, 8);
 });
 
 test('加点数值：大嘴花Lv20才吞橄榄球、Lv30才吞巨人；土豆雷Lv30必留雷', () => {
@@ -92,7 +106,7 @@ test('加点数值：大嘴花Lv20才吞橄榄球、Lv30才吞巨人；土豆雷
   assert.equal(upgradeStats('chomper', 20).eatFootball, true);
   assert.equal(upgradeStats('chomper', 29).eatGiant, false);
   assert.equal(upgradeStats('chomper', 30).eatGiant, true);
-  assert.equal(upgradeStats('potatomine', 30).leaveMineProb, 100);
+  assert.equal(upgradeStats('potatomine', 30).leaveMineProb, 40);
 });
 
 test('难度修正：困难僵尸血量×1.4、移速×1.15', () => {
@@ -124,15 +138,13 @@ test('难度修正：噩梦出怪密度+20%（出怪延时压缩）', () => {
   assert.ok(nmDelays.every((d, i) => Math.abs(d - baseDelays[i] / 1.2) < 1e-9));
 });
 
-test('加点实战：豌豆Lv30一轮攻击稳定发出4发投射物', () => {
-  const game = new Game({ tutorial: false, rng: () => 0.99, upgrades: { peashooter: 30 } });
+test('加点实战：豌豆Lv30概率连射最多三发，不会稳定四连发', () => {
+  const game = new Game({ tutorial: false, rng: () => 0.1, upgrades: { peashooter: 30 } });
   game.plant('peashooter', 2, 3);
-  const zombie = game.spawnZombie('normal', 2);
-  zombie.x = 7;
-  for (let i = 0; i < 260; i++) game.step(1 / 60);
-  const shots = game.events.filter(e => e.type === 'peaShot');
-  assert.equal(shots.length, 8); // 两轮齐射×4发（补射间隔0.15秒，需跑满时长）
-  assert.ok(shots.every(s => s.projectile.dmg > 0));
+  const shots = game.shotsOf('peashooter', game.plantDef('peashooter'));
+  assert.equal(shots.length, 3);
+  assert.ok(shots[1] < shots[0]);
+  assert.ok(shots.every(d => d > 0));
 });
 
 test('加点实战：豌豆Lv1只发1发', () => {
@@ -144,18 +156,18 @@ test('加点实战：豌豆Lv1只发1发', () => {
   assert.equal(game.events.filter(e => e.type === 'peaShot').length, 1);
 });
 
-test('加点实战：坚果Lv10每30秒回复最大耐久10%', () => {
+test('加点实战：坚果Lv10每30秒回复最大耐久5%', () => {
   const game = new Game({ tutorial: false, rng: () => 0.5, upgrades: { wallnut: 10 } });
   game.plant('wallnut', 2, 3);
   const wall = game.grid[2][3];
-  wall.hp = 10; // 打残
-  const heal = Math.round(wall.maxHp * 0.10);
-  for (let i = 0; i < 30 * 60 + 10; i++) game.step(1 / 60); // 推进30秒
+  wall.hp = 10;
+  const heal = Math.round(wall.maxHp * 0.05);
+  for (let i = 0; i < 30 * 60 + 10; i++) game.step(1 / 60);
   assert.equal(wall.hp, 10 + heal);
   assert.ok(game.events.some(e => e.type === 'wallnutHeal'));
 });
 
-test('加点实战：坚果Lv30反伤——啃咬的僵尸每秒掉25×2血', () => {
+test('加点实战：坚果Lv30反伤——啃咬时造成低额反伤', () => {
   const game = new Game({ tutorial: false, rng: () => 0.5, upgrades: { wallnut: 30 } });
   game.plant('wallnut', 2, 3);
   const z = game.spawnZombie('normal', 2);
@@ -242,6 +254,26 @@ test('存档迁移：v2档正常读写加点档与通关记录', () => {
   assert.equal(s.levelClears['3:normal'], true);
 });
 
-test('UPGRADE_MAX为30', () => {
+test('击杀熟练度不再叠加战斗属性', () => {
+  const game = new Game({ tutorial: false, growth: { peashooter: 30 } });
+  assert.equal(game.plantDef('peashooter').damage, PLANTS.peashooter.damage);
+  const upgraded = new Game({ tutorial: false, growth: { peashooter: 30 }, upgrades: { peashooter: 30 } });
+  assert.ok(Math.abs(upgraded.plantDef('peashooter').damage - PLANTS.peashooter.damage * 1.29) < 1e-9);
+});
+
+
+test('坚果墙升级只强化坚果墙，不跨植物强化蒜墙和高坚果', () => {
+  const game = new Game({ tutorial: false, upgrades: { wallnut: 30, garlic: 1, tallnut: 1 } });
+  game.sun = 2000;
+  assert.ok(game.plant('wallnut', 0, 0));
+  assert.ok(game.plant('garlic', 1, 0));
+  assert.ok(game.plant('tallnut', 2, 0));
+  assert.equal(game.grid[0][0].maxHp, Math.round(PLANTS.wallnut.hp * 1.5));
+  assert.equal(game.grid[1][0].maxHp, PLANTS.garlic.hp);
+  assert.equal(game.grid[2][0].maxHp, PLANTS.tallnut.hp);
+});
+
+test('UPGRADE_MAX为30，20株植物全满需要580点', () => {
   assert.equal(UPGRADE_MAX, 30);
+  assert.equal(Object.keys(PLANTS).length * (UPGRADE_MAX - 1), 580);
 });

@@ -6,8 +6,8 @@ function runTicks(game, count = 120) {
   for (let i = 0; i < count; i += 1) game.step(1 / 60);
 }
 
-test('levels are bound to battlefields: 1-3 day, 4-6 night, 7-10 pool, 11-14 roof, 15-17 night, 18-20 pool', () => {
-  const expected = ['day','day','day','night','night','night','pool','pool','pool','pool','roof','roof','roof','roof','night','night','night','pool','pool','pool'];
+test('levels are bound to battlefields: final boss returns to day lawn after pool stages', () => {
+  const expected = ['day','day','day','night','night','night','pool','pool','pool','pool','roof','roof','roof','roof','night','night','night','pool','pool','day'];
   assert.deepEqual(
     Array.from({ length: 20 }, (_, i) => i).map((i) => new Game({ levelIndex: i, tutorial: false }).battlefield),
     expected

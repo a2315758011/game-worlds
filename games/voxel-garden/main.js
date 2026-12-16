@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=30';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=31';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -1879,11 +1879,11 @@ const SHOP_ITEMS = [
   },
   {
     id: 'sunflowerUp', name: '向日葵强化', icon: '🌻', consumable: false, prices: [150, 300, 500], maxLevel: 3,
-    desc: '向日葵每颗阳光产出 +5（永久，最多 3 级）',
+    desc: '向日葵每颗阳光产出 +2（永久，最多 3 级）',
   },
   {
     id: 'shooterUp', name: '射手强化', icon: '🔫', consumable: false, prices: [200, 400, 650], maxLevel: 3,
-    desc: '豌豆/寒冰/双发射手伤害 +4（永久，最多 3 级）',
+    desc: '豌豆/寒冰射手伤害 +1（永久，最多 3 级）',
   },
 ];
 function shopItemPrice(item) {
@@ -1938,26 +1938,26 @@ function availablePoints() {
 }
 /* 各植物下一里程碑提示（花园养成面板用） */
 const UPGRADE_MILESTONE_DESC = {
-  sunflower:    { 3: '产阳光更快', 10: '每颗阳光+10', 20: '50%双倍阳光', 30: '阳光引擎' },
-  peashooter:   { 3: '解锁双发', 10: '双发常驻', 20: '三连发', 30: '豌豆机枪手' },
-  snowpea:      { 3: '减速更强', 10: '冰冻定身', 20: '冰冻50%', 30: '冰霜机枪' },
-  wallnut:      { 3: '每30秒回血5%', 10: '回血10%', 20: '黏胶减速', 30: '堡垒反伤' },
-  cherrybomb:   { 3: '爆炸范围+', 10: '50%留种', 20: '范围再+', 30: '连环樱桃' },
-  potatomine:   { 3: '布雷更快', 10: '30%留雷', 20: '布雷再快', 30: '雷阵必留' },
-  chomper:      { 3: '咀嚼更快', 10: '吞敌回阳光', 20: '可吞橄榄球', 30: '可吞巨人' },
-  sunshroom:    { 3: '产量+5', 10: '产阳光更快', 20: '夜晚产量翻倍', 30: '菌菇矩阵' },
+  sunflower:    { 3: '产阳光更快', 10: '每颗阳光+5', 20: '双倍概率20%', 30: '阳光间隔7.2秒' },
+  peashooter:   { 3: '双发概率10%', 10: '双发概率40%', 20: '强化连射', 30: '齐射强化' },
+  snowpea:      { 3: '减速更强', 10: '冰冻概率8%', 20: '冰冻概率12%', 30: '冰冻概率15%' },
+  wallnut:      { 3: '每30秒回血2%', 10: '回血5%', 20: '啃食减速15%', 30: '耐久+50%与反伤' },
+  cherrybomb:   { 3: '爆炸范围+', 10: '25%留种', 20: '范围再+', 30: '10%连环爆炸' },
+  potatomine:   { 3: '布雷更快', 10: '15%留雷', 20: '布雷再快', 30: '40%留雷' },
+  chomper:      { 3: '咀嚼更快', 10: '吞敌回10阳光', 20: '可吞橄榄球', 30: '可吞普通巨人' },
+  sunshroom:    { 3: '产量+3', 10: '产阳光更快', 20: '夜晚产量+35%', 30: '菌菇强化' },
   fireflower:   { 3: '火焰直击伤害+', 10: '伤害再+', 20: '高阶火力', 30: '烈焰核心' },
   cactus:       { 3: '尖刺伤害+', 10: '穿透伤害+', 20: '高阶穿刺', 30: '荆棘风暴' },
   melonpult:    { 3: '西瓜伤害+', 10: '溅射伤害+', 20: '重型投射', 30: '巨型西瓜' },
   gloomshroom:  { 3: '孢子伤害+', 10: '伤害再+', 20: '高阶孢子', 30: '幽影风暴' },
-  garlic:       { 3: '耐久+25%', 10: '耐久再+', 20: '强化蒜墙', 30: '蒜墙堡垒' },
-  tallnut:      { 3: '耐久+25%', 10: '耐久再+', 20: '强化壁垒', 30: '巨型壁垒' },
+  garlic:       { 3: '耐久+10%', 10: '耐久再+', 20: '强化蒜墙', 30: '耐久+40%' },
+  tallnut:      { 3: '耐久+10%', 10: '耐久再+', 20: '强化壁垒', 30: '耐久+40%' },
   squash:       { 3: '重击伤害+', 10: '爆破伤害+', 20: '高阶重击', 30: '粉碎打击' },
   jalapeno:     { 3: '爆破伤害+', 10: '伤害再+', 20: '烈焰强化', 30: '烈焰地带' },
-  marigold:     { 3: '产阳光更快', 10: '每颗阳光+5', 20: '产阳光再快', 30: '黄金花园' },
+  marigold:     { 3: '产阳光更快', 10: '每颗阳光+3', 20: '产阳光再快', 30: '每颗阳光+7' },
   starfruit:    { 3: '星弹伤害+', 10: '伤害再+', 20: '高阶星弹', 30: '星雨' },
-  lilypad:      { 3: '耐久+25%', 10: '冷却更快', 20: '耐久再+', 30: '莲心相连' },
-  flowerpot:    { 3: '耐久+25%', 10: '冷却更快', 20: '耐久再+', 30: '冷却减半' },
+  lilypad:      { 3: '耐久+10%', 10: '冷却略快', 20: '耐久再+', 30: '耐久+30%' },
+  flowerpot:    { 3: '耐久+10%', 10: '冷却略快', 20: '耐久再+', 30: '耐久+30%' },
 };
 function nextUpgradeMilestone(lv) {
   for (const m of [3, 10, 20, 30]) if (lv < m) return m;
@@ -2344,9 +2344,9 @@ function consumeEvents() {
         break;
       }
       case 'growthLevelUp': {
-        // 植物升级：本局立即生效（成长数值按局内实时等级换算），顺手落盘
+        // 击杀熟练度只更新图鉴记录，不改变本局战斗属性，顺手落盘
         sfx.win();
-        showToast(`🌱 ${PLANTS[ev.plantType].name}升到 ${ev.level} 级！${PLANT_GROWTH.bonus[ev.plantType].desc}`);
+        showToast(`📖 ${PLANTS[ev.plantType].name}熟练度达到 Lv${ev.level}，已记录到图鉴`);
         statsDirty = true;
         break;
       }
@@ -2756,8 +2756,8 @@ function startGame(resume, levelIndex) {
     unlockedLevel: getUnlockedLevel(),
     growth: stats.growth,
     extraSun,
-    sunBonus: (stats.shop.sunflowerUp || 0) * 5,
-    dmgBonus: (stats.shop.shooterUp || 0) * 4,
+    sunBonus: (stats.shop.sunflowerUp || 0) * 2,
+    dmgBonus: (stats.shop.shooterUp || 0) * 1,
     difficulty: currentDifficulty, // 新局用选关难度，续档沿用残局难度
     upgrades: stats.plantLevels, // 加点档：与存档共享引用
   });
@@ -2789,11 +2789,11 @@ function onGameOver(ev) {
     const gained = base * mult;
     earnCoins(gained);
     rewardText = mult > 1 ? `｜通关奖励 +${gained} 金币（翻倍卡×2）` : `｜通关奖励 +${gained} 金币`;
-    /* 成长体系：属性点结算（失败/中途退出不发点；第1-3关教程不发点；Boss关每次固定1点） */
+    /* 成长体系：首通1/2/3点；普通关重复1/1/2点；最终Boss重复2/3/4点；广告奖励参数预留2倍 */
     const diffKey = game.difficulty || 'normal';
     const clearKey = `${currentLevel}:${diffKey}`;
     const clearedBefore = !!stats.levelClears[clearKey];
-    const pts = pointsForWin(currentLevel, diffKey, clearedBefore);
+    const pts = pointsForWin(currentLevel, diffKey, clearedBefore, 1); // 1=不看广告；未来已验证奖励回调可传2倍
     if (pts > 0) {
       stats.pointsEarned += pts;
       stats.levelClears[clearKey] = true;
@@ -3238,7 +3238,7 @@ function showCodex(tab) {
           <div class="codex-name">${def.name}<span class="codex-lv">Lv${lv}</span>${unlocked ? '' : `<span class="codex-tag">🔒第${PLANT_UNLOCK_LEVEL[type]}关解锁</span>`}</div>
           <div class="codex-desc">${PLANT_DESC[type]}</div>
           <div class="codex-meta">阳光${def.cost} · ${unlocked
-            ? (nextT ? `击杀${xp}/${nextT}升${lv + 1}级 · ${PLANT_GROWTH.bonus[type].desc}` : `已满级 · ${PLANT_GROWTH.bonus[type].desc}`)
+            ? (nextT ? `击杀熟练度 ${xp}/${nextT} · 只记录使用情况，不提升战斗属性` : `熟练度已满 · 仅作图鉴记录`)
             : '通关解锁后开始成长'}</div>
         </div>`;
       list.appendChild(item);

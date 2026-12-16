@@ -356,9 +356,9 @@ section('关卡扩展');
   const last10 = LEVELS[9].waves[LEVELS[9].waves.length - 1];
   const last20 = LEVELS[19].waves[LEVELS[19].waves.length - 1];
   ok(last10.bigWave && last10.zombies.some(z => z.type === 'giant'), '第10关末波有巨人Boss');
-  ok(last20.bigWave && last20.zombies.filter(z => z.type === 'giant').length >= 2, '第20关末波有多只巨人Boss');
+  ok(last20.bigWave && last20.zombies.some(z => z.type === 'garden_destroyer') && last20.zombies.some(z => z.type === 'giant'), '第20关末波由终极Boss与巨人护卫组成');
   for (let i = 6; i < 20; i++) ok(LEVELS[i].waves.length >= 5, `${LEVELS[i].name}至少5波`);
-  ok(LEVELS[19].waves.length > LEVELS[0].waves.length, '第20关波数多于第1关（难度递增）');
+  ok(LEVELS[19].waves.length === 5 && LEVELS[19].startSun === 700, '第20关保留5波终局结构与高压开局资源');
 }
 
 /* ---------- 每关组合/节奏/难度曲线 ---------- */
@@ -375,10 +375,13 @@ section('关卡节奏与难度曲线');
     const lv = LEVELS[i];
     ok(Number.isFinite(lv.firstDelay) && Number.isFinite(lv.waveBreak), `${lv.name}有独立节奏参数`);
     if (i > 0) {
-      ok(lv.firstDelay <= LEVELS[i - 1].firstDelay, `${lv.name}开局准备不比上一关长`);
-      ok(lv.waveBreak <= LEVELS[i - 1].waveBreak, `${lv.name}波间喘息不比上一关长`);
+      if (i < 19) {
+        ok(lv.firstDelay <= LEVELS[i - 1].firstDelay, `${lv.name}开局准备不比上一关长`);
+        ok(lv.waveBreak <= LEVELS[i - 1].waveBreak, `${lv.name}波间喘息不比上一关长`);
+      }
     }
-    if (i > 0) ok(threat(lv) > threat(LEVELS[i - 1]), `${lv.name}总威胁高于${LEVELS[i - 1].name}（曲线无倒退）`);
+    if (i > 0 && i < 19) ok(threat(lv) > threat(LEVELS[i - 1]), `${lv.name}总威胁高于${LEVELS[i - 1].name}（曲线无倒退）`);
+    if (i === 19) ok(lv.waves.at(-1).zombies.some(z => z.type === 'garden_destroyer'), '终局末波包含花园终结者');
     if (i >= 6) ok(bigDensity(lv) > bigDensity(LEVELS[i - 1]), `${lv.name}末波大潮比上一关更密`);
   }
   ok(threat(LEVELS[9]) / threat(LEVELS[8]) >= 1.1, '第10关威胁明显高于第9关（高潮强度）');
@@ -479,15 +482,16 @@ section('植物能力成长');
   ok(g.growthLevel('peashooter') === 1, '0击杀为1级');
   ok(g.growthLevel('wallnut') === 2, '10击杀为2级');
   ok(g.growthLevel('sunflower') === 3, '30击杀为3级');
-  // 成长加成生效：坚果耐久+25%/级
+  // 击杀熟练度只记录图鉴，不直接增加耐久或伤害。
   g.sun = 1000;
   g.plant('wallnut', 2, 2);
-  ok(g.plants[0].maxHp === Math.round(PLANTS.wallnut.hp * 1.25), '2级坚果耐久+25%');
-  // 射手伤害成长
+  ok(g.plants[0].maxHp === PLANTS.wallnut.hp, '击杀熟练度不再增加坚果耐久');
   const g2 = new Game({ rng: mulberry32(42), unlockAll: true, growth: { peashooter: 30 } });
   g2.sun = 1000;
   g2.plant('peashooter', 1, 1);
-  ok(g2.plantDef('peashooter').damage === Math.round(PLANTS.peashooter.damage * 1.3), '3级豌豆伤害+30%');
+  ok(g2.plantDef('peashooter').damage === PLANTS.peashooter.damage, '击杀熟练度不再增加豌豆伤害');
+  const g2Max = new Game({ rng: mulberry32(42), unlockAll: true, upgrades: { peashooter: 30 } });
+  ok(Math.abs(g2Max.plantDef('peashooter').damage - PLANTS.peashooter.damage * 1.29) < 1e-9, '花园等级满级伤害上限为+29%');
   // 击杀归因：豌豆击杀记经验并跨阈值发升级事件
   const g3 = new Game({ rng: mulberry32(42), unlockAll: true, growth: { peashooter: 9 } });
   g3.spawnZombie('normal', 0);
