@@ -38,7 +38,7 @@ const BATTLEFIELDS = {
            tip: '屋顶：所有格子都要先放花盆才能种植物' },
 };
 /* 关卡→战场分配：1-3白天、4-5夜晚、6-8泳池、9-10屋顶 */
-const battlefieldForIndex = (i) => (i < 3 ? 'day' : i < 5 ? 'night' : i < 8 ? 'pool' : 'roof');
+const battlefieldForIndex = (i) => (i < 3 ? 'day' : i < 6 ? 'night' : i < 10 ? 'pool' : i < 14 ? 'roof' : i < 17 ? 'night' : 'pool');
 
 const ZOMBIES = {
   normal:    { name: '普通僵尸',   hp: 200,  speed: 0.20 },
@@ -105,9 +105,9 @@ function growthLevelOf(xp) {
  * 每关三档难度：通关普通解锁该关困难，通关困难解锁噩梦。
  * 困难=血量+40%、移速+15%、波间喘息-3秒；噩梦=血量+80%、移速+25%、出怪密度+20%、天降阳光间隔+2秒。 */
 const DIFFICULTIES = {
-  normal:    { name: '普通', hpMul: 1,   speedMul: 1,    waveBreakDelta: 0,  densityMul: 1,   skySunDelta: 0,  points: 1 },
-  hard:      { name: '困难', hpMul: 1.4, speedMul: 1.15, waveBreakDelta: -3, densityMul: 1,   skySunDelta: 0,  points: 2 },
-  nightmare: { name: '噩梦', hpMul: 1.8, speedMul: 1.25, waveBreakDelta: 0,  densityMul: 1.2, skySunDelta: 2,  points: 3 },
+  normal:    { name: '普通', hpMul: 1,   speedMul: 1,    biteMul: 1,    waveBreakDelta: 0,  densityMul: 1,    skySunDelta: 0, points: 1 },
+  hard:      { name: '困难', hpMul: 1.4, speedMul: 1.15, biteMul: 1.15, waveBreakDelta: -3, densityMul: 1.12, skySunDelta: 0, points: 2 },
+  nightmare: { name: '噩梦', hpMul: 1.8, speedMul: 1.25, biteMul: 1.35, waveBreakDelta: -1, densityMul: 1.25, skySunDelta: 2, points: 3 },
 };
 
 /* ================= 属性点结算（2026-12-17 成长体系） =================
@@ -332,6 +332,47 @@ const LEVELS = [
     ] },
   ] },
 ];
+// 第11-20关：进阶战役。逐步增加波数、敌群规模与重甲/巨人压力。
+function buildAdvancedLevels() {
+  const result = [];
+  const pools = [
+    ['normal', 'cone', 'bucket', 'newspaper', 'football'],
+    ['normal', 'cone', 'bucket', 'newspaper', 'flag', 'football'],
+    ['cone', 'bucket', 'newspaper', 'flag', 'football'],
+    ['cone', 'bucket', 'newspaper', 'flag', 'football', 'giant'],
+    ['bucket', 'newspaper', 'flag', 'football', 'giant'],
+  ];
+  for (let n = 11; n <= 20; n++) {
+    const tier = n - 10;
+    const pool = pools[Math.min(4, Math.floor((tier - 1) / 2))];
+    const waveCount = Math.min(10, 5 + Math.ceil(tier / 2));
+    const waves = [];
+    for (let w = 0; w < waveCount; w++) {
+      const isFinal = w === waveCount - 1;
+      const count = 4 + tier + (isFinal ? 3 + Math.ceil(tier / 2) : Math.floor(w / 2));
+      const zombies = [];
+      for (let j = 0; j < count; j++) {
+        let type = pool[(j * 3 + w + tier) % pool.length];
+        if (isFinal && (n === 15 || n === 20) && j % 4 === 0) type = 'giant';
+        else if (tier >= 4 && j % 7 === 0) type = 'football';
+        else if (tier >= 3 && j % 5 === 0) type = 'bucket';
+        else if (tier >= 2 && j % 6 === 0) type = 'flag';
+        zombies.push({ type, delay: Number((j * Math.max(0.85, 2.7 - tier * 0.14)).toFixed(2)) });
+      }
+      waves.push(Object.assign(isFinal ? { bigWave: true } : {}, { zombies }));
+    }
+    result.push({
+      name: '第' + n + '关',
+      ...LEVEL_BASE,
+      firstDelay: Math.max(8, 16 - tier * 0.65),
+      waveBreak: Math.max(6, 11 - tier * 0.4),
+      startSun: n >= 15 ? 220 : 170 + tier * 8,
+      waves,
+    });
+  }
+  return result;
+}
+LEVELS.push(...buildAdvancedLevels());
 const LEVEL = LEVELS[0]; // 兼容旧引用（测试等）
 /* 战场绑定：统一在表后补字段，避免逐关改动出怪配置 */
 LEVELS.forEach((lv, i) => { lv.battlefield = lv.battlefield || battlefieldForIndex(i); });
@@ -611,7 +652,7 @@ class Game {
     if (z.hp <= 0) return;
     if (z.paperHp > 0) {
       z.paperHp -= dmg;
-      if (z.paperHp <= 0) { z.raging = true; z.speed = ZOMBIES[z.type].rageSpeed; this.emit('zombieRage', { id: z.id }); }
+      if (z.paperHp <= 0) { z.raging = true; z.speed = ZOMBIES[z.type].rageSpeed * (this.diff.speedMul || 1); this.emit('zombieRage', { id: z.id }); }
     } else {
       z.hp -= dmg;
     }
@@ -919,7 +960,7 @@ class Game {
     /* 加点成长：坚果黏胶（Lv20+啃咬伤害-30%）与反伤（Lv30每次啃咬反伤25） */
     const wallUp = this.upgradeLevel('wallnut');
     const wu = wallUp > 1 ? upgradeStats('wallnut', wallUp) : null;
-    const biteDmg = wu && wu.glueSlow ? 100 * (1 - wu.glueSlow / 100) : 100;
+    const biteDmg = (wu && wu.glueSlow ? 100 * (1 - wu.glueSlow / 100) : 100) * (this.diff.biteMul || 1);
     /* 加点成长：寒冰豌豆Lv3+减速更强（0.45→0.35） */
     const snowUp = this.upgradeLevel('snowpea');
     const slowF = snowUp >= 3 ? 0.45 - upgradeStats('snowpea', snowUp).slowBonus / 100 : 0.45;
