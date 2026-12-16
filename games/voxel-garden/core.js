@@ -57,12 +57,12 @@ const ZOMBIES = {
   flag:      { name: '旗帜僵尸',   hp: 200,  speed: 0.32 },
   football:  { name: '橄榄球僵尸', hp: 1100, speed: 0.38 },
   giant:     { name: '巨人僵尸',   hp: 6000, speed: 0.16, crush: true },
-  miner: { name: '矿工僵尸', hp: 720, speed: 0.24 }, diver: { name: '潜水僵尸', hp: 900, speed: 0.23 }, dancer: { name: '舞王僵尸', hp: 1100, speed: 0.27 }, imp: { name: '小鬼僵尸', hp: 260, speed: 0.48 }, doctor: { name: '医生僵尸', hp: 850, speed: 0.19 }, shield: { name: '盾牌僵尸', hp: 1800, speed: 0.13 }, runner: { name: '疾跑僵尸', hp: 480, speed: 0.52 }, bomber: { name: '爆破僵尸', hp: 650, speed: 0.25 }, wizard: { name: '巫师僵尸', hp: 780, speed: 0.17 },
+  miner: { name: '矿工僵尸', hp: 720, speed: 0.24 }, diver: { name: '潜水僵尸', hp: 900, speed: 0.23 }, dancer: { name: '舞王僵尸', hp: 1100, speed: 0.27 }, imp: { name: '小鬼僵尸', hp: 260, speed: 0.48 }, doctor: { name: '医生僵尸', hp: 850, speed: 0.19 }, shield: { name: '盾牌僵尸', hp: 1800, speed: 0.13 }, runner: { name: '疾跑僵尸', hp: 480, speed: 0.52 }, bomber: { name: '爆破僵尸', hp: 650, speed: 0.25 }, wizard: { name: '巫师僵尸', hp: 780, speed: 0.17 }, frost: { name: '寒霜僵尸', hp: 1250, speed: 0.15 },
   stone_colossus: { name: '磐石巨像', hp: 10500, speed: 0.105, boss: true, crush: true, armorMul: 0.72, scale: 1.42 },
   inferno_lord: { name: '熔岩领主', hp: 9200, speed: 0.145, boss: true, crush: true, burnResist: 0.35, scale: 1.34 },
-  frost_king: { name: '极寒之王', hp: 11800, speed: 0.09, boss: true, crush: true, armorMul: 0.82, scale: 1.4 },
+  frost_king: { name: '极寒之王', hp: 11800, speed: 0.09, boss: true, crush: true, armorMul: 0.82, slowResist: 0.65, freezeResist: 0.75, scale: 1.4 },
   plague_shaman: { name: '疫病萨满', hp: 8600, speed: 0.13, boss: true, regen: 12, scale: 1.28 },
-  storm_captain: { name: '风暴统领', hp: 9800, speed: 0.17, boss: true, dashEvery: 7, dashSpeed: 2.2, scale: 1.32 },
+  storm_captain: { name: '风暴统领', hp: 9800, speed: 0.17, boss: true, dashEvery: 7, dashSpeed: 2.2, slowResist: 0.35, scale: 1.32 },
   iron_behemoth: { name: '钢铁巨兽', hp: 16000, speed: 0.075, boss: true, crush: true, armorMul: 0.55, scale: 1.48 },
   phantom_knight: { name: '幽影骑士', hp: 10500, speed: 0.16, boss: true, dashEvery: 5, dashSpeed: 2.8, armorMul: 0.88, scale: 1.36 },
   toxic_overlord: { name: '剧毒暴君', hp: 13200, speed: 0.11, boss: true, crush: true, regen: 7, scale: 1.43 },
@@ -658,7 +658,8 @@ class Game {
       hp: Math.round(def.hp * dif.hpMul), maxHp: Math.round(def.hp * dif.hpMul),
       speed: def.speed * dif.speedMul, raging: false, eating: null, slowT: 0, freezeT: 0,
       paperHp: Math.round((def.paperHp || 0) * dif.hpMul),
-      armorMul: def.armorMul || 1, regen: def.regen || 0, dashEvery: def.dashEvery || 0,
+      armorMul: def.armorMul || 1, burnResist: def.burnResist || 0, slowResist: def.slowResist || 0, freezeResist: def.freezeResist || 0,
+      regen: def.regen || 0, dashEvery: def.dashEvery || 0,
       dashSpeed: def.dashSpeed || 1, dashTimer: def.dashEvery || 0, dashT: 0,
     };
     /* 夜晚战场：概率从墓碑里钻出（原地出现，带钻出动画） */
@@ -676,14 +677,14 @@ class Game {
 
   hurtZombie(z, dmg, slow, src) {
     if (z.hp <= 0) return;
-    dmg *= z.armorMul || 1;
+    dmg *= (z.armorMul || 1) * (src === 'fireflower' ? 1 - (z.burnResist || 0) : 1);
     if (z.paperHp > 0) {
       z.paperHp -= dmg;
       if (z.paperHp <= 0) { z.raging = true; z.speed = ZOMBIES[z.type].rageSpeed * (this.diff.speedMul || 1); this.emit('zombieRage', { id: z.id }); }
     } else {
       z.hp -= dmg;
     }
-    if (slow) z.slowT = Math.max(z.slowT, 3.5);
+    if (slow) z.slowT = Math.max(z.slowT, 3.5 * (1 - (z.slowResist || 0)));
     if (z.hp <= 0) {
       this.zombies.splice(this.zombies.indexOf(z), 1);
       this.kills++;
@@ -905,7 +906,7 @@ class Game {
           const up = upgradeStats('chomper', this.upgradeLevel('chomper'));
           const prey = this.zombies.find(z => {
             if (z.row !== p.row || z.x <= p.col + 0.2 || z.x >= p.col + 1 + def.range) return false;
-            if (z.type === 'giant' && !up.eatGiant) return false;
+            if (ZOMBIES[z.type].boss || (z.type === 'giant' && !up.eatGiant)) return false;
             if (z.type === 'football' && !up.eatFootball) return false;
             return true;
           });
@@ -972,7 +973,7 @@ class Game {
       if (pr.x > GRID_COLS + 2) { this.projectiles.splice(this.projectiles.indexOf(pr), 1); continue; }
       const hit = this.zombies.find(z => z.row === pr.row && Math.abs(z.x - pr.x) < 0.42 && z.hp > 0);
       if (hit) {
-        if (pr.freeze) hit.freezeT = 1; // 冰冻定身1秒
+        if (pr.freeze) hit.freezeT = 1 * (1 - (hit.freezeResist || 0)); // 首领可抵抗部分冰冻时长
         this.hurtZombie(hit, pr.dmg, pr.slow, pr.src);
         if (pr.burn) hit.burnT = Math.max(hit.burnT || 0, 3);
         if (pr.splash) this.explodeAt(hit.row, Math.max(0, Math.min(GRID_COLS - 1, Math.floor(hit.x))), 1, Math.round(pr.dmg * 0.45), pr.src);
