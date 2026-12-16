@@ -234,7 +234,7 @@
 
   /* 冒险地图 */
   #adventure-map {
-    position:relative; width:min(620px,88vw); aspect-ratio:16/9; max-height:48vh; margin:4px auto;
+    position:relative; width:min(620px,88vw); aspect-ratio:4/5; max-height:62vh; margin:4px auto;
     overflow:hidden; border:2px solid rgba(240,210,139,.7); border-radius:19px;
     background:
       radial-gradient(circle at 20% 28%,rgba(255,255,255,.12),transparent 35%),
@@ -244,7 +244,7 @@
   }
   #adventure-map svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #map-nodes { position:absolute; inset:0; }
-  #map-path-dim { fill:none; stroke:rgba(20,40,18,.45); stroke-width:8; stroke-linecap:round; stroke-linejoin:round; }
+  #map-path-dim { fill:none; stroke:rgba(20,40,18,.45); stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
   #map-path-lit { fill:none; stroke:#ffe49a; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 5px rgba(255,226,128,.8)); }
   .map-deco { position:absolute; transform:translate(-50%,-50%); font-size:clamp(18px,3vw,28px); filter:drop-shadow(0 3px 4px rgba(0,0,0,.55)); pointer-events:none; }
   .map-node {
@@ -645,6 +645,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=51"></script>
+<script type="module" src="./main.js?v=52"></script>
 </body>
 </html>
