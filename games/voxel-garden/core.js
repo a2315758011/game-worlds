@@ -47,7 +47,7 @@ const BATTLEFIELDS = {
            tip: '屋顶：所有格子都要先放花盆才能种植物' },
 };
 /* 关卡→战场分配：1-3白天、4-6夜晚、7-10泳池、11-14屋顶、15-17夜晚、18-20泳池 */
-const battlefieldForIndex = (i) => (i < 3 ? 'day' : i < 6 ? 'night' : i < 10 ? 'pool' : i < 14 ? 'roof' : i < 17 ? 'night' : 'pool');
+const battlefieldForIndex = (i) => (i < 3 ? 'day' : i < 6 ? 'night' : i < 10 ? 'pool' : i < 14 ? 'roof' : i < 17 ? 'night' : i < 19 ? 'pool' : 'day');
 
 const ZOMBIES = {
   normal:    { name: '普通僵尸',   hp: 200,  speed: 0.20 },
@@ -67,7 +67,7 @@ const ZOMBIES = {
   phantom_knight: { name: '幽影骑士', hp: 10500, speed: 0.16, boss: true, dashEvery: 5, dashSpeed: 2.8, armorMul: 0.88, scale: 1.36 },
   toxic_overlord: { name: '剧毒暴君', hp: 13200, speed: 0.11, boss: true, crush: true, regen: 7, scale: 1.43 },
   warlord: { name: '战争督军', hp: 14500, speed: 0.145, boss: true, crush: true, dashEvery: 9, dashSpeed: 2.4, scale: 1.46 },
-  garden_destroyer: { name: '花园终结者', hp: 22000, speed: 0.095, boss: true, crush: true, armorMul: 0.68, regen: 10, scale: 1.55 },
+  garden_destroyer: { name: '花园终结者', hp: 26000, speed: 0.095, boss: true, crush: true, armorMul: 0.62, regen: 12, scale: 1.55 },
 };
 
 /* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss）。
@@ -97,21 +97,11 @@ const PLANT_UNLOCK_LEVEL = {
   cactus: 6, melonpult: 8, gloomshroom: 10, garlic: 5, tallnut: 9, squash: 7, jalapeno: 11, marigold: 3, starfruit: 12,
 };
 
-/* 植物能力成长：击杀积累经验升级（Lv1~Lv3），升级加成见 bonus */
+/* 击杀熟练度：仅作为图鉴使用记录，不直接增加战斗属性。
+ * 战斗数值统一由花园永久等级决定，避免两套成长叠加造成前期膨胀。 */
 const PLANT_GROWTH = {
-  thresholds: [10, 30], // 累计击杀达到 10 → Lv2，30 → Lv3
-  bonus: {
-    sunflower:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 }, marigold: { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
-    peashooter: { desc: '每级伤害+15%', dmgMul: 0.15 }, fireflower: { desc: '每级伤害+15%', dmgMul: 0.15 }, cactus: { desc: '每级伤害+15%', dmgMul: 0.15 }, melonpult: { desc: '每级伤害+15%', dmgMul: 0.15 }, gloomshroom: { desc: '每级伤害+15%', dmgMul: 0.15 }, starfruit: { desc: '每级伤害+15%', dmgMul: 0.15 },
-    snowpea:    { desc: '每级伤害+15%', dmgMul: 0.15 },
-    wallnut:    { desc: '每级耐久+25%', hpMul: 0.25 }, garlic: { desc: '每级耐久+25%', hpMul: 0.25 }, tallnut: { desc: '每级耐久+25%', hpMul: 0.25 },
-    cherrybomb: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
-    potatomine: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
-    chomper:    { desc: '每级咀嚼时间缩短1秒', chewCut: 1 }, squash: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 }, jalapeno: { desc: '每级爆炸伤害+15%', explodeMul: 0.15 },
-    sunshroom:  { desc: '每级产阳光间隔缩短1秒', sunEveryCut: 1 },
-    lilypad:    { desc: '每级耐久+25%', hpMul: 0.25 },
-    flowerpot:  { desc: '每级耐久+25%', hpMul: 0.25 },
-  },
+  thresholds: [10, 30],
+  description: '击杀熟练度只记录植物使用情况，不提供战斗属性加成',
 };
 function growthLevelOf(xp) {
   let lv = 1;
@@ -130,19 +120,32 @@ const DIFFICULTIES = {
 
 /* ================= 属性点结算（2026-12-17 成长体系） =================
  * 第1-3关新手教程不发点（前三关通关计入里程碑）；第4-19关每关每难度首通发点（普通1/困难2/噩梦3），
- * 重复通关0点；第20关最终Boss关唯一可刷点：每次通关固定1点不乘系数；失败不发点。
+ * 重复普通关发1/1/2点，最终Boss重复挑战发2/3/4点；失败不发点。
  * 里程碑：全部普通通关+5 / 全部困难通关+10 / 全部噩梦通关+15（一次性）。 */
 const TUTORIAL_LEVELS = 3;
 const POINT_MILESTONES = { normal: 5, hard: 10, nightmare: 15 };
-function pointsForWin(levelIndex, difficulty, clearedBefore) {
+/* 重复通关也有长期成长收益，避免把全部资源刷取锁死在最终Boss关。 */
+const REPEAT_CLEAR_POINTS = { normal: 1, hard: 1, nightmare: 2 };
+const FINAL_BOSS_REPEAT_POINTS = { normal: 2, hard: 3, nightmare: 4 };
+const REWARDED_GROWTH_MULTIPLIER = 2;
+/* rewardMultiplier 仅供未来接入广告 SDK 的已验证奖励回调使用；普通通关始终按 1 倍结算。 */
+function pointsForWin(levelIndex, difficulty, clearedBefore, rewardMultiplier = 1) {
   if (levelIndex < TUTORIAL_LEVELS) return 0;
-  if (levelIndex === LEVELS.length - 1) return 1; // Boss关：每次通关固定1点
-  return clearedBefore ? 0 : ((DIFFICULTIES[difficulty] || DIFFICULTIES.normal).points);
+  const diffKey = DIFFICULTIES[difficulty] ? difficulty : 'normal';
+  const base = DIFFICULTIES[diffKey].points;
+  let points = base;
+  if (clearedBefore) {
+    points = levelIndex === LEVELS.length - 1
+      ? FINAL_BOSS_REPEAT_POINTS[diffKey]
+      : REPEAT_CLEAR_POINTS[diffKey];
+  }
+  const multiplier = Math.max(1, Math.min(REWARDED_GROWTH_MULTIPLIER, Math.floor(Number(rewardMultiplier) || 1)));
+  return points * multiplier;
 }
 
 /* ================= 植物加点升级（Lv1-Lv30，2026-12-17 成长体系） =================
  * 每株植物单线等级制，每升1级消耗1点；Lv3/Lv10/Lv20/Lv30 为里程碑，里程碑之间线性插值。
- * 数值与「体素花园成长数值表」一致；与现有击杀成长（PLANT_GROWTH）叠加计算。 */
+ * 数值由永久等级独立控制；击杀熟练度只记录图鉴，不与战斗属性叠加。 */
 const UPGRADE_MAX = 30;
 /* 锚点线性插值：anchors = [[等级,数值],...]，等级外沿用端点值 */
 function interpAt(level, anchors) {
@@ -157,45 +160,45 @@ function interpAt(level, anchors) {
 function upgradeStats(type, level) {
   const lv = Math.max(1, Math.min(UPGRADE_MAX, level | 0));
   const u = {};
-  const dmgScale = Math.pow(1.02, lv - 1); // 射手通用：每级+2%
+  const dmgScale = 1 + (lv - 1) * 0.01; // 射手通用：每级+1%，满级+29%
   switch (type) {
     case 'sunflower':
-      u.sunEvery = interpAt(lv, [[1, 9], [3, 8], [30, 4.8]]);        // Lv3-1秒，Lv30「阳光引擎」再减40%
-      u.sunValue = interpAt(lv, [[1, 25], [10, 35]]);                // Lv10产量+10
-      u.doubleSunProb = interpAt(lv, [[1, 0], [20, 50]]);            // Lv20解锁50%双倍阳光
+      u.sunEvery = interpAt(lv, [[1, 9], [3, 8.5], [30, 7.2]]);        // Lv30最多缩短20%产阳光间隔
+      u.sunValue = interpAt(lv, [[1, 25], [10, 30]]);                // Lv10产量+10
+      u.doubleSunProb = interpAt(lv, [[1, 0], [20, 20], [30, 25]]);            // 双倍阳光概率最高25%
       break;
     case 'peashooter':
       u.damageMul = dmgScale;
-      u.doubleProb = interpAt(lv, [[1, 0], [3, 20], [10, 100]]);     // Lv3解锁双发，Lv10常驻
-      u.secondDmgPct = interpAt(lv, [[1, 0], [3, 25], [10, 75], [20, 100]]); // 第二发按主射百分比
-      u.tripleProb = lv >= 30 ? 0 : interpAt(lv, [[1, 0], [20, 30], [29, 98]]); // Lv20解锁三连发；Lv30改为稳定四连发
-      u.quad = lv >= 30;                                             // 终极形态「豌豆机枪手」
+      u.doubleProb = interpAt(lv, [[1, 0], [3, 10], [10, 40], [20, 55], [30, 60]]);     // 满级双发概率60%
+      u.secondDmgPct = interpAt(lv, [[1, 0], [3, 20], [10, 45], [20, 55], [30, 60]]); // 第二发按主射百分比
+      u.tripleProb = interpAt(lv, [[1, 0], [20, 8], [29, 15], [30, 18]]); // 满级三连发概率18%
+      u.quad = false;                                             // 暂不开放四连发，留作后续版本设计空间
       break;
     case 'snowpea': {
       u.damageMul = dmgScale;
-      u.slowBonus = lv >= 3 ? 10 : 0;                                // Lv3减速+10%（减速系数0.45→0.35）
-      u.freezeProb = interpAt(lv, [[1, 0], [10, 20], [20, 50]]);     // Lv10解锁冰冻定身1秒
-      u.rapidFire = lv >= 30;                                        // 终极形态「冰霜机枪」：射速+40%
+      u.slowBonus = lv >= 3 ? 5 : 0;                                // Lv3起减速系数小幅提升
+      u.freezeProb = interpAt(lv, [[1, 0], [10, 8], [20, 12], [30, 15]]);     // 冰冻概率最高15%
+      u.rapidFire = lv >= 30;                                        // 满级射速额外提升15%
       break;
     }
     case 'wallnut':
-      u.hpMul = lv >= 30 ? 2 : 1;                                    // 终极形态「堡垒」耐久翻倍
-      u.regenPct = interpAt(lv, [[1, 0], [3, 5], [10, 10]]);         // 每30秒回复最大耐久百分比
-      u.glueSlow = lv >= 20 ? 30 : 0;                                // Lv20黏胶：啃食者减速30%（啃咬伤害-30%）
-      u.reflect = lv >= 30 ? 25 : 0;                                 // Lv30受击反弹：每次啃咬反伤25
+      u.hpMul = lv >= 30 ? 1.5 : 1;                                    // 满级耐久+50%
+      u.regenPct = interpAt(lv, [[1, 0], [3, 2], [10, 5]]);         // 每30秒回复最大耐久百分比
+      u.glueSlow = lv >= 20 ? 15 : 0;                                // Lv20黏胶：啃坚果时伤害降低15%
+      u.reflect = lv >= 30 ? 8 : 0;                                 // Lv30每次啃咬反伤8点
       break;
     case 'cherrybomb':
-      u.radius = interpAt(lv, [[1, 1], [3, 1.25], [20, 1.75]]);      // Lv3+0.25，Lv20再+0.5
-      u.keepSeedProb = lv >= 10 ? 50 : 0;                            // Lv10解锁50%留种
-      u.chainProb = lv >= 30 ? 30 : 0;                               // 终极形态「连环樱桃」：30%再炸一次
+      u.radius = interpAt(lv, [[1, 1], [3, 1.1], [20, 1.35]]);      // Lv3+0.25，Lv20再+0.5
+      u.keepSeedProb = lv >= 10 ? 25 : 0;                            // 留种概率25%
+      u.chainProb = lv >= 30 ? 10 : 0;                               // 连环爆炸概率10%
       break;
     case 'potatomine':
-      u.armTime = interpAt(lv, [[1, 12], [3, 9], [20, 6]]);          // Lv3-3秒，Lv20再-3秒
-      u.leaveMineProb = interpAt(lv, [[1, 0], [10, 30], [30, 100]]); // Lv10解锁30%留雷；Lv30「雷阵」必留
+      u.armTime = interpAt(lv, [[1, 12], [3, 11], [20, 8]]);          // Lv3-3秒，Lv20再-3秒
+      u.leaveMineProb = interpAt(lv, [[1, 0], [10, 15], [30, 40]]); // 留雷概率最高40%
       break;
     case 'chomper':
-      u.chewTime = interpAt(lv, [[1, 7], [3, 6], [30, 3.5]]);        // Lv3-1秒；Lv30「深渊巨口」减半
-      u.sunBack = lv >= 10 ? 25 : 0;                                 // Lv10每吞一只回25阳光
+      u.chewTime = interpAt(lv, [[1, 7], [3, 6.5], [30, 4.5]]);        // 满级咀嚼时间缩短但不减半
+      u.sunBack = lv >= 10 ? 10 : 0;                                 // Lv10每吞一只回10阳光
       u.eatFootball = lv >= 20;                                      // Lv20可吞橄榄球僵尸
       u.eatGiant = lv >= 30;                                         // Lv30可吞巨人
       break;
@@ -204,32 +207,32 @@ function upgradeStats(type, level) {
     case 'melonpult':
     case 'gloomshroom':
     case 'starfruit':
-      u.damageMul = dmgScale; // 新增攻击型植物统一每级+2%伤害
+      u.damageMul = dmgScale; // 攻击型植物统一每级+1%伤害
       break;
     case 'garlic':
     case 'tallnut':
-      u.hpMul = interpAt(lv, [[1, 1], [3, 1.25], [20, 1.5], [30, 2]]);
+      u.hpMul = interpAt(lv, [[1, 1], [3, 1.1], [20, 1.25], [30, 1.4]]);
       break;
     case 'squash':
     case 'jalapeno':
       u.explodeMul = dmgScale;
       break;
     case 'marigold':
-      u.sunEvery = interpAt(lv, [[1, 12], [3, 11], [10, 9], [30, 6]]);
-      u.sunValue = interpAt(lv, [[1, 15], [10, 20], [30, 30]]);
+      u.sunEvery = interpAt(lv, [[1, 12], [3, 11.5], [10, 10], [30, 8]]);
+      u.sunValue = interpAt(lv, [[1, 15], [10, 18], [30, 22]]);
       break;
     case 'sunshroom':
-      u.sunValue = interpAt(lv, [[1, 15], [3, 20]]);                 // Lv3产量+5
+      u.sunValue = interpAt(lv, [[1, 15], [3, 18]]);                 // Lv3产量+5
       u.sunEvery = interpAt(lv, [[1, 11], [10, 10]]);                // Lv10-1秒
-      u.nightMul = lv >= 20 ? 2 : 1;                                 // Lv20夜晚战场产量翻倍
-      u.adjacentBonus = lv >= 30 ? 20 : 0;                           // 终极形态「菌菇矩阵」：相邻蘑菇产量+20%
+      u.nightMul = lv >= 20 ? 1.35 : 1;                                 // Lv20夜晚战场产量+35%
+      u.adjacentBonus = 0;                           // 相邻增益留待后续版本
       break;
     case 'lilypad':
     case 'flowerpot':
-      u.hpMul = interpAt(lv, [[1, 1], [3, 1.25], [20, 1.5]]);        // Lv3耐久+25%，Lv20再+20%
-      u.cooldown = interpAt(lv, [[1, 7.5], [10, 6]]);                // Lv10冷却-1.5秒
-      if (type === 'lilypad') u.sharedHp = lv >= 30;                 // 终极形态「莲心相连」：相邻基座共享耐久
-      else u.cdHalf = lv >= 30;                                      // 终极形态「移动花园」：冷却再减半
+      u.hpMul = interpAt(lv, [[1, 1], [3, 1.1], [20, 1.2], [30, 1.3]]);        // 基座耐久最高+30%
+      u.cooldown = interpAt(lv, [[1, 7.5], [10, 7], [30, 6.5]]);                // 冷却最多缩短1秒
+      if (type === 'lilypad') u.sharedHp = false;                 // 基座共享耐久留待后续版本
+      else u.cdHalf = false;                                      // 冷却减半留待后续版本
       break;
   }
   return u;
@@ -387,11 +390,13 @@ function buildAdvancedLevels() {
   for (let n = 11; n <= 20; n++) {
     const tier = n - 8; // 第11关从高阶混编起步，避免第10关Boss后难度断崖回落
     const pool = pools[Math.min(4, Math.floor((n - 11) / 2))];
-    const waveCount = Math.min(10, 5 + Math.ceil(tier / 2));
+    const waveCount = n === 20 ? 5 : Math.min(10, 5 + Math.ceil(tier / 2));
     const waves = [];
     for (let w = 0; w < waveCount; w++) {
       const isFinal = w === waveCount - 1;
-      const count = 4 + tier + (isFinal ? 3 + Math.ceil(tier / 2) : Math.floor(w / 2));
+      const count = n === 20
+        ? (isFinal ? 14 : 7 + Math.floor(w / 2))
+        : 4 + tier + (isFinal ? 3 + Math.ceil(tier / 2) : Math.floor(w / 2));
       const zombies = [];
       for (let j = 0; j < count; j++) {
         let type = pool[(j * 3 + w + tier) % pool.length];
@@ -407,9 +412,9 @@ function buildAdvancedLevels() {
     result.push({
       name: '第' + n + '关',
       ...LEVEL_BASE,
-      firstDelay: Math.max(7, 12 - (tier - 3) * 0.45),
-      waveBreak: Math.max(5, 10 - (tier - 3) * 0.35),
-      startSun: n >= 15 ? 220 : 170 + tier * 8,
+      firstDelay: n === 20 ? 20.5 : Math.max(7, 12 - (tier - 3) * 0.45),
+      waveBreak: n === 20 ? 9 : Math.max(5, 10 - (tier - 3) * 0.35),
+      startSun: n === 20 ? 700 : n >= 15 ? 220 : 170 + tier * 8,
       waves,
     });
   }
@@ -515,18 +520,8 @@ class Game {
   upgradeLevel(type) { return this.upgrades ? Math.max(1, Math.min(UPGRADE_MAX, this.upgrades[type] || 1)) : 1; }
   plantDef(type) {
     const def = PLANTS[type];
-    const lv = this.growthLevel(type);
+    /* 击杀熟练度只用于图鉴，不参与战斗属性；避免与永久等级双重叠加。 */
     let d = def;
-    if (lv > 1) {
-      const b = PLANT_GROWTH.bonus[type];
-      d = Object.assign({}, def);
-      if (b.dmgMul) d.damage = Math.round(def.damage * (1 + b.dmgMul * (lv - 1)));
-      if (b.hpMul) d.hp = Math.round(def.hp * (1 + b.hpMul * (lv - 1)));
-      if (b.explodeMul) d.explodeDamage = Math.round(def.explodeDamage * (1 + b.explodeMul * (lv - 1)));
-      if (b.sunEveryCut) d.sunEvery = Math.max(5, def.sunEvery - b.sunEveryCut * (lv - 1));
-      if (b.chewCut) d.chewTime = Math.max(3, def.chewTime - b.chewCut * (lv - 1));
-    }
-    /* 加点成长（Lv1-Lv30）：在击杀成长之上叠加 */
     const upLv = this.upgradeLevel(type);
     if (upLv > 1) {
       const u = upgradeStats(type, upLv);
@@ -542,7 +537,7 @@ class Game {
       if (u.radius) d.radius = u.radius;
       if (u.armTime) d.armTime = u.armTime;
       if (u.chewTime) d.chewTime = u.chewTime;
-      if (u.rapidFire && d.fireEvery) d.fireEvery = d.fireEvery * 0.6;
+      if (u.rapidFire && d.fireEvery) d.fireEvery = d.fireEvery * 0.85;
     }
     return d;
   }
@@ -836,7 +831,7 @@ class Game {
         if (p.fireT >= def.sunEvery && p.t >= def.firstSun - 0.01) {
           if (p.fireT >= (p.nextSun || def.firstSun)) {
             p.nextSun = def.sunEvery;
-            /* 加点成长：向日葵Lv20+概率双倍阳光；阳光菇夜晚翻倍、Lv30相邻加成 */
+            /* 加点成长：向日葵双倍阳光概率最高25%；阳光菇夜晚产量+35%，相邻增益暂未开放 */
             const up = this.upgradeLevel(p.type);
             let value = def.sunValue || (p.type === 'marigold' ? 15 : 25);
             if (p.type === 'sunshroom') {
@@ -952,7 +947,7 @@ class Game {
         }
       } else if (p.type === 'wallnut' || p.type === 'tallnut' || p.type === 'garlic') {
         /* 加点成长：Lv3+每30秒回复最大耐久百分比 */
-        const up = upgradeStats('wallnut', this.upgradeLevel('wallnut'));
+        const up = upgradeStats(p.type, this.upgradeLevel(p.type));
         if (up.regenPct) {
           p.regenT = (p.regenT || 0) + dt;
           if (p.regenT >= 30) {
@@ -973,7 +968,7 @@ class Game {
     const main = def.damage + this.dmgBonus;
     if (type === 'peashooter') {
       const u = upgradeStats('peashooter', up);
-      if (u.quad) return [main, main, main, main]; // 终极形态：稳定四连发，每发100%
+      if (u.quad) return [main, main, main, main]; // 预留未来特殊形态；当前基础成长不开放四连发
       const shots = [main];
       if (this.rng() * 100 < u.doubleProb) shots.push(main * u.secondDmgPct / 100);
       if (shots.length === 2 && this.rng() * 100 < u.tripleProb) shots.push(main);
@@ -1014,11 +1009,8 @@ class Game {
   }
 
   stepZombies(dt) {
-    /* 加点成长：坚果黏胶（Lv20+啃咬伤害-30%）与反伤（Lv30每次啃咬反伤25） */
-    const wallUp = this.upgradeLevel('wallnut');
-    const wu = wallUp > 1 ? upgradeStats('wallnut', wallUp) : null;
-    const biteDmg = (wu && wu.glueSlow ? 100 * (1 - wu.glueSlow / 100) : 100) * (this.diff.biteMul || 1);
-    /* 加点成长：寒冰豌豆Lv3+减速更强（0.45→0.35） */
+    /* 坚果强化只在僵尸啃食坚果墙时生效，不再全局削弱所有僵尸的啃咬伤害。 */
+    /* 加点成长：寒冰豌豆Lv3+减速更强（0.45→0.40） */
     const snowUp = this.upgradeLevel('snowpea');
     const slowF = snowUp >= 3 ? 0.45 - upgradeStats('snowpea', snowUp).slowBonus / 100 : 0.45;
     for (const z of [...this.zombies]) {
@@ -1042,10 +1034,12 @@ class Game {
           this.emit('plantCrushed', { id: target.id, row: z.row, col });
         } else {
           z.eating = target;
+          const targetUp = target.type === 'wallnut' ? upgradeStats('wallnut', this.upgradeLevel('wallnut')) : null;
+          const biteDmg = 100 * (1 - (targetUp?.glueSlow || 0) / 100) * (this.diff.biteMul || 1);
           target.hp -= biteDmg * dt;
           if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) {
             this.emit('zombieBite', { id: z.id });
-            if (target.type === 'wallnut' && wu && wu.reflect) this.hurtZombie(z, wu.reflect, false, 'wallnut'); // Lv30堡垒反伤
+            if (target.type === 'wallnut' && targetUp?.reflect) this.hurtZombie(z, targetUp.reflect, false, 'wallnut');
           }
         }
       } else {
@@ -1143,4 +1137,4 @@ class Game {
   }
 }
 
-export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, BATTLEFIELDS, GRID_ROWS, GRID_COLS, mulberry32, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX };
+export { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, BATTLEFIELDS, GRID_ROWS, GRID_COLS, mulberry32, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, REPEAT_CLEAR_POINTS, FINAL_BOSS_REPEAT_POINTS, REWARDED_GROWTH_MULTIPLIER, upgradeStats, UPGRADE_MAX };
