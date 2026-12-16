@@ -1,5 +1,5 @@
 /* 逻辑冒烟测试：node tests/smoke.mjs */
-import { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, GRID_ROWS, GRID_COLS, mulberry32 } from '../core.js';
+import { Game, PLANTS, ZOMBIES, LEVEL, LEVELS, GRID_ROWS, GRID_COLS, mulberry32, upgradeStats } from '../core.js';
 
 let passed = 0, failed = 0;
 function ok(cond, msg) {
@@ -293,6 +293,10 @@ section('新增植物与僵尸');
   ok(piercing.projectiles[0]?.pierce === true, '仙人掌尖刺具备穿透效果');
   const advancedZombies = new Set(LEVELS.slice(10).flatMap(l => l.waves.flatMap(w => w.zombies.map(z => z.type))));
   ok(addedZombies.every(type => advancedZombies.has(type)), '10种新增僵尸均进入第11-20关');
+  ok(upgradeStats('fireflower', 3).damageMul > 1, '烈焰花加点提升伤害');
+  ok(upgradeStats('tallnut', 3).hpMul > 1, '高坚果加点提升耐久');
+  ok(upgradeStats('squash', 3).explodeMul > 1, '窝瓜加点提升爆炸伤害');
+  ok(upgradeStats('marigold', 10).sunValue > 15, '金盏花加点提升阳光产量');
 }
 
 /* ---------- 橄榄球僵尸 ---------- */
