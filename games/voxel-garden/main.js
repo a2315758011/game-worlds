@@ -972,13 +972,16 @@ hoverTile.visible = false;
 scene.add(hoverTile);
 
 /* 教程目标格高亮（脉冲发光，告诉玩家往哪种） */
-const tutorialTile = new THREE.Mesh(
-  new THREE.BoxGeometry(1.06, 0.18, 1.06),
-  new THREE.MeshBasicMaterial({ color: 0xffe23b, transparent: true, opacity: 0.45 })
-);
-tutorialTile.position.y = 0.03;
-tutorialTile.visible = false;
-scene.add(tutorialTile);
+const tutorialTile = new THREE.Group();
+const tutorialTileFill = new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.92),new THREE.MeshBasicMaterial({color:0xffd52a,transparent:true,opacity:0.58,side:THREE.DoubleSide,depthWrite:false}));
+tutorialTileFill.rotation.x=-Math.PI/2; tutorialTileFill.position.y=0.045; tutorialTile.add(tutorialTileFill);
+const tutorialTileEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.08,0.08,1.08)),new THREE.LineBasicMaterial({color:0xffef75,transparent:true,opacity:1}));
+tutorialTileEdges.position.y=0.07; tutorialTile.add(tutorialTileEdges);
+const tutorialBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.16,1.45,12,1,true),new THREE.MeshBasicMaterial({color:0xffd83d,transparent:true,opacity:0.22,side:THREE.DoubleSide,depthWrite:false}));
+tutorialBeacon.position.y=0.82; tutorialTile.add(tutorialBeacon);
+const tutorialArrow = new THREE.Mesh(new THREE.ConeGeometry(0.19,0.34,4),new THREE.MeshBasicMaterial({color:0xfff4a0,emissive:0x8a5a00,emissiveIntensity:0.7}));
+tutorialArrow.position.y=1.62; tutorialTile.add(tutorialArrow);
+tutorialTile.visible=false; scene.add(tutorialTile);
 
 /* ================= 角色模型工厂（2号窗：12角色重制版） =================
  * 植物：peashooter/sunflower/snowpea/wallnut/cherrybomb/potatomine/chomper
@@ -2073,44 +2076,50 @@ function showToast(text) {
   toastT = setTimeout(() => { toastEl.style.opacity = '0'; }, 3200);
 }
 
-/* ---- 新手教程 UI（第一波即教程） ---- */
-function showTutorialTile(target) {
-  if (!target) return;
-  tutorialTile.position.set(target.col + 0.5, 0.03, target.row + 0.5);
-  tutorialTile.visible = true;
+/* ---- 新手教程 UI：目标高亮、步骤进度与即时反馈 ---- */
+const TUTORIAL_STEPS=['collect_sun','plant_sunflower','plant_peashooter','meet_mower'];
+const TUTORIAL_COPY={
+ collect_sun:{title:'收集阳光',detail:'阳光是种植植物的资源。点击草坪上方发光的太阳，累计收集 3 颗。',action:'点击发光的太阳',index:0},
+ plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先点上方的向日葵卡片，再点草坪上金色光柱标记的格子。',action:'先选卡片，再点金色目标格',index:1},
+ plant_peashooter:{title:'建立攻击防线',detail:'豌豆射手会自动攻击来袭的僵尸。选择豌豆射手卡片，种在第二个发光格子里。',action:'选择豌豆射手并种下',index:2},
+ meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险：僵尸突破到草坪最左侧时会自动冲出，清除该行敌人；每行只能触发一次。',action:'记住割草机的位置，然后开始实战',index:3}
+};
+function showTutorialTile(target){
+ tutorialTile.visible=false;if(!target)return;
+ tutorialTile.position.set(target.col+.5,.035,target.row+.5);tutorialTile.visible=true;
 }
-function syncTutorial() {
-  const t = game && game.tutorial;
-  const active = !!(t && !t.done && game.state === 'playing');
-  tutorialSpot.style.display = 'none';
-  tutorialTile.visible = false;
-  tutorialTip.style.display = active ? 'block' : 'none';
-  tutorialSkip.style.display = active ? 'block' : 'none';
-  if (!active) return;
-  if (t.step === 'collect_sun') {
-    tutorialTip.textContent = `先收集阳光：点击空中发光的太阳（${t.collected}/3）`;
-  } else if (t.step === 'plant_sunflower') {
-    spotOn(cardEls.sunflower);
-    showTutorialTile(t.target);
-    tutorialTip.textContent = '点击向日葵卡片，再点发光的格子种下';
-  } else if (t.step === 'plant_peashooter') {
-    spotOn(cardEls.peashooter);
-    showTutorialTile(t.target);
-    tutorialTip.textContent = '很好！点击豌豆射手卡片，种在旁边发光的格子上';
-  } else if (t.step === 'meet_mower') {
-    tutorialTip.textContent = '最后认识一下割草机：僵尸溜到最左边时，它会替你清掉整行（只能用一次）';
-  }
-  // 4号窗：最后一步按钮变「知道了」，点了正常结课；其余步骤仍是跳过
-  tutorialSkip.textContent = t.step === 'meet_mower' ? '知道了' : '跳过教程 ✕';
+function spotWorldTarget(target){
+ if(!target)return;
+ const pts=[new THREE.Vector3(target.col,.08,target.row),new THREE.Vector3(target.col+1,.08,target.row),new THREE.Vector3(target.col,.08,target.row+1),new THREE.Vector3(target.col+1,.08,target.row+1)].map(v=>v.project(camera));
+ const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight,rect=renderer.domElement.getBoundingClientRect();
+ const xs=pts.map(p=>(p.x*.5+.5)*w),ys=pts.map(p=>(-.5*p.y+.5)*h);
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+minX-5}px`;tutorialSpot.style.top=`${rect.top+minY-5}px`;
+ tutorialSpot.style.width=`${Math.max(44,maxX-minX+10)}px`;tutorialSpot.style.height=`${Math.max(44,maxY-minY+10)}px`;
 }
-function spotOn(el) {
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  tutorialSpot.style.display = 'block';
-  tutorialSpot.style.left = `${r.left - 6}px`;
-  tutorialSpot.style.top = `${r.top - 6}px`;
-  tutorialSpot.style.width = `${r.width + 12}px`;
-  tutorialSpot.style.height = `${r.height + 12}px`;
+function renderTutorialPanel(copy){
+ const bars=TUTORIAL_STEPS.map((_,i)=>`<i class="${i<=copy.index?'done':''}></i>`).join('');
+ tutorialTip.innerHTML=`<div class="tutorial-kicker"><span>新手教学 · STEP ${copy.index+1}/4</span><span>跟随高亮完成</span></div><div class="tutorial-progress">${bars}</div><strong>${copy.title}</strong><div class="tutorial-detail">${copy.detail}</div><div class="tutorial-action">目标：${copy.action}</div>`;
+}
+function syncTutorial(){
+ const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
+ tutorialSpot.style.display='none';tutorialTile.visible=false;
+ tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
+ if(!active)return;
+ const copy=TUTORIAL_COPY[t.step]||TUTORIAL_COPY.collect_sun;renderTutorialPanel(copy);
+ if(t.step==='plant_sunflower'||t.step==='plant_peashooter'){
+  spotOn(cardEls[t.step==='plant_sunflower'?'sunflower':'peashooter']);showTutorialTile(t.target);spotWorldTarget(t.target);
+ }else if(t.step==='meet_mower'){
+  const mower=entities.mowers[2];
+  if(mower){const p=mower.model.position.clone().project(camera),rect=renderer.domElement.getBoundingClientRect();
+   tutorialSpot.style.display='block';tutorialSpot.style.left=`${rect.left+(p.x*.5+.5)*rect.width-34}px`;tutorialSpot.style.top=`${rect.top+(-p.y*.5+.5)*rect.height-30}px`;tutorialSpot.style.width='68px';tutorialSpot.style.height='60px';}
+ }
+ tutorialSkip.textContent=t.step==='meet_mower'?'开始实战 →':'跳过教程 ✕';
+}
+function spotOn(el){
+ if(!el)return;const r=el.getBoundingClientRect();tutorialSpot.style.display='block';
+ tutorialSpot.style.left=`${r.left-7}px`;tutorialSpot.style.top=`${r.top-7}px`;
+ tutorialSpot.style.width=`${r.width+14}px`;tutorialSpot.style.height=`${r.height+14}px`;
 }
 tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
@@ -2305,6 +2314,8 @@ function consumeEvents() {
       }
       case 'cherryFuse': break;
       case 'tutorialStep': syncTutorial(); break;
+      case 'tutorialProgress': syncTutorial(); break;
+      case 'tutorialHint': showToast(ev.message || '跟随金色高亮完成当前步骤。'); break;
       case 'tutorialDone': {
         localStorage.setItem(SAVE_KEY + '-tutorial', '1');
         syncTutorial();
@@ -3464,7 +3475,12 @@ function animate() {
 
   /* 教程目标格脉冲发光 */
   if (tutorialTile.visible) {
-    tutorialTile.material.opacity = 0.35 + Math.sin(clock.elapsedTime * 5) * 0.18;
+    const pulse=0.5+Math.sin(clock.elapsedTime*5)*0.5;
+    tutorialTileFill.material.opacity=0.34+pulse*0.3;
+    tutorialTileEdges.material.opacity=0.72+pulse*0.28;
+    tutorialBeacon.material.opacity=0.12+pulse*0.2;
+    tutorialArrow.position.y=1.55+Math.sin(clock.elapsedTime*4)*0.12;
+    tutorialArrow.rotation.y=clock.elapsedTime*1.1;
   }
 
   /* 相机轻微呼吸感 */
