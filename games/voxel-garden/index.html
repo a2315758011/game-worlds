@@ -565,6 +565,19 @@
     #wave-box { width:76px; }
     #overlay #btn-levels, #overlay #btn-shop, #overlay #btn-ach, #overlay #btn-codex, #overlay #btn-garden { min-width:calc(50% - 12px); font-size:12px; }
   }
+  /* 植物栏数量限制：竖屏4张、横屏8张，其余卡片横向滑动 */
+  @media (max-width: 620px) and (orientation: portrait) {
+    #cards { width:216px; max-width:calc(100vw - 20px); gap:6px; }
+    .card { width:44px; flex:0 0 44px; }
+  }
+  @media (max-width: 900px) and (orientation: landscape) {
+    #cards {
+      width:412px; max-width:calc(100vw - 20px);
+      gap:4px; justify-content:flex-start;
+      overflow-x:auto; overflow-y:hidden;
+    }
+    .card { width:46px; flex:0 0 46px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
