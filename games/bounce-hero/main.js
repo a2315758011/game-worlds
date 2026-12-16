@@ -2102,21 +2102,37 @@ const COOP_MAP = {"v":1,"name":"合作地图","cols":7,"rows":13,"path":[[0,0],[
 const MP_MAP = {"v":1,"name":"我的地图","cols":7,"rows":12,"path":[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[6,5],[6,0]],"towerCells":[],"walls":[],"players":[],"path2":[[0,11],[0,10],[0,9],[0,8],[0,6],[6,6],[6,11]],"playerAreas":[[[1,0],[2,0],[2,1],[3,1],[3,2],[3,3],[3,4],[4,4],[4,3],[5,3],[5,2],[5,1],[5,0],[5,4],[2,4],[1,4],[1,3],[1,2],[1,1],[2,3],[2,2],[4,1],[4,0],[3,0],[4,2]],[[1,7],[1,8],[1,9],[1,10],[1,11],[2,11],[3,11],[4,11],[5,11],[5,10],[5,9],[5,8],[5,7],[4,7],[3,7],[2,7],[2,8],[2,9],[2,10],[3,10],[3,9],[4,9],[4,8],[3,8],[4,10]]],"reposSec":10,"startGold":25};
 // 本端标识：MQTT 订阅会收到自己发的消息，靠它过滤回声
 const MY_ID = Math.random().toString(36).slice(2, 12);
+// 节点列表：broker-cn 在大陆被DNS污染（2026-12-16确诊，TLS不可达），全球节点优先、国内节点兜底
+const MP_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt'];
 function mpConnect(room, onMsg) {
   return new Promise((resolve, reject) => {
     if (typeof mqtt === 'undefined') { reject(new Error('联机组件未加载')); return; }
-    const client = mqtt.connect('wss://broker-cn.emqx.io:8084/mqtt', {
-      clientId: 'bhero_' + Math.random().toString(36).slice(2, 10),
-      keepalive: 30, reconnectPeriod: 2000,
-    });
-    client.on('connect', () => {
-      client.subscribe('bhero/' + room, () => resolve(client));
-    });
-    client.on('message', (topic, payload) => {
-      try { onMsg(JSON.parse(payload.toString())); } catch (e) {}
-    });
-    client.on('error', reject);
-    setTimeout(() => reject(new Error('连接超时')), 8000);
+    const tryBroker = (i) => {
+      if (i >= MP_BROKERS.length) { reject(new Error('连接超时')); return; }
+      const client = mqtt.connect(MP_BROKERS[i], {
+        clientId: 'bhero_' + Math.random().toString(36).slice(2, 10),
+        keepalive: 30, reconnectPeriod: 2000,
+      });
+      let settled = false;
+      const moveOn = () => {
+        if (settled) return;
+        settled = true;
+        try { client.end(true); } catch (e) {}
+        tryBroker(i + 1);
+      };
+      const timer = setTimeout(moveOn, 4000);
+      client.on('connect', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        client.subscribe('bhero/' + room, () => resolve(client));
+      });
+      client.on('message', (topic, payload) => {
+        try { onMsg(JSON.parse(payload.toString())); } catch (e) {}
+      });
+      client.on('error', moveOn);
+    };
+    tryBroker(0);
   });
 }
 function mpSend(o) {
