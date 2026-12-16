@@ -1057,6 +1057,10 @@ class Game {
         if (!mower.used) {
           mower.used = true; mower.active = true;
           this.emit('mowerGo', { row: z.row });
+          if (this.tutorial && !this.tutorial.done && this.tutorial.step === 'mower_demo' && z.id === this.tutorial.demoZombieId) {
+            this.tutorial.step = 'mower_complete';
+            this.emit('tutorialStep', { step:this.tutorial.step, target:null });
+          }
         } else {
           this.lose(z);
           return;
@@ -1112,6 +1116,18 @@ class Game {
   }
 
   /* ---------- 新手教程 ---------- */
+  startTutorialMowerDemo() {
+    if (!this.tutorial || this.tutorial.done || this.tutorial.step !== 'meet_mower') return false;
+    this.tutorial.step = 'mower_demo';
+    this.tutorial.demoRow = 2;
+    this.emit('tutorialStep', { step:this.tutorial.step, target:null });
+    // 在射手射程之外、割草机前方生成一只演示僵尸，让玩家亲眼看到割草机自动触发。
+    const z = this.spawnZombie('normal', this.tutorial.demoRow);
+    z.x = 0.38;
+    z.speed = Math.min(z.speed, 0.48);
+    this.tutorial.demoZombieId = z.id;
+    return true;
+  }
   finishTutorial(skipped) {
     if (!this.tutorial || this.tutorial.done) return;
     this.tutorial.done = true;
