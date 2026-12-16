@@ -3327,6 +3327,7 @@ musicInput.addEventListener('input', () => {
   settings.music = Number(musicInput.value);
   saveSettings();
   if (bgm) bgm.setVolume((settings.music / 100) * 0.55); // 实时生效，不用等保存
+  if (typeof tianmu !== 'undefined') tianmu.audio.volume = settings.music / 100; // 天幕音乐音量跟随游戏音乐音量
 });
 sfxInput.addEventListener('input', () => {
   sfxOut.textContent = `${sfxInput.value}%`;
@@ -3373,11 +3374,11 @@ resetBtn.addEventListener('pointerdown', e => {
 });
 
 /* ==================== 天幕影音：本地音乐 + 整屏天幕视频 + LRC歌词 ====================
- * 素材全部为运行时用户本地上传（blob URL），不进仓库、不持久化；音量/透明度等设置走 localStorage。
- * 播放用户音乐时游戏配乐自动让位（暂停），停止后恢复；视频铺满整个天空（内翻球面），有音乐时按音乐进度对齐。 */
-settings.tianmuVol = settings.tianmuVol ?? 80;
+ * 素材全部为运行时用户本地上传（blob URL），不进仓库、不持久化。
+ * 播放用户音乐时游戏配乐自动让位（暂停），停止后恢复；视频铺满整个天空（内翻球面），有音乐时按音乐进度对齐。
+ * 真机反馈修正：面板不再放音量/透明度/脉动等调节控件（触屏拖视角会误触滑块）——
+ * 音量跟随游戏设置里的音乐音量，天幕亮度用固定默认值。 */
 settings.tianmuOpacity = settings.tianmuOpacity ?? 50;
-settings.tianmuPulse = !!settings.tianmuPulse;
 
 const tianmu = {
   tracks: [],          // { name, url }
@@ -3387,12 +3388,10 @@ const tianmu = {
   dome: null, videoTex: null,
   lrc: [], lrcIdx: -1,
   ducked: false,       // 用户音乐播放期间游戏配乐已让位
-  analyser: null, analyserData: null,
-  pulseOn: settings.tianmuPulse,
   videoWasPlaying: false,
   hint: '',            // 播放被拦截等需要用户行动的提示
 };
-tianmu.audio.volume = settings.tianmuVol / 100;
+tianmu.audio.volume = (settings.music ?? 100) / 100;
 tianmu.audio.preload = 'auto';
 
 /* 用户音乐是否正在播放（战斗配乐启动前用来让位） */
@@ -3516,34 +3515,7 @@ function tianmuSetVideo(file) {
   tianmu.video = v;
 }
 
-/* ---- 节奏脉动（可选，默认关）：低频能量驱动天幕亮度轻微起伏 ---- */
-function tianmuSetPulse(on) {
-  settings.tianmuPulse = !!on;
-  saveSettings();
-  if (on) {
-    try {
-      sfx.ensure();
-      const ctx = sfx.ctx;
-      if (!ctx) throw new Error('no audio context');
-      if (!tianmu.analyser) {
-        const src = ctx.createMediaElementSource(tianmu.audio);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 64;
-        src.connect(analyser);
-        analyser.connect(ctx.destination);
-        tianmu.analyser = analyser;
-        tianmu.analyserData = new Uint8Array(analyser.frequencyBinCount);
-      }
-      if (ctx.state === 'suspended') ctx.resume();
-      tianmu.pulseOn = true;
-    } catch (e) { tianmu.pulseOn = false; settings.tianmuPulse = false; saveSettings(); }
-  } else {
-    tianmu.pulseOn = false;
-    if (tianmu.dome) tianmu.dome.material.opacity = settings.tianmuOpacity / 100;
-  }
-}
-
-/* ---- 每帧：音画对齐 / 歌词 / 脉动 ---- */
+/* ---- 每帧：音画对齐 / 歌词 ---- */
 function tianmuTick() {
   requestAnimationFrame(tianmuTick);
   const a = tianmu.audio, v = tianmu.video;
@@ -3562,13 +3534,6 @@ function tianmuTick() {
     }
   }
   if (tianmu.lrc.length && !a.paused) tianmuLyricTick(a.currentTime);
-  if (tianmu.pulseOn && tianmu.analyser && tianmu.dome) {
-    tianmu.analyser.getByteFrequencyData(tianmu.analyserData);
-    let sum = 0;
-    for (let i = 0; i < 8; i++) sum += tianmu.analyserData[i];
-    const bass = sum / (8 * 255);
-    tianmu.dome.material.opacity = Math.min(1, settings.tianmuOpacity / 100 + bass * 0.10);
-  }
 }
 tianmuTick();
 
@@ -3590,17 +3555,9 @@ document.addEventListener('pointerdown', () => {
 const tianmuPanel = $('tianmu-panel');
 function openTianmu() {
   closeSettings();
-  syncTianmuUI();
   tianmuPanel.style.display = 'flex';
 }
 function closeTianmu() { tianmuPanel.style.display = 'none'; }
-function syncTianmuUI() {
-  $('tianmu-vol').value = settings.tianmuVol;
-  $('tianmu-vol-value').textContent = `${settings.tianmuVol}%`;
-  $('tianmu-opacity').value = settings.tianmuOpacity;
-  $('tianmu-opacity-value').textContent = `${settings.tianmuOpacity}%`;
-  $('tianmu-pulse').checked = settings.tianmuPulse;
-}
 function updateTianmuUI() {
   const now = $('tianmu-now');
   now.textContent = tianmu.hint || (tianmu.idx >= 0 ? `▶ ${tianmu.tracks[tianmu.idx].name}` : (tianmu.tracks.length ? '已就绪' : '未播放'));
@@ -3641,22 +3598,6 @@ $('tianmu-toggle').addEventListener('pointerdown', e => {
   }
   updateTianmuUI();
 });
-
-const tVol = $('tianmu-vol'), tVolOut = $('tianmu-vol-value');
-tVol.addEventListener('input', () => {
-  tVolOut.textContent = `${tVol.value}%`;
-  settings.tianmuVol = Number(tVol.value);
-  tianmu.audio.volume = settings.tianmuVol / 100;
-  saveSettings();
-});
-const tOpa = $('tianmu-opacity'), tOpaOut = $('tianmu-opacity-value');
-tOpa.addEventListener('input', () => {
-  tOpaOut.textContent = `${tOpa.value}%`;
-  settings.tianmuOpacity = Number(tOpa.value);
-  if (tianmu.dome && !tianmu.pulseOn) tianmu.dome.material.opacity = settings.tianmuOpacity / 100;
-  saveSettings();
-});
-$('tianmu-pulse').addEventListener('change', e => { sfx.click(); tianmuSetPulse(e.target.checked); });
 
 tianmu.audio.addEventListener('play', () => { tianmu.hint = ''; tianmuDuck(true); updateTianmuUI(); });
 tianmu.audio.addEventListener('pause', () => { if (!tianmu.audio.ended) tianmuDuck(false); updateTianmuUI(); });
