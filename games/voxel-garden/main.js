@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=27';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=28';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -2130,7 +2130,7 @@ tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
   sfx.click();
   if (!game) return;
-  // 4号窗：meet_mower 步骤点「知道了」算正常完成，其余步骤仍是跳过
+  // 教程最后一步点击「开始实战」后正常结课，其余步骤可跳过
   if (game.tutorial && !game.tutorial.done && game.tutorial.step === 'meet_mower') game.completeTutorial();
   else game.skipTutorial();
 });
