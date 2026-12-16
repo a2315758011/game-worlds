@@ -838,9 +838,9 @@ class Game {
         if (!p.fusing) { p.fusing = true; this.emit('cherryFuse', { id: p.id, row: p.row, col: p.col }); }
         p.fireT += dt;
         if (p.fireT >= def.fuse) {
-          const up = this.upgradeLevel('cherrybomb');
-          const keepSeed = up >= 10 && this.rng() * 100 < 50; // Lv10：50%概率不消耗
-          this.explodeAt(p.row, p.col, def.radius, def.explodeDamage, 'cherrybomb');
+          const up = this.upgradeLevel(p.type);
+          const keepSeed = p.type === 'cherrybomb' && up >= 10 && this.rng() * 100 < 50; // 樱桃炸弹Lv10：50%概率不消耗
+          this.explodeAt(p.row, p.col, def.radius, def.explodeDamage, p.type);
           if (keepSeed) {
             p.fusing = false; p.fireT = 0; p.armed = true; // 留种：留在原地可再炸一次
             this.emit('plant', { id: p.id, type: p.type, row: p.row, col: p.col, onBase: p.onBase || null });
@@ -848,8 +848,8 @@ class Game {
             this.grid[p.row][p.col] = null;
             this.plants.splice(this.plants.indexOf(p), 1);
             this.emit('plantRemoved', { id: p.id, row: p.row, col: p.col, exploded: true });
-            if (up >= 30 && this.rng() * 100 < 30) {
-              this.pendingBooms.push({ row: p.row, col: p.col, radius: def.radius, dmg: def.explodeDamage, t: 0.5, src: 'cherrybomb' }); // 连环樱桃
+            if (p.type === 'cherrybomb' && up >= 30 && this.rng() * 100 < 30) {
+              this.pendingBooms.push({ row: p.row, col: p.col, radius: def.radius, dmg: def.explodeDamage, t: 0.5, src: p.type }); // 连环樱桃
             }
           }
         }
