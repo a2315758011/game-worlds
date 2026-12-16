@@ -272,27 +272,27 @@ section('随机种子确定性');
   ok(Math.abs((a.zombies[0]?.x ?? -99) - (b.zombies[0]?.x ?? -99)) < 1e-9, '同种子僵尸位置一致');
 }
 
-/* ---------- 双发射手 ---------- */
-section('双发射手');
+/* ---------- 新增植物/僵尸种类 ---------- */
+section('新增植物与僵尸');
 {
-  ok(PLANTS.repeater && PLANTS.repeater.cost === 150, '双发射手成本 150 阳光');
-  const g = freshGame();
-  g.sun = 1000;
-  g.plant('repeater', 1, 1);
-  g.spawnZombie('normal', 1);
-  g.zombies[0].x = 5;
-  let sawTwo = false;
-  for (let i = 0; i < 60; i++) { g.step(0.1); if (g.projectiles.length >= 2) { sawTwo = true; break; } }
-  ok(sawTwo, '双发射手一次攻击射出两颗豌豆');
-  // 双发实际造成双倍伤害：打普通僵尸明显更快
-  const g2 = freshGame();
-  g2.sun = 1000;
-  g2.plant('repeater', 1, 1);
-  g2.spawnZombie('normal', 1);
-  const target = g2.zombies[0];
-  let killed = false;
-  for (let i = 0; i < 1200; i++) { g2.step(0.1); if (!g2.zombies.includes(target)) { killed = true; break; } }
-  ok(killed, '双发射手可击杀普通僵尸');
+  const addedPlants = ['fireflower','cactus','melonpult','gloomshroom','garlic','tallnut','squash','jalapeno','marigold','starfruit'];
+  const addedZombies = ['miner','diver','dancer','imp','doctor','shield','runner','bomber','wizard','frost'];
+  for (const type of addedPlants) ok(!!PLANTS[type], `新增植物 ${type} 已注册`);
+  for (const type of addedZombies) ok(!!ZOMBIES[type], `新增僵尸 ${type} 已注册`);
+  ok(!PLANTS.repeater, '独立双发射手已移除');
+  const g = freshGame(); g.sun = 10000;
+  for (let i = 0; i < addedPlants.length; i++) ok(!!g.plant(addedPlants[i], Math.floor(i / GRID_COLS), i % GRID_COLS), `新增植物 ${addedPlants[i]} 可种植`);
+  const lanes = freshGame(); lanes.sun = 1000;
+  const gloom = lanes.plant('gloomshroom', 2, 0); lanes.firePea(gloom, PLANTS.gloomshroom);
+  ok([1, 2, 3].every(row => lanes.projectiles.some(p => p.row === row)), '忧郁菇弹道覆盖相邻路线');
+  const flame = freshGame(); flame.sun = 1000;
+  const fire = flame.plant('fireflower', 1, 0); flame.firePea(fire, PLANTS.fireflower);
+  ok(flame.projectiles[0]?.burn === true, '烈焰花弹带灼烧效果');
+  const piercing = freshGame(); piercing.sun = 1000;
+  const cactus = piercing.plant('cactus', 1, 0); piercing.firePea(cactus, PLANTS.cactus);
+  ok(piercing.projectiles[0]?.pierce === true, '仙人掌尖刺具备穿透效果');
+  const advancedZombies = new Set(LEVELS.slice(10).flatMap(l => l.waves.flatMap(w => w.zombies.map(z => z.type))));
+  ok(addedZombies.every(type => advancedZombies.has(type)), '10种新增僵尸均进入第11-20关');
 }
 
 /* ---------- 橄榄球僵尸 ---------- */
@@ -344,15 +344,17 @@ section('巨人僵尸Boss');
   ok(g3.zombies.includes(gz), '巨人短时间不会被豌豆打死');
 }
 
-/* ---------- 关卡扩展到10关 ---------- */
+/* ---------- 关卡扩展到20关 ---------- */
 section('关卡扩展');
 {
-  ok(LEVELS.length === 10, '共 10 关');
+  ok(LEVELS.length === 20, '共 20 关');
   ok(LEVELS[6].waves.some(w => w.zombies.some(z => z.type === 'football')), '第7关首次出现橄榄球僵尸');
-  const last = LEVELS[9].waves[LEVELS[9].waves.length - 1];
-  ok(last.bigWave && last.zombies.some(z => z.type === 'giant'), '第10关末波有巨人Boss');
-  for (let i = 6; i < 10; i++) ok(LEVELS[i].waves.length >= 5, `${LEVELS[i].name}至少5波`);
-  ok(LEVELS[9].waves.length > LEVELS[0].waves.length, '第10关波数多于第1关（难度递增）');
+  const last10 = LEVELS[9].waves[LEVELS[9].waves.length - 1];
+  const last20 = LEVELS[19].waves[LEVELS[19].waves.length - 1];
+  ok(last10.bigWave && last10.zombies.some(z => z.type === 'giant'), '第10关末波有巨人Boss');
+  ok(last20.bigWave && last20.zombies.filter(z => z.type === 'giant').length >= 2, '第20关末波有多只巨人Boss');
+  for (let i = 6; i < 20; i++) ok(LEVELS[i].waves.length >= 5, `${LEVELS[i].name}至少5波`);
+  ok(LEVELS[19].waves.length > LEVELS[0].waves.length, '第20关波数多于第1关（难度递增）');
 }
 
 /* ---------- 每关组合/节奏/难度曲线 ---------- */
@@ -457,9 +459,9 @@ section('植物按关卡解锁');
   const g7 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 7 });
   g7.events.length = 0;
   ok(!g7.isUnlocked('flowerpot'), '第7关花盆（屋顶专属）未解锁');
-  const g9 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 9 });
-  g9.events.length = 0;
-  for (const type of Object.keys(PLANTS)) ok(g9.isUnlocked(type), `第9关 ${PLANTS[type].name} 全部解锁`);
+  const g12 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 12 });
+  g12.events.length = 0;
+  for (const type of Object.keys(PLANTS)) ok(g12.isUnlocked(type), `第12关 ${PLANTS[type].name} 全部解锁`);
   // 未传 unlockedLevel 默认全解锁（兼容旧测试与调试）
   const gAll = new Game({ rng: mulberry32(42), tutorial: false });
   ok(gAll.isUnlocked('chomper'), '未传进度默认全解锁');
