@@ -2083,7 +2083,7 @@ const TUTORIAL_COPY={
  collect_sun:{title:'收集阳光',detail:'阳光是种植植物的资源。点击草坪上方发光的太阳，累计收集 3 颗。',action:'点击发光的太阳',index:0},
  plant_sunflower:{title:'种下向日葵',detail:'向日葵会持续生产阳光。先选择上方保持明亮的向日葵卡片，再点击草坪上露出的目标格。',action:'先选向日葵卡片，再点目标格',index:1},
  plant_peashooter:{title:'建立攻击防线',detail:'豌豆射手会自动攻击来袭的僵尸。选择上方保持明亮的豌豆射手卡片，再种在草坪露出的目标格里。',action:'先选豌豆射手卡片，再点目标格',index:2},
- meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险。它不会主动攻击，只有僵尸突破到草坪最左侧时才会自动冲出。点击左侧金色高亮的割草机，立即开始演示；也可以点击右上角按钮。',action:'点击左侧高亮割草机，或右上角「演示割草机」',index:3},
+ meet_mower:{title:'认识草坪守卫',detail:'割草机是每行最后一道保险。它不会主动攻击，只有僵尸突破到草坪最左侧时才会自动冲出。了解它的作用后，点击屏幕任意位置继续。',action:'点击任意位置继续',index:3},
  mower_demo:{title:'观察自动防守',detail:'看！演示僵尸正在接近左侧边界。割草机即将自动启动并清除这一行的僵尸。',action:'观察割草机冲出并清场',index:3},
  mower_complete:{title:'防线教学完成',detail:'你已经亲眼看到割草机自动冲出并清除了僵尸。记住：每行割草机只能救场一次，之后仍要靠植物守住阵线。',action:'点击「开始实战」进入正式战斗',index:4}
 };
@@ -2136,18 +2136,19 @@ function spotOn(el){
  tutorialCardSpot.style.left=`${r.left-7}px`;tutorialCardSpot.style.top=`${r.top-7}px`;
  tutorialCardSpot.style.width=`${r.width+14}px`;tutorialCardSpot.style.height=`${r.height+14}px`;
 }
-// 教程箭头指向的割草机模型本身也是有效点击目标，避免玩家按箭头操作却没有反应。
-tutorialSpot.setAttribute('role','button');
-tutorialSpot.setAttribute('tabindex','0');
-tutorialSpot.setAttribute('aria-label','点击演示割草机');
-function activateTutorialMowerTarget(e){
+// 割草机说明步骤不要求点击模型：屏幕任意位置点击即可结束教程。
+function continueFromMowerTutorial(e){
   if(!game||!game.tutorial||game.tutorial.done||game.tutorial.step!=='meet_mower')return;
-  e.preventDefault();e.stopPropagation();
+  e.preventDefault();e.stopImmediatePropagation();
   sfx.click();
-  game.startTutorialMowerDemo();
+  game.completeTutorial();
 }
-tutorialSpot.addEventListener('pointerdown',activateTutorialMowerTarget);
-tutorialSpot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){activateTutorialMowerTarget(e);}});
+document.addEventListener('pointerdown',continueFromMowerTutorial,true);
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&game?.tutorial&&!game.tutorial.done&&game.tutorial.step==='meet_mower'){
+    e.preventDefault();sfx.click();game.completeTutorial();
+  }
+},true);
 
 tutorialSkip.addEventListener('pointerdown', e => {
   e.stopPropagation();
