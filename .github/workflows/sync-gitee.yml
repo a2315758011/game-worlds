@@ -13,10 +13,25 @@ jobs:
       - name: Mirror push to Gitee
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
+          REMOTE="https://qxgp:${GITEE_TOKEN}@gitee.com/qxgp/game-worlds.git"
           git clone --mirror "https://x-access-token:${{ github.token }}@github.com/a2315758011/game-worlds.git" repo.git
           cd repo.git
-          # 先强制推送所有分支和标签（覆盖 Gitee 初始分支）
-          git for-each-ref --format='%(refname)' refs/heads refs/tags | while read ref; do
-            git push --force "https://qxgp:${GITEE_TOKEN}@gitee.com/qxgp/game-worlds.git" "$ref" || true
-          done
+
+          # 任一分支或标签推送失败都必须让工作流失败，不能吞掉错误。
+          while IFS= read -r ref; do
+            [[ -n "$ref" ]] || continue
+            echo "Pushing $ref"
+            git push --force "$REMOTE" "$ref:$ref"
+          done < <(git for-each-ref --format='%(refname)' refs/heads refs/tags)
+
+          # 对关键 main 分支做远端 SHA 回读验证。
+          expected="$(git rev-parse refs/heads/main)"
+          actual="$(git ls-remote "$REMOTE" refs/heads/main | awk '{print $1}')"
+          if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+            echo "Gitee main verification failed: expected=$expected actual=${actual:-<missing>}"
+            exit 1
+          fi
+          echo "Gitee main verified: $actual"
