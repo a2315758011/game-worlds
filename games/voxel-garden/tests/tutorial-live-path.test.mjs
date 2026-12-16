@@ -1,0 +1,14 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const main=readFileSync(new URL('../main.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+assert.match(main,/const TUTORIAL_STEPS=\['collect_sun','plant_sunflower','plant_peashooter','meet_mower'\]/);
+assert.match(main,/点击屏幕任意位置继续/);
+assert.match(main,/document\.addEventListener\('pointerdown',continueMowerTutorial,true\)/);
+assert.match(main,/function continueMowerTutorial\(e\)[\s\S]*?game\.completeTutorial\(\)/);
+assert.doesNotMatch(main,/startTutorialMowerDemo\(\)/);
+assert.doesNotMatch(main,/t\.step==='meet_mower'\|\|t\.step==='mower_demo'/);
+assert.match(main,/tutorialSkip\.textContent=t\.step==='meet_mower'\?'点击任意位置继续'/);
+assert.match(html,/writing-mode:horizontal-tb!important/);
+assert.match(html,/main\.js\?v=61/);
+console.log('Tutorial live-path regression: 9/9 passed');
