@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=28';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=29';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -1956,6 +1956,16 @@ const UPGRADE_MILESTONE_DESC = {
   potatomine:   { 3: '布雷更快', 10: '30%留雷', 20: '布雷再快', 30: '雷阵必留' },
   chomper:      { 3: '咀嚼更快', 10: '吞敌回阳光', 20: '可吞橄榄球', 30: '可吞巨人' },
   sunshroom:    { 3: '产量+5', 10: '产阳光更快', 20: '夜晚产量翻倍', 30: '菌菇矩阵' },
+  fireflower:   { 3: '火焰直击伤害+', 10: '伤害再+', 20: '高阶火力', 30: '烈焰核心' },
+  cactus:       { 3: '尖刺伤害+', 10: '穿透伤害+', 20: '高阶穿刺', 30: '荆棘风暴' },
+  melonpult:    { 3: '西瓜伤害+', 10: '溅射伤害+', 20: '重型投射', 30: '巨型西瓜' },
+  gloomshroom:  { 3: '孢子伤害+', 10: '伤害再+', 20: '高阶孢子', 30: '幽影风暴' },
+  garlic:       { 3: '耐久+25%', 10: '耐久再+', 20: '强化蒜墙', 30: '蒜墙堡垒' },
+  tallnut:      { 3: '耐久+25%', 10: '耐久再+', 20: '强化壁垒', 30: '巨型壁垒' },
+  squash:       { 3: '重击伤害+', 10: '爆破伤害+', 20: '高阶重击', 30: '粉碎打击' },
+  jalapeno:     { 3: '爆破伤害+', 10: '伤害再+', 20: '烈焰强化', 30: '烈焰地带' },
+  marigold:     { 3: '产阳光更快', 10: '每颗阳光+5', 20: '产阳光再快', 30: '黄金花园' },
+  starfruit:    { 3: '星弹伤害+', 10: '伤害再+', 20: '高阶星弹', 30: '星雨' },
   lilypad:      { 3: '耐久+25%', 10: '冷却更快', 20: '耐久再+', 30: '莲心相连' },
   flowerpot:    { 3: '耐久+25%', 10: '冷却更快', 20: '耐久再+', 30: '冷却减半' },
 };
