@@ -160,12 +160,15 @@
     font-size:14px; font-weight:800; text-align:center; white-space:nowrap;
     pointer-events:none; opacity:0; transition:opacity .25s;
   }
-  #tutorial-spot { position:fixed; z-index:15; pointer-events:none; border:3px solid #ffe36a; border-radius:15px; box-shadow:0 0 0 9999px rgba(4,12,7,.58),0 0 0 6px rgba(255,224,92,.25),0 0 28px 10px rgba(255,211,62,.95),inset 0 0 18px rgba(255,225,91,.3); display:none; transition:left .2s,top .2s,width .2s,height .2s; animation:tutorial-ring-pulse 1.2s ease-in-out infinite; }
+  /* 只做遮罩挖空：不画边框、不加光柱，完整露出原有草坪格子 */
+  #tutorial-spot { position:fixed; z-index:15; pointer-events:none; border:0; border-radius:8px; background:transparent; box-shadow:0 0 0 9999px rgba(4,12,7,.58); display:none; transition:left .18s,top .18s,width .18s,height .18s; }
   @keyframes tutorial-ring-pulse { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.45)} }
   #tutorial-card-spot { position:fixed;z-index:16;pointer-events:none;border:3px solid #fff0a2;border-radius:13px;box-shadow:0 0 0 4px rgba(255,219,89,.25),0 0 22px 8px rgba(255,214,76,.95),inset 0 0 14px rgba(255,235,155,.35);display:none;animation:tutorial-ring-pulse 1.2s ease-in-out infinite; }
-  #tutorial-tip { position:fixed; z-index:17; top:calc(112px + var(--safe-top)); left:50%; transform:translateX(-50%); width:min(430px,calc(100vw - 28px)); padding:13px 16px 14px; border:1px solid rgba(255,220,112,.9); border-radius:16px; color:#fff8e7; background:linear-gradient(145deg,rgba(22,48,33,.98),rgba(11,26,19,.98)); box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(255,204,74,.18); font-size:14px; font-weight:650; line-height:1.55; text-align:left; display:none; pointer-events:none; backdrop-filter:blur(10px); }
+  #tutorial-tip { position:fixed; z-index:17; top:calc(104px + var(--safe-top)); left:50%; transform:translateX(-50%); display:none; box-sizing:border-box; width:min(560px,calc(100vw - 32px)); min-width:0; padding:14px 18px 15px; border:1px solid rgba(255,220,112,.9); border-radius:16px; color:#fff8e7; background:linear-gradient(145deg,rgba(22,48,33,.98),rgba(11,26,19,.98)); box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(255,204,74,.18); font-size:14px; font-weight:650; line-height:1.55; text-align:left; white-space:normal; overflow-wrap:break-word; pointer-events:none; backdrop-filter:blur(10px); }
+  #tutorial-tip > * { box-sizing:border-box; min-width:0; }
+  #tutorial-tip .tutorial-detail { display:block; width:100%; max-width:100%; min-width:0; color:#e2eadb; font-size:13px; line-height:1.65; white-space:normal; overflow-wrap:break-word; }
   #tutorial-tip .tutorial-kicker { display:flex;justify-content:space-between;gap:10px;color:#ffdf83;font-size:11px;font-weight:900;letter-spacing:.05em;margin-bottom:8px; }
-  #tutorial-tip .tutorial-progress { display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 10px; }
+  #tutorial-tip .tutorial-progress { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 10px; }
   #tutorial-tip .tutorial-progress i {height:5px;border-radius:8px;background:rgba(255,255,255,.16); }
   #tutorial-tip .tutorial-progress i.done {background:linear-gradient(90deg,#ffe27a,#ffb52e);box-shadow:0 0 8px rgba(255,205,76,.6);}
   #tutorial-tip strong {display:block;font-size:16px;color:#fff1c4;margin-bottom:4px;}
@@ -538,7 +541,7 @@
     #btn-cam { bottom:calc(56px + var(--safe-bottom)); right:calc(9px + var(--safe-right)); width:38px; height:38px; border-radius:11px; font-size:16px; }
     #hint { bottom:calc(83px + var(--safe-bottom)); max-width:calc(100vw - 110px); white-space:normal; font-size:11px; padding:7px 11px; }
     #toast { bottom:calc(126px + var(--safe-bottom)); max-width:90vw; white-space:normal; font-size:12px; }
-    #tutorial-tip { top:calc(112px + var(--safe-top)); width:calc(100vw - 22px); font-size:13px; padding:11px 12px; }
+    #tutorial-tip { top:calc(104px + var(--safe-top)); width:calc(100vw - 22px); font-size:13px; padding:11px 12px; }
     #tutorial-skip { top:calc(10px + var(--safe-top)); right:calc(9px + var(--safe-right)); }
     .panel { justify-content:flex-start; padding-top:calc(30px + var(--safe-top)); gap:10px; }
     .panel::before { inset:7px; border-radius:16px; }
@@ -777,6 +780,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=56"></script>
+<script type="module" src="./main.js?v=57"></script>
 </body>
 </html>
