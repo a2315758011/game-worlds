@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=25';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=26';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -2874,11 +2874,12 @@ $('btn-restart').addEventListener('click', () => {
   startGame(false);
 });
 
-/* ---- 冒险模式地图：蜿蜒路线串起 10 关，通关哪关就能直接选哪关 ---- */
-const MAP_NODES = [
-  [10, 84], [26, 72], [42, 84], [58, 72], [74, 84],   // 底部一排
-  [88, 62], [72, 48], [54, 58], [36, 44], [56, 24],   // 往上绕到Boss
-];
+/* ---- 冒险模式地图：20关蛇形路线，逐关解锁 ---- */
+const MAP_NODES = Array.from({ length: 20 }, (_, i) => {
+  const row = Math.floor(i / 4);
+  const col = i % 4;
+  return [12 + (row % 2 ? 3 - col : col) * 25.3, 10 + row * 20];
+});
 /* 每种僵尸首次出现的关（0起），用于关卡引入的新僵尸预告 */
 const ZOMBIE_FIRST = {};
 LEVELS.forEach((lv, i) => lv.waves.forEach(w => w.zombies.forEach(z => {
@@ -2948,7 +2949,7 @@ function showLevelIntro(i) {
     ? `新僵尸登场：${news.join('、')}！<br>本关共 ${lv.waves.length} 波，守住花园`
     : `本关共 ${lv.waves.length} 波僵尸，守住花园`;
   introLevel = i;
-  /* 难度选择：通关普通解锁本关困难，通关困难解锁噩梦（第1-3关只有普通） */
+  /* 难度选择：通关本关普通解锁困难，通关困难解锁噩梦（仅前三关教程锁定难度） */
   const diffBox = $('intro-diff');
   diffBox.innerHTML = '';
   currentDifficulty = 'normal';
@@ -2960,9 +2961,9 @@ function showLevelIntro(i) {
     btn.dataset.diff = key;
     const locked = key !== 'normal' && !stats.levelClears[`${i}:${key === 'hard' ? 'normal' : 'hard'}`];
     btn.textContent = `${d.name}${locked ? ' 🔒' : ` +${key === 'normal' ? 1 : key === 'hard' ? 2 : 3}点`}`;
-    btn.title = key === 'hard' ? '僵尸血量+40% 移速+15% 波间喘息-3秒'
-      : key === 'nightmare' ? '僵尸血量+80% 移速+25% 出怪更密 天降阳光更慢'
-      : '标准难度';
+    btn.title = key === 'hard' ? '僵尸血量+40%、移速+15%、啃咬伤害+15%、出怪密度+12%、波间喘息缩短3秒'
+      : key === 'nightmare' ? '僵尸血量+80%、移速+25%、啃咬伤害+35%、出怪密度+25%、天降阳光间隔+2秒'
+      : '标准敌人属性与出怪节奏，适合熟悉关卡';
     if (locked) {
       btn.disabled = true;
       btn.title = key === 'hard' ? '通关本关普通难度解锁' : '通关本关困难难度解锁';
