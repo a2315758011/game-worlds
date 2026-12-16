@@ -103,7 +103,7 @@ test('day battlefield keeps classic rules (sky sun, direct planting)', () => {
 });
 
 test('battlefield state survives run save fields (graves + onBase)', () => {
-  const game = new Game({ levelIndex: 5, tutorial: false, rng: () => 0.5 });
+  const game = new Game({ levelIndex: 6, tutorial: false, rng: () => 0.5 });
   game.sun = 1000;
   game.plant('lilypad', 1, 2);
   const p = game.plant('peashooter', 1, 2);
