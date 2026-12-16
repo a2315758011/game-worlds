@@ -558,7 +558,7 @@
     #wave-box { width:76px; }
     #overlay #btn-levels, #overlay #btn-shop, #overlay #btn-ach, #overlay #btn-codex, #overlay #btn-garden { min-width:calc(50% - 12px); font-size:12px; }
   }
-  /* 手机竖屏专用：为底部卡槽与右侧操作键预留独立触控区 */
+  /* 手机竖屏：植物栏固定显示4张卡，横向滑动浏览其余植物 */
   @media (max-width: 620px) and (orientation: portrait) {
     #sun-box { top:calc(8px + var(--safe-top)); left:calc(8px + var(--safe-left)); }
     #wave-box {
@@ -574,11 +574,11 @@
     }
     #cards {
       left:calc(50% + 1px); bottom:calc(8px + var(--safe-bottom));
-      width:calc(100vw - 108px); max-width:calc(100vw - 108px);
+      width:228px; max-width:calc(100vw - 24px);
       min-height:78px; padding:6px 7px 7px; gap:6px;
       align-items:center; scroll-snap-type:x mandatory; overscroll-behavior-x:contain;
     }
-    .card { width:49px; height:65px; flex-basis:49px; scroll-snap-align:center; }
+    .card { width:44px; height:65px; flex:0 0 44px; scroll-snap-align:center; }
     .card img { height:44px; }
     #btn-settings, #btn-fs { bottom:calc(10px + var(--safe-bottom)); }
     #hint { bottom:calc(94px + var(--safe-bottom)); max-width:calc(100vw - 28px); }
@@ -588,6 +588,18 @@
     #wave-banner { top:28%; font-size:clamp(18px,5vw,25px); letter-spacing:2px; }
     .panel { padding-left:14px; padding-right:14px; }
     #adventure-map { width:min(92vw,480px); max-height:54vh; }
+  }
+  /* 手机横屏：植物栏固定显示8张卡，更多植物通过横向滑动选择 */
+  @media (max-width: 900px) and (orientation: landscape) {
+    #cards {
+      top:calc(6px + var(--safe-top)); bottom:auto;
+      left:50%; transform:translateX(-50%);
+      width:459px; max-width:calc(100vw - 120px);
+      gap:5px; padding:6px 7px 8px;
+      justify-content:flex-start; overflow-x:auto; overflow-y:hidden;
+    }
+    .card { width:51px; height:66px; flex:0 0 51px; }
+    .card img { height:43px; }
   }
   @media (max-width: 380px) and (orientation: portrait) {
     #wave-box { width:92px; }
