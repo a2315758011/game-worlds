@@ -2223,7 +2223,7 @@ function consumeEvents() {
         const ztype = ve && ve.data ? ve.data.type : null;
         removeZombieView(ev.id, true);
         stats.kills++;
-        earnCoins(COIN_REWARD[ztype] || 1); // 击杀金币奖励（结算时汇总展示）
+        earnCoins(COIN_REWARD[ztype] || (ZOMBIES[ztype]?.boss ? 50 : 1)); // 首领击杀奖励独立提高
         checkAchievements();
         sfx.zombieDeath();
         break;
