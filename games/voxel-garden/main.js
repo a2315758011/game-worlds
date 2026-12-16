@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf } from './core.js?v=24';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=25';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -1794,6 +1794,8 @@ const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas:
 /* 图鉴成长档默认值：按植物/僵尸表生成，老档缺字段自动补默认值 */
 const GROWTH_DEFAULTS = Object.fromEntries(Object.keys(PLANTS).map(t => [t, 0]));
 const SEEN_DEFAULTS = Object.fromEntries(Object.keys(ZOMBIES).map(t => [t, 0]));
+/* 加点等级默认值：全部 Lv1 起（每升1级消耗1属性点） */
+const PLANT_LEVEL_DEFAULTS = Object.fromEntries(CARD_ORDER.map(t => [t, 1]));
 
 let stats = {
   bestWave: 0, wins: 0, kills: 0,
@@ -1805,6 +1807,11 @@ let stats = {
   shop: { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 }, // 商店：消耗品数量与永久强化等级
   growth: { ...GROWTH_DEFAULTS },    // 图鉴成长档：植物成长经验
   zombiesSeen: { ...SEEN_DEFAULTS }, // 图鉴遭遇记录
+  /* 成长体系（2026-12-17）：属性点与加点档 */
+  pointsEarned: 0,                   // 累计获得属性点
+  plantLevels: { ...PLANT_LEVEL_DEFAULTS }, // 各植物加点等级（Lv1起）
+  levelClears: {},                   // 通关记录 {`${levelIndex}:${difficulty}`: true}
+  milestones: { normal: false, hard: false, nightmare: false }, // 里程碑是否已发
 };
 
 /* ---- 金币经济：击杀奖励 / 通关奖励 / 成就奖励 / 商店 ---- */
@@ -1857,9 +1864,11 @@ const saveStore = new SaveStore({
     achievements: [],
     shop: { sunPack: 0, coinCard: 0, sunflowerUp: 0, shooterUp: 0 },
     growth: GROWTH_DEFAULTS, zombiesSeen: SEEN_DEFAULTS,
+    pointsEarned: 0, plantLevels: PLANT_LEVEL_DEFAULTS,
+    levelClears: null, milestones: { normal: false, hard: false, nightmare: false }, // levelClears 动态键，置 null 原样保留
   },
   runDefaults: {
-    level: 0, sun: 0, waveIndex: -1, waveTimer: 0, time: 0,
+    level: 0, difficulty: 'normal', sun: 0, waveIndex: -1, waveTimer: 0, time: 0,
     mowers: [], cooldowns: null, plants: [], zombies: [],
     waveQueue: null, preWave: 0, tutorial: null,
   },
@@ -1873,10 +1882,42 @@ function loadStats() {
   // 老档可能缺图鉴字段，补齐默认值防 undefined
   stats.growth = Object.assign({ ...GROWTH_DEFAULTS }, stats.growth || {});
   stats.zombiesSeen = Object.assign({ ...SEEN_DEFAULTS }, stats.zombiesSeen || {});
+  // 成长体系字段兜底：老档缺属性点/加点档/通关记录时补默认值
+  if (!Number.isFinite(stats.pointsEarned)) stats.pointsEarned = 0;
+  stats.plantLevels = Object.assign({ ...PLANT_LEVEL_DEFAULTS }, stats.plantLevels || {});
+  for (const t of CARD_ORDER) if (!Number.isFinite(stats.plantLevels[t])) stats.plantLevels[t] = 1;
+  if (!stats.levelClears || typeof stats.levelClears !== 'object') stats.levelClears = {};
+  if (!stats.milestones || typeof stats.milestones !== 'object') stats.milestones = {};
+  stats.milestones = { normal: !!stats.milestones.normal, hard: !!stats.milestones.hard, nightmare: !!stats.milestones.nightmare };
 }
 function saveStats() { saveStore.saveStats(stats); }
 let statsDirty = false; // 脏标记：图鉴/成长/金币/成就/商店有更新才落盘，避免无谓写入干扰 v1 老档迁移
 loadStats();
+
+/* ---- 成长体系：属性点与加点（2026-12-17） ---- */
+/* 可用点数 = 累计获得 − 已消耗（每株每级1点，Lv1不消耗） */
+function availablePoints() {
+  const spent = CARD_ORDER.reduce((sum, t) => sum + Math.max(0, (stats.plantLevels[t] || 1) - 1), 0);
+  return Math.max(0, (stats.pointsEarned || 0) - spent);
+}
+/* 各植物下一里程碑提示（花园养成面板用） */
+const UPGRADE_MILESTONE_DESC = {
+  sunflower:    { 3: '产阳光更快', 10: '每颗阳光+10', 20: '50%双倍阳光', 30: '阳光引擎' },
+  peashooter:   { 3: '解锁双发', 10: '双发常驻', 20: '三连发', 30: '豌豆机枪手' },
+  repeater:     { 3: '伤害+15%', 10: '第三发20%', 20: '三连发常驻', 30: '四重奏' },
+  snowpea:      { 3: '减速更强', 10: '冰冻定身', 20: '冰冻50%', 30: '冰霜机枪' },
+  wallnut:      { 3: '每30秒回血5%', 10: '回血10%', 20: '黏胶减速', 30: '堡垒反伤' },
+  cherrybomb:   { 3: '爆炸范围+', 10: '50%留种', 20: '范围再+', 30: '连环樱桃' },
+  potatomine:   { 3: '布雷更快', 10: '30%留雷', 20: '布雷再快', 30: '雷阵必留' },
+  chomper:      { 3: '咀嚼更快', 10: '吞敌回阳光', 20: '可吞橄榄球', 30: '可吞巨人' },
+  sunshroom:    { 3: '产量+5', 10: '产阳光更快', 20: '夜晚产量翻倍', 30: '菌菇矩阵' },
+  lilypad:      { 3: '耐久+25%', 10: '冷却更快', 20: '耐久再+', 30: '莲心相连' },
+  flowerpot:    { 3: '耐久+25%', 10: '冷却更快', 20: '耐久再+', 30: '冷却减半' },
+};
+function nextUpgradeMilestone(lv) {
+  for (const m of [3, 10, 20, 30]) if (lv < m) return m;
+  return null;
+}
 
 /* ---- 金币入账与成就检查 ---- */
 function earnCoins(n, reason) {
@@ -2627,9 +2668,10 @@ function startGame(resume, levelIndex) {
   dyingList.length = 0;
 
   if (resume) {
-    // 续档：关卡序号以进行中存档为准
+    // 续档：关卡序号与难度档以进行中存档为准
     const d = saveStore.loadRun();
     if (d && d.level != null) currentLevel = d.level;
+    if (d && d.difficulty && DIFFICULTIES[d.difficulty]) currentDifficulty = d.difficulty;
   } else if (levelIndex != null) {
     currentLevel = levelIndex;
   }
@@ -2649,6 +2691,8 @@ function startGame(resume, levelIndex) {
     extraSun,
     sunBonus: (stats.shop.sunflowerUp || 0) * 5,
     dmgBonus: (stats.shop.shooterUp || 0) * 4,
+    difficulty: currentDifficulty, // 新局用选关难度，续档沿用残局难度
+    upgrades: stats.plantLevels, // 加点档：与存档共享引用
   });
   game.coinMult = coinMult;
   if (usedItems.length) showToast(`已使用：${usedItems.join('、')}`);
@@ -2678,6 +2722,28 @@ function onGameOver(ev) {
     const gained = base * mult;
     earnCoins(gained);
     rewardText = mult > 1 ? `｜通关奖励 +${gained} 金币（翻倍卡×2）` : `｜通关奖励 +${gained} 金币`;
+    /* 成长体系：属性点结算（失败/中途退出不发点；第1-3关教程不发点；Boss关每次固定1点） */
+    const diffKey = game.difficulty || 'normal';
+    const clearKey = `${currentLevel}:${diffKey}`;
+    const clearedBefore = !!stats.levelClears[clearKey];
+    const pts = pointsForWin(currentLevel, diffKey, clearedBefore);
+    if (pts > 0) {
+      stats.pointsEarned += pts;
+      stats.levelClears[clearKey] = true;
+      rewardText += `｜🌱 +${pts} 属性点`;
+    } else if (currentLevel >= 3) {
+      stats.levelClears[clearKey] = true; // 重复通关也记入通关记录（解锁更高难度用）
+      rewardText += '｜🌱 重复通关，本局不发点';
+    }
+    // 里程碑：全部普通/困难/噩梦通关一次性奖励
+    const allCleared = (diff) => LEVELS.every((_, i) => stats.levelClears[`${i}:${diff}`]);
+    for (const d of ['normal', 'hard', 'nightmare']) {
+      if (!stats.milestones[d] && allCleared(d)) {
+        stats.milestones[d] = true;
+        stats.pointsEarned += POINT_MILESTONES[d];
+        showToast(`🌱 里程碑达成：${DIFFICULTIES[d].name}难度全通关 +${POINT_MILESTONES[d]} 属性点`);
+      }
+    }
     if (bgm) bgm.stopBGM(); // 3号窗：结算先淡出配乐
     sfx.victory();
     // 解锁下一关
@@ -2727,14 +2793,15 @@ function saveRun() {
   if (!game || game.state !== 'playing') return;
   const data = {
     level: currentLevel,
+    difficulty: game.difficulty || 'normal', // 残局难度档（续档沿用）
     sun: game.sun,
     waveIndex: game.waveIndex,
     waveTimer: game.waveTimer,
     time: game.time,
     mowers: game.mowers.map(m => ({ used: m.used })),
     cooldowns: game.cardCooldowns,
-    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0, onBase: p.onBase || null })),
-    zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed })),
+    plants: game.plants.map(p => ({ type: p.type, row: p.row, col: p.col, hp: p.hp, t: p.t, armed: p.armed, fusing: p.fusing, chewing: p.chewing, fireT: p.fireT, nextSun: p.nextSun, pendingShot: p.pendingShot || 0, regenT: p.regenT || 0, onBase: p.onBase || null })),
+    zombies: game.zombies.map(z => ({ type: z.type, row: z.row, x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, freezeT: z.freezeT || 0, speed: z.speed })),
     graves: game.graves || [],
     waveQueue: game.waveSpawning ? { t: game.waveSpawning.t, queue: game.waveSpawning.queue } : null,
     preWave: game.preWave || 0,
@@ -2758,7 +2825,7 @@ function restoreProgress() {
       id: game.plantId++, type: p.type, row: p.row, col: p.col,
       hp: p.hp, maxHp: def.hp, t: p.t, fireT: p.fireT || 0,
       armed: p.armed, fusing: p.fusing, chewing: p.chewing || 0,
-      nextSun: p.nextSun, pendingShot: p.pendingShot || 0, onBase: p.onBase || null,
+      nextSun: p.nextSun, pendingShot: p.pendingShot || 0, regenT: p.regenT || 0, onBase: p.onBase || null,
     };
     game.grid[p.row][p.col] = np;
     game.plants.push(np);
@@ -2766,7 +2833,7 @@ function restoreProgress() {
   if (data.graves && data.graves.length) game.graves = data.graves.map(g => ({ row: g.row, col: g.col }));
   for (const z of data.zombies) {
     const nz = game.spawnZombie(z.type, z.row);
-    Object.assign(nz, { x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, speed: z.speed });
+    Object.assign(nz, { x: z.x, hp: z.hp, paperHp: z.paperHp, raging: z.raging, slowT: z.slowT, freezeT: z.freezeT || 0, speed: z.speed });
     nz.row = z.row; // 夜晚墓碑钻出会改行，恢复时以存档为准
   }
   if (data.waveQueue) game.waveSpawning = { t: data.waveQueue.t, queue: data.waveQueue.queue };
@@ -2792,7 +2859,7 @@ function showStartPanel() {
     : `${levelDisplayName(currentLevel)}：挡住 ${game ? game.level.waves.length : LEVELS[currentLevel].waves.length} 波僵尸<br>点击卡片选择植物，再点草地种下`;
   $('btn-start').textContent = hasRun ? '继续上局' : levelDisplayName(currentLevel) + ' 开打';
   $('btn-restart').style.display = hasRun ? 'inline-block' : 'none';
-  $('panel-coins').textContent = `💰 ${stats.coins} 金币 · 🏆 ${stats.achievements.length}/${ACHIEVEMENTS.length} 成就`;
+  $('panel-coins').textContent = `💰 ${stats.coins} 金币 · 🌱 ${availablePoints()} 点 · 🏆 ${stats.achievements.length}/${ACHIEVEMENTS.length} 成就`;
 }
 $('btn-start').addEventListener('click', () => {
   sfx.ensure(); sfx.click();
@@ -2870,7 +2937,8 @@ $('btn-levels-back').addEventListener('click', () => {
   showStartPanel();
 });
 
-/* ---- 关卡引入：进关前预告关名与新僵尸 ---- */
+/* ---- 关卡引入：进关前预告关名与新僵尸 + 三档难度选择 ---- */
+let currentDifficulty = 'normal'; // 本局难度档（选关时确定，续档沿用存档难度）
 function showLevelIntro(i) {
   $('level-panel').style.display = 'none';
   const lv = LEVELS[i];
@@ -2880,6 +2948,34 @@ function showLevelIntro(i) {
     ? `新僵尸登场：${news.join('、')}！<br>本关共 ${lv.waves.length} 波，守住花园`
     : `本关共 ${lv.waves.length} 波僵尸，守住花园`;
   introLevel = i;
+  /* 难度选择：通关普通解锁本关困难，通关困难解锁噩梦（第1-3关只有普通） */
+  const diffBox = $('intro-diff');
+  diffBox.innerHTML = '';
+  currentDifficulty = 'normal';
+  for (const key of ['normal', 'hard', 'nightmare']) {
+    const d = DIFFICULTIES[key];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'diff-btn';
+    btn.dataset.diff = key;
+    const locked = key !== 'normal' && !stats.levelClears[`${i}:${key === 'hard' ? 'normal' : 'hard'}`];
+    btn.textContent = `${d.name}${locked ? ' 🔒' : ` +${key === 'normal' ? 1 : key === 'hard' ? 2 : 3}点`}`;
+    btn.title = key === 'hard' ? '僵尸血量+40% 移速+15% 波间喘息-3秒'
+      : key === 'nightmare' ? '僵尸血量+80% 移速+25% 出怪更密 天降阳光更慢'
+      : '标准难度';
+    if (locked) {
+      btn.disabled = true;
+      btn.title = key === 'hard' ? '通关本关普通难度解锁' : '通关本关困难难度解锁';
+    }
+    btn.addEventListener('click', () => {
+      sfx.ensure(); sfx.click();
+      currentDifficulty = key;
+      diffBox.querySelectorAll('.diff-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+    if (key === 'normal') btn.classList.add('active');
+    diffBox.appendChild(btn);
+  }
+  diffBox.style.display = i < 3 ? 'none' : 'flex'; // 前3关新手教程只有普通难度
   $('intro-panel').style.display = 'flex';
 }
 $('btn-intro-start').addEventListener('click', () => {
@@ -3029,6 +3125,51 @@ $('tab-zombies').addEventListener('click', () => { sfx.click(); showCodex('zombi
 $('btn-codex-back').addEventListener('click', () => {
   sfx.click();
   $('codex-panel').style.display = 'none';
+  showStartPanel();
+});
+
+/* ---- 花园养成面板：属性点给植物加点升级（Lv1-Lv30，每级1点） ---- */
+function showGarden() {
+  overlay.style.display = 'none';
+  const avail = availablePoints();
+  $('garden-points').textContent = `🌱 可用属性点 ${avail}（累计获得 ${stats.pointsEarned || 0}）`;
+  const list = $('garden-list');
+  list.innerHTML = '';
+  for (const type of CARD_ORDER) {
+    const def = PLANTS[type];
+    const lv = Math.min(UPGRADE_MAX, stats.plantLevels[type] || 1);
+    const maxed = lv >= UPGRADE_MAX;
+    const nextM = nextUpgradeMilestone(lv);
+    const milestoneText = maxed ? '已达终极形态' : nextM ? `Lv${nextM}：${UPGRADE_MILESTONE_DESC[type][nextM]}` : '';
+    const item = document.createElement('div');
+    item.className = 'garden-item';
+    item.innerHTML = `
+      <img alt="${def.name}" src="${iconCache[type] || ''}">
+      <div class="garden-info">
+        <div class="garden-name">${def.name}<span class="garden-lv">Lv${lv}</span></div>
+        <div class="garden-desc">${milestoneText}</div>
+      </div>
+      <button type="button" class="garden-up" ${maxed || avail <= 0 ? 'disabled' : ''}>
+        ${maxed ? '已满级' : '升级'}
+      </button>`;
+    item.querySelector('.garden-up').addEventListener('click', () => {
+      sfx.ensure(); sfx.click();
+      if (availablePoints() <= 0) { showToast('属性点不够，去通关赚一点吧'); return; }
+      if (lv >= UPGRADE_MAX) return;
+      stats.plantLevels[type] = lv + 1;
+      statsDirty = false;
+      saveStats();
+      showToast(`${def.name} 升到 Lv${lv + 1}！`);
+      showGarden(); // 刷新点数与按钮状态
+    });
+    list.appendChild(item);
+  }
+  $('garden-panel').style.display = 'flex';
+}
+$('btn-garden').addEventListener('click', () => { sfx.ensure(); sfx.click(); showGarden(); });
+$('btn-garden-back').addEventListener('click', () => {
+  sfx.click();
+  $('garden-panel').style.display = 'none';
   showStartPanel();
 });
 
