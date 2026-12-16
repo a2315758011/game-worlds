@@ -366,7 +366,7 @@ function buildAdvancedLevels() {
     ['bucket', 'newspaper', 'flag', 'football', 'giant', 'wizard', 'frost'],
   ];
   for (let n = 11; n <= 20; n++) {
-    const tier = n - 10;
+    const tier = n - 8; // 第11关从高阶混编起步，避免第10关Boss后难度断崖回落
     const pool = pools[Math.min(4, Math.floor((tier - 1) / 2))];
     const waveCount = Math.min(10, 5 + Math.ceil(tier / 2));
     const waves = [];
@@ -381,15 +381,15 @@ function buildAdvancedLevels() {
         else if (tier >= 4 && j % 7 === 0) type = 'football';
         else if (tier >= 3 && j % 5 === 0) type = 'bucket';
         else if (tier >= 2 && j % 6 === 0) type = 'flag';
-        zombies.push({ type, delay: Number((j * Math.max(0.85, 2.7 - tier * 0.14)).toFixed(2)) });
+        zombies.push({ type, delay: Number((j * Math.max(0.65, 1.25 - (tier - 3) * 0.07)).toFixed(2)) });
       }
       waves.push(Object.assign(isFinal ? { bigWave: true } : {}, { zombies }));
     }
     result.push({
       name: '第' + n + '关',
       ...LEVEL_BASE,
-      firstDelay: Math.max(8, 16 - tier * 0.65),
-      waveBreak: Math.max(6, 11 - tier * 0.4),
+      firstDelay: Math.max(7, 12 - (tier - 3) * 0.45),
+      waveBreak: Math.max(5, 10 - (tier - 3) * 0.35),
       startSun: n >= 15 ? 220 : 170 + tier * 8,
       waves,
     });
