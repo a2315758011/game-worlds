@@ -2509,7 +2509,8 @@ renderer.domElement.addEventListener('pointerdown', e => {
         hoverTile.visible = false;
         return;
       }
-      showPlacementFeedback(selectedCard, lawnHit.row, lawnHit.col);
+      // 教程期间由状态机给出精确错误原因，避免叠加「格子被占」等误导性通用提示。
+      if (!(game.tutorial && !game.tutorial.done)) showPlacementFeedback(selectedCard, lawnHit.row, lawnHit.col);
       collectSunsNear(e, 1.5);
       return;
     }
