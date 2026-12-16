@@ -1069,7 +1069,8 @@ class Game {
     const density = this.diff.densityMul || 1;
     this.waveSpawning = { queue: wave.zombies.map(z => ({ ...z, delay: z.delay / density })), t: 0 };
     this.waveTimer = this.waveBreak;
-    this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length });
+    const boss = wave.zombies.find(item => ZOMBIES[item.type]?.boss);
+    this.emit('waveStart', { index: this.waveIndex, bigWave: !!wave.bigWave, total: this.level.waves.length, bossType: boss?.type || null, bossName: boss ? ZOMBIES[boss.type].name : null });
     if (wave.bigWave && !this.hintedBigWave) {
       this.hintedBigWave = true;
       this.emit('hint', { key: 'bigWave' });
