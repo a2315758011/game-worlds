@@ -3808,6 +3808,29 @@ $('tianmu-lrc-file').addEventListener('change', e => {
   f.text().then(txt => { tianmu.lrc = tianmuParseLrc(txt); tianmu.lrcIdx = -1; tianmuRetireLyrics(); }).catch(() => {});
 });
 
+/* 内置示例：一键加载自带音乐+歌词，不选文件也能立刻看歌词效果 */
+let tianmuDemoLoading = false;
+async function tianmuLoadDemo() {
+  if (tianmuDemoLoading) return;
+  tianmuDemoLoading = true;
+  try {
+    for (const t of tianmu.tracks) URL.revokeObjectURL(t.url);
+    tianmu.tracks = [{ name: '天幕示例曲', url: 'vendor/demo-song.mp3' }];
+    const res = await fetch('vendor/demo-song.lrc');
+    if (!res.ok) throw new Error(res.status);
+    tianmu.lrc = tianmuParseLrc(await res.text());
+    tianmu.lrcIdx = -1;
+    tianmuRetireLyrics();
+    tianmuPlay(0);
+  } catch (err) {
+    tianmu.hint = '示例加载失败，请用本地文件';
+    updateTianmuUI();
+  } finally {
+    tianmuDemoLoading = false;
+  }
+}
+$('tianmu-demo').addEventListener('pointerdown', e => { e.stopPropagation(); sfx.click(); tianmuLoadDemo(); });
+
 /* 歌词三个极小入口：样式（动效+字体）/ 模式（显示方式）/ 位置（距离高度预设），点按循环切换，正在显示的句子立即重渲染 */
 function tianmuRerenderLyric() {
   if (tianmu.lrcIdx >= 0 && tianmu.lrc.length) { tianmuSpawnLyric(tianmu.lrc[tianmu.lrcIdx].text, false); return; }

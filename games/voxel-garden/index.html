@@ -401,6 +401,13 @@
     font-size: 13px; font-weight: 700; color: #ffe23b; text-align: center;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .tianmu-now-row { display: flex; align-items: center; gap: 8px; }
+  .tianmu-now-row #tianmu-now { flex: 1; }
+  #tianmu-demo {
+    flex: none; font-size: 12px; padding: 4px 12px; border: 1px solid rgba(255,226,59,0.55);
+    border-radius: 999px; background: rgba(255,226,59,0.16); color: #ffe23b; cursor: pointer;
+  }
+  #tianmu-demo:active { transform: scale(0.96); }
   .tianmu-ctrl { display: flex; justify-content: center; gap: 14px; }
   .tianmu-ctrl button {
     width: 52px; height: 42px; border: 1px solid rgba(255,255,255,0.3); border-radius: 12px;
@@ -615,7 +622,10 @@
       <label for="tianmu-lrc-file">🎤 歌词 .lrc（可选）</label>
       <input id="tianmu-lrc-file" type="file" accept=".lrc,text/plain">
     </div>
-    <div id="tianmu-now">未播放</div>
+    <div class="tianmu-now-row">
+      <div id="tianmu-now">未播放</div>
+      <button id="tianmu-demo" type="button" title="内置示例，一键试听">▶ 示例</button>
+    </div>
     <div class="tianmu-ctrl">
       <button id="tianmu-prev" type="button" title="上一首">⏮</button>
       <button id="tianmu-toggle" type="button" title="播放/暂停">▶</button>
@@ -638,6 +648,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=49"></script>
+<script type="module" src="./main.js?v=50"></script>
 </body>
 </html>

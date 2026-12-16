@@ -140,6 +140,21 @@ await page.waitForTimeout(400);
 const paused = await page.evaluate(() => window.__vg.tianmu.audio.paused);
 ok(paused, '播放键可暂停音乐');
 
+/* 内置示例：不选文件，一键加载自带音乐+歌词并播放 */
+ok(await page.isVisible('#tianmu-demo'), '内置示例按钮存在');
+await page.click('#tianmu-demo');
+await page.waitForTimeout(1800);
+const demo = await page.evaluate(() => {
+  const t = window.__vg.tianmu;
+  return { tracks: t.tracks.length, name: t.tracks[0] && t.tracks[0].name, playing: !t.audio.paused, lrc: t.lrc.length };
+});
+ok(demo.tracks === 1 && demo.name === '天幕示例曲', '示例音乐已载入');
+ok(demo.playing, '示例音乐自动播放');
+ok(demo.lrc >= 10, `示例歌词已解析（${demo.lrc}行）`);
+await page.waitForFunction(() => window.__vg.tianmu.lyricText.length > 0, null, { timeout: 8000 }).catch(() => {});
+const demoLyric = await page.evaluate(() => window.__vg.tianmu.lyricText);
+ok(demoLyric.length > 0, `示例歌词正在显示（${demoLyric.slice(0, 12)}）`);
+
 /* 关面板无报错，游戏可正常开局 */
 await page.click('#btn-tianmu-back');
 await page.waitForTimeout(200);
