@@ -36,3 +36,18 @@ test('multiple same-lane shooters emit distinct projectile snapshots', () => {
   assert.deepEqual(shots.map((event) => event.projectile.id), [1, 2]);
   assert.ok(shots.every((event) => event.projectile.row === 2));
 });
+
+
+test('crushing attack events identify the zombie so the view can animate the stomp', () => {
+  const game = new Game({ tutorial: false, rng: () => 0.5 });
+  game.plant('wallnut', 2, 1);
+  const giant = game.spawnZombie('giant', 2);
+  giant.x = 1.5;
+
+  game.step(1 / 60);
+
+  const crush = game.events.find((event) => event.type === 'plantCrushed');
+  assert.ok(crush);
+  assert.equal(crush.zombieId, giant.id);
+  assert.equal(crush.zombieType, 'giant');
+});
