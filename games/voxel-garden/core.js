@@ -367,7 +367,7 @@ function buildAdvancedLevels() {
   ];
   for (let n = 11; n <= 20; n++) {
     const tier = n - 8; // 第11关从高阶混编起步，避免第10关Boss后难度断崖回落
-    const pool = pools[Math.min(4, Math.floor((tier - 1) / 2))];
+    const pool = pools[Math.min(4, Math.floor((n - 11) / 2))];
     const waveCount = Math.min(10, 5 + Math.ceil(tier / 2));
     const waves = [];
     for (let w = 0; w < waveCount; w++) {
