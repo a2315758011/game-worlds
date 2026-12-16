@@ -2146,7 +2146,7 @@ function spawnPlantView(p) {
   model.position.copy(pos);
   model.rotation.y = Math.PI / 2;
   model.scale.setScalar(0.075); // 种植弹入（重制版模型约1.7格高，0.75倍后与原比例一致）
-  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, shakeT: 0, attackT: 0 });
+  entities.plants.set(p.id, { model, data: p, pop: 0.25, base: 0.75, homeX: model.position.x, homeY: model.position.y, shakeT: 0, attackT: 0, idlePhase: Math.random() * Math.PI * 2 });
   scene.add(model);
   // 底座（睡莲/花盆）：种在基底上的植物底下补一个底座模型
   if (p.onBase) {
@@ -2173,7 +2173,7 @@ function spawnZombieView(z, fromGrave) {
   /* 重制版僵尸约1.9格高（原版1.5），按比例缩小保持世界尺寸 */
   const scale = ZOMBIES[z.type]?.boss ? (ZOMBIES[z.type].scale || 1.35) : z.type === 'giant' ? 1.35 : z.type === 'football' ? 0.9 : 0.85;
   model.scale.setScalar(fromGrave ? 0.01 : scale);
-  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, flashT: 0, baseScale: scale, riseT: fromGrave ? 0.7 : 0 });
+  entities.zombies.set(z.id, { model, data: z, phase: Math.random() * Math.PI * 2, attackT: 0, hitT: 0, flashT: 0, baseScale: scale, riseT: fromGrave ? 0.7 : 0 });
   scene.add(model);
   if (fromGrave) sfx.groan(); // 墓碑钻出配一声低吼
 }
@@ -2268,6 +2268,9 @@ function consumeEvents() {
           m.position.set(pr.x, 0.75, pr.row + 0.5);
           entities.peas.push({ model: m, ref: pr });
         }
+        // 发射事件驱动植物完整的「蓄力—吐射—回弹」动作。
+        const shooter = [...entities.plants.values()].find(x => x.data.row === ev.row && x.data.col === ev.col);
+        if (shooter) shooter.attackT = 0.42;
         sfx.shoot(ev.snow);
         break;
       }
@@ -2278,7 +2281,7 @@ function consumeEvents() {
         else sfx.hit(ev.snow);
         // 受击闪白：短暂换成白色材质再换回，让玩家看得出打中了
         const e = entities.zombies.get(ev.id);
-        if (e) e.flashT = 0.12;
+        if (e) { e.flashT = 0.18; e.hitT = 0.24; }
         // 伤害飘字
         if (e) spawnDmgText(e.model.position, ev.dmg, ev.snow ? '#8fd4ff' : '#d7ffb0');
         break;
@@ -3281,68 +3284,78 @@ function animate() {
     consumeEvents(); // 结算等事件在任何状态下都要消费
   }
 
-  /* 植物动画 */
+  /* 植物动画：待机呼吸 + 品种化预备/攻击/回弹 + 受击反馈 */
   for (const [id, e] of entities.plants) {
-    const p = e.data;
+    const p = e.data, m = e.model, t = game ? game.time : 0;
+    const phase = t * 1.65 + e.idlePhase;
     if (e.pop > 0) {
       e.pop -= dt;
-      const s = 1 - Math.max(0, e.pop) / 0.25 * 0.9;
-      e.model.scale.setScalar(Math.min(1, s) * (e.base || 1));
+      const k = 1 - Math.max(0, e.pop) / 0.25;
+      m.scale.setScalar((0.1 + 0.9 * (1 - Math.pow(1 - k, 3))) * (e.base || 1));
     }
-    const sway = Math.sin(game.time * 2 + id) * 0.04;
-    e.model.rotation.z = sway;
-    // 被啃时左右发抖
-    if (e.shakeT > 0) {
-      e.shakeT -= dt;
-      const k = Math.max(0, e.shakeT) / 0.3;
-      e.model.position.x = e.homeX + Math.sin(game.time * 45) * 0.07 * k;
-      if (e.shakeT <= 0) e.model.position.x = e.homeX;
+    if (e.attackT > 0) e.attackT = Math.max(0, e.attackT - dt);
+    if (e.shakeT > 0) e.shakeT = Math.max(0, e.shakeT - dt);
+    const shake = e.shakeT > 0 ? Math.sin(t * 58) * 0.085 * (e.shakeT / 0.3) : 0;
+    m.position.x = e.homeX + shake;
+    const idle = Math.sin(phase);
+    m.rotation.z = idle * (p.type === 'wallnut' ? 0.018 : 0.032);
+    m.position.y = e.homeY + Math.sin(phase * 1.7) * 0.012;
+    const head = m.userData.head || m.userData.face;
+    const attack = e.attackT > 0 ? 1 - e.attackT / 0.42 : 0;
+    let wind = 0, thrust = 0, settle = 0;
+    if (e.attackT > 0) {
+      if (attack < 0.28) wind = attack / 0.28;
+      else if (attack < 0.55) { wind = 1 - (attack - 0.28) / 0.27; thrust = (attack - 0.28) / 0.27; }
+      else { thrust = Math.max(0, 1 - (attack - 0.55) / 0.45); settle = Math.sin((attack - 0.55) / 0.45 * Math.PI); }
     }
-    if (p.type === 'sunflower' && e.model.userData.head) {
-      e.model.userData.head.rotation.y = Math.sin(game.time * 1.2 + id) * 0.3;
-      // 抛阳光动作：先后仰蓄力，再向前甩头把阳光抛出去
-      if (e.throwT > 0) {
-        e.throwT -= dt;
-        const t = 1 - Math.max(0, e.throwT) / 0.5;
-        e.model.userData.head.rotation.x = t < 0.4 ? -0.9 * (t / 0.4) : -0.9 + 1.5 * ((t - 0.4) / 0.6);
-        if (e.throwT <= 0) e.model.userData.head.rotation.x = 0;
+    if (head) {
+      head.rotation.y = (p.type === 'sunflower' || p.type === 'marigold') ? Math.sin(phase * 0.7) * 0.2 : Math.sin(phase * 0.45) * 0.035;
+      if (['peashooter','snowpea','cactus','starfruit'].includes(p.type)) {
+        head.position.z = (p.type === 'peashooter' || p.type === 'snowpea' ? -0.11 * wind + 0.17 * thrust : -0.05 * wind + 0.09 * thrust);
+        head.rotation.x = -0.16 * wind + 0.24 * thrust + settle * 0.06;
+        head.scale.set(1 + 0.08 * thrust, 1 - 0.04 * wind, 1 + 0.16 * thrust);
+      } else if (p.type === 'sunflower' || p.type === 'marigold') {
+        head.rotation.x = Math.sin(phase * 0.8) * 0.045 + 0.18 * thrust - 0.12 * wind;
+        head.rotation.z = idle * 0.035 + settle * 0.04;
+      } else {
+        head.rotation.z = idle * 0.045 + settle * 0.08;
       }
     }
+    if (p.type === 'sunflower' || p.type === 'marigold') {
+      const flowerFace = m.userData.head || m.userData.face;
+      if (flowerFace && e.throwT > 0) {
+        e.throwT = Math.max(0, e.throwT - dt);
+        const k = 1 - e.throwT / 0.5;
+        flowerFace.rotation.x = k < 0.42 ? -0.55 * (k / 0.42) : -0.55 + 0.9 * ((k - 0.42) / 0.58);
+      } else if (flowerFace && Math.abs(flowerFace.rotation.x) > 0.08) flowerFace.rotation.x *= 0.82;
+    }
     if (p.type === 'wallnut') {
-      // 损伤表现：血量越低整体越矮、慢慢沉进地里（用户指定要变矮，不用裂纹），下限0.05防归零穿模
       const r = Math.max(0.05, p.hp / p.maxHp);
-      e.model.scale.y = (e.base || 1) * r;
+      m.scale.y = (e.base || 1) * r;
     }
-    if (p.type === 'potatomine' && e.model.userData.setActivated) {
-      // 引信激活：收起尖刺、身体鼓起（一次性状态切换）
-      if (p.armed && !e.activated) { e.model.userData.setActivated(true); e.activated = true; }
+    if (p.type === 'potatomine' && m.userData.setActivated && p.armed && !e.activated) {
+      m.userData.setActivated(true); e.activated = true;
     }
-    if ((p.type === 'peashooter' || p.type === 'snowpea') && e.model.userData.head) {
-      // 开火后瞬间后坐：头部后缩回弹（fireT 刚清零时最明显）
-      const recoil = p.fireT < 0.15 ? 1 - p.fireT / 0.15 : 0;
-      e.model.userData.head.position.z = -0.16 * recoil;
-      e.model.userData.head.scale.setScalar(1 + 0.18 * recoil);
-    }
-    if (p.type === 'chomper' && e.model.userData.head) {
-      // 咀嚼：上下颚开合晃动（head 建模原点在 y=1.17，直接写回基准值）
-      const head = e.model.userData.head;
+    if (p.type === 'chomper' && m.userData.head) {
+      const jaw = m.userData.head;
       if (p.chewing > 0) {
-        head.rotation.z = Math.sin(game.time * 14) * 0.18;
-        head.position.y = 1.17 + Math.abs(Math.sin(game.time * 14)) * 0.05;
-        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(0.5 + Math.sin(game.time * 14) * 0.5);
+        const chew = Math.sin(t * 13 + e.idlePhase);
+        jaw.rotation.z = chew * 0.24;
+        jaw.position.y = 1.17 + Math.abs(chew) * 0.075;
+        if (m.userData.setMouthOpen) m.userData.setMouthOpen(0.5 + chew * 0.5);
       } else {
-        head.rotation.z *= 0.85;
-        head.position.y = 1.17;
-        if (e.model.userData.setMouthOpen) e.model.userData.setMouthOpen(0);
+        jaw.rotation.z = idle * 0.025;
+        jaw.position.y = 1.17 + Math.sin(phase) * 0.012;
+        if (m.userData.setMouthOpen) m.userData.setMouthOpen(0);
       }
     }
   }
-
   /* 僵尸动画 */
   for (const [id, e] of entities.zombies) {
     const z = e.data;
-    e.phase += dt * (z.eating ? 6 : 4);
-    if (e.attackT > 0) e.attackT -= dt;
+    e.phase += dt * (z.eating ? 6.5 : (z.type === 'football' || z.type === 'runner' ? 5.2 : 3.4));
+    if (e.attackT > 0) e.attackT = Math.max(0, e.attackT - dt);
+    if (e.hitT > 0) e.hitT = Math.max(0, e.hitT - dt);
     const m = e.model;
     if (e.flashT > 0) {
       e.flashT -= dt;
@@ -3366,9 +3379,18 @@ function animate() {
       const wr = (BATTLEFIELDS.pool.waterRows || []);
       if (wr.includes(z.row)) m.position.y = -0.3 + Math.abs(Math.sin(e.phase)) * 0.03;
     }
-    const swing = Math.sin(e.phase) * 0.5;
+    const swing = Math.sin(e.phase) * (z.eating ? 0.16 : 0.38);
     m.userData.legL.rotation.x = swing;
     m.userData.legR.rotation.x = -swing;
+    const hit = e.hitT > 0 ? Math.sin((1 - e.hitT / 0.24) * Math.PI) : 0;
+    const hitKick = e.hitT > 0 ? e.hitT / 0.24 : 0;
+    m.position.x += hit * 0.13 + hitKick * 0.045;
+    m.rotation.z = (z.eating ? 0 : Math.sin(e.phase * 0.42) * 0.035) - hit * 0.18;
+    m.rotation.x = hit * 0.08;
+    m.userData.head.rotation.x = Math.sin(e.phase * 0.55) * 0.035 + hit * 0.24;
+    m.userData.head.rotation.z = Math.sin(e.phase * 0.31) * 0.055 + hit * 0.12;
+    m.userData.armL.rotation.z = -0.25 + Math.sin(e.phase * 0.6) * 0.045;
+    m.userData.armR.rotation.z = 0.25 - Math.sin(e.phase * 0.6) * 0.045;
     if (z.eating) {
       // 啃食三段式：蓄力后仰(预备) → 猛扑咬下(夸张) → 压扁回弹(挤压拉伸+跟随)
       const chomp = Math.sin(e.phase * 2.2);
@@ -3392,14 +3414,12 @@ function animate() {
       const sq = lunge * 0.1 - wind * 0.03;
       m.scale.set(e.baseScale * (1 + sq * 0.5), e.baseScale * (1 - sq), e.baseScale * (1 + sq * 0.5));
     } else {
-      m.rotation.z = Math.sin(e.phase * 0.5) * 0.05;
-      m.userData.armL.rotation.x = Math.sin(e.phase * 0.7) * 0.18 - 0.08;
-      m.userData.armR.rotation.x = -Math.sin(e.phase * 0.7) * 0.18 - 0.08;
-      m.userData.armL.rotation.y = -0.12;
-      m.userData.armR.rotation.y = 0.12;
-      m.userData.head.rotation.x = 0;
-      m.userData.head.rotation.z = Math.sin(e.phase * 0.3) * 0.08;
-      m.scale.setScalar(e.baseScale);
+      const breathe = Math.sin(e.phase * 0.5);
+      m.userData.armL.rotation.x = Math.sin(e.phase * 0.62) * 0.14 - 0.12 - hit * 0.5;
+      m.userData.armR.rotation.x = -Math.sin(e.phase * 0.62 + 0.4) * 0.14 - 0.12 - hit * 0.42;
+      m.userData.armL.rotation.y = -0.12 - hit * 0.12;
+      m.userData.armR.rotation.y = 0.12 + hit * 0.12;
+      m.scale.set(e.baseScale * (1 - hit * 0.055), e.baseScale * (1 + hit * 0.075 + breathe * 0.012), e.baseScale * (1 - hit * 0.055));
     }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
     if (m.userData.setFlagRotation) m.userData.setFlagRotation(Math.sin(e.phase * 0.8) * 0.25);
