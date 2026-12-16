@@ -160,13 +160,16 @@
     font-size:14px; font-weight:800; text-align:center; white-space:nowrap;
     pointer-events:none; opacity:0; transition:opacity .25s;
   }
-  #tutorial-spot { position:fixed; z-index:15; pointer-events:none; border-radius:13px; box-shadow:0 0 0 9999px rgba(4,12,7,.72); display:none; transition:all .25s; }
-  #tutorial-tip {
-    position:fixed; z-index:16; top:calc(118px + var(--safe-top)); left:50%; transform:translateX(-50%);
-    max-width:86vw; padding:12px 18px; border:1px solid rgba(244,207,114,.7); border-radius:14px;
-    color:#fff7e4; background:rgba(20,39,28,.96); box-shadow:0 8px 26px rgba(0,0,0,.35);
-    font-size:15px; font-weight:800; line-height:1.6; text-align:center; display:none; pointer-events:none;
-  }
+  #tutorial-spot { position:fixed; z-index:15; pointer-events:none; border:3px solid #ffe36a; border-radius:15px; box-shadow:0 0 0 9999px rgba(4,12,7,.58),0 0 0 6px rgba(255,224,92,.25),0 0 28px 10px rgba(255,211,62,.95),inset 0 0 18px rgba(255,225,91,.3); display:none; transition:left .2s,top .2s,width .2s,height .2s; animation:tutorial-ring-pulse 1.2s ease-in-out infinite; }
+  @keyframes tutorial-ring-pulse { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.45)} }
+  #tutorial-tip { position:fixed; z-index:17; top:calc(112px + var(--safe-top)); left:50%; transform:translateX(-50%); width:min(430px,calc(100vw - 28px)); padding:13px 16px 14px; border:1px solid rgba(255,220,112,.9); border-radius:16px; color:#fff8e7; background:linear-gradient(145deg,rgba(22,48,33,.98),rgba(11,26,19,.98)); box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 22px rgba(255,204,74,.18); font-size:14px; font-weight:650; line-height:1.55; text-align:left; display:none; pointer-events:none; backdrop-filter:blur(10px); }
+  #tutorial-tip .tutorial-kicker { display:flex;justify-content:space-between;gap:10px;color:#ffdf83;font-size:11px;font-weight:900;letter-spacing:.05em;margin-bottom:8px; }
+  #tutorial-tip .tutorial-progress { display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 10px; }
+  #tutorial-tip .tutorial-progress i {height:5px;border-radius:8px;background:rgba(255,255,255,.16); }
+  #tutorial-tip .tutorial-progress i.done {background:linear-gradient(90deg,#ffe27a,#ffb52e);box-shadow:0 0 8px rgba(255,205,76,.6);}
+  #tutorial-tip strong {display:block;font-size:16px;color:#fff1c4;margin-bottom:4px;}
+  #tutorial-tip .tutorial-detail {color:#e2eadb;font-size:13px;}
+  #tutorial-tip .tutorial-action {display:inline-block;margin-top:9px;padding:6px 10px;border-radius:9px;background:rgba(255,218,106,.13);border:1px solid rgba(255,218,106,.35);color:#ffe9a8;font-size:12px;font-weight:800;}
   #tutorial-skip {
     position:fixed; z-index:16; top:calc(16px + var(--safe-top)); right:calc(18px + var(--safe-right));
     padding:8px 13px; border:1px solid rgba(255,255,255,.3); border-radius:999px;
@@ -534,7 +537,7 @@
     #btn-cam { bottom:calc(56px + var(--safe-bottom)); right:calc(9px + var(--safe-right)); width:38px; height:38px; border-radius:11px; font-size:16px; }
     #hint { bottom:calc(83px + var(--safe-bottom)); max-width:calc(100vw - 110px); white-space:normal; font-size:11px; padding:7px 11px; }
     #toast { bottom:calc(126px + var(--safe-bottom)); max-width:90vw; white-space:normal; font-size:12px; }
-    #tutorial-tip { top:calc(112px + var(--safe-top)); font-size:13px; }
+    #tutorial-tip { top:calc(112px + var(--safe-top)); width:calc(100vw - 22px); font-size:13px; padding:11px 12px; }
     #tutorial-skip { top:calc(10px + var(--safe-top)); right:calc(9px + var(--safe-right)); }
     .panel { justify-content:flex-start; padding-top:calc(30px + var(--safe-top)); gap:10px; }
     .panel::before { inset:7px; border-radius:16px; }
