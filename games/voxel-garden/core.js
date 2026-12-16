@@ -57,7 +57,17 @@ const ZOMBIES = {
   flag:      { name: '旗帜僵尸',   hp: 200,  speed: 0.32 },
   football:  { name: '橄榄球僵尸', hp: 1100, speed: 0.38 },
   giant:     { name: '巨人僵尸',   hp: 6000, speed: 0.16, crush: true },
-  miner: { name: '矿工僵尸', hp: 720, speed: 0.24 }, diver: { name: '潜水僵尸', hp: 900, speed: 0.23 }, dancer: { name: '舞王僵尸', hp: 1100, speed: 0.27 }, imp: { name: '小鬼僵尸', hp: 260, speed: 0.48 }, doctor: { name: '医生僵尸', hp: 850, speed: 0.19 }, shield: { name: '盾牌僵尸', hp: 1800, speed: 0.13 }, runner: { name: '疾跑僵尸', hp: 480, speed: 0.52 }, bomber: { name: '爆破僵尸', hp: 650, speed: 0.25 }, wizard: { name: '巫师僵尸', hp: 780, speed: 0.17 }, frost: { name: '寒霜僵尸', hp: 1250, speed: 0.15 },
+  miner: { name: '矿工僵尸', hp: 720, speed: 0.24 }, diver: { name: '潜水僵尸', hp: 900, speed: 0.23 }, dancer: { name: '舞王僵尸', hp: 1100, speed: 0.27 }, imp: { name: '小鬼僵尸', hp: 260, speed: 0.48 }, doctor: { name: '医生僵尸', hp: 850, speed: 0.19 }, shield: { name: '盾牌僵尸', hp: 1800, speed: 0.13 }, runner: { name: '疾跑僵尸', hp: 480, speed: 0.52 }, bomber: { name: '爆破僵尸', hp: 650, speed: 0.25 }, wizard: { name: '巫师僵尸', hp: 780, speed: 0.17 },
+  stone_colossus: { name: '磐石巨像', hp: 10500, speed: 0.105, boss: true, crush: true, armorMul: 0.72, scale: 1.42 },
+  inferno_lord: { name: '熔岩领主', hp: 9200, speed: 0.145, boss: true, crush: true, burnResist: 0.35, scale: 1.34 },
+  frost_king: { name: '极寒之王', hp: 11800, speed: 0.09, boss: true, crush: true, armorMul: 0.82, scale: 1.4 },
+  plague_shaman: { name: '疫病萨满', hp: 8600, speed: 0.13, boss: true, regen: 12, scale: 1.28 },
+  storm_captain: { name: '风暴统领', hp: 9800, speed: 0.17, boss: true, dashEvery: 7, dashSpeed: 2.2, scale: 1.32 },
+  iron_behemoth: { name: '钢铁巨兽', hp: 16000, speed: 0.075, boss: true, crush: true, armorMul: 0.55, scale: 1.48 },
+  phantom_knight: { name: '幽影骑士', hp: 10500, speed: 0.16, boss: true, dashEvery: 5, dashSpeed: 2.8, armorMul: 0.88, scale: 1.36 },
+  toxic_overlord: { name: '剧毒暴君', hp: 13200, speed: 0.11, boss: true, crush: true, regen: 7, scale: 1.43 },
+  warlord: { name: '战争督军', hp: 14500, speed: 0.145, boss: true, crush: true, dashEvery: 9, dashSpeed: 2.4, scale: 1.46 },
+  garden_destroyer: { name: '花园终结者', hp: 22000, speed: 0.095, boss: true, crush: true, armorMul: 0.68, regen: 10, scale: 1.55 },
 };
 
 /* 关卡配置表：每关是独立的一局，有自己的出怪表；新僵尸按关解锁（1普通/2路障/3普+路/4铁桶/5读报/6全兵种+旗帜大潮/7橄榄球/10巨人Boss）。
@@ -215,6 +225,16 @@ const ZOMBIE_DESC = {
   flag: '举旗带队冲锋的大潮先锋，跑得比普通僵尸快',
   football: '穿橄榄球装备的冲锋手，又快又硬，别让它贴近',
   giant: '扛着木桩的巨人Boss，一锤踩扁植物不啃食，大嘴花吞不下',
+  stone_colossus: '磐石巨像：重甲减伤，踩碎挡路植物，移动缓慢但极难击破',
+  inferno_lord: '熔岩领主：灼热核心，拥有高耐久并抵抗部分持续灼烧',
+  frost_king: '极寒之王：极厚冰甲，缓慢推进，正面火力难以击穿',
+  plague_shaman: '疫病萨满：持续恢复生命，必须集中火力快速压制',
+  storm_captain: '风暴统领：周期性爆发冲刺，快速突破防线',
+  iron_behemoth: '钢铁巨兽：超重装甲，受到的伤害大幅降低',
+  phantom_knight: '幽影骑士：频繁高速突进，并具有额外护甲',
+  toxic_overlord: '剧毒暴君：高耐久并持续恢复，能够踩碎植物',
+  warlord: '战争督军：重击植物并周期冲锋，兼具耐久与压迫性',
+  garden_destroyer: '花园终结者：最终首领，极高耐久、重甲与生命恢复',
   miner: '携带矿镐的突击者，移动较快', diver: '水路专精僵尸，耐久较高', dancer: '舞步轻快的精英僵尸', imp: '体型小、速度极快但脆弱', doctor: '身穿医疗服的高耐久僵尸', shield: '举着重型盾牌，正面防护极强', runner: '高速冲锋单位，必须尽早处理', bomber: '携带爆炸物的危险单位', wizard: '身披长袍的慢速精英', frost: '寒霜装甲单位，移动缓慢且难以击破',
 };
 
@@ -337,6 +357,7 @@ const LEVELS = [
 // 第11-20关：进阶战役。逐步增加波数、敌群规模与重甲/巨人压力。
 function buildAdvancedLevels() {
   const result = [];
+  const bossTypes = ['stone_colossus', 'inferno_lord', 'frost_king', 'plague_shaman', 'storm_captain', 'iron_behemoth', 'phantom_knight', 'toxic_overlord', 'warlord', 'garden_destroyer'];
   const pools = [
     ['normal', 'cone', 'bucket', 'newspaper', 'football', 'imp', 'runner'],
     ['normal', 'cone', 'bucket', 'newspaper', 'flag', 'football', 'miner', 'diver'],
@@ -355,8 +376,8 @@ function buildAdvancedLevels() {
       const zombies = [];
       for (let j = 0; j < count; j++) {
         let type = pool[(j * 3 + w + tier) % pool.length];
-        if (isFinal && n === 15 && j === 0) type = 'giant';
-        else if (isFinal && n === 20 && (j === 0 || j === Math.floor(count * 0.6))) type = 'giant';
+        if (isFinal && j === 0) type = bossTypes[n - 11];
+        else if (isFinal && n === 20 && j === Math.floor(count * 0.6)) type = 'giant';
         else if (tier >= 4 && j % 7 === 0) type = 'football';
         else if (tier >= 3 && j % 5 === 0) type = 'bucket';
         else if (tier >= 2 && j % 6 === 0) type = 'flag';
@@ -637,6 +658,8 @@ class Game {
       hp: Math.round(def.hp * dif.hpMul), maxHp: Math.round(def.hp * dif.hpMul),
       speed: def.speed * dif.speedMul, raging: false, eating: null, slowT: 0, freezeT: 0,
       paperHp: Math.round((def.paperHp || 0) * dif.hpMul),
+      armorMul: def.armorMul || 1, regen: def.regen || 0, dashEvery: def.dashEvery || 0,
+      dashSpeed: def.dashSpeed || 1, dashTimer: def.dashEvery || 0, dashT: 0,
     };
     /* 夜晚战场：概率从墓碑里钻出（原地出现，带钻出动画） */
     let fromGrave = false;
@@ -653,6 +676,7 @@ class Game {
 
   hurtZombie(z, dmg, slow, src) {
     if (z.hp <= 0) return;
+    dmg *= z.armorMul || 1;
     if (z.paperHp > 0) {
       z.paperHp -= dmg;
       if (z.paperHp <= 0) { z.raging = true; z.speed = ZOMBIES[z.type].rageSpeed * (this.diff.speedMul || 1); this.emit('zombieRage', { id: z.id }); }
@@ -970,12 +994,18 @@ class Game {
       if (z.slowT > 0) z.slowT -= dt;
       if (z.freezeT > 0) { z.freezeT -= dt; z.eating = null; continue; } // 冰冻定身：不动不啃
       if (z.burnT > 0) { z.burnT -= dt; if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.hurtZombie(z, 8, false, 'fireflower'); }
-      const spd = z.speed * (z.slowT > 0 ? slowF : 1);
+      if (z.regen > 0) z.hp = Math.min(z.maxHp, z.hp + z.regen * dt);
+      if (z.dashEvery > 0) {
+        z.dashTimer -= dt;
+        if (z.dashTimer <= 0 && z.dashT <= 0) { z.dashT = 1.25; z.dashTimer = z.dashEvery; }
+        if (z.dashT > 0) z.dashT = Math.max(0, z.dashT - dt);
+      }
+      const spd = z.speed * (z.slowT > 0 ? slowF : 1) * (z.dashT > 0 ? z.dashSpeed : 1);
       // 前方有植物则啃食
       const col = Math.floor(z.x - 0.25);
       const target = (col >= 0 && col < GRID_COLS) ? this.grid[z.row][col] : null;
       if (target && z.x - col < 0.75) {
-        if (z.type === 'giant') {
+        if (ZOMBIES[z.type].crush) {
           // 巨人僵尸踩扁植物：直接砸毁继续前进，不吃不啃
           target.hp = 0;
           this.emit('plantCrushed', { id: target.id, row: z.row, col });
