@@ -266,6 +266,16 @@
     display:grid; grid-template-columns:minmax(190px,245px) minmax(0,1fr);
     gap:clamp(14px,2vw,28px); align-items:stretch;
   }
+  .atlas-scroll {
+    min-width:0; min-height:0; height:100%; overflow-y:auto; overflow-x:hidden;
+    overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin; scrollbar-color:rgba(214,185,125,.65) rgba(8,20,16,.35);
+    border:1px solid rgba(222,194,137,.2); border-radius:20px;
+    background:rgba(8,20,16,.18); touch-action:pan-y;
+  }
+  .atlas-scroll::-webkit-scrollbar { width:9px; }
+  .atlas-scroll::-webkit-scrollbar-track { background:rgba(8,20,16,.25); border-radius:9px; }
+  .atlas-scroll::-webkit-scrollbar-thumb { background:rgba(214,185,125,.55); border:2px solid rgba(8,20,16,.25); border-radius:9px; }
   .atlas-sidebar {
     display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
     gap:15px; padding:clamp(18px,2.2vw,30px);
@@ -287,7 +297,7 @@
   .atlas-legend-mark.done { background:#83a977; border-color:#b4d19a; }
   .atlas-legend-mark.locked { background:#34463e; border-color:#617067; }
   #adventure-map {
-    position:relative; width:100%; min-height:350px; height:auto; max-height:58vh; aspect-ratio:16/9;
+    position:relative; width:100%; min-height:1500px; height:1500px; max-height:none; aspect-ratio:auto;
     margin:0; overflow:hidden; isolation:isolate;
     border:1px solid rgba(222,194,137,.43); border-radius:20px;
     background:
@@ -355,7 +365,8 @@
     #level-panel h1 { font-size:25px; letter-spacing:3px; }
     #level-panel h1::before { font-size:8px; letter-spacing:2px; }
     #adventure-sub { font-size:10px; }
-    .adventure-layout { width:100%; flex:0 0 auto; grid-template-columns:1fr; grid-template-rows:auto auto; gap:9px; }
+    .adventure-layout { width:100%; flex:1 1 auto; min-height:0; grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); gap:9px; }
+    .atlas-scroll { height:100%; min-height:0; border-radius:14px; }
     .atlas-sidebar { display:grid; grid-template-columns:1fr auto; align-content:center; gap:6px 12px; padding:10px 13px; border-radius:13px; }
     .atlas-kicker { grid-column:1/-1; font-size:8px; }
     .atlas-sidebar h2 { font-size:16px; }
@@ -363,14 +374,14 @@
     .atlas-progress { width:min(180px,40vw); grid-column:2; grid-row:2; margin:0; }
     .atlas-progress-head { font-size:9px; }
     .atlas-progress-track { margin-top:5px; height:4px; }
-    #adventure-map { width:100%; height:auto; min-height:225px; max-height:42vh; aspect-ratio:16/10; border-radius:14px; }
+    #adventure-map { width:100%; height:1320px; min-height:1320px; max-height:none; aspect-ratio:auto; border-radius:14px; }
     .map-node { width:38px; height:38px; }
     .map-node.current { width:48px; height:48px; }
     .map-node .node-caption { top:calc(100% + 4px); font-size:8px; padding:3px 5px; }
     #btn-levels-back { min-height:38px!important; }
   }
   @media (max-width: 420px) {
-    #adventure-map { min-height:225px; max-height:42vh; }
+    #adventure-map { height:1320px; min-height:1320px; max-height:none; }
     .map-node { width:32px; height:32px; }
     .map-node.current { width:42px; height:42px; }
     .map-node .node-index { font-size:12px; }
@@ -552,7 +563,6 @@
     #overlay h1 { font-size:31px; }
     #overlay #btn-start { min-height:48px; }
     #overlay #btn-levels, #overlay #btn-shop, #overlay #btn-ach, #overlay #btn-codex, #overlay #btn-garden { min-width:calc(50% - 18px); margin:3px 2px 0; }
-    #adventure-map { width:92vw; aspect-ratio:4/5; max-height:62vh; }
     #shop-list, #ach-list, #codex-list, #garden-list { max-height:42vh; }
     .shop-item, .ach-item, .codex-item, .garden-item { gap:9px; padding:9px; }
     .shop-buy, .garden-up { padding:8px 10px; font-size:11px; }
@@ -660,14 +670,16 @@
         <div class="atlas-legend-row"><i class="atlas-legend-mark locked"></i>尚未开放</div>
       </div>
     </aside>
-    <div id="adventure-map">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <polyline id="map-path-dim" points="" vector-effect="non-scaling-stroke" />
-        <polyline id="map-path-lit" points="" vector-effect="non-scaling-stroke" />
-      </svg>
-      <span class="map-deco home" aria-hidden="true">⌂</span>
-      <span class="map-deco boss" aria-hidden="true">♜</span>
-      <div id="map-nodes"></div>
+    <div class="atlas-scroll" id="atlas-scroll" aria-label="可上下滑动的冒险关卡地图">
+      <div id="adventure-map">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline id="map-path-dim" points="" vector-effect="non-scaling-stroke" />
+          <polyline id="map-path-lit" points="" vector-effect="non-scaling-stroke" />
+        </svg>
+        <span class="map-deco home" aria-hidden="true">⌂</span>
+        <span class="map-deco boss" aria-hidden="true">♜</span>
+        <div id="map-nodes"></div>
+      </div>
     </div>
   </div>
   <button id="btn-levels-back">返回主界面</button>
