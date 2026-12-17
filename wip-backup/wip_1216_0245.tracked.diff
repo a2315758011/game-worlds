@@ -1,0 +1,1642 @@
+diff --git a/games/asset-museum/CHANGELOG.md b/games/asset-museum/CHANGELOG.md
+index fbde091..c713fd5 100644
+--- a/games/asset-museum/CHANGELOG.md
++++ b/games/asset-museum/CHANGELOG.md
+@@ -1,3 +1,11 @@
++2026-12-14 | GPT-6 | 测试验收 | 补充二进制完整性证据：中央公开仓库 KinemIQ/Polyy/EvonX 共 65/65 个原始 GLB 文件存在、大小与 SHA-256 全部匹配 manifest；KinemIQ/Polyy 52/52 个 headless QA 副本的 animations/nodes/skins/accessors/bufferViews 与原始 GLB 结构一致。Rokoko 私有缓存 43/43 项（3 个原始 ZIP、5 个预览 GLB、35 个 ZIP 内 FBX）大小与 SHA-256 全部通过。
++2026-12-14 | GPT-6 | 测试验收 | 重新执行中央动作库完整 GLTFLoader + AnimationMixer 审计：KinemIQ 35/35（66 骨骼，独立动作文件与 mannequin 配对）、Polyy 80/80（16 角色 × 5 动作）、EvonX 12/12（24 骨骼）全部通过；EvonX 合并包额外 12/12 通过。所有动作轨道绑定完整且姿态变化。新增机器可读报告 game-assets/qa/2026-12-14-animation-import.json。
++2026-12-14 | GPT-6 | 许可与归档 | Rokoko 官方 Weapons、WalkCycles、Eric Jacobus 共 35 个 FBX 已在本机私有缓存完成重定向与 35/35 播放验证（23 骨骼、19 骨骼映射、30 FPS 导出）；因官方商业使用许可不等同于公开再分发许可，未上传 public game-assets，保留在 _private-assets/rokoko-motion-library-35，等待明确再分发授权或私有中央仓库方案。
++2026-12-13 | GPT-6 | 新内容 | 新增 EvonX Free 3D Animations：12 个独立 GLB、静态 24 骨骼参考人形、12 动作合并 GLB；使用官方页面内置程序化动作定义与 GLTFExporter 导出，CC0 1.0，非动捕。12 段中 7 个动作名与现有资源精确重复，新增精确动作名 5 个，另标注 5 个语义相近项；新增编号 3835-3847。
++2026-12-13 | GPT-6 | 测试验收 | EvonX 独立 GLB 12/12、合并包 12/12 通过博物馆 GLTFLoader + AnimationMixer 运行时播放；连同 KinemIQ 35/35、Polyy 80/80，主动作实例累计 127/127 通过，另有合并包重复测试 12/12 通过。WebGL 画面验收仍未完成，原因见 qa/2026-12-13-animation-import.json。
++2026-12-13 | GPT-6 | 测试验收 | Three.js r160 + 博物馆 GLTFLoader + AnimationMixer 实测 115/115 段通过：KinemIQ 35/35（66 骨骼、每段 67 轨道）与 Polyy 80/80（16 角色、每个 52 骨骼）；全部轨道绑定成功且姿态变化。WebGL 画面验收未完成：工作站浏览器桥接 fetch failed，独立 Edge headless 崩溃；详细报告 qa/2026-12-13-animation-import.json。
++2026-12-13 | GPT-6 | 新内容 | 中央动作素材库正式入库 Polyy.AI 僵尸包：16 个 CC0 GLB 角色、16 个 GIF 预览，每个角色 5 段动作；80 个角色动作实例归并为 5 种动作类型，52 骨骼、30 FPS。新增永久编号 3819-3834，展馆分类归入「动物·生物」，动作循环与单次攻击分别配置。
++2026-12-13 | GPT-6 | 优化 | KinemIQ 35 段 CC0 独立 GLB + 66 骨骼 mannequin 已入库，35 段均映射到既有 Quaternius UAL1/UAL2，新增去重动作数为 0。展馆新增 animation-only GLB 与 mannequin 配对加载，支持实际动作片段播放及双文件下载；同步更新中央仓库固定提交号，并修复缓存版本校验。
+ 2026-12-13 | 灵光 | 新内容 | 新增 3D 特效展区 65 件：从公开仓库采集三套 CC0 特效素材镜像入 game-assets vfx/——Blender 25 式特效（flamming，40 张 6×5 翻页图集，爆炸/火焰/光环/冲击波，20/30 帧自动播放）、Kenney Particle Pack（96 张粒子贴图精选 12 张）、Public Domain Alphas（OwlishMedia，181 张 2048px 降采样 768px，精选 12 张，广告牌+加色呼吸光效）、holokat 3D 世界特效 2 张；特效展台橙色光环，信息卡显示帧数与许可，下载按钮改「下载贴图」；素材源提交号升至 18b09d0，展品总数 513→578
+ 2026-12-13 | 灵光 | 新内容 | 僵尸主题扩充：僵尸启示录套件补齐 4 只僵尸（9-16 段动画）与载具/武器/末日街道道具（共 60 件），墓地套件补齐 86 件场景模型与角色贴图（共 91 件）；素材取货提交号更新至 21280a3
+ 2026-12-13 | 灵光 | 新内容 | 新增 17 件子弹与投掷物展品：Kenney 官方包精选——塔防子弹/炮弹/箭矢/巨石弹、泡沫弹×4、手雷×2、弹匣×2、平台箭矢×2、炸弹、迷你弓箭/弓，全部 CC0 镜像入库 game-assets（packs/kenney-projectiles，约 0.17 MB，逐件记录来源页与 SHA-256，编号 497-513）；素材源提交号切至 c18bbdd，大厅入口 v8→v9
+@@ -31,3 +39,5 @@
+ 2026-12-13 | 灵光 | 修复 | v26 修复 attachModel 内引用未定义变量 z（v23 面向中心改动）导致所有模型加载抛 ReferenceError 全不上架；改用 ex.pos 计算；入口 v25→v26 强制刷新
+ 2026-12-13 | 灵光 | 上新 | 新增6个Kenney建造/机关包518件（模块化建筑108、城堡攻城76、地牢39、工厂机关143、海盗72、生存80），编号919-1436；素材源推进至 game-assets 122106e；入口 v26→v27 强制刷新
+ 2026-12-13 | 灵光 | 修复 | packs/index.json 补录6个新包（此前漏改致新展品不进馆）；素材源推进至 game-assets f02e61020d1c57d620ca10b059b9d0ecf6b666b6
++2026-12-13 | 灵光 | 上新 | 【补记】三批素材博物馆上新：v28修仙主题包85件（素材源31b93f3）、v29战争素材978件（武器库/装甲纵队/大逃杀小镇/导弹发射井/战壕/机甲机库/坦克机甲/生存装备/科幻枪/战斗音效/枪口火焰，素材源pin 9a5b27b）、v30修仙补遗24件（素材源a70b519）
++2026-12-13 | jiaming | 新内容 | 【补记】接入 KinemIQ Polyy 与 EvonX 动画资产：新增独立 KinemIQ 剪辑加载与新僵尸包，115 条动画运行时播放验证通过，EvonX 12 剪辑与 bundle 播放证据入库，展品达 643 件；素材源 pin 同步更新
+diff --git a/games/asset-museum/GAME.md b/games/asset-museum/GAME.md
+index 8842f22..1af0c28 100644
+--- a/games/asset-museum/GAME.md
++++ b/games/asset-museum/GAME.md
+@@ -1,11 +1,14 @@
+ # 素材博物馆 现状卡
+ 
+ - 定位：素材中央仓库 game-assets 的游戏式展示入口，也是「游戏接入中央仓库」的第一个示范。
+-- 当前状态：3D 展馆从中央仓库 packs/index.json 动态读取展品；目前 578 件展品（含 65 件特效展区），每件带永久编号（asset_id，悬浮编号牌+信息卡标题），按多环展厅布局自动扩圈，模型限流加载，支持键盘/摇杆移动、拖动转视角、滚轮缩放。
+-- 当前维护成果：2026-12-13 全馆素材编号：412 件展品分配永久编号（game-assets packs/registry.json 有总表），展品上方悬浮 #编号牌，信息卡显示「#编号 · 名称」；对 AI 说编号即可指定素材。
++- 当前状态：3D 展馆从中央仓库 packs/index.json 动态读取展品；目前 643 件展品（含 65 件特效展区），每件带永久编号（asset_id，悬浮编号牌+信息卡标题），按多环展厅布局自动扩圈，模型限流加载，支持键盘/摇杆移动、拖动转视角、滚轮缩放。
++- 当前维护成果：2026-12-13 全馆素材编号：game-assets packs/registry.json 已有 3847 条唯一编号；本轮新增 KinemIQ/Polyy/EvonX 编号 3783–3847，展品上方悬浮 #编号牌，信息卡显示「#编号 · 名称」；对 AI 说编号即可指定素材。
++- 当前维护成果：2026-12-13 新增 KinemIQ Free Game Animations：35 个独立 CC0 GLB 动作文件 + 1 个 66 骨骼 mannequin；35 段全部与已入库 Quaternius UAL1/UAL2 动作重复，作为独立导入格式镜像，新增去重动作数为 0；展馆已增加 animation-only clip 与 mannequin 配对播放逻辑。
++- 当前维护成果：2026-12-13 新增 EvonX Free 3D Animations：12 个独立 GLB、1 个静态参考人形、1 个包含全部 12 段的合并 GLB；24 骨骼、30 FPS 名义采样、程序化关键帧（非动捕）。与现有动作库 7 个名称精确重复，新增精确动作名称 5 个；另将 5 个语义相近项标注为变体，不隐瞒重复关系。
++- 当前维护成果：2026-12-13 新增 Polyy.AI 僵尸包：16 个 CC0 角色 GLB、16 个动态 GIF 预览，每个角色 5 段动作（80 个角色动作实例、5 种动作类型），52 骨骼、30 FPS；Idle/Shamble/Drag/Reach 循环两轮，Attack 单次播放。
+ - 当前维护成果：2026-12-13 新增翅膀主题包 25 件（巨龙/飞龙多姿态、猛禽、天鹅、渡鸦、翼龙、蝙蝠、帝王蝶、天马、天使、炽天使、狮鹫、鲼类），二进制已镜像入 game-assets（5.16 MB）。
+ - 当前维护成果：2026-12-13 新增子弹与投掷物包 17 件（Kenney 官方包精选：塔防子弹/炮弹/箭矢/巨石弹、泡沫弹×4、手雷×2、弹匣×2、平台箭矢×2、炸弹、迷你弓箭/弓），二进制已镜像入 game-assets（约 0.17 MB，编号 497-513）。
+ - 当前维护成果：2026-12-13 新增 3D 特效展区 65 件（Blender 25 式翻页特效图集 40 张、Kenney 粒子贴图 12 张、Public Domain Alphas 光效贴图 12 张、holokat 3D 世界特效 2 张；翻页动画自动播放、静态贴图广告牌+加色光效呼吸，展台橙色光环），素材已镜像入 game-assets vfx/。
+ - 当前维护成果：2026-12-13 新增环球建筑包 30 栋（3DAssets.dev buildings 分类精选：奇幻城镇、中世纪村落、日式城下町、中式宫殿园林、韩屋、希腊海岛、运河小镇、维京、西部、丛林神庙、雪村、渔港、月球基地），二进制已镜像入 game-assets（17 MB）。
+ - 别动什么：vendor/ 与 utils/ 与 game-assets 仓库同源，更新引擎时两处一起换；展品内容只由 game-assets 的 packs/ 决定。
+-- 技术要点：GitHub raw 固定提交号 18b09d0 为主路，jsDelivr 为兜底；Draco 解码器在 vendor/draco；展品自动演示逻辑在 index.html 的 activate/showAction；manifest.items[].file 指向中央仓库 GLB，sourceUrl 保留原始来源页；编号总表 packs/registry.json。
++- 技术要点：GitHub raw 固定提交号 5cce6f3f129c9719ec06c742ecf54f10c8e79c39 为主路，jsDelivr 为兜底；Draco 解码器在 vendor/draco；展品自动演示逻辑在 index.html 的 activate/showAction；manifest.items[].file 指向中央仓库 GLB，sourceUrl 保留原始来源页；编号总表 packs/registry.json。KinemIQ 的 animationOnly GLB 通过 referenceModelFile/Size 与 66 骨骼 mannequin 配对播放，信息卡提供动作文件和参考角色双下载；Polyy 动作按 loopingAnims/oneShotAnims 控制循环与单次攻击；EvonX 12 段使用官方程序化动作定义导出，24 骨骼、30 FPS名义采样，7 个精确重名、5 个新增动作名。Three.js r160 + 博物馆 GLTFLoader/AnimationMixer 独立复测：公开仓库动作 127/127 通过（KinemIQ 35/35、Polyy 80/80、EvonX 12/12），EvonX 合并包额外 12/12 通过；另有本地私有 Rokoko 35/35 通过（5 个预览 GLB、23 骨骼、19 骨骼映射、69/69 轨道绑定）。公开仓库与本地私有资源合计 162/162 段独立动作测试通过，全部轨道绑定且骨骼姿态发生变化；公开仓库 65/65 个原始 GLB 的 SHA-256/文件大小与 manifest 一致，52/52 个无材质 QA 副本的节点/骨架/动画/访问器结构与原始 GLB 完全一致；Rokoko 本地私有缓存的 43 项（3 ZIP + 5 预览 GLB + 35 ZIP 内 FBX）大小和 SHA-256 全部通过。Rokoko 因公开再分发权未确认而不上传 public game-assets；素材博物馆当前 index.html 的 27,273 字节模块脚本 Node 语法检查通过；其固定 game-assets 提交号 5cce6f3 包含完整 45 个资源包索引，KinemIQ/Polyy/EvonX 三包均在该固定版本中。WebGL 画面截图验收与 Cocos 引擎验收尚未完成。详见 game-assets/qa/2026-12-14-animation-import.json 及本机私有 checkpoint。
+diff --git a/games/asset-museum/index.html b/games/asset-museum/index.html
+index 8103c95..dd65582 100644
+--- a/games/asset-museum/index.html
++++ b/games/asset-museum/index.html
+@@ -47,7 +47,7 @@
+ <div id="load"><h1>素材博物馆</h1><p>game-assets 中央仓库 · 走近展品自动演示</p><div id="bar"><div id="barIn"></div></div><div id="pct">准备中…</div></div>
+ <div id="title">素材博物馆<small id="sub">加载中…</small></div>
+ <div id="fs">⛶</div>
+-<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cUse" class="primary" hidden>变身</a><a id="cCast" class="primary" hidden>释放技能</a><a id="cDownload" target="_blank" rel="noopener noreferrer">下载 GLB</a></div></div>
++<div id="card"><h3 id="cName"></h3><div class="meta" id="cMeta"></div><div class="anims" id="cAnims"></div><div class="actions"><a id="cSource" target="_blank" rel="noopener noreferrer" hidden>来源与详情</a><a id="cUse" class="primary" hidden>变身</a><a id="cCast" class="primary" hidden>释放技能</a><a id="cDownload" target="_blank" rel="noopener noreferrer">下载 GLB</a><a id="cDownloadRig" target="_blank" rel="noopener noreferrer" hidden>下载参考角色</a></div></div>
+ <div id="stick"><div id="nub"></div></div>
+ <div id="hint">WASD 走动，按住屏幕拖动转视角，滚轮缩放<br>手机：左下摇杆移动，其余区域拖动转视角</div>
+ 
+@@ -59,9 +59,9 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
+ import { clone as skeletonClone } from './utils/SkeletonUtils.js';
+ 
+ const $=id=>document.getElementById(id);
+-// 素材统一从 game-assets 中央仓库取：jsDelivr 主路，GitHub 原始地址兜底
+-const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/a70b51941746c35c7853b391c6e278fdba6bc8ad';
+-const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@9a5b27b3d9178da48d1e41e77c0939c5374f99e0';
++// 素材统一从 game-assets 中央仓库取：GitHub raw 主路，jsDelivr 兜底
++const ASSET_BASE='https://raw.githubusercontent.com/a2315758011/game-assets/5cce6f3f129c9719ec06c742ecf54f10c8e79c39';
++const ASSET_FALLBACK='https://cdn.jsdelivr.net/gh/a2315758011/game-assets@5cce6f3f129c9719ec06c742ecf54f10c8e79c39';
+ async function fetchAsset(path){
+   try{const r=await fetch(ASSET_BASE+'/'+path);if(r.ok)return r;throw 0;}catch(e){return fetch(ASSET_FALLBACK+'/'+path);}
+ }
+@@ -80,7 +80,7 @@ async function fetchCached(path,expectedSize){
+       const hit=await c.match(key);
+       if(hit){
+         const sz=+hit.headers.get('x-museum-size')||0;
+-        const ok=expectedSize?sz===expectedSize:(sz>0&&hit.headers.get('x-museum-src')===COMMIT);
++        const ok=sz>0&&(!expectedSize||sz===expectedSize)&&hit.headers.get('x-museum-src')===COMMIT;
+         if(ok)return hit;
+         try{c.delete(key);}catch(e){}
+       }
+@@ -192,9 +192,9 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
+   const GROUPS=['全部','人物','动物·生物','建筑','机关·陷阱','武器·载具','特效','其他'];
+   const groupOf=it=>{
+     if(it._vfxDir)return'特效';
+-    const k=it.kind||it.category||'';
+-    if(/角色|人物|镇民/.test(k))return'人物';
++    const k=[it.kind,it.category].filter(Boolean).join(' ');
+     if(/宠物|动物|飞禽|水生|昆虫|古生物|怪物|僵尸/.test(k))return'动物·生物';
++    if(/角色|人物|镇民|骨架|人形/.test(k))return'人物';
+     if(/quaternius-(ultimate-monsters|monster-pack-2|dinosaur-pack)/.test(it._dir||''))return'动物·生物';
+     if(/建筑|城市|村落|聚落|园林|街市|石城|城下町|港湾|雪村|渔港|基地|长屋|[镇村]/.test(k))return'建筑';
+     if(/机关|陷阱|塔防/.test(k))return'机关·陷阱';
+@@ -355,8 +355,21 @@ fetchAsset('packs/index.json').then(r=>r.json()).then(async packIds=>{
+     const key=`${ex._dir}/${ex.file}`;
+     const cached=cacheModels.get(key);
+     if(cached){attachModel(ex,cached.scene,cached.clips,x,myGen);done++;updateSub();return Promise.resolve();}
++    if(ex.animationOnly){
++      const modelKey=`${ex._dir}/${ex.referenceModelFile}`;
++      const modelCached=cacheModels.get(modelKey);
++      const modelLoad=modelCached?Promise.resolve(modelCached):loadGLB(`packs/${ex._dir}/${ex.referenceModelFile}`,ex.referenceModelSize).then(gltf=>{
++        const value={scene:gltf.scene,clips:[]};cacheModels.set(modelKey,value);return value;
++      });
++      const clipLoad=loadGLB(`packs/${ex._dir}/${ex.file}`,ex.fileSize);
++      return Promise.all([modelLoad,clipLoad]).then(([base,clipGltf])=>{
++        if(!clipGltf.animations.length)throw new Error('animation-only GLB has no animation clip');
++        const value={scene:base.scene,clips:clipGltf.animations};
++        cacheModels.set(key,value);
++        attachModel(ex,value.scene,value.clips,x,myGen);
++      }).finally(()=>{if(myGen===gen){done++;updateSub();}});
++    }
+     const src=ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`;
+-    const fallback=ex.url?null:`${ASSET_FALLBACK}/packs/${ex._dir}/${ex.file}`;
+     const load=ex.url?loader.loadAsync(src):loadGLB(`packs/${ex._dir}/${ex.file}`,ex.fileSize);
+     return load.then(gltf=>{
+       cacheModels.set(key,{scene:gltf.scene,clips:gltf.animations});
+@@ -427,7 +440,9 @@ function activate(ex){
+   $('cAnims').textContent=ex.actions.length?('动作 '+ex.actions.length+' 段'):(ex._vfx?`翻页动画 ${ex._vfx.frames} 帧`:(ex._vfxDir?'特效贴图':'静态模型'));
+   const modelUrl=ex._vfxDir?`${ASSET_BASE}/vfx/${ex._vfxDir}/${ex.file}`:(ex.url||`${ASSET_BASE}/packs/${ex._dir}/${ex.file}`);
+   const sourceLink=$('cSource');sourceLink.hidden=!ex.sourceUrl;if(ex.sourceUrl)sourceLink.href=ex.sourceUrl;
+-  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;downloadLink.textContent=ex._vfxDir?'下载贴图':'下载 GLB';
++  const downloadLink=$('cDownload');downloadLink.href=ex.downloadUrl||modelUrl;downloadLink.textContent=ex._vfxDir?'下载贴图':(ex.animationOnly?'下载动作 GLB':'下载 GLB');
++  const rigLink=$('cDownloadRig');rigLink.hidden=!ex.animationOnly;
++  if(ex.animationOnly){rigLink.href=`${ASSET_BASE}/packs/${ex._dir}/${ex.referenceModelFile}`;rigLink.textContent='下载参考角色';}
+   // 模型展品给「变身」按钮，特效展品给「释放技能」按钮
+   const useBtn=$('cUse'),castBtn=$('cCast');
+   if(ex._vfxDir){useBtn.hidden=true;castBtn.hidden=false;}
+@@ -439,9 +454,11 @@ function activate(ex){
+ }
+ function showAction(ex){
+   const act=ex.actions[ex.idx];
+-  act.reset().setLoop(THREE.LoopOnce).clampWhenFinished=true;
+-  act.play();
+   const clipName=act.getClip().name;
++  const isLoop=Array.isArray(ex.loopingAnims)&&ex.loopingAnims.includes(clipName);
++  act.reset().setLoop(isLoop?THREE.LoopRepeat:THREE.LoopOnce,isLoop?2:1);
++  act.clampWhenFinished=true;
++  act.play();
+   if(ex.soundOn&&clipName.includes(ex.soundOn.split('|').pop()))play(ex.sound,.7);
+   act.getMixer().addEventListener('finished',onFinish);
+   function onFinish(e){
+diff --git a/games/procedural-3d/CHANGELOG.md b/games/procedural-3d/CHANGELOG.md
+index e8aefd4..16597f4 100644
+--- a/games/procedural-3d/CHANGELOG.md
++++ b/games/procedural-3d/CHANGELOG.md
+@@ -4,6 +4,8 @@
+ > 一行格式：`日期 | 谁改的 | 分类 | 一句话说清改了什么`
+ > 分类只有四个：玩法、bug修复、美术风格、新内容。想看玩法就只看玩法，按第四列筛选即可。
+ 
++2026-12-13 | GPT-6 | bug修复 | 进入世界恢复地图时，玩家官方/UGC GLB 模型按玩家当前位置动态排序，附近模型优先读取、下载、解析和显示；桌面最多2路、触屏1路并发，远处模型后台补齐，已拆除对象跳过加载。
++
+ 2026-12-10 | 灵光 | 玩法 | 首屏瘦身：14个非关键功能包（emotes/ambience/quick-fun/weather-plus/economy/quests/eggs/share/filters/story/explore/creatures/soundpack/settings-center）改为进入世界后1200ms起每150ms错峰延后加载，__deferImport返回Promise保持.then/.catch链语义，关键路径（feedback/combat/asset-store/trystero）不动；首屏即时竞争减约170KB原始/63KB gzip；单测1658全绿+8组E2E全过（提交号见git log)
+ 2026-12-09 | 灵光 | bug修复 | toast同拍排队显示：多条提示同拍触发时依次错开显示不再互相覆盖（稀有采集奖励不再被隐藏成就提示顶掉），重发走直通防死循环（提交号见git log)
+ 2026-12-08 | 灵光 | 美术风格 | 美术线第11轮密林古树：密林中心(-24,-24)建粗干三层树冠+根部裸石的巨树地标，区域主题化三地标（牌坊/石阵/古树）收齐，纯装饰不进pickables（提交号见git log)
+diff --git a/games/procedural-3d/GAME.md b/games/procedural-3d/GAME.md
+index bb1e953..d73ffbf 100644
+--- a/games/procedural-3d/GAME.md
++++ b/games/procedural-3d/GAME.md
+@@ -3,5 +3,5 @@
+ > 任何 AI 动手改这个游戏前，先读完本卡再动；改完顺手更新「现在谁在改什么」。
+ 
+ - **这游戏是啥**：代码凭空“长”出的 3D 世界：WASD 走动、拖动转视角，能加树木岩石小屋，带背包/商店/皮肤与联机。
+-- **现在谁在改什么**：灵光后台迭代轮（每小时）200条玩法清单已于136轮全清单收口；美术线第1-11轮均已上线（粒子/炊烟/积云/云影/云影贴地在 dlc/weather-plus.js，第6轮近景草簇碎石、第7轮全岛四色野花点缀层、第8轮全岛指路牌、第9轮村口牌坊、第10轮岩场石阵、第11轮密林古树在 index.html），近中远三层+近景地面+色彩点缀+引导标识+区域主题化三地标（牌坊/石阵/古树）收齐；12-09 toast改同拍排队依次显示（index.html toast函数忙期调度，多条提示不再互相覆盖）；12-09 Blender工坊角色上线：官方资源包「AI工坊·战士与噬黯兽」（assets/packs/blender-heroes/），放置链路支持骨骼动画（SkeletonUtils克隆+AnimationMixer自动播放待机，asset-store.js+index.html一行驱动）；顺延项已整理成复盘待用户拍板（防御塔升级/陷阱联动/新手引导组可低成本解冻）；12-10 首屏瘦身：14个非关键功能包延后错峰加载（index.html __deferImport调度器，进世界后1200ms起每150ms一个），首屏即时竞争减约170KB原始/63KB gzip；改前仍先确认工作区干净（2026-12-10 11:30）。
++- **现在谁在改什么**：灵光后台迭代轮（每小时）200条玩法清单已于136轮全清单收口；美术线第1-11轮均已上线（粒子/炊烟/积云/云影/云影贴地在 dlc/weather-plus.js，第6轮近景草簇碎石、第7轮全岛四色野花点缀层、第8轮全岛指路牌、第9轮村口牌坊、第10轮岩场石阵、第11轮密林古树在 index.html），近中远三层+近景地面+色彩点缀+引导标识+区域主题化三地标（牌坊/石阵/古树）收齐；12-09 toast改同拍排队依次显示（index.html toast函数忙期调度，多条提示不再互相覆盖）；12-09 Blender工坊角色上线：官方资源包「AI工坊·战士与噬黯兽」（assets/packs/blender-heroes/），放置链路支持骨骼动画（SkeletonUtils克隆+AnimationMixer自动播放待机，asset-store.js+index.html一行驱动）；顺延项已整理成复盘待用户拍板（防御塔升级/陷阱联动/新手引导组可低成本解冻）；12-10 首屏瘦身：14个非关键功能包延后错峰加载（index.html __deferImport调度器，进世界后1200ms起每150ms一个），首屏即时竞争减约170KB原始/63KB gzip；改前仍先确认工作区干净（2026-12-10 11:30）；12-13 GLB 模型加载改为以玩家位置为中心动态排队，先显示附近模型，远处后台补齐。
+ - **别动什么**：创造模式开关与放置拦截逻辑（df2a722）勿随意改动；提示（toast）位置固定顶部居中（top:64px、z-index:999），用户指定，不得自作主张改。
+diff --git a/games/procedural-3d/dlc/asset-store.js b/games/procedural-3d/dlc/asset-store.js
+index f0d7b5d..bcb233e 100644
+--- a/games/procedural-3d/dlc/asset-store.js
++++ b/games/procedural-3d/dlc/asset-store.js
+@@ -5,8 +5,31 @@
+ // 放置：kind='u:'+assetId，地图存档（kind|x|z 字符串）天然兼容，恢复地图时自动重载
+ // 由 index.html 在启动时动态引入；makePlaced 在模块就绪前不可用，netPlace 有兜底
+ 
+-let ctx = null; // {THREE, world, pickables, groundY, toast}
+-export function initAssetStore(c) { ctx = c; }
++let ctx = null; // {THREE, world, pickables, groundY, toast, getPlayerPosition}
++let modelLoadQueue = null, modelLoadQueueP = null;
++function ensureModelLoadQueue() {
++  if (modelLoadQueue) return Promise.resolve(modelLoadQueue);
++  if (!modelLoadQueueP) {
++    modelLoadQueueP = import('./model-streaming-queue.mjs').then(({ ModelStreamingQueue }) => {
++      const touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
++      modelLoadQueue = new ModelStreamingQueue({
++        getPlayerPosition: () => {
++          try { return ctx && typeof ctx.getPlayerPosition === 'function' ? ctx.getPlayerPosition() : { x: 0, z: 0 }; }
++          catch (_) { return { x: 0, z: 0 }; }
++        },
++        concurrency: touch ? 1 : 2,
++        batchDelayMs: 48,
++        resortIntervalMs: 120
++      });
++      return modelLoadQueue;
++    }).catch(e => { modelLoadQueueP = null; throw e; });
++  }
++  return modelLoadQueueP;
++}
++export function initAssetStore(c) {
++  ctx = c;
++  ensureModelLoadQueue().catch(e => console.warn('模型优先加载队列初始化失败', e));
++}
+ const T = () => ctx.THREE;
+ 
+ // ---------- 骨骼模型克隆与动画（2026-12-09：带皮肤的 GLB 用 SkeletonUtils 克隆防蒙皮错乱，放置后自动播放动画） ----------
+@@ -53,6 +76,7 @@ function getLoader() {
+ const glbCache = new Map(); // assetId -> Promise<glb>
+ // 下载进度小浮条：显示实时速度与已下载量
+ let dlPill = null;
++let activeModelDownloads = 0;
+ function dlPillShow(txt) {
+   if (!dlPill) {
+     dlPill = document.createElement('div');
+@@ -65,23 +89,28 @@ function dlPillShow(txt) {
+ function dlPillHide() { if (dlPill) dlPill.style.display = 'none'; }
+ const fmtB = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+ async function fetchWithSpeed(path) {
+-  const r = await fetch(path);
+-  if (!r.ok) throw new Error('资源文件缺失');
+-  if (!r.body) return await r.arrayBuffer();
+-  const total = +(r.headers.get('content-length') || 0);
+-  const reader = r.body.getReader();
+-  const chunks = []; let got = 0; const t0 = performance.now();
++  activeModelDownloads++;
+   try {
++    const r = await fetch(path);
++    if (!r.ok) throw new Error('资源文件缺失');
++    if (!r.body) return await r.arrayBuffer();
++    const total = +(r.headers.get('content-length') || 0);
++    const reader = r.body.getReader();
++    const chunks = []; let got = 0; const t0 = performance.now();
+     for (;;) {
+       const { done, value } = await reader.read();
+       if (done) break;
+       chunks.push(value); got += value.length;
+-      const sp = got / ((performance.now() - t0) / 1000);
++      const sp = got / Math.max(.001, (performance.now() - t0) / 1000);
+       const spd = sp >= 1048576 ? (sp / 1048576).toFixed(1) + ' MB/s' : Math.round(sp / 1024) + ' KB/s';
+-      dlPillShow('下载中… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
++      dlPillShow('附近模型下载中（' + activeModelDownloads + '个）… ' + fmtB(got) + (total ? ' / ' + fmtB(total) : '') + ' · ' + spd);
+     }
+-  } finally { dlPillHide(); } // 失败/中断也要收起浮条，否则永远留在屏幕上
+-  return await new Blob(chunks).arrayBuffer();
++    return await new Blob(chunks).arrayBuffer();
++  } finally {
++    activeModelDownloads = Math.max(0, activeModelDownloads - 1);
++    if (activeModelDownloads) dlPillShow('附近模型下载中（' + activeModelDownloads + '个）…');
++    else dlPillHide();
++  }
+ }
+ async function loadAssetGlb(rec) {
+   if (glbCache.has(rec.id)) return glbCache.get(rec.id);
+@@ -120,38 +149,50 @@ function fitModel(root, target) {
+ 
+ // ---------- 放置（netPlace/placeAt 调用，同步返回占位组，模型异步挂载） ----------
+ let phGeo = null, phMat = null; // 占位块共享几何体/材质（标记 shared，不随放置/拆除反复建删）
++async function loadPlacedModel(job) {
++  const g = job.group;
++  if (!g.parent) return null;
++  const rec = await bGet(job.id);
++  if (!rec || !g.parent) return null;
++  const glb = await loadAssetGlb(rec);
++  if (!g.parent) return null;
++  // 带骨骼/动画的模型必须用 SkeletonUtils 克隆（clone(true) 会共享原骨架导致蒙皮错乱）
++  let hasSk = !!(glb.animations && glb.animations.length);
++  if (!hasSk) glb.scene.traverse(n => { if (n.isSkinnedMesh) hasSk = true; });
++  const root = hasSk ? await getSkClone().then(fn => fn(glb.scene)) : glb.scene.clone(true);
++  if (!g.parent) return null; // 加载期间对象可能已被清空/拆除
++  fitModel(root, rec.src && rec.src.scale);
++  root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; });
++  g.add(root);
++  if (glb.animations && glb.animations.length) {
++    try {
++      const mixer = new (T().AnimationMixer)(root);
++      const clip = glb.animations.find(a => /idle|待机/i.test(a.name)) || glb.animations[0];
++      mixer.clipAction(clip).play();
++      mixer.__gwG = g;
++      mixers.push(mixer);
++    } catch (e) { console.warn('放置动画启动失败', e); }
++  }
++  const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
++  return root;
++}
++
+ export function makePlaced(kind, x, z) {
+   const g = new (T().Group)();
+   g.position.set(x, ctx.groundY ? ctx.groundY(x, z) : 0, z);
+   g.userData.kind = kind; g.userData.dynamic = true;
+-  // 占位块：模型加载前可见可选中，加载成功后隐藏；加载失败保留（可选中拆除）
++  // 占位块立即显示；附近真实模型优先加载，远处继续排队
+   if (!phGeo) { phGeo = new (T().BoxGeometry)(.7, .7, .7); phGeo.userData.shared = true; phMat = new (T().MeshBasicMaterial)({ color: 0x9ecbff, transparent: true, opacity: .35 }); phMat.userData.shared = true; }
+   const ph = new (T().Mesh)(phGeo, phMat);
+   ph.name = 'bpPlaceholder'; ph.position.y = .35; g.add(ph);
+   ctx.world.add(g); ctx.pickables.push(g);
+-  const id = kind.slice(2);
+-  bGet(id).then(rec => {
+-    if (!rec) return;
+-    return loadAssetGlb(rec).then(async glb => {
+-      // 带骨骼/动画的模型必须用 SkeletonUtils 克隆（clone(true) 会共享原骨架导致蒙皮错乱）
+-      let hasSk = !!(glb.animations && glb.animations.length);
+-      if (!hasSk) glb.scene.traverse(n => { if (n.isSkinnedMesh) hasSk = true; });
+-      const root = hasSk ? await getSkClone().then(fn => fn(glb.scene)) : glb.scene.clone(true);
+-      fitModel(root, rec.src && rec.src.scale);
+-      root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; }); // 克隆与 glbCache 共享几何体，标记防拆除/重建世界时误释放
+-      g.add(root);
+-      if (glb.animations && glb.animations.length) { // 自动播放：优先 Idle/待机，否则第一套
+-        try {
+-          const mixer = new (T().AnimationMixer)(root);
+-          const clip = glb.animations.find(a => /idle|待机/i.test(a.name)) || glb.animations[0];
+-          mixer.clipAction(clip).play();
+-          mixer.__gwG = g;
+-          mixers.push(mixer);
+-        } catch (e) { console.warn('放置动画启动失败', e); }
+-      }
+-      const p = g.getObjectByName('bpPlaceholder'); if (p) p.visible = false;
+-    });
+-  }).catch(e => { if (ctx.toast) ctx.toast('资源加载失败：' + (e && e.message)); });
++  const marker = kind.lastIndexOf('@');
++  const encodedId = marker > 2 ? kind.slice(2, marker) : kind.slice(2);
++  let assetId = encodedId; try { assetId = decodeURIComponent(encodedId); } catch (_) {}
++  const job = { id: assetId, x, z, group: g, isValid: () => !!g.parent };
++  ensureModelLoadQueue().then(queue => queue.enqueue(job, loadPlacedModel)).catch(e => {
++    if (g.parent && ctx.toast) ctx.toast('资源加载失败：' + (e && e.message));
++  });
+   return g;
+ }
+ 
+@@ -202,9 +243,10 @@ export async function renderStoreTab(body, ui) {
+     const slice = owned.slice(bagPage * BAG_PAGE, bagPage * BAG_PAGE + BAG_PAGE);
+     h += '<div class="grid">';
+     slice.forEach(rec => {
+-      h += `<div class="item"><span class="ic">${rec.icon || '📦'}</span><div class="nm">${esc(rec.name)}</div>
+-        <button data-bp="${esc(rec.id)}" type="button" style="${BTN};margin-top:4px">选中放置</button>
+-        <button data-bprm="${esc(rec.id)}" type="button" style="${BTN};margin-top:4px">移除</button></div>`;
++      h += '<div class="item"><span class="ic">' + (rec.icon || '📦') + '</span><div class="nm">' + esc(rec.name) + '</div>' +
++        '<button data-bp="' + esc(rec.id) + '" type="button" style="' + BTN + ';margin-top:4px;width:100%">选中放置</button>' +
++        '<button data-possess="' + esc(rec.id) + '" type="button" style="' + BTN + ';margin-top:4px;width:100%;border-color:#68c879;background:#e5f8e9">操控</button>' +
++        '<button data-bprm="' + esc(rec.id) + '" type="button" style="' + BTN + ';margin-top:4px;width:100%">移除</button></div>';
+     });
+     h += '</div>';
+     if (pages > 1) {
+@@ -274,6 +316,13 @@ export async function renderStoreTab(body, ui) {
+   body.querySelectorAll('[data-bp]').forEach(el => el.onclick = () => {
+     ui.setPlaceKind('u:' + el.dataset.bp);
+   });
++  body.querySelectorAll('[data-possess]').forEach(el => el.onclick = async () => {
++    if (typeof ui.onPossess !== 'function') { ui.toast('模型操控功能未就绪'); return; }
++    el.disabled = true;
++    try { await ui.onPossess(el.dataset.possess); }
++    catch (e) { ui.toast('模型操控失败：' + (e && e.message || '未知错误')); }
++    finally { el.disabled = false; }
++  });
+   body.querySelectorAll('[data-bprm]').forEach(el => el.onclick = async () => {
+     await bDel(el.dataset.bprm).catch(() => {});
+     ui.refreshHotbar(); refresh();
+@@ -312,3 +361,52 @@ export async function renderStoreTab(body, ui) {
+     } catch (e) { ui.toast('加入失败：' + (e && e.message)); }
+   });
+ }
++
++// ---------- 玩家接管模型：复用本模块 GLB/骨骼克隆/动画缓存 ----------
++export async function createPossessModel(id) {
++  const rec = await bGet(id);
++  if (!rec) throw new Error('该模型尚未加入背包，请先下载或加入背包');
++  const glb = await loadAssetGlb(rec);
++  let hasSk = !!(glb.animations && glb.animations.length);
++  if (!hasSk) glb.scene.traverse(n => { if (n.isSkinnedMesh) hasSk = true; });
++  const root = hasSk ? await getSkClone().then(fn => fn(glb.scene)) : glb.scene.clone(true);
++  fitModel(root, rec.src && rec.src.scale);
++  root.traverse(n => { if (n.geometry) n.geometry.userData.shared = true; });
++  let mixer = null, idleAction = null, walkAction = null;
++  const clips = glb.animations || [];
++  if (clips.length) {
++    mixer = new (T().AnimationMixer)(root);
++    const idleClip = clips.find(a => /idle|stand|待机/i.test(a.name)) || clips.find(a => !/walk|run|move|locomotion/i.test(a.name)) || clips[0];
++    const walkClip = clips.find(a => /walk|run|move|locomotion/i.test(a.name) && !/idle/i.test(a.name));
++    idleAction = mixer.clipAction(idleClip);
++    if (walkClip && walkClip !== idleClip) walkAction = mixer.clipAction(walkClip);
++    idleAction.play();
++    mixer.__gwG = null;
++    mixers.push(mixer);
++  }
++  return { id, root, mixer, idleAction, walkAction, currentAction: idleAction, record: rec };
++}
++export function attachPossessModel(instance, parent) {
++  if (!instance || !instance.root || !parent) throw new TypeError('invalid possess model or parent');
++  parent.add(instance.root);
++  if (instance.mixer) instance.mixer.__gwG = parent;
++  return instance.root;
++}
++export function releasePossessModel(instance) {
++  if (!instance) return;
++  if (instance.mixer) {
++    try { instance.mixer.stopAllAction(); } catch (_) {}
++    const i = mixers.indexOf(instance.mixer);
++    if (i >= 0) mixers.splice(i, 1);
++    instance.mixer.__gwG = null;
++  }
++  if (instance.root) instance.root.removeFromParent();
++}
++export function setPossessModelMoving(instance, moving) {
++  if (!instance || !instance.idleAction) return;
++  const next = moving && instance.walkAction ? instance.walkAction : instance.idleAction;
++  if (next === instance.currentAction) return;
++  next.reset().play();
++  if (instance.currentAction) instance.currentAction.crossFadeTo(next, 0.16, false);
++  instance.currentAction = next;
++}
+diff --git a/games/procedural-3d/dlc/model-streaming-queue.mjs b/games/procedural-3d/dlc/model-streaming-queue.mjs
+new file mode 100644
+index 0000000..35cbc0e
+--- /dev/null
++++ b/games/procedural-3d/dlc/model-streaming-queue.mjs
+@@ -0,0 +1,97 @@
++// Prioritize pending GLB loads by distance from the local player.
++// The queue re-sorts while work is in flight so movement changes the next picks.
++export class ModelStreamingQueue {
++  constructor(options = {}) {
++    this.getPlayerPosition = typeof options.getPlayerPosition === 'function'
++      ? options.getPlayerPosition : () => ({ x: 0, z: 0 });
++    this.concurrency = Math.max(1, Math.floor(Number(options.concurrency) || 1));
++    this.batchDelayMs = Math.max(0, Number(options.batchDelayMs) || 0);
++    this.resortIntervalMs = Math.max(16, Number(options.resortIntervalMs) || 120);
++    this.pending = [];
++    this.active = 0;
++    this.sequence = 0;
++    this.timer = null;
++    this.disposed = false;
++  }
++
++  enqueue(item, load) {
++    if (typeof load !== 'function') return Promise.reject(new TypeError('load must be a function'));
++    if (this.disposed) return Promise.reject(new Error('model queue is disposed'));
++    return new Promise((resolve, reject) => {
++      this.pending.push({ item, load, resolve, reject, sequence: this.sequence++ });
++      this.schedule(this.batchDelayMs);
++    });
++  }
++
++  readPlayerPosition() {
++    try {
++      const p = this.getPlayerPosition() || {};
++      const x = Number(p.x), z = Number(p.z);
++      return { x: Number.isFinite(x) ? x : 0, z: Number.isFinite(z) ? z : 0 };
++    } catch (_) {
++      return { x: 0, z: 0 };
++    }
++  }
++
++  distanceSq(entry, player) {
++    const x = Number(entry.item && entry.item.x);
++    const z = Number(entry.item && entry.item.z);
++    if (!Number.isFinite(x) || !Number.isFinite(z)) return Infinity;
++    const dx = x - player.x, dz = z - player.z;
++    return dx * dx + dz * dz;
++  }
++
++  schedule(delay) {
++    if (this.disposed) return;
++    if (this.timer !== null) clearTimeout(this.timer);
++    this.timer = setTimeout(() => {
++      this.timer = null;
++      this.pump();
++    }, delay);
++  }
++
++  pump() {
++    if (this.disposed) return;
++    const player = this.readPlayerPosition();
++    this.pending.sort((a, b) =>
++      this.distanceSq(a, player) - this.distanceSq(b, player) || a.sequence - b.sequence
++    );
++
++    while (this.active < this.concurrency && this.pending.length) {
++      const entry = this.pending.shift();
++      try {
++        if (entry.item && typeof entry.item.isValid === 'function' && !entry.item.isValid()) {
++          entry.resolve(null);
++          continue;
++        }
++      } catch (_) {
++        entry.resolve(null);
++        continue;
++      }
++
++      this.active++;
++      Promise.resolve()
++        .then(() => entry.load(entry.item))
++        .then(entry.resolve, entry.reject)
++        .finally(() => {
++          this.active = Math.max(0, this.active - 1);
++          if (this.pending.length) this.schedule(0);
++        });
++    }
++
++    // Keep re-evaluating distance while requests are active; a moving player
++    // changes which queued model should be fetched next.
++    if (this.pending.length) this.schedule(this.resortIntervalMs);
++  }
++
++  getStats() {
++    return { pending: this.pending.length, active: this.active, concurrency: this.concurrency };
++  }
++
++  dispose() {
++    this.disposed = true;
++    if (this.timer !== null) clearTimeout(this.timer);
++    this.timer = null;
++    for (const entry of this.pending.splice(0)) entry.resolve(null);
++  }
++}
+diff --git a/games/procedural-3d/index.html b/games/procedural-3d/index.html
+index 71ffcb4..eff1b28 100644
+--- a/games/procedural-3d/index.html
++++ b/games/procedural-3d/index.html
+@@ -290,6 +290,7 @@ import('./dlc/feedback.js').then(m=>{ m.initFeedback({ archStore, archPublish, t
+ __bootStage('下载资源中…',45);
+ let combat=null;
+ try{ combat = await import('./dlc/tower-defense/combat.js'); }catch(e){ console.warn('combat module load failed',e); }
++import { encodePossessionPlacementKind, parsePossessionPlacementKind } from './dlc/asset-possession-core.mjs';
+ let AssetStore=null;
+ try{ AssetStore = await import('./dlc/asset-store.js'); }catch(e){ console.warn('asset-store module load failed',e); }
+ __bootStage('场景生成中…',62);
+@@ -906,9 +907,20 @@ const ITEMS={
+ };
+ const inv={tree:Infinity,rock:Infinity,house:Infinity,torch:Infinity,flower:Infinity,lamp:Infinity,dirt:Infinity};
+ // 资源商店/背包：官方资源包 + 玩家上传（UGC），放置 kind='u:'+assetId
+-if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast});
+-function makeAny(kind,x,z){
+-  if(kind&&kind.slice(0,2)==='u:'){ if(AssetStore)return AssetStore.makePlaced(kind,x,z); const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; }
++if(AssetStore)AssetStore.initAssetStore({THREE,world,pickables,groundY,toast,getPlayerPosition:()=>({x:playerX,z:playerZ})});
++function makeAny(kind,x,z,possessInstance){
++  if(kind&&kind.slice(0,2)==='u:'){
++    const parsed=parsePossessionPlacementKind(kind);
++    const assetId=parsed?parsed.assetId:kind.slice(2), yaw=parsed?parsed.yaw:0;
++    if(possessInstance){
++      const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.rotation.y=yaw;
++      g.userData.kind=kind; g.userData.dynamic=true; g.add(possessInstance.root);
++      if(possessInstance.mixer)possessInstance.mixer.__gwG=g;
++      world.add(g); pickables.push(g); return g;
++    }
++    if(AssetStore){ const g=AssetStore.makePlaced(kind,x,z); if(g){g.rotation.y=yaw;g.userData.kind=kind;} return g; }
++    const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.rotation.y=yaw; g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g;
++  }
+   if(!ITEMS[kind]){ const g=new THREE.Group(); g.position.set(x,groundY(x,z),z); g.userData.kind=kind; g.userData.dynamic=true; world.add(g); pickables.push(g); return g; } // 第62轮：未知类型占位兜底（可选中拆除），防地图同步/存档恢复整链中断
+   return ITEMS[kind].make(x,z);
+ }
+@@ -992,6 +1004,29 @@ function placeAt(kind,x,z){
+   if(questApi)questApi.onEvent('place',1); // 任务包：放置计数
+   if(storyApi)storyApi.onEvent('place',1); // 剧情包：放置目标
+ }
++function placePossessedAt(kind,x,z,instance){
++  if(!instance)return null;
++  if(SANDBOX){
++    if(Math.abs(x)>SB_LIMIT||Math.abs(z)>SB_LIMIT){toast('到地图边缘了');return null;}
++    if(gridBuild&&cellUsed.has(cellKey(snapV(x),snapV(z)))){toast('这个位置已经有东西了，换个空位');return null;}
++    return netPlace(kind,x,z,myId,instance);
++  }
++  if(!buildAllowed()){toast('创造模式未开启：点「?」面板里的「创造模式」按钮（管理员以上可开）');return null;}
++  if(!isWalkable(x,z)){toast('当前位置无法放置，请移动到可建造地面');return null;}
++  if(Math.abs(x)>63||Math.abs(z)>63){toast('太远了，先从边上扩');return null;}
++  if((Math.abs(x)>44.6||Math.abs(z)>44.6)&&!dirtCells.has(cellKey(snapV(x),snapV(z)))){toast('岛外只能放在已铺设的土地方块上');return null;}
++  const cell=cellKey(snapV(x),snapV(z));
++  if(gridBuild&&cellUsed.has(cell)){toast('这个位置已经有东西了，换个空位');return null;}
++  const key=keyOf(kind,x,z); if(placedKeys.has(key)){toast('这个位置已经放置过该模型');return null;}
++  const obj=makeAny(kind,x,z,instance); placedObjs.push(obj);
++  if(gridBuild)cellUsed.add(cell);
++  updateStats(); if(interactApi)interactApi.onPlaced(obj,x,z);
++  placedKeys.add(key); touchMap();
++  if(combat)combat.combatOnPlace(kind,x,z,myId);
++  pub({t:'place',kind,x:+x.toFixed(2),z:+z.toFixed(2),r:role,id:myId});
++  if(questApi)questApi.onEvent('place',1); if(storyApi)storyApi.onEvent('place',1);
++  return obj;
++}
+ function removePlacedAt(kind,px,pz){
+   const key=keyOf(kind,px,pz);
+   if(!placedKeys.has(key))return false;
+@@ -1138,6 +1173,7 @@ function renderPanel(){
+       toast,
+       setPlaceKind:(k)=>{ placeKind=k; renderer.domElement.style.cursor='crosshair'; renderHotbar(); panel.classList.remove('open'); toast('点击地面放置，再点一次取消'); },
+       refreshHotbar:renderHotbar,
++      onPossess:(id)=>startAssetPossession(id),
+     }).catch(e=>{ panelBody.innerHTML='<div class="panelTip">资源页加载失败：'+String(e&&e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>'; });
+   }
+ }
+@@ -1260,6 +1296,68 @@ const guard=new THREE.Mesh(new THREE.BoxGeometry(.28,.05,.07),gold); guard.posit
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.03,.035,.24,8),M(0x3a2a1a)); grip.position.y=.04; sword.add(grip);
+ const pom=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),gold); pom.position.y=-.09; sword.add(pom);
+ sword.position.set(0,-.6,0); armR.add(sword);
++// ---------- 资源模型接管：临时替换玩家外观，放置后恢复原角色 ----------
++let activeAssetPossession=null, assetPossessionLoading=false, assetPossessionHud=null;
++function turnAssetPossession(direction){ if(!activeAssetPossession)return; playerVisual.rotation.y+=direction*(Math.PI/12); }
++function setAssetPossessionHud(show,name){
++  if(!show){ if(assetPossessionHud){assetPossessionHud.remove();assetPossessionHud=null;} return; }
++  if(!assetPossessionHud){
++    const el=document.createElement('div'); el.id='assetPossessionHud';
++    el.style.cssText='position:fixed;right:16px;bottom:112px;z-index:80;display:flex;flex-direction:column;gap:7px;min-width:190px;padding:10px;border:2px solid #fff;border-radius:15px;background:#fffdf0f2;box-shadow:0 8px 22px #466b7340;color:#40536a;font-size:12px;font-weight:800;backdrop-filter:blur(10px)';
++    el.innerHTML='<div id="assetPossessName" style="font-weight:900;color:#3e8060"></div><div style="display:flex;gap:5px"><button type="button" data-turn="-1" style="flex:1">↶ 左转</button><button type="button" data-turn="1" style="flex:1">↷ 右转</button></div><button id="assetPossessPlace" type="button" class="primary">放置</button><button id="assetPossessCancel" type="button">取消操控</button><div style="font-size:10px;color:#7b9290;font-weight:600">WASD移动 · Q/E转向 · 鼠标拖动观察</div>';
++    el.querySelectorAll('[data-turn]').forEach(b=>b.addEventListener('click',()=>turnAssetPossession(Number(b.dataset.turn))));
++    el.querySelector('#assetPossessPlace').addEventListener('click',placeAssetPossession);
++    el.querySelector('#assetPossessCancel').addEventListener('click',cancelAssetPossession);
++    document.body.appendChild(el); assetPossessionHud=el;
++  }
++  assetPossessionHud.querySelector('#assetPossessName').textContent='操控中：'+String(name||'模型');
++}
++async function startAssetPossession(id){
++  if(activeAssetPossession||assetPossessionLoading){toast('当前已有模型正在操控');return false;}
++  if(!AssetStore||!AssetStore.createPossessModel){toast('资源模块尚未就绪');return false;}
++  assetPossessionLoading=true; let instance=null;
++  try{
++    toast('正在加载模型…',1600);
++    instance=await AssetStore.createPossessModel(id);
++    const originalVisibility=playerVisual.children.map(node=>({node,visible:node.visible}));
++    const origin={x:playerX,z:playerZ,yaw:playerVisual.rotation.y};
++    AssetStore.attachPossessModel(instance,playerVisual);
++    originalVisibility.forEach(item=>{item.node.visible=false;});
++    activeAssetPossession={id,instance,originalVisibility,origin,name:instance.record&&instance.record.name||id};
++    if(placeKind){placeKind=null;renderer.domElement.style.cursor='';cellHi.visible=false;renderHotbar();}
++    if(hotbarEl){hotbarEl.style.opacity='.45';hotbarEl.style.pointerEvents='none';}
++    const bag=document.getElementById('bagBtn'); if(bag)bag.style.pointerEvents='none';
++    panel.classList.remove('open'); setAssetPossessionHud(true,activeAssetPossession.name);
++    toast('已接管模型：WASD移动，Q/E转向，放置后恢复原角色'); return true;
++  }catch(e){ if(activeAssetPossession&&activeAssetPossession.instance===instance)restoreAssetPlayer(activeAssetPossession,true); else if(instance)AssetStore.releasePossessModel(instance); toast('模型接管失败：'+(e&&e.message||'加载失败')); return false; }
++  finally{assetPossessionLoading=false;}
++}
++function restoreAssetPlayer(state,releaseModel){
++  if(releaseModel&&AssetStore)AssetStore.releasePossessModel(state.instance);
++  state.originalVisibility.forEach(item=>{item.node.visible=item.visible;});
++  playerX=state.origin.x; playerZ=state.origin.z; playerVisual.rotation.y=state.origin.yaw; playerVisual.position.y=0;
++  mvx=0; mvz=0; activeAssetPossession=null;
++  if(hotbarEl){hotbarEl.style.opacity='';hotbarEl.style.pointerEvents='';}
++  const bag=document.getElementById('bagBtn'); if(bag)bag.style.pointerEvents='';
++  setAssetPossessionHud(false); updateCamera();
++}
++function cancelAssetPossession(){
++  if(!activeAssetPossession)return; const state=activeAssetPossession; restoreAssetPlayer(state,true); toast('已取消操控，原玩家已恢复');
++}
++function placeAssetPossession(){
++  if(!activeAssetPossession)return; const state=activeAssetPossession;
++  const kind=encodePossessionPlacementKind(state.id,playerVisual.rotation.y);
++  if(AssetStore)AssetStore.setPossessModelMoving(state.instance,false);
++  try{
++    const placed=placePossessedAt(kind,playerX,playerZ,state.instance);
++    if(!placed)return;
++    restoreAssetPlayer(state,false); toast('已放置'+state.name+'，朝向已固定，原玩家已恢复');
++  }catch(e){
++    if(state.instance.root.parent!==playerVisual){playerVisual.add(state.instance.root);if(state.instance.mixer)state.instance.mixer.__gwG=playerVisual;}
++    toast('放置失败：'+(e&&e.message||'未知错误'));
++  }
++}
++
+ // 战意光环
+ const aura=new THREE.Mesh(new THREE.TorusGeometry(.85,.045,8,40),new THREE.MeshBasicMaterial({color:0x5cffc8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));
+ aura.rotation.x=Math.PI/2; aura.visible=false; scene.add(aura);
+@@ -1554,7 +1652,7 @@ SKILLS.forEach(cfg=>{
+   d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ac(); playSkill(cfg.i); });
+   skillsEl.appendChild(d); btns[cfg.i]=d;
+ });
+-addEventListener('keydown',e=>{ if(e.target&&e.target.tagName==='INPUT')return; const k=parseInt(e.key); if(k>=1&&k<=6){ ac(); playSkill(k-1); } });
++addEventListener('keydown',e=>{ if(e.target&&e.target.tagName==='INPUT'||activeAssetPossession)return; const k=parseInt(e.key); if(k>=1&&k<=6){ ac(); playSkill(k-1); } });
+ document.addEventListener('pointerdown',()=>ac(),{once:true});
+ 
+ let playerX=0, playerZ=5.4, walkPhase=0;
+@@ -1564,7 +1662,7 @@ let jumpBufT=0, prevSpaceHeld=false; // 玩法优化0026：跳跃输入缓冲（
+ window.__gw3d_moveSpeed={v:1}; // 玩法优化0036：可调移动速度（设置中心「操作」页）
+ const stamFillEl=document.getElementById('stamFill'), stamWrapEl=document.getElementById('stamWrap');
+ const keys=new Set();
+-addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'&&placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}});
++addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(activeAssetPossession&&(e.code==='KeyQ'||e.code==='KeyE')){e.preventDefault();turnAssetPossession(e.code==='KeyQ'?-1:1);return;}if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape'){if(activeAssetPossession){cancelAssetPossession();return;}if(placeKind){placeKind=null;renderer.domElement.style.cursor='';renderHotbar();}}});
+ addEventListener('keyup',e=>keys.delete(e.code)); addEventListener('blur',()=>keys.clear());
+ document.querySelectorAll('#mobilepad button').forEach(btn=>{const k=btn.dataset.key;const on=e=>{e.preventDefault();keys.add(k)};const off=e=>{e.preventDefault();keys.delete(k)};btn.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,off));});
+ let joyVec={x:0,y:0}, joyId=null;
+@@ -1819,7 +1917,7 @@ function animate(){
+   let dt=Math.min(clock.getDelta(),.04), t=clock.elapsedTime;
+   // 美术冲刺：击杀顿帧——短暂时间减速（真实时间衰减，只影响画面节奏不影响输入）
+   if(hitStopT>0){ hitStopT-=dt; dt*=.15; }
+-  if(interactApi)interactApi.keyTick(dt,keys.has('KeyE'));
++  if(interactApi)interactApi.keyTick(dt,keys.has('KeyE')&&!activeAssetPossession);
+   updateShadowCull(dt);
+   if(AssetStore)AssetStore.updateAssetMixers(dt); // 资源商店放置的骨骼模型动画驱动
+   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joyVec.y;
+@@ -1839,6 +1937,7 @@ function animate(){
+   const mvK=Math.min(1,dt*((desX||desZ)?(flyMode?8:12):18));
+   mvx+=(desX-mvx)*mvK; mvz+=(desZ-mvz)*mvK;
+   const mspd=Math.hypot(mvx,mvz);
++  if(activeAssetPossession&&AssetStore)AssetStore.setPossessModelMoving(activeAssetPossession.instance,mspd>.08);
+   if(mspd>.02){
+     const dx=mvx/mspd, dz=mvz/mspd;
+     playerX+=mvx*dt; playerZ+=mvz*dt;
+@@ -2153,9 +2252,9 @@ function applyRoles(){
+   else if(!mine&&role==='admin'){ role='player'; updatePermUI(); toast('管理员权限已被收回'); }
+   remotes.forEach((g,pid)=>drawTag(g,g.userData.name,remoteRoles[pid]));
+ }
+-function netPlace(kind,x,z,byId){
++function netPlace(kind,x,z,byId,possessInstance){
+   const key=keyOf(kind,x,z);
+-  if(placedKeys.has(key))return;
++  if(placedKeys.has(key))return null;
+   placedKeys.add(key);
+   if(!adopting)touchMap();
+   if(!adopting)scheduleMapPublish();
+@@ -2163,9 +2262,10 @@ function netPlace(kind,x,z,byId){
+     cellUsed.add(cellKey(snapV(x),snapV(z)));
+     if(kind==='dirt'&&Math.abs(snapV(x))>10||kind==='dirt'&&Math.abs(snapV(z))>10)dirtCells.add(cellKey(snapV(x),snapV(z)));
+   }else if(kind==='dirt')dirtCells.add(cellKey(snapV(x),snapV(z)));
+-  placedObjs.push(makeAny(kind,x,z)); updateStats();
+-  if(interactApi)interactApi.onPlaced(placedObjs[placedObjs.length-1],x,z);
++  const obj=makeAny(kind,x,z,possessInstance); placedObjs.push(obj); updateStats();
++  if(interactApi)interactApi.onPlaced(obj,x,z);
+   if(combat)combat.combatOnPlace(kind,x,z,byId||null);
++  return obj;
+ }
+ 
+ // ---------- 房间权限与地图备份 ----------
+diff --git a/games/procedural-3d/tests/model-streaming-queue.test.mjs b/games/procedural-3d/tests/model-streaming-queue.test.mjs
+new file mode 100644
+index 0000000..113a0ab
+--- /dev/null
++++ b/games/procedural-3d/tests/model-streaming-queue.test.mjs
+@@ -0,0 +1,79 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { ModelStreamingQueue } from '../dlc/model-streaming-queue.mjs';
++
++const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
++async function until(fn, timeout = 1000) {
++  const end = Date.now() + timeout;
++  while (Date.now() < end) {
++    if (fn()) return;
++    await wait(5);
++  }
++  throw new Error('timed out waiting for condition');
++}
++
++test('loads nearest models first, independent of map restore order', async () => {
++  const started = [];
++  const queue = new ModelStreamingQueue({ concurrency: 1, batchDelayMs: 8 });
++  await Promise.all([
++    queue.enqueue({ id: 'far', x: 40, z: 0 }, item => started.push(item.id)),
++    queue.enqueue({ id: 'middle', x: 12, z: 0 }, item => started.push(item.id)),
++    queue.enqueue({ id: 'near', x: 2, z: 0 }, item => started.push(item.id))
++  ]);
++  assert.deepEqual(started, ['near', 'middle', 'far']);
++  queue.dispose();
++});
++
++test('re-sorts queued models after the player moves', async () => {
++  let player = { x: 0, z: 0 };
++  let releaseActive;
++  const started = [];
++  const queue = new ModelStreamingQueue({
++    getPlayerPosition: () => player, concurrency: 1, batchDelayMs: 0, resortIntervalMs: 16
++  });
++  const active = queue.enqueue({ id: 'active', x: 0, z: 0 }, () =>
++    new Promise(resolve => { releaseActive = resolve; })
++  );
++  await until(() => typeof releaseActive === 'function');
++  const far = queue.enqueue({ id: 'far', x: 100, z: 0 }, item => started.push(item.id));
++  const near = queue.enqueue({ id: 'near', x: 10, z: 0 }, item => started.push(item.id));
++  player = { x: 99, z: 0 };
++  await wait(35);
++  releaseActive('done');
++  await Promise.all([active, far, near]);
++  assert.deepEqual(started, ['far', 'near']);
++  queue.dispose();
++});
++
++test('skips placements removed before their load starts', async () => {
++  let called = false;
++  const queue = new ModelStreamingQueue({ concurrency: 1, batchDelayMs: 0 });
++  const result = await queue.enqueue({ x: 1, z: 1, isValid: () => false }, () => { called = true; });
++  assert.equal(result, null);
++  assert.equal(called, false);
++  queue.dispose();
++});
++
++test('a failed model does not block the remaining queue', async () => {
++  const queue = new ModelStreamingQueue({ concurrency: 1, batchDelayMs: 0 });
++  const failed = queue.enqueue({ x: 1, z: 0 }, () => { throw new Error('bad glb'); });
++  const passed = queue.enqueue({ x: 2, z: 0 }, () => 'loaded');
++  const [a, b] = await Promise.allSettled([failed, passed]);
++  assert.equal(a.status, 'rejected');
++  assert.equal(b.status, 'fulfilled');
++  assert.equal(b.value, 'loaded');
++  queue.dispose();
++});
++
++test('never exceeds configured parallel load count', async () => {
++  let active = 0, peak = 0;
++  const queue = new ModelStreamingQueue({ concurrency: 2, batchDelayMs: 0 });
++  const jobs = Array.from({ length: 7 }, (_, i) => queue.enqueue({ x: i, z: 0 }, async () => {
++    active++; peak = Math.max(peak, active);
++    await wait(12);
++    active--;
++  }));
++  await Promise.all(jobs);
++  assert.equal(peak, 2);
++  queue.dispose();
++});
+diff --git a/games/world-forge/ART-DIRECTION.md b/games/world-forge/ART-DIRECTION.md
+index 46225c2..963eff4 100644
+--- a/games/world-forge/ART-DIRECTION.md
++++ b/games/world-forge/ART-DIRECTION.md
+@@ -42,3 +42,12 @@
+ ## 当前首轮改造
+ 
+ 已在 index.html 中接入角色胶囊体模型、分层树冠、坐标稳定的草叶簇、木屋坡屋顶与门窗细节、模块墙板分缝、色调映射和青绿/暖金 UI。当前尚缺浏览器实机截图验收。
++
++
++## 第二轮美术补强（地表生态）
++
++- 山地格按坐标种子生成低多边形岩石簇，增加山脚与坡面的尺度参照。
++- 草地格按稳定概率散布小型暖黄色花簇，打破纯色草坪的空白感。
++- 邻接水域的陆地格生成浅色卵石点缀，强化河岸/湖岸边界的材质过渡。
++- 三类装饰均使用 InstancedMesh 批量绘制，不创建逐个独立 Mesh；相同地图坐标生成结果稳定。
++- 目前通过代码级结构与语法检查；尚无浏览器截图，不能据此认定最终视觉合格。
+diff --git a/games/world-forge/CHANGELOG.md b/games/world-forge/CHANGELOG.md
+index a9a3f1d..c26d1de 100644
+--- a/games/world-forge/CHANGELOG.md
++++ b/games/world-forge/CHANGELOG.md
+@@ -22,4 +22,13 @@
+ - 2026-12-13 | ChatGPT | 楼梯安装条件 | 楼梯现在必须吸附到已铺设的地板平台，避免楼梯悬空或连接到不存在的平台；每个地基的同一侧仅允许一组楼梯。
+ - 2026-12-13 | ChatGPT | 默认地形与一键清空 | 新建世界/绘板、扩展地图空白区域和橡皮擦恢复统一采用 4 层草地基准高度；山地高度画笔默认值同步设为 4 层。原“重置草地”按钮改为“一键清空”，一次清除草稿中的地表类型、水域覆盖、连续高度雕刻、悬崖层级与坡道标记，并保留单步撤销；仅影响绘板草稿，需点击“应用地形到世界”才会更新已应用世界。
+ - 2026-12-13 | ChatGPT | 首轮 3D 美术修整 | 玩家改为胶囊体卡通角色并加入五官、背包、鞋子和肢体摆动；森林采用分层锥形树冠，草地加入基于地图坐标的稳定草叶簇；木屋增加双坡屋顶、门窗框和门廊，墙模块增加木板分缝，窗模块增加分格；调整天空色、暖色主光、阴影与 ACES 色调映射；HUD/建造背包/起始界面统一为青绿与暖金卡通风格。新增 ART-DIRECTION.md 记录色彩、造型与质量红线。浏览器实机画面尚未验收。
+-- 2026-12-13 | ChatGPT | bug修复 | 修复一键清空只重置绘板草稿、没有清除已应用 3D 世界的问题：现在同步清空草稿与活动世界，移除全部建筑/道具/星晶，重置地形格/高度场/水域/悬崖/坡道，关闭草叶与森林实例并隐藏角色和预览，仅保留平整草地；结果同步写入世界存档、绘板存档和 WF2 种子，刷新后保持空场景；增加清空操作的一次完整撤销/重做，重新应用绘板恢复正常细节生成。
++
++- 2026-12-13 | ChatGPT | 第二轮地表生态美术 | 山地增加坐标确定性低多边形岩石簇，草地按稳定概率增加暖黄色花簇，邻接水域的陆地格增加浅色卵石以强化岸线过渡；三类装饰统一使用 InstancedMesh 批量渲染，避免逐物体 draw call。脚本语法检查通过；尚未取得浏览器运行截图，视觉密度、穿插与移动端帧率仍待实机验收。
++- 2026-12-13 | ChatGPT | bug修复 | 修复一键清空只重置绘板草稿的问题：现在同步重置活动世界与草稿，清除所有地形起伏、水域、悬崖坡道、森林/草叶/花簇/岩石/岸边卵石、全部建筑道具、星晶及孤立场景节点，仅保留平整 4 层草地并隐藏角色/预览；清空状态写入世界存档、绘板存档和 WF2 种子，刷新后保持空场景；支持完整撤销/重做，重新应用绘板恢复生态装饰。
++- 2026-12-13 | ChatGPT | 高度与放置交互修正 | 新建/扩展/擦除/清空和旧数据缺省高度统一为 4 层；新增桌面端独立「放置」按钮，手机端保留触控放置按钮，点击/移动场景仅移动预览，只有按钮确认才真正建造，无有效预览时禁用按钮；移除星晶模型、自动生成、拾取、任务计数和快捷栏入口，旧存档中的星晶不再恢复。模块语法检查与 16 项静态验收通过，浏览器实机交互仍待验证。
++- 2026-12-15 | ChatGPT | bug修复 | 修复角色移动误阻挡：改用可见物体世界包围盒与角色垂直重叠判断，保留门洞/建筑平台规则；移动采用 0.10 格扫掠检测并支持沿障碍边缘轴向滑动；地形高差改为比较起点与目标地面高度，避免角色动画/当前 Y 值造成误判。碰撞专项 8/8、既有回归 32/32、当前模块语法检查通过；浏览器实机与手机触控因 Playwright 扩展调用超时尚未验证。\n
++- 2026-12-15 | ChatGPT | 美术风格 | 将造物世界建造背包升级为多栏资源管理界面，增加多级分类、搜索、筛选、空状态、快捷栏拖放/管理和桌面/窄屏适配；保留现有19项资源目录及选择/放置逻辑，Edge浏览器验收通过，原功能回归32/32。
++
++- 2026-12-16 | ChatGPT | 新内容 | 新增对象变换与世界包围盒纯函数核心；支持位置/旋转/缩放/枢轴归一化、Three.js XYZ 旋转 AABB、碰撞盒相交与 Object3D 变换应用；独立测试10/10通过，原世界回归32/32通过。模块待接入运行时。
++
++- 2026-12-16 | ChatGPT | bug修复 | 修正对象编辑器等比例缩放锚定轴：修改宽/高/深任一轴时均以当前编辑轴为准，允许正确等比放大与缩小；专项测试15/15、World Forge全部测试43/43及Edge桌面/手机交互验收通过。
+diff --git a/games/world-forge/GAME.md b/games/world-forge/GAME.md
+index 30f83cf..e8d9cf0 100644
+--- a/games/world-forge/GAME.md
++++ b/games/world-forge/GAME.md
+@@ -15,27 +15,27 @@
+ 1. **设计世界**：打开地形绘板，默认 10 × 10 格；玩家可自定义宽高。
+ 2. **手绘地貌**：用画笔绘制草地、水域、山地、沙地、森林；调节笔刷大小与山地高度；支持撤销、重做、填充和重置。
+ 3. **应用世界**：点击应用，将绘板数据转换成 3D 地形；修改绘板后可再次应用。
+-4. **进入探索**：第三人称移动、转向、跳跃、奔跑；寻找星晶，熟悉地形与空间。
++4. **进入探索**：第三人称移动、转向、跳跃、奔跑；熟悉地形与空间。
+ 5. **创造基地**：使用模块化施工流程：先放地基，再铺地板；沿地基边缘吸附普通墙、门墙和窗墙；放置楼梯连接高差，最后安装屋顶。每个模块可旋转、预览、拆除并保存；成品小木屋保留为可选快捷成品。
+-6. **保存分享**：保存当前世界；导出 WF2 世界种子；种子包含地形高度场、水域层、悬崖坡道、模块建筑锚点/朝向/楼层、位置与探索进度，其他玩家粘贴后可复现。
++6. **保存分享**：保存当前世界；导出 WF2 世界种子；种子包含地形高度场、水域层、悬崖坡道、模块建筑锚点/朝向/楼层与对象位置，其他玩家粘贴后可复现。
+ 
+ ## 地形绘板规格
+ 
+ - 默认尺寸：10 × 10。
+ - 自定义范围：5 × 5 至 64 × 64。
+ - 绘板尺寸与笔刷大小是两个独立概念。
+-- 笔刷支持 1–5 格；山地高度支持 1–6 层。
++- 笔刷支持 1–5 格；山地高度支持 1–8 层，默认值为 4 层。
+ - 默认地形：草地，基准高度 4 层；新增地图区域也使用 4 层基准。
+ - 地貌类型：草地、水域、山地、沙地、森林。
+ - 画板操作：手绘、撤销、重做、填充、一键清空、保存、加载、应用。
+-- 一键清空会将整张当前草稿恢复为草地、4 层基准高度，并清除水域、悬崖层级和坡道；操作可撤销，不会直接覆盖已应用世界。
++- 一键清空同步重置绘板草稿与当前 3D 世界：只保留平整草地和 4 层基准高度，清除水域、悬崖、坡道、生态装饰、建筑与其他对象；自动保存，支持撤销/重做。
+ - 调整尺寸时保留新旧画布重叠区域的绘制数据。
+ - 3D 地形根据格子类型和高度生成；山地有峰体，森林有树冠表现。
+ 
+ ## 世界种子规格
+ 
+ - 当前前缀：WF2.；仍兼容读取 WF1.。
+-- 编码内容：版本、地图宽高、地形格、高分辨率高度场、水域掩码、河床深度、悬崖与坡道、建筑部件 ID/坐标/朝向/吸附锚点/楼层、可收集物状态与探索进度。
++- 编码内容：版本、地图宽高、地形格、高分辨率高度场、水域掩码、河床深度、悬崖与坡道、建筑部件 ID/坐标/朝向/吸附锚点/楼层及对象位置。
+ - 地形格使用 30 字符表压成每格 1 个字符，再将完整数据 UTF-8 / URL-safe Base64 编码；兼容读取早期数组地形格式，复制后可粘贴到种子入口。
+ - 加载种子时先验证版本、尺寸、地形数据和对象数据，再重建世界。
+ - 同一版本的同一份种子必须还原一致的地图尺寸、地形、建筑位置和朝向；不能仅凭同一个随机数生成“差不多”的地图。
+@@ -48,9 +48,9 @@
+ - 鼠标拖动：调整第三人称视角。
+ - 空格：跳跃。
+ - Shift：奔跑。
+-- 鼠标左键：创造模式放置。
++- 鼠标移动或点击场景：移动放置预览，不会直接建造。
+ - 鼠标右键 / Delete：拆除。
+-- E：探索模式拾取附近星晶。
++
+ - F：切换创造 / 探索模式。
+ - B：打开建造背包。
+ - R：旋转待放置建筑。
+@@ -59,7 +59,7 @@
+ ### 触屏
+ - 左侧摇杆：移动。
+ - 拖动世界画面：转动视角。
+-- 跳跃、放置、拆除、旋转、互动按钮：分别触发对应动作。
++- 跳跃、放置、拆除、旋转按钮：分别触发对应动作；点击场景只移动放置预览，不会直接建造。
+ - 绘板支持手指按住连续绘制；按钮和画布不应抢占彼此触控。
+ 
+ ## 玩家体验原则
+@@ -67,7 +67,7 @@
+ - 进入后先看到世界，不先看到代码、参数面板或开发者控制台。
+ - 地形绘板是玩家的创造工具，界面必须像游戏内工具而不是网页后台。
+ - 创造结果必须立即可见；绘板与 3D 世界之间保持明确的“编辑中 / 已应用”关系。
+-- 探索模式必须有目标和反馈；当前垂直切片包含星晶收集目标。
++- 建造操作必须先显示可放置/不可放置预览，再由玩家明确点击「放置」按钮确认；场景点击不得直接创建对象。
+ - 建造物要有清晰的选中状态、位置预览和放置反馈。
+ - 地图尺寸、画笔尺寸、地形高度不得混为一个参数。
+ - 任何“保存成功”“种子可复现”都必须有对应的数据路径与测试证据。
+@@ -87,13 +87,14 @@
+ - [x] 可自定义地图宽高（5–64）。
+ - [x] 手绘草地、水域、山地、沙地、森林。
+ - [x] 可调整笔刷大小与山地高度。
+-- [x] 撤销、重做、填充、一键清空世界：同步清空绘板草稿与当前 3D 世界，清除地貌/水系/悬崖坡道/程序化植被/全部建造物和收集物，只保留 4 层基准高度的平整草地；隐藏角色与放置预览；自动保存，支持一次完整撤销/重做。
++- [x] 撤销、重做、填充、一键清空世界：同步重置绘板与当前 3D 世界，清除地形起伏、水域、悬崖坡道、森林/草叶/花簇/岩石/岸边卵石、全部建筑道具与星晶，并清理孤立场景节点；只保留平整 4 层草地，隐藏角色和放置预览；自动保存，支持完整撤销/重做。
+ - [x] 绘板保存与加载。
+ - [x] 一键应用为 3D 地形。
+ - [x] WF1 世界种子包含地形尺寸、地形格和建造对象。
+ - [x] 种子粘贴后重建世界。
+ - [x] 第三人称移动、跳跃、奔跑与建造背包。
+-- [x] 探索模式的星晶收集目标与触屏互动入口。
++- [x] 建造预览与独立放置按钮：桌面端和触屏端均由明确按钮提交放置，点击场景只更新预览。
++- [x] 移除星晶模型、自动生成、收集交互、任务计数与快捷栏入口；旧存档/种子中的星晶对象不再恢复。
+ - [x] 模块化建筑部件进入目录：地基、地板、墙体、门墙、窗墙、楼梯、屋顶。
+ - [x] 建筑部件吸附锚点、重复放置检查、楼层标记与旋转方向。
+ - [x] 建筑模型 ghost 预览区分可放置 / 不可放置；手机增加旋转按钮。
+@@ -129,10 +130,59 @@
+ - [ ] 浏览器实机截图检查：当前 ChatGPT 浏览器连接不可用，尚未验证最终画面、穿插、阴影伪影与移动端观感。
+ - [ ] 需要在实际运行画面中继续调节角色比例、草叶密度、树冠尺寸和建筑屋顶贴合。
+ 
++
++## 第二轮地表生态补强
++
++- 山地格按地图坐标生成稳定的低多边形岩石簇。
++- 草地格按稳定概率散布小型花簇，避免大面积纯色草坪。
++- 水域邻接陆地增加卵石点缀，强调岸线过渡。
++- 装饰通过 InstancedMesh 批量渲染；装饰位置由地图坐标决定，不影响地形高度场、河流水域掩码、建筑锚点或 WF2 数据结构。
++- 当前仅完成代码级验证；浏览器画面、密度、穿插和手机性能尚未验收。
++
+ ## 现在谁在改什么（2026-12-13）
+ 
+ - 当前任务：修复“一键清空”未清除已应用世界的问题。
+-- 清空按钮现在同时重置绘板草稿和已应用世界，不再要求额外点击“应用地形”。
+-- 清空后地形只生成单张平整草地网格；关闭水面、悬崖、程序化草叶与森林实例，清空全部可编辑对象和星晶，隐藏角色及建造预览。
+-- 清空结果写入本地世界存档、绘板存档和 WF2 种子；刷新/重新加载后仍保持空场景。重新应用绘板会恢复正常自然细节生成。
+-- 本轮浏览器实机与手机触控验收状态以最新验收报告为准。
++- 清空按钮同时重置绘板草稿与已应用世界，不需要再点击“应用地形”。
++- 清空后只保留单张平整草地网格；关闭程序化草叶、森林、花簇、岩石与岸边卵石生成，并清空水面、悬崖、坡道、全部建筑道具、星晶及孤立场景节点；隐藏角色与建造预览。
++- 清空结果写入世界存档、绘板存档和 WF2 种子；刷新/重新加载后仍保持空场景。重新应用绘板会恢复第二轮地表生态装饰。
++- 已在 Edge 本地运行验证清空画面与刷新回载；手机触控尚未单独验收。
++
++## 本轮交互与默认高度修正（2026-12-13）
++
++- 新建地图、扩展空白区域、橡皮擦、清空以及旧数据缺省高度迁移统一使用 4 层草地基准。
++- 桌面端新增独立「放置」按钮；手机端使用原有「放置」触控按钮。场景点击/移动只更新预览，只有明确点击按钮才会创建对象；无有效预览时按钮禁用。
++- 删除星晶模型、快捷栏物品、自动生成、拾取交互和 0/3 计数；旧存档/种子中的星晶对象因不再属于目录而被忽略。
++- 已完成模块语法检查与 16 项静态验收；当前会话的浏览器自动化连接不可用，桌面/手机实机交互尚未验证。
++
++
++## 2026-12-15 背包资源管理 UI 改造
++
++- 当前任务：将原 330px 简易建造背包升级为多栏资源管理界面，参考用户提供的《迷你世界》截图组织方式。
++- 已完成：左侧多级资源导航、顶部新增/管理/筛选/搜索/关闭、中央资源网格、右侧过滤栏、空状态、快捷栏拖放与管理、桌面/窄屏布局。
++- 资源事实源仍为现有 catalog（19 项）；方块分类可展示 15 项。未接入的生物、玩家、组件、蓝图、滤镜等分类显示真实空状态，不使用占位数据冒充资产。
++- 选择与放置仍复用现有 choose()/place()；未改变世界存档、WF2 种子或 3D 放置逻辑。
++- 验收：独立 Edge 桌面与 390×844 移动视口通过；搜索、空状态、选中联动、拖放快捷栏、快捷栏管理通过；页面异常 0；原有世界回归 32/32。证据位于 games/world-forge/.qa-evidence/inventory-ui-acceptance-20261215.md。
++- 待办：自定义资源真实导入、资源包/沙盒工坊服务接入、其余分类的真实资产映射、实体手机验收。EGO Lite/Playwright 扩展桥接仍超时。
++- 当前分支落后 origin/main 212 个提交，且工作区存在其他 Agent 的 staged/unstaged 修改；本轮未提交/推送，后续需先独立整理分支与提交边界。
++
++
++## 现有 GLB 资产与背包目录边界
++
++- 已检查 assets/asset-manifest.json 与 assets/models/：当前 4 个 GLB 分别是沙地丝兰树、森林蕨类地被、山地岩石簇、温带森林树冠；manifest 将其定义为 environment-model，并带有生物群系用途与每张地图实例上限。
++- 这些模型用于地貌/环境自动加载，不是当前 catalog 中可由玩家直接放置的物品。没有擅自把它们塞进快捷栏，也没有将它们伪装成可建造资源；要加入背包，必须先实现并验收 GLB 玩家放置、预览、存档和 WF2 种子往返契约。
++
++
++## 2026-12-16 对象变换数学核心（独立模块）
++
++- 新增 dlc/object-transform-core.mjs 与 tests/object-transform-core.test.mjs，为对象创作 P0 提供独立变换数学基础：有限值/范围归一化、XYZ 欧拉角、等比缩放、枢轴、旋转后世界 AABB、AABB 相交、Object3D 变换应用。
++- 验收：模块语法 PASS；专项 10/10 PASS；现有 World Forge 回归 32/32 PASS；git diff --check PASS。
++- 边界：本轮没有修改 index.html，也未接入运行时；当前对象快照/WF2 仍保持原契约。下一步需在 index.html 写入锁释放后，将 scale/pivot/碰撞代理与现有对象实例、预览、放置、存档及 WF2 迁移闭环集成。
++- 当前快捷栏/素材仓库 Agent 持有 index.html 锁，本模块独立交付，不与其并行修改共享入口。
++
++
++## 2026-12-16 对象编辑器尺寸锁定修正
++
++- 等比例缩放现在以玩家当前正在编辑的宽 X / 高 Y / 深 Z 轴作为锚定轴；此前固定取最大缩放轴，导致从较大尺寸向下缩小时无法按预期缩小。
++- `ObjectEditorSession.setDimensions()` 增加 `anchorAxis`（0/1/2）并拒绝非法轴；属性面板在修改对应尺寸字段时传入当前轴。
++- 验收：编辑会话专项 15/15 PASS；World Forge 全部 `*.test.mjs` 43/43 PASS；独立 Edge 浏览器实测高度轴输入 0.5 后三轴均为 0.5；撤销/重做、复制/删除通过；390×844 手机视口无横向溢出，JS exception 0、console error 0；本轮文件 `git diff --check` PASS。
++- 当前边界：这是编辑会话与属性面板的已验证修复；主页面 `index.html` 的正式接线由 `GPT6-WORLDFORGE-P0-RUNTIME-INTEGRATION-20261216` 持锁实施，尚未将独立面板验收等同于正式游戏主页面验收。
+diff --git a/games/world-forge/index.html b/games/world-forge/index.html
+index 4ae16fe..71f2f8b 100644
+--- a/games/world-forge/index.html
++++ b/games/world-forge/index.html
+@@ -14,7 +14,7 @@
+ #mode{position:absolute;top:18px;left:50%;transform:translateX(-50%);border-radius:30px;padding:8px 14px;font-size:12px}#mode strong{color:var(--mint)}
+ #cross{position:absolute;left:50%;top:49%;width:18px;height:18px;transform:translate(-50%,-50%);opacity:.8}#cross:before,#cross:after{content:"";position:absolute;background:white;box-shadow:0 1px 4px #123}#cross:before{width:2px;height:18px;left:8px}#cross:after{height:2px;width:18px;top:8px}
+ #quest{position:absolute;left:16px;bottom:100px;padding:10px 13px;border-radius:13px;font-size:11px;line-height:1.7;color:#e8f6fa}#quickbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;padding:7px;border-radius:16px;pointer-events:auto}.slot{width:55px;height:56px;border:1px solid #ffffff40;border-radius:11px;background:#ffffff16;color:#fff;display:grid;place-items:center;align-content:center;gap:2px}.slot .ico{font-size:21px}.slot small{font-size:9px}.slot.sel{border:2px solid var(--gold);background:#ffe18a30;transform:translateY(-4px)}
+-#buildBtn{position:absolute;right:14px;top:43%;writing-mode:vertical-rl;padding:17px 12px;border:0;border-radius:15px 0 0 15px;background:#f4ca62;color:#34464b;font-weight:900;letter-spacing:2px;pointer-events:auto;box-shadow:0 7px 22px #17384d55}
++#placeAction{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);padding:12px 26px;border:2px solid #fff5cf;border-radius:15px;background:linear-gradient(135deg,#fff0a6,#ffc34f);color:#35464b;font-weight:950;font-size:15px;letter-spacing:1px;box-shadow:0 4px 0 #a8753c,0 10px 22px #092c3c55;pointer-events:auto;z-index:3}#placeAction:disabled{opacity:.42;filter:grayscale(.7);box-shadow:none}#placeAction:active:not(:disabled){transform:translate(-50%,2px)}#buildBtn{position:absolute;right:14px;top:43%;writing-mode:vertical-rl;padding:17px 12px;border:0;border-radius:15px 0 0 15px;background:#f4ca62;color:#34464b;font-weight:900;letter-spacing:2px;pointer-events:auto;box-shadow:0 7px 22px #17384d55}
+ #drawer{position:absolute;right:12px;top:72px;bottom:86px;width:min(330px,86vw);border-radius:18px;padding:13px;display:none;overflow:auto;pointer-events:auto}#drawer.open{display:block}#drawer h3{margin:2px 0 10px;font-size:16px}#tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}.tab,.tool{border:1px solid var(--line);border-radius:9px;background:#ffffff13;color:white;padding:7px 9px;font-size:11px}.tab.on,.tool.on{background:#f4cf72;color:#30444c}.items{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.item{min-height:70px;border:1px solid #ffffff25;border-radius:11px;background:#ffffff12;color:white;display:grid;place-items:center;align-content:center;gap:3px}.item .ico{font-size:24px}.item small{font-size:10px}.item.on{outline:2px solid var(--gold)}
+ #toast{position:absolute;left:50%;top:72px;transform:translateX(-50%);padding:9px 14px;border-radius:12px;font-size:12px;opacity:0;transition:opacity .18s;white-space:nowrap}#toast.show{opacity:1}
+ #start{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:linear-gradient(135deg,#15394fdc,#327b78aa)}#start.hidden{display:none}.startcard{width:min(470px,91vw);padding:27px;border-radius:24px;text-align:center;background:#142f43ed;border:1px solid #ffffff3d;box-shadow:0 24px 80px #09233380}.logo{font-size:50px}.startcard h1{font-size:29px;margin:5px 0}.startcard p{font-size:13px;color:#d1e5eb;line-height:1.8;margin:8px 0 18px}.startbtn{border:0;border-radius:13px;background:linear-gradient(135deg,#ffe58d,#f1b64c);color:#35464b;font-weight:900;font-size:15px;padding:13px 28px;box-shadow:0 5px 0 #b57e38}
+@@ -23,7 +23,7 @@
+ .controls{display:grid;align-content:start;gap:9px}.group{border:1px solid #ffffff22;border-radius:12px;padding:10px}.group h4{margin:0 0 8px;font-size:12px;color:#e6f4f7}.swatches{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.swatch{border:1px solid #ffffff30;border-radius:9px;padding:8px 5px;background:#ffffff12;color:white;font-size:11px}.swatch.on{outline:2px solid var(--gold);background:#ffe18a25}.toolrow{display:flex;gap:5px;flex-wrap:wrap}.toolrow .action.on{background:#f2cb69;color:#30434a;border-color:#f2cb69}.brushshape{min-width:66px}.swatch i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+ .rowline{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.rowline label{font-size:11px;color:#d5e8ee}.rowline input{width:64px;min-width:0;border:1px solid #ffffff35;border-radius:8px;background:#0c2332;color:white;padding:7px}.rowline input[type=range]{width:100px;padding:0}.action{border:1px solid #ffffff30;border-radius:10px;background:#ffffff15;color:white;padding:9px 11px;font-size:11px;font-weight:700}.action.primary{background:#f2cb69;color:#30434a;border-color:#f2cb69}.action.good{background:#78d6ad;color:#153a36;border-color:#78d6ad}.actions{display:flex;gap:7px;flex-wrap:wrap}.seedbox{width:100%;min-height:76px;resize:vertical;border:1px solid #ffffff35;border-radius:9px;background:#0b2231;color:#e8f4f8;padding:8px;font-size:10px;user-select:text;overflow-wrap:anywhere}
+ #touch{position:absolute;inset:0;display:none;pointer-events:none}#joy{position:absolute;left:18px;bottom:80px;width:112px;height:112px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff60;pointer-events:auto;touch-action:none}#knob{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#ffffff9c}.touchbtn{position:absolute;right:20px;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff9c;background:#183b52bb;color:white;font-weight:900;pointer-events:auto;touch-action:none}.touchbtn.jump{bottom:150px}.touchbtn.use{bottom:80px}.touchbtn.remove{right:90px;bottom:80px}.touchbtn.rotate{right:90px;bottom:150px;background:#d69b45cc}.touchbtn.interact{right:20px;bottom:220px;background:#47a98dcc}
+-@media(pointer:coarse){#touch{display:block}#quickbar{bottom:8px;gap:2px}.slot{width:42px;height:44px}.slot .ico{font-size:17px}.slot small{font-size:8px}#quest{bottom:165px}#brand{left:8px;top:8px;padding:7px 9px}#mode{top:62px}#top{right:7px;top:7px;gap:4px}.hudbtn{padding:8px;font-size:10px}}
++@media(pointer:coarse){#placeAction{display:none}#touch{display:block}#quickbar{bottom:8px;gap:2px}.slot{width:42px;height:44px}.slot .ico{font-size:17px}.slot small{font-size:8px}#quest{bottom:165px}#brand{left:8px;top:8px;padding:7px 9px}#mode{top:62px}#top{right:7px;top:7px;gap:4px}.hudbtn{padding:8px;font-size:10px}}
+ @media(max-width:680px){.editorgrid{grid-template-columns:1fr}.boardwrap{min-height:220px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .group:last-child{grid-column:1/-1}.panel{padding:11px}.panelhead h2{font-size:16px}#quest{display:block;bottom:205px;left:9px;padding:7px 9px;font-size:9px}}
+ 
+ /* Art pass: bright, tactile sandbox HUD rather than a dark developer overlay. */
+@@ -52,7 +52,27 @@
+ .action{box-shadow:0 2px 0 #0c2c3c44}
+ @media(max-width:700px){#brand{left:9px;top:9px;padding:8px 10px;font-size:14px}#brand small{font-size:7px}#top{right:8px;top:8px;gap:5px}.hudbtn{padding:8px 9px;font-size:10px}#quest{left:8px;bottom:106px;padding:8px 10px;font-size:10px}#quickbar{bottom:8px;gap:4px;padding:6px}.slot{width:48px;height:51px}.slot .ico{font-size:19px}.slot small{font-size:8px}}
+ 
++
++#drawer.inventory-shell{position:absolute;inset:12px;z-index:8;width:auto;bottom:12px;top:12px;padding:0;display:none;overflow:hidden;border:1px solid #d7e0dd;border-radius:24px;background:#edf2f0;color:#3d4850;box-shadow:0 18px 55px #203a3a45;pointer-events:auto}
++#drawer.inventory-shell.open{display:flex}.inventory-sidebar{width:184px;flex:0 0 184px;display:flex;flex-direction:column;min-height:0;padding:14px 12px;background:linear-gradient(180deg,#d9f1e7,#c5e9dc);color:#435b62;border-right:1px solid #d5e3dd}
++.inventory-side-title{height:54px;display:flex;align-items:center;gap:12px;padding:0 5px 10px;font-size:22px;font-weight:900;color:#33464e}.inventory-logo{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#39d4b2;color:#fff;font-size:30px;box-shadow:0 3px 0 #1ba88e}
++.inventory-nav{display:flex;flex:1;min-height:0;flex-direction:column;gap:5px;overflow:auto;padding:4px 0 10px}.inventory-nav button{border:0;border-radius:28px;background:transparent;color:#4c6670;text-align:left;padding:10px 12px;font-size:17px;font-weight:800;white-space:nowrap}.inventory-nav button.active{background:#fffdf2;color:#775a3c;box-shadow:0 2px 8px #627c6b20}.inventory-nav button .nav-icon{display:inline-grid;width:29px;margin-right:7px;text-align:center;font-size:19px}.inventory-nav .nav-divider{height:1px;background:#9ebeb1;margin:7px 12px}
++.inventory-side-actions{display:grid;gap:8px;padding-top:8px}.inventory-side-actions button{border:0;border-radius:22px;background:#fff;color:#3f555e;padding:10px 8px;font-weight:850;font-size:14px}.inventory-side-actions button:last-child{background:#2fd0ac;color:#15584e}
++.inventory-main{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column}.inventory-head{height:82px;flex:0 0 82px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid #e1e8e5;background:#f0f4f2}.inventory-heading{min-width:100px}.inventory-heading h3{margin:0;font-size:24px;line-height:1.2;color:#465158}.inventory-heading span{display:block;margin-top:4px;font-size:11px;color:#899596}
++.inventory-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;min-width:0}.inventory-action,.inventory-close{height:46px;border:0;border-radius:25px;background:#fff;color:#4a535d;font-weight:850;font-size:16px;padding:0 17px;box-shadow:0 2px 3px #243b3a18;white-space:nowrap}.inventory-add{font-size:17px}.inventory-filter-toggle{width:46px;padding:0;font-size:24px}.inventory-search{height:46px;width:min(210px,22vw);display:flex;align-items:center;gap:7px;border-radius:24px;background:#e0e6e3;padding:0 12px 0 16px}.inventory-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#39464d;font-size:15px}.inventory-search span{font-size:27px;color:#44515a}.inventory-close{width:48px;padding:0;font-size:29px}
++.inventory-workspace{display:flex;flex:1;min-height:0;overflow:hidden}.inventory-content{position:relative;display:flex;flex:1;min-width:0;flex-direction:column;padding:18px 18px 76px;overflow:auto}.inventory-hidden-tabs{display:none}.inventory-groups{display:block;min-height:0}.inventory-group{margin:0 0 18px}.inventory-group-title{margin:0 0 8px;font-size:17px;font-weight:900;color:#4b555b}.inventory-group-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:9px}
++.inventory-card{position:relative;min-width:0;min-height:94px;border:1px solid transparent;border-radius:15px;background:#dfe5e2;color:#46515a;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:7px 4px 6px;cursor:pointer}.inventory-card:hover{background:#e9efec}.inventory-card.selected{outline:3px solid #f3d12f;background:#f5f6e9}.inventory-card .ico{width:100%;height:59px;display:grid;place-items:center;font-size:39px;line-height:1}.inventory-card small{max-width:100%;font-size:11px;line-height:1.2;font-weight:750;text-align:center;overflow-wrap:anywhere}.inventory-card .manage-mark{position:absolute;right:5px;top:5px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:#35c6a4;color:white;font-size:11px}
++.inventory-empty{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#8baea6;text-align:center}.inventory-empty .empty-icon{font-size:76px;line-height:1}.inventory-empty strong{font-size:16px;color:#64877e}.inventory-empty span{font-size:12px;color:#8a9a96}.inventory-bottom-hint{position:absolute;left:18px;right:18px;bottom:14px;color:#84918e;font-size:11px;pointer-events:none}
++.inventory-filter-rail{width:126px;flex:0 0 126px;display:flex;flex-direction:column;justify-content:space-between;padding:12px 9px 14px;background:#e2e8e5;border-left:1px solid #d7e1dc;transition:width .18s,flex-basis .18s,padding .18s}.inventory-filter-list{display:grid;gap:4px;overflow:auto}.inventory-filter-list button{border:0;border-radius:20px;background:transparent;color:#4c5660;padding:13px 5px;font-size:16px;font-weight:850}.inventory-filter-list button.active{background:#f7f8f5}.inventory-filter-add{border:0;border-top:1px solid #c6d1cc;background:transparent;color:#46515a;padding:13px 0 2px;font-size:16px;font-weight:900}
++#drawer.inventory-shell.filters-collapsed .inventory-filter-rail{width:0;flex-basis:0;padding-left:0;padding-right:0;overflow:hidden;border:0}#quickbar{z-index:12;gap:6px;padding:7px 9px;border:1px solid #d8e0dd;border-radius:20px;background:#edf2f0ef;box-shadow:0 5px 18px #1e3c3830}#quickbar .slot{width:58px;height:60px;border:1px solid #cbd5d1;border-radius:13px;background:#dce3e0;color:#43515a}#quickbar .slot.sel{border:3px solid #f1d12c;background:#fffbe0;transform:translateY(-5px)}#buildBtn{z-index:7}
++@media(max-width:900px){.inventory-sidebar{width:132px;flex-basis:132px;padding:10px 8px}.inventory-nav button{font-size:14px;padding:9px 8px}.inventory-head{padding:10px 12px}.inventory-actions{gap:5px}.inventory-action{padding:0 11px;font-size:13px}.inventory-search{width:150px}.inventory-filter-rail{width:100px;flex-basis:100px}.inventory-filter-list button{font-size:14px}.inventory-content{padding-left:12px;padding-right:12px}.inventory-group-grid{grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:7px}}
++@media(max-width:620px){#drawer.inventory-shell{inset:5px;border-radius:16px}.inventory-sidebar{width:76px;flex-basis:76px;padding:7px 4px}.inventory-side-title{height:48px;justify-content:center;padding:0}.inventory-side-title b{display:none}.inventory-logo{width:36px;height:36px;font-size:25px}.inventory-nav button{padding:8px 3px;text-align:center;font-size:10px;white-space:normal}.inventory-nav button .nav-icon{display:block;width:auto;margin:0 auto 3px;font-size:18px}.inventory-side-actions button{font-size:10px;padding:8px 2px}.inventory-head{height:auto;min-height:74px;flex-basis:auto;align-items:flex-start;flex-direction:column;padding:8px 10px;gap:7px}.inventory-heading h3{font-size:18px}.inventory-heading span{display:none}.inventory-actions{width:100%;justify-content:space-between}.inventory-action{height:34px;padding:0 8px;font-size:11px}.inventory-filter-toggle{width:34px;padding:0}.inventory-search{height:34px;flex:1;width:auto;padding:0 8px}.inventory-search input{font-size:12px}.inventory-close{height:34px;width:36px;font-size:22px}.inventory-filter-rail{width:72px;flex-basis:72px;padding:8px 4px}.inventory-filter-list button{padding:10px 2px;font-size:11px}.inventory-filter-add{font-size:11px}.inventory-content{padding:10px 7px 82px}.inventory-group-title{font-size:13px}.inventory-group-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.inventory-card{min-height:77px;padding:5px 2px;border-radius:10px}.inventory-card .ico{height:46px;font-size:30px}.inventory-card small{font-size:9px}.inventory-bottom-hint{left:8px;right:8px;bottom:7px;font-size:9px}#quickbar{max-width:calc(100vw - 88px);overflow-x:auto;left:calc(50% + 28px);bottom:8px;gap:3px;padding:4px}#quickbar .slot{width:43px;height:46px;flex:0 0 43px}#quickbar .slot .ico{font-size:18px}#quickbar .slot small{font-size:7px}}
++
++.inventory-card .asset-thumb{display:block;width:100%;height:66px;object-fit:contain;border-radius:8px;background:rgba(7,24,32,.18)}.inventory-card .asset-meta{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;opacity:.72}.slot .asset-thumb{width:28px;height:28px;object-fit:contain;display:block;margin:0 auto 2px}.warehouse-load-more{display:block;margin:14px auto;padding:9px 18px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(22,74,84,.7);color:#fff;cursor:pointer}
+ </style>
++<script type="importmap">
++{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
++</script>
+ </head>
+ <body>
+ <div id="game"></div>
+@@ -60,12 +80,16 @@
+  <div id="brand" class="glass">造物世界<small>CREATE · EXPLORE · SURVIVE</small></div>
+  <div id="mode" class="glass">当前：<strong id="modeText">创造模式</strong></div>
+  <div id="top"><button class="hudbtn" id="mapBtn">地形绘板</button><button class="hudbtn" id="modeBtn">进入探索</button><button class="hudbtn" id="saveBtn">保存</button><button class="hudbtn" id="seedBtn">世界种子</button></div>
+- <div id="cross"></div>
++ <div id="cross"></div><button class="place-action" id="placeAction" type="button" disabled>✓ 放置</button>
+  <div id="quest" class="glass">世界状态：<span id="worldSize">10 × 10</span><br>已建造：<span id="count">0</span> 件<br>WASD 移动 · 空格跳跃 · R 旋转 · B 建造</div>
+  <div id="quickbar" class="glass"></div><button id="buildBtn">＋ 建造背包</button>
+- <section id="drawer" class="glass"><h3>创造背包</h3><div id="tabs"></div><div id="items" class="items"></div><p class="sub">模块建房：先放地基，再装地板、墙体、门窗、楼梯和屋顶。墙体自动吸附边缘；R 旋转，手机点旋转键。成品小木屋仍可直接放置。</p></section>
++ <section id="drawer" class="inventory-shell glass" aria-label="资源背包">
++ <aside class="inventory-sidebar"><div class="inventory-side-title"><span class="inventory-logo">↔</span><b>背包</b></div><nav id="inventoryNav" class="inventory-nav" aria-label="资源分类"></nav><div class="inventory-side-actions"><button id="inventoryCreatePack">＋ 创建资源包</button><button id="inventoryWorkshop">⌂ 沙盒工坊</button></div></aside>
++ <div class="inventory-main"><header class="inventory-head"><div class="inventory-heading"><h3 id="inventoryTitle">方块</h3><span id="inventoryCount">19 项资源</span></div><div class="inventory-actions"><button id="inventoryAdd" class="inventory-action inventory-add">＋ 新增</button><button id="inventoryManage" class="inventory-action">▦ 管理</button><button id="inventoryFilterToggle" class="inventory-action inventory-filter-toggle" aria-label="筛选">☷</button><label class="inventory-search"><input id="inventorySearch" type="search" placeholder="搜索资源…" autocomplete="off"><span>⌕</span></label><button id="inventoryClose" class="inventory-close" aria-label="关闭">×</button></div></header>
++ <div class="inventory-workspace"><main class="inventory-content"><div id="tabs" class="inventory-hidden-tabs"></div><div id="items" class="items inventory-groups"></div><div class="inventory-bottom-hint" id="inventoryHint">点击资源选中；拖动资源到下方快捷栏。选中后可在世界中预览并通过「放置」按钮确认。</div></main><aside class="inventory-filter-rail"><div class="inventory-filter-list" id="inventoryFilterList"></div><button id="inventoryFilterAdd" class="inventory-filter-add">＋ 新增</button></aside></div></div>
++</section>
+  <div id="toast" class="glass"></div>
+- <div id="touch"><div id="joy"><div id="knob"></div></div><button class="touchbtn jump" id="jumpBtn">跳跃</button><button class="touchbtn use" id="placeBtn">放置</button><button class="touchbtn remove" id="removeBtn">拆除</button><button class="touchbtn rotate" id="rotateBtn">旋转</button><button class="touchbtn interact" id="interactBtn">互动</button></div>
++ <div id="touch"><div id="joy"><div id="knob"></div></div><button class="touchbtn jump" id="jumpBtn">跳跃</button><button class="touchbtn use" id="placeBtn">放置</button><button class="touchbtn remove" id="removeBtn">拆除</button><button class="touchbtn rotate" id="rotateBtn">旋转</button></div>
+ </div>
+ <div id="start"><div class="startcard"><div class="logo">🏝️</div><h1>造物世界</h1><p>先画出你想要的山川与河流，再走进自己创造的世界。<br>自由探索、建造基地、保存地图，并用世界种子分享给其他玩家。</p><button class="startbtn" id="enterBtn">进入我的世界</button></div></div>
+ <div class="modal" id="editorModal"><div class="panel">
+@@ -88,22 +112,72 @@
+ </div></div>
+ <div class="modal" id="seedModal"><div class="panel" style="max-width:560px"><div class="panelhead"><div><h2>世界种子</h2><div class="sub">复制分享，或粘贴其他玩家 / AI 提供的种子。</div></div><button class="close" id="closeSeed">关闭</button></div><textarea id="quickSeed" class="seedbox" placeholder="WF2. ...（兼容 WF1）"></textarea><div class="actions" style="margin-top:10px"><button class="action" id="copyQuickSeed">复制种子</button><button class="action good" id="loadQuickSeed">加载这个世界</button><button class="action" id="openSeedEditor">打开地形绘板</button></div></div></div>
+ <script type="module">
+-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
++import * as THREE from 'three';
++import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
++import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
++import { clone as cloneSkinnedScene } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
++import { loadWarehouseCatalog, loadWarehouseGLTF, createWarehouseInstance, isWarehouseAssetId } from './asset-warehouse-adapter.mjs';
++import { createWorldForgeObjectEditor } from './dlc/object-editor-runtime.mjs';
++import { serializeObjectRecord, applyEditorMetadata } from './dlc/object-transform-persistence.mjs';
++let objectEditor=null, selectionHelper=null;
++let nextEditorObjectId=0;
++const createEditorObjectId=()=>globalThis.crypto?.randomUUID?.()||('wf-object-'+(++nextEditorObjectId));
+ const $=s=>document.querySelector(s),host=$('#game');
++const warehouseLoader=new GLTFLoader();
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bdcf2);scene.fog=new THREE.Fog(0x9bdcf2,42,125);
+ const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,220);
+ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.domElement.id='view';host.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xeafaff,0x718b62,2.15));const sun=new THREE.DirectionalLight(0xfff3d8,2.5);sun.position.set(-25,42,24);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);
+ const material=(color,rough=.9)=>new THREE.MeshStandardMaterial({color,roughness:rough});
++
++let pbrGroundMaps=null,groundReady=false,environmentReady=false,worldModelsReady=0;
++function makeGroundMaterial(){const opts={vertexColors:true,roughness:.96};if(pbrGroundMaps){for(const t of Object.values(pbrGroundMaps))if(t)t.repeat.set(Math.max(2,mapW/2),Math.max(2,mapH/2));opts.map=pbrGroundMaps.map;opts.normalMap=pbrGroundMaps.normal;opts.roughnessMap=pbrGroundMaps.rough;opts.aoMap=pbrGroundMaps.ao;opts.aoMapIntensity=.72;opts.normalScale=new THREE.Vector2(.72,.72)}return new THREE.MeshStandardMaterial(opts)}
++function showAssetCredit(message){let el=document.getElementById('assetCredit');if(!el){el=document.createElement('div');el.id='assetCredit';Object.assign(el.style,{position:'fixed',right:'10px',bottom:'8px',zIndex:'4',padding:'5px 8px',borderRadius:'8px',background:'rgba(12,30,40,.55)',color:'#e7f5ed',font:'10px system-ui',pointerEvents:'none',backdropFilter:'blur(6px)'});document.body.appendChild(el)}el.textContent=message}
++function updateAssetCredit(){const loaded=[];if(groundReady)loaded.push('PBR 地表');if(environmentReady)loaded.push('HDRI 环境光');if(worldModelsReady)loaded.push('真实 3D 自然模型');if(loaded.length)showAssetCredit('Poly Haven · '+loaded.join(' + ')+' · CC0')}
++function loadTexture(url,colorSpace){return new Promise((resolve,reject)=>new THREE.TextureLoader().load(url,t=>{t.colorSpace=colorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.repeat.set(Math.max(2,mapW/2),Math.max(2,mapH/2));resolve(t)},undefined,reject))}
++async function loadWorldPBR(){
++ const root='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/';
++ const envUrl='https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/forest_slope_1k.hdr';
++ const urls={map:root+'forrest_ground_01_diff_1k.jpg',normal:root+'forrest_ground_01_nor_gl_1k.jpg',rough:root+'forrest_ground_01_rough_1k.jpg',ao:root+'forrest_ground_01_ao_1k.jpg'};
++ const loaded=await Promise.allSettled([loadTexture(urls.map,THREE.SRGBColorSpace),loadTexture(urls.normal,THREE.NoColorSpace),loadTexture(urls.rough,THREE.NoColorSpace),loadTexture(urls.ao,THREE.NoColorSpace)]);
++ if(loaded[0].status==='fulfilled'&&loaded[1].status==='fulfilled'&&loaded[2].status==='fulfilled'){
++  pbrGroundMaps={map:loaded[0].value,normal:loaded[1].value,rough:loaded[2].value,ao:loaded[3].status==='fulfilled'?loaded[3].value:null};
++  const ground=terrainGroup.children.find(o=>o.userData.terrain);if(ground){ground.material.dispose();ground.material=makeGroundMaterial()}
++  groundReady=true;updateAssetCredit();
++ }else{for(const r of loaded)if(r.status==='fulfilled')r.value.dispose();console.warn('[WorldForge] PBR ground texture unavailable',loaded.filter(r=>r.status==='rejected').map(r=>String(r.reason)))}
++ try{const hdr=await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(envUrl);const pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;scene.environmentIntensity=.62;hdr.dispose();pmrem.dispose();environmentReady=true;updateAssetCredit()}
++ catch(err){console.warn('[WorldForge] Forest Slope HDRI unavailable; keeping authored lights',err)}
++}
++
+ const mats={grass:material(0x80cf70),water:new THREE.MeshStandardMaterial({color:0x49b8df,transparent:true,opacity:.8,roughness:.2}),mountain:material(0xa2a8ae),sand:material(0xf0d995),forest:material(0x347c4b),wood:material(0x9b6137),plank:material(0xd0a064),roof:material(0xe16e4f),stone:material(0xaeb8b6),white:material(0xfff4dc),glass:new THREE.MeshStandardMaterial({color:0x9de9f4,transparent:true,opacity:.58,roughness:.24}),leaf:material(0x3e9654),leafLight:material(0x61b85c),leafDark:material(0x287344),grassBlade:new THREE.MeshStandardMaterial({color:0x62b95a,roughness:1,side:THREE.DoubleSide,vertexColors:true})};
+ function box(w,h,d,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+ function sphere(r,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+ const terrainGroup=new THREE.Group();scene.add(terrainGroup);
+ const HEIGHT_RES=4;
+-let mapW=10,mapH=10,cells=Array.from({length:100},()=>({type:0,h:4,cliff:0,ramp:false})),draftW=10,draftH=10,draftCells=Array.from({length:100},()=>({type:0,h:4,cliff:0,ramp:false})),heightField=makeHeightField(cells,mapW,mapH),draftHeightField=makeHeightField(draftCells,draftW,draftH),waterField=makeWaterField(cells,mapW,mapH),draftWaterField=makeWaterField(draftCells,draftW,draftH),riverDepth=.28,objects=[],selected='grass',category='地形',buildMode=true,started=false,crystalCount=0,terrainDetailsEnabled=true,emptyScene=false,clearHistory=null;
++let mapW=10,mapH=10,cells=Array.from({length:100},()=>({type:0,h:4,cliff:0,ramp:false})),draftW=10,draftH=10,draftCells=Array.from({length:100},()=>({type:0,h:4,cliff:0,ramp:false})),heightField=makeHeightField(cells,mapW,mapH),draftHeightField=makeHeightField(draftCells,draftW,draftH),waterField=makeWaterField(cells,mapW,mapH),draftWaterField=makeWaterField(draftCells,draftW,draftH),riverDepth=.28,objects=[],selected='grass',category='地形',buildMode=true,started=false,terrainDetailsEnabled=true,emptyScene=false,clearHistory=null;
+ const terrainColors=[0x79c96b,0x4daed5,0x969da5,0xe7d28e,0x397f50];
+ function tileMaterial(type){return [mats.grass,mats.water,mats.mountain,mats.sand,mats.forest][type]||mats.grass}
+ 
++const WORLD_MODEL_ASSETS={
++ desertTree:{url:'./assets/models/quiver_tree_02_mobile.glb',targetSize:2.4,maxCount:2},
++ forestTree:{url:'./assets/models/tree_small_02_mobile.glb',targetSize:4.6,maxCount:2},
++ fern:{url:'./assets/models/fern_02_mobile.glb',targetSize:1.05,maxCount:5},
++ boulders:{url:'./assets/models/namaqualand_boulders_01_mobile.glb',targetSize:1.2,maxCount:3}
++};
++let worldAssetTemplates=Object.create(null),worldAssetLoads=Object.create(null),worldAssetGroup=null,worldAssetGeneration=0;
++function loadWorldModel(key){if(worldAssetTemplates[key])return Promise.resolve(worldAssetTemplates[key]);if(worldAssetLoads[key])return worldAssetLoads[key];const def=WORLD_MODEL_ASSETS[key];if(!def)return Promise.resolve(null);const loader=new GLTFLoader();worldAssetLoads[key]=loader.loadAsync(def.url).then(gltf=>{const root=gltf.scene;root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=true}});root.updateMatrixWorld(true);worldAssetTemplates[key]=root;return root}).catch(err=>{delete worldAssetLoads[key];console.warn('[WorldForge] GLB load failed:',key,err);return null});return worldAssetLoads[key]}
++function addWorldModelInstance(key,p,targetSize,rotation=0,offsetX=0,offsetZ=0){const template=worldAssetTemplates[key];if(!template||!worldAssetGroup)return;template.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(template),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),maxDim=Math.max(size.x,size.y,size.z),scale=targetSize/Math.max(.001,maxDim),clone=template.clone(true),holder=new THREE.Group();clone.scale.setScalar(scale);clone.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);holder.position.set(p.x+offsetX,terrainHeightAt(p.x+offsetX,p.z+offsetZ),p.z+offsetZ);holder.rotation.y=rotation;holder.add(clone);holder.userData.worldAssetId=key;holder.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});worldAssetGroup.add(holder)}
++function worldCellsOfType(type){const out=[];for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){if(cells[idx(x,z)].type!==type)continue;const wx=x-(mapW-1)/2,wz=z-(mapH-1)/2,seed=(Math.imul(x+17,73856093)^Math.imul(z+31,19349663))>>>0;out.push({x:wx,z:wz,y:terrainHeightAt(wx,wz),seed})}return out}
++function pickWorldCells(list,max,threshold){const picked=list.filter(p=>p.seed%100<threshold).slice(0,max);return picked.length?picked:list.slice(0,Math.min(1,max))}
++function placeWorldAssets(){if(!worldAssetGroup)return;worldAssetGroup.clear();for(const child of terrainGroup.children)if(child.userData.proceduralRockPlaceholder)child.visible=!worldAssetTemplates.boulders;if(!terrainDetailsEnabled||emptyScene)return;
++ const desert=pickWorldCells(worldCellsOfType(3),WORLD_MODEL_ASSETS.desertTree.maxCount,48);if(worldAssetTemplates.desertTree)for(const p of desert)addWorldModelInstance('desertTree',p,WORLD_MODEL_ASSETS.desertTree.targetSize,(p.seed%628)/100);
++ const forestAll=worldCellsOfType(4);const canopy=worldAssetTemplates.forestTree?pickWorldCells(forestAll,WORLD_MODEL_ASSETS.forestTree.maxCount,32):[];const canopySeeds=new Set(canopy.map(p=>p.seed));if(worldAssetTemplates.forestTree)for(const p of canopy)addWorldModelInstance('forestTree',p,WORLD_MODEL_ASSETS.forestTree.targetSize,(p.seed%628)/100);
++ const forest=pickWorldCells(forestAll.filter(p=>!canopySeeds.has(p.seed)),WORLD_MODEL_ASSETS.fern.maxCount,68);if(worldAssetTemplates.fern)for(const p of forest){const ox=(((p.seed>>>8)%1000)/1000-.5)*.58,oz=(((p.seed>>>16)%1000)/1000-.5)*.58;addWorldModelInstance('fern',p,WORLD_MODEL_ASSETS.fern.targetSize,(p.seed%628)/100,ox,oz)}
++ const mountain=pickWorldCells(worldCellsOfType(2),WORLD_MODEL_ASSETS.boulders.maxCount,64);if(worldAssetTemplates.boulders)for(const p of mountain)addWorldModelInstance('boulders',p,WORLD_MODEL_ASSETS.boulders.targetSize,(p.seed%628)/100)
++}
++function refreshWorldAssets(){const generation=++worldAssetGeneration;if(worldAssetGroup?.parent)worldAssetGroup.parent.remove(worldAssetGroup);worldAssetGroup=new THREE.Group();worldAssetGroup.name='Poly Haven CC0 World Assets';terrainGroup.add(worldAssetGroup);placeWorldAssets();if(!terrainDetailsEnabled||emptyScene)return;const required=[];if(worldCellsOfType(3).length)required.push('desertTree');if(worldCellsOfType(4).length){required.push('forestTree');required.push('fern')}if(worldCellsOfType(2).length)required.push('boulders');if(!required.length)return;Promise.all(required.map(key=>loadWorldModel(key))).then(()=>{if(generation!==worldAssetGeneration)return;placeWorldAssets();worldModelsReady=Object.keys(worldAssetTemplates).length;updateAssetCredit()})}
++
++
+ function sampleArrayBilinear(arr,width,height,x,z){const px=THREE.MathUtils.clamp(x,0,width-1),pz=THREE.MathUtils.clamp(z,0,height-1),x0=Math.floor(px),z0=Math.floor(pz),x1=Math.min(width-1,x0+1),z1=Math.min(height-1,z0+1),tx=px-x0,tz=pz-z0,a=arr[z0*width+x0],b=arr[z0*width+x1],c=arr[z1*width+x0],d=arr[z1*width+x1];return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,tx),THREE.MathUtils.lerp(c,d,tx),tz)}
+ function makeWaterField(grid,w,h){const fw=w*HEIGHT_RES,fh=h*HEIGHT_RES,out=new Float32Array(fw*fh);for(let z=0;z<fh;z++)for(let x=0;x<fw;x++){const gx=(x+.5)/HEIGHT_RES-.5,gz=(z+.5)/HEIGHT_RES-.5,cx=Math.floor(gx),cz=Math.floor(gz);let weight=0;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const xx=cx+dx,zz=cz+dz;if(xx<0||zz<0||xx>=w||zz>=h||grid[zz*w+xx].type!==1)continue;const d=(gx-xx)*(gx-xx)+(gz-zz)*(gz-zz);weight+=Math.exp(-d/.34)}out[z*fw+x]=Math.min(1,weight)}return out}
+ function encodeWaterField(field,w,h){const count=w*h*HEIGHT_RES*HEIGHT_RES;if(!field||field.length!==count)throw new Error('水域数据尺寸不匹配');const bytes=new Uint8Array(count);for(let i=0;i<count;i++)bytes[i]=Math.round(THREE.MathUtils.clamp(field[i],0,1)*255);let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+@@ -121,7 +195,7 @@ function rampConnects(grid,w,h,x,z,nx,nz){const r=rampNeighbor(grid,w,h,x,z);ret
+ function sampleSurface(grid,w,h,x,z,field=null,waterMask=null){const colors=[new THREE.Color(0x79c96b),new THREE.Color(0x4daed5),new THREE.Color(0x969da5),new THREE.Color(0xe7d28e),new THREE.Color(0x397f50)],gx=x+(w-1)/2,gz=z+(h-1)/2,ix=Math.floor(gx),iz=Math.floor(gz),sigma=.68,denom=2*sigma*sigma,colorDenom=2*.42*.42,fw=w*HEIGHT_RES,fh=h*HEIGHT_RES,baseValue=field?sampleArrayBilinear(field,fw,fh,(gx+.5)*HEIGHT_RES-.5,(gz+.5)*HEIGHT_RES-.5):sampleArrayBilinear(grid.map(c=>c.h),w,h,gx,gz),mask=waterMask||(grid===draftCells?draftWaterField:waterField),waterWeight=mask?sampleArrayBilinear(mask,fw,fh,(gx+.5)*HEIGHT_RES-.5,(gz+.5)*HEIGHT_RES-.5):0;let colorTotal=0,height=.2+(baseValue-1)*.32,cr=0,cg=0,cb=0;for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const cx=ix+dx,cz=iz+dz;if(cx<0||cz<0||cx>=w||cz>=h)continue;const c=grid[cz*w+cx],dd=(gx-cx)*(gx-cx)+(gz-cz)*(gz-cz),col=colors[c.type]||colors[0];if(dd<4){const t=1-dd/4,weight=Math.exp(-dd/denom)*t*t;if(c.type===2)height+=.35*weight;}if(dd<1.69){const t=1-dd/1.69,colorWeight=Math.exp(-dd/colorDenom)*t*t;colorTotal+=colorWeight;cr+=col.r*colorWeight;cg+=col.g*colorWeight;cb+=col.b*colorWeight}}const cellX=THREE.MathUtils.clamp(Math.round(gx),0,w-1),cellZ=THREE.MathUtils.clamp(Math.round(gz),0,h-1),cliffCell=grid[cellZ*w+cellX];let cliffLevel=cliffCell.cliff||0;const rampTo=rampNeighbor(grid,w,h,cellX,cellZ);if(rampTo){let t=rampTo.dx>0?gx-(cellX-.5):rampTo.dx<0?(cellX+.5)-gx:rampTo.dz>0?gz-(cellZ-.5):(cellZ+.5)-gz;t=THREE.MathUtils.clamp(t,0,1);cliffLevel=THREE.MathUtils.lerp(cliffLevel,rampTo.level,t)}height+=cliffLevel*1.1;height-=riverDepth*THREE.MathUtils.clamp(waterWeight,0,1);if(colorTotal<1e-8)return {height:THREE.MathUtils.clamp(height,-.8,5.2),color:colors[0]};return {height:THREE.MathUtils.clamp(height,-.8,5.2),color:new THREE.Color(cr/colorTotal,cg/colorTotal,cb/colorTotal)}}
+ function draftHeightAt(x,z){return sampleSurface(draftCells,draftW,draftH,x,z,draftHeightField).height}
+ function buildWaterSurface(){const segX=mapW*HEIGHT_RES,segZ=mapH*HEIGHT_RES,cols=segX+1,rows=segZ+1,mask=new Float32Array(cols*rows),positions=[],colors=[],indices=[];for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const wx=x/segX*mapW-mapW/2,wz=z/segZ*mapH-mapH/2,gx=wx+(mapW-1)/2,gz=wz+(mapH-1)/2;mask[z*cols+x]=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(gx+.5)*HEIGHT_RES-.5,(gz+.5)*HEIGHT_RES-.5)}for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const wx=x/segX*mapW-mapW/2,wz=z/segZ*mapH-mapH/2,i=z*cols+x,coverage=mask[i],ground=sampleSurface(cells,mapW,mapH,wx,wz,heightField,waterField).height;positions.push(wx,ground+riverDepth*coverage+.055,wz);const shore=THREE.MathUtils.clamp(coverage,0,1);colors.push(.16+.1*(1-shore),.56+.25*shore,.82+.16*shore)}for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*cols+x,b=a+1,c=a+cols,d=c+1;if(mask[a]>.12&&mask[b]>.12&&mask[c]>.12)indices.push(a,c,b);if(mask[b]>.12&&mask[c]>.12&&mask[d]>.12)indices.push(b,c,d)}if(!indices.length)return;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeVertexNormals();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.76,roughness:.2,metalness:.02,side:THREE.DoubleSide,depthWrite:false}));mesh.renderOrder=2;mesh.userData.waterSurface=true;terrainGroup.add(mesh)}
+-function buildTerrain(){for(const child of [...terrainGroup.children]){terrainGroup.remove(child);child.geometry?.dispose();if(child.material&&!Object.values(mats).includes(child.material))child.material.dispose()}const geometry=new THREE.PlaneGeometry(mapW,mapH,mapW*HEIGHT_RES,mapH*HEIGHT_RES);geometry.rotateX(-Math.PI/2);const pos=geometry.attributes.position,colors=new Float32Array(pos.count*3);for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),s=sampleSurface(cells,mapW,mapH,x,z,heightField);pos.setY(i,s.height);colors[i*3]=s.color.r;colors[i*3+1]=s.color.g;colors[i*3+2]=s.color.b}pos.needsUpdate=true;geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();const surface=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}));surface.receiveShadow=true;surface.castShadow=true;surface.userData.ground=true;surface.userData.terrain=true;terrainGroup.add(surface);buildWaterSurface();
++function buildTerrain(){for(const child of [...terrainGroup.children]){terrainGroup.remove(child);child.geometry?.dispose();if(child.material&&!Object.values(mats).includes(child.material))child.material.dispose()}const geometry=new THREE.PlaneGeometry(mapW,mapH,mapW*HEIGHT_RES,mapH*HEIGHT_RES);geometry.setAttribute('uv2',geometry.attributes.uv.clone());geometry.rotateX(-Math.PI/2);const pos=geometry.attributes.position,colors=new Float32Array(pos.count*3);for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),s=sampleSurface(cells,mapW,mapH,x,z,heightField);pos.setY(i,s.height);colors[i*3]=s.color.r;colors[i*3+1]=s.color.g;colors[i*3+2]=s.color.b}pos.needsUpdate=true;geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();const surface=new THREE.Mesh(geometry,makeGroundMaterial());surface.receiveShadow=true;surface.castShadow=true;surface.userData.ground=true;surface.userData.terrain=true;terrainGroup.add(surface);buildWaterSurface();
+ for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const a=cells[idx(x,z)],ax=x-(mapW-1)/2,az=z-(mapH-1)/2,ah=sampleSurface(cells,mapW,mapH,ax,az,heightField).height;
+  const east=x+1<mapW?cells[idx(x+1,z)]:null,south=z+1<mapH?cells[idx(x,z+1)]:null;
+  if(east&&Math.abs((a.cliff||0)-(east.cliff||0))>0&&!rampConnects(cells,mapW,mapH,x,z,x+1,z)&&!rampConnects(cells,mapW,mapH,x+1,z,x,z)){const eh=sampleSurface(cells,mapW,mapH,ax+1,az,heightField).height,d=Math.abs(ah-eh),low=Math.min(ah,eh);box(.12,d,1,mats.stone,ax+.5,low+d/2,az,terrainGroup)}
+@@ -129,46 +203,98 @@ for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const a=cells[idx(x,z)],ax=x-(map
+ }
+ const dummy=new THREE.Object3D(),forest=[],grassCells=[];for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const c=cells[idx(x,z)],wx=x-(mapW-1)/2,wz=z-(mapH-1)/2,y=sampleSurface(cells,mapW,mapH,wx,wz,heightField).height;if(c.type===4)forest.push({x:wx,z:wz,y,seed:(x*73856093^z*19349663)>>>0});else if(c.type===0)grassCells.push({x:wx,z:wz,y,seed:(x*83492791^z*2971215073)>>>0})}
+ if(terrainDetailsEnabled&&forest.length){const trunkGeo=new THREE.CylinderGeometry(.075,.14,.92,7),crownGeo=new THREE.ConeGeometry(.62,.98,7),trunks=new THREE.InstancedMesh(trunkGeo,mats.wood,forest.length),low=new THREE.InstancedMesh(crownGeo,mats.leafDark,forest.length),mid=new THREE.InstancedMesh(crownGeo,mats.leaf,forest.length),top=new THREE.InstancedMesh(crownGeo,mats.leafLight,forest.length);forest.forEach((p,i)=>{const rand=(p.seed%1000)/1000,scale=.88+rand*.28,rot=rand*Math.PI*2;dummy.rotation.set(0,rot,0);dummy.position.set(p.x,p.y+.46*scale,p.z);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=p.y+1.05*scale;dummy.scale.set(scale*1.05,scale,scale*1.05);dummy.updateMatrix();low.setMatrixAt(i,dummy.matrix);dummy.position.y=p.y+1.48*scale;dummy.scale.set(scale*.84,scale*.88,scale*.84);dummy.updateMatrix();mid.setMatrixAt(i,dummy.matrix);dummy.position.y=p.y+1.84*scale;dummy.scale.set(scale*.62,scale*.72,scale*.62);dummy.updateMatrix();top.setMatrixAt(i,dummy.matrix)});for(const mesh of [trunks,low,mid,top]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=mesh===trunks;mesh.receiveShadow=false}terrainGroup.add(trunks,low,mid,top)}
+-if(terrainDetailsEnabled&&grassCells.length){const vertices=[],colors=[];for(let k=0;k<3;k++){const a=k*Math.PI/3,w=.075,h=.24,dx=Math.cos(a)*w,dz=Math.sin(a)*w,tx=-Math.sin(a)*.025,tz=Math.cos(a)*.025;vertices.push(-dx,0,-dz,dx,0,dz,tx,h,tz);colors.push(.78,.92,.58,.78,.92,.58,.45,.78,.36)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const blades=new THREE.InstancedMesh(geo,mats.grassBlade,grassCells.length);grassCells.forEach((p,i)=>{const rand=(p.seed%10000)/10000,angle=((p.seed>>>8)%628)/100,ox=(rand-.5)*.62,oz=((((p.seed>>>16)%10000)/10000)-.5)*.62;dummy.position.set(p.x+ox,p.y,p.z+oz);dummy.rotation.set(0,angle,0);const scale=.7+rand*.65;dummy.scale.set(scale,scale,scale);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix)});blades.instanceMatrix.needsUpdate=true;blades.computeBoundingSphere();blades.castShadow=false;terrainGroup.add(blades)}}
++if(terrainDetailsEnabled&&grassCells.length){const vertices=[],colors=[];for(let k=0;k<3;k++){const a=k*Math.PI/3,w=.075,h=.24,dx=Math.cos(a)*w,dz=Math.sin(a)*w,tx=-Math.sin(a)*.025,tz=Math.cos(a)*.025;vertices.push(-dx,0,-dz,dx,0,dz,tx,h,tz);colors.push(.78,.92,.58,.78,.92,.58,.45,.78,.36)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const blades=new THREE.InstancedMesh(geo,mats.grassBlade,grassCells.length);grassCells.forEach((p,i)=>{const rand=(p.seed%10000)/10000,angle=((p.seed>>>8)%628)/100,ox=(rand-.5)*.62,oz=((((p.seed>>>16)%10000)/10000)-.5)*.62;dummy.position.set(p.x+ox,p.y,p.z+oz);dummy.rotation.set(0,angle,0);const scale=.7+rand*.65;dummy.scale.set(scale,scale,scale);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix)});blades.instanceMatrix.needsUpdate=true;blades.computeBoundingSphere();blades.castShadow=false;terrainGroup.add(blades)}
++if(terrainDetailsEnabled){
++// Deterministic biome dressing: instanced rock clusters, meadow flowers and shoreline pebbles.
++const rockCells=[],flowerCells=[],shoreCells=[];
++for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){
++ const c=cells[idx(x,z)],wx=x-(mapW-1)/2,wz=z-(mapH-1)/2;
++ const seed=(Math.imul(x+17,73856093)^Math.imul(z+31,19349663))>>>0;
++ const y=sampleSurface(cells,mapW,mapH,wx,wz,heightField).height;
++ if(c.type===2)rockCells.push({x:wx,z:wz,y,seed});
++ else if(c.type===0&&(seed%100)<24)flowerCells.push({x:wx,z:wz,y,seed});
++ if(c.type!==1){const nearWater=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>x+dx>=0&&x+dx<mapW&&z+dz>=0&&z+dz<mapH&&cells[idx(x+dx,z+dz)].type===1);if(nearWater&&(seed%100)<38)shoreCells.push({x:wx,z:wz,y,seed})}
++}
++function addInstances(list,geometry,mat,place){if(!list.length)return;const mesh=new THREE.InstancedMesh(geometry,mat,list.length);if(list===rockCells)mesh.userData.proceduralRockPlaceholder=true;list.forEach((p,i)=>{place(p,dummy);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=false;mesh.receiveShadow=false;terrainGroup.add(mesh)}
++addInstances(rockCells,new THREE.DodecahedronGeometry(.42,0),mats.stone,(p,o)=>{const r=p.seed/4294967295;o.position.set(p.x+((r*17)%1-.5)*.5,p.y+.12+(r%1)*.08,p.z+(((r*31)%1)-.5)*.5);o.rotation.set(r*2,r*6,r*4);o.scale.set(.65+r*.65,.45+r*.55,.65+((r*7)%1)*.6)});
++addInstances(flowerCells,new THREE.OctahedronGeometry(.12,0),material(0xffd36b),(p,o)=>{const r=p.seed/4294967295;o.position.set(p.x+((r*13)%1-.5)*.62,p.y+.16,p.z+(((r*29)%1)-.5)*.62);o.rotation.y=r*6;o.scale.set(.8,1.25,.8)});
++addInstances(shoreCells,new THREE.DodecahedronGeometry(.16,0),material(0xc6b99b),(p,o)=>{const r=p.seed/4294967295;o.position.set(p.x+((r*11)%1-.5)*.78,p.y+.06,p.z+(((r*23)%1)-.5)*.78);o.rotation.set(r,r*4,r*2);o.scale.set(1.2,.55,.8)});
++}
++refreshWorldAssets();
++}
+ function addStylizedTree(parent,s=1,variant=0){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09*s,.16*s,1.05*s,7),mats.wood);trunk.position.y=.52*s;trunk.castShadow=true;parent.add(trunk);const layers=[{y:1.05,r:.72,h:1.08,m:mats.leafDark},{y:1.5,r:.62,h:.98,m:mats.leaf},{y:1.9,r:.48,h:.9,m:variant%2?mats.leafLight:mats.leaf}];for(const layer of layers){const crown=new THREE.Mesh(new THREE.ConeGeometry(layer.r*s,layer.h*s,7),layer.m);crown.position.y=layer.y*s;crown.rotation.y=variant*.7;crown.castShadow=true;parent.add(crown)}const root=new THREE.Mesh(new THREE.CylinderGeometry(.2*s,.28*s,.12*s,7),mats.wood);root.position.y=.06*s;parent.add(root);return parent}
+ function tree(x,z,s=1){const g=new THREE.Group();addStylizedTree(g,s,Math.round((x*17+z*31)%3));g.position.set(x,terrainHeightAt(x,z),z);scene.add(g);return g}
+ function makeObject(id,x,y,z,ry=0,buildMeta=null){
+- let g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;
+- if(id==='grass'||id==='stone'||id==='wood'||id==='brick'||id==='crate'){const mm=id==='grass'?mats.grass:id==='stone'?mats.stone:id==='wood'?mats.wood:id==='brick'?material(0xb66e5a):mats.wood;box(1,1,1,mm,0,.5,0,g)}
+- else if(id==='tree'){addStylizedTree(g,1,Math.round((x*17+z*31)%3))}
+- else if(id==='house'){box(2.7,2,2.5,mats.white,0,1,0,g);box(2.85,.16,2.65,mats.stone,0,.12,0,g);for(const x2 of [-.7,.7]){const roofSide=box(1.62,.18,2.85,mats.roof,x2,2.32,0,g);roofSide.rotation.z=x2>0?Math.PI/4:-Math.PI/4}box(.16,.2,2.9,mats.wood,0,2.83,0,g);for(const x2 of [-.82,.82]){box(.54,.7,.1,mats.glass,x2,1.35,1.3,g);box(.62,.08,.14,mats.white,x2,1.35,1.34,g);box(.08,.78,.14,mats.white,x2,1.35,1.34,g)}box(.68,1.35,.14,mats.wood,0,.78,1.32,g);box(.09,1.15,.05,mats.plank,0,.78,1.4,g);sphere(.045,mats.white,.23,.82,1.42,g);box(1.2,.16,.55,mats.plank,0,.12,1.58,g);for(const x2 of [-.48,.48])box(.1,.48,.1,mats.wood,x2,.25,1.76,g)}
+- else if(id==='tower'){box(1,3.5,1,mats.wood,0,1.75,0,g);box(2,.22,2,mats.plank,0,3.6,0,g);box(1.5,.22,1.5,mats.roof,0,3.85,0,g)}
+- else if(id==='bridge'){for(let i=-1;i<=1;i++)box(.95,.2,1.6,mats.plank,i,1,0,g);for(const x2 of [-1.2,1.2])box(.18,.9,1.5,mats.wood,x2,1.45,0,g)}
+- else if(id==='flower'){for(let i=0;i<5;i++){const a=i*1.256;sphere(.13,material(0xffd45e),Math.cos(a)*.25,.4,Math.sin(a)*.25,g)}}
+- else if(id==='lamp'){box(.12,2.2,.12,mats.wood,0,1.1,0,g);sphere(.25,material(0xffe6a1),0,2.35,0,g)}
+- else if(id==='crystal'){const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.58),material(0x64e6ef,.22));gem.position.y=.75;g.add(gem)}
+- else if(id==='wall'){box(2,1.6,.25,mats.wood,0,.8,0,g)}
+- else if(id==='foundation'){box(2,.3,2,material(0x8b9298),0,.15,0,g);for(const x of [-.72,.72])for(const z of [-.72,.72])box(.16,.34,.16,mats.wood,x,.17,z,g)}
+- else if(id==='floor'){box(2,.16,2,mats.plank,0,.08,0,g);for(let z=-.72;z<=.72;z+=.48)box(1.92,.06,.08,mats.wood,0,-.04,z,g)}
+- else if(id==='wallModule'){for(let i=0;i<6;i++)box(.29,1.78,.12,i*.31-.775,1,0,i%2?mats.plank:mats.wood,g);box(2.04,.18,.22,mats.wood,0,1.92,0,g);box(2.04,.18,.22,mats.wood,0,.08,0,g);for(const x of [-.94,.94])box(.13,2.08,.24,mats.wood,x,1,0,g)}
+- else if(id==='doorModule'){for(const x of [-.72,.72])box(.18,2,.22,mats.wood,x,1,0,g);box(1.62,.2,.22,mats.wood,0,1.9,0,g);box(.08,1.8,.08,mats.plank,.52,.9,.1,g);box(.06,.08,.08,mats.white,.48,1,.16,g);box(.1,.1,.08,mats.white,-.55,.94,.16,g)}
+- else if(id==='windowModule'){for(const x of [-.86,.86])box(.14,2,.2,mats.wood,x,1,0,g);for(const y of [.18,1.82])box(1.86,.18,.2,mats.wood,0,y,0,g);box(1.52,.86,.06,mats.glass,0,1.02,0,g);box(1.56,.08,.1,mats.wood,0,1.02,.06,g);box(.08,.86,.1,mats.wood,0,1.02,.06,g);for(const x of [-.48,.48])box(.05,.9,.08,mats.white,x,1.02,.08,g);box(1.62,.07,.1,mats.white,0,1.02,.08,g)}
+- else if(id==='stairs'){for(let i=0;i<7;i++){const z=-.78+i*.26,h=.16+(6-i)*.05;box(2,h,.28,mats.plank,0,h/2,z,g)}}
+- else if(id==='roof'){const left=box(2.2,.16,1.28,mats.roof,0,.32,-.53,g),right=box(2.2,.16,1.28,mats.roof,0,.32,.53,g);left.rotation.x=-Math.PI/5;right.rotation.x=Math.PI/5;box(.18,.18,2.25,mats.wood,0,.62,0,g)}
+- scene.add(g);g.userData={editable:true,itemId:id,buildMeta:buildMeta?{...buildMeta}:null};objects.push(g);return g
++ let g=new THREE.Group(),contentRoot=new THREE.Group();contentRoot.userData.worldForgeContentRoot=true;g.add(contentRoot);g.userData={editorId:createEditorObjectId()};g.position.set(x,y,z);g.rotation.y=ry;
++ if(isWarehouseAssetId(id)){const asset=buildMeta?.warehouse||getWarehouseAsset(id);if(!asset||!asset.filePath)throw new Error('快捷栏模型元数据缺失：'+id);const stored={...asset};g.userData={...g.userData,editable:true,itemId:id,buildMeta:{warehouse:stored}};scene.add(g);objects.push(g);loadWarehouseGLTF(stored,warehouseLoader).then(gltf=>{if(!objects.includes(g))return;const instance=createWarehouseInstance(THREE,cloneSkinnedScene,stored,gltf,1.6,false);contentRoot.add(instance.group);if(instance.mixer){instance.source.userData.worldForgeAnimationRoot=true;g.userData.warehouseMixer=instance.mixer;g.userData.warehouseAnimationClips=instance.clips;warehouseMixers.push(instance.mixer)}updateCount();saveWorld(false)}).catch(error=>{console.warn('[WorldForge] placed model failed',stored.asset_id,error);toast('模型放置失败：'+(error?.message||stored.name))});return g}
++ if(id==='grass'||id==='stone'||id==='wood'||id==='brick'||id==='crate'){const mm=id==='grass'?mats.grass:id==='stone'?mats.stone:id==='wood'?mats.wood:id==='brick'?material(0xb66e5a):mats.wood;box(1,1,1,mm,0,.5,0,contentRoot)}
++ else if(id==='tree'){addStylizedTree(contentRoot,1,Math.round((x*17+z*31)%3))}
++ else if(id==='house'){box(2.7,2,2.5,mats.white,0,1,0,contentRoot);box(2.85,.16,2.65,mats.stone,0,.12,0,contentRoot);for(const x2 of [-.7,.7]){const roofSide=box(1.62,.18,2.85,mats.roof,x2,2.32,0,contentRoot);roofSide.rotation.z=x2>0?Math.PI/4:-Math.PI/4}box(.16,.2,2.9,mats.wood,0,2.83,0,contentRoot);for(const x2 of [-.82,.82]){box(.54,.7,.1,mats.glass,x2,1.35,1.3,contentRoot);box(.62,.08,.14,mats.white,x2,1.35,1.34,contentRoot);box(.08,.78,.14,mats.white,x2,1.35,1.34,contentRoot)}box(.68,1.35,.14,mats.wood,0,.78,1.32,contentRoot);box(.09,1.15,.05,mats.plank,0,.78,1.4,contentRoot);sphere(.045,mats.white,.23,.82,1.42,contentRoot);box(1.2,.16,.55,mats.plank,0,.12,1.58,contentRoot);for(const x2 of [-.48,.48])box(.1,.48,.1,mats.wood,x2,.25,1.76,contentRoot)}
++ else if(id==='tower'){box(1,3.5,1,mats.wood,0,1.75,0,contentRoot);box(2,.22,2,mats.plank,0,3.6,0,contentRoot);box(1.5,.22,1.5,mats.roof,0,3.85,0,contentRoot)}
++ else if(id==='bridge'){for(let i=-1;i<=1;i++)box(.95,.2,1.6,mats.plank,i,1,0,contentRoot);for(const x2 of [-1.2,1.2])box(.18,.9,1.5,mats.wood,x2,1.45,0,contentRoot)}
++ else if(id==='flower'){for(let i=0;i<5;i++){const a=i*1.256;sphere(.13,material(0xffd45e),Math.cos(a)*.25,.4,Math.sin(a)*.25,contentRoot)}}
++ else if(id==='lamp'){box(.12,2.2,.12,mats.wood,0,1.1,0,contentRoot);sphere(.25,material(0xffe6a1),0,2.35,0,contentRoot)}
++
++ else if(id==='wall'){box(2,1.6,.25,mats.wood,0,.8,0,contentRoot)}
++ else if(id==='foundation'){box(2,.3,2,material(0x8b9298),0,.15,0,contentRoot);for(const x of [-.72,.72])for(const z of [-.72,.72])box(.16,.34,.16,mats.wood,x,.17,z,contentRoot)}
++ else if(id==='floor'){box(2,.16,2,mats.plank,0,.08,0,contentRoot);for(let z=-.72;z<=.72;z+=.48)box(1.92,.06,.08,mats.wood,0,-.04,z,contentRoot)}
++ else if(id==='wallModule'){for(let i=0;i<6;i++)box(.29,1.78,.12,i*.31-.775,1,0,i%2?mats.plank:mats.wood,contentRoot);box(2.04,.18,.22,mats.wood,0,1.92,0,contentRoot);box(2.04,.18,.22,mats.wood,0,.08,0,contentRoot);for(const x of [-.94,.94])box(.13,2.08,.24,mats.wood,x,1,0,contentRoot)}
++ else if(id==='doorModule'){for(const x of [-.72,.72])box(.18,2,.22,mats.wood,x,1,0,contentRoot);box(1.62,.2,.22,mats.wood,0,1.9,0,contentRoot);box(.08,1.8,.08,mats.plank,.52,.9,.1,contentRoot);box(.06,.08,.08,mats.white,.48,1,.16,contentRoot);box(.1,.1,.08,mats.white,-.55,.94,.16,contentRoot)}
++ else if(id==='windowModule'){for(const x of [-.86,.86])box(.14,2,.2,mats.wood,x,1,0,contentRoot);for(const y of [.18,1.82])box(1.86,.18,.2,mats.wood,0,y,0,contentRoot);box(1.52,.86,.06,mats.glass,0,1.02,0,contentRoot);box(1.56,.08,.1,mats.wood,0,1.02,.06,contentRoot);box(.08,.86,.1,mats.wood,0,1.02,.06,contentRoot);for(const x of [-.48,.48])box(.05,.9,.08,mats.white,x,1.02,.08,contentRoot);box(1.62,.07,.1,mats.white,0,1.02,.08,contentRoot)}
++ else if(id==='stairs'){for(let i=0;i<7;i++){const z=-.78+i*.26,h=.16+(6-i)*.05;box(2,h,.28,mats.plank,0,h/2,z,contentRoot)}}
++ else if(id==='roof'){const left=box(2.2,.16,1.28,mats.roof,0,.32,-.53,contentRoot),right=box(2.2,.16,1.28,mats.roof,0,.32,.53,contentRoot);left.rotation.x=-Math.PI/5;right.rotation.x=Math.PI/5;box(.18,.18,2.25,mats.wood,0,.62,0,contentRoot)}
++ scene.add(g);g.userData={...g.userData,editable:true,itemId:id,buildMeta:buildMeta?{...buildMeta}:null};objects.push(g);return g
+ }
++let inventoryMain='方块',inventoryFilter='全部',inventoryQuery='',inventoryManage=false,inventoryFiltersOpen=true;
+ const catalog=[
+ {id:'grass',name:'草方块',icon:'🟩',cat:'地形'},{id:'stone',name:'石块',icon:'🪨',cat:'地形'},{id:'wood',name:'原木',icon:'🪵',cat:'地形'},{id:'brick',name:'砖块',icon:'🧱',cat:'地形'},
+ {id:'foundation',name:'地基',icon:'🧱',cat:'建筑'},{id:'floor',name:'地板',icon:'🪵',cat:'建筑'},{id:'wallModule',name:'墙体',icon:'🧱',cat:'建筑'},{id:'doorModule',name:'门墙',icon:'🚪',cat:'建筑'},{id:'windowModule',name:'窗墙',icon:'🪟',cat:'建筑'},{id:'stairs',name:'楼梯',icon:'🪜',cat:'建筑'},{id:'roof',name:'屋顶',icon:'🏠',cat:'建筑'},
+ {id:'house',name:'成品小木屋',icon:'🏡',cat:'建筑'},{id:'tower',name:'瞭望塔',icon:'🗼',cat:'建筑'},{id:'bridge',name:'木桥',icon:'🌉',cat:'建筑'},{id:'wall',name:'装饰木墙',icon:'🪚',cat:'建筑'},
+-{id:'tree',name:'大树',icon:'🌳',cat:'自然'},{id:'flower',name:'花丛',icon:'🌼',cat:'自然'},{id:'lamp',name:'路灯',icon:'💡',cat:'道具'},{id:'crate',name:'补给箱',icon:'📦',cat:'道具'},{id:'crystal',name:'星晶',icon:'💎',cat:'道具'}
++{id:'tree',name:'大树',icon:'🌳',cat:'自然'},{id:'flower',name:'花丛',icon:'🌼',cat:'自然'},{id:'lamp',name:'路灯',icon:'💡',cat:'道具'},{id:'crate',name:'补给箱',icon:'📦',cat:'道具'}
+ ];
+-const quick=['grass','stone','wood','house','tree','crystal'];
++const quick=['grass','stone','wood','house','tree'];
++let warehouseAssets=[],warehouseLoaded=false,warehouseAssetById=new Map,warehouseQuickMeta=Object.create(null),warehouseCatalogPromise=null,warehouseLoading=false,warehouseError='',warehouseVisibleLimit=72,warehouseMixers=[];
++try{const savedQuick=JSON.parse(localStorage.getItem('world-forge-quickbar-v1')||'null');if(Array.isArray(savedQuick))quick.splice(0,quick.length,...savedQuick.filter(id=>typeof id==='string').slice(0,8));const savedMeta=JSON.parse(localStorage.getItem('world-forge-quickbar-assets-v1')||'null');if(savedMeta&&typeof savedMeta==='object')warehouseQuickMeta=Object.assign(Object.create(null),savedMeta)}catch(e){}
++function getWarehouseAsset(id){return warehouseAssetById.get(id)||warehouseQuickMeta[id]||null}
++function persistQuickbar(){try{localStorage.setItem('world-forge-quickbar-v1',JSON.stringify(quick));localStorage.setItem('world-forge-quickbar-assets-v1',JSON.stringify(warehouseQuickMeta))}catch(e){toast('快捷栏保存失败：本地空间不足')}}
++function ensureWarehouseCatalog(){if(warehouseLoaded)return Promise.resolve(warehouseAssets);if(warehouseCatalogPromise)return warehouseCatalogPromise;warehouseLoading=true;warehouseError='';warehouseCatalogPromise=loadWarehouseCatalog({onProgress:(done,total)=>{if(inventoryMain==='模型'&&done%6===0)$('#inventoryCount').textContent='正在读取素材包 '+done+'/'+total}}).then(items=>{warehouseAssets=items.map(asset=>({...asset,cat:'模型',icon:'▣',warehouse:true}));warehouseLoaded=true;warehouseAssetById.clear();for(const asset of warehouseAssets){warehouseAssetById.set(asset.id,asset);if(quick.includes(asset.id))warehouseQuickMeta[asset.id]=asset}persistQuickbar();warehouseError='';drawQuick();return warehouseAssets}).catch(error=>{warehouseError=error?.message||String(error);warehouseLoaded=false;warehouseCatalogPromise=null;throw error}).finally(()=>{warehouseLoading=false;if(inventoryMain==='模型')drawDrawer()});return warehouseCatalogPromise}
+ function item(id){return catalog.find(v=>v.id===id)||catalog[0]}
+ function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),1700)}
+-function updateCount(){$('#count').textContent=objects.filter(o=>!o.userData.collectible).length;$('#worldSize').textContent=mapW+' × '+mapH;const q=$('#crystalCount');if(q)q.textContent=crystalCount}
+-function updateQuest(){const el=$('#quest');el.innerHTML='世界：<span id="worldSize">'+mapW+' × '+mapH+'</span><br>建造：<span id="count">'+objects.filter(o=>!o.userData.collectible).length+'</span> 件<br>星晶：<span id="crystalCount">'+crystalCount+'</span> / 3<br>探索世界 · E 互动 · R 旋转';}
+-function spawnQuestCrystals(){const spots=[[-mapW/2+1,-mapH/2+1],[mapW/2-1,-mapH/2+1],[0,mapH/2-1]];spots.forEach(([x,z])=>{const g=makeObject('crystal',x,terrainHeightAt(x,z),z);g.userData.collectible=true})}
+-function collectNearby(){const found=objects.find(o=>o.userData.collectible&&o.position.distanceTo(player.position)<2.5);if(!found){toast('附近没有可拾取的星晶');return}scene.remove(found);objects=objects.filter(o=>o!==found);crystalCount++;updateCount();updateQuest();saveWorld(false);toast('获得星晶 '+crystalCount+' / 3'+(crystalCount>=3?' · 探索目标完成！':''))}
+-function drawQuick(){const el=$('#quickbar');el.innerHTML='';quick.forEach(id=>{const a=item(id),b=document.createElement('button');b.className='slot'+(selected===id?' sel':'');b.innerHTML='<span class="ico">'+a.icon+'</span><small>'+a.name+'</small>';b.onclick=()=>choose(id);el.append(b)})}
+-function drawDrawer(){const tabs=$('#tabs');tabs.innerHTML='';['地形','建筑','自然','道具'].forEach(c=>{const b=document.createElement('button');b.className='tab'+(category===c?' on':'');b.textContent=c;b.onclick=()=>{category=c;drawDrawer()};tabs.append(b)});const list=$('#items');list.innerHTML='';catalog.filter(a=>a.cat===category).forEach(a=>{const b=document.createElement('button');b.className='item'+(selected===a.id?' on':'');b.innerHTML='<span class="ico">'+a.icon+'</span><small>'+a.name+'</small>';b.onclick=()=>{choose(a.id);$('#drawer').classList.remove('open')};list.append(b)})}
+-function choose(id){selected=id;emptyScene=false;clearHistory=null;player.visible=true;drawQuick();drawDrawer();toast('已选择 '+item(id).name)}
+-$('#buildBtn').onclick=()=>$('#drawer').classList.toggle('open');
++function updateCount(){$('#count').textContent=objects.length;$('#worldSize').textContent=mapW+' × '+mapH}
++function updateQuest(){const el=$('#quest');el.innerHTML='世界：<span id="worldSize">'+mapW+' × '+mapH+'</span><br>建造：<span id="count">'+objects.length+'</span> 件<br>WASD 移动 · 空格跳跃 · R 旋转 · B 建造';}
++function drawQuick(){const el=$('#quickbar');el.innerHTML='';quick.forEach(id=>{const asset=isWarehouseAssetId(id)?getWarehouseAsset(id):null,a=asset||item(id),b=document.createElement('button');b.className='slot'+(selected===id?' sel':'');if(asset?.thumbnailUrl){const img=document.createElement('img');img.className='asset-thumb';img.loading='lazy';img.alt=asset.name;img.src=asset.thumbnailUrl;b.append(img)}else{const ico=document.createElement('span');ico.className='ico';ico.textContent=a.icon||'▣';b.append(ico)}const label=document.createElement('small');label.textContent=a.name||id;b.append(label);b.onclick=()=>choose(id);el.append(b)})}
++function drawDrawer(){
++ const nav=$('#inventoryNav'),list=$('#items'),title=$('#inventoryTitle'),count=$('#inventoryCount'),filters=$('#inventoryFilterList'),tabs=$('#tabs');
++ const navItems=[['方块','▦'],['道具','⚒'],['玩法','♟'],['生物','♧'],['实体','▱'],['玩家','♟'],['界面','▣'],['__divider__',''],['世界组件','◉'],['方块组件','⬡'],['实体组件','▧'],['效果组件','✦'],['AI组件','AI'],['__divider__',''],['模型','▣'],['图片','▧'],['特效','✦'],['材质','◐'],['音频','♫'],['蓝图','▣'],['滤镜','◌']];
++ const groupMap={'方块':['地形','建筑'],'道具':['道具'],'实体':['自然'],'模型':['模型']};
++ const filterMap={'方块':['全部','地形','建筑','自定义'],'道具':['全部','道具','自定义'],'实体':['全部','自然','自定义'],'模型':['全部']};
++ const available=groupMap[inventoryMain]||[],source=inventoryMain==='模型'?warehouseAssets:(available.length?catalog.filter(a=>available.includes(a.cat)):[]);
++ nav.innerHTML='';
++ navItems.forEach(([name,icon])=>{if(name==='__divider__'){const d=document.createElement('div');d.className='nav-divider';nav.append(d);return}const b=document.createElement('button');b.className=inventoryMain===name?'active':'';b.innerHTML='<span class="nav-icon">'+icon+'</span>'+name;b.onclick=()=>{inventoryMain=name;inventoryFilter='全部';inventoryQuery='';warehouseVisibleLimit=72;$('#inventorySearch').value='';if(name==='模型')ensureWarehouseCatalog().catch(()=>{});drawDrawer()};nav.append(b)});
++ title.textContent=inventoryMain;
++ const filtered=source.filter(a=>(inventoryFilter==='全部'||inventoryFilter===a.cat)&&(!inventoryQuery||((a.warehouse?[a.name,a.english_name,a.asset_id,a.kind,a.pack,a.description,...(a.tags||[])]:[a.name,a.id,a.cat]).join(' ')).toLowerCase().includes(inventoryQuery.toLowerCase())));
++ const visibleFiltered=filtered.slice(0,warehouseVisibleLimit);
++ count.textContent=inventoryMain==='模型'&&!warehouseAssets.length&&warehouseLoading?'正在连接素材仓库…':filtered.length+' 项资源';
++ filters.innerHTML='';
++ (filterMap[inventoryMain]||['全部','自定义']).forEach(f=>{const b=document.createElement('button');b.className=inventoryFilter===f?'active':'';b.textContent=f;b.onclick=()=>{inventoryFilter=f;drawDrawer()};filters.append(b)});
++ tabs.innerHTML='';list.innerHTML='';
++ if(!filtered.length){if(inventoryMain==='模型'&&warehouseLoading){list.innerHTML='<div class="inventory-empty"><div class="empty-icon">▣</div><strong>正在连接素材中央仓库</strong><span>正在读取素材包清单，模型文件只会在选择时按需加载。</span></div>'}else if(inventoryMain==='模型'&&warehouseError){list.innerHTML='<div class="inventory-empty"><div class="empty-icon">!</div><strong>素材仓库暂时无法连接</strong><span>'+warehouseError+'</span><button class="warehouse-load-more" id="warehouseRetry">重试</button></div>';const retry=$('#warehouseRetry');if(retry)retry.onclick=()=>{warehouseCatalogPromise=null;ensureWarehouseCatalog().catch(()=>{})}}else{list.innerHTML='<div class="inventory-empty"><div class="empty-icon">▣</div><strong>'+(source.length?'没有找到匹配资源':'空空如也~')+'</strong><span>'+(source.length?'试试其他搜索词或分类':'该分类暂未接入可用资源；不会用占位素材冒充真实资源。')+'</span></div>'}}
++ else{const groups=[...new Set(visibleFiltered.map(a=>a.cat))];groups.forEach(group=>{const section=document.createElement('section');section.className='inventory-group';const heading=document.createElement('h4');heading.className='inventory-group-title';heading.textContent=group;section.append(heading);const grid=document.createElement('div');grid.className='inventory-group-grid';visibleFiltered.filter(a=>a.cat===group).forEach(a=>{const b=document.createElement('button');b.className='inventory-card'+(selected===a.id?' selected':'');b.draggable=true;if(a.warehouse&&a.thumbnailUrl){const img=document.createElement('img');img.className='asset-thumb';img.loading='lazy';img.alt=a.name;img.src=a.thumbnailUrl;img.onerror=()=>{img.remove()};b.append(img)}else{const icon=document.createElement('span');icon.className='ico';icon.textContent=a.icon||'▣';b.append(icon)}const name=document.createElement('small');name.textContent=a.name;b.append(name);if(a.warehouse){const meta=document.createElement('span');meta.className='asset-meta';meta.textContent='#'+a.asset_id+' · '+a.kind;b.append(meta)}if(inventoryManage){const mark=document.createElement('span');mark.className='manage-mark';mark.textContent=quick.includes(a.id)?'✓':'+';b.append(mark)}b.ondragstart=e=>{e.dataTransfer.setData('text/plain',a.id);if(a.warehouse)e.dataTransfer.setData('application/x-worldforge-asset',JSON.stringify(a));e.dataTransfer.effectAllowed='copy'};b.onclick=()=>{if(inventoryManage){const i=quick.indexOf(a.id);if(i>=0)quick.splice(i,1);else if(quick.length<8){quick.push(a.id);if(a.warehouse)warehouseQuickMeta[a.id]=a}else toast('快捷栏最多放置 8 个资源');persistQuickbar();drawQuick();drawDrawer();return}choose(a.id)};grid.append(b)});section.append(grid);list.append(section)});if(filtered.length>visibleFiltered.length){const more=document.createElement('button');more.className='warehouse-load-more';more.textContent='加载更多（'+visibleFiltered.length+'/'+filtered.length+'）';more.onclick=()=>{warehouseVisibleLimit+=72;drawDrawer()};list.append(more)}}
++ $('#inventoryManage').textContent=inventoryManage?'完成管理':'▦ 管理';
++ $('#drawer').classList.toggle('filters-collapsed',!inventoryFiltersOpen);
++}
++function choose(id){selected=id;emptyScene=false;clearHistory=null;player.visible=true;const asset=isWarehouseAssetId(id)?getWarehouseAsset(id):null;if(asset)loadWarehouseGLTF(asset,warehouseLoader).then(()=>{if(selected===id)updateGhost()}).catch(error=>{console.warn('[WorldForge] warehouse model load failed',error);toast('模型加载失败：'+(error?.message||'请稍后重试'))});drawQuick();drawDrawer();toast('已选择 '+(asset?.name||item(id).name))}
++$('#buildBtn').onclick=()=>{const open=$('#drawer').classList.toggle('open');if(open)drawDrawer()};$('#placeAction').onclick=place;
++$('#inventoryAdd').onclick=()=>{inventoryMain='模型';inventoryFilter='全部';inventoryQuery='';warehouseVisibleLimit=72;$('#inventorySearch').value='';$('#drawer').classList.add('open');ensureWarehouseCatalog().catch(()=>{});drawDrawer()};
++$('#inventoryFilterAdd').onclick=()=>toast('自定义分类功能尚未接入');
++$('#inventoryCreatePack').onclick=()=>toast('资源包创建入口尚未接入；现有世界与资源数据保持不变');
++$('#inventoryWorkshop').onclick=()=>toast('沙盒工坊入口尚未接入');
++$('#inventoryManage').onclick=()=>{inventoryManage=!inventoryManage;drawDrawer()};
++$('#inventoryFilterToggle').onclick=()=>{inventoryFiltersOpen=!inventoryFiltersOpen;drawDrawer()};
++$('#inventoryClose').onclick=()=>$('#drawer').classList.remove('open');
++$('#inventorySearch').addEventListener('input',e=>{inventoryQuery=e.target.value||'';warehouseVisibleLimit=72;drawDrawer()});
++$('#quickbar').addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/plain')||e.dataTransfer.types.includes('application/x-worldforge-asset')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
++$('#quickbar').addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');let asset=getWarehouseAsset(id);const raw=e.dataTransfer.getData('application/x-worldforge-asset');if(raw){try{const parsed=JSON.parse(raw);if(parsed.id===id&&isWarehouseAssetId(id))asset=parsed}catch(err){}}if(!catalog.some(a=>a.id===id)&&!asset)return;if(!quick.includes(id)){if(quick.length>=8){toast('快捷栏最多放置 8 个资源');return}quick.push(id)}if(asset)warehouseQuickMeta[id]=asset;persistQuickbar();drawQuick();choose(id)});
+ let yaw=0,pitch=-.2,camDist=7,velY=0,onGround=true,target=null,placementRotation=0;
+ const player=new THREE.Group();scene.add(player);player.position.set(0,0,0);
+ const avatar=new THREE.Group();player.add(avatar);const skin=material(0xf4c89f),shirt=material(0x37a6c8),pants=material(0x344b68),hair=material(0x60412f),shoeMat=material(0xf5dfb2),accent=material(0xf2b94f),eyeMat=material(0x273d4c,.55);
+@@ -176,8 +302,8 @@ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.37,.66,4,9),shirt);body.pos
+ const head=new THREE.Group();head.position.set(0,2.02,0);avatar.add(head);const face=new THREE.Mesh(new THREE.SphereGeometry(.31,12,10),skin);face.scale.set(1,1.08,.92);face.castShadow=true;head.add(face);const hairTop=new THREE.Mesh(new THREE.SphereGeometry(.33,10,8),hair);hairTop.scale.set(1,.58,1);hairTop.position.set(0,.18,-.025);head.add(hairTop);for(const x of [-.2,-.08,.08,.2]){const tuft=new THREE.Mesh(new THREE.SphereGeometry(.11,7,6),hair);tuft.scale.set(1,.72,1);tuft.position.set(x,.25,.06);head.add(tuft)}for(const x of [-.105,.105]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),eyeMat);eye.position.set(x,.015,.285);head.add(eye)}const mouth=box(.09,.025,.025,hair,0,-.105,.295,head);const backpack=box(.42,.55,.22,accent,0,1.34,-.32,avatar);backpack.rotation.x=-.08;
+ const legs=[],arms=[];for(const x of [-.19,.19]){const pivot=new THREE.Group();pivot.position.set(x,.82,0);avatar.add(pivot);const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.46,3,7),pants);leg.position.y=-.29;leg.castShadow=true;pivot.add(leg);const shoe=box(.25,.14,.4,shoeMat,0,-.58,.09,pivot);legs.push(pivot)}for(const x of [-.44,.44]){const pivot=new THREE.Group();pivot.position.set(x,1.55,0);avatar.add(pivot);const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.42,3,7),shirt);sleeve.position.y=-.27;sleeve.castShadow=true;pivot.add(sleeve);const hand=new THREE.Mesh(new THREE.SphereGeometry(.14,8,7),skin);hand.position.set(0,-.55,.015);pivot.add(hand);arms.push(pivot)}
+ function animateAvatar(t,moving){const swing=moving?Math.sin(t*10)*.42:0;legs[0].rotation.x=swing;legs[1].rotation.x=-swing;arms[0].rotation.x=-swing*.72;arms[1].rotation.x=swing*.72;avatar.position.y=moving?Math.abs(Math.sin(t*10))*.045:0;head.rotation.z=moving?Math.sin(t*5)*.025:0}
+-const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),ghost=new THREE.Group(),ghostBox=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x66e58b,transparent:true,opacity:.4,depthWrite:false}));ghost.add(ghostBox);ghost.visible=false;scene.add(ghost);let placementMeta=null,placementValid=true,ghostPreviewMat=null;const buildingIds=new Set(['foundation','floor','wallModule','doorModule','windowModule','stairs','roof']);
+-function clearGhost(){while(ghost.children.length){const c=ghost.children[0];ghost.remove(c);if(c!==ghostBox&&c.geometry)c.geometry.dispose()}if(ghostPreviewMat){ghostPreviewMat.dispose();ghostPreviewMat=null}}
++const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0),placementPointer=new THREE.Vector2(0,0),ghost=new THREE.Group(),ghostBox=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x66e58b,transparent:true,opacity:.4,depthWrite:false}));ghost.add(ghostBox);ghost.visible=false;scene.add(ghost);let placementMeta=null,placementValid=true,ghostPreviewMat=null;const buildingIds=new Set(['foundation','floor','wallModule','doorModule','windowModule','stairs','roof']);
++function clearGhost(){while(ghost.children.length){const c=ghost.children[0];ghost.remove(c);if(c.userData?.warehousePreview){c.traverse(o=>{if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose()}})}else if(c!==ghostBox&&c.geometry)c.geometry.dispose()}if(ghostPreviewMat){ghostPreviewMat.dispose();ghostPreviewMat=null}}
+ function makeGhostPart(id){clearGhost();const mat=ghostPreviewMat=new THREE.MeshStandardMaterial({color:0x66e58b,transparent:true,opacity:.48,depthWrite:false});const g=ghost;const b=(w,h,d,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m};if(id==='foundation'){b(2,.3,2,0,.15,0);for(const x of [-.72,.72])for(const z of [-.72,.72])b(.16,.34,.16,x,.17,z)}else if(id==='floor'){b(2,.16,2,0,.08,0);for(let z=-.72;z<=.72;z+=.48)b(1.92,.06,.08,0,-.04,z)}else if(id==='wallModule'){b(2,2,.16,0,1,0);for(const x of [-.86,.86])b(.1,2.08,.2,x,1,0)}else if(id==='doorModule'){for(const x of [-.72,.72])b(.18,2,.2,x,1,0);b(1.62,.2,.2,0,1.9,0)}else if(id==='windowModule'){for(const x of [-.86,.86])b(.14,2,.2,x,1,0);for(const y of [.18,1.82])b(1.86,.18,.2,0,y,0);b(1.52,.86,.06,0,1.02,0)}else if(id==='stairs'){for(let i=0;i<7;i++){const h=.16+(6-i)*.05;b(2,h,.28,0,h/2,-.78+i*.26)}}else if(id==='roof'){const l=b(2.2,.16,1.28,0,.32,-.53),r=b(2.2,.16,1.28,0,.32,.53);l.rotation.x=-Math.PI/5;r.rotation.x=Math.PI/5;b(.18,.18,2.25,0,.62,0)}}
+ function isBuildingPart(id){return buildingIds.has(id)}
+ function findFoundation(x,z){let best=null,dist=Infinity;for(const o of objects){if(o.userData.itemId!=='foundation')continue;const d=Math.hypot(o.position.x-x,o.position.z-z);if(d<dist){best=o;dist=d}}return dist<=1.55?best:null}
+@@ -185,25 +311,64 @@ function snapBuildingPart(id,hitPoint){const ox=mapW%2?.5:0,oz=mapH%2?.5:0,gx=Ma
+ function buildingPlacement(id,point){if(id==='foundation')return snapBuildingPart(id,point);if(['floor','roof','wallModule','doorModule','windowModule'].includes(id))return snapBuildingPart(id,point);if(id==='stairs'){const base=findFoundation(point.x,point.z);if(!base)return {position:new THREE.Vector3(point.x,terrainHeightAt(point.x,point.z),point.z),rotation:0,valid:false,meta:null};const dx=point.x-base.position.x,dz=point.z-base.position.z;let side=Math.abs(dx)>Math.abs(dz)?(dx>=0?'east':'west'):(dz>=0?'south':'north');const sideOrder=['north','east','south','west'];side=sideOrder[(sideOrder.indexOf(side)+Math.round(placementRotation/(Math.PI/2))+8)%4];const offset={east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]}[side],rotation=side==='east'?Math.PI/2:side==='west'?-Math.PI/2:side==='north'?Math.PI:0;return {position:new THREE.Vector3(base.position.x+offset[0]*1.35,base.position.y,base.position.z+offset[1]*1.35),rotation,valid:objects.some(o=>o.userData.itemId==='floor'&&o.userData.buildMeta?.anchorX===base.position.x&&o.userData.buildMeta?.anchorZ===base.position.z)&&!objects.some(o=>o.userData.itemId==='stairs'&&o.userData.buildMeta?.anchorX===base.position.x&&o.userData.buildMeta?.anchorZ===base.position.z&&o.userData.buildMeta?.side===side),meta:{kind:id,anchorX:base.position.x,anchorZ:base.position.z,side,level:0}}}return null}
+ function terrainHeightAt(x,z){return sampleSurface(cells,mapW,mapH,x,z,heightField).height}
+ function walkHeightAt(x,z){let y=terrainHeightAt(x,z);for(const o of objects){const id=o.userData.itemId;if(id==='foundation'||id==='floor'){const dx=x-o.position.x,dz=z-o.position.z;if(Math.abs(dx)<=.98&&Math.abs(dz)<=.98)y=Math.max(y,o.position.y+(id==='floor'?.16:.3))}else if(id==='stairs'){const dx=x-o.position.x,dz=z-o.position.z,co=Math.cos(o.rotation.y),si=Math.sin(o.rotation.y),lx=dx*co-dz*si,lz=dx*si+dz*co;if(Math.abs(lx)<=.98&&lz>=-.92&&lz<=.92){const t=THREE.MathUtils.clamp((.92-lz)/1.84,0,1);y=Math.max(y,o.position.y+.16+t*.30)}}}return y}
+-function canMoveTo(x,z){const gx=Math.round(x+(mapW-1)/2),gz=Math.round(z+(mapH-1)/2);if(gx<0||gz<0||gx>=mapW||gz>=mapH)return false;const c=cells[idx(gx,gz)];const nextFloor=walkHeightAt(x,z);if(nextFloor-player.position.y>.82)return false;const radii={house:1.55,tower:.8,bridge:.55,wall:1.12,tree:.62,crate:.55,lamp:.35};for(const o of objects){if(o.userData.collectible)continue;const id=o.userData.itemId;if(['wallModule','doorModule','windowModule'].includes(id)){const dx=x-o.position.x,dz=z-o.position.z,co=Math.cos(o.rotation.y),si=Math.sin(o.rotation.y),lx=dx*co-dz*si,lz=dx*si+dz*co;if(id==='doorModule'){const inOpening=Math.abs(lx)<.38&&Math.abs(lz)<.42&&player.position.y+1.7<o.position.y+2.08;if(!inOpening&&Math.abs(lx)<1.05&&Math.abs(lz)<.42&&player.position.y<o.position.y+2&&player.position.y+1.7>o.position.y)return false}else if(Math.abs(lx)<1.05&&Math.abs(lz)<.42&&player.position.y<o.position.y+2&&player.position.y+1.7>o.position.y)return false;continue}if(id==='foundation'||id==='floor'||id==='roof'||id==='stairs')continue;const radius=radii[id]||.38;if(Math.hypot(o.position.x-x,o.position.z-z)<radius+.28)return false}return true}
+-function placePlayerAtSpawn(){let best=null,bestScore=Infinity;const radii={house:1.55,tower:.8,bridge:.55,wall:1.12,tree:.62,crate:.55,lamp:.35};for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const c=cells[idx(x,z)],wx=x-(mapW-1)/2,wz=z-(mapH-1)/2,wet=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(x+.5)*HEIGHT_RES-.5,(z+.5)*HEIGHT_RES-.5);if(c.type===1||wet>.45)continue;const blocked=objects.some(o=>!o.userData.collectible&&Math.hypot(o.position.x-wx,o.position.z-wz)<(radii[o.userData.itemId]||.38)+.45);if(blocked)continue;const score=wx*wx+wz*wz;if(score<bestScore){bestScore=score;best={x:wx,z:wz,y:terrainHeightAt(wx,wz)+.45}}}if(best)player.position.set(best.x,best.y,best.z);else player.position.set(0,.12,0)}
+-function getHit(){raycaster.setFromCamera(center,camera);return raycaster.intersectObjects([terrainGroup,...objects],true)[0]||null}
+-function updateGhost(){if(!buildMode||emptyScene){ghost.visible=false;return}const hit=getHit();if(!hit){ghost.visible=false;target=null;placementMeta=null;return}let p=hit.point.clone(),ry=placementRotation;placementMeta=null;placementValid=true;if(isBuildingPart(selected)){const snap=buildingPlacement(selected,p);p=snap.position;ry=snap.rotation;placementMeta=snap.meta;placementValid=snap.valid;if(ghostPreviewMat)ghostPreviewMat.color.set(placementValid?0x66e58b:0xf06a63);if(ghost.userData.previewId!==selected){makeGhostPart(selected);ghost.userData.previewId=selected}}else{const gx=THREE.MathUtils.clamp(Math.round(p.x+(mapW-1)/2),0,mapW-1),gz=THREE.MathUtils.clamp(Math.round(p.z+(mapH-1)/2),0,mapH-1);p.x=gx-(mapW-1)/2;p.z=gz-(mapH-1)/2;p.y=terrainHeightAt(p.x,p.z);if(ghost.userData.previewId!==selected){clearGhost();ghost.add(ghostBox);ghost.userData.previewId=selected}const sizes={house:[2.7,2.7,2.5],tower:[2,4,2],bridge:[3,1.2,1.8],tree:[1.8,2.8,1.8],wall:[2,1.6,.3],lamp:[.5,2.5,.5],crystal:[1.2,1.2,1.2]};ghostBox.scale.set(...(sizes[selected]||[1,1,1]));ghostBox.position.set(0,ghostBox.scale.y/2,0);ghost.rotation.y=placementRotation}target=p;ghost.visible=true;ghost.position.set(p.x,p.y,p.z);ghost.rotation.y=ry}
+-function place(){if(!buildMode||!target)return;if(isBuildingPart(selected)&&!placementValid){toast('该位置无法吸附：先放置地基，或检查部件是否重复');return}const p=target.clone();makeObject(selected,p.x,p.y,p.z,isBuildingPart(selected)?ghost.rotation.y:placementRotation,placementMeta);emptyScene=false;player.visible=true;clearHistory=null;updateCount();saveWorld(false)}
+-function removeTarget(){if(!buildMode)return;const h=getHit();if(!h)return;let root=h.object;while(root.parent&&root.parent!==scene)root=root.parent;if(root.userData.editable){scene.remove(root);objects=objects.filter(o=>o!==root);updateCount();saveWorld(false)}}
++function canMoveTo(x,z){const gx=Math.round(x+(mapW-1)/2),gz=Math.round(z+(mapH-1)/2);if(gx<0||gz<0||gx>=mapW||gz>=mapH)return false;const c=cells[idx(gx,gz)];const nextFloor=walkHeightAt(x,z);if(nextFloor-player.position.y>.82)return false;const radii={house:1.55,tower:.8,bridge:.55,wall:1.12,tree:.62,crate:.55,lamp:.35};for(const o of objects){const id=o.userData.itemId;if(['wallModule','doorModule','windowModule'].includes(id)){const dx=x-o.position.x,dz=z-o.position.z,co=Math.cos(o.rotation.y),si=Math.sin(o.rotation.y),lx=dx*co-dz*si,lz=dx*si+dz*co;if(id==='doorModule'){const inOpening=Math.abs(lx)<.38&&Math.abs(lz)<.42&&player.position.y+1.7<o.position.y+2.08;if(!inOpening&&Math.abs(lx)<1.05&&Math.abs(lz)<.42&&player.position.y<o.position.y+2&&player.position.y+1.7>o.position.y)return false}else if(Math.abs(lx)<1.05&&Math.abs(lz)<.42&&player.position.y<o.position.y+2&&player.position.y+1.7>o.position.y)return false;continue}if(id==='foundation'||id==='floor'||id==='roof'||id==='stairs')continue;const radius=radii[id]||.38;if(Math.hypot(o.position.x-x,o.position.z-z)<radius+.28)return false}return true}
++function placePlayerAtSpawn(){let best=null,bestScore=Infinity;const radii={house:1.55,tower:.8,bridge:.55,wall:1.12,tree:.62,crate:.55,lamp:.35};for(let z=0;z<mapH;z++)for(let x=0;x<mapW;x++){const c=cells[idx(x,z)],wx=x-(mapW-1)/2,wz=z-(mapH-1)/2,wet=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(x+.5)*HEIGHT_RES-.5,(z+.5)*HEIGHT_RES-.5);if(c.type===1||wet>.45)continue;const blocked=objects.some(o=>Math.hypot(o.position.x-wx,o.position.z-wz)<(radii[o.userData.itemId]||.38)+.45);if(blocked)continue;const score=wx*wx+wz*wz;if(score<bestScore){bestScore=score;best={x:wx,z:wz,y:terrainHeightAt(wx,wz)+.45}}}if(best)player.position.set(best.x,best.y,best.z);else player.position.set(0,.12,0)}
++function getHit(){raycaster.setFromCamera(placementPointer,camera);return raycaster.intersectObjects([terrainGroup,...objects],true)[0]||null}
++function updateGhost(){if(!buildMode||emptyScene){ghost.visible=false;target=null;placementMeta=null;$('#placeAction').disabled=true;$('#placeBtn').disabled=true;return}const hit=getHit();if(!hit){ghost.visible=false;target=null;placementMeta=null;$('#placeAction').disabled=true;$('#placeBtn').disabled=true;return}let p=hit.point.clone(),ry=placementRotation;placementMeta=null;placementValid=true;if(isWarehouseAssetId(selected)){const gx=THREE.MathUtils.clamp(Math.round(p.x+(mapW-1)/2),0,mapW-1),gz=THREE.MathUtils.clamp(Math.round(p.z+(mapH-1)/2),0,mapH-1);p.x=gx-(mapW-1)/2;p.z=gz-(mapH-1)/2;p.y=terrainHeightAt(p.x,p.z);ghostBox.visible=false;if(ghost.userData.previewId!==selected){clearGhost();ghostBox.visible=false;const previewId=selected;ghost.userData.previewId=previewId;const asset=getWarehouseAsset(previewId);if(asset)loadWarehouseGLTF(asset,warehouseLoader).then(gltf=>{if(selected!==previewId||ghost.userData.previewId!==previewId)return;const preview=createWarehouseInstance(THREE,cloneSkinnedScene,asset,gltf,1.6,true);preview.group.userData.warehousePreview=true;ghost.add(preview.group)}).catch(error=>{console.warn('[WorldForge] model preview failed',error)})}ry=placementRotation}else if(isBuildingPart(selected)){const snap=buildingPlacement(selected,p);p=snap.position;ry=snap.rotation;placementMeta=snap.meta;placementValid=snap.valid;if(ghostPreviewMat)ghostPreviewMat.color.set(placementValid?0x66e58b:0xf06a63);if(ghost.userData.previewId!==selected){makeGhostPart(selected);ghost.userData.previewId=selected}}else{const gx=THREE.MathUtils.clamp(Math.round(p.x+(mapW-1)/2),0,mapW-1),gz=THREE.MathUtils.clamp(Math.round(p.z+(mapH-1)/2),0,mapH-1);p.x=gx-(mapW-1)/2;p.z=gz-(mapH-1)/2;p.y=terrainHeightAt(p.x,p.z);if(ghost.userData.previewId!==selected){clearGhost();ghost.add(ghostBox);ghost.userData.previewId=selected}ghostBox.visible=true;const sizes={house:[2.7,2.7,2.5],tower:[2,4,2],bridge:[3,1.2,1.8],tree:[1.8,2.8,1.8],wall:[2,1.6,.3],lamp:[.5,2.5,.5]};ghostBox.scale.set(...(sizes[selected]||[1,1,1]));ghostBox.position.set(0,ghostBox.scale.y/2,0);ghost.rotation.y=placementRotation}target=p;ghost.visible=true;ghost.position.set(p.x,p.y,p.z);ghost.rotation.y=ry;const db=$('#placeAction'),tb=$('#placeBtn');if(db)db.disabled=!placementValid;if(tb)tb.disabled=!placementValid}
++function place(){if(!buildMode||!target)return;if(isBuildingPart(selected)&&!placementValid){toast('该位置无法吸附：先放置地基，或检查部件是否重复');return}const p=target.clone();makeObject(selected,p.x,p.y,p.z,isBuildingPart(selected)?ghost.rotation.y:placementRotation,isWarehouseAssetId(selected)?{warehouse:getWarehouseAsset(selected)}:placementMeta);emptyScene=false;clearHistory=null;player.visible=true;updateCount();saveWorld(false)}
++function removeTarget(){if(!buildMode)return;const h=getHit();if(!h)return;let root=h.object;while(root.parent&&root.parent!==scene)root=root.parent;if(root.userData.editable){if(objectEditor?.session.getSelected()===root)objectEditor.clearSelection();scene.remove(root);if(root.userData.warehouseMixer){root.userData.warehouseMixer.stopAllAction();warehouseMixers=warehouseMixers.filter(m=>m!==root.userData.warehouseMixer)}objects=objects.filter(o=>o!==root);updateCount();saveWorld(false)}}
+ const gridAlphabet='0123456789ABCDEFGHIJKLMNOPQRST';
+ function encodeGrid(grid){return grid.map(c=>gridAlphabet[c.type*6+c.h-1]).join('')}
+-function decodeGrid(grid,count){if(typeof grid==='string'){if(grid.length!==count)throw new Error('地形数据长度不正确');return Array.from(grid,ch=>{const n=gridAlphabet.indexOf(ch);if(n<0)throw new Error('地形数据包含无效编码');return {type:Math.floor(n/6),h:n%6+1,cliff:0,ramp:false}})}if(Array.isArray(grid)&&grid.length===count)return grid.map(c=>{if(!Array.isArray(c)||c.length<2)throw new Error('地形数据损坏');return {type:Math.max(0,Math.min(4,Number(c[0])|0)),h:THREE.MathUtils.clamp(Number.isFinite(Number(c[1]))?Number(c[1]):1,0,8),cliff:Math.max(0,Math.min(4,Number(c[2])|0)),ramp:!!c[3]}});throw new Error('地形数据格式不正确')}
++function decodeGrid(grid,count){if(typeof grid==='string'){if(grid.length!==count)throw new Error('地形数据长度不正确');return Array.from(grid,ch=>{const n=gridAlphabet.indexOf(ch);if(n<0)throw new Error('地形数据包含无效编码');return {type:Math.floor(n/6),h:n%6+1,cliff:0,ramp:false}})}if(Array.isArray(grid)&&grid.length===count)return grid.map(c=>{if(!Array.isArray(c)||c.length<2)throw new Error('地形数据损坏');return {type:Math.max(0,Math.min(4,Number(c[0])|0)),h:THREE.MathUtils.clamp(Number.isFinite(Number(c[1]))?Number(c[1]):4,0,8),cliff:Math.max(0,Math.min(4,Number(c[2])|0)),ramp:!!c[3]}});throw new Error('地形数据格式不正确')}
+ function encodePackedGrid(grid){const bytes=new Uint8Array(grid.length*5),view=new DataView(bytes.buffer);for(let i=0;i<grid.length;i++){const c=grid[i],type=Math.max(0,Math.min(4,Number(c.type)|0)),cliff=Math.max(0,Math.min(7,Number(c.cliff)||0)),ramp=c.ramp?1:0;bytes[i*5]=type|(cliff<<3)|(ramp<<6);view.setFloat32(i*5+1,THREE.MathUtils.clamp(Number(c.h)||0,0,8),true)}let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+ function decodePackedGrid(data,count){if(typeof data!=='string'||data.length>300000)throw new Error('压缩地形数据无效');const raw=data.replace(/-/g,'+').replace(/_/g,'/'),binary=atob(raw+'='.repeat((4-raw.length%4)%4));if(binary.length!==count*5)throw new Error('压缩地形长度不正确');const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),view=new DataView(bytes.buffer),out=[];for(let i=0;i<count;i++){const flags=bytes[i*5];out.push({type:Math.min(4,flags&7),h:view.getFloat32(i*5+1,true),cliff:(flags>>3)&7,ramp:!!(flags&64)})}return out}
+-function snapshot(){return {v:2,w:mapW,h:mapH,q:crystalCount,td:terrainDetailsEnabled,empty:emptyScene,g:cells.map(c=>[c.type,c.h,c.cliff||0,c.ramp?1:0]),hf:encodeHeightField(heightField,mapW,mapH),wf:encodeWaterField(waterField,mapW,mapH),rd:riverDepth,hr:HEIGHT_RES,o:objects.map(o=>[o.userData.itemId,Number(o.position.x.toFixed(2)),Number(o.position.y.toFixed(2)),Number(o.position.z.toFixed(2)),Number(o.rotation.y.toFixed(3)),!!o.userData.collectible,o.userData.buildMeta?{...o.userData.buildMeta}:null])}}
+-function restore(data){if(!data||(data.v!==1&&data.v!==2)||!Number.isInteger(data.w)||!Number.isInteger(data.h)||data.w<5||data.h<5||data.w>64||data.h>64||(!Array.isArray(data.g)&&typeof data.g!=='string')||(data.fmt!=='p1'&&data.g.length!==data.w*data.h)||!Array.isArray(data.o))throw new Error('种子格式不正确');const next=data.fmt==='p1'?decodePackedGrid(data.g,data.w*data.h):decodeGrid(data.g,data.w*data.h);const nextHeightField=data.hf?decodeHeightField(data.hf,data.w,data.h):makeHeightField(next,data.w,data.h),nextWaterField=data.wf?decodeWaterField(data.wf,data.w,data.h):makeWaterField(next,data.w,data.h);const valid=data.o.filter(o=>Array.isArray(o)&&catalog.some(c=>c.id===o[0])&&o.slice(1,4).every(Number.isFinite));for(const o of objects)scene.remove(o);objects=[];mapW=data.w;mapH=data.h;cells=next;heightField=nextHeightField;waterField=nextWaterField;riverDepth=THREE.MathUtils.clamp(Number(data.rd)||.28,.08,.65);terrainDetailsEnabled=data.td!==false;draftW=mapW;draftH=mapH;draftCells=cells.map(c=>({type:c.type,h:c.h,cliff:c.cliff||0,ramp:!!c.ramp}));draftHeightField=heightField.slice();draftWaterField=waterField.slice();buildTerrain();crystalCount=Math.max(0,Number(data.q)||0);valid.forEach(o=>{const obj=makeObject(o[0],o[1],o[2],o[3],Number(o[4])||0,o[6]||null);obj.userData.collectible=!!o[5]});emptyScene=!!data.empty;player.visible=!emptyScene;placePlayerAtSpawn();updateCount();updateQuest();drawEditor();saveWorld(false)}
++function snapshot(){return {v:2,w:mapW,h:mapH,td:terrainDetailsEnabled,empty:emptyScene,g:cells.map(c=>[c.type,c.h,c.cliff||0,c.ramp?1:0]),hf:encodeHeightField(heightField,mapW,mapH),wf:encodeWaterField(waterField,mapW,mapH),rd:riverDepth,hr:HEIGHT_RES,o:objects.map(o=>serializeObjectRecord(o))}}
++function restore(data){objectEditor?.clearSelection();if(!data||(data.v!==1&&data.v!==2)||!Number.isInteger(data.w)||!Number.isInteger(data.h)||data.w<5||data.h<5||data.w>64||data.h>64||(!Array.isArray(data.g)&&typeof data.g!=='string')||(data.fmt!=='p1'&&data.g.length!==data.w*data.h)||!Array.isArray(data.o))throw new Error('种子格式不正确');const next=data.fmt==='p1'?decodePackedGrid(data.g,data.w*data.h):decodeGrid(data.g,data.w*data.h);const nextHeightField=data.hf?decodeHeightField(data.hf,data.w,data.h):makeHeightField(next,data.w,data.h),nextWaterField=data.wf?decodeWaterField(data.wf,data.w,data.h):makeWaterField(next,data.w,data.h);const valid=data.o.filter(o=>Array.isArray(o)&&(catalog.some(c=>c.id===o[0])||(isWarehouseAssetId(o[0])&&o[6]?.warehouse?.asset_id&&o[6]?.warehouse?.filePath))&&o.slice(1,4).every(Number.isFinite));for(const mixer of warehouseMixers)mixer.stopAllAction();warehouseMixers=[];for(const o of objects)scene.remove(o);objects=[];mapW=data.w;mapH=data.h;cells=next;heightField=nextHeightField;waterField=nextWaterField;riverDepth=THREE.MathUtils.clamp(Number(data.rd)||.28,.08,.65);terrainDetailsEnabled=data.td!==false;draftW=mapW;draftH=mapH;draftCells=cells.map(c=>({type:c.type,h:c.h,cliff:c.cliff||0,ramp:!!c.ramp}));draftHeightField=heightField.slice();draftWaterField=waterField.slice();buildTerrain();valid.forEach(o=>{const instance=makeObject(o[0],o[1],o[2],o[3],Number(o[4])||0,o[6]||null);applyEditorMetadata(instance,o[6]||null)});emptyScene=!!data.empty;player.visible=!emptyScene;placePlayerAtSpawn();updateCount();updateQuest();drawEditor();saveWorld(false)}
+ function encodeSeed(data){const bytes=new TextEncoder().encode(JSON.stringify(data));let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return 'WF2.'+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+ function decodeSeed(seed){if(!/^WF[12]\./.test(seed.trim()))throw new Error('种子格式应以 WF1. 或 WF2. 开头');const raw=seed.trim().replace(/^WF[12]\./,'').replace(/-/g,'+').replace(/_/g,'/');if(!raw||raw.length>1500000)throw new Error('种子为空或过长');const bin=atob(raw+'='.repeat((4-raw.length%4)%4));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes))}
+ function seedNow(){const data=snapshot();data.v=2;data.w=draftW;data.h=draftH;data.g=encodePackedGrid(draftCells);data.fmt='p1';data.hf=encodeHeightField(draftHeightField,draftW,draftH);data.wf=encodeWaterField(draftWaterField,draftW,draftH);data.rd=riverDepth;data.hr=HEIGHT_RES;data.o=data.o.map(o=>{const x=THREE.MathUtils.clamp(o[1],-draftW/2+.6,draftW/2-.6),z=THREE.MathUtils.clamp(o[3],-draftH/2+.6,draftH/2-.6);return [o[0],x,draftHeightAt(x,z),z,o[4],o[5],o[6]||null]});return encodeSeed(data)}
+ function saveWorld(show=true){try{localStorage.setItem('world-forge-v2',JSON.stringify(snapshot()));if(show)toast('世界已保存')}catch(e){toast('存档失败：空间不足')}}
+-function loadSaved(){try{const raw=localStorage.getItem('world-forge-v2');if(raw)restore(JSON.parse(raw));else{const legacy=localStorage.getItem('world-forge-save');if(legacy){const old=JSON.parse(legacy);old.forEach(o=>{if(catalog.some(c=>c.id===o.id))makeObject(o.id,o.x,o.y||0,o.z,o.ry||0)})}spawnQuestCrystals();placePlayerAtSpawn();updateCount();updateQuest();saveWorld(false)}}catch(e){console.warn('load save',e);if(!objects.length){spawnQuestCrystals();updateQuest()}}}
+-function setMode(v){buildMode=v;$('#modeText').textContent=v?'创造模式':'探索试玩';$('#modeBtn').textContent=v?'进入探索':'返回创造';$('#buildBtn').style.display=v?'block':'none';$('#drawer').classList.remove('open');ghost.visible=v;toast(v?'创造工具已开启':'开始探索你的世界')}
++function loadSaved(){try{const raw=localStorage.getItem('world-forge-v2');if(raw)restore(JSON.parse(raw));else{const legacy=localStorage.getItem('world-forge-save');if(legacy){const old=JSON.parse(legacy);old.forEach(o=>{if(catalog.some(c=>c.id===o.id))makeObject(o.id,o.x,o.y||0,o.z,o.ry||0)})}placePlayerAtSpawn();updateCount();updateQuest();saveWorld(false)}}catch(e){console.warn('load save',e);if(!objects.length){updateQuest()}}}
++function clearObjectSelectionHelper(){
++ if(!selectionHelper)return;
++ scene.remove(selectionHelper);
++ selectionHelper.geometry?.dispose?.();
++ if(Array.isArray(selectionHelper.material))selectionHelper.material.forEach(m=>m.dispose?.());else selectionHelper.material?.dispose?.();
++ selectionHelper=null;
++}
++function selectWorldObjectAtPointer(){
++ raycaster.setFromCamera(placementPointer,camera);
++ const hits=raycaster.intersectObjects(objects,true);
++ let selected=null;
++ for(const hit of hits){
++  let root=hit.object;
++  while(root?.parent&&!objects.includes(root))root=root.parent;
++  if(root&&objects.includes(root)&&root.userData?.editable===true){selected=root;break}
++ }
++ if(selected)return objectEditor?.select(selected)??false;
++ objectEditor?.clearSelection();return false;
++}
++function initWorldForgeObjectEditor(){
++ const container=document.createElement('div');container.id='worldForgeObjectEditorHost';
++ Object.assign(container.style,{position:'absolute',inset:'0',zIndex:'30',pointerEvents:'none'});host.append(container);
++ objectEditor=createWorldForgeObjectEditor({
++  THREE,scene,container,getObjects:()=>objects,
++  isEditable:object=>object?.userData?.editable===true,
++  cloneObject:object=>cloneSkinnedScene(object),
++  validation:{get mapWidth(){return mapW},get mapDepth(){return mapH},terrainHeightAt:(x,z)=>terrainHeightAt(x,z),groundTolerance:.12,maxGroundGap:.45,collisionEpsilon:.025},
++  onPhysicsSync:object=>object.updateMatrixWorld(true),
++  onCloneObject:(source,copy)=>{const clips=source.userData?.warehouseAnimationClips;if(!Array.isArray(clips)||!clips.length)return;let animationRoot=null;copy.traverse(node=>{if(node.userData?.worldForgeAnimationRoot)animationRoot=node});if(!animationRoot)return;const mixer=new THREE.AnimationMixer(animationRoot),preferred=clips.find(clip=>/idle|stand|待机/i.test(clip.name))||clips[0];if(preferred)mixer.clipAction(preferred).play();copy.userData.warehouseMixer=mixer;warehouseMixers.push(mixer)},
++  onClose:()=>objectEditor?.clearSelection(),
++  onCommit:()=>{selectionHelper?.update();updateCount();saveWorld(false)},
++  disposeObject:object=>{if(object.userData?.warehouseMixer){object.userData.warehouseMixer.stopAllAction();warehouseMixers=warehouseMixers.filter(m=>m!==object.userData.warehouseMixer)}}
++ });
++ objectEditor.panel.element.style.pointerEvents='auto';
++ const session=objectEditor.session,oldSelection=session.onSelectionChange,oldPreview=session.onTransformPreview,oldCommit=session.onTransformCommit;
++ session.onSelectionChange=(object,...args)=>{oldSelection?.(object,...args);clearObjectSelectionHelper();if(object){selectionHelper=new THREE.BoxHelper(object,0xffdf78);selectionHelper.renderOrder=20;scene.add(selectionHelper)}};
++ session.onTransformPreview=(...args)=>{oldPreview?.(...args);selectionHelper?.update()};
++ session.onTransformCommit=(...args)=>{oldCommit?.(...args);selectionHelper?.update()};
++}
++function setMode(v){buildMode=v;if(!v)objectEditor?.clearSelection();$('#modeText').textContent=v?'创造模式':'探索试玩';$('#modeBtn').textContent=v?'进入探索':'返回创造';$('#buildBtn').style.display=v?'block':'none';$('#placeAction').style.display=v?'block':'none';$('#drawer').classList.remove('open');ghost.visible=v;toast(v?'创造工具已开启':'开始探索你的世界')}
+ $('#modeBtn').onclick=()=>setMode(!buildMode);
+ function openSeedModal(){ $('#quickSeed').value=seedNow();$('#seedModal').classList.add('open')}
+ function loadSeed(textValue){const d=decodeSeed(textValue);restore(d);$('#quickSeed').value=seedNow();$('#seedText').value=seedNow();toast('世界种子加载成功')}
+@@ -231,49 +396,45 @@ $('#brushSize').oninput=e=>{brushSize=Number(e.target.value);$('#brushValue').te
+ $('#resizeMap').onclick=()=>{const w=Math.max(5,Math.min(64,Number($('#mapW').value)||10)),h=Math.max(5,Math.min(64,Number($('#mapH').value)||10));recordUndo();const oldW=draftW,oldH=draftH,old=draftCells,oldField=draftHeightField;draftW=w;draftH=h;draftCells=Array.from({length:w*h},(_,i)=>{const x=i%w,z=Math.floor(i/w);return x<oldW&&z<oldH?old[z*oldW+x]:{type:0,h:4,cliff:0,ramp:false}});draftHeightField=resizeHeightField(oldField,oldW,oldH,w,h);draftWaterField=resizeWaterField(draftWaterField,oldW,oldH,w,h);drawEditor();toast('绘板尺寸已调整为 '+w+' × '+h)};
+ $('#undoBtn').onclick=()=>{if(clearHistory&&!clearHistory.undone){clearHistory.after={world:snapshot(),draft:cloneHistory()};restore(clearHistory.before.world);restoreHistory(clearHistory.before.draft);clearHistory.undone=true;return}if(!undoStack.length)return;redoStack.push(cloneHistory());restoreHistory(undoStack.pop())};$('#redoBtn').onclick=()=>{if(clearHistory&&clearHistory.undone&&clearHistory.after){restore(clearHistory.after.world);restoreHistory(clearHistory.after.draft);clearHistory.undone=false;return}if(!redoStack.length)return;undoStack.push(cloneHistory());restoreHistory(redoStack.pop())};
+ $('#fillBtn').onclick=()=>{recordUndo();draftCells.forEach((c,i)=>{if(brushType===1||c.type===1){const x=i%draftW,z=Math.floor(i/draftW);for(let sy=0;sy<HEIGHT_RES;sy++)for(let sx=0;sx<HEIGHT_RES;sx++)draftWaterField[(z*HEIGHT_RES+sy)*draftW*HEIGHT_RES+x*HEIGHT_RES+sx]=brushType===1?1:0}c.type=brushType});drawEditor()};
+-function clearEntireWorld(){
+-  clearHistory={before:{world:snapshot(),draft:cloneHistory()},after:null,undone:false};
+-  const flatCells=()=>Array.from({length:mapW*mapH},()=>({type:0,h:4,cliff:0,ramp:false}));
+-  draftCells=Array.from({length:draftW*draftH},()=>({type:0,h:4,cliff:0,ramp:false}));
+-  draftHeightField=new Float32Array(draftW*HEIGHT_RES*draftH*HEIGHT_RES);draftHeightField.fill(4);
+-  draftWaterField=new Float32Array(draftW*HEIGHT_RES*draftH*HEIGHT_RES);
+-  cells=flatCells();
+-  heightField=new Float32Array(mapW*HEIGHT_RES*mapH*HEIGHT_RES);heightField.fill(4);
+-  waterField=new Float32Array(mapW*HEIGHT_RES*mapH*HEIGHT_RES);
+-  riverDepth=.28;terrainDetailsEnabled=false;emptyScene=true;
+-  for(const o of objects)scene.remove(o);
+-  objects=[];crystalCount=0;
+-  clearGhost();ghost.visible=false;ghost.userData.previewId=null;
+-  player.visible=false;velY=0;player.position.set(0,terrainHeightAt(0,0),0);
+-  buildTerrain();placePlayerAtSpawn();player.visible=false;
+-  undoStack=[];redoStack=[];
+-  drawEditor();updateCount();updateQuest();
+-  try{localStorage.setItem('world-forge-map-design',JSON.stringify({w:draftW,h:draftH,cells:draftCells,hf:encodeHeightField(draftHeightField,draftW,draftH),wf:encodeWaterField(draftWaterField,draftW,draftH),rd:riverDepth,hr:HEIGHT_RES}))}catch(e){}
+-  saveWorld(false);
+-  $('#editorModal').classList.remove('open');
+-  toast('世界已彻底清空：只保留平整草地');
++function clearEntireWorld(){objectEditor?.clearSelection();clearObjectSelectionHelper();
++ clearHistory={before:{world:snapshot(),draft:cloneHistory()},after:null,undone:false};
++ const flat=()=>Array.from({length:mapW*mapH},()=>({type:0,h:4,cliff:0,ramp:false}));
++ draftCells=Array.from({length:draftW*draftH},()=>({type:0,h:4,cliff:0,ramp:false}));
++ draftHeightField=new Float32Array(draftW*HEIGHT_RES*draftH*HEIGHT_RES);draftHeightField.fill(4);
++ draftWaterField=new Float32Array(draftW*HEIGHT_RES*draftH*HEIGHT_RES);
++ cells=flat();heightField=new Float32Array(mapW*HEIGHT_RES*mapH*HEIGHT_RES);heightField.fill(4);
++ waterField=new Float32Array(mapW*HEIGHT_RES*mapH*HEIGHT_RES);riverDepth=.28;
++ terrainDetailsEnabled=false;emptyScene=true;target=null;placementMeta=null;
++ for(const mixer of warehouseMixers)mixer.stopAllAction();warehouseMixers=[];for(const o of objects)scene.remove(o);objects=[];for(const child of [...scene.children])if(child!==terrainGroup&&child!==player&&child!==ghost&&!child.isLight)scene.remove(child);
++ clearGhost();ghost.visible=false;ghost.userData.previewId=null;
++ player.visible=false;velY=0;player.position.set(0,terrainHeightAt(0,0),0);
++ buildTerrain();placePlayerAtSpawn();player.visible=false;
++ undoStack=[];redoStack=[];drawEditor();updateCount();updateQuest();
++ try{localStorage.setItem('world-forge-map-design',JSON.stringify({w:draftW,h:draftH,cells:draftCells,hf:encodeHeightField(draftHeightField,draftW,draftH),wf:encodeWaterField(draftWaterField,draftW,draftH),rd:riverDepth,hr:HEIGHT_RES}))}catch(e){}
++ saveWorld(false);$('#editorModal').classList.remove('open');toast('世界已彻底清空：只保留平整草地');
+ }
+ $('#clearMapBtn').onclick=clearEntireWorld;
+ $('#saveMapBtn').onclick=()=>{localStorage.setItem('world-forge-map-design',JSON.stringify({w:draftW,h:draftH,cells:draftCells,hf:encodeHeightField(draftHeightField,draftW,draftH),wf:encodeWaterField(draftWaterField,draftW,draftH),rd:riverDepth,hr:HEIGHT_RES}));toast('绘板设计已保存')};
+-$('#loadMapBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('world-forge-map-design')||'null');if(!d||!Number.isInteger(d.w)||!Number.isInteger(d.h)||d.w<5||d.h<5||d.w>64||d.h>64||!Array.isArray(d.cells)||d.cells.length!==d.w*d.h)throw new Error('绘板存档无效或不存在');draftW=d.w;draftH=d.h;draftCells=d.cells.map(c=>({type:Math.max(0,Math.min(4,Number(c.type)|0)),h:THREE.MathUtils.clamp(Number.isFinite(Number(c.h))?Number(c.h):1,0,8),cliff:Math.max(0,Math.min(4,Number(c.cliff)||0)),ramp:!!c.ramp}));draftHeightField=d.hf?decodeHeightField(d.hf,d.w,d.h):makeHeightField(draftCells,d.w,d.h);draftWaterField=d.wf?decodeWaterField(d.wf,d.w,d.h):makeWaterField(draftCells,d.w,d.h);riverDepth=THREE.MathUtils.clamp(Number(d.rd)||.28,.08,.65);undoStack=[];redoStack=[];drawEditor();toast('绘板设计已加载')}catch(e){toast(e.message)}};
+-$('#applyMapBtn').onclick=()=>{mapW=draftW;mapH=draftH;cells=draftCells.map(c=>({type:c.type,h:c.h,cliff:c.cliff||0,ramp:!!c.ramp}));heightField=draftHeightField.slice();waterField=draftWaterField.slice();terrainDetailsEnabled=true;emptyScene=false;player.visible=true;clearHistory=null;buildTerrain();for(const o of objects){o.position.x=THREE.MathUtils.clamp(o.position.x,-mapW/2+.6,mapW/2-.6);o.position.z=THREE.MathUtils.clamp(o.position.z,-mapH/2+.6,mapH/2-.6);o.position.y=terrainHeightAt(o.position.x,o.position.z)}placePlayerAtSpawn();updateCount();saveWorld(false);$('#editorModal').classList.remove('open');toast('手绘地形已应用到 3D 世界')};
++$('#loadMapBtn').onclick=()=>{try{const d=JSON.parse(localStorage.getItem('world-forge-map-design')||'null');if(!d||!Number.isInteger(d.w)||!Number.isInteger(d.h)||d.w<5||d.h<5||d.w>64||d.h>64||!Array.isArray(d.cells)||d.cells.length!==d.w*d.h)throw new Error('绘板存档无效或不存在');draftW=d.w;draftH=d.h;draftCells=d.cells.map(c=>({type:Math.max(0,Math.min(4,Number(c.type)|0)),h:THREE.MathUtils.clamp(Number.isFinite(Number(c.h))?Number(c.h):4,0,8),cliff:Math.max(0,Math.min(4,Number(c.cliff)||0)),ramp:!!c.ramp}));draftHeightField=d.hf?decodeHeightField(d.hf,d.w,d.h):makeHeightField(draftCells,d.w,d.h);draftWaterField=d.wf?decodeWaterField(d.wf,d.w,d.h):makeWaterField(draftCells,d.w,d.h);riverDepth=THREE.MathUtils.clamp(Number(d.rd)||.28,.08,.65);undoStack=[];redoStack=[];drawEditor();toast('绘板设计已加载')}catch(e){toast(e.message)}};
++$('#applyMapBtn').onclick=()=>{mapW=draftW;mapH=draftH;cells=draftCells.map(c=>({type:c.type,h:c.h,cliff:c.cliff||0,ramp:!!c.ramp}));heightField=draftHeightField.slice();waterField=draftWaterField.slice();terrainDetailsEnabled=true;emptyScene=false;clearHistory=null;player.visible=true;buildTerrain();for(const o of objects){o.position.x=THREE.MathUtils.clamp(o.position.x,-mapW/2+.6,mapW/2-.6);o.position.z=THREE.MathUtils.clamp(o.position.z,-mapH/2+.6,mapH/2-.6);o.position.y=terrainHeightAt(o.position.x,o.position.z)}placePlayerAtSpawn();updateCount();saveWorld(false);$('#editorModal').classList.remove('open');toast('手绘地形已应用到 3D 世界')};
+ $('#makeSeedBtn').onclick=()=>{$('#seedText').value=seedNow();toast('世界种子已生成')};
+ $('#copySeedBtn').onclick=async()=>{const v=$('#seedText').value||seedNow();$('#seedText').value=v;try{await navigator.clipboard.writeText(v);toast('世界种子已复制')}catch(e){$('#seedText').select();toast('请手动复制种子')}};
+ $('#pasteSeedBtn').onclick=()=>{try{loadSeed($('#seedText').value)}catch(e){toast(e.message||'种子无法加载')}};
+ $('#saveBtn').onclick=()=>saveWorld(true);
+ $('#quickSeed').addEventListener('focus',e=>e.target.select());
+ let dragging=false,lastX=0,lastY=0,moved=false,button=0;
+-renderer.domElement.addEventListener('pointerdown',e=>{if(!started||$('#editorModal').classList.contains('open')||$('#seedModal').classList.contains('open'))return;dragging=true;moved=false;button=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+-renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;if(moved){yaw-=dx*.006;pitch=Math.max(-.75,Math.min(.35,pitch-dy*.004))}lastX=e.clientX;lastY=e.clientY});
+-renderer.domElement.addEventListener('pointerup',()=>{if(dragging&&!moved){if(button===0&&buildMode)place();if(button===2)removeTarget()}dragging=false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+-const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(onGround){velY=7;onGround=false}}if(e.code==='KeyB')$('#drawer').classList.toggle('open');if(e.code==='KeyE')collectNearby();if(e.code==='KeyF')setMode(!buildMode);if(e.code==='KeyR')placementRotation+=Math.PI/2;if(e.code==='Delete'||e.code==='Backspace')removeTarget();if(e.code==='Escape'){$('#drawer').classList.remove('open');$('#editorModal').classList.remove('open');$('#seedModal').classList.remove('open')}if(e.code.startsWith('Digit')){const i=Number(e.code.slice(5))-1;if(quick[i])choose(quick[i])}});
++function setPlacementPointer(e){const r=renderer.domElement.getBoundingClientRect();placementPointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1)}
++renderer.domElement.addEventListener('pointerdown',e=>{if(!started||$('#editorModal').classList.contains('open')||$('#seedModal').classList.contains('open'))return;setPlacementPointer(e);dragging=true;moved=false;button=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
++renderer.domElement.addEventListener('pointermove',e=>{if(!started||$('#editorModal').classList.contains('open')||$('#seedModal').classList.contains('open'))return;setPlacementPointer(e);if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;if(moved){yaw-=dx*.006;pitch=Math.max(-.75,Math.min(.35,pitch-dy*.004))}lastX=e.clientX;lastY=e.clientY});
++renderer.domElement.addEventListener('pointerup',e=>{const selectOnClick=dragging&&!moved&&button===0&&buildMode;if(dragging&&!moved&&button===2)removeTarget();setPlacementPointer(e);if(selectOnClick)selectWorldObjectAtPointer();dragging=false});renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
++const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(onGround){velY=7;onGround=false}}if(e.code==='KeyB')$('#drawer').classList.toggle('open');if(e.code==='KeyF')setMode(!buildMode);if(e.code==='KeyR')placementRotation+=Math.PI/2;if(e.code==='Delete'||e.code==='Backspace'){if(objectEditor?.session.getSelected())objectEditor.session.delete();else removeTarget()}if(e.code==='Escape'){$('#drawer').classList.remove('open');$('#editorModal').classList.remove('open');$('#seedModal').classList.remove('open');objectEditor?.clearSelection()}if(e.code.startsWith('Digit')){const i=Number(e.code.slice(5))-1;if(quick[i])choose(quick[i])}});
+ addEventListener('keyup',e=>keys[e.code]=false);renderer.domElement.addEventListener('wheel',e=>{camDist=Math.max(3.5,Math.min(13,camDist+e.deltaY*.005))},{passive:true});
+ let joy={x:0,y:0},joyActive=false;const joyEl=$('#joy'),knob=$('#knob');joyEl.addEventListener('pointerdown',e=>{joyActive=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(joyActive)joyMove(e)});joyEl.addEventListener('pointerup',()=>{joyActive=false;joy={x:0,y:0};knob.style.transform='translate(0,0)'});joyEl.addEventListener('pointercancel',()=>{joyActive=false;joy={x:0,y:0};knob.style.transform='translate(0,0)'});
+ function joyMove(e){const r=joyEl.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,len=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy={x:Math.cos(a)*len/38,y:Math.sin(a)*len/38};knob.style.transform='translate('+joy.x*32+'px,'+joy.y*32+'px)'}
+-$('#jumpBtn').addEventListener('pointerdown',()=>{if(onGround){velY=7;onGround=false}});$('#placeBtn').addEventListener('pointerdown',place);$('#removeBtn').addEventListener('pointerdown',removeTarget);$('#rotateBtn').addEventListener('pointerdown',()=>{placementRotation+=Math.PI/2;updateGhost()});$('#interactBtn').addEventListener('pointerdown',collectNearby);
+-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime,forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);move.x+=right.x*joy.x-forward.x*joy.y;move.z+=right.z*joy.x-forward.z*joy.y;const moving=move.lengthSq()>.01;if(moving){if(emptyScene){emptyScene=false;clearHistory=null;player.visible=true;saveWorld(false)}move.normalize();const hereX=Math.round(player.position.x+(mapW-1)/2),hereZ=Math.round(player.position.z+(mapH-1)/2),hereCell=cells[idx(Math.max(0,Math.min(mapW-1,hereX)),Math.max(0,Math.min(mapH-1,hereZ)))],wet=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(player.position.x+(mapW-1)/2+.5)*HEIGHT_RES-.5,(player.position.z+(mapH-1)/2+.5)*HEIGHT_RES-.5),speed=(keys.ShiftLeft||keys.ShiftRight?8:4.8)*(hereCell?.type===1||wet>.35?.65:1)*dt,nx=player.position.x+move.x*speed,nz=player.position.z+move.z*speed;if(canMoveTo(nx,nz)){player.position.x=nx;player.position.z=nz;player.rotation.y=Math.atan2(move.x,move.z)}}animateAvatar(t,moving);for(const o of objects)if(o.userData.collectible)o.rotation.y+=dt*1.2;velY-=18*dt;player.position.y+=velY*dt;const floor=walkHeightAt(player.position.x,player.position.z);if(player.position.y<floor){player.position.y=floor;velY=0;onGround=true}const boundX=mapW/2-.7,boundZ=mapH/2-.7;player.position.x=THREE.MathUtils.clamp(player.position.x,-boundX,boundX);player.position.z=THREE.MathUtils.clamp(player.position.z,-boundZ,boundZ);const look=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z),offset=new THREE.Vector3(Math.sin(yaw)*camDist*Math.cos(pitch),-Math.sin(pitch)*camDist+2.2,Math.cos(yaw)*camDist*Math.cos(pitch));camera.position.copy(look).add(offset);camera.lookAt(look);updateGhost();renderer.render(scene,camera)}
++$('#jumpBtn').addEventListener('pointerdown',()=>{if(onGround){velY=7;onGround=false}});$('#placeBtn').addEventListener('pointerdown',e=>{e.preventDefault();place()});$('#removeBtn').addEventListener('pointerdown',removeTarget);$('#rotateBtn').addEventListener('pointerdown',()=>{placementRotation+=Math.PI/2;updateGhost()});
++const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;for(const mixer of warehouseMixers)mixer.update(dt);if(selectionHelper)selectionHelper.update();const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);move.x+=right.x*joy.x-forward.x*joy.y;move.z+=right.z*joy.x-forward.z*joy.y;const moving=move.lengthSq()>.01;if(moving){if(emptyScene){emptyScene=false;clearHistory=null;player.visible=true;saveWorld(false)}move.normalize();const hereX=Math.round(player.position.x+(mapW-1)/2),hereZ=Math.round(player.position.z+(mapH-1)/2),hereCell=cells[idx(Math.max(0,Math.min(mapW-1,hereX)),Math.max(0,Math.min(mapH-1,hereZ)))],wet=sampleArrayBilinear(waterField,mapW*HEIGHT_RES,mapH*HEIGHT_RES,(player.position.x+(mapW-1)/2+.5)*HEIGHT_RES-.5,(player.position.z+(mapH-1)/2+.5)*HEIGHT_RES-.5),speed=(keys.ShiftLeft||keys.ShiftRight?8:4.8)*(hereCell?.type===1||wet>.35?.65:1)*dt,nx=player.position.x+move.x*speed,nz=player.position.z+move.z*speed;if(canMoveTo(nx,nz)){player.position.x=nx;player.position.z=nz;player.rotation.y=Math.atan2(move.x,move.z)}}animateAvatar(t,moving);velY-=18*dt;player.position.y+=velY*dt;const floor=walkHeightAt(player.position.x,player.position.z);if(player.position.y<floor){player.position.y=floor;velY=0;onGround=true}const boundX=mapW/2-.7,boundZ=mapH/2-.7;player.position.x=THREE.MathUtils.clamp(player.position.x,-boundX,boundX);player.position.z=THREE.MathUtils.clamp(player.position.z,-boundZ,boundZ);const look=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z),offset=new THREE.Vector3(Math.sin(yaw)*camDist*Math.cos(pitch),-Math.sin(pitch)*camDist+2.2,Math.cos(yaw)*camDist*Math.cos(pitch));camera.position.copy(look).add(offset);camera.lookAt(look);updateGhost();renderer.render(scene,camera)}
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+-buildTerrain();updateCount();drawQuick();drawDrawer();loadSaved();updateQuest();
++buildTerrain();updateCount();drawQuick();drawDrawer();loadSaved();initWorldForgeObjectEditor();updateQuest();
+ $('#enterBtn').onclick=()=>{started=true;$('#start').classList.add('hidden');toast('欢迎来到你的世界，开始创造吧')};
+ animate();
+ </script>
+diff --git a/resource-assets.json b/resource-assets.json
+index 3f52ca1..4f0cdcb 100644
+--- a/resource-assets.json
++++ b/resource-assets.json
+@@ -1,7 +1,7 @@
+ {
+-  "version": 13,
++  "version": 14,
+   "reviewedAt": "2026-12-13",
+-  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。 本轮新增 Christina Creates Games 的具体资产推荐，逐条区分博主直接推荐的作品与官方素材页技术信息；付费资源仅登记官方购买入口，不代表已购买、下载或镜像。移动端/WebGL 限制及动画兼容性按官方页面记录，不因宣传视频推断为可直接运行。",
++  "verificationPolicy": "新增条目区分原生资产包、程序生成特效、第三方聚合库和授权索引。聚合库的总数是其页面/README声明，不代表每个模型均完成独立技术验收；混合许可按原始资产逐项核验。抖音可检索到的博主推荐线索单独标注；未检索到可核验快手原帖时不得声称来自快手。 新增的整套素材仓库与精选目录需区分：有实际素材二进制、仅索引目录、以及外链元数据；禁止把索引数量等同可下载资产数量。 本轮新增的 Kenney 子资产标注博主推荐范围：宋宋 @songsong 推荐的是 Kenney 全站资源库，并非逐一推荐每个子包；不得将间接推荐写成博主单独推荐。 标签规范：新增统一检索标签（3D怪物、3D宠物、防御塔、人物角色、骨骼动画、2D像素、3D模型、奇幻题材、科幻题材、场景建筑、特效、可商用、博主推荐等）；标签只根据名称/说明/来源/格式及既有标签中的明确证据追加，不以推测填充。 本轮博主推荐条目区分平台级推荐与具体素材包推荐：推荐视频/帖子只证明博主推荐该资源平台；平台内单个素材包由官方页面独立核验。外部资源目录只登记索引，不计作已下载入库的二进制模型；授权以官方页面为准。 本轮新增 Christina Creates Games 的具体资产推荐，逐条区分博主直接推荐的作品与官方素材页技术信息；付费资源仅登记官方购买入口，不代表已购买、下载或镜像。移动端/WebGL 限制及动画兼容性按官方页面记录，不因宣传视频推断为可直接运行。 本轮新增的怪物、龙与机甲资源区分创作者原生作品与聚合目录；CC0/CC BY 按来源页声明记录。页面技术参数不等于本地实测；所有新增项均标注是否已下载，未下载资源不得计入真实二进制库存。AI 辅助生成作品明确标注，禁止将其与纯手工建模作品混为一谈。",
+   "assets": [
+     {
+       "id": "kenney-platformer-kit",
+@@ -3079,6 +3079,203 @@
+         "场景"
+       ],
+       "primaryCategory": "宠物"
++    },
++    {
++      "id": "noobozkurt-dragons-cc0-2026",
++      "name": "Dragons · 7 款 CC0 龙族模型",
++      "source": "noobozkurt / Stuffin3D",
++      "type": "3D怪物",
++      "icon": "🐉",
++      "description": "7 款可商用 CC0 龙类模型的 GLB 资源包，含战士龙、熔岩龙、凤凰、狮鹫等奇幻生物。官方说明包含骨骼与动画；其中 Warrior Dragon 单体约 193,883 triangles、6 张 PBR 贴图（最高 2K），整包约 143MB。AI 辅助图像转 3D 后经 Blender 清理处理。高细节展示/大型 Boss 候选，必须先做拓扑、权重、贴图与移动端 LOD 检查，不可直接视为手机优化资产。",
++      "formats": [
++        "GLB",
++        "PBR贴图",
++        "骨骼",
++        "动画"
++      ],
++      "license": "CC0 1.0 Universal",
++      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
++      "url": "https://noobozkurt.itch.io/free-dragon-3d-models",
++      "downloadUrl": "https://noobozkurt.itch.io/free-dragon-3d-models",
++      "tags": [
++        "3D模型",
++        "3D怪物",
++        "龙",
++        "Boss",
++        "奇幻题材",
++        "骨骼动画",
++        "PBR贴图",
++        "CC0",
++        "高模",
++        "AI辅助制作",
++        "可商用"
++      ],
++      "categories": [
++        "怪物",
++        "人物"
++      ],
++      "primaryCategory": "怪物",
++      "acquisitionStatus": "官方免费资源包入口已核验；尚未下载入库",
++      "technicalNotes": "Warrior Dragon 单体 193,883 三角面；GLB 内嵌 PBR 贴图与骨骼动画；整包约 143MB。需要实际下载后检查其余 6 个模型的面数、骨骼和动画。",
++      "recommendationType": "创作者发布的具体免费作品（非博主推荐）",
++      "recommendationEvidence": "itch.io 作品页明确列出 7 个 CC0 模型、GLB 格式、下载包大小及 AI 辅助制作说明；技术细节以作品页为准。",
++      "recommendationSourceUrl": "https://noobozkurt.itch.io/free-dragon-3d-models"
++    },
++    {
++      "id": "leftitrunning-animated-monsters-cc0",
++      "name": "Low-Poly Animated Monsters · 12 款动画怪物",
++      "source": "Left It Running",
++      "type": "3D怪物",
++      "icon": "👹",
++      "description": "同一美术风格的 12 款怪物系列，包含狼、史莱姆、宝箱怪及后续龙、蛇、甲虫、黄蜂等。免费 starter 提供 Wolf、Slime、Mimic（Idle + Walk）；完整 12 款、7 类动画与 3 套调色需按 itch.io 页面付费档位获取。CC0，作者说明模型、骨骼、动画和调色由 Blender Python 程序生成，未使用图像/纹理/3D 模型生成器。",
++      "formats": [
++        "3D模型",
++        "FBX",
++        "骨骼动画",
++        "Idle",
++        "Walk",
++        "Attack",
++        "Roar",
++        "Hit",
++        "Death"
++      ],
++      "license": "CC0 1.0",
++      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
++      "url": "https://leftitrunning.itch.io/animated-monsters",
++      "downloadUrl": "https://leftitrunning.itch.io/animated-monsters",
++      "tags": [
++        "3D模型",
++        "3D怪物",
++        "怪物敌人",
++        "Boss候选",
++        "骨骼动画",
++        "CC0",
++        "低多边形",
++        "史莱姆",
++        "龙",
++        "可商用"
++      ],
++      "categories": [
++        "怪物"
++      ],
++      "primaryCategory": "怪物",
++      "acquisitionStatus": "免费 starter 可获取；完整 12 款为付费档；尚未下载入库",
++      "technicalNotes": "作者页面列明免费包 3 款（421KB，Idle+Walk），完整包 12 款（3.7MB，7 clips，3 palette swaps）；未完成本地导入与动画播放测试。",
++      "recommendationType": "创作者发布的具体免费/付费分层资产包（非博主推荐）",
++      "recommendationEvidence": "itch.io 页面明确区分免费 starter 与付费完整包、CC0 授权及制作方式。",
++      "recommendationSourceUrl": "https://leftitrunning.itch.io/animated-monsters"
++    },
++    {
++      "id": "sketchfab-organic-monster-ra_zi_el",
++      "name": "Organic Monster · Game Ready with Animations",
++      "source": "Ra_zi_el（Sketchfab）",
++      "type": "3D怪物",
++      "icon": "🧟",
++      "description": "偏写实有机恐怖怪物，页面标注 18,472 triangles、约 9.2k vertices，含骨骼、Mixamo 动画与贴图；提供 T/A Pose 基础模型和 6 个 FBX 动作。CC BY，商用/非商用使用需按署名许可给作者署名。适合恐怖游戏敌人原型与展馆展示，下载后仍需核查贴图完整性、动作命名和骨骼比例。",
++      "formats": [
++        "FBX",
++        "贴图",
++        "骨骼动画",
++        "6个动画片段"
++      ],
++      "license": "CC Attribution（Sketchfab 页面标注 Creative Commons Attribution；具体版本需在下载页面复核）",
++      "licenseUrl": "https://sketchfab.com/3d-models/organic-monster-game-ready-with-animations-50c4d5274b5a40c984e7b311bedb4b12",
++      "url": "https://sketchfab.com/3d-models/organic-monster-game-ready-with-animations-50c4d5274b5a40c984e7b311bedb4b12",
++      "downloadUrl": "https://sketchfab.com/3d-models/organic-monster-game-ready-with-animations-50c4d5274b5a40c984e7b311bedb4b12",
++      "tags": [
++        "3D模型",
++        "3D怪物",
++        "恐怖题材",
++        "敌人",
++        "骨骼动画",
++        "FBX",
++        "Mixamo",
++        "CC BY",
++        "中模"
++      ],
++      "categories": [
++        "怪物"
++      ],
++      "primaryCategory": "怪物",
++      "acquisitionStatus": "模型页提供下载入口；尚未下载入库",
++      "technicalNotes": "18,472 triangles；页面称含 T/A Pose、6 个 FBX 动作与高质量贴图。需下载实测动画数量与贴图文件。",
++      "recommendationType": "创作者发布的单体模型（非博主推荐）",
++      "recommendationEvidence": "Sketchfab 模型页列出面数、Rigged/Mixamo、FBX 动作与 CC Attribution 授权。",
++      "recommendationSourceUrl": "https://sketchfab.com/3d-models/organic-monster-game-ready-with-animations-50c4d5274b5a40c984e7b311bedb4b12"
++    },
++    {
++      "id": "mint-cc0-robot-mech-library",
++      "name": "Mint · 101 款 CC0 机器人与机甲 GLB",
++      "source": "Mint",
++      "type": "3D科幻角色",
++      "icon": "🤖",
++      "description": "机器人/机甲免费模型目录，页面列出 101 款，含写实、风格化与低多边形类别；单体约 870–20,000 triangles，GLB 内嵌 PBR，可直接下载。页面声明 CC0 1.0、允许商业使用、无需署名。属于模型目录集合，具体选用前仍需逐个检查模型细节、骨骼/动画（目录不承诺有骨骼动画）及来源元数据。",
++      "formats": [
++        "GLB",
++        "PBR贴图"
++      ],
++      "license": "CC0 1.0 Universal（以 Mint 各模型详情页声明为准）",
++      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
++      "url": "https://mint.gg/free-3d-models/collection/robots-and-mechs",
++      "downloadUrl": "https://mint.gg/free-3d-models/collection/robots-and-mechs",
++      "tags": [
++        "3D模型",
++        "机器人",
++        "机甲",
++        "科幻题材",
++        "敌人",
++        "GLB",
++        "PBR贴图",
++        "CC0",
++        "可商用"
++      ],
++      "categories": [
++        "人物",
++        "道具"
++      ],
++      "primaryCategory": "人物",
++      "acquisitionStatus": "免费 GLB 目录已核验；尚未逐个下载入库",
++      "technicalNotes": "页面列出 101 款，约 870–20,000 triangles；机器人、战斗机甲、机械蜘蛛等；未声明统一骨骼动画，作为静态模型/可拆件改造候选。",
++      "recommendationType": "创作者/平台免费模型目录（非博主推荐）",
++      "recommendationEvidence": "Mint 目录页列出模型数量、三角面范围、GLB 格式与 CC0 许可声明。",
++      "recommendationSourceUrl": "https://mint.gg/free-3d-models/collection/robots-and-mechs"
++    },
++    {
++      "id": "mint-cc0-mech-13-library",
++      "name": "Mint · 13 款战斗机甲与外骨骼模型",
++      "source": "Mint",
++      "type": "3D机甲",
++      "icon": "🦾",
++      "description": "专门筛选的 13 款机甲/外骨骼模型，包括 Armored Samurai Mech、Bipedal Mech Walker、Heavy Combat Mech、Spider Tank Mech、Powered Exosuit 等。GLB 可直接下载，单体约 18,790–19,908 triangles，CC0。更适合科幻敌人、机甲单位或展馆展示；页面没有统一承诺可动骨骼，机械关节如需动画需自行拆件/绑定。",
++      "formats": [
++        "GLB",
++        "PBR贴图"
++      ],
++      "license": "CC0 1.0 Universal（以 Mint 各模型详情页声明为准）",
++      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
++      "url": "https://mint.gg/free-3d-models/collection/mechs",
++      "downloadUrl": "https://mint.gg/free-3d-models/collection/mechs",
++      "tags": [
++        "3D模型",
++        "机甲",
++        "机器人",
++        "战斗单位",
++        "科幻题材",
++        "GLB",
++        "CC0",
++        "可商用",
++        "外骨骼"
++      ],
++      "categories": [
++        "人物",
++        "道具"
++      ],
++      "primaryCategory": "人物",
++      "acquisitionStatus": "免费 GLB 目录已核验；尚未逐个下载入库",
++      "technicalNotes": "13 款；18,790–19,908 triangles；包括武士机甲、双足机甲、重型战斗机甲、蜘蛛坦克与外骨骼；骨骼/动画未声明。",
++      "recommendationType": "创作者/平台免费模型目录（非博主推荐）",
++      "recommendationEvidence": "Mint 机甲目录页逐项列出 13 款机甲名称、三角面范围、GLB 与 CC0 授权说明。",
++      "recommendationSourceUrl": "https://mint.gg/free-3d-models/collection/mechs"
+     }
+   ],
+   "categorySchema": {
