@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=31';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=32';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -971,6 +971,53 @@ hoverTile.position.y = 0.02;
 hoverTile.visible = false;
 scene.add(hoverTile);
 
+/* 范围类植物攻击范围预览：选中卡片后悬停格子时显示真实攻击范围（橙红半透明） */
+const RANGE_PREVIEW = {
+  fireflower: 'laneAhead',  // 火球覆盖整行前方（弹道可达 GRID_COLS+1.5）
+  jalapeno: 'laneFull',     // 引燃整行
+  gloomshroom: 'lanes3',    // 本行+上下各一行
+  starfruit: 'lanes3',
+  melonpult: 'splash3',     // 命中点周围1格
+  cherrybomb: 'splash3',
+  squash: 'cell',           // 砸中点本身
+  potatomine: 'cell',
+};
+const rangePreview = new THREE.Group();
+{
+  const plane = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xff3b17, transparent: true, opacity: 0.5, depthWrite: false })
+  );
+  plane.rotation.x = -Math.PI / 2;
+  plane.position.y = 0.03;
+  rangePreview.add(plane);
+  rangePreview.userData.plane = plane;
+  rangePreview.visible = false;
+  scene.add(rangePreview);
+}
+function updateRangePreview(hit) {
+  const kind = (!shovelMode && selectedCard) ? RANGE_PREVIEW[selectedCard] : null;
+  if (!kind || !hit) { rangePreview.visible = false; return; }
+  const plane = rangePreview.userData.plane;
+  const { row, col } = hit;
+  let w = 1, d = 1, cx = col + 0.5, cz = row + 0.5;
+  if (kind === 'laneAhead') {
+    const startX = col + 0.5, endX = GRID_COLS + 1.5;
+    w = endX - startX; cx = (startX + endX) / 2;
+  } else if (kind === 'laneFull') {
+    w = GRID_COLS; cx = GRID_COLS / 2;
+  } else if (kind === 'lanes3') {
+    const r0 = Math.max(0, row - 1), r1 = Math.min(GRID_ROWS - 1, row + 1);
+    d = r1 - r0 + 1; cz = (r0 + r1) / 2 + 0.5; w = GRID_COLS; cx = GRID_COLS / 2;
+  } else if (kind === 'splash3') {
+    w = 3; d = 3;
+  } /* cell：默认 1×1 */
+  plane.scale.set(w, d, 1);
+  plane.position.x = cx;
+  plane.position.z = cz;
+  rangePreview.visible = true;
+}
+
 /* 教程目标格不再叠加第二套 3D 高亮；由屏幕遮罩挖空，露出草坪原有格子效果。 */
 
 /* ================= 角色模型工厂（2号窗：12角色重制版） =================
@@ -1826,7 +1873,7 @@ let shovelMode = false;
 let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
-const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), cardDrops: new Map(), peas: [], mowers: [] };
+const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), cardDrops: new Map(), peas: [], mowers: [], flames: [] };
 /* 图鉴成长档默认值：按植物/僵尸表生成，老档缺字段自动补默认值 */
 const GROWTH_DEFAULTS = Object.fromEntries(Object.keys(PLANTS).map(t => [t, 0]));
 const SEEN_DEFAULTS = Object.fromEntries(Object.keys(ZOMBIES).map(t => [t, 0]));
@@ -2342,6 +2389,7 @@ function consumeEvents() {
           m.position.set(pr.x, 0.75, pr.row + 0.5);
           entities.peas.push({ model: m, ref: pr });
         }
+        if (pr && pr.src === 'fireflower') spawnFlameJet(ev.col, ev.row); // 喷火特效：长度与真实攻击距离一致
         sfx.shoot(ev.snow);
         break;
       }
@@ -2457,6 +2505,28 @@ function spawnBoom(x, z, radius) {
   }
 }
 
+/* 烈焰花喷火特效：锥形火焰流，长度=真实攻击距离（火球可达整行前方），宽度≈车道宽 */
+function spawnFlameJet(col, row) {
+  const startX = col + 0.55;
+  const len = Math.max(1.2, GRID_COLS + 1.5 - startX); // 与弹道一致：可达整行前方
+  const group = new THREE.Group();
+  const mk = (radius, color, opacity) => {
+    const geo = new THREE.ConeGeometry(radius, 1, 14, 1, true);
+    geo.rotateZ(-Math.PI / 2); // 尖端朝 +x（射击方向）
+    geo.translate(0.5, 0, 0);  // 底部（花头处）在原点
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+  };
+  const outer = mk(0.5, 0xff5a1f, 0.55);
+  const inner = mk(0.28, 0xffd54f, 0.85);
+  group.add(outer); group.add(inner);
+  group.position.set(startX, 0.75, row + 0.5);
+  group.scale.x = len;
+  scene.add(group);
+  entities.flames.push({ group, outer, inner, life: 0.55, max: 0.55 });
+}
+
 /* 波次横幅 */
 let bannerT = 0;
 function showWaveBanner(ev) {
@@ -2530,13 +2600,14 @@ function collectCardsNear(e, radius) {
 }
 
 renderer.domElement.addEventListener('pointermove', e => {
-  if (!game || game.state !== 'playing') { hoverTile.visible = false; return; }
+  if (!game || game.state !== 'playing') { hoverTile.visible = false; updateRangePreview(null); return; }
   const hit = pointerToLawn(e);
   if (hit && (selectedCard || shovelMode)) {
     hoverTile.visible = true;
     hoverTile.position.set(hit.col + 0.5, 0.02, hit.row + 0.5);
     hoverTile.material.color.set(shovelMode ? 0xff5252 : 0xfff176);
   } else hoverTile.visible = false;
+  updateRangePreview(hit); // 范围类植物：悬停显示真实攻击范围
 });
 
 /* 双指捏合缩放 + 双指拖动调视角；🔒锁定后不可调 */
@@ -2596,6 +2667,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
         selectedCard = null;
         updateCards();
         hoverTile.visible = false;
+        updateRangePreview(null);
         return;
       }
       // 教程期间由状态机给出精确错误原因，避免叠加「格子被占」等误导性通用提示。
@@ -2759,7 +2831,7 @@ document.addEventListener('fullscreenchange', () => {
 syncFsBtn();
 
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; }
+  if (e.key === 'Escape') { selectedCard = null; shovelMode = false; $('shovel').classList.remove('active'); updateCards(); hoverTile.visible = false; updateRangePreview(null); }
   // P 键快捷暂停/继续（电脑端顺手）
   if ((e.key === 'p' || e.key === 'P') && game && game.state === 'playing') { paused ? resumeGame() : pauseGame(); }
 });
@@ -3620,6 +3692,19 @@ function animate() {
     m.position.addScaledVector(m.userData.v, dt);
     m.scale.multiplyScalar(1 - dt * 1.2);
     if (m.scale.x < 0.05) { scene.remove(m); booms.splice(i, 1); }
+  }
+
+  /* 烈焰花喷火：火焰流闪烁渐隐（内外两层反向抖动，像真实火舌） */
+  for (let i = entities.flames.length - 1; i >= 0; i--) {
+    const f = entities.flames[i];
+    f.life -= dt;
+    const k = Math.max(0, f.life / f.max);
+    const flick = 1 + Math.sin(clock.elapsedTime * 42 + i * 2.1) * 0.1;
+    f.outer.material.opacity = 0.55 * k;
+    f.inner.material.opacity = 0.85 * k;
+    f.outer.scale.y = flick; f.outer.scale.z = flick;
+    f.inner.scale.y = 2 - flick; f.inner.scale.z = 2 - flick;
+    if (f.life <= 0) { scene.remove(f.group); entities.flames.splice(i, 1); }
   }
 
   /* 飘落树叶 */
