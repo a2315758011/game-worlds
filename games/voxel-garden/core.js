@@ -25,7 +25,7 @@ const PLANTS = {
   tallnut: { name: '高坚果', cost: 125, hp: 7200, cooldown: 24 },
   squash: { name: '窝瓜', cost: 125, hp: 9999, cooldown: 18, explodeDamage: 1250, fuse: 0.25, radius: 0 },
   jalapeno: { name: '火爆辣椒', cost: 175, hp: 9999, cooldown: 26, explodeDamage: 850, fuse: 0.5, radius: 5 },
-  marigold: { name: '金盏花', cost: 75, hp: 300, cooldown: 8, sunEvery: 12, firstSun: 5, sunValue: 15 },
+  marigold: { name: '金盏花', cost: 75, hp: 300, cooldown: 8, coinEvery: 60, firstCoin: 30, coinValue: 1 },
   starfruit: { name: '杨桃', cost: 175, hp: 300, cooldown: 9, damage: 26, fireEvery: 1.4, multiLane: true },
   sunshroom:  { name: '阳光菇',   cost: 25,  hp: 300,  cooldown: 7.5, sunEvery: 11, firstSun: 5, sunValue: 15 },
   lilypad:    { name: '睡莲',     cost: 25,  hp: 300,  cooldown: 7.5, base: 'water' },
@@ -87,14 +87,14 @@ const PLANT_DESC = {
   sunshroom: '夜晚专属经济，产15阳光的小蘑菇（夜晚战场才可见）',
   lilypad: '泳池水路的基座，先种它才能在水上种植物（泳池战场才可见）',
   flowerpot: '屋顶的基座，先放它才能在屋顶种植物（屋顶战场才可见）',
-  fireflower: '喷射灼热火球覆盖整行前方，命中后持续灼烧3秒', cactus: '高速发射尖刺覆盖整行前方，可穿透目标', melonpult: '抛射重型西瓜覆盖整行前方，命中点周围1格范围伤害', gloomshroom: '释放环形孢子，同时压制本行及上下相邻行', garlic: '坚硬蒜瓣吸引攻击，强化防线', tallnut: '超高耐久防线，长时间阻挡僵尸', squash: '锁定近处敌人后猛砸，砸中点造成高额伤害', jalapeno: '引燃整条路线，整行范围伤害', marigold: '缓慢产出阳光，补充经济', starfruit: '向多方向发射星形弹，覆盖本行及上下相邻行',
+  fireflower: '喷射灼热火球覆盖整行前方，命中后持续灼烧3秒', cactus: '高速发射尖刺覆盖整行前方，可穿透目标', melonpult: '抛射重型西瓜覆盖整行前方，命中点周围1格范围伤害', gloomshroom: '释放环形孢子，同时压制本行及上下相邻行', garlic: '坚硬蒜瓣吸引攻击，强化防线', tallnut: '超高耐久防线，长时间阻挡僵尸', squash: '锁定近处敌人后猛砸，砸中点造成高额伤害', jalapeno: '引燃整条路线，整行范围伤害', marigold: '缓慢产出金币，购买商店道具的长期投资', starfruit: '向多方向发射星形弹，覆盖本行及上下相邻行',
 };
 
 /* 植物解锁：按冒险进度（第X关起可用，1=开局可用；战场专属植物随战场关卡开放） */
 const PLANT_UNLOCK_LEVEL = {
   sunflower: 1, peashooter: 1, wallnut: 2, potatomine: 3, fireflower: 4,
   snowpea: 5, cherrybomb: 6, chomper: 7, sunshroom: 4, lilypad: 6, flowerpot: 9,
-  cactus: 6, melonpult: 8, gloomshroom: 10, garlic: 5, tallnut: 9, squash: 7, jalapeno: 11, marigold: 3, starfruit: 12,
+  cactus: 6, melonpult: 8, gloomshroom: 10, garlic: 5, tallnut: 9, squash: 7, jalapeno: 11, marigold: 18, starfruit: 12,
 };
 
 /* 击杀熟练度：仅作为图鉴使用记录，不直接增加战斗属性。
@@ -218,8 +218,9 @@ function upgradeStats(type, level) {
       u.explodeMul = dmgScale;
       break;
     case 'marigold':
-      u.sunEvery = interpAt(lv, [[1, 12], [3, 11.5], [10, 10], [30, 8]]);
-      u.sunValue = interpAt(lv, [[1, 15], [10, 18], [30, 22]]);
+      /* 金盏花改产金币（2026-12-17）：加点向金币成长，Lv30质变间隔减半 */
+      u.coinEvery = interpAt(lv, [[1, 60], [10, 54], [20, 48], [30, 30]]);
+      u.coinDoubleProb = interpAt(lv, [[1, 0], [10, 10], [20, 20]]);
       break;
     case 'sunshroom':
       u.sunValue = interpAt(lv, [[1, 15], [3, 18]]);                 // Lv3产量+5
@@ -539,6 +540,8 @@ class Game {
       if (u.sunValue && d.sunValue != null) d.sunValue = u.sunValue;
       if (u.sunEvery) d.sunEvery = u.sunEvery;
       if (u.sunValue) d.sunValue = u.sunValue;
+      if (u.coinEvery) d.coinEvery = u.coinEvery;
+      if (u.coinDoubleProb != null) d.coinDoubleProb = u.coinDoubleProb;
       if (u.cooldown && u.sunEvery == null) d.cooldown = u.cdHalf ? u.cooldown / 2 : u.cooldown;
       if (u.radius) d.radius = u.radius;
       if (u.armTime) d.armTime = u.armTime;
@@ -891,7 +894,7 @@ class Game {
         this.emit('plantRemoved', { id: p.id, row: p.row, col: p.col, eaten: true });
         continue;
       }
-      if (p.type === 'sunflower' || p.type === 'sunshroom' || p.type === 'marigold') {
+      if (p.type === 'sunflower' || p.type === 'sunshroom') {
         p.fireT += dt;
         const every = p.fireT < def.firstSun ? def.firstSun : def.sunEvery;
         if (p.fireT >= def.sunEvery && p.t >= def.firstSun - 0.01) {
@@ -918,6 +921,16 @@ class Game {
             }
             p.fireT = 0;
           }
+        }
+      } else if (p.type === 'marigold') {
+        /* 金盏花改产金币（2026-12-17）：不进阳光体系，首枚约30秒、之后约60秒一枚，
+         * 金币直接进战绩余额；加点可缩短间隔/概率双产，场上弹金币动画由视图层处理 */
+        p.fireT += dt;
+        if (p.fireT >= (p.nextCoin || def.firstCoin)) {
+          p.nextCoin = def.coinEvery;
+          p.fireT = 0;
+          const coins = this.rng() < (def.coinDoubleProb || 0) / 100 ? 2 : 1;
+          this.emit('coinDrop', { id: this.sunId++, row: p.row, col: p.col, coins });
         }
       } else if (['peashooter','snowpea','fireflower','cactus','melonpult','gloomshroom','starfruit'].includes(p.type)) {
         const laneRadius = (p.type === 'gloomshroom' || p.type === 'starfruit') ? 1 : 0;

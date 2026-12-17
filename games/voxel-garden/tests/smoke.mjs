@@ -296,7 +296,7 @@ section('新增植物与僵尸');
   ok(upgradeStats('fireflower', 3).damageMul > 1, '烈焰花加点提升伤害');
   ok(upgradeStats('tallnut', 3).hpMul > 1, '高坚果加点提升耐久');
   ok(upgradeStats('squash', 3).explodeMul > 1, '窝瓜加点提升爆炸伤害');
-  ok(upgradeStats('marigold', 10).sunValue > 15, '金盏花加点提升阳光产量');
+  ok(upgradeStats('marigold', 10).coinEvery < 60 && upgradeStats('marigold', 10).coinDoubleProb > 0, '金盏花加点缩短金币间隔并解锁双产概率');
 }
 
 /* ---------- 橄榄球僵尸 ---------- */
@@ -468,7 +468,10 @@ section('植物按关卡解锁');
   ok(!g7.isUnlocked('flowerpot'), '第7关花盆（屋顶专属）未解锁');
   const g12 = new Game({ rng: mulberry32(42), tutorial: false, unlockedLevel: 12 });
   g12.events.length = 0;
-  for (const type of Object.keys(PLANTS)) ok(g12.isUnlocked(type), `第12关 ${PLANTS[type].name} 全部解锁`);
+  for (const type of Object.keys(PLANTS)) {
+    if (type === 'marigold') { ok(!g12.isUnlocked('marigold'), '第12关金盏花仍未解锁（第18关解锁）'); continue; }
+    ok(g12.isUnlocked(type), `第12关 ${PLANTS[type].name} 全部解锁`);
+  }
   // 未传 unlockedLevel 默认全解锁（兼容旧测试与调试）
   const gAll = new Game({ rng: mulberry32(42), tutorial: false });
   ok(gAll.isUnlocked('chomper'), '未传进度默认全解锁');

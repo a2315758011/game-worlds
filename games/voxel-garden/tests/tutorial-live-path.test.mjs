@@ -10,5 +10,5 @@ assert.doesNotMatch(main,/startTutorialMowerDemo\(\)/);
 assert.doesNotMatch(main,/t\.step==='meet_mower'\|\|t\.step==='mower_demo'/);
 assert.match(main,/tutorialSkip\.textContent=t\.step==='meet_mower'\?'点击任意位置继续'/);
 assert.match(html,/writing-mode:horizontal-tb!important/);
-assert.match(html,/main\.js\?v=66/);
+assert.match(html,/main\.js\?v=68/);
 console.log('Tutorial live-path regression: 9/9 passed');

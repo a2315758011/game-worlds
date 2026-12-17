@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=32';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=34';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -103,6 +103,7 @@ class SFX {
   plant() { this.noise(0.12, { vol: 0.25, freq: 500, type: 'lowpass' }); this.tone(160, 0.15, { vol: 0.15, slide: -60 }); }
   shovel() { this.noise(0.15, { vol: 0.2, freq: 900 }); }
   collect() { this.tone(660, 0.1, { vol: 0.14 }); this.tone(990, 0.16, { vol: 0.14, delay: 0.07 }); }
+  coin() { this.tone(988, 0.08, { type: 'square', vol: 0.09 }); this.tone(1319, 0.16, { vol: 0.09, delay: 0.07 }); } // 金盏花金币入账：明亮双音叮声
   shoot(snow) { this.tone(snow ? 520 : 420, 0.08, { type: 'square', vol: 0.07, slide: -220 }); }
   hit(snow) { this.noise(0.04, { vol: 0.12, freq: snow ? 2400 : 1600 }); }
   armor() {
@@ -1775,6 +1776,25 @@ function buildPeaModel(snow) {
   return g;
 }
 
+/* 金盏花金币视图：金色体素小硬币，弹出后约1.2秒自动入账（2026-12-17） */
+function buildCoinModel() {
+  const g = new THREE.Group();
+  const opts = { emissive: 0xffc93c, eIntensity: 0.7 };
+  vox(g, 0.36, 0.36, 0.1, 0, 0, 0, 0xffd65a, opts);
+  vox(g, 0.16, 0.16, 0.12, 0, 0, 0, 0xffe58a, opts);
+  return g;
+}
+function spawnCoinView(ev) {
+  const model = buildCoinModel();
+  model.position.set(ev.col + 0.5, 1.0, ev.row + 0.5);
+  scene.add(model);
+  entities.coins.set(ev.id, { model, data: ev, life: 1.2, phase: Math.random() * 6 });
+}
+function removeCoinView(id) {
+  const e = entities.coins.get(id);
+  if (e) { scene.remove(e.model); entities.coins.delete(id); }
+}
+
 /* 豌豆对象池：命中/出界回收复用，不再反复建 Mesh（按冰/普通分池） */
 const peaPools = { normal: [], snow: [] };
 function acquirePeaModel(snow) {
@@ -1816,6 +1836,16 @@ function makeIcon(type, kind = 'plants') {
   sc.add(dl);
   const m = isZombie ? buildZombieModel(type) : buildPlantModel(type);
   sc.add(m);
+  // 自适应取景：按模型包围盒缩放镜头距离，模型再高再胖都完整入框（用户反馈快照裁切）
+  m.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(m);
+  const center = box.getCenter(new THREE.Vector3());
+  const bs = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(bs.x, bs.y, bs.z) || 1;
+  const dir = new THREE.Vector3(1.7, 1.9, 2.7).normalize();
+  const dist = (maxDim / 2) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.22;
+  cam.position.copy(center).addScaledVector(dir, dist);
+  cam.lookAt(center);
   renderer.setRenderTarget(rt);
   renderer.render(sc, cam);
   const buf = new Uint8Array(size * size * 4);
@@ -1873,7 +1903,7 @@ let shovelMode = false;
 let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
-const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), cardDrops: new Map(), peas: [], mowers: [], flames: [] };
+const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), cardDrops: new Map(), coins: new Map(), peas: [], mowers: [], flames: [] };
 /* 图鉴成长档默认值：按植物/僵尸表生成，老档缺字段自动补默认值 */
 const GROWTH_DEFAULTS = Object.fromEntries(Object.keys(PLANTS).map(t => [t, 0]));
 const SEEN_DEFAULTS = Object.fromEntries(Object.keys(ZOMBIES).map(t => [t, 0]));
@@ -2001,7 +2031,7 @@ const UPGRADE_MILESTONE_DESC = {
   tallnut:      { 3: '耐久+10%', 10: '耐久再+', 20: '强化壁垒', 30: '耐久+40%' },
   squash:       { 3: '重击伤害+', 10: '爆破伤害+', 20: '高阶重击', 30: '粉碎打击' },
   jalapeno:     { 3: '爆破伤害+', 10: '伤害再+', 20: '烈焰强化', 30: '烈焰地带' },
-  marigold:     { 3: '产阳光更快', 10: '每颗阳光+3', 20: '产阳光再快', 30: '每颗阳光+7' },
+  marigold:     { 3: '产出间隔缩短', 10: '10%概率产2金币', 20: '双产概率提升', 30: '产出间隔减半' },
   starfruit:    { 3: '星弹伤害+', 10: '伤害再+', 20: '高阶星弹', 30: '星雨' },
   lilypad:      { 3: '耐久+10%', 10: '冷却略快', 20: '耐久再+', 30: '耐久+30%' },
   flowerpot:    { 3: '耐久+10%', 10: '冷却略快', 20: '耐久再+', 30: '耐久+30%' },
@@ -2372,6 +2402,7 @@ function consumeEvents() {
       }
       case 'sunCollected': removeSunView(ev.id); stats.totalSun++; sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
       case 'sunExpired': removeSunView(ev.id); break;
+      case 'coinDrop': spawnCoinView(ev); break; // 金盏花产金币：弹金币动画，约1.2秒后自动入账
       case 'cardDrop': {
         const d = game.cardDrops.find(x => x.id === ev.id);
         if (d) spawnCardDropView(d);
@@ -2471,15 +2502,15 @@ function consumeEvents() {
 }
 
 /* 伤害飘字：把世界坐标投到屏幕上，CSS 动画上飘淡出 */
-function spawnDmgText(worldPos, dmg, color) {
-  if (!dmg) return;
+function spawnDmgText(worldPos, dmg, color, label) {
+  if (!dmg && !label) return;
   const v = worldPos.clone();
   v.y += 1.4;
   v.project(camera);
   if (v.z > 1) return;
   const el = document.createElement('div');
   el.className = 'dmg-float';
-  el.textContent = `-${Math.round(dmg)}`;
+  el.textContent = label || `-${Math.round(dmg)}`;
   el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
   el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
   if (color) el.style.color = color;
@@ -2615,6 +2646,8 @@ const activePointers = new Map();
 let pinch = null;
 let midDrag = null; // 电脑版：按住鼠标中键拖动旋转视角
 let camLocked = localStorage.getItem('vg_cam_locked') === '1';
+/* 教程期间视角冻结在标准机位：防止误触拖走视角跟不上教学（用户要求锁定在参考机位） */
+function camFrozen() { return camLocked || !!(game && game.tutorial && !game.tutorial.done); }
 function startPinch() {
   const pts = [...activePointers.values()];
   const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
@@ -2636,7 +2669,7 @@ function updatePinch() {
 }
 renderer.domElement.addEventListener('wheel', e => {
   e.preventDefault();
-  if (camLocked) return;
+  if (camFrozen()) return;
   view.zoom *= e.deltaY > 0 ? 1.08 : 0.926;
   fitCamera();
 }, { passive: false });
@@ -2652,7 +2685,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
     return;
   }
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (activePointers.size >= 2) { if (!camLocked) startPinch(); return; }
+  if (activePointers.size >= 2) { if (!camFrozen()) startPinch(); return; }
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
   dragging = true;
@@ -2694,7 +2727,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 // 手指按住划过的地方，阳光也收走；双指捏合时走调视角逻辑
 renderer.domElement.addEventListener('pointermove', e => {
   if (midDrag) { // 电脑版中键拖拽旋转：跟手方向与双指拖拽一致
-    if (!camLocked) {
+    if (!camFrozen()) {
       let dx = e.clientX - midDrag.x, dy = e.clientY - midDrag.y;
       if (fsState === 2) { const t = dx; dx = dy; dy = -t; } // 强制横屏时屏幕轴与画布轴互换
       view.yaw -= dx * 0.0035;
@@ -2886,6 +2919,8 @@ function startGame(resume, levelIndex) {
   entities.plants.clear(); entities.zombies.clear(); entities.suns.clear();
   for (const e of entities.cardDrops.values()) { scene.remove(e.model); e.model.material.map.dispose(); e.model.material.dispose(); }
   entities.cardDrops.clear();
+  for (const e of entities.coins.values()) scene.remove(e.model);
+  entities.coins.clear();
   entities.peas.length = 0; entities.mowers.length = 0;
   dyingList.length = 0;
 
@@ -2917,6 +2952,7 @@ function startGame(resume, levelIndex) {
     upgrades: stats.plantLevels, // 加点档：与存档共享引用
   });
   game.coinMult = coinMult;
+  if (game.tutorial) resetView(); // 教程开局回到标准机位并全程冻结（参考机位见开发者模式相机XYZ）
   if (usedItems.length) showToast(`已使用：${usedItems.join('、')}`);
   // 战场系统：按本关场地重建世界（地形/天空/光照/墓碑）
   buildWorld(game.battlefield, game.graves);
@@ -3667,6 +3703,20 @@ function animate() {
     e.phase += dt * 2;
     if (!d.settled) e.model.position.set(d.x, d.y, d.z);
     else e.model.position.y = 0.6 + Math.sin(e.phase) * 0.08;
+  }
+
+  /* 金盏花金币动画：原地旋转上浮，约1.2秒后自动入账（叮声+飘字+进余额） */
+  for (const [id, e] of [...entities.coins]) {
+    e.phase += dt * 3;
+    e.life -= dt;
+    e.model.rotation.y += dt * 4;
+    e.model.position.y += dt * 0.5;
+    if (e.life <= 0) {
+      earnCoins(e.data.coins);
+      sfx.coin();
+      spawnDmgText(e.model.position, 0, '#ffd65a', `+${e.data.coins}💰`);
+      removeCoinView(id);
+    }
   }
 
   /* 豌豆（对象池回收） */
