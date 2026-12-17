@@ -451,6 +451,12 @@ class Game {
     this.projectiles = [];
     this.projectileId = 1;
     this.suns = [];            // {id,x,y,z,vy,value,life,fromSky}
+    /* 解锁卡牌掉落（2026-12-17）：最后一只僵尸死后抛出本关新植物卡，拾取即解锁 */
+    this.cardDrops = [];       // {id,type,x,y,z,vx,vy,settled,life,delay}
+    this.cardDropId = 1;
+    this.dropWait = 0;         // >0：等待拾取解锁卡（倒计时秒），期间延迟结算
+    this.lastDeathPos = null;  // 最后一只僵尸的死亡位置（抛卡起点）
+    this.skipDrops = false;    // 残局恢复时跳过掉落直接结算（解锁走结算兜底）
     this.mowers = Array.from({ length: GRID_ROWS }, () => ({ used: false, active: false, x: -0.7 }));
     this.cardCooldowns = {};   // type -> 剩余秒
     this.waveIndex = -1;       // 当前波（-1 表示还没开始）
@@ -673,6 +679,22 @@ class Game {
     this.emit('sunSpawned', { x, y, z, fromSky });
   }
 
+  /* ---------- 解锁卡牌掉落：本关新植物卡，最后一只僵尸死后抛出 ---------- */
+  pendingUnlockTypes() {
+    if (this.levelIndex < 3) return []; // 教程关1-3不掉卡（向日葵/豌豆等维持原解锁方式）
+    const next = this.levelIndex + 2;   // 通关本关后 unlockedLevel 将升到 关卡序号+2
+    return Object.keys(PLANT_UNLOCK_LEVEL)
+      .filter(t => PLANT_UNLOCK_LEVEL[t] === next && PLANT_UNLOCK_LEVEL[t] > this.unlockedLevel);
+  }
+
+  collectCardDrop(id) {
+    const d = this.cardDrops.find(x => x.id === id);
+    if (!d) return null;
+    this.cardDrops.splice(this.cardDrops.indexOf(d), 1);
+    this.emit('cardCollected', { id, plant: d.type }); // 事件 type 字段被事件名占用，植物品种用 plant 传
+    return d.type;
+  }
+
   /* ---------- 僵尸 ---------- */
   spawnZombie(type, row) {
     const def = ZOMBIES[type];
@@ -713,6 +735,7 @@ class Game {
     if (z.hp <= 0) {
       this.zombies.splice(this.zombies.indexOf(z), 1);
       this.kills++;
+      this.lastDeathPos = { x: z.x, row: z.row }; // 解锁卡从最后一只僵尸的尸体位置抛出
       if (src) this.addGrowth(src, 1); // 击杀归因：喂给对应植物的成长经验
       this.emit('zombieDied', { id: z.id, type: z.type, row: z.row });
     }
@@ -763,6 +786,22 @@ class Game {
       if (s.life <= 0) { this.suns.splice(this.suns.indexOf(s), 1); this.emit('sunExpired', { id: s.id }); }
     }
 
+    // 解锁卡牌掉落：与阳光同款抛物线物理，落定后等待拾取
+    for (const d of [...this.cardDrops]) {
+      if (!d.emitted) {
+        /* 依次抛出：多卡间隔0.8秒，到点才发事件让视图生成卡牌 */
+        d.delay -= dt;
+        if (d.delay <= 0) { d.emitted = true; this.emit('cardDrop', { id: d.id, type: d.type, x: d.x, z: d.z }); }
+        continue;
+      }
+      if (!d.settled) {
+        d.vy -= 6 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.y <= 0.35 && d.vy < 0) { d.y = 0.35; d.settled = true; d.vx = 0; d.vy = 0; }
+      }
+    }
+
     // 波次调度（新手教程未完成时暂停开波，教程即第一波前的准备）
     if (!(this.tutorial && !this.tutorial.done)) {
       if (this.waveSpawning) {
@@ -789,7 +828,34 @@ class Game {
         }
       }
       // 最后一波已进场且场上僵尸清零：这才算守住了
-      if (this.finalWaveStarted && !this.waveSpawning && this.zombies.length === 0) this.win();
+      if (this.finalWaveStarted && !this.waveSpawning && this.zombies.length === 0) {
+        if (this.dropWait > 0) {
+          /* 掉落卡等待拾取：全收或超时（约10秒）才结算；超时的卡自动视为已拾取，绝不出现赢了不解锁 */
+          this.dropWait -= dt;
+          if (this.cardDrops.length === 0 || this.dropWait <= 0) {
+            for (const d of [...this.cardDrops]) this.emit('cardCollected', { id: d.id, plant: d.type, auto: true });
+            this.cardDrops.length = 0;
+            this.dropWait = 0;
+            this.win();
+          }
+        } else {
+          const dropTypes = this.skipDrops ? [] : this.pendingUnlockTypes();
+          if (dropTypes.length > 0) {
+            /* 本关有新植物：从最后一只僵尸的位置依次抛出解锁卡（间隔0.8秒），拾取后才结算 */
+            const pos = this.lastDeathPos || { x: GRID_COLS / 2, row: GRID_ROWS / 2 - 0.5 };
+            dropTypes.forEach((t, i) => {
+              this.cardDrops.push({
+                id: this.cardDropId++, type: t,
+                x: pos.x, y: 1.2, z: pos.row + 0.5,
+                vx: 0.3 + this.rng() * 0.5, vy: 2.4, settled: false, life: 10, delay: i * 0.8,
+              });
+            });
+            this.dropWait = 10;
+          } else {
+            this.win();
+          }
+        }
+      }
     }
 
     // 情境提示：第一波僵尸逼近而场上没有射手
@@ -1071,6 +1137,7 @@ class Game {
           if (z.row === row && Math.abs(z.x - m.x) < 0.8) {
             this.zombies.splice(this.zombies.indexOf(z), 1);
             this.kills++;
+            this.lastDeathPos = { x: z.x, row }; // 割草机击杀同样记录位置（解锁卡抛点）
             this.emit('zombieDied', { id: z.id, type: z.type, row, mowed: true });
           }
         }

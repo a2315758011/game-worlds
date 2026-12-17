@@ -1826,7 +1826,7 @@ let shovelMode = false;
 let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
-const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), peas: [], mowers: [] };
+const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), cardDrops: new Map(), peas: [], mowers: [] };
 /* 图鉴成长档默认值：按植物/僵尸表生成，老档缺字段自动补默认值 */
 const GROWTH_DEFAULTS = Object.fromEntries(Object.keys(PLANTS).map(t => [t, 0]));
 const SEEN_DEFAULTS = Object.fromEntries(Object.keys(ZOMBIES).map(t => [t, 0]));
@@ -2211,6 +2211,61 @@ function removeSunView(id) {
   if (e) { scene.remove(e.model); entities.suns.delete(id); }
 }
 
+/* ---- 解锁卡牌掉落视图：仿种子包卡片，抛物线落下后浮动等待点击 ---- */
+function buildCardDropModel(type) {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 160;
+  const ctx = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  const drawCard = (icon) => {
+    ctx.clearRect(0, 0, 128, 160);
+    ctx.fillStyle = '#f6edcd';
+    ctx.strokeStyle = '#7a5c2e'; ctx.lineWidth = 7;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(6, 6, 116, 148, 14); else ctx.rect(6, 6, 116, 148);
+    ctx.fill(); ctx.stroke();
+    if (icon) ctx.drawImage(icon, 18, 34, 92, 92);
+    ctx.fillStyle = '#b03a2e';
+    ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('NEW!', 64, 28);
+    ctx.fillStyle = '#5c4322';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(PLANTS[type]?.name || type, 64, 148);
+    tex.needsUpdate = true;
+  };
+  drawCard(null);
+  const img = new Image();
+  img.onload = () => drawCard(img);
+  img.src = iconCache[type] || makeIcon(type);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.scale.set(0.9, 1.125, 1);
+  return sp;
+}
+function spawnCardDropView(d) {
+  const model = buildCardDropModel(d.type);
+  model.position.set(d.x, 1.2, d.z);
+  scene.add(model);
+  entities.cardDrops.set(d.id, { model, data: d, phase: Math.random() * 6 });
+}
+function removeCardDropView(id) {
+  const e = entities.cardDrops.get(id);
+  if (e) {
+    scene.remove(e.model);
+    e.model.material.map.dispose();
+    e.model.material.dispose();
+    entities.cardDrops.delete(id);
+  }
+}
+/* 拾取解锁卡：立即解锁 + 提示 + 卡牌栏实时出现新卡 */
+function unlockFromDrop(type, auto) {
+  const lv = PLANT_UNLOCK_LEVEL[type] || 1;
+  if (lv > getUnlockedLevel()) setUnlockedLevel(lv);
+  if (game && lv > game.unlockedLevel) game.unlockedLevel = lv; // 同步本局：卡牌栏立刻出现新卡
+  sfx.sunCollected();
+  showToast(auto ? `${PLANTS[type].name} 已自动加入卡组` : `🎉 解锁新植物：${PLANTS[type].name}，已加入卡组`);
+  updateCards();
+}
+
 function initMowers() {
   for (let r = 0; r < GRID_ROWS; r++) {
     const m = buildMowerModel();
@@ -2270,6 +2325,16 @@ function consumeEvents() {
       }
       case 'sunCollected': removeSunView(ev.id); stats.totalSun++; sfx.sunCollected(); break; // 3号窗：叮声+泛音尾音
       case 'sunExpired': removeSunView(ev.id); break;
+      case 'cardDrop': {
+        const d = game.cardDrops.find(x => x.id === ev.id);
+        if (d) spawnCardDropView(d);
+        break;
+      }
+      case 'cardCollected': {
+        removeCardDropView(ev.id);
+        unlockFromDrop(ev.plant, ev.auto);
+        break;
+      }
       case 'peaShot': {
         const pr = ev.projectile;
         if (pr) {
@@ -2451,6 +2516,19 @@ function collectSunsNear(e, radius) {
   return ids.length;
 }
 
+/* 拾取点击位置附近的掉落解锁卡：按射线最近距离判定（卡片浮在半空） */
+function collectCardsNear(e, radius) {
+  if (entities.cardDrops.size === 0) return 0;
+  pointerNDC(e);
+  raycaster.setFromCamera(pointer, camera);
+  const ids = [];
+  for (const [id, e2] of entities.cardDrops) {
+    if (raycaster.ray.distanceToPoint(e2.model.position) < radius) ids.push(id);
+  }
+  for (const id of ids) game.collectCardDrop(id);
+  return ids.length;
+}
+
 renderer.domElement.addEventListener('pointermove', e => {
   if (!game || game.state !== 'playing') { hoverTile.visible = false; return; }
   const hit = pointerToLawn(e);
@@ -2507,6 +2585,8 @@ renderer.domElement.addEventListener('pointerdown', e => {
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
   dragging = true;
+  // 掉落的解锁卡优先拾取（点击即收，与阳光同款手感）
+  if (collectCardsNear(e, 1.3) > 0) return;
   // 选中卡片时种植优先；没种上（点到草地外或格子被占）就顺手收一片阳光
   if (selectedCard) {
     const lawnHit = pointerToLawn(e);
@@ -2732,6 +2812,8 @@ function startGame(resume, levelIndex) {
   for (const p of entities.peas) releasePeaModel(p.model, p.ref.slow);
   for (const m of entities.mowers) scene.remove(m.model);
   entities.plants.clear(); entities.zombies.clear(); entities.suns.clear();
+  for (const e of entities.cardDrops.values()) { scene.remove(e.model); e.model.material.map.dispose(); e.model.material.dispose(); }
+  entities.cardDrops.clear();
   entities.peas.length = 0; entities.mowers.length = 0;
   dyingList.length = 0;
 
@@ -2906,6 +2988,8 @@ function restoreProgress() {
   }
   if (data.waveQueue) game.waveSpawning = { t: data.waveQueue.t, queue: data.waveQueue.queue };
   game.preWave = data.preWave || 0;
+  // 掉落中的解锁卡不持久化：恢复时若已在等拾取（最终波已过、场上无僵尸），直接结算（解锁走结算兜底）
+  if (data.waveIndex >= game.level.waves.length && game.zombies.length === 0) game.skipDrops = true;
   if (data.tutorial && game.tutorial) Object.assign(game.tutorial, data.tutorial);
   // 同步视图
   for (const p of game.plants) spawnPlantView(p);
@@ -3500,6 +3584,14 @@ function animate() {
     e.model.rotation.y += dt * 1.5;
     const blink = s.life < 3 ? (Math.sin(game.time * 10) > 0 ? 1 : 0.3) : 1;
     e.model.visible = blink > 0.5;
+  }
+
+  /* 解锁卡牌动画：跟随逻辑位置飞抛物线，落定后上下浮动 */
+  for (const [, e] of entities.cardDrops) {
+    const d = e.data;
+    e.phase += dt * 2;
+    if (!d.settled) e.model.position.set(d.x, d.y, d.z);
+    else e.model.position.y = 0.6 + Math.sin(e.phase) * 0.08;
   }
 
   /* 豌豆（对象池回收） */
