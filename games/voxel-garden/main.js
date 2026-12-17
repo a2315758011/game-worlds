@@ -1903,6 +1903,7 @@ let shovelMode = false;
 let paused = false; // 暂停中：逻辑步进与HUD/存档计时全部停住
 let inMenu = true;  // 停在开始/选关等菜单时冻结逻辑，防止残局在后台继续跑
 let dragging = false; // 手指按住拖动时，划过的阳光都收走
+let dragPlant = null; // 拖拽种植：{type,startX,startY,active,pointerId}，与上面的划动收阳光互不干扰
 const entities = { plants: new Map(), zombies: new Map(), suns: new Map(), cardDrops: new Map(), coins: new Map(), peas: [], mowers: [], flames: [] };
 /* 图鉴成长档默认值：按植物/僵尸表生成，老档缺字段自动补默认值 */
 const GROWTH_DEFAULTS = Object.fromEntries(Object.keys(PLANTS).map(t => [t, 0]));
@@ -2089,11 +2090,88 @@ function buildCards() {
     el.className = 'card';
     el.innerHTML = `<img alt="${def.name}"><span class="cost">${def.cost}</span><div class="cd"></div><div class="lock"></div><div class="status"></div>`;
     el.querySelector('img').src = iconCache[type];
-    el.addEventListener('pointerdown', e => { e.stopPropagation(); selectCard(type); });
+    el.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      selectCard(type);
+      // 拖拽种植：按住可用的卡片拖到草地，松手放置（条件与点击种植一致）
+      if (dragStartable(type)) {
+        dragPlant = { type, startX: e.clientX, startY: e.clientY, active: false, pointerId: e.pointerId };
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!dragPlant || dragPlant.type !== type || dragPlant.pointerId !== e.pointerId) return;
+      if (!dragPlant.active) {
+        if (Math.hypot(e.clientX - dragPlant.startX, e.clientY - dragPlant.startY) < 10) return;
+        dragPlant.active = true;
+        showDragGhost(type);
+      }
+      moveDragGhost(e.clientX, e.clientY);
+      const hit = pointerToLawn(e);
+      if (hit) {
+        hoverTile.visible = true;
+        hoverTile.position.set(hit.col + 0.5, 0.02, hit.row + 0.5);
+        hoverTile.material.color.set(game.canPlant(type, hit.row, hit.col) ? 0x7ce67c : 0xff5252);
+      } else hoverTile.visible = false;
+    });
+    el.addEventListener('pointerup', e => {
+      if (!dragPlant || dragPlant.type !== type || dragPlant.pointerId !== e.pointerId) return;
+      const d = dragPlant; dragPlant = null;
+      hideDragGhost();
+      try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (!d.active) return; // 未超出阈值：按普通点击处理，selectCard 已在按下时走过
+      const hit = pointerToLawn(e);
+      const planted = hit && game && game.state === 'playing' && game.plant(type, hit.row, hit.col);
+      if (planted) {
+        selectedCard = null;
+      } else if (hit && game && game.state === 'playing') {
+        // 无效区松手：不放置，整体取消；教程期间由状态机给精确提示
+        if (!(game.tutorial && !game.tutorial.done)) showPlacementFeedback(type, hit.row, hit.col);
+        selectedCard = null;
+      }
+      updateCards();
+      hoverTile.visible = false;
+      updateRangePreview(null);
+    });
+    el.addEventListener('pointercancel', e => {
+      if (!dragPlant || dragPlant.type !== type || dragPlant.pointerId !== e.pointerId) return;
+      dragPlant = null;
+      hideDragGhost();
+      selectedCard = null;
+      updateCards();
+      hoverTile.visible = false;
+      updateRangePreview(null);
+    });
     cardsEl.appendChild(el);
     cardEls[type] = el;
   }
 }
+/* 拖拽种植的可用条件：对局中、已解锁、阳光够、不在冷却、卡片在当前场地可见 */
+function dragStartable(type) {
+  if (!game || game.state !== 'playing') return false;
+  if (!game.isUnlocked(type)) return false;
+  const def = PLANTS[type];
+  if (!def || game.sun < def.cost || (game.cardCooldowns[type] || 0) > 0) return false;
+  return cardVisibleOnBattlefield(type, game.battlefield);
+}
+/* 跟手幽灵图标：拖动时浮在手指上方，不挡任何点击 */
+let dragGhost = null;
+function showDragGhost(type) {
+  if (!dragGhost) {
+    dragGhost = document.createElement('div');
+    dragGhost.id = 'drag-ghost';
+    dragGhost.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none;opacity:.65;transform:translate(-50%,-70%);display:none;';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.style.cssText = 'width:52px;height:52px;display:block;';
+    dragGhost.appendChild(img);
+    document.body.appendChild(dragGhost);
+  }
+  dragGhost.querySelector('img').src = iconCache[type];
+  dragGhost.style.display = 'block';
+}
+function moveDragGhost(x, y) { if (dragGhost) { dragGhost.style.left = x + 'px'; dragGhost.style.top = y + 'px'; } }
+function hideDragGhost() { if (dragGhost) dragGhost.style.display = 'none'; }
 const iconCache = {};
 function buildIcons() {
   for (const type of CARD_ORDER) iconCache[type] = makeIcon(type);
@@ -2685,6 +2763,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
     return;
   }
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (dragPlant && dragPlant.active) return; // 拖拽种植进行中：其他手指不触发种植/收阳光
   if (activePointers.size >= 2) { if (!camFrozen()) startPinch(); return; }
   if (!game || game.state !== 'playing') return;
   sfx.ensure();
