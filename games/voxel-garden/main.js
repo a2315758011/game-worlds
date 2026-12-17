@@ -2044,11 +2044,12 @@ function updateCards() {
     const el = cardEls[type];
     const def = PLANTS[type];
     // 战场专属卡片：不在对应场地直接隐藏，避免误点
-    el.style.display = cardVisibleOnBattlefield(type, bf) ? '' : 'none';
-    if (!cardVisibleOnBattlefield(type, bf)) continue;
     const cd = game ? (game.cardCooldowns[type] || 0) : 0;
     const locked = game ? !game.isUnlocked(type) : false;
-    const afford = game && game.sun >= def.cost && cd <= 0 && !locked;
+    // 未解锁植物不在局内出现：只保留图鉴里的预告，局内卡片栏只显示能用的
+    el.style.display = (cardVisibleOnBattlefield(type, bf) && !locked) ? '' : 'none';
+    if (!cardVisibleOnBattlefield(type, bf) || locked) continue;
+    const afford = game && game.sun >= def.cost && cd <= 0;
     el.classList.toggle('selected', selectedCard === type);
     el.classList.toggle('disabled', !afford);
     el.classList.toggle('locked', locked);
