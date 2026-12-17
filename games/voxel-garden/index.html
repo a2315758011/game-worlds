@@ -416,6 +416,19 @@
   .setting-row input, .setting-row select { grid-column:1/-1; width:100%; }
   .setting-row input[type="range"] { accent-color:#e9c477; min-height:28px; }
   .setting-row select { padding:10px 12px; border:1px solid rgba(240,211,143,.3); border-radius:10px; background:#e9e5d2; color:#243323; }
+  .setting-row input[type="checkbox"] { grid-column:auto; width:20px; height:20px; accent-color:#e9c477; justify-self:end; }
+  /* 开发者模式：只读调试浮层，不挡画布操作 */
+  #dev-overlay {
+    display:none; position:fixed; z-index:12;
+    top:calc(64px + var(--safe-top)); right:calc(8px + var(--safe-right));
+    pointer-events:none;
+    background:rgba(8,14,10,.62); color:#8dffb0;
+    font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;
+    padding:7px 10px; border-radius:9px; border:1px solid rgba(141,255,176,.25);
+    white-space:pre; text-align:left; max-width:min(320px,52vw);
+    text-shadow:0 1px 2px rgba(0,0,0,.8);
+  }
+  #dev-overlay.on { display:block; }
   #btn-settings-save, #btn-tianmu-open, #btn-reset-save {
     width:100%; min-height:44px; margin-top:9px; border:1px solid rgba(240,211,143,.45);
     border-radius:11px; font-size:14px; font-weight:850; cursor:pointer;
@@ -764,11 +777,18 @@
         <option value="high">高画质</option>
       </select>
     </div>
+    <div class="setting-row">
+      <label for="dev-mode">开发者模式（只读调试浮层）</label>
+      <input id="dev-mode" type="checkbox">
+    </div>
     <button id="btn-settings-save" type="button">保存设置</button>
     <button id="btn-tianmu-open" type="button">🎵 天幕影音（音乐 / 视频 / 歌词）</button>
     <button id="btn-reset-save" type="button">重置全部存档</button>
   </div>
 </div>
+
+<!-- 开发者模式：只读调试浮层（不挡操作），设置⚙开启后显示 -->
+<div id="dev-overlay"></div>
 
 <!-- 天幕影音：本地音乐 + 整屏天幕视频 + LRC歌词（文件不持久化，退出后需重选） -->
 <div class="panel" id="tianmu-panel">
@@ -812,6 +832,6 @@
 <!-- 4号窗：种植失败反馈 -->
 <div id="placement-feedback" hidden></div>
 
-<script type="module" src="./main.js?v=64"></script>
+<script type="module" src="./main.js?v=65"></script>
 </body>
 </html>

@@ -30,7 +30,7 @@ const C = {
 
 /* ================= 设置（4号窗：设置面板，持久化） ================= */
 const SETTINGS_KEY = 'vg_settings_v1';
-const settings = Object.assign({ music: 70, sfx: 80, gfx: 'medium' }, (() => {
+const settings = Object.assign({ music: 70, sfx: 80, gfx: 'medium', dev: false }, (() => {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
 })());
 function saveSettings() {
@@ -3406,7 +3406,7 @@ $('btn-garden-back').addEventListener('click', () => {
 
 /* ================= 主循环 ================= */
 const clock = new THREE.Clock();
-let hudT = 0, saveT = 0;
+let hudT = 0, saveT = 0, devT = 0;
 /* 逻辑固定步长 1/60 + 累加器：渲染帧率波动不影响游戏速度；暂停时不步进 */
 const FIXED_STEP = 1 / 60;
 let accumulator = 0;
@@ -3426,6 +3426,9 @@ if (SPEED_MULT > 1) {
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
+
+  devT += dt;
+  if (devT > 0.25) { devT = 0; updateDevOverlay(); } // 开发者模式浮层：任何状态（含暂停/菜单）都实时刷新
 
   if (game) {
     if (game.state === 'playing' && !paused && !inMenu) {
@@ -3681,11 +3684,13 @@ const settingsPanel = $('settings-panel');
 const musicInput = $('music-volume'), musicOut = $('music-volume-value');
 const sfxInput = $('sfx-volume'), sfxOut = $('sfx-volume-value');
 const gfxSelect = $('graphics-quality');
+const devCheckbox = $('dev-mode'), devOverlay = $('dev-overlay');
 
 function openSettings() {
   musicInput.value = settings.music; musicOut.textContent = `${settings.music}%`;
   sfxInput.value = settings.sfx; sfxOut.textContent = `${settings.sfx}%`;
   gfxSelect.value = settings.gfx;
+  devCheckbox.checked = !!settings.dev;
   settingsPanel.classList.add('open');
 }
 function closeSettings() { settingsPanel.classList.remove('open'); }
@@ -3716,6 +3721,44 @@ gfxSelect.addEventListener('change', () => {
   saveSettings();
   applyGraphics();
 });
+/* 开发者模式：开关即时生效并持久化（vg_settings_v1） */
+devCheckbox.addEventListener('change', () => {
+  settings.dev = devCheckbox.checked;
+  saveSettings();
+  applyDevMode();
+});
+function applyDevMode() { devOverlay.classList.toggle('on', !!settings.dev); }
+applyDevMode();
+
+/* 开发者模式浮层：只读实时状态（关卡/波次/僵尸血量/阳光/属性点/植物等级/相机XYZ），不挡画布操作 */
+function updateDevOverlay() {
+  if (!settings.dev) return;
+  const lines = [];
+  if (game) {
+    const waves = (game.waves && game.waves.length) || (LEVELS[game.levelIndex] && LEVELS[game.levelIndex].waves.length) || 0;
+    lines.push(`关卡 ${game.levelIndex + 1} · ${game.battlefield}`);
+    lines.push(`波次 ${game.waveIndex < 0 ? '未开始' : `${Math.min(game.waveIndex + 1, waves)}/${waves}`}`);
+    lines.push(`阳光 ${Math.floor(game.sun)}`);
+    const zs = game.zombies || [];
+    lines.push(`僵尸 ${zs.length} 只`);
+    for (const z of zs.slice(0, 8)) lines.push(`  ${z.type} hp ${Math.ceil(z.hp)}/${z.maxHp}`);
+    if (zs.length > 8) lines.push(`  …共${zs.length}只`);
+    lines.push(`属性点 ${availablePoints()}`);
+    const ps = game.plants || [];
+    if (ps.length) {
+      const lv = stats.plantLevels || {};
+      const counts = {};
+      for (const p of ps) counts[p.type] = (counts[p.type] || 0) + 1;
+      lines.push(`场上植物 ${ps.length}`);
+      for (const t of Object.keys(counts)) lines.push(`  ${t} x${counts[t]} Lv${lv[t] || 1}`);
+    }
+  } else {
+    lines.push('（未开局）');
+  }
+  const c = camera.position;
+  lines.push(`相机 X ${c.x.toFixed(2)} Y ${c.y.toFixed(2)} Z ${c.z.toFixed(2)}`);
+  devOverlay.textContent = lines.join('\n');
+}
 $('btn-settings-save').addEventListener('pointerdown', e => {
   e.stopPropagation();
   sfx.click();
