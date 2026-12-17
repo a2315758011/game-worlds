@@ -1078,8 +1078,13 @@ class Game {
       const hit = this.zombies.find(z => z.row === pr.row && Math.abs(z.x - pr.x) < 0.42 && z.hp > 0);
       if (hit) {
         if (pr.freeze) hit.freezeT = 1 * (1 - (hit.freezeResist || 0)); // 首领可抵抗部分冰冻时长
-        this.hurtZombie(hit, pr.dmg, pr.slow, pr.src);
-        if (pr.burn) hit.burnT = Math.max(hit.burnT || 0, 3);
+        if (pr.burn) {
+          /* 烈焰花：命中不一次性结算直伤，改为持续灼烧——3秒内每0.5秒扣一小口，总量≈原单发伤害 */
+          hit.burnT = Math.max(hit.burnT || 0, 3);
+          hit.burnDmg = pr.dmg / 6;
+        } else {
+          this.hurtZombie(hit, pr.dmg, pr.slow, pr.src);
+        }
         if (pr.splash) this.explodeAt(hit.row, Math.max(0, Math.min(GRID_COLS - 1, Math.floor(hit.x))), 1, Math.round(pr.dmg * 0.45), pr.src);
         if (pr.pierce) { pr.dmg *= 0.65; pr.x += 0.45; } else this.projectiles.splice(this.projectiles.indexOf(pr), 1);
         this.emit('peaHit', { row: pr.row, x: pr.x, snow: pr.slow, id: hit.id, dmg: pr.dmg });
@@ -1095,7 +1100,7 @@ class Game {
     for (const z of [...this.zombies]) {
       if (z.slowT > 0) z.slowT -= dt;
       if (z.freezeT > 0) { z.freezeT -= dt; z.eating = null; continue; } // 冰冻定身：不动不啃
-      if (z.burnT > 0) { z.burnT -= dt; if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.hurtZombie(z, 8, false, 'fireflower'); }
+      if (z.burnT > 0) { z.burnT -= dt; if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.hurtZombie(z, z.burnDmg || 8, false, 'fireflower'); }
       if (z.regen > 0) z.hp = Math.min(z.maxHp, z.hp + z.regen * dt);
       if (z.dashEvery > 0) {
         z.dashTimer -= dt;

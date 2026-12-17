@@ -46,10 +46,11 @@ ok(flameSeen, '开火时喷火特效出现');
 if (flameSeen) {
   const info = await page.evaluate(() => {
     const f = window.__vg.entities.flames[0];
-    return { len: f.group.scale.x, x: f.group.position.x, z: f.group.position.z };
+    return { len: f.len, sprites: f.sprites.length, x: f.group.position.x, z: f.group.position.z };
   });
   // 第2行(col=1)种下：startX=1.55，理论长度=9+1.5-1.55=8.95
   ok(Math.abs(info.len - 8.95) < 0.1, `喷火长度≈真实攻击距离（${info.len.toFixed(2)} vs 8.95）`);
+  ok(info.sprites >= 10, `贴图粒子火焰沿程铺开（${info.sprites} 个火舌精灵）`);
   ok(Math.abs(info.x - 1.55) < 0.01 && Math.abs(info.z - 2.5) < 0.01, '喷火起点在花头位置');
 }
 

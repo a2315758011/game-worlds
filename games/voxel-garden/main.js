@@ -4,7 +4,7 @@
  */
 import * as THREE from './three.module.min.js';
 import * as BufferGeometryUtils from './vendor/BufferGeometryUtils.js';
-import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=34';
+import { Game, PLANTS, ZOMBIES, GRID_ROWS, GRID_COLS, LEVELS, BATTLEFIELDS, PLANT_UNLOCK_LEVEL, PLANT_GROWTH, PLANT_DESC, ZOMBIE_DESC, growthLevelOf, DIFFICULTIES, pointsForWin, POINT_MILESTONES, upgradeStats, UPGRADE_MAX } from './core.js?v=35';
 import { SaveStore } from './save-resource.js?v=1';
 
 /* ================= 调色板（对照参照画面） ================= */
@@ -2344,6 +2344,7 @@ function spawnZombieView(z, fromGrave) {
 function removeZombieView(id, died) {
   const e = entities.zombies.get(id);
   if (!e) return;
+  detachBurnFx(e);
   if (died) {
     // 倒地渐隐
     e.dying = 0.6;
@@ -2614,26 +2615,72 @@ function spawnBoom(x, z, radius) {
   }
 }
 
-/* 烈焰花喷火特效：锥形火焰流，长度=真实攻击距离（火球可达整行前方），宽度≈车道宽 */
+/* 烈焰花喷火特效：Kenney Particle Pack（CC0）贴图粒子火焰，长度=真实攻击距离（火球可达整行前方），宽度≈车道宽 */
+const flameTextures = {}; // 共享贴图缓存：只加载一次，不随单次特效销毁
+let flameTexLoader = null;
+function getFlameTexture(name) {
+  if (!flameTextures[name]) {
+    if (!flameTexLoader) flameTexLoader = new THREE.TextureLoader();
+    const t = flameTexLoader.load(`vendor/particles/${name}.png`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    flameTextures[name] = t;
+  }
+  return flameTextures[name];
+}
+/* 燃烧表现：灼烧中僵尸身上的火焰精灵（Kenney 贴图，与喷火特效同源），移除时清理材质但不 dispose 共享贴图 */
+function detachBurnFx(e) {
+  if (e.burnFxGroup) {
+    e.burnFxGroup.parent?.remove(e.burnFxGroup);
+    e.burnFx.forEach(f => f.s.material.dispose());
+    e.burnFx = null; e.burnFxGroup = null;
+  }
+}
 function spawnFlameJet(col, row) {
   const startX = col + 0.55;
   const len = Math.max(1.2, GRID_COLS + 1.5 - startX); // 与弹道一致：可达整行前方
   const group = new THREE.Group();
-  const mk = (radius, color, opacity) => {
-    const geo = new THREE.ConeGeometry(radius, 1, 14, 1, true);
-    geo.rotateZ(-Math.PI / 2); // 尖端朝 +x（射击方向）
-    geo.translate(0.5, 0, 0);  // 底部（花头处）在原点
-    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    }));
-  };
-  const outer = mk(0.5, 0xff5a1f, 0.55);
-  const inner = mk(0.28, 0xffd54f, 0.85);
-  group.add(outer); group.add(inner);
   group.position.set(startX, 0.75, row + 0.5);
-  group.scale.x = len;
+  const sprites = [];
+  const N = 24; // 沿程火舌粒子，总量可控（单次特效≈32 个精灵）
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1); // 0=花头 1=最大射程：沿程缩小变淡，模拟火焰锥形
+    const isCore = i % 3 === 2; // 加法混合密实火团做炽热内核，火舌贴图做外焰
+    const mat = new THREE.SpriteMaterial({
+      map: getFlameTexture(isCore ? 'fire_01' : `flame_0${1 + (i % 4)}`),
+      // 颜色乘数>1：普通混合下输出更饱和的火焰橙，避免白色贴图显灰
+      color: isCore
+        ? new THREE.Color(1.6, 0.75, 0.12)
+        : new THREE.Color(1.8, 1.1, 0.25).lerp(new THREE.Color(1.6, 0.35, 0.05), Math.min(1, t * 1.2)),
+      transparent: true,
+      opacity: isCore ? 0.65 - t * 0.25 : 1.0 - t * 0.25, // 内核低透明度叠加成光柱；外焰普通混合保证亮草坪上可见
+      blending: isCore ? THREE.AdditiveBlending : THREE.NormalBlending,
+      depthWrite: false,
+      rotation: Math.random() * Math.PI * 2,
+    });
+    const sp = new THREE.Sprite(mat);
+    const s = (isCore ? 1.5 : 2.1 - t * 1.1) * (0.85 + Math.random() * 0.3);
+    sp.position.set(t * len + (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5);
+    sp.scale.set(s, s, 1);
+    sp.userData = { baseX: sp.position.x, baseY: sp.position.y, baseS: s, baseO: mat.opacity, phase: Math.random() * Math.PI * 2, t };
+    group.add(sp);
+    sprites.push(sp);
+  }
+  // 花头光斑：增强喷出感
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: getFlameTexture('light_01'), color: 0xffb74d, transparent: true, opacity: 1.0,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  glow.scale.set(2.2, 2.2, 1);
+  group.add(glow);
+  // 花头爆团：喷出瞬间的火团
+  const burst = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: getFlameTexture('fire_01'), color: 0xffb74d, transparent: true, opacity: 1.0,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  burst.scale.set(1.6, 1.6, 1);
+  group.add(burst);
   scene.add(group);
-  entities.flames.push({ group, outer, inner, life: 0.55, max: 0.55 });
+  entities.flames.push({ group, sprites, glow, burst, len, life: 0.55, max: 0.55 });
 }
 
 /* 波次横幅 */
@@ -2991,7 +3038,7 @@ function startGame(resume, levelIndex) {
   bannerT = 1.6;
   // 清场
   for (const e of entities.plants.values()) releaseVoxelModel('plants', e.data.type, e.model);
-  for (const e of entities.zombies.values()) releaseVoxelModel('zombies', e.data.type, e.model);
+  for (const e of entities.zombies.values()) { detachBurnFx(e); releaseVoxelModel('zombies', e.data.type, e.model); }
   for (const e of entities.suns.values()) scene.remove(e.model);
   for (const p of entities.peas) releasePeaModel(p.model, p.ref.slow);
   for (const m of entities.mowers) scene.remove(m.model);
@@ -3750,6 +3797,32 @@ function animate() {
       m.scale.setScalar(e.baseScale);
     }
     if (z.slowT > 0) m.userData.body.children.forEach(c => { if (c.material === mat(C.skin)) c.material = mat(0x7fb3d9); });
+    // 燃烧表现：灼烧中的僵尸身上冒火，随灼烧剩余时间渐隐
+    if (z.burnT > 0) {
+      if (!e.burnFx) {
+        const g = new THREE.Group();
+        /* 颜色乘数>1（与喷火特效同款HDR配色）+ depthTest:false：火焰包裹僵尸身体，避免被自身体素/前景围栏深度遮挡而只剩碎片 */
+        e.burnFx = [
+          { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: getFlameTexture('flame_02'), color: new THREE.Color(2.0, 0.62, 0.1), transparent: true, opacity: 0.9, depthWrite: false, depthTest: false })), size: 1.8, y: 1.0, x: -0.12, z: -0.28 },
+          { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: getFlameTexture('flame_03'), color: new THREE.Color(2.0, 0.55, 0.08), transparent: true, opacity: 0.85, depthWrite: false, depthTest: false })), size: 1.5, y: 1.25, x: 0.1, z: -0.26 },
+          { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: getFlameTexture('flame_04'), color: new THREE.Color(2.0, 0.7, 0.12), transparent: true, opacity: 0.85, depthWrite: false, depthTest: false })), size: 1.3, y: 1.45, x: 0.15, z: -0.24 },
+          { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: getFlameTexture('fire_01'), color: new THREE.Color(2.2, 1.2, 0.3), transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })), size: 1.25, y: 0.9, x: 0, z: -0.3 },
+          { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: getFlameTexture('fire_01'), color: new THREE.Color(2.2, 1.5, 0.5), transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })), size: 0.9, y: 1.3, x: -0.05, z: -0.32 }
+        ];
+        e.burnFx.forEach((f, i) => { f.s.scale.setScalar(f.size); f.s.position.set(f.x, f.y, f.z + i * 0.04); g.add(f.s); });
+        e.burnFxGroup = g;
+        m.add(g);
+      }
+      const fade = Math.min(1, z.burnT / 0.5);
+      e.burnFx.forEach((f, i) => {
+        f.s.material.opacity = (0.55 + 0.25 * Math.sin(e.phase * 3 + i * 2.1)) * fade;
+        f.s.material.rotation += dt * (1.5 + i * 0.7);
+        f.s.position.y = f.y + Math.sin(e.phase * 2 + i * 1.7) * 0.06;
+      });
+      e.burnFxGroup.visible = true;
+    } else if (e.burnFx) {
+      e.burnFxGroup.visible = false;
+    }
     if (m.userData.setFlagRotation) m.userData.setFlagRotation(Math.sin(e.phase * 0.8) * 0.25);
   }
 
@@ -3823,17 +3896,33 @@ function animate() {
     if (m.scale.x < 0.05) { scene.remove(m); booms.splice(i, 1); }
   }
 
-  /* 烈焰花喷火：火焰流闪烁渐隐（内外两层反向抖动，像真实火舌） */
+  /* 烈焰花喷火：贴图粒子火焰闪烁渐隐（随机抖动+上飘，像真实火舌） */
   for (let i = entities.flames.length - 1; i >= 0; i--) {
     const f = entities.flames[i];
     f.life -= dt;
     const k = Math.max(0, f.life / f.max);
-    const flick = 1 + Math.sin(clock.elapsedTime * 42 + i * 2.1) * 0.1;
-    f.outer.material.opacity = 0.55 * k;
-    f.inner.material.opacity = 0.85 * k;
-    f.outer.scale.y = flick; f.outer.scale.z = flick;
-    f.inner.scale.y = 2 - flick; f.inner.scale.z = 2 - flick;
-    if (f.life <= 0) { scene.remove(f.group); entities.flames.splice(i, 1); }
+    const now = clock.elapsedTime;
+    for (const sp of f.sprites) {
+      const u = sp.userData, m = sp.material;
+      m.opacity = u.baseO * k * (0.8 + 0.2 * Math.sin(now * 38 + u.phase));
+      m.rotation += dt * (u.phase > Math.PI ? 1.2 : -1.2);
+      sp.position.y = u.baseY + (1 - k) * 0.45 + Math.sin(now * 26 + u.phase) * 0.05; // 上飘+抖动
+      sp.position.x = u.baseX + Math.sin(now * 31 + u.phase) * 0.06;
+      const fs = u.baseS * (0.85 + 0.15 * Math.sin(now * 44 + u.phase * 2));
+      sp.scale.set(fs, fs, 1);
+    }
+    f.glow.material.opacity = 1.0 * k;
+    const gs = 2.2 * (0.8 + 0.2 * Math.sin(now * 30)) * (0.6 + 0.4 * k);
+    f.glow.scale.set(gs, gs, 1);
+    f.burst.material.opacity = 1.0 * k;
+    const bs = 1.6 * (1 + (1 - k) * 0.8);
+    f.burst.scale.set(bs, bs, 1); // 爆团随时间扩散
+    if (f.life <= 0) {
+      scene.remove(f.group);
+      f.sprites.forEach(sp => sp.material.dispose()); // 贴图共享不销毁，材质逐个回收
+      f.glow.material.dispose(); f.burst.material.dispose();
+      entities.flames.splice(i, 1);
+    }
   }
 
   /* 飘落树叶 */
