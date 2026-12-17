@@ -369,7 +369,7 @@ console.log('套件6：管理后台状态防御与分类同步');
   const scene={remove:o=>removed.push(o)};
   const remotes=new Map(),lastSeen=new Map();
   const voiceApi={removePlayer:id=>voiceOut.push(id)};
-  const api=new Function('scene','remotes','lastSeen','voiceApi',`${seg}\nreturn {removeRemote,clearRemotes};`)(scene,remotes,lastSeen,voiceApi);
+  const api=new Function('scene','remotes','lastSeen','voiceApi','updateNetCnt',`${seg}\nreturn {removeRemote,clearRemotes};`)(scene,remotes,lastSeen,voiceApi,()=>{});
 
   const avatar=node([],geo(),mat(tex));
   remotes.set('p1',avatar); lastSeen.set('p1',1);
@@ -439,7 +439,7 @@ console.log('套件12：联机状态小点');
   const fn=html.slice(html.indexOf('function updateNetBtn()'),html.indexOf('window.__net='));
   ok(fn.includes("netDot.classList.toggle('on',!!netUp)"),'小点随联机状态变色');
   ok(fn.includes('联机未连接'),'断开时有未连接提示');
-  ok(fn.includes("if(SANDBOX){ netDot.style.display='none'; return; }"),'沙盒模式隐藏小点');
+  ok(fn.includes("if(SANDBOX){ netDot.style.display='none'; }"),'沙盒模式隐藏小点');
   ok(html.includes("netDot.addEventListener('click',()=>{const opening=!helpBox.classList.contains('open'); if(opening)closeOtherPanels('helpBox'); helpBox.classList.toggle('open');})"),'点小点可打开帮助面板');
 }
 
@@ -1537,7 +1537,7 @@ console.log('套件39：首屏下载速度显示');
   ok(/if\(window\.__gw3d_downloading\)\{[\s\S]*?return;[\s\S]*?\}\s*showStuck\(''\);/.test(html),'下载中不弹卡住框，仅其他阶段提示');
   const storeSrc=readFileSync(join(root,'dlc/asset-store.js'),'utf-8');
   ok(storeSrc.includes('async function fetchWithSpeed')&&storeSrc.includes('buf = await fetchWithSpeed(path);'),'资源包下载走带速度的流式获取');
-  ok(storeSrc.includes("dlPillShow('下载中… ")&&storeSrc.includes('dlPillHide()'),'下载浮条显示速度并在完成后隐藏');
+  ok(storeSrc.includes("dlPillShow('附近模型下载中（")&&storeSrc.includes('dlPillHide()'),'下载浮条显示速度并在完成后隐藏');
   // 行为测试：流式读取累计字节并返回二进制内容（引擎依赖改写导入见第56轮）
   const bootSrc=html.slice(html.indexOf('async function __bootBuf'),html.indexOf('window.__gw3d_downloading=true;'));
   const rs=new ReadableStream({start(c){c.enqueue(new Uint8Array(1024).fill(65));c.enqueue(new Uint8Array(512).fill(66));c.close();}});
@@ -1563,13 +1563,13 @@ console.log('套件39：首屏下载速度显示');
   ok((html.match(/if\(g\.userData\.bubbleTimer\)clearTimeout\(g\.userData\.bubbleTimer\);/g)||[]).length===2,'气泡入口与paint双处清旧计时器');
   // P2：下载浮条失败也收起（try/finally）；GLB 缓存失败即删仍在
   const storeSrc40=readFileSync(join(root,'dlc/asset-store.js'),'utf-8');
-  ok(storeSrc40.includes('} finally { dlPillHide(); }'),'下载浮条失败路径也收起');
+  ok(/finally \{[\s\S]*?dlPillHide\(\);/.test(storeSrc40),'下载浮条失败路径也收起');
   ok(storeSrc40.includes('p.catch(() => glbCache.delete(rec.id));'),'GLB缓存失败即删防中毒');
   // 行为测试：提取 fetchWithSpeed 真实源码，断网中途浮条也要收起
   const m40=storeSrc40.match(/async function fetchWithSpeed\(path\) \{[\s\S]*?\n\}/);
   ok(!!m40,'能提取 fetchWithSpeed 源码');
   if(m40){
-    const make=()=>new Function('dlPillShow','dlPillHide','fmtB','fetch','performance',m40[0]+'\nreturn fetchWithSpeed;');
+    const make=()=>new Function('dlPillShow','dlPillHide','fmtB','fetch','performance','let activeModelDownloads=0;\n'+m40[0]+'\nreturn fetchWithSpeed;');
     const mkFetch=failAt=>async()=>({ok:true,headers:{get:()=>''},body:{getReader(){let n=0;return{read:async()=>{n++;if(n>=failAt)throw new Error('网络中断');return{done:false,value:new Uint8Array(16)};}};}}});
     let hidden=false,threw=false;
     try{ await make()(()=>{},()=>{hidden=true;},b=>b+'B',mkFetch(3),performance)('x'); }catch(e){ threw=true; }
@@ -2936,7 +2936,7 @@ console.log('套件71：资源商店+背包');
   ok(src.includes("esc(rec.icon) || '📦'"), '背包槽位图标经esc转义（官方manifest被污染也不注入，与全文件口径一致）');
   ok(src.includes("v.indexOf('|')"), 'ugcdl改用首个竖线定位切分');
   // 提取纯函数做行为测试
-  const fns = new Function(src.replace(/export /g, '') + '\nreturn {esc,fmtB,fmtSize};')();
+  const fns = new Function(src.replace(/export /g, '').replace(/^import\s+.*from\s+.*asset-hub\.js.*$/m, 'const loadGwCache=()=>({});') + '\nreturn {esc,fmtB,fmtSize};')();
   ok(fns.esc('<img src=x onerror=alert(1)>') === '&lt;img src=x onerror=alert(1)&gt;', 'esc：尖括号注入被转义');
   ok(fns.esc('"') === '&quot;' && fns.esc("'") === '&#39;' && fns.esc('&') === '&amp;', 'esc：引号与&转义正确');
   ok(fns.esc(null) === '' && fns.esc(undefined) === '', 'esc：空值归空串（背包图标兜底📦仍生效）');

@@ -78,3 +78,5 @@
 - 2026-12-14 | 灵光 | 新内容 | 素材缓存统一：侧边栏/背包/素材博物馆页接同一共享缓存层 hub/gw-cache.js（模型字节存 IndexedDB「gw-hub-cache」，缩略图存 Cache Storage「gw3d-hub-thumbs」），看过或下过的模型处处复用零重下；asset-hub.js 新增 loadGwCache 导出，asset-store.js 的 museum/official 分支先查共享缓存再下载，侧边栏缩略图渲染字节同步入共享缓存。
 - 2026-12-14 | 接力 | 新内容 | 【补记】大厅账号系统接入本游戏：游客默认账号+进游戏丢数据提醒，注册登录对接云数据库（云库配置待填），asset-store 增加账号对接逻辑（6995208）
 - 2026-12-14 | 接力 | bug修复 | 【补记】2号联机优化：远端位置速度钳制+大跳跃直接落位+自适应追赶插值，消除瞬移感（235913d）；联机在线人数显示上线（e6c298c）
+- 2026-12-17 | 灵光 | 玩法 | 左下角新增构建版本角标v20261217-1024（用户反复误判「线上还是旧版」，此后看角标即可核对；纪律：改index.html须同步更新GW_BUILD）
+- 2026-12-17 | 灵光 | bug修复 | 【补记】桩基线修复三处12-14/12-15重构遗留的测试桩过时（removeRemote隔离eval缺updateNetCnt存根、asset-store顶层import未兼容、fetchWithSpeed提取缺activeModelDownloads声明）+3条断言对齐现行实现，1658/1658恢复全绿（产品代码无恙，纯harness滞后）
