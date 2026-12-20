@@ -835,7 +835,7 @@ const pirateFrame=mat(0x415a72,{metalness:.45,roughness:.4});
 const pirateHull=mat(0x9a4938,{roughness:.55});
 const pirateSwing=new THREE.Group();pirateSwing.position.set(pirateCenter.x,0,pirateCenter.z);ground.add(pirateSwing);
 for(const side of [-1,1]){
- const post=box(side*5.4,8,0,.85,16,.9,pirateFrame,ground);post.rotation.z=side*.19;
+ const post=box(pirateCenter.x+side*5.4,8,pirateCenter.z,.85,16,.9,pirateFrame,ground);post.rotation.z=side*.19;
  box(pirateCenter.x+side*5.4,15.7,pirateCenter.z,.95,.65,1.05,gold,ground);
 }
 box(pirateCenter.x,1.1,pirateCenter.z,17,2.2,8,stoneLight,ground);
