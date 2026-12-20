@@ -22,7 +22,7 @@ const groundLimit=groundSize/2-3;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xeaf0ee);scene.fog=new THREE.Fog(0xeaf0ee,115,375);
 const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.1,590);camera.position.set(18,19,-28);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;document.body.append(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.15,0);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=16;controls.maxDistance=60;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.28;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.15,0);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=18;controls.maxDistance=78;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.28;
 const hemisphere=new THREE.HemisphereLight(0xdceeff,0x586b52,1.65);scene.add(hemisphere);const sun=new THREE.DirectionalLight(0xffedcf,2.8);sun.position.set(-12,25,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.normalBias=.02;scene.add(sun,sun.target);
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true,...extra});
 const grass=mat(0xa7be56),grassBright=mat(0xc9d16a),grassDeep=mat(0x78934e),rock=mat(0x4b6664),rockMid=mat(0x607676),rockDark=mat(0x334e5b),stone=mat(0xb2b0a0),stoneLight=mat(0xd2cbb0),gold=mat(0xdfac50),goldLight=mat(0xf6cf6b),blue=mat(0x426698),blueRoof=mat(0x355489),red=mat(0xa85a36),wood=mat(0x815e3d),pine=mat(0x477a4c),pine2=mat(0x679251),path=mat(0xd3c88a);
@@ -2051,7 +2051,7 @@ function focusHero(){
  camera.updateProjectionMatrix();
  const p=hero.g.getWorldPosition(new THREE.Vector3());
  controls.target.copy(p).add(new THREE.Vector3(0,1.1,0));
-camera.position.copy(controls.target).add(new THREE.Vector3(5,onGround?8:10,onGround?-14:15));
+camera.position.copy(controls.target).add(new THREE.Vector3(onGround?5:6.25,onGround?8:12.5,onGround?-14:18.75));
  controls.update();
 }
 function placeHero(parent,position){
@@ -2198,7 +2198,8 @@ function updateMonsters(time,dt){
   expedition.health--;
   if(expedition.health===0){
    expedition.health=maxHealth;
-   placeHero(ground,villageStart);
+   island.scale.setScalar(1.25); // 整座浮岛整体扩大 25%，保持岛上建筑、道路、湖泊与角色的相对比例
+placeHero(ground,villageStart);
    showNotice('你在森林中倒下，已回到村庄。宝藏和金币仍在。');
   }else showNotice('怪物追上来了，快拉开距离！');
   refreshStatus();
@@ -2269,7 +2270,7 @@ planButton.onclick=()=>{
  ground.visible=false;
  island.visible=true;
  controls.target.set(0,0,0);
- camera.position.set(0,167,2.2);
+ camera.position.set(0,205,2.2);
  setOverviewProjection();
  controls.update();
 };
@@ -2287,7 +2288,7 @@ overviewButton.onclick=()=>{
   camera.position.set(5,ground.position.y+125,108);
  }else{
   controls.target.set(0,-4,0);
-  camera.position.set(4,69,145);
+  camera.position.set(5,82,175);
  }
 
  setOverviewProjection();
