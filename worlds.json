@@ -18,7 +18,8 @@
         "合作"
       ],
       "mode": "单人 / 多人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/bounce-hero.png"
     },
     {
       "num": 2,
@@ -38,7 +39,8 @@
         "联机UGC"
       ],
       "mode": "单人 / 联机",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/procedural-3d.png"
     },
     {
       "num": 3,
@@ -58,7 +60,8 @@
         "冒险解锁"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/brick-breaker.png"
     },
     {
       "num": 4,
@@ -78,7 +81,8 @@
         "无尽挑战"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/neon-runner.png"
     },
     {
       "num": 5,
@@ -98,7 +102,8 @@
         "无尽挑战"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/cw.png"
     },
     {
       "num": 6,
@@ -118,7 +123,8 @@
         "波次挑战"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/star-raider.png"
     },
     {
       "num": 7,
@@ -138,7 +144,8 @@
         "自动存档"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/mc-sandbox.png"
     },
     {
       "num": 8,
@@ -158,7 +165,8 @@
         "多人小岛"
       ],
       "mode": "单人 / 多人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/procedural-3d-6.png"
     },
     {
       "num": 9,
@@ -178,7 +186,8 @@
         "昼夜生存"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/procedural-3d-5.png"
     },
     {
       "num": 10,
@@ -198,7 +207,8 @@
         "实验副本"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/procedural-3d-3.png"
     },
     {
       "num": 11,
@@ -218,7 +228,8 @@
         "测试版"
       ],
       "mode": "单人 · 测试版",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/world-20.png"
     },
     {
       "num": 12,
@@ -238,7 +249,8 @@
         "昼夜挑战"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/world-30.png"
     },
     {
       "num": 13,
@@ -258,7 +270,8 @@
         "手机触控"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/teemo-rift-survival.png"
     },
     {
       "num": 14,
@@ -278,7 +291,8 @@
         "剧情模拟"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/headline-production.png"
     },
     {
       "num": 15,
@@ -298,7 +312,8 @@
         "场景画廊"
       ],
       "mode": "场景体验",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/vitrine-snowy-river.png"
     },
     {
       "num": 16,
@@ -319,7 +334,8 @@
         "自动保存"
       ],
       "mode": "编辑 / 游玩",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/conf-room.png"
     },
     {
       "num": 17,
@@ -339,7 +355,8 @@
         "图鉴养成"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/snowy-river-10x.png"
     },
     {
       "num": 18,
@@ -360,7 +377,8 @@
         "拍照打卡"
       ],
       "mode": "自由探索",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/sunset-shrine.png"
     },
     {
       "num": 19,
@@ -381,7 +399,8 @@
         "玩法试验"
       ],
       "mode": "原型试玩",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/new-game.png"
     },
     {
       "num": 20,
@@ -401,7 +420,8 @@
         "Boss冒险"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/drop-duchy.png"
     },
     {
       "num": 21,
@@ -421,7 +441,8 @@
         "CC0模型"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/redwood-realm.png"
     },
     {
       "num": 22,
@@ -441,7 +462,8 @@
         "中央仓库"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/asset-museum.png"
     },
     {
       "num": 23,
@@ -464,7 +486,8 @@
         "WF2世界种子"
       ],
       "mode": "创造 / 探索 / 种子分享",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/world-forge.png"
     },
     {
       "num": 24,
@@ -484,7 +507,8 @@
         "阳光经济"
       ],
       "mode": "单人",
-      "featured": true
+      "featured": true,
+      "snapshot": "docs/screenshots/voxel-garden.png"
     },
     {
       "num": 25,
@@ -504,7 +528,8 @@
         "Boss"
       ],
       "mode": "单人",
-      "featured": false
+      "featured": false,
+      "snapshot": "docs/screenshots/horde-siege.png"
     }
   ]
 }
