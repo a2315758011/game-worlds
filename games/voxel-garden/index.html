@@ -68,6 +68,7 @@
   .card {
     width:57px; height:76px; flex:0 0 57px; position:relative; overflow:hidden;
     display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    touch-action:none; /* 手机上按住卡片拖动种植：禁止浏览器接管手势触发滚动/pointercancel */
     border-radius:11px; border:1px solid rgba(244,218,158,.55);
     background:linear-gradient(155deg,#e9dfbd 0%,#c8b98e 100%);
     box-shadow:0 3px 8px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.65);
