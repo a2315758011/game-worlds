@@ -129,19 +129,19 @@
     {
       "num": 7,
       "id": "mc-sandbox",
-      "name": "我的世界（MC）",
+      "name": "贪吃蛇",
       "creator": "CJL",
-      "description": "方块沙盒开放世界：第一人称行走、挖掘与搭建，自由改造草地、树林和湖泊，改动自动保存。",
+      "description": "经典贪吃蛇：方向键、WASD 或手指滑动控制，吃食物变长加速，撞墙或咬到自己结束，本地记录最高分。",
       "url": "games/mc-sandbox/index.html",
       "cover": "grass",
-      "icon": "⛏️",
+      "icon": "🐍",
       "status": "open",
-      "genre": "沙盒创造",
+      "genre": "休闲街机",
       "tags": [
-        "方块建造",
-        "自由探索",
-        "地形改造",
-        "自动存档"
+        "贪吃蛇",
+        "街机",
+        "手残友好",
+        "最高分挑战"
       ],
       "mode": "单人",
       "featured": false,
