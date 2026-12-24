@@ -648,6 +648,9 @@ const camLookBase = new THREE.Vector3(4.5, 0.9, 2.7);
 const camLook = new THREE.Vector3();
 const camDir = new THREE.Vector3(0.3, 0.52, 0.95).normalize();
 const camBase = new THREE.Vector3();
+/* 教程固定机位（用户指定，取自开发者模式相机XYZ）：教程期间镜头钉在这里 */
+const TUTORIAL_CAM = new THREE.Vector3(6.81, 11.74, 12.76);
+let tutorialCamOn = false;
 /* 玩家可调视角：缩放 + 偏航/俯仰微调，双指或滚轮操作；默认机位对齐参考构图 */
 const view = { zoom: 1, yaw: 0.16, pitch: 0.41 };
 const VIEW_LIMITS = { zoomMin: 0.55, zoomMax: 1.9, yaw: Math.PI };
@@ -672,6 +675,8 @@ function fitCamera() {
   camBase.copy(dir).multiplyScalar(dist).add(camLook);
   camera.position.copy(camBase);
   camera.lookAt(camLook);
+  // 教程期间镜头钉在用户指定的固定机位（视线仍看向草坪中心）
+  if (tutorialCamOn) { camera.position.copy(TUTORIAL_CAM); camera.lookAt(camLook); }
   // 雾随镜头距离走，避免窄屏推远后整个场景被雾罩住
   scene.fog.near = dist + 6;
   scene.fog.far = dist + 58;
@@ -2263,6 +2268,7 @@ function renderTutorialPanel(copy,t){
 }
 function syncTutorial(){
  const t=game&&game.tutorial,active=!!(t&&!t.done&&game.state==='playing');
+ tutorialCamOn=active; // 教程进行中镜头钉在固定机位，结束/退出立即还原
  tutorialSpot.style.display='none';tutorialCardSpot.style.display='none';
  tutorialTip.style.display=active?'block':'none';tutorialSkip.style.display=active?'block':'none';
  if(!active)return;
@@ -3951,10 +3957,15 @@ function animate() {
   }
 
 
-  /* 相机轻微呼吸感 */
+  /* 相机轻微呼吸感（教程固定机位时不晃） */
   const t = clock.elapsedTime;
-  camera.position.x = camBase.x + Math.sin(t * 0.3) * 0.3;
-  camera.position.y = camBase.y + Math.sin(t * 0.23) * 0.18;
+  tutorialCamOn = !!(game && game.tutorial && !game.tutorial.done && game.state === 'playing' && !inMenu);
+  if (tutorialCamOn) {
+    camera.position.copy(TUTORIAL_CAM);
+  } else {
+    camera.position.x = camBase.x + Math.sin(t * 0.3) * 0.3;
+    camera.position.y = camBase.y + Math.sin(t * 0.23) * 0.18;
+  }
   camera.lookAt(camLook);
 
   renderer.render(scene, camera);
