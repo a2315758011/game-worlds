@@ -1,0 +1,23 @@
+name: Sync sub files
+on:
+  schedule:
+    - cron: "30 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch latest subscription files
+        run: |
+          mkdir -p sub
+          curl -fsSL -o sub/clash.yaml https://a2315758011.github.io/free-sub-hub/clash.yaml
+          curl -fsSL -o sub/clash-cn.yaml https://a2315758011.github.io/free-sub-hub/clash-cn.yaml
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sub/
+          git diff --cached --quiet || (git commit -m "sub: refresh subscription files" && git push)
