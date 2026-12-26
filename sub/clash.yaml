@@ -3,23 +3,23 @@ allow-lan: false
 mode: rule
 log-level: info
 proxies:
-- name: 🇬🇧GB-82.153.62.145-0839
-  type: ss
-  server: 82.153.62.145
-  port: 19999
-  cipher: aes-256-gcm
+- cipher: aes-256-gcm
+  name: '[fox]🇩🇪 Germany · PD7J'
   password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-  _delay: 404
-- name: '🇷🇺 俄罗斯 | RUS #1'
+  port: 19999
+  server: 152.233.20.235
   type: ss
-  server: 31.77.143.194
-  port: 41697
-  cipher: chacha20-ietf-poly1305
-  password: wVLeGJNfDXwqQflLCSryq2
   udp: true
-  _delay: 427
-- name: 🇩🇪 德国 | DEU 9
+  _delay: 413
+- cipher: aes-256-gcm
+  name: '[automerge]🇺🇸 美国 | USA'
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
+  port: 19999
+  server: 38.86.135.39
+  type: ss
+  udp: true
+  _delay: 446
+- name: '[原]🇩🇪 德国 | DEU 9'
   type: vmess
   server: 82.153.62.44
   port: 1270
@@ -29,8 +29,8 @@ proxies:
   udp: true
   tls: true
   servername: xmfhlpy.com
-  _delay: 588
-- name: 美国5|@ripaojiedian
+  _delay: 562
+- name: '[原]美国5|@ripaojiedian'
   network: tcp
   password: fa44af33-4a12-4967-838a-23cbf2c1b21f
   port: 22301
@@ -39,32 +39,177 @@ proxies:
   sni: qwec35.sadmartini.com
   type: trojan
   udp: true
-  _delay: 609
-- name: 🇧🇷BR-151.244.213.54-0638
+  _delay: 618
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3608'
+  type: vless
+  server: fdn7.code-academy.ir
+  port: 8080
+  uuid: fe876520-8b52-4e60-b7be-3b41fb2e4c9f
+  network: tcp
+  udp: true
+  flow: xtls-rprx-vision
+  tls: true
+  servername: tgju.org
+  client-fingerprint: chrome
+  reality-opts:
+    public-key: tIQQp41fRrliguh9hOjPdKHkR5P_tFHqfhpHU_SKazc
+    short-id: eb11f7630faaaf60
+  _delay: 632
+- name: '[原]🇧🇷BR-151.244.213.27-0485'
   type: ss
-  server: 151.244.213.54
+  server: 151.244.213.27
   port: 19999
   cipher: aes-256-gcm
   password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
   udp: true
-  _delay: 612
-- name: 🇧🇷BR-151.244.213.45-0838
+  _delay: 653
+- name: '[原]🇧🇷BR-151.244.213.45-0838'
   type: ss
   server: 151.244.213.45
   port: 19999
   cipher: aes-256-gcm
   password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
   udp: true
-  _delay: 633
-- name: 🇧🇷BR-151.244.213.9-0484
+  _delay: 686
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4286'
+  type: vmess
+  server: 87.82.206.15
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  network: tcp
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 808
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4156'
+  type: vmess
+  server: 167.17.64.54
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  network: tcp
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 851
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2007'
+  type: vless
+  server: 38.91.100.240
+  port: 52014
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  network: tcp
+  udp: true
+  flow: xtls-rprx-vision
+  tls: true
+  servername: cloudflare.com
+  client-fingerprint: chrome
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  _delay: 912
+- alterId: 0
+  cipher: auto
+  name: '[automerge]🇺🇸 美国 | USA 5'
+  port: 1270
+  server: 38.86.135.39
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  tls: true
+  type: vmess
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  _delay: 915
+- name: '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.218
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 941
+- name: '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
+  password: None
+  port: 9002
+  server: 138.199.35.206
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 955
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4165'
+  type: vmess
+  server: 178.83.209.123
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  network: tcp
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 983
+- name: '[原]🇧🇷 巴西 | BRA 5'
+  server: 151.244.213.7
+  port: 52014
+  type: vless
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  tls: true
+  flow: xtls-rprx-vision
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  servername: cloudflare.com
+  client-fingerprint: random
+  network: tcp
+  udp: true
+  _delay: 1004
+- name: '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
+  password: ''
+  port: 9002
+  server: 138.199.35.200
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 1013
+- name: '[原]🇬🇧GB-82.153.62.145-0839'
   type: ss
-  server: 151.244.213.9
+  server: 82.153.62.145
   port: 19999
   cipher: aes-256-gcm
   password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
   udp: true
-  _delay: 647
-- name: 🇪🇪 爱沙尼亚 | EST 2
+  _delay: 1015
+- name: '[原]🇮🇹 意大利 | ITA'
+  type: vmess
+  server: 202.50.253.69
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 1027
+- client-fingerprint: chrome
+  name: '[原]JP_speednode_0047'
+  password: ca71cf46-cebd-42f1-8c1f-42f60dac6246
+  port: 20003
+  server: sclass-c2.catcat321.com
+  servername: sclass-c2.catcat321.com
+  skip-cert-verify: true
+  tls: true
+  type: trojan
+  udp: true
+  _delay: 1041
+- name: '[原]🇪🇪 爱沙尼亚 | EST 2'
   server: 132.243.65.76
   port: 8443
   type: vless
@@ -77,8 +222,1004 @@ proxies:
     path: /connect
     mode: packet-up
   udp: true
-  _delay: 825
-- name: 🇩🇪 德国 | DEU 20
+  _delay: 1046
+- alterId: 0
+  cipher: auto
+  name: '[automerge]🇦🇪 阿联酋 | ARE'
+  port: 11371
+  server: 151.244.213.42
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  tls: true
+  type: vmess
+  udp: true
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  _delay: 1052
+- name: '[barabama]🇲🇽MX_1|646KB/s|B007-260618 [ab017d325683]'
+  password: KsPAxZGn
+  port: 42000
+  server: 94.194.166.52
+  skip-cert-verify: true
+  sub_tag: B007-260618
+  type: socks5
+  username: userLRgK
+  udp: true
+  _delay: 1056
+- alterId: 0
+  cipher: auto
+  name: '[automerge]🇧🇷 巴西 | BRA 12'
+  port: 11371
+  server: 151.244.213.51
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  tls: true
+  type: vmess
+  udp: true
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  _delay: 1058
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3931'
+  type: vmess
+  server: 178.83.209.24
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  network: tcp
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 1094
+- name: '[原]🇩🇪 德国 | DEU 6'
+  type: vmess
+  server: 64.204.147.53
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 1095
+- name: '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.198
+  skip-cert-verify: true
+  sni: 138.199.35.198
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1143
+- name: '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  password: None
+  port: 9002
+  server: 138.199.35.216
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1199
+- name: '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.217
+  skip-cert-verify: true
+  sni: 138.199.35.217
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1211
+- name: '[barabama]🇺🇸US_801|7.7MB/s|R002-260618 [9e4a386c3d75]'
+  port: 9002
+  server: 138.199.35.220
+  skip-cert-verify: true
+  sni: 138.199.35.220
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 1213
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (3)'
+  server: 137.175.82.44
+  port: 25673
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1215
+- name: '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
+  port: 9002
+  server: 138.199.35.205
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 1243
+- name: '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.195
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1259
+- name: '[原]🇧🇷 巴西 | BRA 7'
+  type: vmess
+  server: 151.244.213.24
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 1278
+- name: '[barabama]🇲🇽MX_17|532KB/s|K001-260618 [a0e406ebf229]'
+  password: DJy1T0dt
+  port: 42000
+  server: 144.225.47.8
+  skip-cert-verify: true
+  sub_tag: K001-260618
+  type: socks5
+  username: Tek2x6av
+  udp: true
+  _delay: 1308
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (14)'
+  server: 204.202.24.21
+  port: 35678
+  password: dongtaiwang.com
+  tls: true
+  servername: www.bing.com
+  sni: www.bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 1315
+- name: '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
+  password: tta09q3b
+  port: 62000
+  server: 23.230.200.136
+  skip-cert-verify: true
+  sub_tag: K001-260618
+  type: socks5
+  username: uqywawrz
+  udp: true
+  _delay: 1332
+- name: '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.207
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1339
+- type: vless
+  name: '[barabama]巴西(mibei77.com 米贝节点分享) (6)'
+  server: 151.244.213.43
+  port: 52014
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  flow: xtls-rprx-vision
+  udp: true
+  tls: true
+  servername: cloudflare.com
+  sni: cloudflare.com
+  skip-cert-verify: false
+  client-fingerprint: random
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  _delay: 1348
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (15)'
+  server: 204.202.24.20
+  port: 35678
+  password: dongtaiwang.com
+  tls: true
+  servername: www.bing.com
+  sni: www.bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '100'
+  down: '100'
+  auth-str: dongtaiwang.com
+  _delay: 1373
+- type: vless
+  server: 164.138.2.35
+  port: 8443
+  udp: true
+  uuid: 5d01aab9-4daf-4d0b-b4b7-467774895419
+  flow: xtls-rprx-vision
+  tls: true
+  reality-opts:
+    public-key: SbVKOEMjK0sIlbwg4akyBg5mL5KZwwB-ed4eEE7YnRc
+    short-id: 6ba85179e30d4fc2
+  client-fingerprint: edge
+  servername: apple.com
+  name: '[barabama]芬兰_新地区_01'
+  _delay: 1380
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (13)'
+  server: 204.202.24.22
+  port: 35678
+  password: dongtaiwang.com
+  tls: true
+  servername: www.bing.com
+  sni: www.bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 1386
+- name: '[原]ProxyPool | 🇩🇪 德国 | DEU 8'
+  server: 64.204.147.25
+  port: 52014
+  type: vless
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  tls: true
+  flow: xtls-rprx-vision
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  servername: cloudflare.com
+  client-fingerprint: random
+  network: tcp
+  udp: true
+  _delay: 1447
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4233'
+  type: vmess
+  server: 38.109.228.21
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  network: tcp
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 1455
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  server: 137.175.82.41
+  port: 25672
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1477
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3896'
+  type: vmess
+  server: 158.51.123.34
+  port: 443
+  uuid: ee716238-0808-4db5-a6be-145dab475114
+  alterId: 0
+  cipher: auto
+  network: ws
+  ws-opts:
+    path: /linkvws
+    headers:
+      Host: avgobeat.org
+  tls: true
+  servername: avgobeat.org
+  _delay: 1527
+- name: '[原]🇩🇪 德国 | DEU 16'
+  server: r8.pythonmakemigreat.wiki
+  port: 8443
+  type: vless
+  uuid: f8d52ece-fad4-478d-875d-df6eed3befa7
+  tls: true
+  reality-opts:
+    public-key: QrNs0ew7snHqLfpVXS9RAhlRzgAzzGZK9fXmDcx9xHI
+  servername: cdn.study.golangwikito.cfd
+  client-fingerprint: firefox
+  network: xhttp
+  xhttp-opts:
+    path: /
+    host: cdn.study.golangwikito.cfd
+    mode: packet-up
+    x-padding-bytes: 100-500
+  udp: true
+  _delay: 1576
+- name: '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.206
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1636
+- name: '[barabama]🇺🇸US_1946|8.3MB/s|R002-260618 [1ac4d958cac3]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.199
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1659
+- name: '[原]🇧🇷BR-151.244.213.54-0638'
+  type: ss
+  server: 151.244.213.54
+  port: 19999
+  cipher: aes-256-gcm
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
+  udp: true
+  _delay: 1680
+- name: '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  password: ''
+  port: 9002
+  server: 138.199.35.197
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 1689
+- name: '[原]🇧🇷BR-151.244.213.9-0484'
+  type: ss
+  server: 151.244.213.9
+  port: 19999
+  cipher: aes-256-gcm
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
+  udp: true
+  _delay: 1693
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  server: 137.175.82.41
+  port: 25673
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1732
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (17)'
+  server: 137.175.82.42
+  port: 20022
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 1735
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2004'
+  type: vless
+  server: 38.86.135.39
+  port: 52014
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  network: tcp
+  udp: true
+  flow: xtls-rprx-vision
+  tls: true
+  servername: cloudflare.com
+  client-fingerprint: chrome
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  _delay: 1762
+- name: '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
+  port: 9002
+  server: 138.199.35.217
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 1769
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  server: 137.175.82.41
+  port: 45678
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1773
+- name: '[原]🇪🇪 爱沙尼亚 | EST'
+  server: 132.243.65.220
+  port: 8443
+  type: vless
+  uuid: 7f2d908f-9773-42fd-be7d-7c7ccc6682d7
+  tls: true
+  alpn:
+  - h2
+  - http/1.1
+  servername: ee3.relayhub.icu
+  client-fingerprint: chrome
+  network: xhttp
+  xhttp-opts:
+    path: /connect
+    mode: packet-up
+  udp: true
+  _delay: 1801
+- name: '[原]🇦🇹 奥地利 | AUT'
+  server: austria3.tofreedom.ru
+  port: 8443
+  type: vless
+  uuid: 0cbc7167-5ac4-54f0-a4b9-f5c72dc77bc7
+  tls: true
+  servername: austria3.tofreedom.ru
+  client-fingerprint: firefox
+  network: xhttp
+  xhttp-opts:
+    path: /
+    host: austria3.tofreedom.ru
+    mode: auto
+  udp: true
+  _delay: 1852
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3999'
+  type: vmess
+  server: 204.28.128.85
+  port: 443
+  uuid: ee716238-0808-4db5-a6be-145dab475114
+  alterId: 0
+  cipher: auto
+  network: ws
+  ws-opts:
+    path: /linkvws
+    headers:
+      Host: avgobeat.org
+  tls: true
+  _delay: 1863
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (4)'
+  server: 137.175.82.43
+  port: 25672
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1869
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#369'
+  type: ss
+  server: 2.56.179.86
+  port: 1080
+  cipher: chacha20-ietf-poly1305
+  password: UtWhjh720Kl0Lsi5C8Y6qa65WZI5I4sW
+  _delay: 1874
+- name: '[barabama]🇺🇸US_369|538KB/s|R002-260618 [20a2f321a91a]'
+  password: ''
+  port: 9443
+  server: 38.95.111.226
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 1916
+- name: '[barabama]🇺🇸US_2|8.9MB/s|R002-260618 [712a67040d3e]'
+  port: 9002
+  server: 138.199.35.206
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 1958
+- name: '[原]ProxyPool | 🇧🇷 巴西 | BRA 7'
+  server: 151.244.213.25
+  port: 52014
+  type: vless
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  tls: true
+  flow: xtls-rprx-vision
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  servername: cloudflare.com
+  client-fingerprint: random
+  network: tcp
+  udp: true
+  _delay: 1992
+- name: '[barabama]🇬🇧GB_34|561KB/s|M003-260806 [784af98c3f20]'
+  alterId: '0'
+  cipher: auto
+  network: tcp
+  port: 1270
+  server: 38.114.120.110
+  skip-cert-verify: false
+  sub_tag: M003-260806
+  tls: true
+  type: vmess
+  udp: true
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  xudp: true
+  packet-encoding: xudp
+  servername: xmfhlpy.com
+  _delay: 2009
+- name: '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  port: 9002
+  server: 138.199.35.201
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  x-toolall-mihomo: true
+  _delay: 2018
+- name: '[barabama]🇺🇸US_263|5.2MB/s|R002-260618 [7f896f6e4192]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.220
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 2039
+- name: '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.216
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 2170
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  server: 137.175.82.41
+  port: 25674
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 2180
+- name: '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  password: 75bPoRcB
+  port: 62000
+  server: 216.132.114.27
+  skip-cert-verify: true
+  sub_tag: B007-260618
+  type: socks5
+  username: JzufiJ62
+  udp: true
+  _delay: 2194
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (2)'
+  server: 38.174.184.194
+  port: 20022
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 2211
+- name: '[automerge]🇦🇪[www.v2nodes.com] trojan-AE-...'
+  password: 0bb3b49a-7573-4d28-bf0c-d3f7777d8f9b
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2239
+- name: '[automerge]🇦🇺[www.v2nodes.com] trojan-AU-...'
+  password: e9e6f86b-d4fe-4f3a-9d4a-d2cf7e0febc1
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2280
+- type: vless
+  name: '[barabama]US美国(mibei77.com 米贝节点分享) (11)_2'
+  server: relieved-alexia-voice-google-7eb68f94.koyeb.app
+  port: 443
+  uuid: 640943ce-18c9-4136-bc26-edd525292e1a
+  udp: true
+  tls: true
+  servername: relieved-alexia-voice-google-7eb68f94.koyeb.app
+  sni: relieved-alexia-voice-google-7eb68f94.koyeb.app
+  skip-cert-verify: false
+  network: ws
+  ws-opts:
+    path: /vless
+  _delay: 2305
+- name: '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
+  password: VvUAFi2E
+  port: 62000
+  server: 72.57.228.30
+  skip-cert-verify: true
+  sub_tag: K001-260618
+  type: socks5
+  username: UBXich0K
+  udp: true
+  _delay: 2348
+- name: '[automerge]🇪🇸[www.v2nodes.com] trojan-ES-...'
+  password: 64b75894-2dce-489d-8ccf-bf32eb5c1225
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2353
+- name: '[automerge]🇫🇷[www.v2nodes.com] trojan-FR-...'
+  password: ca51d8ac-3ad4-4266-b038-bfc478c068d5
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2356
+- alterId: 0
+  cipher: auto
+  name: '[automerge]🇧🇷 巴西 | BRA 14'
+  port: 11371
+  server: 151.244.213.60
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  tls: true
+  type: vmess
+  udp: true
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  _delay: 2366
+- name: '[automerge]🇿🇦[www.v2nodes.com] trojan-ZA-...'
+  password: 02bc16fa-86f3-4f12-8d83-132264bfd20d
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2394
+- name: '[原]🇧🇷 巴西 | BRA 10'
+  type: vmess
+  server: 151.244.213.6
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 2395
+- name: '[automerge]🇵🇱[www.v2nodes.com] trojan-PL-...'
+  password: 9a08e96f-d240-4464-aa11-9303fe9af3bf
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2397
+- name: '[原]🇧🇷 巴西 | BRA 2'
+  server: 151.244.213.52
+  port: 52014
+  type: vless
+  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
+  tls: true
+  flow: xtls-rprx-vision
+  reality-opts:
+    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
+    short-id: d4b7e8c1a9f2b3e5
+  servername: cloudflare.com
+  client-fingerprint: random
+  network: tcp
+  udp: true
+  _delay: 2403
+- name: '[automerge]🇮🇹[www.v2nodes.com] trojan-IT-...'
+  password: eadc39f6-48cf-4f35-b786-7d8606bb01a8
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2409
+- name: '[automerge]🇧🇪[www.v2nodes.com] trojan-BE-...'
+  password: 9f179b1c-efeb-4b25-8a60-c8f7d777c8f6
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2421
+- name: '[automerge]🇬🇧[www.v2nodes.com] trojan-GB-...'
+  password: e2f2d48f-de70-4854-a877-61accde2ede8
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2454
+- name: '[automerge]🇸🇪[www.v2nodes.com] trojan-SE-...'
+  password: 3eb7c0bc-7e98-4eb2-bcda-a083b977c843
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2498
+- name: '[automerge]🇳🇴[www.v2nodes.com] trojan-NO-...'
+  password: 4e9ba37c-f557-4f30-9603-7be27810b617
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2523
+- name: '[automerge]🇹🇷[www.v2nodes.com] trojan-TR-...'
+  password: 2c9c8720-b76c-4249-a4dc-612732d6a469
+  port: 55619
+  server: 152.175.12.244
+  skip-cert-verify: true
+  sni: www.biliimg.com
+  type: trojan
+  _delay: 2553
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  server: 137.175.82.41
+  port: 20022
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 2586
+- name: '[原]🇩🇪 德国 | DEU 7'
+  type: vmess
+  server: 64.204.147.69
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 2598
+- name: '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  password: ''
+  port: 9002
+  server: 138.199.35.207
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 2628
+- name: '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
+  port: 9002
+  server: 138.199.35.198
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 2631
+- name: '[原]🇩🇪 德国 | DEU 8'
+  type: vmess
+  server: 64.204.147.89
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 2672
+- name: '[原]🇩🇪 德国 | DEU 4'
+  type: vmess
+  server: 64.204.147.161
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 2684
+- name: '[原]🇧🇷 巴西 | BRA 9'
+  type: vmess
+  server: 151.244.213.53
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 2686
+- type: vmess
+  server: 151.244.213.35
+  port: 1270
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  name: '[barabama]巴西_圣保罗州_09'
+  _delay: 2698
+- name: '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
+  password: VvUAFi2E
+  port: 62000
+  server: 72.57.228.87
+  skip-cert-verify: true
+  sub_tag: K001-260618
+  type: socks5
+  username: UBXich0K
+  udp: true
+  _delay: 2761
+- name: '[原]ProxyPool | 🇩🇪 德国 | DEU 7'
+  server: 83ba93671d.xorvia.ir
+  port: 2091
+  type: vless
+  uuid: 152a0c84-82e4-4013-87f0-9389077dcb70
+  tls: false
+  encryption: mlkem768x25519plus.native.0rtt.Eo1Ivu7F9ccWpcMaZHHcB0tD5jk9xATf51LoXF0ChlI
+  network: http
+  http-opts:
+    method: GET
+    path:
+    - /
+    headers:
+      Host:
+      - tgju.org//?Telegram---@iranping24---@iranping24---@iranping24---@iranping24---@iranping24---@iranping24---@iranping24/
+  udp: true
+  _delay: 2765
+- name: '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
+  password: ''
+  port: 9002
+  server: 138.199.35.212
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 2775
+- name: '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  port: 9002
+  server: 138.199.35.215
+  skip-cert-verify: true
+  sni: 138.199.35.215
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 2796
+- name: '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
+  port: 9443
+  server: 149.102.227.91
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 2850
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4210'
+  type: vmess
+  server: 2.56.179.86
+  port: 660
+  uuid: 014bfeb5-aba7-4bf8-8f3e-2b3872a86191
+  alterId: 0
+  cipher: auto
+  network: tcp
+  _delay: 2881
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4'
+  server: 38.174.184.195
+  port: 25674
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 2905
+- name: '[原]🇧🇷 巴西 | BRA 8'
+  type: vmess
+  server: 151.244.213.33
+  port: 11371
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  alterId: 0
+  cipher: auto
+  udp: true
+  tls: true
+  servername: xmfhlpy.com
+  _delay: 2941
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  server: 137.175.82.41
+  port: 25671
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 2979
+- name: '[原]🇩🇪 德国 | DEU 20'
   server: kx7.pythonmakemigreat.wiki
   port: 8443
   type: vless
@@ -96,115 +1237,65 @@ proxies:
     mode: packet-up
     x-padding-bytes: 100-500
   udp: true
-  _delay: 912
-- name: 🇧🇷 巴西 | BRA 2
-  server: 151.244.213.52
-  port: 52014
-  type: vless
-  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
-  tls: true
-  flow: xtls-rprx-vision
-  reality-opts:
-    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
-    short-id: d4b7e8c1a9f2b3e5
-  servername: cloudflare.com
-  client-fingerprint: random
+  _delay: 3044
+- alterId: 0
+  cipher: auto
+  name: '[au1rxx]vmess-2224924570'
   network: tcp
-  udp: true
-  _delay: 924
-- name: 🇩🇪 德国 | DEU 16
-  server: r8.pythonmakemigreat.wiki
-  port: 8443
-  type: vless
-  uuid: f8d52ece-fad4-478d-875d-df6eed3befa7
-  tls: true
-  reality-opts:
-    public-key: QrNs0ew7snHqLfpVXS9RAhlRzgAzzGZK9fXmDcx9xHI
-  servername: cdn.study.golangwikito.cfd
-  client-fingerprint: firefox
-  network: xhttp
-  xhttp-opts:
-    path: /
-    host: cdn.study.golangwikito.cfd
-    mode: packet-up
-    x-padding-bytes: 100-500
-  udp: true
-  _delay: 968
-- name: 🇧🇷 巴西 | BRA 5
-  server: 151.244.213.7
-  port: 52014
-  type: vless
-  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
-  tls: true
-  flow: xtls-rprx-vision
-  reality-opts:
-    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
-    short-id: d4b7e8c1a9f2b3e5
-  servername: cloudflare.com
-  client-fingerprint: random
-  network: tcp
-  udp: true
-  _delay: 975
-- name: 🇩🇪 德国 | DEU 6
-  type: vmess
-  server: 64.204.147.53
   port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
+  server: 151.242.20.26
   servername: xmfhlpy.com
-  _delay: 978
-- name: '🇧🇷 巴西 | BRA 8 #2'
+  skip-cert-verify: false
+  tls: true
   type: vmess
-  server: 151.244.213.60
-  port: 11371
+  udp: true
   uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
+  _delay: 3048
+- name: '[barabama]🇺🇸US_2146|7.3MB/s|R002-260618 [b61cb38d407a]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.214
+  skip-cert-verify: true
+  sni: 138.199.35.214
+  sub_tag: R002-260618
   tls: true
-  servername: xmfhlpy.com
-  _delay: 1002
-- name: 🇩🇪 德国 | DEU 4
-  type: vmess
-  server: 64.204.147.161
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
+  type: http
+  username: 'null'
   udp: true
+  _delay: 3119
+- name: '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
+  port: 8090
+  server: 50.184.176.222
+  skip-cert-verify: true
+  sni: 50.184.176.222
+  sub_tag: R002-260618
   tls: true
-  servername: xmfhlpy.com
-  _delay: 1014
-- name: 🇩🇪 德国 | DEU 5
-  type: vmess
-  server: 64.204.147.251
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
+  type: http
   udp: true
+  _delay: 3200
+- name: '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
+  port: 9002
+  server: 138.199.35.196
+  skip-cert-verify: true
+  sni: 138.199.35.196
+  sub_tag: R002-260618
   tls: true
-  servername: xmfhlpy.com
-  _delay: 1062
-- name: ProxyPool | 🇩🇪 德国 | DEU 8
-  server: 64.204.147.25
-  port: 52014
-  type: vless
-  uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
-  tls: true
-  flow: xtls-rprx-vision
-  reality-opts:
-    public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
-    short-id: d4b7e8c1a9f2b3e5
-  servername: cloudflare.com
-  client-fingerprint: random
-  network: tcp
+  type: http
   udp: true
-  _delay: 1073
-- name: '🇩🇪 德国 | DEU #4'
+  _delay: 3333
+- name: '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.202
+  skip-cert-verify: true
+  sni: 138.199.35.202
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 3354
+- name: '[原]🇩🇪 德国 | DEU #4'
   server: 151.242.31.25
   port: 52014
   type: vless
@@ -218,98 +1309,107 @@ proxies:
   client-fingerprint: random
   network: tcp
   udp: true
-  _delay: 1089
-- name: 🇮🇹 意大利 | ITA
-  type: vmess
-  server: 202.50.253.69
-  port: 11371
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
+  _delay: 3426
+- name: '[barabama]🇺🇸US_2302|6.7MB/s|R002-260618 [c3dbb088df2e]'
+  port: 9002
+  server: 138.199.35.209
+  skip-cert-verify: true
+  sub_tag: R002-260618
   tls: true
-  servername: xmfhlpy.com
-  _delay: 1101
-- name: 🇧🇷 巴西 | BRA 10
-  type: vmess
-  server: 151.244.213.6
-  port: 11371
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
+  type: http
   udp: true
-  tls: true
-  servername: xmfhlpy.com
-  _delay: 1113
-- name: 🇩🇪 德国 | DEU 8
-  type: vmess
-  server: 64.204.147.89
-  port: 1270
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  servername: xmfhlpy.com
-  _delay: 1126
-- name: 🇦🇹 奥地利 | AUT
-  server: austria3.tofreedom.ru
-  port: 8443
-  type: vless
-  uuid: 0cbc7167-5ac4-54f0-a4b9-f5c72dc77bc7
-  tls: true
-  servername: austria3.tofreedom.ru
-  client-fingerprint: firefox
-  network: xhttp
-  xhttp-opts:
-    path: /
-    host: austria3.tofreedom.ru
-    mode: auto
-  udp: true
-  _delay: 1173
-- name: 🇩🇪DE_5|1.1MB/s
-  type: ss
-  server: 152.233.20.235
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-  _delay: 1286
-- name: 🇪🇪 爱沙尼亚 | EST
-  server: 132.243.65.220
-  port: 8443
-  type: vless
-  uuid: 7f2d908f-9773-42fd-be7d-7c7ccc6682d7
-  tls: true
-  alpn:
-  - h2
-  - http/1.1
-  servername: ee3.relayhub.icu
-  client-fingerprint: chrome
-  network: xhttp
-  xhttp-opts:
-    path: /connect
-    mode: packet-up
-  udp: true
-  _delay: 1352
-- name: ProxyPool | 🇧🇷 巴西 | BRA 7
-  server: 151.244.213.25
+  _delay: 3469
+- type: vless
+  server: 151.244.213.61
   port: 52014
-  type: vless
+  udp: true
   uuid: 652c1a22-1b2a-42f0-8b01-16de5ca99da3
-  tls: true
   flow: xtls-rprx-vision
+  tls: true
   reality-opts:
     public-key: JUkCK2CiHZ92Em3r49FEwQ8HXflDOnPXYWnrSmDG22s
     short-id: d4b7e8c1a9f2b3e5
-  servername: cloudflare.com
   client-fingerprint: random
-  network: tcp
+  servername: cloudflare.com
+  name: '[barabama]巴西_圣保罗州_14'
+  _delay: 3496
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
+  type: vless
+  server: 201.24.113.15
+  port: 7443
+  uuid: 69d4ab17-6127-4dd2-a5da-b583f29c1993
+  network: ws
   udp: true
-  _delay: 1386
-- name: 🇧🇷 巴西 | BRA 9
+  tls: true
+  servername: rockdash113.argonaft2.online
+  client-fingerprint: chrome
+  ws-opts:
+    path: /api
+    headers:
+      Host: rockdash113.argonaft2.online
+  _delay: 3530
+- alterId: 0
+  cipher: auto
+  name: '[automerge]🇧🇷 巴西 | BRA 10'
+  port: 1270
+  server: 151.244.213.26
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  tls: true
   type: vmess
-  server: 151.244.213.53
+  udp: true
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  _delay: 3614
+- alterId: 0
+  cipher: auto
+  name: '[automerge]🇧🇷 巴西 | BRA 15'
+  port: 1270
+  server: 151.244.213.62
+  servername: xmfhlpy.com
+  skip-cert-verify: true
+  tls: true
+  type: vmess
+  udp: true
+  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
+  _delay: 3735
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  server: 137.175.82.42
+  port: 25671
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 3855
+- name: '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
+  port: 9002
+  server: 138.199.35.216
+  skip-cert-verify: true
+  sub_tag: P002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 4133
+- name: '[barabama]🇺🇸US_454|8.3MB/s|R002-260618 [81fd24a10fa2]'
+  password: None
+  port: 9002
+  server: 138.199.35.211
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 4468
+- name: '[原]🇩🇪 德国 | DEU 5'
+  type: vmess
+  server: 64.204.147.251
   port: 1270
   uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
   alterId: 0
@@ -317,82 +1417,22 @@ proxies:
   udp: true
   tls: true
   servername: xmfhlpy.com
-  _delay: 1432
-- name: 🇧🇷BR-151.244.213.27-0485
-  type: ss
-  server: 151.244.213.27
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-  _delay: 1641
-- name: '🇬🇧 英国 | GBR #2'
-  type: ss
-  server: 38.114.120.97
-  port: 19999
-  cipher: aes-256-gcm
-  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
-  udp: true
-  _delay: 1707
-- name: ProxyPool | 🇩🇪 德国 | DEU 7
-  server: 83ba93671d.xorvia.ir
-  port: 2091
-  type: vless
-  uuid: 152a0c84-82e4-4013-87f0-9389077dcb70
-  tls: false
-  encryption: mlkem768x25519plus.native.0rtt.Eo1Ivu7F9ccWpcMaZHHcB0tD5jk9xATf51LoXF0ChlI
-  network: http
-  http-opts:
-    method: GET
-    path:
-    - /
-    headers:
-      Host:
-      - tgju.org//?Telegram---@iranping24---@iranping24---@iranping24---@iranping24---@iranping24---@iranping24---@iranping24/
-  udp: true
-  _delay: 2037
-- name: 🇧🇷 巴西 | BRA 8
-  type: vmess
-  server: 151.244.213.33
-  port: 11371
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
+  _delay: 4480
+- type: hysteria
+  name: '[barabama]🇫🇷_FR_法国_IPV4'
+  server: 62.210.70.191
+  port: 33221
+  password: dongtaiwang.com
   tls: true
-  servername: xmfhlpy.com
-  _delay: 2229
-- name: 🇧🇷 巴西 | BRA 7
-  type: vmess
-  server: 151.244.213.24
-  port: 11371
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  servername: xmfhlpy.com
-  _delay: 2712
-- name: 🇩🇪 德国 | DEU 7
-  type: vmess
-  server: 64.204.147.69
-  port: 11371
-  uuid: 5c040f1d-45db-43bd-8d46-e4950e433735
-  alterId: 0
-  cipher: auto
-  udp: true
-  tls: true
-  servername: xmfhlpy.com
-  _delay: 2895
-- name: 🇺🇸 美国 | USA
-  type: vmess
-  server: hs.tkgcloud.cn
-  port: 55590
-  uuid: 0ce793cc-4078-4518-960a-892130488fd0
-  alterId: 0
-  cipher: auto
-  udp: true
-  _delay: 4844
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 4855
 proxy-groups:
 - name: ✅ 测试通过
   type: url-test
@@ -400,75 +1440,253 @@ proxy-groups:
   interval: 300
   tolerance: 50
   proxies:
-  - 🇬🇧GB-82.153.62.145-0839
-  - '🇷🇺 俄罗斯 | RUS #1'
-  - 🇩🇪 德国 | DEU 9
-  - 美国5|@ripaojiedian
-  - 🇧🇷BR-151.244.213.54-0638
-  - 🇧🇷BR-151.244.213.45-0838
-  - 🇧🇷BR-151.244.213.9-0484
-  - 🇪🇪 爱沙尼亚 | EST 2
-  - 🇩🇪 德国 | DEU 20
-  - 🇧🇷 巴西 | BRA 2
-  - 🇩🇪 德国 | DEU 16
-  - 🇧🇷 巴西 | BRA 5
-  - 🇩🇪 德国 | DEU 6
-  - '🇧🇷 巴西 | BRA 8 #2'
-  - 🇩🇪 德国 | DEU 4
-  - 🇩🇪 德国 | DEU 5
-  - ProxyPool | 🇩🇪 德国 | DEU 8
-  - '🇩🇪 德国 | DEU #4'
-  - 🇮🇹 意大利 | ITA
-  - 🇧🇷 巴西 | BRA 10
-  - 🇩🇪 德国 | DEU 8
-  - 🇦🇹 奥地利 | AUT
-  - 🇩🇪DE_5|1.1MB/s
-  - 🇪🇪 爱沙尼亚 | EST
-  - ProxyPool | 🇧🇷 巴西 | BRA 7
-  - 🇧🇷 巴西 | BRA 9
-  - 🇧🇷BR-151.244.213.27-0485
-  - '🇬🇧 英国 | GBR #2'
-  - ProxyPool | 🇩🇪 德国 | DEU 7
-  - 🇧🇷 巴西 | BRA 8
-  - 🇧🇷 巴西 | BRA 7
-  - 🇩🇪 德国 | DEU 7
-  - 🇺🇸 美国 | USA
+  - '[fox]🇩🇪 Germany · PD7J'
+  - '[automerge]🇺🇸 美国 | USA'
+  - '[原]🇩🇪 德国 | DEU 9'
+  - '[原]美国5|@ripaojiedian'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3608'
+  - '[原]🇧🇷BR-151.244.213.27-0485'
+  - '[原]🇧🇷BR-151.244.213.45-0838'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4286'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4156'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2007'
+  - '[automerge]🇺🇸 美国 | USA 5'
+  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4165'
+  - '[原]🇧🇷 巴西 | BRA 5'
+  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
+  - '[原]🇬🇧GB-82.153.62.145-0839'
+  - '[原]🇮🇹 意大利 | ITA'
+  - '[原]JP_speednode_0047'
+  - '[原]🇪🇪 爱沙尼亚 | EST 2'
+  - '[automerge]🇦🇪 阿联酋 | ARE'
+  - '[barabama]🇲🇽MX_1|646KB/s|B007-260618 [ab017d325683]'
+  - '[automerge]🇧🇷 巴西 | BRA 12'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3931'
+  - '[原]🇩🇪 德国 | DEU 6'
+  - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
+  - '[barabama]🇺🇸US_801|7.7MB/s|R002-260618 [9e4a386c3d75]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
+  - '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
+  - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  - '[原]🇧🇷 巴西 | BRA 7'
+  - '[barabama]🇲🇽MX_17|532KB/s|K001-260618 [a0e406ebf229]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (14)'
+  - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
+  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
+  - '[barabama]巴西(mibei77.com 米贝节点分享) (6)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (15)'
+  - '[barabama]芬兰_新地区_01'
+  - '[barabama]🇺🇸_US_美国_IPV4 (13)'
+  - '[原]ProxyPool | 🇩🇪 德国 | DEU 8'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4233'
+  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3896'
+  - '[原]🇩🇪 德国 | DEU 16'
+  - '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
+  - '[barabama]🇺🇸US_1946|8.3MB/s|R002-260618 [1ac4d958cac3]'
+  - '[原]🇧🇷BR-151.244.213.54-0638'
+  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  - '[原]🇧🇷BR-151.244.213.9-0484'
+  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (17)'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2004'
+  - '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  - '[原]🇪🇪 爱沙尼亚 | EST'
+  - '[原]🇦🇹 奥地利 | AUT'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3999'
+  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#369'
+  - '[barabama]🇺🇸US_369|538KB/s|R002-260618 [20a2f321a91a]'
+  - '[barabama]🇺🇸US_2|8.9MB/s|R002-260618 [712a67040d3e]'
+  - '[原]ProxyPool | 🇧🇷 巴西 | BRA 7'
+  - '[barabama]🇬🇧GB_34|561KB/s|M003-260806 [784af98c3f20]'
+  - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  - '[barabama]🇺🇸US_263|5.2MB/s|R002-260618 [7f896f6e4192]'
+  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
+  - '[automerge]🇦🇪[www.v2nodes.com] trojan-AE-...'
+  - '[automerge]🇦🇺[www.v2nodes.com] trojan-AU-...'
+  - '[barabama]US美国(mibei77.com 米贝节点分享) (11)_2'
+  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
+  - '[automerge]🇪🇸[www.v2nodes.com] trojan-ES-...'
+  - '[automerge]🇫🇷[www.v2nodes.com] trojan-FR-...'
+  - '[automerge]🇧🇷 巴西 | BRA 14'
+  - '[automerge]🇿🇦[www.v2nodes.com] trojan-ZA-...'
+  - '[原]🇧🇷 巴西 | BRA 10'
+  - '[automerge]🇵🇱[www.v2nodes.com] trojan-PL-...'
+  - '[原]🇧🇷 巴西 | BRA 2'
+  - '[automerge]🇮🇹[www.v2nodes.com] trojan-IT-...'
+  - '[automerge]🇧🇪[www.v2nodes.com] trojan-BE-...'
+  - '[automerge]🇬🇧[www.v2nodes.com] trojan-GB-...'
+  - '[automerge]🇸🇪[www.v2nodes.com] trojan-SE-...'
+  - '[automerge]🇳🇴[www.v2nodes.com] trojan-NO-...'
+  - '[automerge]🇹🇷[www.v2nodes.com] trojan-TR-...'
+  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  - '[原]🇩🇪 德国 | DEU 7'
+  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  - '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
+  - '[原]🇩🇪 德国 | DEU 8'
+  - '[原]🇩🇪 德国 | DEU 4'
+  - '[原]🇧🇷 巴西 | BRA 9'
+  - '[barabama]巴西_圣保罗州_09'
+  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
+  - '[原]ProxyPool | 🇩🇪 德国 | DEU 7'
+  - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
+  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4210'
+  - '[barabama]🇺🇸_US_美国_IPV4'
+  - '[原]🇧🇷 巴西 | BRA 8'
+  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  - '[原]🇩🇪 德国 | DEU 20'
+  - '[au1rxx]vmess-2224924570'
+  - '[barabama]🇺🇸US_2146|7.3MB/s|R002-260618 [b61cb38d407a]'
+  - '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
+  - '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
+  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  - '[原]🇩🇪 德国 | DEU #4'
+  - '[barabama]🇺🇸US_2302|6.7MB/s|R002-260618 [c3dbb088df2e]'
+  - '[barabama]巴西_圣保罗州_14'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
+  - '[automerge]🇧🇷 巴西 | BRA 10'
+  - '[automerge]🇧🇷 巴西 | BRA 15'
+  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  - '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
+  - '[barabama]🇺🇸US_454|8.3MB/s|R002-260618 [81fd24a10fa2]'
+  - '[原]🇩🇪 德国 | DEU 5'
+  - '[barabama]🇫🇷_FR_法国_IPV4'
 - name: 🔀 手动选择
   type: select
   proxies:
   - ✅ 测试通过
-  - 🇬🇧GB-82.153.62.145-0839
-  - '🇷🇺 俄罗斯 | RUS #1'
-  - 🇩🇪 德国 | DEU 9
-  - 美国5|@ripaojiedian
-  - 🇧🇷BR-151.244.213.54-0638
-  - 🇧🇷BR-151.244.213.45-0838
-  - 🇧🇷BR-151.244.213.9-0484
-  - 🇪🇪 爱沙尼亚 | EST 2
-  - 🇩🇪 德国 | DEU 20
-  - 🇧🇷 巴西 | BRA 2
-  - 🇩🇪 德国 | DEU 16
-  - 🇧🇷 巴西 | BRA 5
-  - 🇩🇪 德国 | DEU 6
-  - '🇧🇷 巴西 | BRA 8 #2'
-  - 🇩🇪 德国 | DEU 4
-  - 🇩🇪 德国 | DEU 5
-  - ProxyPool | 🇩🇪 德国 | DEU 8
-  - '🇩🇪 德国 | DEU #4'
-  - 🇮🇹 意大利 | ITA
-  - 🇧🇷 巴西 | BRA 10
-  - 🇩🇪 德国 | DEU 8
-  - 🇦🇹 奥地利 | AUT
-  - 🇩🇪DE_5|1.1MB/s
-  - 🇪🇪 爱沙尼亚 | EST
-  - ProxyPool | 🇧🇷 巴西 | BRA 7
-  - 🇧🇷 巴西 | BRA 9
-  - 🇧🇷BR-151.244.213.27-0485
-  - '🇬🇧 英国 | GBR #2'
-  - ProxyPool | 🇩🇪 德国 | DEU 7
-  - 🇧🇷 巴西 | BRA 8
-  - 🇧🇷 巴西 | BRA 7
-  - 🇩🇪 德国 | DEU 7
-  - 🇺🇸 美国 | USA
+  - '[fox]🇩🇪 Germany · PD7J'
+  - '[automerge]🇺🇸 美国 | USA'
+  - '[原]🇩🇪 德国 | DEU 9'
+  - '[原]美国5|@ripaojiedian'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3608'
+  - '[原]🇧🇷BR-151.244.213.27-0485'
+  - '[原]🇧🇷BR-151.244.213.45-0838'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4286'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4156'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2007'
+  - '[automerge]🇺🇸 美国 | USA 5'
+  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4165'
+  - '[原]🇧🇷 巴西 | BRA 5'
+  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
+  - '[原]🇬🇧GB-82.153.62.145-0839'
+  - '[原]🇮🇹 意大利 | ITA'
+  - '[原]JP_speednode_0047'
+  - '[原]🇪🇪 爱沙尼亚 | EST 2'
+  - '[automerge]🇦🇪 阿联酋 | ARE'
+  - '[barabama]🇲🇽MX_1|646KB/s|B007-260618 [ab017d325683]'
+  - '[automerge]🇧🇷 巴西 | BRA 12'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3931'
+  - '[原]🇩🇪 德国 | DEU 6'
+  - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
+  - '[barabama]🇺🇸US_801|7.7MB/s|R002-260618 [9e4a386c3d75]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
+  - '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
+  - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  - '[原]🇧🇷 巴西 | BRA 7'
+  - '[barabama]🇲🇽MX_17|532KB/s|K001-260618 [a0e406ebf229]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (14)'
+  - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
+  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
+  - '[barabama]巴西(mibei77.com 米贝节点分享) (6)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (15)'
+  - '[barabama]芬兰_新地区_01'
+  - '[barabama]🇺🇸_US_美国_IPV4 (13)'
+  - '[原]ProxyPool | 🇩🇪 德国 | DEU 8'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4233'
+  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3896'
+  - '[原]🇩🇪 德国 | DEU 16'
+  - '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
+  - '[barabama]🇺🇸US_1946|8.3MB/s|R002-260618 [1ac4d958cac3]'
+  - '[原]🇧🇷BR-151.244.213.54-0638'
+  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  - '[原]🇧🇷BR-151.244.213.9-0484'
+  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (17)'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2004'
+  - '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  - '[原]🇪🇪 爱沙尼亚 | EST'
+  - '[原]🇦🇹 奥地利 | AUT'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#3999'
+  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#369'
+  - '[barabama]🇺🇸US_369|538KB/s|R002-260618 [20a2f321a91a]'
+  - '[barabama]🇺🇸US_2|8.9MB/s|R002-260618 [712a67040d3e]'
+  - '[原]ProxyPool | 🇧🇷 巴西 | BRA 7'
+  - '[barabama]🇬🇧GB_34|561KB/s|M003-260806 [784af98c3f20]'
+  - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  - '[barabama]🇺🇸US_263|5.2MB/s|R002-260618 [7f896f6e4192]'
+  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
+  - '[automerge]🇦🇪[www.v2nodes.com] trojan-AE-...'
+  - '[automerge]🇦🇺[www.v2nodes.com] trojan-AU-...'
+  - '[barabama]US美国(mibei77.com 米贝节点分享) (11)_2'
+  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
+  - '[automerge]🇪🇸[www.v2nodes.com] trojan-ES-...'
+  - '[automerge]🇫🇷[www.v2nodes.com] trojan-FR-...'
+  - '[automerge]🇧🇷 巴西 | BRA 14'
+  - '[automerge]🇿🇦[www.v2nodes.com] trojan-ZA-...'
+  - '[原]🇧🇷 巴西 | BRA 10'
+  - '[automerge]🇵🇱[www.v2nodes.com] trojan-PL-...'
+  - '[原]🇧🇷 巴西 | BRA 2'
+  - '[automerge]🇮🇹[www.v2nodes.com] trojan-IT-...'
+  - '[automerge]🇧🇪[www.v2nodes.com] trojan-BE-...'
+  - '[automerge]🇬🇧[www.v2nodes.com] trojan-GB-...'
+  - '[automerge]🇸🇪[www.v2nodes.com] trojan-SE-...'
+  - '[automerge]🇳🇴[www.v2nodes.com] trojan-NO-...'
+  - '[automerge]🇹🇷[www.v2nodes.com] trojan-TR-...'
+  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  - '[原]🇩🇪 德国 | DEU 7'
+  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  - '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
+  - '[原]🇩🇪 德国 | DEU 8'
+  - '[原]🇩🇪 德国 | DEU 4'
+  - '[原]🇧🇷 巴西 | BRA 9'
+  - '[barabama]巴西_圣保罗州_09'
+  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
+  - '[原]ProxyPool | 🇩🇪 德国 | DEU 7'
+  - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
+  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#4210'
+  - '[barabama]🇺🇸_US_美国_IPV4'
+  - '[原]🇧🇷 巴西 | BRA 8'
+  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  - '[原]🇩🇪 德国 | DEU 20'
+  - '[au1rxx]vmess-2224924570'
+  - '[barabama]🇺🇸US_2146|7.3MB/s|R002-260618 [b61cb38d407a]'
+  - '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
+  - '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
+  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  - '[原]🇩🇪 德国 | DEU #4'
+  - '[barabama]🇺🇸US_2302|6.7MB/s|R002-260618 [c3dbb088df2e]'
+  - '[barabama]巴西_圣保罗州_14'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
+  - '[automerge]🇧🇷 巴西 | BRA 10'
+  - '[automerge]🇧🇷 巴西 | BRA 15'
+  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  - '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
+  - '[barabama]🇺🇸US_454|8.3MB/s|R002-260618 [81fd24a10fa2]'
+  - '[原]🇩🇪 德国 | DEU 5'
+  - '[barabama]🇫🇷_FR_法国_IPV4'
 rules:
 - MATCH,🔀 手动选择
