@@ -13,8 +13,8 @@ jobs:
       - name: Fetch latest tested-only subscription
         run: |
           mkdir -p sub
-          curl -fsSL -o sub/clash.yaml https://a2315758011.github.io/free-sub-hub/clash-cn.yaml
-          curl -fsSL -o sub/clash-cn.yaml https://a2315758011.github.io/free-sub-hub/clash-cn.yaml
+          curl -fsSL -o sub/clash.yaml https://a2315758011.github.io/free-sub-hub/clash-cn-full.yaml
+          curl -fsSL -o sub/clash-cn.yaml https://a2315758011.github.io/free-sub-hub/clash-cn-full.yaml
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
