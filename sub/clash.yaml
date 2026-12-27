@@ -1433,12 +1433,192 @@ proxies:
   down: '55'
   auth-str: dongtaiwang.com
   _delay: 4855
+- name: '[zhuhai]CN - zhuhai.uk'
+  type: vmess
+  server: 120.48.133.162
+  port: 10086
+  uuid: 44e4b174-fc3d-44da-94c5-4ef12ddedd33
+  alterId: 0
+  cipher: auto
+  network: ws
+  ws-opts:
+    path: /
+- name: '[zhuhai]HK - zhuhai.uk'
+  type: socks5
+  server: 47.242.19.215
+  port: 8899
+  username: admin
+  password: admin
+- cipher: aes-256-gcm
+  name: '[learnLi]🇧🇷BR_8|1.9MB/s'
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
+  port: 19999
+  server: 151.244.213.36
+  type: ss
+  udp: true
+- cipher: aes-256-gcm
+  name: '[learnLi]🇩🇪DE_13|2.4MB/s'
+  password: ZRpgaBeGxtENIXgvhpkZBKz9GnWRS2dYcx9O+a2iwN4=
+  port: 19999
+  server: 64.204.147.90
+  type: ss
+  udp: true
+- name: '[zhuhai]VN - zhuhai.uk'
+  type: socks5
+  server: 103.184.113.190
+  port: 62000
+  username: qT46DZLv
+  password: jHsK2gqs
+- name: '[zhuhai]DE - zhuhai.uk 03'
+  type: ss
+  server: 185.184.128.1
+  port: 22
+  cipher: chacha20-ietf-poly1305
+  password: YxcLKKJQXxQYojaF
+- name: '[zhuhai]NL - zhuhai.uk 03'
+  type: http
+  server: 51.159.225.196
+  port: 23856
+  username: 'null'
+  password: 'null'
+  tls: true
+  skip-cert-verify: true
+- name: '[zhuhai]NL - zhuhai.uk 04'
+  type: http
+  server: 84.17.47.125
+  port: 9002
+  tls: true
+  skip-cert-verify: true
+- name: '[zhuhai]TH - zhuhai.uk'
+  type: socks5
+  server: 168.222.8.119
+  port: 42000
+  username: JPjarpW3
+  password: ao3W5ZML
+- name: '[zhuhai]KR - zhuhai.uk'
+  type: socks5
+  server: 183.106.215.208
+  port: 1080
+- name: '[735]🇫🇷 法国 | HYSTERIA | 001'
+  server: 195.154.44.227
+  port: 55668
+  type: hysteria
+  auth_str: github.com/Alvin9999-newpac/fanqiang
+  auth-str: github.com/Alvin9999-newpac/fanqiang
+  up: 20
+  down: 20
+  skip-cert-verify: true
+  alpn:
+  - h3
+- type: vless
+  name: '[735]🇺🇸 美国 | VLESS | 001'
+  server: 112.121.184.194
+  port: 10002
+  uuid: 3f66a75b-bea0-4ff7-9f3e-292186dea758
+  udp: true
+  tls: true
+  servername: cloudflare.com
+  sni: cloudflare.com
+  skip-cert-verify: false
+  client-fingerprint: chrome
+  reality-opts:
+    public-key: Ar36unLg6MCbFSnbEoGRdgK9kgIH4p4GE5KYxRpg7DE
+    short-id: 9c131dce
+- type: vless
+  name: '[735]🇺🇸 美国 | VLESS | 004'
+  server: 112.121.184.194
+  port: 10002
+  uuid: 3f66a75b-bea0-4ff7-9f3e-292186dea758
+  udp: true
+  tls: true
+  servername: cloudflare.com
+  sni: cloudflare.com
+  skip-cert-verify: false
+  client-fingerprint: qq
+  reality-opts:
+    public-key: Ar36unLg6MCbFSnbEoGRdgK9kgIH4p4GE5KYxRpg7DE
+    short-id: 9c131dce
+- name: 🇸🇬 新加坡 10 | clashfree.cc
+  type: vless
+  server: 104.17.140.132
+  port: 2087
+  uuid: 13a35482-25e7-4939-831f-4fb3b70c493a
+  udp: true
+  tls: true
+  servername: tvvtvtv.pages.dev
+  client-fingerprint: chrome
+  skip-cert-verify: true
+  network: ws
+  ws-opts:
+    path: /
+    headers:
+      Host: tvvtvtv.pages.dev
+- name: 🇭🇰 香港 01 | clashfree.cc
+  type: vless
+  server: 185.193.28.123
+  port: 443
+  uuid: 1d16c6e0-1bbe-435b-b661-90043fee999c
+  udp: true
+  tls: true
+  servername: notls.lukongtou.eu.org
+  client-fingerprint: chrome
+  skip-cert-verify: true
+  network: ws
+  ws-opts:
+    path: /telegram-wangcai2🇨🇳
+    headers:
+      Host: notls.lukongtou.eu.org
+- name: 🇭🇰 香港 03 | clashfree.cc
+  type: vless
+  server: 185.193.29.123
+  port: 443
+  uuid: 1d16c6e0-1bbe-435b-b661-90043fee999c
+  udp: true
+  tls: true
+  servername: notls.lukongtou.eu.org
+  skip-cert-verify: true
+  network: ws
+  ws-opts:
+    path: Telegram-WangCai2🇨🇳
+    headers:
+      Host: notls.lukongtou.eu.org
+- name: 🇹🇭 泰国 01
+  type: vless
+  server: aisplay.ais.co.th
+  port: 80
+  uuid: 1c5c61e1-af38-4424-a445-fe0f607de15c
+  udp: true
+  network: ws
+  ws-opts:
+    path: /put
+    headers:
+      Host: ds6fb3q8fg3nh.cloudfront.net
+- alpn:
+  - http/1.1
+  name: '🇫🇷[www.v2nodes.com] trojan-FR-... #4'
+  network: ws
+  password: 790c6741-ea40-4af2-99e5-8eaf193d8acc
+  port: 2053
+  server: 159.69.25.32
+  skip-cert-verify: true
+  sni: wEb-50b051-Fd1a77.KInGneT7dMN.Biz.id
+  type: trojan
+  ws-opts:
+    headers:
+      Host: wEb-50b051-Fd1a77.KInGneT7dMN.Biz.id
+    path: /tr/xgIpW572ghv1vWk0aW9?ed=2560
+- name: TW - zhuhai.uk 02
+  type: http
+  server: twmoon1-cdn-route.couldflare-cdn.com
+  port: 1443
+  username: mrwdfNTD8M79LCukCieldrqZWqs=
+  password: exaxgqkKkd0TAMrCxeonWg==
+  tls: true
 proxy-groups:
 - name: ✅ 测试通过
   type: url-test
   url: http://www.gstatic.com/generate_204
-  interval: 300
-  tolerance: 50
+  interval: 600
   proxies:
   - '[fox]🇩🇪 Germany · PD7J'
   - '[automerge]🇺🇸 美国 | USA'
@@ -1562,6 +1742,25 @@ proxy-groups:
   - '[barabama]🇺🇸US_454|8.3MB/s|R002-260618 [81fd24a10fa2]'
   - '[原]🇩🇪 德国 | DEU 5'
   - '[barabama]🇫🇷_FR_法国_IPV4'
+  - '[zhuhai]CN - zhuhai.uk'
+  - '[zhuhai]HK - zhuhai.uk'
+  - '[learnLi]🇧🇷BR_8|1.9MB/s'
+  - '[learnLi]🇩🇪DE_13|2.4MB/s'
+  - '[zhuhai]VN - zhuhai.uk'
+  - '[zhuhai]DE - zhuhai.uk 03'
+  - '[zhuhai]NL - zhuhai.uk 03'
+  - '[zhuhai]NL - zhuhai.uk 04'
+  - '[zhuhai]TH - zhuhai.uk'
+  - '[zhuhai]KR - zhuhai.uk'
+  - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[735]🇺🇸 美国 | VLESS | 001'
+  - '[735]🇺🇸 美国 | VLESS | 004'
+  - 🇸🇬 新加坡 10 | clashfree.cc
+  - 🇭🇰 香港 01 | clashfree.cc
+  - 🇭🇰 香港 03 | clashfree.cc
+  - 🇹🇭 泰国 01
+  - '🇫🇷[www.v2nodes.com] trojan-FR-... #4'
+  - TW - zhuhai.uk 02
 - name: 🔀 手动选择
   type: select
   proxies:
@@ -1688,5 +1887,24 @@ proxy-groups:
   - '[barabama]🇺🇸US_454|8.3MB/s|R002-260618 [81fd24a10fa2]'
   - '[原]🇩🇪 德国 | DEU 5'
   - '[barabama]🇫🇷_FR_法国_IPV4'
+  - '[zhuhai]CN - zhuhai.uk'
+  - '[zhuhai]HK - zhuhai.uk'
+  - '[learnLi]🇧🇷BR_8|1.9MB/s'
+  - '[learnLi]🇩🇪DE_13|2.4MB/s'
+  - '[zhuhai]VN - zhuhai.uk'
+  - '[zhuhai]DE - zhuhai.uk 03'
+  - '[zhuhai]NL - zhuhai.uk 03'
+  - '[zhuhai]NL - zhuhai.uk 04'
+  - '[zhuhai]TH - zhuhai.uk'
+  - '[zhuhai]KR - zhuhai.uk'
+  - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[735]🇺🇸 美国 | VLESS | 001'
+  - '[735]🇺🇸 美国 | VLESS | 004'
+  - 🇸🇬 新加坡 10 | clashfree.cc
+  - 🇭🇰 香港 01 | clashfree.cc
+  - 🇭🇰 香港 03 | clashfree.cc
+  - 🇹🇭 泰国 01
+  - '🇫🇷[www.v2nodes.com] trojan-FR-... #4'
+  - TW - zhuhai.uk 02
 rules:
 - MATCH,🔀 手动选择
