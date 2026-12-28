@@ -265,6 +265,23 @@
           "scale": 1.2
         }
       ]
+    },
+    {
+      "id": "wooden-cabin-bedroom-demo",
+      "name": "木屋卧室场景",
+      "icon": "🏡",
+      "desc": "可摆放的完整木屋卧室剖切场景：木屋框架、茅草屋顶、窗户、木床、被褥、床边箱柜与暖色灯光。AI辅助程序化建模首版。",
+      "license": "项目内部测试",
+      "source": "AI辅助程序化建模（基于用户提供的场景参考图）",
+      "items": [
+        {
+          "id": "wooden-cabin-bedroom",
+          "name": "木屋卧室",
+          "icon": "🛏️",
+          "file": "wooden-cabin-bedroom.glb",
+          "scale": 8.4
+        }
+      ]
     }
   ]
 }

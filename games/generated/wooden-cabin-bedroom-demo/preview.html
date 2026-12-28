@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>木屋卧室 · 3D 场景预览</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#15120f;color:#eee;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+#view{position:absolute;inset:0}canvas{display:block;width:100%;height:100%}
+.panel{position:absolute;left:18px;top:18px;padding:14px 16px;background:#17130fcc;border:1px solid #ffffff22;border-radius:12px;backdrop-filter:blur(12px);max-width:min(360px,calc(100vw - 36px))}
+h1{font-size:16px;margin:0 0 6px}.sub{color:#b9a88d;font-size:12px}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{background:#443727;color:#f5e9d6;border:1px solid #8a7153;border-radius:8px;padding:7px 11px;cursor:pointer}button:hover{background:#634c32}
+#status{position:absolute;right:18px;bottom:18px;padding:8px 12px;background:#17130fcc;border:1px solid #ffffff22;border-radius:9px;color:#cbb99e;font-size:12px}
+#err{display:none;color:#ffb4a6;margin-top:8px}
+</style></head><body><div id="view"></div>
+<div class="panel"><h1>木屋卧室 · 3D 场景</h1><div class="sub">左键旋转 · 滚轮缩放 · 右键平移 · 双击复位</div>
+<div class="controls"><button id="home">复位视角</button><button id="closer">放大</button><button id="farther">缩小</button><button id="wire">线框检查</button></div><div id="err"></div></div><div id="status">正在加载 GLB…</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const host=document.querySelector('#view'),status=document.querySelector('#status'),err=document.querySelector('#err');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x17140f);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.05,300);camera.position.set(5.7,-8.4,5.2);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe7c3,0x332719,2.0));
+const key=new THREE.DirectionalLight(0xffd39a,3.2);key.position.set(-4,-5,9);scene.add(key);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.2,1.75);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=2.5;controls.maxDistance=38;controls.maxPolarAngle=Math.PI*.49;
+const initial={pos:camera.position.clone(),target:controls.target.clone()};let model=null,wire=false;
+new GLTFLoader().load('./wooden-cabin-bedroom.glb',g=>{model=g.scene;scene.add(model);const box=new THREE.Box3().setFromObject(model);const center=box.getCenter(new THREE.Vector3());controls.target.copy(center);status.textContent='场景已加载 · '+model.children.length+' 个顶层对象';},p=>{if(p.total)status.textContent='加载 '+Math.round(p.loaded/p.total*100)+'%';},e=>{status.textContent='模型加载失败';err.style.display='block';err.textContent='请通过本地 HTTP 服务打开此页面，不要直接双击 HTML。';console.error(e);});
+document.querySelector('#home').onclick=()=>{camera.position.copy(initial.pos);controls.target.copy(initial.target);controls.update()};
+document.querySelector('#closer').onclick=()=>{camera.position.lerp(controls.target,.18)};
+document.querySelector('#farther').onclick=()=>{camera.position.lerp(controls.target,-.18)};
+document.querySelector('#wire').onclick=()=>{wire=!wire;if(model)model.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
+renderer.domElement.addEventListener('dblclick',()=>document.querySelector('#home').click());
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+</script></body></html>
