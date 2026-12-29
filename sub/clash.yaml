@@ -23,31 +23,78 @@ proxies:
   type: trojan
   udp: true
   _delay: 618
-- name: '[zhuhai]VN - zhuhai.uk'
-  type: socks5
-  server: 103.184.113.190
+- name: '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
+  password: tta09q3b
   port: 62000
-  username: qT46DZLv
-  password: jHsK2gqs
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4'
-  server: 38.174.184.195
-  port: 25674
-  password: dongtaiwang.com
-  tls: true
-  servername: bing.com
-  sni: bing.com
+  server: 23.230.200.136
   skip-cert-verify: true
-  alpn:
-  - h3
-  up: '20'
-  down: '20'
-  auth-str: dongtaiwang.com
-  _delay: 2905
+  sub_tag: K001-260618
+  type: socks5
+  username: uqywawrz
+  udp: true
+  _delay: 1332
+- name: '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.202
+  skip-cert-verify: true
+  sni: 138.199.35.202
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 3354
+- name: '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.217
+  skip-cert-verify: true
+  sni: 138.199.35.217
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1211
+- name: '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.206
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1636
+- name: '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
+  password: ''
+  port: 9002
+  server: 138.199.35.200
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 1013
+- name: '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.207
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1339
 - type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  name: '[barabama]🇺🇸_US_美国_IPV4 (10)'
   server: 137.175.82.41
-  port: 25673
+  port: 25672
   password: dongtaiwang.com
   tls: true
   servername: bing.com
@@ -58,22 +105,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 1732
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (12)'
-  server: 137.175.82.41
-  port: 45678
-  password: dongtaiwang.com
-  tls: true
-  servername: bing.com
-  sni: bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '11'
-  down: '55'
-  auth-str: dongtaiwang.com
-  _delay: 1773
+  _delay: 1477
 - name: '[原]🇪🇪 爱沙尼亚 | EST'
   server: 132.243.65.220
   port: 8443
@@ -91,10 +123,46 @@ proxies:
     mode: packet-up
   udp: true
   _delay: 1801
+- name: '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  password: ''
+  port: 9002
+  server: 138.199.35.197
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 1689
+- name: '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
+  port: 9002
+  server: 138.199.35.198
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 2631
 - type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  name: '[barabama]🇺🇸_US_美国_IPV4 (8)'
   server: 137.175.82.41
-  port: 25672
+  port: 25674
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 2180
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  server: 137.175.82.41
+  port: 45678
   password: dongtaiwang.com
   tls: true
   servername: bing.com
@@ -105,7 +173,96 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 1477
+  _delay: 1773
+- name: '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  port: 9002
+  server: 138.199.35.201
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  x-toolall-mihomo: true
+  _delay: 2018
+- name: '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
+  port: 9002
+  server: 138.199.35.205
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 1243
+- name: '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
+  port: 9002
+  server: 138.199.35.196
+  skip-cert-verify: true
+  sni: 138.199.35.196
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 3333
+- name: '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.216
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 2170
+- name: '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.218
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 941
+- name: '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  password: ''
+  port: 9002
+  server: 138.199.35.207
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  username: ''
+  x-toolall-mihomo: true
+  _delay: 2628
+- name: '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
+  password: None
+  port: 9002
+  server: 138.199.35.206
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 955
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (3)'
+  server: 137.175.82.44
+  port: 25673
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1215
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (5)'
   server: 137.175.82.42
@@ -121,6 +278,143 @@ proxies:
   down: '55'
   auth-str: dongtaiwang.com
   _delay: 3855
+- name: '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
+  port: 9443
+  server: 149.102.227.91
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 2850
+- name: '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  password: 75bPoRcB
+  port: 62000
+  server: 216.132.114.27
+  skip-cert-verify: true
+  sub_tag: B007-260618
+  type: socks5
+  username: JzufiJ62
+  udp: true
+  _delay: 2194
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (4)'
+  server: 137.175.82.43
+  port: 25672
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1869
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (14)'
+  server: 204.202.24.21
+  port: 35678
+  password: dongtaiwang.com
+  tls: true
+  servername: www.bing.com
+  sni: www.bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 1315
+- name: '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.198
+  skip-cert-verify: true
+  sni: 138.199.35.198
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1143
+- name: '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
+  port: 8090
+  server: 50.184.176.222
+  skip-cert-verify: true
+  sni: 50.184.176.222
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  udp: true
+  _delay: 3200
+- name: '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
+  password: VvUAFi2E
+  port: 62000
+  server: 72.57.228.87
+  skip-cert-verify: true
+  sub_tag: K001-260618
+  type: socks5
+  username: UBXich0K
+  udp: true
+  _delay: 2761
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (15)'
+  server: 204.202.24.20
+  port: 35678
+  password: dongtaiwang.com
+  tls: true
+  servername: www.bing.com
+  sni: www.bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '100'
+  down: '100'
+  auth-str: dongtaiwang.com
+  _delay: 1373
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  server: 137.175.82.41
+  port: 20022
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 2586
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (13)'
+  server: 204.202.24.22
+  port: 35678
+  password: dongtaiwang.com
+  tls: true
+  servername: www.bing.com
+  sni: www.bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '20'
+  down: '20'
+  auth-str: dongtaiwang.com
+  _delay: 1386
+- name: '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  password: 'null'
+  port: 9002
+  server: 138.199.35.195
+  skip-cert-verify: true
+  sub_tag: R002-260618
+  tls: true
+  type: http
+  username: 'null'
+  udp: true
+  _delay: 1259
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (2)'
   server: 38.174.184.194
@@ -137,39 +431,6 @@ proxies:
   auth-str: dongtaiwang.com
   _delay: 2211
 - type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (4)'
-  server: 137.175.82.43
-  port: 25672
-  password: dongtaiwang.com
-  tls: true
-  servername: bing.com
-  sni: bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '11'
-  down: '55'
-  auth-str: dongtaiwang.com
-  _delay: 1869
-- name: '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
-  password: tta09q3b
-  port: 62000
-  server: 23.230.200.136
-  skip-cert-verify: true
-  sub_tag: K001-260618
-  type: socks5
-  username: uqywawrz
-  udp: true
-  _delay: 1332
-- name: '[zhuhai]NL - zhuhai.uk 03'
-  type: http
-  server: 51.159.225.196
-  port: 23856
-  username: 'null'
-  password: 'null'
-  tls: true
-  skip-cert-verify: true
-- type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (11)'
   server: 137.175.82.41
   port: 25671
@@ -184,37 +445,51 @@ proxies:
   down: '55'
   auth-str: dongtaiwang.com
   _delay: 2979
-- name: '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
-  port: 9002
-  server: 138.199.35.196
+- type: hysteria
+  name: '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  server: 137.175.82.41
+  port: 25673
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
   skip-cert-verify: true
-  sni: 138.199.35.196
-  sub_tag: R002-260618
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 1732
+- name: '[735]🇫🇷 法国 | HYSTERIA | 001'
+  server: 195.154.44.227
+  port: 55668
+  type: hysteria
+  auth_str: github.com/Alvin9999-newpac/fanqiang
+  auth-str: github.com/Alvin9999-newpac/fanqiang
+  up: 20
+  down: 20
+  skip-cert-verify: true
+  alpn:
+  - h3
+- name: '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
+  port: 9002
+  server: 138.199.35.216
+  skip-cert-verify: true
+  sub_tag: P002-260618
   tls: true
   type: http
   udp: true
-  _delay: 3333
-- name: '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
-  port: 9002
-  server: 138.199.35.215
+  _delay: 4133
+- name: '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
+  password: VvUAFi2E
+  port: 62000
+  server: 72.57.228.30
   skip-cert-verify: true
-  sni: 138.199.35.215
-  sub_tag: R002-260618
-  tls: true
-  type: http
+  sub_tag: K001-260618
+  type: socks5
+  username: UBXich0K
   udp: true
-  _delay: 2796
-- name: '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.195
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 1259
+  _delay: 2348
 - name: '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
   password: None
   port: 9002
@@ -226,27 +501,46 @@ proxies:
   username: 'null'
   udp: true
   _delay: 1199
-- name: '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
-  password: 'null'
+- name: '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
   port: 9002
-  server: 138.199.35.206
+  server: 138.199.35.215
   skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 1636
-- name: '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
-  port: 9002
-  server: 138.199.35.201
-  skip-cert-verify: true
+  sni: 138.199.35.215
   sub_tag: R002-260618
   tls: true
   type: http
   udp: true
-  x-toolall-mihomo: true
-  _delay: 2018
+  _delay: 2796
+- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
+  type: vless
+  server: 201.24.113.15
+  port: 7443
+  uuid: 69d4ab17-6127-4dd2-a5da-b583f29c1993
+  network: ws
+  udp: true
+  tls: true
+  servername: rockdash113.argonaft2.online
+  client-fingerprint: chrome
+  ws-opts:
+    path: /api
+    headers:
+      Host: rockdash113.argonaft2.online
+  _delay: 3530
+- type: hysteria
+  name: '[barabama]🇫🇷_FR_法国_IPV4'
+  server: 62.210.70.191
+  port: 33221
+  password: dongtaiwang.com
+  tls: true
+  servername: bing.com
+  sni: bing.com
+  skip-cert-verify: true
+  alpn:
+  - h3
+  up: '11'
+  down: '55'
+  auth-str: dongtaiwang.com
+  _delay: 4855
 - name: '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
   password: ''
   port: 9002
@@ -265,21 +559,9 @@ proxies:
   port: 9002
   tls: true
   skip-cert-verify: true
-- name: '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.198
-  skip-cert-verify: true
-  sni: 138.199.35.198
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 1143
 - type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (8)'
-  server: 137.175.82.41
+  name: '[barabama]🇺🇸_US_美国_IPV4'
+  server: 38.174.184.195
   port: 25674
   password: dongtaiwang.com
   tls: true
@@ -291,75 +573,7 @@ proxies:
   up: '20'
   down: '20'
   auth-str: dongtaiwang.com
-  _delay: 2180
-- name: '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
-  port: 9002
-  server: 138.199.35.216
-  skip-cert-verify: true
-  sub_tag: P002-260618
-  tls: true
-  type: http
-  udp: true
-  _delay: 4133
-- name: '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
-  password: ''
-  port: 9002
-  server: 138.199.35.207
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  udp: true
-  username: ''
-  x-toolall-mihomo: true
-  _delay: 2628
-- name: '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.207
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 1339
-- name: '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.202
-  skip-cert-verify: true
-  sni: 138.199.35.202
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 3354
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (18)'
-  server: 137.175.82.41
-  port: 20022
-  password: dongtaiwang.com
-  tls: true
-  servername: bing.com
-  sni: bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '11'
-  down: '55'
-  auth-str: dongtaiwang.com
-  _delay: 2586
-- name: '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
-  port: 9002
-  server: 138.199.35.217
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  udp: true
-  _delay: 1769
+  _delay: 2905
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (17)'
   server: 137.175.82.42
@@ -375,254 +589,23 @@ proxies:
   down: '20'
   auth-str: dongtaiwang.com
   _delay: 1735
-- name: '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
-  port: 9002
-  server: 138.199.35.198
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
+- name: '[zhuhai]NL - zhuhai.uk 03'
   type: http
-  udp: true
-  _delay: 2631
-- name: '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
-  password: None
-  port: 9002
-  server: 138.199.35.206
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
+  server: 51.159.225.196
+  port: 23856
   username: 'null'
-  udp: true
-  _delay: 955
-- name: '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
-  port: 9443
-  server: 149.102.227.91
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  udp: true
-  _delay: 2850
-- name: '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
   password: 'null'
+  tls: true
+  skip-cert-verify: true
+- name: '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
   port: 9002
   server: 138.199.35.217
   skip-cert-verify: true
-  sni: 138.199.35.217
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 1211
-- name: '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.218
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 941
-- name: '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
-  password: ''
-  port: 9002
-  server: 138.199.35.200
-  skip-cert-verify: true
   sub_tag: R002-260618
   tls: true
   type: http
   udp: true
-  username: ''
-  x-toolall-mihomo: true
-  _delay: 1013
-- name: '[barabama]🇺🇸US_263|5.2MB/s|R002-260618 [7f896f6e4192]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.220
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 2039
-- name: '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
-  port: 9002
-  server: 138.199.35.205
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  udp: true
-  _delay: 1243
-- name: '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
-  password: ''
-  port: 9002
-  server: 138.199.35.197
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  udp: true
-  username: ''
-  x-toolall-mihomo: true
-  _delay: 1689
-- name: '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
-  password: 'null'
-  port: 9002
-  server: 138.199.35.216
-  skip-cert-verify: true
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  username: 'null'
-  udp: true
-  _delay: 2170
-- name: '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
-  password: 75bPoRcB
-  port: 62000
-  server: 216.132.114.27
-  skip-cert-verify: true
-  sub_tag: B007-260618
-  type: socks5
-  username: JzufiJ62
-  udp: true
-  _delay: 2194
-- name: '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
-  password: VvUAFi2E
-  port: 62000
-  server: 72.57.228.87
-  skip-cert-verify: true
-  sub_tag: K001-260618
-  type: socks5
-  username: UBXich0K
-  udp: true
-  _delay: 2761
-- name: '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
-  password: VvUAFi2E
-  port: 62000
-  server: 72.57.228.30
-  skip-cert-verify: true
-  sub_tag: K001-260618
-  type: socks5
-  username: UBXich0K
-  udp: true
-  _delay: 2348
-- name: '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
-  type: vless
-  server: 201.24.113.15
-  port: 7443
-  uuid: 69d4ab17-6127-4dd2-a5da-b583f29c1993
-  network: ws
-  udp: true
-  tls: true
-  servername: rockdash113.argonaft2.online
-  client-fingerprint: chrome
-  ws-opts:
-    path: /api
-    headers:
-      Host: rockdash113.argonaft2.online
-  _delay: 3530
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (3)'
-  server: 137.175.82.44
-  port: 25673
-  password: dongtaiwang.com
-  tls: true
-  servername: bing.com
-  sni: bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '11'
-  down: '55'
-  auth-str: dongtaiwang.com
-  _delay: 1215
-- name: '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
-  port: 8090
-  server: 50.184.176.222
-  skip-cert-verify: true
-  sni: 50.184.176.222
-  sub_tag: R002-260618
-  tls: true
-  type: http
-  udp: true
-  _delay: 3200
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (15)'
-  server: 204.202.24.20
-  port: 35678
-  password: dongtaiwang.com
-  tls: true
-  servername: www.bing.com
-  sni: www.bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '100'
-  down: '100'
-  auth-str: dongtaiwang.com
-  _delay: 1373
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (13)'
-  server: 204.202.24.22
-  port: 35678
-  password: dongtaiwang.com
-  tls: true
-  servername: www.bing.com
-  sni: www.bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '20'
-  down: '20'
-  auth-str: dongtaiwang.com
-  _delay: 1386
-- type: hysteria
-  name: '[barabama]🇺🇸_US_美国_IPV4 (14)'
-  server: 204.202.24.21
-  port: 35678
-  password: dongtaiwang.com
-  tls: true
-  servername: www.bing.com
-  sni: www.bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '20'
-  down: '20'
-  auth-str: dongtaiwang.com
-  _delay: 1315
-- type: hysteria
-  name: '[barabama]🇫🇷_FR_法国_IPV4'
-  server: 62.210.70.191
-  port: 33221
-  password: dongtaiwang.com
-  tls: true
-  servername: bing.com
-  sni: bing.com
-  skip-cert-verify: true
-  alpn:
-  - h3
-  up: '11'
-  down: '55'
-  auth-str: dongtaiwang.com
-  _delay: 4855
-- name: '[735]🇫🇷 法国 | HYSTERIA | 001'
-  server: 195.154.44.227
-  port: 55668
-  type: hysteria
-  auth_str: github.com/Alvin9999-newpac/fanqiang
-  auth-str: github.com/Alvin9999-newpac/fanqiang
-  up: 20
-  down: 20
-  skip-cert-verify: true
-  alpn:
-  - h3
+  _delay: 1769
 proxy-groups:
 - name: ✅ 测试通过
   type: url-test
@@ -632,111 +615,107 @@ proxy-groups:
   proxies:
   - '[zhuhai]CN - zhuhai.uk'
   - '[原]美国5|@ripaojiedian'
-  - '[zhuhai]VN - zhuhai.uk'
-  - '[barabama]🇺🇸_US_美国_IPV4'
-  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
-  - '[原]🇪🇪 爱沙尼亚 | EST'
-  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
   - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
-  - '[zhuhai]NL - zhuhai.uk 03'
-  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
-  - '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
-  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
-  - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
-  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  - '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
   - '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
+  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
+  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  - '[原]🇪🇪 爱沙尼亚 | EST'
+  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  - '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
   - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  - '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
+  - '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
+  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  - '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
+  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (14)'
+  - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  - '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
+  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (15)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (13)'
+  - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
+  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
+  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
+  - '[barabama]🇫🇷_FR_法国_IPV4'
   - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
   - '[zhuhai]NL - zhuhai.uk 04'
-  - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
-  - '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
-  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
-  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
-  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
-  - '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
+  - '[barabama]🇺🇸_US_美国_IPV4'
   - '[barabama]🇺🇸_US_美国_IPV4 (17)'
-  - '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
-  - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
-  - '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
-  - '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
-  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
-  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
-  - '[barabama]🇺🇸US_263|5.2MB/s|R002-260618 [7f896f6e4192]'
-  - '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
-  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
-  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
-  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
-  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
-  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
-  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
-  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
-  - '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (15)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (13)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (14)'
-  - '[barabama]🇫🇷_FR_法国_IPV4'
-  - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[zhuhai]NL - zhuhai.uk 03'
+  - '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
 - name: 🔀 手动选择
   type: select
   proxies:
   - ✅ 测试通过
   - '[zhuhai]CN - zhuhai.uk'
   - '[原]美国5|@ripaojiedian'
-  - '[zhuhai]VN - zhuhai.uk'
-  - '[barabama]🇺🇸_US_美国_IPV4'
-  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
-  - '[原]🇪🇪 爱沙尼亚 | EST'
-  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
   - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
-  - '[zhuhai]NL - zhuhai.uk 03'
-  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
-  - '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
-  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
-  - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
-  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  - '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
   - '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
+  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
+  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  - '[原]🇪🇪 爱沙尼亚 | EST'
+  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  - '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
   - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  - '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
+  - '[barabama]🇺🇸US_181|8.7MB/s|R002-260618 [1c19c597dcef]'
+  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  - '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
+  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (14)'
+  - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  - '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
+  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (15)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (13)'
+  - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
+  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
+  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
+  - '[barabama]🇫🇷_FR_法国_IPV4'
   - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
   - '[zhuhai]NL - zhuhai.uk 04'
-  - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
-  - '[barabama]🇺🇸US_1526|6.7MB/s|P002-260618 [74cc55d252c8]'
-  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
-  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
-  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
-  - '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
+  - '[barabama]🇺🇸_US_美国_IPV4'
   - '[barabama]🇺🇸_US_美国_IPV4 (17)'
-  - '[barabama]🇺🇸US_2303|9.4MB/s|R002-260618 [430dc52727da]'
-  - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
-  - '[barabama]🇺🇸US_1993|533KB/s|R002-260618 [03d2978930c1]'
-  - '[barabama]🇺🇸US_147|4.3MB/s|R002-260618 [9337b5308008]'
-  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
-  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
-  - '[barabama]🇺🇸US_263|5.2MB/s|R002-260618 [7f896f6e4192]'
-  - '[barabama]🇺🇸US_48|8.8MB/s|R002-260618 [e9d3f0ff1971]'
-  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
-  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
-  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
-  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
-  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
-  - '[solispirit]🔥Join+Telegram:@Farah_VPN🟣#2147'
-  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
-  - '[barabama]🇺🇸US_2127|549KB/s|R002-260618 [cc498b156a1c]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (15)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (13)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (14)'
-  - '[barabama]🇫🇷_FR_法国_IPV4'
-  - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[zhuhai]NL - zhuhai.uk 03'
+  - '[barabama]🇺🇸US_229|7.1MB/s|R002-260618 [2de002ba6865]'
 rules:
 - MATCH,🔀 手动选择
