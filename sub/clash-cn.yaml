@@ -12,7 +12,7 @@ proxies:
   sni: qwec35.sadmartini.com
   type: trojan
   udp: true
-  _delay: 401
+  _delay: 422
 - name: '[zhuhai]CN - zhuhai.uk'
   type: vmess
   server: 120.48.133.162
@@ -23,7 +23,7 @@ proxies:
   network: ws
   ws-opts:
     path: /
-  _delay: 175
+  _delay: 363
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (3)'
   server: 137.175.82.44
@@ -38,7 +38,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 888
+  _delay: 858
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (5)'
   server: 137.175.82.42
@@ -53,7 +53,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 891
+  _delay: 1105
 - name: '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
   password: 'null'
   port: 9002
@@ -64,7 +64,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 1018
+  _delay: 891
 - name: '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
   password: 'null'
   port: 9002
@@ -76,7 +76,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 986
+  _delay: 934
 - name: '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
   password: tta09q3b
   port: 62000
@@ -86,7 +86,7 @@ proxies:
   type: socks5
   username: uqywawrz
   udp: true
-  _delay: 1631
+  _delay: 806
 - name: '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
   port: 9002
   server: 138.199.35.215
@@ -96,7 +96,7 @@ proxies:
   tls: true
   type: http
   udp: true
-  _delay: 1004
+  _delay: 902
 - name: '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
   password: 'null'
   port: 9002
@@ -107,7 +107,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 907
+  _delay: 1204
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (11)'
   server: 137.175.82.41
@@ -122,7 +122,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 825
+  _delay: 1195
 - name: '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
   password: 'null'
   port: 9002
@@ -133,7 +133,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 1076
+  _delay: 1008
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (12)'
   server: 137.175.82.41
@@ -148,7 +148,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 920
+  _delay: 1039
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (10)'
   server: 137.175.82.41
@@ -163,7 +163,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 740
+  _delay: 1353
 - name: '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
   password: None
   port: 9002
@@ -174,7 +174,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 1074
+  _delay: 1008
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (9)'
   server: 137.175.82.41
@@ -189,7 +189,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 764
+  _delay: 1393
 - name: '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
   password: ''
   port: 9002
@@ -201,7 +201,7 @@ proxies:
   udp: true
   username: ''
   x-toolall-mihomo: true
-  _delay: 912
+  _delay: 1599
 - name: '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
   password: ''
   port: 9002
@@ -213,7 +213,7 @@ proxies:
   udp: true
   username: ''
   x-toolall-mihomo: true
-  _delay: 947
+  _delay: 1007
 - name: '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
   password: 'null'
   port: 9002
@@ -225,7 +225,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 1021
+  _delay: 974
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (18)'
   server: 137.175.82.41
@@ -240,7 +240,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 928
+  _delay: 1062
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4'
   server: 38.174.184.195
@@ -255,7 +255,7 @@ proxies:
   up: '20'
   down: '20'
   auth-str: dongtaiwang.com
-  _delay: 922
+  _delay: 818
 - name: '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
   password: 75bPoRcB
   port: 62000
@@ -265,7 +265,7 @@ proxies:
   type: socks5
   username: JzufiJ62
   udp: true
-  _delay: 985
+  _delay: 1163
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (4)'
   server: 137.175.82.43
@@ -280,7 +280,7 @@ proxies:
   up: '11'
   down: '55'
   auth-str: dongtaiwang.com
-  _delay: 706
+  _delay: 1854
 - name: '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
   password: 'null'
   port: 9002
@@ -291,7 +291,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 1090
+  _delay: 973
 - name: '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
   port: 9002
   server: 138.199.35.201
@@ -301,7 +301,7 @@ proxies:
   type: http
   udp: true
   x-toolall-mihomo: true
-  _delay: 1172
+  _delay: 979
 - name: '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
   password: None
   port: 9002
@@ -312,7 +312,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 899
+  _delay: 1061
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (8)'
   server: 137.175.82.41
@@ -327,7 +327,7 @@ proxies:
   up: '20'
   down: '20'
   auth-str: dongtaiwang.com
-  _delay: 912
+  _delay: 1237
 - name: '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
   password: ''
   port: 9002
@@ -339,7 +339,7 @@ proxies:
   udp: true
   username: ''
   x-toolall-mihomo: true
-  _delay: 978
+  _delay: 963
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (2)'
   server: 38.174.184.194
@@ -354,7 +354,7 @@ proxies:
   up: '20'
   down: '20'
   auth-str: dongtaiwang.com
-  _delay: 719
+  _delay: 1784
 - type: hysteria
   name: '[barabama]🇺🇸_US_美国_IPV4 (17)'
   server: 137.175.82.42
@@ -369,17 +369,7 @@ proxies:
   up: '20'
   down: '20'
   auth-str: dongtaiwang.com
-  _delay: 713
-- name: '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
-  password: VvUAFi2E
-  port: 62000
-  server: 72.57.228.30
-  skip-cert-verify: true
-  sub_tag: K001-260618
-  type: socks5
-  username: UBXich0K
-  udp: true
-  _delay: 1215
+  _delay: 1328
 - name: '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
   password: 'null'
   port: 9002
@@ -390,7 +380,7 @@ proxies:
   type: http
   username: 'null'
   udp: true
-  _delay: 996
+  _delay: 1085
 - name: '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
   password: ''
   port: 9002
@@ -402,7 +392,7 @@ proxies:
   udp: true
   username: ''
   x-toolall-mihomo: true
-  _delay: 889
+  _delay: 1099
 - name: '[735]🇫🇷 法国 | HYSTERIA | 001'
   server: 195.154.44.227
   port: 55668
@@ -414,24 +404,14 @@ proxies:
   skip-cert-verify: true
   alpn:
   - h3
-  _delay: 1800
-- name: '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
-  password: VvUAFi2E
-  port: 62000
-  server: 72.57.228.87
-  skip-cert-verify: true
-  sub_tag: K001-260618
-  type: socks5
-  username: UBXich0K
-  udp: true
-  _delay: 1139
+  _delay: 1835
 - name: '[zhuhai]NL - zhuhai.uk 04'
   type: http
   server: 84.17.47.125
   port: 9002
   tls: true
   skip-cert-verify: true
-  _delay: 661
+  _delay: 1471
 - name: '[looomix] Trojan-022'
   type: trojan
   server: tyy129.magiclampcloud.com
@@ -441,7 +421,7 @@ proxies:
   tls: true
   servername: tyy129.magiclampcloud.com
   skip-cert-verify: true
-  _delay: 93
+  _delay: 89
 proxy-groups:
 - name: ♻️ 自动选择
   type: url-test
@@ -452,78 +432,74 @@ proxy-groups:
   - '[looomix] Trojan-022'
   - '[zhuhai]CN - zhuhai.uk'
   - '[原]美国5|@ripaojiedian'
-  - '[zhuhai]NL - zhuhai.uk 04'
-  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (17)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
-  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
-  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
-  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
-  - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
   - '[barabama]🇺🇸_US_美国_IPV4'
-  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
-  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
-  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
-  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
-  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
-  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
-  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
   - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
   - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
   - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
   - '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
-  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
-  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
-  - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
-  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
-  - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (17)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  - '[zhuhai]NL - zhuhai.uk 04'
+  - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
   - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
 - name: 🚇 节点选择
   type: select
   proxies:
   - '[looomix] Trojan-022'
   - '[zhuhai]CN - zhuhai.uk'
   - '[原]美国5|@ripaojiedian'
-  - '[zhuhai]NL - zhuhai.uk 04'
-  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (17)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
-  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
-  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
-  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
-  - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
-  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
-  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
   - '[barabama]🇺🇸_US_美国_IPV4'
-  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
-  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
-  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
-  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
-  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
-  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
-  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (3)'
   - '[barabama]🇺🇸US_53|9.9MB/s|R002-260618 [64978f0d8d4f]'
+  - '[barabama]🇺🇸US_444|8.0MB/s|R002-260618 [bb440755d999]'
+  - '[barabama]🇺🇸US_370|5.1MB/s|R002-260618 [39054f90cbcc]'
+  - '[barabama]🇺🇸US_422|10.3MB/s|R002-260618 [3292f45e48e5]'
+  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
   - '[barabama]🇺🇸US_420|6.2MB/s|R002-260618 [57beb1e2a7df]'
+  - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
+  - '[barabama]🇺🇸US_334|8.3MB/s|R002-260618 [186ca94b5f4d]'
   - '[barabama]🇺🇸US_260|9.1MB/s|R002-260618 [28f82e61f675]'
   - '[barabama]🇺🇸US_371|9.5MB/s|R002-260618 [2031b741041b]'
-  - '[barabama]🇺🇸US_185|8.4MB/s|R002-260618 [6e8a0676eb8f]'
-  - '[barabama]🇲🇽MX_1|840KB/s|K001-260618 [2b33d64efd58]'
-  - '[barabama]🇺🇸US_10|9.8MB/s|R002-260618 [1022c1ec0de5]'
-  - '[barabama]🇲🇽MX_2|753KB/s|K001-260618 [0b122abd97a1]'
-  - '[barabama]🇺🇸US_133|1.5MB/s|K001-260618 [e570d33fa903]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (12)'
+  - '[barabama]🇺🇸US_403|10.3MB/s|R002-260618 [54beab705838]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (18)'
+  - '[barabama]🇺🇸US_2304|8.0MB/s|R002-260618 [b7b2d2d4c08c]'
+  - '[barabama]🇺🇸US_176|7.1MB/s|R002-260618 [8adea5513ae3]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (5)'
+  - '[barabama]🇺🇸US_45|604KB/s|B007-260618 [0ca2e846499b]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (11)'
+  - '[barabama]🇺🇸US_52|4.1MB/s|R002-260618 [5385a051842e]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (8)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (17)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (10)'
+  - '[barabama]🇺🇸_US_美国_IPV4 (9)'
+  - '[zhuhai]NL - zhuhai.uk 04'
+  - '[barabama]🇺🇸US_178|6.3MB/s|R002-260618 [e50d3013ea8a]'
+  - '[barabama]🇺🇸_US_美国_IPV4 (2)'
   - '[735]🇫🇷 法国 | HYSTERIA | 001'
+  - '[barabama]🇺🇸_US_美国_IPV4 (4)'
 rules:
 - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
 - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
